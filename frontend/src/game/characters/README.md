@@ -1,6 +1,6 @@
 # Garage characters
 
-From the Garage, choose Wardrobe at the mirror to open Appearance. Outfits, Clothing and Accessories group the options available to the selected rig. For a new fitting-room control, follow the [creator-to-workshop pipeline](../../../../docs/MENU_DESIGN.md#from-character-creation-to-garage-customization).
+From the Garage, choose Wardrobe at the mirror to open Appearance. Outfits, Clothing and Accessories open successive group, category, catalog and item-detail layers inside the same inspector. The existing header/footer Back action retraces one level, including an open search or color palette, and restores focus. Search expands from the catalog heading; Equip and Discard stay at the bottom while trying on. For a new fitting-room control, follow the [creator-to-workshop pipeline](../../../../docs/MENU_DESIGN.md#from-character-creation-to-garage-customization).
 
 Heroes and Garage use the portrait at the right of the header to open Character.
 The main menu shares the angled character header and uses it to open player options.
@@ -576,16 +576,27 @@ wraps in both directions. Use directional input to browse controls within a grou
 Reset view above the zoom slider restores the current framing. Keep the toolbar
 hints visible while the fitting-room interface is open, including after touch input.
 
-The six Body category images share one WebP atlas. Hair, makeup and complexion
+The original six Body category images share one WebP atlas. Hair, makeup and complexion
 use separate detail atlases, requested when their images appear. Color options
 put their dye behind the material mask to keep the lighting and texture of the
 original sample. Rebuild the atlases with
 `frontend/scripts/bake-body-feature-art.mjs` using the approved concept renders.
+Tattoo is the seventh illustrated category. Its None and twin-band pictures use
+small WebP crops of the actual reference actor's upper left arm and tattoo
+shader. Rebuild these two images with `frontend/previews/tattoo-art-capture.html`
+and its adjacent source recipe after materializing the existing model assets.
 
 For stock hairstyle tiles, bake a 320px WebP of each rig with its first catalog
 outfit, neutral appearance and natural hair. Use the same `hairstylePreview`
 worker framing as the fitted cuts. Check the crown, longest end and contrast
 against the actual tile, then replace the matching image in `previews/`.
+The portrait worker removes the outfit and its accessories from its own copy of
+the actor. Short cuts show clean head and shoulder skin; long cuts use a plain,
+matte reference T-shirt generated from the complete body donor. This temporary
+top is for thumbnail captures only and never changes the equipped look or adds
+a catalog garment. Keep the required stock braid bonnet, but exclude the
+corset, sleeve ruffles, bow, skirt and petticoat. A cut portrait requests the
+existing complete body donor only when its actor does not already provide one.
 Published fitted cuts can reuse their catalog image across browser visits.
 Bump `FRAMING` in `catalogHairImage.ts` when the rendering recipe changes.
 

@@ -18,7 +18,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 4px;
   min-width: 0;
   min-height: 0;
@@ -81,9 +81,20 @@
 }
 .dressing-preview-actions {
   display: flex;
+  flex: none;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px;
+  margin-block-start: auto;
   pointer-events: auto;
+}
+.dressing-preview-actions > .menu-control {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  line-height: 1.15;
+  white-space: normal;
 }
 .dressing-preview-zoom.fitting-camera-toolbar {
   --fitting-tool-size: 34px;
@@ -136,11 +147,12 @@
 }
 .dressing-wardrobe {
   grid-area: 1 / 2 / -1 / 3;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow: clip;
 }
-.dressing-wardrobe:has(.dressing-categories:not([hidden])) { align-self: start; max-height: 100%; }
 .dressing-wardrobe > h2 {
   margin: 0;
   padding: 1px 4px 5px;
@@ -181,7 +193,6 @@
   background: var(--app-panel);
 }
 .dressing-catalog-heading { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; }
-.dressing-catalog-heading .menu-back-button { min-width: 44px; min-height: 44px; }
 .dressing-catalog-heading h3 { margin: 0; font-size: 12px; font-style: italic; line-height: 1.15; overflow-wrap: anywhere; }
 .dressing-group-label { margin: 8px 4px 3px; font-size: 8px; text-transform: uppercase; letter-spacing: .09em; color: var(--app-muted); }
 .character-page--dressing :is(.dressing-wardrobe, .dressing-details) .menu-control:not(.chamfered-frame) {
@@ -332,7 +343,7 @@
   clip-path: var(--dressing-control-shape);
   background: linear-gradient(135deg, var(--item-color) 50%, var(--item-accent) 50%);
 }
-.dressing-details { grid-area: 1 / 2 / -1 / 3; align-self: start; max-height: 100%; container-type: inline-size; }
+.dressing-details { grid-area: 1 / 2 / -1 / 3; align-self: stretch; max-height: 100%; container-type: inline-size; }
 .dressing-details header { padding: 1px 3px 6px; border-bottom: 1px solid var(--app-line); }
 .dressing-details h2 {
   margin: 0;
@@ -384,14 +395,14 @@
   .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 42%) auto auto;
-    padding: 5px max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+    /* HeroWorkshop already clears the device safe area around the whole menu. */
+    padding: 5px 6px 0;
   }
   .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-stage { grid-area: 1 / 1; }
   .character-page--dressing :is(.dressing-wardrobe, .dressing-details),
   .character-page--editor:is(.character-page--details, .character-page--body) > :is(.character-details, .character-body-style) { grid-area: 2 / 1; align-self: stretch; }
   .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-controls--bottom { grid-row: 3; }
   .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .fitting-rotation-grid { grid-row: 4; }
-  .dressing-wardrobe:has(.dressing-categories:not([hidden])) { align-self: end; }
 }
 @media (pointer: coarse) {
   .character-page :is(.dressing-camera-shortcuts, .dressing-preview-zoom, .dressing-color-toolbar) { --fitting-tool-size: 44px; }

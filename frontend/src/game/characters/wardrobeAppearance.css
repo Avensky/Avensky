@@ -1,0 +1,122 @@
+/* Each Appearance level replaces its parent inside the same inspector. */
+.dressing-overview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.dressing-browser-title {
+  margin: 0 0 6px;
+  padding: 2px 3px;
+  color: var(--app-text);
+  font-size: clamp(13px, 1.15vw, 17px);
+  font-style: italic;
+}
+.dressing-branch.chamfered-frame {
+  --frame-top-cut: 0px;
+  --frame-bottom-cut: 0px;
+  --frame-cut-tl: clamp(16px, 2.5vw, 32px);
+  --frame-cut-tr: 6px;
+  --frame-cut-br: 8px;
+  --frame-cut-bl: 6px;
+  --frame-line-color: var(--app-line);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--dressing-raised);
+  color: var(--app-text);
+  text-align: left;
+  white-space: normal;
+}
+.dressing-branch-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--app-accent) 12%, var(--app-panel)), var(--app-panel));
+}
+.dressing-branch-art .wardrobe-thumbnail { position: absolute; inset: 0; }
+.dressing-branch-art > svg, .dressing-branch-art .wardrobe-thumbnail > svg { width: 36px; height: 36px; color: var(--app-muted); }
+.dressing-branch-label { padding: .3rem .5rem; font-size: clamp(12px, 1.05vw, 16px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.dressing-branch:is(:focus-visible, [data-pressing]) { --frame-line-color: var(--app-accent); --frame-line-width: 2px; }
+
+.dressing-catalog { display: flex; flex-direction: column; overflow: hidden; }
+.dressing-catalog-toolbar { position: static; flex: none; padding-bottom: 3px; background: transparent; }
+.dressing-catalog-heading { min-width: 0; margin: 0; gap: 3px; }
+.dressing-catalog-heading > :is(h2, h3) { flex: 1; min-width: 0; }
+.dressing-catalog-heading [tabindex="-1"]:focus { outline: none; }
+.dressing-catalog-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--app-line);
+  color: var(--app-text);
+  background: color-mix(in srgb, var(--app-panel) 65%, transparent);
+}
+.dressing-catalog-action svg { width: 19px; height: 19px; }
+.dressing-catalog-action:is([aria-pressed="true"], [aria-expanded="true"], [data-filtered]) { color: var(--app-accent); border-color: var(--app-accent); }
+.dressing-catalog-action[data-filtered]::after { content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--app-accent); }
+.dressing-search-input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--app-accent);
+  border-radius: 0;
+  background: var(--dressing-raised);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 16px;
+}
+.dressing-search-input::placeholder { color: var(--app-muted); }
+.dressing-active-filter { margin: 2px 3px 0; color: var(--app-muted); font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
+.dressing-catalog-results, .dressing-details-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line) transparent;
+  scroll-padding-block: 4px;
+}
+.dressing-catalog-results { container-type: size; }
+.dressing-details { display: flex; flex-direction: column; overflow: hidden; }
+.dressing-details > header { flex: none; }
+.dressing-details-content + .dressing-preview-actions { margin-top: 4px; }
+.dressing-preview-actions .dressing-note { flex-basis: 100%; margin: 0; }
+.character-page--dressing .dressing-item.menu-control {
+  --frame-top-cut: 0px;
+  --frame-bottom-cut: 0px;
+  --frame-cut-tl: clamp(16px, 2.5vw, 32px);
+  --frame-cut-tr: 6px;
+  --frame-cut-br: 8px;
+  --frame-cut-bl: 6px;
+}
+.dressing-item--outfit .dressing-item-art {
+  height: auto;
+  aspect-ratio: 3 / 4;
+  max-height: clamp(64px, calc(100cqh - 4rem), 240px);
+}
+.dressing-item--outfit .dressing-item-copy { padding: .3rem .5rem; }
+.dressing-overview[hidden], .dressing-categories[hidden], .dressing-catalog[hidden], .dressing-details[hidden], .dressing-catalog-heading [hidden] { display: none; }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .dressing-browser-title { margin-bottom: 3px; font-size: 12px; }
+  .dressing-branch-label { padding: .22rem .35rem; }
+}

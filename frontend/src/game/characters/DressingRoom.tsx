@@ -1,9 +1,7 @@
 import { FitBadge, FitReview } from "./FitReview";
-import { MenuBackButton } from "../../components/menus/MenuFrame";
 import { GameButton } from "../../components/GameButton";
-import { SecondaryTabRow } from "../../components/menus/SecondaryTabRow";
 import { FittingAngleRail } from "./FittingCameraToolbar";
-import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type Ref } from "react";
 import { CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterStyleField } from "./characterCatalog";
 import { CHARACTER_CAMERAS, focusClothingPiece, useCharacterPreviewStore } from "./characterPreviewStore";
 import { UNDERBUST_WARDROBE_SET, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS, corsetModelUrl, hasSeparateWardrobeTop, hasTuckedUnderbust, hasUnderbustCut, resolveWardrobe, withWardrobeWaist, type WardrobeChoice } from "./wardrobe";
@@ -14,6 +12,7 @@ import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardr
 import { WardrobeThumbnail, type WardrobeTilePreview } from "./WardrobeThumbnail";
 import { SavedOutfits } from "./SavedOutfits";
 import "./dressingRoom.css";
+import "./wardrobeAppearance.css";
 
 const CATEGORIES = [
   { id: "outfits", label: "Outfits", group: "Outfits", icon: "outfits" },
@@ -30,9 +29,10 @@ const CATEGORIES = [
   { id: "props", label: "Handheld props", group: "Accessories", icon: "props" },
 ] as const;
 const WARDROBE_GROUPS = ["Outfits", "Clothing", "Accessories"] as const;
+type WardrobeGroup = typeof WARDROBE_GROUPS[number];
 export type WardrobeNavigation = { back: () => boolean };
 type Category = typeof CATEGORIES[number]["id"];
-type Icon = typeof CATEGORIES[number]["icon"] | "remove";
+type Icon = typeof CATEGORIES[number]["icon"] | "remove" | "search" | "filter";
 const ICON_PATHS: Record<Icon, string> = {
   outfits: "M9 4h6l2 5-3 2 3 9H7l3-9-3-2z M9 4l3 3 3-3 M9 14h6",
   saved: "M7 4h10v16l-5-4-5 4z",
@@ -46,10 +46,23 @@ const ICON_PATHS: Record<Icon, string> = {
   bows: "m10 10-6-4v12l6-4m4-4 6-4v12l-6-4 M10 10h4v4h-4z",
   accessories: "m2 10 3-1 2 1h3l2 2 2-2h3l2-1 3 1 M4 10l1 6h5l2-4 2 4h5l1-6",
   props: "M5 8h14l1 13H4z M8 8V6a4 4 0 0 1 8 0v2",
+  search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6",
+  filter: "M3 5h18l-7 8v6l-4 2v-8z",
 };
 
 function WardrobeIcon({ name }: { name: Icon }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON_PATHS[name]} /></svg>;
+}
+
+function WardrobeBranch({ label, icon, preview, ...props }: {
+  label: string; icon: Icon; preview?: WardrobeTilePreview;
+} & Omit<ComponentProps<typeof GameButton>, "children">) {
+  return <GameButton {...props} variant="custom" pressFeedback className="dressing-branch chamfered-frame" aria-label={label}>
+    <span className="dressing-branch-art">
+      {preview ? <WardrobeThumbnail preview={preview}><WardrobeIcon name={icon} /></WardrobeThumbnail> : <WardrobeIcon name={icon} />}
+    </span>
+    <span className="dressing-branch-label">{label}</span>
+  </GameButton>;
 }
 
 const LAYERS = ["Underwear", "Inner", "Middle", "Outer", "Overwear"] as const;
@@ -125,17 +138,25 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
   onLoad?: (choice: CharacterChoice) => void; onEndPreview?: () => void;
   onColors?: (choice: CharacterChoice) => void;
 }) {
+  const [group, setGroup] = useState<WardrobeGroup | null>(null);
   const [category, setCategory] = useState<Category>("outfits");
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [inspectedId, setInspectedId] = useState<string>();
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [alphaOnly, setAlphaOnly] = useState(false);
   const [layer, setLayer] = useState<ClothingLayer>("Inner");
-  const catalogId = useId(), detailsId = useId(), groupId = useId();
+  const catalogId = useId(), detailsId = useId(), searchId = useId();
   const detailsRef = useRef<HTMLElement>(null);
   const restoreItem = useRef<string>(undefined);
   const catalogRef = useRef<HTMLElement>(null);
+  const catalogScrollRef = useRef<HTMLDivElement>(null);
   const categoryRef = useRef<HTMLElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchToggle = useRef<HTMLDivElement>(null);
+  const colorNavigation = useRef<WardrobeNavigation>(null);
+  const restoreGroup = useRef<WardrobeGroup | null>(null);
   const focusLayer = useRef(false);
   const look = characterLook(choice)!;
   const { character, outfit, appearance, wardrobe, corset, garments, overEase, outfitRemovals, removedClothing } = look;
@@ -178,21 +199,31 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     focusLayer.current = false;
     if (catalogOpen) {
       const catalog = catalogRef.current;
-      catalog?.scrollTo?.({ top: 0 });
+      catalogScrollRef.current?.scrollTo?.({ top: 0 });
       (catalog?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])")
-        ?? catalog?.querySelector<HTMLButtonElement>("[data-wardrobe-back]"))?.focus({ preventScroll: true });
+        ?? catalog?.querySelector<HTMLElement>("[data-catalog-heading]"))?.focus({ preventScroll: true });
     } else categoryRef.current?.querySelector<HTMLButtonElement>(`[data-category=${category}]`)?.focus();
-  }, [catalogOpen, category]);
+  }, [catalogOpen, category, group]);
+
+  useLayoutEffect(() => {
+    if (group || !restoreGroup.current) return;
+    groupRef.current?.querySelector<HTMLElement>(`[data-wardrobe-group="${restoreGroup.current}"]`)?.focus({ preventScroll: true });
+    restoreGroup.current = null;
+  }, [group]);
+
+  useLayoutEffect(() => {
+    if (searchOpen) searchRef.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
 
   useLayoutEffect(() => {
     if (inspectedId) {
-      detailsRef.current?.querySelector<HTMLElement>("[data-wardrobe-details-back]")?.focus({ preventScroll: true });
+      detailsRef.current?.querySelector<HTMLElement>("[data-item-heading]")?.focus({ preventScroll: true });
       return;
     }
     if (restoreItem.current) {
       const cards = catalogRef.current?.querySelectorAll<HTMLElement>("[data-wardrobe-item]");
       const card = Array.from(cards ?? []).find(node => node.dataset.wardrobeItem === restoreItem.current);
-      (card ?? catalogRef.current?.querySelector<HTMLElement>("[data-wardrobe-back]"))?.focus({ preventScroll: true });
+      (card ?? catalogRef.current?.querySelector<HTMLElement>("[data-catalog-heading]"))?.focus({ preventScroll: true });
       card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       restoreItem.current = undefined;
     }
@@ -426,29 +457,34 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
   }
 
   function showCatalog(next: Category, item?: Item) {
+    setGroup(CATEGORIES.find(item => item.id === next)!.group);
     setCategory(next);
     setCatalogOpen(true);
     setInspectedId(item?.id);
     setSearch("");
+    setSearchOpen(false);
   }
   function openCategory(next: Category) {
     focusLayer.current = true;
     showCatalog(next);
     inspectWardrobe(categoryFocus[next]);
   }
-  function selectGroup(group: typeof WARDROBE_GROUPS[number]) {
-    const first = categories.find(item => item.group === group);
+  function selectGroup(next: WardrobeGroup) {
+    const first = categories.find(item => item.group === next);
     if (!first) return;
-    if (category === first.id && !catalogOpen) {
-      categoryRef.current?.querySelector<HTMLElement>("[data-category]")?.focus({ preventScroll: true });
-      return;
-    }
     focusLayer.current = true;
+    setGroup(next);
     setCategory(first.id);
     setCatalogOpen(false);
     setInspectedId(undefined);
     setSearch("");
+    setSearchOpen(false);
     if (catalogOpen) focusView("Full body");
+  }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    searchToggle.current?.focus({ preventScroll: true });
   }
 
   function closeDetails() {
@@ -459,8 +495,14 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
 
   useImperativeHandle(navigation, () => ({
     back() {
+      if (colorNavigation.current?.back()) return true;
       if (inspected) closeDetails();
+      else if (searchOpen) closeSearch();
       else if (catalogOpen) closeCatalog();
+      else if (group) {
+        restoreGroup.current = group;
+        setGroup(null);
+      }
       else return false;
       return true;
     },
@@ -470,6 +512,8 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     focusLayer.current = true;
     setCatalogOpen(false);
     setInspectedId(undefined);
+    setSearchOpen(false);
+    setSearch("");
     focusView("Full body");
   }
 
@@ -522,44 +566,61 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
   const previewActions = onDiscardPreview && (
     <div className="dressing-preview-actions" data-controller-row>
       {equipPreview && (
-        <button type="button" className="menu-control" data-equip-outfit title={equipPreview.hint} disabled={equipPreview.disabled} onClick={equipPreview.onEquip}>
-          Equip outfit
-        </button>
+        <GameButton variant="menu" data-equip-outfit aria-label="Equip outfit" title={equipPreview.hint} disabled={equipPreview.disabled} onPress={equipPreview.onEquip}>Equip</GameButton>
       )}
-      <button type="button" className="menu-control" data-discard-outfit-preview onClick={onDiscardPreview}>Discard preview</button>
-      <small className="dressing-note">{equipPreview?.hint ?? (equipPreview ? "Equip to save this outfit." : "Fitting preview. Use Saved outfits to keep your custom combination.")}</small>
+      <GameButton variant="menu" data-discard-outfit-preview aria-label="Discard outfit preview" onPress={onDiscardPreview}>Discard</GameButton>
+      {equipPreview?.disabled && equipPreview.hint && <small className="dressing-note">{equipPreview.hint}</small>}
     </div>
   );
-  const pieceColors = piece && <ClothingColorToolbar choice={choice} piece={piece} onChange={onColors} />;
+  const pieceColors = piece && <ClothingColorToolbar choice={choice} piece={piece} onChange={onColors} navigation={colorNavigation} />;
+  const categoryPreview = (id: Category): WardrobeTilePreview | undefined => id === "saved"
+    ? { kind: "outfit", choice }
+    : allItems[id].find(item => item.preview)?.preview;
   return <>
     <aside data-wardrobe-focus-group="content" className="dressing-wardrobe" aria-label="Wardrobe" hidden={Boolean(inspected)}>
-      <SecondaryTabRow navigation="arrows" aria-label="Wardrobe groups" className="dressing-groups">
-        {WARDROBE_GROUPS.map(group => <GameButton key={group} variant="custom" role="tab" pressFeedback
-          aria-selected={group === currentCategory.group} id={`${groupId}-${group}`} aria-controls={groupId}
-          data-wardrobe-group={group} onPress={() => selectGroup(group)}>{group}</GameButton>)}
-      </SecondaryTabRow>
-      <div id={groupId} role="tabpanel" aria-labelledby={`${groupId}-${currentCategory.group}`} className="dressing-browser">
-        <nav ref={categoryRef} className="dressing-categories" aria-label="Dressing room categories" hidden={catalogOpen}>
+      <div className="dressing-browser">
+        <div ref={groupRef} className="dressing-overview" hidden={group !== null}>
+          <h2 className="dressing-browser-title">Appearance</h2>
+          <div className="dressing-category-grid" data-controller-row data-controller-columns="2" role="group" aria-label="Appearance sections">
+            {WARDROBE_GROUPS.map(item => <WardrobeBranch key={item} label={item} icon={item === "Outfits" ? "outfits" : item === "Clothing" ? "tops" : "accessories"}
+              preview={categoryPreview(item === "Outfits" ? "outfits" : item === "Clothing" ? "tops" : "accessories")}
+              data-wardrobe-group={item} onPress={() => selectGroup(item)} />)}
+          </div>
+        </div>
+        <nav ref={categoryRef} className="dressing-categories" aria-label="Dressing room categories" hidden={!group || catalogOpen}>
+          <h2 className="dressing-browser-title">{group}</h2>
           <div className="dressing-category-grid" data-controller-row data-controller-columns="2">
-            {categories.filter(item => item.group === currentCategory.group).map(item =>
-              <GameButton key={item.id} variant="custom" pressFeedback className="dressing-category menu-control" data-category={item.id}
-                aria-controls={catalogId} onPress={() => openCategory(item.id)}>
-                <WardrobeIcon name={item.icon} /><span>{item.label}</span>
-              </GameButton>)}
+            {categories.filter(item => item.group === group).map(item => <WardrobeBranch key={item.id}
+              label={item.id === "outfits" ? "Complete outfits" : item.label} icon={item.icon} preview={categoryPreview(item.id)}
+              data-category={item.id} aria-controls={catalogId} onPress={() => openCategory(item.id)} />)}
           </div>
         </nav>
       <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={currentCategory.label} hidden={!catalogOpen}>
         <div className="dressing-catalog-toolbar">
           <header className="dressing-catalog-heading" data-controller-row>
-            <MenuBackButton data-wardrobe-back label="Back to wardrobe categories" onClick={closeCatalog} />
-            <h3>{currentCategory.label}</h3>
+            <h3 data-catalog-heading tabIndex={-1} hidden={searchOpen}>{currentCategory.label}</h3>
+            {searchOpen && <input ref={searchRef} id={searchId} type="search" className="dressing-search-input" aria-label={`Search ${currentCategory.label}`}
+              placeholder="Search…" value={search} onChange={event => setSearch(event.target.value)} />}
+            {category !== "saved" && <>
+              {category === "outfits" && female && !searchOpen && <GameButton variant="custom" className="dressing-catalog-action"
+                data-remove-outfit aria-label="Remove outfit" title="Remove outfit" disabled={outfitRemoved} onPress={removeOutfit}>
+                <WardrobeIcon name="remove" />
+              </GameButton>}
+              {!searchOpen && <GameButton variant="custom" className="dressing-catalog-action" data-alpha-filter
+                aria-pressed={alphaOnly} aria-label="Show alpha items only" title={alphaOnly ? "Show all items" : "Show alpha items only"}
+                onPress={() => setAlphaOnly(value => !value)}><WardrobeIcon name="filter" /></GameButton>}
+              <GameButton ref={searchToggle} variant="custom" className="dressing-catalog-action" data-wardrobe-search
+                data-filtered={Boolean(query) || undefined} aria-label={searchOpen ? "Close item search" : query ? "Edit active item search" : "Search items"}
+                aria-expanded={searchOpen} aria-controls={searchOpen ? searchId : undefined} title={query ? `Searching: ${search}` : "Search items"}
+                onPress={() => searchOpen ? closeSearch() : setSearchOpen(true)}><WardrobeIcon name="search" /></GameButton>
+            </>}
           </header>
-          {catalogOpen && category !== "saved" && <div className="dressing-search" data-controller-row><input type="search" aria-label={`Search ${currentCategory.label}`} placeholder="Find an item…" value={search} onChange={event => setSearch(event.target.value)} /></div>}
+          {category !== "saved" && !searchOpen && (query || alphaOnly) && <p className="dressing-active-filter" role="status">
+            {query ? `“${search.trim()}” · ` : ""}{alphaOnly ? "Alpha · " : ""}{items.length} {items.length === 1 ? "item" : "items"}
+          </p>}
         </div>
+        <div ref={catalogScrollRef} className="dressing-catalog-results">
         {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} onTryOn={onLoad} onEndPreview={onEndPreview} clearPreview /> : catalogOpen && <>
-        {category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
-          <button type="button" className="menu-control" data-remove-outfit disabled={outfitRemoved} onClick={removeOutfit}>Remove outfit</button>
-        </div>}
         {category === "layers" && <div className="dressing-layer-options" role="group" aria-label="Clothing layers" data-controller-row data-controller-columns="2">
           {LAYERS.map(option => <button key={option} type="button" className="menu-control" aria-pressed={layer === option}
             onClick={() => { setLayer(option); setInspectedId(undefined); }}>{option}</button>)}
@@ -573,10 +634,6 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
           </div>}
         {(category === "corsets" || category === "tops") && sleeveSource &&
           <div className="dressing-layer-options" role="group" aria-label="Sleeve controls" data-controller-row>{sleeveToggle}</div>}
-        <div className="dressing-filter" role="group" aria-label="Alpha readiness" data-controller-row>
-          <button type="button" className="menu-control" aria-pressed={!alphaOnly} onClick={() => setAlphaOnly(false)}>All items</button>
-          <button type="button" className="menu-control" aria-pressed={alphaOnly} onClick={() => setAlphaOnly(true)}>Alpha items</button>
-        </div>
         {sections.map(section => {
           const cleared = clearedSection(section);
           return <section className="dressing-section" key={section} aria-label={section}>
@@ -585,7 +642,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
               <button type="button" className="dressing-section-clear menu-control" data-clear-section
                 aria-label={`Clear ${section}`} disabled={cleared === choice} onClick={event => {
                   const firstItem = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])");
-                  const target = alphaOnly || query ? catalogRef.current?.querySelector("[data-wardrobe-back]") : firstItem;
+                  const target = alphaOnly || query ? catalogRef.current?.querySelector("[data-catalog-heading]") : firstItem;
                   if (target instanceof HTMLElement) target.focus({ preventScroll: true });
                   clearSection(cleared);
                 }}>Clear</button>
@@ -594,7 +651,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
               {items.filter(item => item.section === section).map(item => <GameButton key={item.id} variant="custom" pressFeedback data-wardrobe-item={item.id}
                 data-inspected={inspected?.id === item.id || undefined} data-unavailable={item.unavailable ? true : undefined}
                 data-alpha-status={item.alphaStatus}
-                className={`dressing-item menu-control chamfered-frame${item.icon === "remove" ? " dressing-item--remove" : ""}`} aria-pressed={item.selected ?? false}
+                className={`dressing-item menu-control chamfered-frame${item.icon === "remove" ? " dressing-item--remove" : ""}${item.pieces === "outfit" ? " dressing-item--outfit" : ""}`} aria-pressed={item.selected ?? false}
                 aria-controls={item.icon === "remove" ? undefined : detailsId} onPress={() => {
                   setInspectedId(item.icon === "remove" ? undefined : item.id);
                   item.choose?.();
@@ -609,7 +666,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
                 </span>
                 <span className="dressing-item-copy">
                   <span className="dressing-item-name">{item.label}</span>
-                  {item.alphaStatus && <span className="dressing-alpha-badge" data-alpha-status={item.alphaStatus}>{ALPHA_STATUSES[item.alphaStatus].label}</span>}
+                  {item.alphaStatus && item.pieces !== "outfit" && <span className="dressing-alpha-badge" data-alpha-status={item.alphaStatus}>{ALPHA_STATUSES[item.alphaStatus].label}</span>}
                   {item.set && !item.unavailable && item.selected && <FitBadge choice={choice} piece="corset" itemId={item.id} />}
                   {item.icon !== "remove" && (item.unavailable || item.selected || item.detail) &&
                     <small>{item.unavailable ?? (item.selected ? (item.trial || onDiscardPreview ? "Trying on" : "Wearing") : item.detail)}</small>}
@@ -620,9 +677,10 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
         })}
         {!items.length && <p className="dressing-empty" role="status">{query ? "No items match your search." : alphaOnly ? "No alpha items in this category yet." : "No separate pieces for this character yet."}</p>}
         </>}
+        </div>
       </section>
       </div>
-      {!inspected && <>{pieceColors}{previewActions}</>}
+      {!inspected && previewActions}
     </aside>
     <div className="dressing-camera-block">
       <FittingAngleRail>
@@ -632,10 +690,10 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     </div>
     <aside data-wardrobe-focus-group="content" ref={detailsRef} className="dressing-details" id={detailsId} aria-label="Item details" hidden={!inspected}>
       {inspected && <>
-        <header className="dressing-catalog-heading" data-controller-row>
-          <MenuBackButton data-wardrobe-details-back label={`Back to ${currentCategory.label}`} onClick={closeDetails} />
-          <h2>{inspected.label}</h2>
+        <header className="dressing-catalog-heading">
+          <h2 data-item-heading tabIndex={-1}>{inspected.label}</h2>
         </header>
+        <div className="dressing-details-content">
         {inspected.alphaStatus && <p className="dressing-alpha-summary"><span className="dressing-alpha-badge" data-alpha-status={inspected.alphaStatus}>{ALPHA_STATUSES[inspected.alphaStatus].label}</span><span>{ALPHA_STATUSES[inspected.alphaStatus].description}</span></p>}
         {inspected.description && <p className="dressing-item-description">{inspected.description}</p>}
         {underbustOver && !hasUnderbustCut(corset.cut) &&
@@ -668,7 +726,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
               onTryOn({ ...choice, appearance: { ...appearance, briefs_style: style === "briefs" ? undefined : style } });
             }}>{style === "briefs" ? "V-cut briefs" : "Short boxer briefs"}</button>), 2)}
         {inspectedSleeves && <div data-controller-row>{sleeveToggle}</div>}
-        {underwearColor && <ClothingColorToolbar choice={choice} piece={underwearColor} onChange={onColors} />}
+        {underwearColor && <ClothingColorToolbar choice={choice} piece={underwearColor} onChange={onColors} navigation={colorNavigation} />}
         {inspected.pieces === "outfit" && itemPieces.length > 0 && controls("Outfit pieces", itemPieces.map(item => <button key={item} type="button" className="menu-control"
           data-dressing-piece={item} aria-pressed={camera === "Selected item" && selectedPiece === item} onClick={() => selectWornPiece(item)}>
           {clothingPieceLabel(item)}</button>), 2)}
@@ -687,10 +745,11 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
               if (corset.cut !== cut) onTryOn({ ...choice, wardrobeTrial: { ...corset, cut } });
             }}>{cut === "original" ? "Original Cut" : "Restored Cut"}</button>), 2)}
         {!underwearColor && pieceColors}
-        {previewActions}
         <FitReview key={inspected.id} compact choice={choice} piece={reviewPiece}
           note={underbustOver ? "Changing linked dye groups together still needs testing." : undefined}
           subject={{ id: inspected.id, label: inspected.label, kind: "garment" }} />
+        </div>
+        {previewActions}
       </>}
     </aside>
   </>;

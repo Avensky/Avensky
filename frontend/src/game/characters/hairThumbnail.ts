@@ -8,7 +8,7 @@ const viewOffset = {
 } as const;
 export type HairThumbnailView = keyof typeof viewOffset;
 
-/** The face and the complete cut set the crop. The surrounding dressed actor stays visible. */
+/** The face and complete cut set the crop; the plain reference wearer never widens it. */
 export function frameHairThumbnail(root: Object3D, parts: Object3D[], view: HairThumbnailView) {
   const framed = new Set<Mesh>();
   const face = root.getObjectByName("HEAD_FACE4") ?? root.getObjectByName("HEAD_WARRIOR");
@@ -16,5 +16,16 @@ export function frameHairThumbnail(root: Object3D, parts: Object3D[], view: Hair
     if (node instanceof Mesh) framed.add(node);
   });
   const direction = new Vector3(...viewOffset[view]);
-  return framePortraitMeshes(root, direction, node => framed.has(node), { isolate: false });
+  const camera = framePortraitMeshes(root, direction, node => framed.has(node), { isolate: false });
+  if (root.getObjectByName("HEAD_WARRIOR")) {
+    // His authored face includes a long neck cut for the coat. Keep the crop
+    // above that cut while retaining the same crown clearance.
+    const inset = camera.top * .12;
+    camera.left += inset; camera.right -= inset;
+    camera.bottom += inset; camera.top -= inset;
+    camera.position.addScaledVector(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), inset);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  return camera;
 }

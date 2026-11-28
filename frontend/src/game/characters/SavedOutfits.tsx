@@ -10,6 +10,7 @@ import { getWardrobeGarment, visibleWardrobeGarments } from "./wardrobeGarments"
 import { LOCAL_OUTFITS_KEY, OUTFIT_NAME_CONFLICT, readLocalOutfits, writeLocalOutfit } from "./localOutfits";
 import { restoreLocalOutfitHair, localOutfitHairLabel } from "./fittedWardrobe/localOutfitHair";
 import { MenuIcon } from "../../components/menus/MenuIcon";
+import { GameButton } from "../../components/GameButton";
 import { WardrobeThumbnail } from "./WardrobeThumbnail";
 import "./savedOutfits.css";
 
@@ -76,6 +77,7 @@ export function SavedOutfits({ choice, onTryOn, onEndPreview, clearPreview }: Sa
   const nameInput = useRef<HTMLInputElement>(null);
   const entries = Object.entries(records ?? {});
   const looks = entries.filter(([, outfit]) => outfit.id === choice.id).sort(([a], [b]) => a.localeCompare(b));
+  const lookRows = Array.from({ length: Math.ceil(looks.length / 2) }, (_, index) => looks.slice(index * 2, index * 2 + 2));
   const trimmedName = name.trim();
   const existing = records && Object.hasOwn(records, trimmedName) ? records[trimmedName] : undefined;
   const saveProblem = Array.from(trimmedName).length > MAX_NAME_LENGTH || /\p{Cc}/u.test(trimmedName)
@@ -188,27 +190,31 @@ export function SavedOutfits({ choice, onTryOn, onEndPreview, clearPreview }: Sa
     </form>
     {profileReadOnly && <p className="saved-outfit-message">Connect your profile to change profile saves. Cached outfits can still be tried on.</p>}
     {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
-    {looks.length > 0 ? <ul className="saved-outfit-list" aria-label="Saved outfits">
-      {looks.map(([outfitName, outfit]) => {
-        const savedLook = outfitForCharacter(source === "device" ? restoreLocalOutfitHair(outfit) : outfit, choice);
-        const details = [outfitDetails(outfit), source === "device" && localOutfitHairLabel(outfit)].filter(Boolean).join(" · ");
-        return <li key={outfitName} data-controller-row data-controller-columns="2">
-          <button type="button" className="menu-control saved-outfit-preview" aria-label={`Try on ${outfitName}`} disabled={!editingAllowed} onClick={() => {
-            if (!canEditCharacter()) return;
-            onTryOn(savedLook);
-            setName(outfitName);
-            setMessage(`Previewing ${outfitName}.`);
-          }}>
-            <WardrobeThumbnail preview={{ kind: "outfit", choice: savedLook }}><MenuIcon name="wardrobe" /></WardrobeThumbnail>
-            <strong>{outfitName}</strong>
-            {details && <small>{details}</small>}
-          </button>
-          <button type="button" className="menu-control saved-outfit-delete" aria-label={`Delete ${outfitName}`} title={`Delete ${outfitName}`}
+    {looks.length > 0 ? <div className="saved-outfit-list" role="group" aria-label="Saved outfits">
+      {lookRows.map(row => <div className="saved-outfit-row" key={row[0][0]} data-controller-row data-controller-columns={row.length}>
+        <div className="saved-outfit-cards">
+          {row.map(([outfitName, outfit]) => {
+            const savedLook = outfitForCharacter(source === "device" ? restoreLocalOutfitHair(outfit) : outfit, choice);
+            const details = [outfitDetails(outfit), source === "device" && localOutfitHairLabel(outfit)].filter(Boolean).join(" · ");
+            return <GameButton key={outfitName} variant="custom" pressFeedback className="menu-control saved-outfit-preview chamfered-frame" aria-label={`Try on ${outfitName}`}
+              aria-description={details || undefined} disabled={!editingAllowed} onPress={() => {
+              if (!canEditCharacter()) return;
+              onTryOn(savedLook);
+              setName(outfitName);
+              setMessage(`Previewing ${outfitName}.`);
+            }}>
+              <WardrobeThumbnail preview={{ kind: "outfit", choice: savedLook }}><MenuIcon name="wardrobe" /></WardrobeThumbnail>
+              <strong>{outfitName}</strong>
+            </GameButton>;
+          })}
+        </div>
+        <div className="saved-outfit-actions">
+          {row.map(([outfitName]) => <button key={outfitName} type="button" className="menu-control saved-outfit-delete" aria-label={`Delete ${outfitName}`} title={`Delete ${outfitName}`}
             disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", outfitName)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 9v8m4-8v8" /></svg>
-          </button>
-        </li>;
-      })}
-    </ul> : <p className="dressing-empty">No saved outfits for this character.</p>}
+          </button>)}
+        </div>
+      </div>)}
+    </div> : <p className="dressing-empty">No saved outfits for this character.</p>}
   </div>;
 }
