@@ -1,12 +1,12 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from "react";
 import { GameButton } from "../../components/GameButton";
-import { MenuIcon } from "../../components/menus/MenuIcon";
 import "../welcome/characterCreator.css";
 import { CreatorColors } from "../welcome/CreatorColors";
 import { creatorColorChannels, colorChannelLabels, type ColorChannel } from "../welcome/creatorColorChannels";
 import { CreatorHairstyles } from "../welcome/CreatorHairstyles";
 import { CreatorOption } from "../welcome/CreatorOption";
 import { BodyFeaturePreview } from "./BodyFeaturePreview";
+import { TattooPreview } from "./TattooPreview";
 import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, installedHairStyles,
   type CharacterAppearance, type CharacterChoice } from "./characterCatalog";
 import { focusWardrobeFeature } from "./characterPreviewStore";
@@ -24,12 +24,14 @@ type BodySection = Feature | "tattoo";
 const selectedOption = '[data-creator-option][aria-pressed="true"]';
 
 type AppliedValue = { label?: string; color?: string };
-function BodyTile({ feature, channel, title, tint, option, applied, ...button }: {
-  feature: Feature; channel?: string; title: string; tint?: string; option?: string;
-  applied?: AppliedValue;
+function BodyTile({ feature, channel, title, tint, option, applied, tooltip, ...button }: {
+  feature: Feature | "tattoo"; channel?: string; title: string; tint?: string; option?: string;
+  applied?: AppliedValue; tooltip?: string;
 } & Omit<ComponentProps<typeof GameButton>, "children">) {
-  return <GameButton {...button} variant="custom" className="wardrobe-body-category chamfered-frame" aria-label={title} aria-description={applied?.label}>
-    <span className="wardrobe-body-picture"><BodyFeaturePreview feature={feature} channel={channel} tint={tint} option={option} /></span>
+  return <GameButton {...button} variant="custom" className="wardrobe-body-category chamfered-frame" aria-label={title} aria-description={applied?.label} title={tooltip}>
+    <span className="wardrobe-body-picture">{feature === "tattoo"
+      ? <TattooPreview tattoo="twin-band" />
+      : <BodyFeaturePreview feature={feature} channel={channel} tint={tint} option={option} />}</span>
     <span className="wardrobe-body-tile-label">{title}{applied?.color && <i aria-hidden="true" style={{ backgroundColor: applied.color }} />}</span>
   </GameButton>;
 }
@@ -55,7 +57,6 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
   const sectionTitle = section === "tattoo" ? "Tattoo" : section ? sections[section] : "Body";
   const pieceTitle = piece && HAIR_PIECES.find(([id]) => id === piece)![1];
   const title = channel ? colorChannelLabels[channel] : pieceTitle || (groomLayer ? "Hair sections" : sectionTitle);
-  const parentTitle = channel ? pieceTitle || sectionTitle : piece ? "Hair sections" : groomLayer ? "Hair color" : "Body";
 
   function openSection(id: BodySection) {
     focusTarget.current = id === "hair" || id === "makeup" ? "[data-creator-channel]" : selectedOption;
@@ -123,19 +124,19 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
   } } : choice;
   return <section data-wardrobe-focus-group="content" ref={panel} className="character-controls menu-panel-frame character-body-style" aria-label="Body customization">
     <header className="wardrobe-body-heading">
-      {section && <GameButton variant="custom" className="wardrobe-body-back" data-body-back data-controller-row
-        aria-label={"Back to " + parentTitle} onPress={back}><MenuIcon name="back" /></GameButton>}
       <h2>{title}</h2>
     </header>
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
         {(Object.keys(sections) as Feature[]).map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]}
           data-body-section={id} disabled={disabled} onPress={() => openSection(id)} />)}
+        <BodyTile feature="tattoo" title="Tattoo" data-body-section="tattoo"
+          applied={{ label: tattoosAvailable
+            ? options.tattoo.find(item => item.id === (appearance.tattoo ?? "none"))?.label
+            : "Server update required" }}
+          tooltip={tattoosAvailable ? "Tattoo" : "Tattoo — server update required"}
+          disabled={disabled || !tattoosAvailable} onPress={() => openSection("tattoo")} />
       </div>
-      <GameButton variant="menu" className="wardrobe-body-extra" data-body-section="tattoo" data-controller-row
-        disabled={disabled || !tattoosAvailable} onPress={() => openSection("tattoo")}>
-        Tattoo{!tattoosAvailable && <small>Server update required</small>}
-      </GameButton>
     </div> : groomLayer === "sections" ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Hair sections">
         {HAIR_PIECES.map(([id, label]) => <GameButton key={id} variant="menu" data-hair-piece={id}
@@ -173,10 +174,13 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
         }}>Hair sections</GameButton>)}
     </div> : <div className="creator-panel wardrobe-body-options" key={piece ?? section}>
       {section === "hairstyle" && <CreatorHairstyles scope="catalog" choice={choice} onChoice={(_, change) => onChange(change)} busy={disabled} />}
-      {section === "tattoo" && <div className="creator-options wardrobe-body-grid" data-controller-row data-controller-columns="auto">
+      {section === "tattoo" && <div className="creator-options wardrobe-body-grid wardrobe-tattoo-options" data-controller-row data-controller-columns="auto">
         {options.tattoo.map(option => <CreatorOption key={option.id} id={option.id} label={option.label}
           selected={option.id === (appearance.tattoo ?? "none")} busy={disabled || !tattoosAvailable}
-          onPick={() => onChange({ tattoo: option.id })}>{option.label}</CreatorOption>)}
+          onPick={() => onChange({ tattoo: option.id })}>
+          <span className="wardrobe-body-picture"><TattooPreview tattoo={option.id} /></span>
+          <span className="wardrobe-body-tile-label">{option.label}</span>
+        </CreatorOption>)}
       </div>}
       {colorStep && field && <CreatorColors step={colorStep} choice={colorChoice} onChoice={pickColor} busy={disabled}
         wardrobeField={{ channel: field, renderSample: (option, preset) => <>

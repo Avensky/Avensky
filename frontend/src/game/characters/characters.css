@@ -172,6 +172,7 @@ button.character-header-profile { cursor: pointer; }
   gap: clamp(8px, 2vw, 24px);
   flex: 1;
   width: 100%;
+  min-width: 0;
   min-height: 0;
   margin-inline: auto;
   padding: clamp(6px, 2.5dvh, 24px) clamp(8px, 2.4vw, 30px);
@@ -271,11 +272,11 @@ button.character-header-profile { cursor: pointer; }
   grid-template-columns: minmax(122px, 24%) minmax(0, 1fr) minmax(122px, 24%);
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: clamp(5px, 1vw, 14px);
-  padding: clamp(5px, 1.4dvh, 14px) clamp(6px, 1.3vw, 16px);
+  padding: clamp(5px, 1.4dvh, 14px) clamp(6px, 1.3vw, 16px) 0;
 }
 .character-page--editor .character-stage { grid-area: 1 / 2; }
 .character-page--editor .character-controls {
-  align-self: start;
+  align-self: stretch;
   max-height: 100%;
   box-sizing: border-box;
   justify-content: flex-start;

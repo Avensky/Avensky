@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ColorSwatch, ColorSwatchButton } from "../../components/menus/ColorSwatch";
 import { CHARACTER_APPEARANCE_OPTIONS, OUTFIT_THEMES, characterLook, type CharacterChoice } from "./characterCatalog";
 import { clothingColors, clothingPieceLabel, isUnderwearPiece, underwearColors, withClothingColors, type ClothingPiece, type PieceColors } from "./clothingPieces";
@@ -34,16 +34,23 @@ function ColorRow({ label, value, onChange, onReset }: {
   </PaletteRow>;
 }
 
-export function ClothingColorToolbar({ choice, piece, onChange }: {
+export function ClothingColorToolbar({ choice, piece, onChange, navigation }: {
   choice: CharacterChoice;
   piece: ClothingPiece;
   onChange: (next: CharacterChoice) => void;
+  navigation?: Ref<{ back: () => boolean }>;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const toolbar = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const focusPalette = useRef(false);
+  useImperativeHandle(navigation, () => ({ back() {
+    if (!open) return false;
+    setOpen(false);
+    toggle.current?.focus({ preventScroll: true });
+    return true;
+  } }));
   const look = characterLook(choice)!;
   const gown = piece === "dress" && look.garments?.dress === HOODED_GOWN;
   const dress = look.garments?.dress;
@@ -90,11 +97,15 @@ export function ClothingColorToolbar({ choice, piece, onChange }: {
     if (!open) return;
     if (focusPalette.current) toolbar.current?.querySelector<HTMLButtonElement>(".dressing-color-preset")?.focus();
     const closeOutside = (event: MouseEvent) => {
+      // Shared Back owns one step. Do not close here and then let the same
+      // click also leave the item inspector.
+      if (navigation && event.target instanceof window.Element
+        && event.target.closest("[data-header-back], .controller-shortcut-back")) return;
       if (event.target instanceof window.Node && !toolbar.current?.contains(event.target)) setOpen(false);
     };
     document.addEventListener("click", closeOutside, true);
     return () => document.removeEventListener("click", closeOutside, true);
-  }, [open]);
+  }, [open, navigation]);
 
   return <section ref={toolbar} className="dressing-color-toolbar" aria-label="Clothing colors" onKeyDownCapture={event => {
     if (!open || event.key !== "Escape") return;

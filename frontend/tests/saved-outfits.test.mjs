@@ -70,7 +70,7 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     const button = label => [...document.querySelectorAll('button')].find(node => node.textContent.trim() === label);
     assert(button('Save outfit').disabled);
     assert.equal(document.querySelector('[aria-label="Try on Night"]'), null);
-    const layerCheck = document.querySelector('[aria-label="Try on Layer check"]').textContent;
+    const layerCheck = document.querySelector('[aria-label="Try on Layer check"]').getAttribute('aria-description');
     assert.match(layerCheck, /Top 01/);
     assert.match(layerCheck, /Socks 01/);
     assert.doesNotMatch(layerCheck, /Underbust|Gothic Skirt|Bow tie|Wide over/);
@@ -97,7 +97,7 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
 
     await act(async () => client.receiveSocialResult({ request_id: sent[0].request_id, ok: true, data: confirmed }));
     await act(async () => receive(oldProgression));
-    const harborPractice = document.querySelector('[aria-label="Try on Harbor practice"]').textContent;
+    const harborPractice = document.querySelector('[aria-label="Try on Harbor practice"]').getAttribute('aria-description');
     assert.match(harborPractice, /Underbust.*Village petticoat.*Wide over/);
     assert.doesNotMatch(harborPractice, /Gothic Skirt/, 'the saved outer skirt stays off');
     assert.doesNotMatch(harborPractice, /Bow tie/);

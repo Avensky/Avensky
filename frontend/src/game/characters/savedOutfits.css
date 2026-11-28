@@ -14,16 +14,16 @@
 }
 .saved-outfits .menu-control {
   min-width: 0;
-  min-height: 28px;
+  min-height: 44px;
   padding: 4px 6px;
   border: 1px solid var(--app-line);
   border-radius: 0;
-  clip-path: var(--dressing-control-shape);
   background: var(--dressing-raised);
   color: var(--app-text);
   font-size: 11px;
   line-height: 1.25;
 }
+.saved-outfits .menu-control:not(.chamfered-frame) { clip-path: var(--dressing-control-shape); }
 .saved-outfit-form input, .saved-outfit-form button {
   box-sizing: border-box;
   width: 100%;
@@ -31,13 +31,22 @@
 .saved-outfit-form input { text-transform: none; cursor: text; }
 .saved-outfit-form button { justify-content: center; }
 .saved-outfit-message { margin: 0; overflow-wrap: anywhere; }
-.saved-outfit-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.saved-outfit-list li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; }
+.saved-outfit-list { display: grid; gap: 8px; margin: 0; padding: 0; }
+.saved-outfit-row { display: grid; gap: 3px; min-width: 0; }
+.saved-outfit-cards, .saved-outfit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; }
 .saved-outfit-preview.menu-control {
-  display: grid;
-  grid-template-columns: min(65%, 11.25rem) minmax(0, 1fr);
-  gap: 2px 7px;
-  align-content: center;
+  --frame-top-cut: 0px;
+  --frame-bottom-cut: 0px;
+  --frame-cut-tl: clamp(16px, 2.5vw, 32px);
+  --frame-cut-tr: 6px;
+  --frame-cut-br: 8px;
+  --frame-cut-bl: 6px;
+  --frame-line-color: var(--app-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border: 0;
   justify-content: stretch;
   white-space: normal;
   text-align: left;
@@ -45,16 +54,17 @@
   overflow-wrap: anywhere;
 }
 .saved-outfit-preview .wardrobe-thumbnail {
-  grid-area: 1 / 1 / span 2;
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 4;
   min-height: 0;
+  max-height: clamp(64px, calc(100cqh - 4rem), 240px);
   align-self: center;
   background: var(--app-panel);
 }
-.saved-outfit-preview strong { align-self: end; font-size: max(1em, 13px); }
-.saved-outfit-preview small { align-self: start; color: var(--app-muted); font-size: max(.9em, 11px); }
-.saved-outfit-delete.menu-control { display: grid; place-items: center; align-self: center; min-height: 44px; padding: 3px; }
+.saved-outfit-preview .wardrobe-thumbnail img { object-fit: contain; }
+.saved-outfit-preview strong { align-self: stretch; padding: .3rem .5rem; font-size: max(1em, 13px); }
+.saved-outfit-preview:is(:focus-visible, [data-pressing]) { --frame-line-color: var(--app-accent); --frame-line-width: 2px; }
+.saved-outfit-delete.menu-control { display: grid; place-items: center; justify-self: end; align-self: center; width: 44px; min-height: 44px; padding: 3px; }
 .saved-outfit-delete svg { width: 15px; height: 15px; }
 
 .saved-outfit-sources { display: flex; gap: 4px; }

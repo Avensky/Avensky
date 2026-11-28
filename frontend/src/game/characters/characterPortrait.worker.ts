@@ -1,6 +1,7 @@
 import { preparePortraitOutfit, renderWardrobeThumbnail } from "./wardrobeThumbnail.worker";
 import { Box3, LoadingManager, Mesh, OrthographicCamera, Vector3, type Object3D } from "three";
 import { frameHairThumbnail } from "./hairThumbnail";
+import { prepareHairPreviewWearer } from "./hairPreviewWearer";
 import { loadPortraitAsset, renderPortraitImage } from "./portraitRendering";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -66,11 +67,12 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
   const decoder = new DRACOLoader(manager).setDecoderPath("/draco/").setWorkerLimit(1);
   const loader = new GLTFLoader(manager).setDRACOLoader(decoder).setMeshoptDecoder(MeshoptDecoder);
   let model: ReturnType<typeof prepareVillager> | undefined;
+  let releaseHairWearer: (() => void) | undefined;
   try {
     const loadScene = (url: string) => loadPortraitAsset(loader, url);
     const selectedHair = installedHairStyles(look.character.id).find(style => style.id === look.appearance.hair);
     if (hairstylePreview) {
-      // Every cut uses the same dressed portrait rig. Garment previews and the live garage keep their own assets.
+      // Every cut uses the same plain reference rig. The live garage keeps its equipped outfit.
       const [actor, hair] = await Promise.all([
         loadScene(modelUrl), selectedHair && loadScene(selectedHair.url).catch(() => undefined),
       ]);
@@ -79,8 +81,20 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       model = prepareVillager(actor, { female: look.female, hairSource: source });
       applyVillagerLook(model, look);
       const root = model.root;
+      const skeleton = getWardrobeActorBody(actor)?.skeleton;
+      let donor = skeleton && getWardrobeBodyDonor(actor, skeleton);
+      if (look.female && skeleton && !donor) {
+        for (const url of WARDROBE_BODY_DONOR_URLS) {
+          donor = await loadScene(url).then(scene => getWardrobeBodyDonor(scene, skeleton), () => undefined);
+          if (donor) break;
+        }
+        if (!donor) throw Error("The hairstyle reference body is unavailable.");
+      }
       const cut = source ? model.fittedHair : root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
       if (!cut) throw Error("The hairstyle preview is unavailable.");
+      const neck = root.getObjectByName("neck_01")?.getWorldPosition(new Vector3());
+      const longCut = !neck || new Box3().setFromObject(cut, true).min.y < neck.y - .075;
+      releaseHairWearer = prepareHairPreviewWearer(root, donor, longCut);
       const parts = [cut];
       if (model.hat?.visible) parts.push(model.hat);
       // The stock cut is open beneath its bonnet. Profile shows its fringe and braid together.
@@ -116,6 +130,7 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
     model.root.updateMatrixWorld(true);
     return await renderPortraitImage(model.root, characterCamera(model), PORTRAIT_SIZE);
   } finally {
+    releaseHairWearer?.();
     model?.dispose();
     decoder.dispose();
   }

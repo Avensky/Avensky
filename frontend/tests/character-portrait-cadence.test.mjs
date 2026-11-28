@@ -461,10 +461,11 @@ test('portrait worker renders authored GLTF assets and skips missing character m
     requests.length = 0;
     await handler({ data: { ...styleJob, hairstylePreview: true } });
     assert.equal(response.image?.type, 'image/webp', response.error);
-    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl], 'a fitted style uses its cut and the dressed portrait rig without loading a wardrobe catalog');
+    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl], 'a full portrait rig supplies the clean reference skin without loading a wardrobe catalog');
 
     assert.ok(renderedMeshes.at(-1).includes('Hair_01'), 'the fitted hairstyle is visible');
-    assert.ok(renderedMeshes.at(-1).includes('BODY_WARDROBE'), 'the wearer is visible behind the fitted style');
+    assert.ok(renderedMeshes.at(-1).includes('hair-preview-reference-body'), 'clean reference skin is visible behind the fitted style');
+    assert.ok(!renderedMeshes.at(-1).includes('BODY_WARDROBE'), 'the source body cannot overlap the reference skin');
 
     const dress = { url: 'http://localhost/dress.gltf', item: getWardrobeGarment('linen-nightgown') };
     for (const { label, actor, primary, fallback, donorRequests, fitted } of [
