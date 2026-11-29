@@ -9,7 +9,7 @@ export function createDialogueDirector(catalog, options = {}) {
   const relationshipRank = ["stranger", "acquaintance", "friend", "best_friend"];
   const recent = [], seen = new Map(), cooldown = new Map(), listeners = new Set();
   const maxAge = 5000;
-  let scene = null, active = null, snapshot = null, lastIdleAt = -Infinity, clock = 0;
+  let scene = null, active = null, snapshot = null, lastIdleAt = -Infinity, clock = 0, lastSpeakerId = null;
   function monotonic(now) {
     if (!Number.isFinite(now) || now < clock) return false;
     clock = now;
@@ -26,7 +26,7 @@ export function createDialogueDirector(catalog, options = {}) {
   }
   function setScene(next) {
     if (scene?.key === next?.key && scene?.context === next?.context && scene?.speakerId === next?.speakerId) return;
-    const speakerChanged = scene?.speakerId !== next?.speakerId;
+    const speakerChanged = next && lastSpeakerId !== next.speakerId;
     clear();
     if (speakerChanged) {
       recent.length = 0;
@@ -34,6 +34,7 @@ export function createDialogueDirector(catalog, options = {}) {
       cooldown.clear();
       lastIdleAt = -Infinity;
     }
+    if (next) lastSpeakerId = next.speakerId;
     scene = next ? {...next} : null;
   }
   function match(p, fields) {
@@ -156,3 +157,4 @@ export function createDialogueDirector(catalog, options = {}) {
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
+
