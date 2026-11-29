@@ -164,7 +164,8 @@
     "ambientMultiplayer": "Only consenting speakers and authorized listeners in same session; lobby/team scopes must not broadcast to opponents.",
     "predicateEvaluation": "Fail closed on missing or stale fields; explicit true/false and typed comparisons. Entry predicates combine with trigger predicates.",
     "lineSelection": "Use neutral universal fallback for every tactical intent; personality preferences weight variants, never gate commands.",
-    "mapVoice": "Only one accepted ping or referencing command voice per dedupe group and event; no auto ping on sound detection."
+    "mapVoice": "Only one accepted ping or referencing command voice per dedupe group and event; no auto ping on sound detection.",
+    "emoteCues": "Semantic animation requests only; map to existing pose/animation registry in adapters, skip if unsupported or unsafe to animate; never interrupt driving controls."
   },
   "triggers": [
     {
@@ -1881,7 +1882,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -1895,7 +1896,7 @@
           "value": "hello"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "hello",
       "universal": true,
       "createsPing": false,
@@ -1913,7 +1914,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -1927,7 +1928,7 @@
           "value": "thanks"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "thanks",
       "universal": true,
       "createsPing": false,
@@ -1945,7 +1946,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -1959,7 +1960,7 @@
           "value": "sorry"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "sorry",
       "universal": true,
       "createsPing": false,
@@ -1977,7 +1978,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -1991,7 +1992,7 @@
           "value": "good_job"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "good_job",
       "universal": true,
       "createsPing": false,
@@ -2009,7 +2010,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -2023,7 +2024,7 @@
           "value": "yes"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "yes",
       "universal": true,
       "createsPing": false,
@@ -2041,7 +2042,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -2055,7 +2056,7 @@
           "value": "no"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "no",
       "universal": true,
       "createsPing": false,
@@ -2073,7 +2074,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -2087,7 +2088,7 @@
           "value": "good_luck"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "good_luck",
       "universal": true,
       "createsPing": false,
@@ -2105,7 +2106,7 @@
         "lobby"
       ],
       "scope": "team",
-      "priority": 90,
+      "priority": 60,
       "cooldownSeconds": 3,
       "predicates": [
         {
@@ -2119,7 +2120,7 @@
           "value": "goodbye"
         }
       ],
-      "interruptible": false,
+      "interruptible": true,
       "intent": "goodbye",
       "universal": true,
       "createsPing": false,
@@ -2382,6 +2383,200 @@
       "revealTargetLocation": false,
       "requiresPingId": false,
       "reportType": "command"
+    },
+    {
+      "id": "match.start",
+      "event": "match.started",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 10,
+      "predicates": [
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "matchActive",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "match.capture",
+      "event": "objective.captured",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 8,
+      "predicates": [
+        {
+          "field": "sameTeam",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "match.lost",
+      "event": "objective.lost",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 8,
+      "predicates": [
+        {
+          "field": "sameTeam",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "match.flag",
+      "event": "objective.flagReturned",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 8,
+      "predicates": [
+        {
+          "field": "sameTeam",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "match.win",
+      "event": "match.completed",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 10,
+      "predicates": [
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "result",
+          "op": "eq",
+          "value": "win"
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "match.loss",
+      "event": "match.completed",
+      "source": "server_validated",
+      "contexts": [
+        "match"
+      ],
+      "scope": "team",
+      "priority": 80,
+      "cooldownSeconds": 10,
+      "predicates": [
+        {
+          "field": "sameMatch",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "result",
+          "op": "eq",
+          "value": "loss"
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "health.low",
+      "event": "player.lowHealthCrossed",
+      "source": "client_observation",
+      "contexts": [
+        "match",
+        "free_roam"
+      ],
+      "scope": "self",
+      "priority": 100,
+      "cooldownSeconds": 30,
+      "predicates": [
+        {
+          "field": "isSelf",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "thresholdCrossed",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": false
+    },
+    {
+      "id": "health.healed",
+      "event": "player.healReceived",
+      "source": "server_validated",
+      "contexts": [
+        "match",
+        "free_roam"
+      ],
+      "scope": "self",
+      "priority": 65,
+      "cooldownSeconds": 20,
+      "predicates": [
+        {
+          "field": "isSelf",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "healApplied",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": true
     }
   ],
   "commands": [
@@ -7823,7 +8018,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "inspect_outfit"
         }
       ]
     },
@@ -7854,7 +8049,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "inspect_outfit"
         }
       ]
     },
@@ -7885,7 +8080,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "inspect_outfit"
         }
       ]
     },
@@ -8436,7 +8631,14 @@
       "language": "en-US",
       "tags": [],
       "eligibility": {
-        "activePingRequired": true
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "regroup"
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -11906,6 +12108,1902 @@
           "subtitle": "All set. Let's roll.",
           "speaker": "self",
           "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.corset.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "corset"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "corset"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.corset.001.01",
+          "text": "I like the silhouette of this one.",
+          "subtitle": "I like the silhouette of this one.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "pleased",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": "inspect_outfit"
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.corset.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "corset"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "corset"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.corset.002.01",
+          "text": "Maybe with a different top underneath.",
+          "subtitle": "Maybe with a different top underneath.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.skirt.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "skirt"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "skirt"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.skirt.001.01",
+          "text": "I like how this one moves.",
+          "subtitle": "I like how this one moves.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.skirt.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "skirt"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "skirt"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.skirt.002.01",
+          "text": "This would look great with boots.",
+          "subtitle": "This would look great with boots.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.dress.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "dress"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "dress"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.dress.001.01",
+          "text": "I could wear this somewhere nice.",
+          "subtitle": "I could wear this somewhere nice.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.dress.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "dress"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "dress"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.dress.002.01",
+          "text": "This needs the right shoes.",
+          "subtitle": "This needs the right shoes.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.boots.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "boots"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "boots"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.boots.001.01",
+          "text": "These look ready for a long day.",
+          "subtitle": "These look ready for a long day.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.boots.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "boots"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "boots"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.boots.002.01",
+          "text": "That's more my style.",
+          "subtitle": "That's more my style.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.coat.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "coat"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "coat"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.coat.001.01",
+          "text": "This could work on a colder day.",
+          "subtitle": "This could work on a colder day.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.coat.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "coat"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "coat"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.coat.002.01",
+          "text": "I like the way this layers.",
+          "subtitle": "I like the way this layers.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.top.001",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "top"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "top"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.top.001.01",
+          "text": "That's a nice change.",
+          "subtitle": "That's a nice change.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.top.002",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "top"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "top"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.top.002.01",
+          "text": "Maybe try it with a darker skirt.",
+          "subtitle": "Maybe try it with a darker skirt.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.sports.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "sports"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "sports"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.sports.001.01",
+          "text": "I'd love to take this through the mountains.",
+          "subtitle": "I'd love to take this through the mountains.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.sports.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "sports"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "sports"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.sports.002.01",
+          "text": "Now that's what I'm talking about.",
+          "subtitle": "Now that's what I'm talking about.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "excited",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.classic.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "classic"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "classic"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.classic.001.01",
+          "text": "There's something special about an old car.",
+          "subtitle": "There's something special about an old car.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.classic.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "classic"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "classic"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.classic.002.01",
+          "text": "Looks like it has a few stories.",
+          "subtitle": "Looks like it has a few stories.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.muscle.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "muscle"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "muscle"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.muscle.001.01",
+          "text": "That looks like a lot of engine.",
+          "subtitle": "That looks like a lot of engine.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.muscle.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "muscle"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "muscle"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.muscle.002.01",
+          "text": "I'd like to hear it running.",
+          "subtitle": "I'd like to hear it running.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.compact.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "compact"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "compact"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.compact.001.01",
+          "text": "This would be handy downtown.",
+          "subtitle": "This would be handy downtown.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.compact.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "compact"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "compact"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.compact.002.01",
+          "text": "Finally, something easy to park.",
+          "subtitle": "Finally, something easy to park.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.aircraft.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "aircraft"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "aircraft"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.aircraft.001.01",
+          "text": "I'd like to see the city from up there.",
+          "subtitle": "I'd like to see the city from up there.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.aircraft.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "aircraft"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "vehicleCategory",
+            "op": "eq",
+            "value": "aircraft"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.aircraft.002.01",
+          "text": "Let's check the controls before takeoff.",
+          "subtitle": "Let's check the controls before takeoff.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.automotive.001",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "automotive"
+      ],
+      "eligibility": {
+        "speakerSpecialty": {
+          "speaker": "self",
+          "id": "automotive",
+          "minimum": 1
+        }
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.automotive.001.01",
+          "text": "I'd like to compare its steering and suspension setup.",
+          "subtitle": "I'd like to compare its steering and suspension setup.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.automotive.002",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "automotive"
+      ],
+      "eligibility": {
+        "speakerSpecialty": {
+          "speaker": "self",
+          "id": "automotive",
+          "minimum": 1
+        }
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.automotive.002.01",
+          "text": "Power's one thing. I'd like to see how it handles.",
+          "subtitle": "Power's one thing. I'd like to see how it handles.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.attack.001",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "attack"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "attack"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.attack.001.01",
+          "text": "Attack at the marker.",
+          "subtitle": "Attack at the marker.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.attack.002",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "attack"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "attack"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.attack.002.01",
+          "text": "Let's push toward the marked objective.",
+          "subtitle": "Let's push toward the marked objective.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.defend.001",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "defend"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "defend"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.defend.001.01",
+          "text": "Defend the marked area.",
+          "subtitle": "Defend the marked area.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.defend.002",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "defend"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "defend"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.defend.002.01",
+          "text": "Hold around that marker.",
+          "subtitle": "Hold around that marker.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.danger.001",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "danger"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "danger"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.danger.001.01",
+          "text": "Watch out around the marker.",
+          "subtitle": "Watch out around the marker.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.danger.002",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "danger"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "danger"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.danger.002.01",
+          "text": "Be careful near my mark.",
+          "subtitle": "Be careful near my mark.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.suspected_movement.001",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "suspected_movement"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "suspected_movement"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.suspected_movement.001.01",
+          "text": "Check near the marker. I'm not sure what I heard.",
+          "subtitle": "Check near the marker. I'm not sure what I heard.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.suspected_movement.002",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "suspected_movement"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "suspected_movement"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.suspected_movement.002.01",
+          "text": "Possible movement around there.",
+          "subtitle": "Possible movement around there.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.assistance.001",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "assistance"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "assistance"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.assistance.001.01",
+          "text": "I could use help at the marker.",
+          "subtitle": "I could use help at the marker.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "map.ping.assistance.002",
+      "type": "line",
+      "triggerId": "map.ping",
+      "category": "tactical",
+      "language": "en-US",
+      "tags": [
+        "assistance"
+      ],
+      "eligibility": {
+        "activePingRequired": true,
+        "predicates": [
+          {
+            "field": "pingType",
+            "op": "eq",
+            "value": "assistance"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "map.ping.assistance.002.01",
+          "text": "Can someone meet me at my mark?",
+          "subtitle": "Can someone meet me at my mark?",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.start.001",
+      "type": "line",
+      "triggerId": "match.start",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.start.001.01",
+          "text": "Alright, let's work together.",
+          "subtitle": "Alright, let's work together.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.start.002",
+      "type": "line",
+      "triggerId": "match.start",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.start.002.01",
+          "text": "Good luck, everyone.",
+          "subtitle": "Good luck, everyone.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.capture.001",
+      "type": "line",
+      "triggerId": "match.capture",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.capture.001.01",
+          "text": "We captured the objective!",
+          "subtitle": "We captured the objective!",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.capture.002",
+      "type": "line",
+      "triggerId": "match.capture",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.capture.002.01",
+          "text": "Nice work. Keep it up.",
+          "subtitle": "Nice work. Keep it up.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.lost.001",
+      "type": "line",
+      "triggerId": "match.lost",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.lost.001.01",
+          "text": "We've lost the objective.",
+          "subtitle": "We've lost the objective.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.lost.002",
+      "type": "line",
+      "triggerId": "match.lost",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.lost.002.01",
+          "text": "Let's regroup.",
+          "subtitle": "Let's regroup.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.flag.001",
+      "type": "line",
+      "triggerId": "match.flag",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.flag.001.01",
+          "text": "Our flag is back.",
+          "subtitle": "Our flag is back.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.flag.002",
+      "type": "line",
+      "triggerId": "match.flag",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.flag.002.01",
+          "text": "Good recovery, everyone.",
+          "subtitle": "Good recovery, everyone.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.win.001",
+      "type": "line",
+      "triggerId": "match.win",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.win.001.01",
+          "text": "That's a win. Great work!",
+          "subtitle": "That's a win. Great work!",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.win.002",
+      "type": "line",
+      "triggerId": "match.win",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.win.002.01",
+          "text": "We pulled it off.",
+          "subtitle": "We pulled it off.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.loss.001",
+      "type": "line",
+      "triggerId": "match.loss",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.loss.001.01",
+          "text": "We'll get them next time.",
+          "subtitle": "We'll get them next time.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "match.loss.002",
+      "type": "line",
+      "triggerId": "match.loss",
+      "category": "objective",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "match.loss.002.01",
+          "text": "Good effort, everyone.",
+          "subtitle": "Good effort, everyone.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "health.low.001",
+      "type": "line",
+      "triggerId": "health.low",
+      "category": "support",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "health.low.001.01",
+          "text": "I'm not doing too well.",
+          "subtitle": "I'm not doing too well.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "health.low.002",
+      "type": "line",
+      "triggerId": "health.low",
+      "category": "support",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "health.low.002.01",
+          "text": "I need to recover.",
+          "subtitle": "I need to recover.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "health.healed.001",
+      "type": "line",
+      "triggerId": "health.healed",
+      "category": "support",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "health.healed.001.01",
+          "text": "Thanks for the help.",
+          "subtitle": "Thanks for the help.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "health.healed.002",
+      "type": "line",
+      "triggerId": "health.healed",
+      "category": "support",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "health.healed.002.01",
+          "text": "That's better. Thank you.",
+          "subtitle": "That's better. Thank you.",
+          "speaker": "self",
+          "personalityPreference": null,
           "emotion": "neutral",
           "delivery": "natural conversational",
           "voiceProfile": "character_assigned",
