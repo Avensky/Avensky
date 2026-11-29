@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useUIStore } from "../../store/menus/uiStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
@@ -22,9 +22,11 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const localAllowed = useSocialStore(canUseDeviceCharacter);
   const local = useLocalCharacter(localAllowed && (screen === "main" || screen === "heroes"));
   const speakerId = dialogueActorKey(owner, slot, savedRig ?? local?.id);
-  const context: GarageDialogueContext | null = blocked || parking || !subtitles || !speakerId ? null
-    : screen === "main" ? editing ? "world_editor" : "garage"
-    : screen === "heroes" && workshopReady ? "heroes" : null;
+  const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
+  const context = blocked || parking || !subtitles || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
+  const routeKey = JSON.stringify([speakerId, route]);
+  const announced = useRef<string | null>(null);
+  useLayoutEffect(() => { if (announced.current !== routeKey) announced.current = null; }, [routeKey]);
   const snapshot = useSyncExternalStore(dialogueDirector.subscribe, dialogueDirector.getSnapshot, () => null);
 
   useLayoutEffect(() => {
@@ -33,12 +35,14 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     // Avoid playing a route greeting on a reversible focus/hover or StrictMode
     // effect rehearsal. This runs only after the visible route has committed.
     const enter = window.setTimeout(() => {
+      if (announced.current === routeKey || document.hidden) return;
+      announced.current = routeKey;
       if (context === "garage") emitGarageDialogue("garage.enter", { transitionComplete: true });
       else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
         { station: context, transitionComplete: true });
     }, 300);
     return () => { window.clearTimeout(enter); deactivate(); };
-  }, [context, speakerId]);
+  }, [context, speakerId, routeKey]);
 
   useEffect(() => {
     if (!snapshot || !context) return;
@@ -88,3 +92,4 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     </div>}
   </div>;
 }
+
