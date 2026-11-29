@@ -49,3 +49,15 @@ function verify(create, catalog, assert) {
   return cases;
 }
 test('director contracts, interruption, authorization and conversation turns',()=>{ verify(createDialogueDirector,catalog,assert.equal); });
+test('rank unlocks are fail closed, including malformed and missing attributes',()=>{
+ const entry=catalog.entries.find(e=>e.id==='idle.rank.attributes.intellect.6');
+ assert.ok(entry);
+ const trigger=catalog.triggers.find(t=>t.id==='idle.solo');
+ for(const [attributes,result] of [[undefined,'no_candidate'],[{intellect:5},'no_candidate'],[{intellect:6},'started'],[{intellect:10},'started'],[{intellect:11},'no_candidate'],[{intellect:6.5},'no_candidate'],[{intellect:'6'},'no_candidate']]){
+  const director=createDialogueDirector({...catalog,entries:[entry]});
+  director.setScene({key:'garage',context:'garage',speakerId:'self'});
+  assert.equal(director.submit({id:'rank-test',sceneKey:'garage',context:'garage',triggerId:trigger.id,event:trigger.event,source:trigger.source,occurredAt:0,
+   actors:{self:{id:'self',consents:true,attributes}},fields:{combatActive:false,speechChannelAvailable:true,idleEligible:true,alone:true}},0),result);
+ }
+ assert.ok(catalog.entries.filter(e=>e.eligibility.universal).every(e=>!e.eligibility.speakerRanks));
+});
