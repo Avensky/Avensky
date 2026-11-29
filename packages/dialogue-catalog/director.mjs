@@ -54,6 +54,12 @@ export function createDialogueDirector(catalog, options = {}) {
         !actors.A.consents || !actors.B.consents || (e.participants ?? 2) !== 2)) return false;
     if (entry.lines.some(line => !actors[line.speaker]?.consents)) return false;
     if (e.speakerSpecialty && (actors[e.speakerSpecialty.speaker]?.specialties?.[e.speakerSpecialty.id] ?? 0) < e.speakerSpecialty.minimum) return false;
+    if (e.speakerRanks && !e.speakerRanks.every(requirement => {
+      const {speaker,pool,id,minimum}=requirement;
+      if (!["attributes","traits","specialties"].includes(pool)) return false;
+      const rank=actors[speaker]?.[pool]?.[id];
+      return Number.isSafeInteger(rank) && Number.isSafeInteger(minimum) && minimum>=1 && rank>=minimum && rank<=({attributes:10,traits:5,specialties:2}[pool]);
+    })) return false;
     if (trigger.universal && !e.universal) return false;
     return true;
   }
@@ -64,7 +70,7 @@ export function createDialogueDirector(catalog, options = {}) {
       return Number.isFinite(value) ? Math.max(0, Math.min(5, value)) : 0;
     });
     // Prefer specific verified conditions; neutral lines remain a universal fallback.
-    return 1 + traits.reduce((a,b) => a+b,0)/traits.length + 2*(entry.eligibility.predicates?.length ?? 0) + (entry.eligibility.speakerSpecialty ? 2 : 0);
+    return 1 + traits.reduce((a,b) => a+b,0)/traits.length + 2*(entry.eligibility.predicates?.length ?? 0) + (entry.eligibility.speakerSpecialty ? 2 : 0) + (entry.eligibility.speakerRanks?.length ?? 0);
   }
   function choose(items, event) {
     const fresh = items.filter(e => !recent.includes(e.id));
@@ -157,4 +163,3 @@ export function createDialogueDirector(catalog, options = {}) {
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
-
