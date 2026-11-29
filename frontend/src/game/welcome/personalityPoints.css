@@ -268,3 +268,31 @@
   .personality-point-row[data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
   .personality-point-marks i[data-filled] { background: Highlight; forced-color-adjust: none; }
 }
+
+/* Layered character menu: the tile grid OR its child, never both. */
+.character-build-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;pointer-events:auto}
+.character-build-tile {position:relative;display:grid!important;align-items:end;isolation:isolate;min-height:clamp(70px,14vh,116px);min-width:0;padding:8px!important;overflow:hidden;color:var(--garage-menu-ink,var(--app-text));background:var(--garage-menu-row,var(--app-panel));border:0!important;border-radius:0!important;--frame-line-color:var(--garage-menu-line,var(--app-line));text-align:left}
+.character-build-tile:focus-visible,.character-build-tile[data-pressing] {--frame-line-color:var(--garage-menu-accent,var(--app-accent));--frame-line-width:2px;background:var(--app-raised)}
+.character-build-tile:last-child {grid-column:1/-1}
+.build-tile-art {position:absolute;right:0;top:0;height:100%;width:65%;color:var(--garage-menu-accent,var(--app-accent));opacity:.7;z-index:-2;pointer-events:none}
+.character-build-tile:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--app-panel) 5%,color-mix(in srgb,var(--app-panel) 75%,transparent) 45%,transparent 100%);pointer-events:none}
+.build-tile-copy {display:grid;gap:3px;min-width:0;text-shadow:0 1px 2px var(--app-panel)}
+.build-tile-copy strong {display:flex;gap:5px;align-items:center;font-size:calc(.95rem * var(--menu-text-scale,1));font-style:italic;line-height:1.15}
+.build-tile-copy strong .menu-icon,.build-layer-back .menu-icon {width:1.1em;height:1.1em;flex:none}
+.build-tile-copy small,.character-talents small {font-size:calc(.72rem * var(--menu-text-scale,1));color:var(--garage-menu-muted,var(--app-muted));line-height:1.2}
+.character-build-heading {display:flex;gap:8px;align-items:center;min-height:44px;pointer-events:auto}
+.character-build-heading>strong {color:var(--garage-menu-accent,var(--app-accent));font-style:italic}
+.build-layer-back {display:flex;gap:5px;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:4px 10px!important;border:0!important;color:var(--app-text);background:var(--app-panel);--frame-line-color:var(--app-line)}
+.build-layer-back:focus-visible {--frame-line-color:var(--app-accent);--frame-line-width:2px}
+.character-talents {display:grid;grid-template-rows:auto minmax(44px,1fr) auto auto;gap:5px;min-height:0;min-width:0;pointer-events:auto}
+.character-talent-list {overflow-y:auto;min-height:0;max-height:45dvh;overscroll-behavior:contain}
+.character-talent-list h3 {font-size:.8rem;color:var(--app-accent);margin:7px 0 3px}
+.character-talent-row {display:flex;justify-content:space-between;gap:5px;align-items:center;padding:5px;background:var(--app-panel);border-bottom:1px solid var(--app-line);font-size:.8rem}
+.character-build-growth {display:grid;gap:6px;min-width:0}
+.character-build-growth .character-build-tiles {max-height:55dvh}
+@media (orientation:landscape) and (max-height:500px) {
+ .character-build-tile {min-height:58px}
+ .character-build-tiles {gap:3px}
+ .build-tile-copy strong {font-size:calc(.84rem * var(--menu-text-scale,1))}
+ .build-tile-copy small {font-size:calc(.68rem * var(--menu-text-scale,1))}
+}
