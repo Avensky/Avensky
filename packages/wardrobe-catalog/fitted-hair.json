@@ -111,5 +111,29 @@
     "url": "/models/characters/female/wardrobe/alpha/space-buns.glb",
     "sha256": "1765971a2add6f9221ac2aa11f2154cb2f11272aa374d86f34af5c350074ecf6",
     "size": 24199444
+  },
+  {
+    "id": "Curly_01",
+    "label": "Loose Curl Mane",
+    "mesh": "Curly_01",
+    "url": "/models/characters/female/hair/Curly_01_espresso.glb",
+    "sha256": "03f93b6440367082e05c763b19aa085b8936275ace627e7b3f66eae94c532083",
+    "size": 7999860
+  },
+  {
+    "id": "Curly_02",
+    "label": "Curly High Ponytail",
+    "mesh": "Curly_02",
+    "url": "/models/characters/female/hair/Curly_02_espresso.glb",
+    "sha256": "e928154cc1982129eb6b99e3096e4a7f62ac45c4ef774f86e811169227627aab",
+    "size": 18165172
+  },
+  {
+    "id": "Curly_03",
+    "label": "Side-Swept Curls",
+    "mesh": "Curly_03",
+    "url": "/models/characters/female/hair/Curly_03_espresso.glb",
+    "sha256": "85ec9afc1ea6a21c141ab07477027fc2edbb30aaf59d57623c9ccfbe32ca6bf1",
+    "size": 19476192
   }
 ]
