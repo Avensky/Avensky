@@ -45,7 +45,7 @@
   overflow: visible;
   font-style: italic;
 }
-:is(.menu-frame-header, .garage-entry-header).angled-tab-header > div:first-child {
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child {
   position: relative;
   z-index: 3;
   isolation: isolate;
@@ -63,7 +63,7 @@
   clip-path: var(--angled-title-shape);
   filter: drop-shadow(0 0 1px var(--app-accent));
 }
-:is(.menu-frame-header, .garage-entry-header).angled-tab-header > div:first-child::before {
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -72,8 +72,8 @@
   background: var(--angled-title-fill);
   clip-path: var(--angled-title-shape);
 }
-.menu-frame-header.angled-tab-header > div:first-child > h1,
-.garage-entry-header.angled-tab-header > .garage-entry-brand:first-child > span {
+.menu-frame-header.angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child > h1,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child > span {
   min-width: 0;
   overflow: hidden;
   color: var(--app-text);
@@ -90,24 +90,26 @@
   .angled-tab-header { --angled-tab-cut: 10px; --angled-title-tracking: .015em; }
 }
 
-.menu-frame-header.menu-frame-header--compact > div:first-child,
-.garage-entry-header.angled-tab-header > .garage-entry-brand:first-child {
+.menu-frame-header.menu-frame-header--compact .menu-frame-title:first-child,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
   flex: 0 0 auto;
   gap: 6px;
   margin-inline-end: auto;
 }
-.menu-frame-header.angled-tab-header.menu-frame-header--compact > div:first-child,
-.garage-entry-header.angled-tab-header > .garage-entry-brand:first-child {
+.menu-frame-header.angled-tab-header.menu-frame-header--compact .menu-frame-title:first-child,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
   padding: 0 calc(var(--angled-title-cut) + 5px) 0 var(--angled-brand-padding);
 }
-.menu-frame-header.menu-frame-header--compact > div:first-child > h1,
-.garage-entry-header.angled-tab-header > .garage-entry-brand:first-child > span {
+.menu-frame-header.menu-frame-header--compact .menu-frame-title:first-child > h1,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child > span {
   font-size: calc(clamp(14px, 1.6vw, 20px) * var(--menu-text-scale, 1));
 }
 /* Center the controls within the painted face. A Back tab's touch target can
    extend below this row without changing the visible alignment. */
-.garage-entry-header.angled-tab-header > .garage-entry-brand:first-child {
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
   display: grid;
+  inline-size: max-content;
+  font-family: ui-sans-serif, system-ui, sans-serif;
   column-gap: 0;
   padding-inline-start: var(--angled-start-padding);
   grid-auto-flow: column;
@@ -115,7 +117,7 @@
   align-content: start;
   align-items: center;
 }
-.garage-entry-header.angled-tab-header > .garage-entry-brand-back:first-child {
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:first-child {
   height: max(var(--angled-hit-min), var(--angled-header-height));
   border: 0;
   background: transparent;
@@ -124,7 +126,7 @@
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--angled-tab-cut)) var(--angled-tabs-height),
     calc(100% - var(--angled-title-cut)) var(--angled-header-height), calc(100% - var(--angled-title-cut)) 100%, 0 100%);
 }
-.garage-entry-header.angled-tab-header > .garage-entry-brand-back:first-child::before {
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:first-child::before {
   bottom: auto;
   height: calc(var(--angled-header-height) - 2 * var(--angled-edge-width));
 }
@@ -132,7 +134,10 @@
   content: ""; position: absolute; inset: 0 0 auto; z-index: -2; height: var(--angled-header-height);
   background: var(--angled-edge-color); clip-path: var(--angled-title-shape); pointer-events: none;
 }
-.garage-entry-brand-back > .menu-icon { flex: none; width: 18px; height: 18px; margin-inline-end: 6px; }
+.garage-entry-brand-back > .menu-icon { flex: none; width: 18px; height: 18px; margin-inline-end: 6px; transform: scaleX(-1); }
+@media (max-width: 26rem) and (orientation: portrait) {
+  .garage-entry-header.angled-tab-header .garage-entry-brand-back > span { display: none; }
+}
 /* The A emblem supplies the first letter visually. Keep the full name in the
    DOM for speech, including in the independently installed sign-in portal. */
 .garage-entry-brand > img + span::first-letter { font-size: 0; letter-spacing: 0; }
@@ -151,4 +156,26 @@ img.menu-logo--header,
   font-weight: 850;
   line-height: 1.1;
   text-transform: uppercase;
+}
+
+/* Wrap the complete left group as one item. A second line puts the actions
+   above it, and the empty top edge stays open when there are no actions. */
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header:has(> .angled-header-left),
+.garage-entry-header.angled-tab-header:has(> .garage-entry-brand) {
+  display: flex;
+  flex-flow: row wrap-reverse;
+  align-items: start;
+  align-content: start;
+}
+.angled-header-left {
+  display: flex;
+  align-items: start;
+  flex: 0 1 max-content;
+  min-width: 0;
+  max-width: 100%;
+}
+.angled-header-left > :is(.garage-entry-brand, .menu-frame-title) { flex: none; }
+.angled-tab-header > :is(.garage-entry-actions, .menu-header-actions) {
+  flex: none;
+  margin-inline-start: auto;
 }

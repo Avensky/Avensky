@@ -470,13 +470,12 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     const bodyCards = [...document.querySelectorAll('.wardrobe-body-category[data-body-section]')];
     assert.deepEqual(bodyCards.map(card => card.getAttribute('aria-label')),
-      ['Hairstyle', 'Hair color', 'Eyes', 'Makeup', 'Skin tone', 'Eyebrow tint']);
+      ['Hairstyle', 'Hair color', 'Eyes', 'Makeup', 'Skin tone', 'Eyebrow tint', 'Tattoo']);
     const previews = bodyCards.map(card => card.querySelector('[data-body-preview="' + card.dataset.bodySection + '"]'));
     assert.ok(previews.every(picture => picture?.querySelector('image')?.getAttribute('href')));
-    assert.equal(new Set(previews.map(picture => picture.querySelector('image').getAttribute('href'))).size, 1,
-      'all six categories share one cached image resource');
-    assert.equal(new Set(previews.map(picture => picture.getAttribute('viewBox'))).size, 6,
-      'each category shows its own feature crop');
+    const overview = previews.filter(picture => picture.dataset.bodyPreview !== 'tattoo');
+    assert.equal(new Set(overview.map(picture => picture.querySelector('image').getAttribute('href'))).size, 1);
+    assert.equal(new Set(overview.map(picture => picture.getAttribute('viewBox'))).size, 6);
     assert.equal(find('[data-creator-option], [data-creator-channel]'), null, 'the overview mounts only the category choices');
     const wardrobeStage = find('[data-character-viewport]');
     assert.ok(wardrobeStage);
@@ -918,7 +917,13 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
 
     assert.equal(find('[data-body-section=tattoo]').getAttribute('aria-disabled'), 'true', 'legacy servers lack the tattoo capability');
     await act(async () => social.setState({ bodyTattoosAvailable: true }));
-    await body.pick('tattoo', 'twin-band');
+    await click('[data-body-section=tattoo]');
+    const tattooSample = id => find('[data-creator-option="' + id + '"] [data-body-preview=tattoo]');
+    const categorySample = previews.find(picture => picture.dataset.bodyPreview === 'tattoo');
+    assert.equal(categorySample.getAttribute('viewBox'), tattooSample('twin-band').getAttribute('viewBox'));
+    assert.notEqual(tattooSample('none').getAttribute('viewBox'), tattooSample('twin-band').getAttribute('viewBox'));
+    assert.equal(tattooSample('none').querySelector('image').getAttribute('href'), categorySample.querySelector('image').getAttribute('href'));
+    await click('[data-creator-option=twin-band]');
     await act(async () => t.mock.timers.tick(350));
     const tattoo = requests.at(-1);
     assert.equal(tattoo.character.appearance.tattoo, 'twin-band');

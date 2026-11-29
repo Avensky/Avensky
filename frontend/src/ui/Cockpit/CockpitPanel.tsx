@@ -107,7 +107,7 @@ export function CockpitPanel() {
             <button className="menu-control" type="button" onClick={() => useUIStore.getState().openSettings("accessibility")}>Settings</button>
             <CabinClock />
           </>}>
-          {angled && <div className="tabbed-angled-scroll">{navigation}</div>}
+          {angled && navigation}
         </MenuFrameHeader>
         {!angled && navigation}
         {(tab==='lights'||tab==='wipers'||tab==='cruise')&&<nav className="cockpit-subtabs cockpit-column-tabs" aria-label="Column levers">{([['lights','LIGHTS'],['wipers','WIPERS'],['cruise','CRUISE']] as const).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>useUIStore.getState().setCockpitTab(id)}>{label}</button>)}</nav>}

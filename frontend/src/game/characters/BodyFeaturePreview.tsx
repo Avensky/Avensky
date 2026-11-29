@@ -4,6 +4,7 @@ import overview from "./bodyArt/body-features.webp";
 import complexion from "./bodyArt/body-complexion.webp";
 import hair from "./bodyArt/body-hair.webp";
 import makeup from "./bodyArt/body-makeup.webp";
+import tattoo from "./bodyArt/body-tattoo.webp?no-inline";
 
 type Feature = "hairstyle" | "hair" | "eyes" | "makeup" | "skin" | "brows";
 type Sheet = { src: string; columns: number; rows: number };
@@ -11,6 +12,7 @@ type Cell = { sheet: Sheet; index: number; reference?: string };
 const overviewSheet = { src: overview, columns: 3, rows: 2 };
 const hairSheet = { src: hair, columns: 2, rows: 2 };
 const skinSheet = { src: complexion, columns: 3, rows: 1 };
+const tattooSheet = { src: tattoo, columns: 2, rows: 1 };
 const makeupSheet = { src: makeup, columns: 3, rows: 1 };
 const overviewIndex: Record<Feature, number> = { hairstyle: 0, hair: 1, eyes: 2, makeup: 3, skin: 4, brows: 5 };
 
@@ -46,9 +48,11 @@ function PresetPigment({ x, y, palette }: { x: number; y: number; palette: HairP
 
 /** One cached photograph per material. The transparent pigment matte reveals the requested dye behind it. */
 export function BodyFeaturePreview({ feature, channel, tint, option, palette }: {
-  feature: Feature; channel?: string; tint?: string; option?: string; palette?: HairPalette;
+  feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette;
 }) {
-  const { sheet, index, reference } = (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };
+  const { sheet, index, reference }: Cell = feature === "tattoo"
+    ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
+    : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };
   const x = index % sheet.columns * 256, y = Math.floor(index / sheet.columns) * 192;
   const liner = channel === "eyeliner" && option && liners[option];
   return <svg className="wardrobe-feature-preview" data-body-preview={feature} aria-hidden="true" focusable="false"

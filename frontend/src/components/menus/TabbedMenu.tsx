@@ -187,7 +187,7 @@ export function TabbedMenu({
         <MenuFrameHeader title={title} titleId={`${panelId}-title`} eyebrow={eyebrow} compact={angled && !eyebrow}
           showProgress={!angled} backAction={{ onClick: onBack, label: backLabel }}
           className={angled ? `angled-tab-header${chamferTitle ? " angled-tab-header--chamfered" : ""}` : "tabbed-menu-header"}>
-          {angled && <div className="tabbed-angled-scroll">{navigation}</div>}
+          {angled && navigation}
         </MenuFrameHeader>
         {subtitle&&<p id={`${panelId}-description`} className="sr-only">{subtitle}</p>}
         {!angled && navigation}

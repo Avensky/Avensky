@@ -41,7 +41,7 @@ export function CareerPage(){
  </nav>;
  return <MenuFrame ref={root} className="game-ui menu-surface tabbed-menu career-page h-full w-full" role="dialog" aria-modal="true" aria-label="Career" tabIndex={-1} data-controller-rows>
   <MenuFrameHeader title="CAREER" eyebrow="" compact={angled} showProgress className={angled?'angled-tab-header':undefined} backAction={{onClick:back}}>
-   {angled&&<div className="tabbed-angled-scroll">{navigation}</div>}
+   {angled&&navigation}
   </MenuFrameHeader>
   {!angled&&navigation}
   <div className="career-profile-strip"><span className="career-profile-mark" aria-hidden="true">{name?.slice(0,1).toUpperCase()??'?'}</span><div><h2>{name??'YOUR CAREER'}</h2><p>{profile?.progression?`LEVEL ${profile.progression.level} · PRESTIGE ${profile.progression.prestige}`:'Connect your player profile'}<span> PLAYER RECORD</span></p></div><span className="career-alpha-tag">ALPHA</span></div>

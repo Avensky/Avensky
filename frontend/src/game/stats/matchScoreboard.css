@@ -131,7 +131,7 @@ section.match-scoreboard {
 .match-scoreboard .scoreboard-team .collapsible-menu-panel { --menu-panel-fill: var(--app-background); }
 .match-scoreboard .scoreboard-inspector .scoreboard-player-details { border: 0; padding: 2px; }
 @media (max-width: 760px) {
-  .match-scoreboard .menu-frame-header--compact > div:first-child > h1 { font-size: clamp(10px, 2.1vw, 16px); }
+  .match-scoreboard .menu-frame-header--compact .menu-frame-title > h1 { font-size: clamp(10px, 2.1vw, 16px); }
   .match-scoreboard .menu-frame-header .match-scoreboard-tools .menu-control { padding-inline: 4px; font-size: 7px; }
   .match-scoreboard .match-stats-table thead th { font-size: clamp(6px, 1.35vw, 9px); }
 }

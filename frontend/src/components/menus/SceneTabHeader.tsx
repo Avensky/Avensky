@@ -106,7 +106,7 @@ export function SceneTabHeader({
           disabled={backAction.disabled} onPress={backAction.onClick} /> : undefined}
         className={stationHeader ? "garage-station-header garage-entry-header angled-tab-header" : angled ? "angled-tab-header" : undefined}
       >
-        {angled && navigation && (stationHeader ? <div className="tabbed-angled-scroll">{navigation}</div> : navigation)}
+        {angled && navigation}
       </MenuFrameHeader>
       {!angled && navigation}
     </>
