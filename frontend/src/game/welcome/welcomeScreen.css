@@ -20,10 +20,10 @@
    brand in the opposite direction. Painted height and hit height are independent. */
 .welcome-screen > .garage-entry-header.angled-tab-header { inset-inline-end: 0; z-index: 3; }
 /* Controller focus remains visible even when the previous input was touch. */
-.garage-entry-header.angled-tab-header > .garage-entry-brand-back:is(:focus, :active, [data-pressing]):not([aria-disabled="true"]) {
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:is(:focus, :active, [data-pressing]):not([aria-disabled="true"]) {
   --angled-title-fill: var(--app-accent); color: var(--app-background);
 }
-.garage-entry-header.angled-tab-header > .garage-entry-brand-back:first-child:is(:focus, :active, [data-pressing]) > span { color: inherit; }
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:first-child:is(:focus, :active, [data-pressing]) > span { color: inherit; }
 @media (hover: hover) {
   .garage-entry-header .garage-entry-brand-back:hover { --angled-title-fill: var(--app-raised); }
 }

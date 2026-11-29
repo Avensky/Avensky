@@ -1,19 +1,11 @@
 .character-page > .fitting-rotation-grid {
-  grid-area: 2 / 1;
+  grid-area: rotation;
   place-self: end center;
   display: flex;
   gap: 2px;
   z-index: 2;
   pointer-events: none;
 }
-.character-page:is(.character-page--profile, .character-page--account) {
-  position: relative;
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-:is(.character-page--profile, .character-page--account) > .fitting-rotation-grid { grid-column: 1 / -1; }
-/* Keep the account sheet in the stage row, clear of its playback controls. */
-:is(.character-page--profile, .character-page--account) > .alpha-account-panel { grid-row: 1 / 2; bottom: 0; }
-.character-page--emotes > .fitting-rotation-grid { grid-area: 3 / 2; }
 .fitting-rotation-grid .fitting-rotation-button {
   display: grid;
   place-items: center;
@@ -28,6 +20,7 @@
   pointer-events: auto;
   touch-action: manipulation;
 }
+.fitting-rotation-button:disabled { opacity: .4; }
 .fitting-rotation-button svg {
   box-sizing: border-box;
   width: 34px;
@@ -44,13 +37,4 @@
 }
 @media (hover: hover) {
   .fitting-rotation-button:hover:not([aria-disabled="true"]) svg { border-color: var(--app-accent); }
-}
-@media (max-width: 520px) {
-  :is(.character-page--emotes, .character-page--setup) > .fitting-rotation-grid { grid-column: 1 / -1; }
-  .character-page--setup > .character-controls { grid-row-end: 2; }
-  .character-page--editor.character-page--emotes :is(.character-controls--left, .character-controls--right) { grid-row-end: 3; }
-}
-@media (orientation: landscape) and (max-width: 520px) {
-  :is(.character-page--dressing, .character-page--details, .character-page--body) > .fitting-rotation-grid { grid-column: 1 / -1; }
-  .character-page--editor > :is(.dressing-wardrobe, .dressing-details, .character-details, .character-body-style) { grid-row-end: 2; }
 }

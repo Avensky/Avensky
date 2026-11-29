@@ -23,8 +23,10 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
   for(const [Component,screen,title]of [[CareerMenu,'career','CAREER'],[SettingsMenu,'settings','SETTINGS'],[SocialPanel,'social','SOCIAL']])await t.test(`${title} uses shared header Back and keeps the footer B action`,async()=>{
    await render(Component,screen);assert(document.querySelector('.menu-frame[role="dialog"]'));assert.equal(document.querySelector('.menu-frame-header h1').textContent.toUpperCase(),title);
    const header=document.querySelector('.menu-frame-header.angled-tab-header');
-   assert(header.querySelector('[role="tab"][aria-selected="true"]'));
-   assert(header.querySelector('.menu-frame-title > button:first-child[aria-label="Back"]'));
+   const left=header.querySelector('.angled-header-left');
+   assert(left.querySelector(':scope > .tabbed-angled-scroll [role="tab"][aria-selected="true"]'));
+   assert(left.querySelector(':scope > .menu-frame-title > button:first-child[aria-label="Back"]'));
+   assert(header.querySelector(':scope > .menu-header-actions'), 'the right dock can wrap independently');
    assert.equal(header.querySelector('.menu-frame-title .menu-logo'),null);
    assert.equal(header.querySelector(':scope > div:first-child > small'),null);
    for(const style of ['angled','classic']){
@@ -38,6 +40,22 @@ test('Career, Settings and Worlds/Social share themed controller chrome without 
    await act(async()=>prefs.getState().update({menuHeaderStyle:'angled'}));
    for(const theme of ['white','strawberry','deep-purple','pit-wall','navy']){await act(async()=>prefs.getState().update({theme}));assert.equal(document.documentElement.dataset.uiTheme,theme);assert(document.documentElement.style.getPropertyValue('--app-panel'));}
    assert.equal(social.getState().view.profile.id,'player','styling never changes the authenticated player');
+  });
+  await t.test('changing sections scrolls the tab strip and leaves Back pinned', async()=>{
+   await render(SettingsMenu,'settings');
+   const strip=document.querySelector('.angled-header-left > .tabbed-angled-scroll');
+   const leading=strip.previousElementSibling;
+   const tabs=strip.querySelectorAll('[role="tab"]');
+   Object.defineProperties(strip,{clientWidth:{value:220},scrollWidth:{value:620}});
+   strip.getBoundingClientRect=()=>new window.DOMRect(80,0,220,44);
+   leading.getBoundingClientRect=()=>new window.DOMRect(0,0,90,44);
+   const last=tabs[tabs.length-1];
+   last.getBoundingClientRect=()=>new window.DOMRect(600-strip.scrollLeft,0,100,44);
+   tabs[0].getBoundingClientRect=()=>new window.DOMRect(90-strip.scrollLeft,0,90,44);
+   await act(async()=>last.click());
+   assert.equal(last.getBoundingClientRect().right,strip.getBoundingClientRect().right);
+   await act(async()=>tabs[0].click());
+   assert.equal(strip.scrollLeft,0,'returning to the start reveals the first tab beside Back');
   });
   await t.test('Settings still updates preferences and Social keeps world creation behind its request owner',async()=>{
    await render(SettingsMenu,'settings');const previous=prefs.getState().showTouchControls;const hud=[...document.querySelectorAll('[role="tab"]')].find(node=>node.textContent==='HUD');assert(hud);await act(async()=>hud.click());const row=document.querySelector('[data-menu-row="touch-visible"]');

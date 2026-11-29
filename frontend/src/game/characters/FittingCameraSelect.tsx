@@ -49,7 +49,7 @@ export function FittingCameraSelect<View extends string>({ views, view, viewLabe
       return <GameButton key={item} variant="menu" className="fitting-tool-icon" pressFeedback
         title={name} aria-label={name} aria-pressed={item === view} data-camera-choice={item}
         onPress={() => { if (allowReselect || view !== item) onViewChange(item); }}>
-        <PreviewCameraViewIcon view={item} driver={driver} />
+        <span className="fitting-camera-face chamfered-frame"><PreviewCameraViewIcon view={item} driver={driver} /></span>
       </GameButton>;
     })}
     {clothing && topToBottom.filter(piece => clothing.worn.includes(piece.id)).map(({ id, label }) => {
@@ -57,7 +57,7 @@ export function FittingCameraSelect<View extends string>({ views, view, viewLabe
       return <GameButton key={id} variant="menu" className="fitting-tool-icon" pressFeedback
         title={label} aria-label={label} aria-pressed={active} data-camera-choice={`piece:${id}`}
         data-wearable-quick-select={id} onPress={() => { if (allowReselect || !active) clothing.onSelect(id); }}>
-        <PreviewCameraChoiceIcon path={PIECE_ICONS[id]} />
+        <span className="fitting-camera-face chamfered-frame"><PreviewCameraChoiceIcon path={PIECE_ICONS[id]} /></span>
       </GameButton>;
     })}
   </div>;

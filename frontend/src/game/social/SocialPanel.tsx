@@ -257,7 +257,7 @@ export function SocialPanel() {
       >
         <MenuFrameHeader title="SOCIAL" titleId="social-title" eyebrow="" compact={angled} backAction={{ onClick: back }}
           showProgress className={angled ? "angled-tab-header" : undefined}>
-          {angled && <div className="tabbed-angled-scroll">{navigation}</div>}
+          {angled && navigation}
         </MenuFrameHeader>
         {view && (
           <p className="social-server-budget">

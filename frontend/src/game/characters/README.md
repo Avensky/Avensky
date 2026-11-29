@@ -570,16 +570,19 @@ Captured movement turns the character without testing each skinned garment again
 
 Choose a shot for the active tab on the camera rail. Appearance includes worn
 garments in head-to-toe order. On a landscape phone the rail uses two columns.
-Use LT/RT, the 1/3 keys or the on-screen toolbar arrows to move between camera
-angles, rotation and playback, zoom, and the current inspector. The group cycle
+Use LT/RT or the 1/3 keys to move between camera angles, rotation and playback,
+zoom, and the current inspector. On touch, tap the desired control directly. The group cycle
 wraps in both directions. Use directional input to browse controls within a group.
-Reset view above the zoom slider restores the current framing. Keep the toolbar
-hints visible while the fitting-room interface is open, including after touch input.
+Reset view above the zoom slider restores the current framing. Place rotation and
+playback immediately above the inspector. Keyboard and controller hints sit at the
+bottom edge. Touch input releases the footer space for the inspector.
 
-The six Body category images share one WebP atlas. Hair, makeup and complexion
+The six hair, face and complexion category images share one WebP atlas. Their options
 use separate detail atlases, requested when their images appear. Color options
 put their dye behind the material mask to keep the lighting and texture of the
-original sample. Rebuild the atlases with
+original sample. Tattoo shares a two-frame WebP between its category and options.
+The frames show the same left upper arm rendered from the mobile wardrobe donor
+with the runtime tattoo shader disabled and enabled. Rebuild the concept atlases with
 `frontend/scripts/bake-body-feature-art.mjs` using the approved concept renders.
 
 For stock hairstyle tiles, bake a 320px WebP of each rig with its first catalog

@@ -12,5 +12,5 @@ export function GarageBrandTab({ onPress, className = "", ...props }: Props) {
   const identity = <><img src={logo} width={26} height={26} alt="" draggable={false} /><span>{name}</span></>;
   if (!onPress) return <div className="garage-entry-brand">{identity}</div>;
   return <GameButton {...props} pressFeedback variant="custom" className={`garage-entry-brand garage-entry-brand-back ${className}`}
-    title="Back" onPress={onPress}><MenuIcon name="back" />{identity}</GameButton>;
+    title="Back" onPress={onPress}><MenuIcon name="chevron" />{identity}</GameButton>;
 }

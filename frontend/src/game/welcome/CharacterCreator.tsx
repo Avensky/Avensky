@@ -6,6 +6,7 @@ import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
 import { openFieldKeyboard } from "../../components/text/openFieldKeyboard";
 import { bindWelcomeMenuPanel, routeMenuAction, type MenuAction } from "../../controls/inputRouting";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
+import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { GarageBrandTab } from "./GarageBrandTab";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
@@ -47,7 +48,6 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const final = step === "personality";
   const panel = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLDivElement>(null);
-  const tabs = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const footerAction = useRef<HTMLDivElement>(null);
   const nameRow = useRef<HTMLSpanElement>(null);
@@ -128,7 +128,6 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }, []);
   useLayoutEffect(() => {
     if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
-    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [step]);
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.target === field.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
@@ -151,16 +150,15 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
 
   return <div className="creator-controls" onKeyDown={keyboard}>
     <header className="garage-entry-header angled-tab-header creator-header">
-      <GarageBrandTab ref={backButton} className="creator-back"
-        aria-label="Back to character selection" disabled={busy} onPress={onBack} />
-      <div className="tabbed-angled-scroll creator-tab-scroll">
-        <nav ref={tabs} className="angled-header-tabs" role="tablist" aria-label="Character creation steps">
+      <AngledHeaderLeft leading={<GarageBrandTab ref={backButton} className="creator-back"
+        aria-label="Back to character selection" disabled={busy} onPress={onBack} />}>
+        <nav className="angled-header-tabs" role="tablist" aria-label="Character creation steps">
           {CREATOR_STEPS.map(key => <AngledGameTab key={key} id={scope + key} aria-label={labels[key]}
             aria-controls={scope + "-panel"} selected={step === key} disabled={busy} onPress={() => go(key)}>
             {labels[key]}
           </AngledGameTab>)}
         </nav>
-      </div>
+      </AngledHeaderLeft>
     </header>
     <div ref={panel} id={scope + "-panel"} role="tabpanel" aria-labelledby={scope + step}
       className="creator-panel" data-creator-step={step}

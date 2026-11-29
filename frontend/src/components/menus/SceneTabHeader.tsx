@@ -50,7 +50,7 @@ export function SceneTabHeader({
   idPrefix: string;
   showProgress?: boolean;
   actions?: ReactNode;
-  character?: CharacterHeaderProfileProps;
+  character?: CharacterHeaderProfileProps | null;
   busy?: boolean;
   titleTeam?: MatchTeam;
   station?: boolean;
@@ -98,7 +98,7 @@ export function SceneTabHeader({
         compact={compact}
         showProgress={showProgress}
         actions={actions}
-        character={{ compact: showProgress, ...character, readOnly: busy || character?.readOnly }}
+        character={character === null ? null : { compact: showProgress, ...character, readOnly: busy || character?.readOnly }}
         titleTeam={titleTeam}
         backAction={backAction}
         variant="scene"
@@ -106,7 +106,7 @@ export function SceneTabHeader({
           disabled={backAction.disabled} onPress={backAction.onClick} /> : undefined}
         className={stationHeader ? "garage-station-header garage-entry-header angled-tab-header" : angled ? "angled-tab-header" : undefined}
       >
-        {angled && navigation && (stationHeader ? <div className="tabbed-angled-scroll">{navigation}</div> : navigation)}
+        {angled && navigation}
       </MenuFrameHeader>
       {!angled && navigation}
     </>

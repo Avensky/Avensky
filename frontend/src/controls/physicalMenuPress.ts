@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-type PanelPress = { pressed: boolean; cancelled?: boolean };
+export type PanelPress = { pressed: boolean; cancelled?: boolean };
 
 /** Returns true only when a physical panel consumes A. Normal menu rows keep
  * their existing rising-edge activation and never receive a synthetic hold. */

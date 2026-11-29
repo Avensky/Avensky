@@ -25,7 +25,7 @@ import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import {HeroRoster} from "../alpha/HeroRoster";
 import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
 import {HoldMainButton} from "./HoldMainButton";
-import {SelectionFooter,SelectionHeader} from "../alpha/SelectionChrome";
+import {SelectionFooter} from "../alpha/SelectionChrome";
 import {CHARACTER_TABS,CharacterPage,type CharacterTab} from "../characters/CharacterPage";
 import {PreviewZoom} from "../preview/PreviewZoom";
 import {PreviewVisibilityToggle} from "../preview/PreviewVisibilityToggle";
@@ -294,14 +294,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   else if(editing)cycleVehicleAppearance(direction);
  },tab:direction=>{
   if(useGarageDrive.getState().panelsHidden)return;
-  if(entry&&root.current){cycleStationHeader(root.current,direction);return;}
-  if(characterOpen){
-   if(characterReady){
-    const index=visibleCharacterTabs.findIndex(item=>item.id===characterTab);
-    setCharacterTab(visibleCharacterTabs[(index+direction+visibleCharacterTabs.length)%visibleCharacterTabs.length].id);
-   }
-   return;
-  }
+  if((entry||characterOpen)&&root.current){cycleStationHeader(root.current,direction);return;}
   if(editing){
    const index=VEHICLE_STUDIO_TABS.findIndex(item=>item.id===studioSection);
    setStudioTab(VEHICLE_STUDIO_TABS[(index+direction+VEHICLE_STUDIO_TABS.length)%VEHICLE_STUDIO_TABS.length].id);
@@ -327,17 +320,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const vehicleLabel=headerVehicle?`Open garage for ${isMainVehicle?"main vehicle ":""}${headerVehicle.name}`:"Browse vehicles";
  const openVehicleCustomization=()=>{
   if(editing)return;
-  const open=()=>{
-   if(garageSession&&definition)setPage("garage");
-   else if(headerVehicle)openHero(headerVehicle.id);
-   else{
-    setPage("heroes");
-    setRole("all");
-    setFocusRoster(true);
-   }
-  };
-  if(characterOpen)void leaveCharacter(open);
-  else open();
+  if(headerVehicle)openHero(headerVehicle.id);
+  else{
+   setRole("all");
+   setFocusRoster(true);
+  }
  };
  const vehicleAction=<button type="button" className="hero-workshop-main" data-customize-vehicle
   data-main-vehicle={isMainVehicle?headerVehicle?.id:undefined} data-selection-action
@@ -346,17 +333,16 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   {headerVehicle?<HeroPortrait hero={headerVehicle.id} appearance={appearance} cacheOnly={!garageSession} showStyleStatus={false}/>:<MenuIcon name="vehicles"/>}
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
- const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction,active:characterOpen};
+ const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
  return <><section {...pressOwner} ref={root}
   onFocusCapture={characterOpen?event=>wardrobeToolbars.remember(event.target):undefined}
   onPointerUpCapture={characterOpen?event=>wardrobeToolbars.remember(event.target,true):undefined} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?"Character":"Heroes garage"} data-controller-form data-controller-rows>
   <ScreenNotice message={status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
     status==="pending" || status==="saving" ? "Saving vehicle style…" : ""}/>
-  {characterOpen?characterReady?<SceneTabHeader station={Boolean(entry)} title="" tablistLabel="Character sections" compact tabs={visibleCharacterTabs} activeTab={characterTab}
-    character={customizationHeader} backAction={{onClick:back}}
+  {characterOpen?<SceneTabHeader station={Boolean(entry)} title="" tablistLabel="Character sections" compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
+    character={null} backAction={{onClick:back}}
     onTabChange={id=>setCharacterTab(id as CharacterTab)} idPrefix="character-editor" panelId="character-editor-panel"/>
-    :entry?<SceneTabHeader station compact title="" tabs={[]} activeTab="" onTabChange={()=>{}} idPrefix="character-setup" panelId="character-editor-panel" character={customizationHeader} backAction={{onClick:back}}/>
-    :<SelectionHeader title="" compact character={customizationHeader} backAction={{onClick:back}}/>:editing&&definition
+    :editing&&definition
     ? <SceneTabHeader station={Boolean(entry)}
         title={stationEntry?"Vehicle":"GARAGE"}
         compact
@@ -472,10 +458,15 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    {editing&&definition&&<GaragePreviewControls vehicle={definition.vehicle}/>}
    {((characterOpen&&!characterReady)||viewingConcepts||(!characterOpen&&!definition))&&<div className="hero-garage-controls" data-controller-row><PreviewVisibilityToggle/></div>}
   </div>
-  <SelectionFooter className={characterOpen?"wardrobe-navigation-hints":undefined} backAction={characterOpen?{onClick:back}:undefined} tabs={!characterOpen||characterReady} selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!characterOpen&&(!editing||studioTab!=="abilities")}>{characterOpen?<WardrobeToolbarHints onCycle={cycleWardrobeToolbar}/>:<div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
+  {characterOpen ? inputDevice !== "touch" && (
+    <SelectionFooter className="wardrobe-navigation-hints" backAction={{onClick:back}} tabs={characterReady}>
+      <WardrobeToolbarHints onCycle={cycleWardrobeToolbar}/>
+    </SelectionFooter>
+  ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
+  <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>editing?void back():openHero()}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    <HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>
-  </div>}</SelectionFooter>
+  </div></SelectionFooter>}
  </section>
  {characterOpen&&!overlay&&<WardrobeImmersion root={root} hiddenUI={panelsHidden}/>}
  </>;
