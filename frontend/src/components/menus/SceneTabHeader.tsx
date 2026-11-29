@@ -50,7 +50,7 @@ export function SceneTabHeader({
   idPrefix: string;
   showProgress?: boolean;
   actions?: ReactNode;
-  character?: CharacterHeaderProfileProps;
+  character?: CharacterHeaderProfileProps | null;
   busy?: boolean;
   titleTeam?: MatchTeam;
   station?: boolean;
@@ -98,7 +98,7 @@ export function SceneTabHeader({
         compact={compact}
         showProgress={showProgress}
         actions={actions}
-        character={{ compact: showProgress, ...character, readOnly: busy || character?.readOnly }}
+        character={character === null ? null : { compact: showProgress, ...character, readOnly: busy || character?.readOnly }}
         titleTeam={titleTeam}
         backAction={backAction}
         variant="scene"

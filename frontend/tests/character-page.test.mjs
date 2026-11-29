@@ -165,7 +165,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('[data-open-character]');
     assert.equal(find('.menu-frame-header h1'), null);
     assert.ok(find('.menu-frame-header [data-header-back]'));
-    assert.equal(headerPortrait().dataset.style, 'deferred', 'wardrobe entry keeps the cold vehicle bake deferred');
+    assert.equal(find('.menu-frame-header .menu-header-actions'), null, 'Wardrobe setup leaves the right corner open');
     assert.equal(find('.hero-roster'), null);
     assert.equal(find('[role=tab]'), null);
     assert.equal(find('[data-character-preview]').dataset.characterPreview, 'mara-vega');
@@ -863,8 +863,11 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await acknowledge(requests[5], requests[5].character);
     assert.equal(social.getState().view.profile.progression.character_presets['mara-vega'].outfit, 'medieval-05');
 
+    assert.equal(find('.menu-frame-header .menu-header-actions'), null, 'the Wardrobe editor leaves the right corner open');
+    await click('#character-editor-tab-details');
+    await click('.menu-frame-header [data-header-back]');
     const customization = find('[aria-label="Customization"]');
-    assert(customization.querySelector('[data-open-character][aria-current="page"]'));
+    assert(customization.querySelector('[data-open-character]'));
     assert(customization.querySelector('[data-customize-vehicle] .hero-portrait-art'));
     await click('[data-customize-vehicle]');
     assert(find('.vehicle-studio'));
@@ -1108,7 +1111,7 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
   }
 });
 
-test('Wardrobe keeps toolbar hints available on Details across touch, keyboard and controller input', async t => {
+test('Wardrobe gives touch the footer space and restores hints for the active keyboard or controller', async t => {
   const {close} = characterTestDom();
   let vite, root, releaseInput;
   try {
@@ -1131,40 +1134,41 @@ test('Wardrobe keeps toolbar hints available on Details across touch, keyboard a
     t.mock.timers.enable({apis:['setTimeout']});
     await act(async () => root.render(h(HeroWorkshop)));
     await act(async () => document.getElementById('character-editor-tab-details').click());
-    const hints = document.querySelector('.wardrobe-navigation-hints');
+    const footer = () => document.querySelector('.wardrobe-navigation-hints');
+    assert.equal(footer(), null);
+    assert(document.querySelector('header [data-header-back]'), 'touch can still go back');
+    await act(async () => window.dispatchEvent(new window.KeyboardEvent('keydown', {code:'ShiftLeft', key:'Shift'})));
+    const hints = footer();
     const previous = hints.querySelector('[aria-label="Previous toolbar"]');
     const next = hints.querySelector('[aria-label="Next toolbar"]');
-    assert(hints.querySelector('button[aria-label="Back"]'));
-    assert(previous.querySelector('svg') && next.querySelector('svg'), 'touch has tappable direction glyphs');
+    assert(previous.querySelector('[data-keyboard-key="1"]') && next.querySelector('[data-keyboard-key="3"]'));
     const activeGroup = () => document.activeElement.closest('[data-wardrobe-focus-group]')?.dataset.wardrobeFocusGroup;
-    const tap = button => act(async () => {
-      for (const type of ['pointerdown', 'pointerup', 'click']) button.dispatchEvent(new window.PointerEvent(type, {
-        bubbles:true, cancelable:true, button:0, pointerType:'touch',
-      }));
-    });
-    await tap(next);
+    await act(async () => next.click());
     assert.equal(activeGroup(), 'angles');
-    await tap(next);
+    await act(async () => next.click());
     assert.equal(activeGroup(), 'rotation');
-    await tap(previous);
+    await act(async () => previous.click());
     assert.equal(activeGroup(), 'angles');
     assert.equal(document.querySelector('#character-editor-tab-details').getAttribute('aria-selected'), 'true');
     await act(async () => t.mock.timers.tick(SCREEN_NOTICE_MS * 2));
     assert.equal(document.querySelector('.screen-notice'), null, 'timed entry feedback has expired');
-    assert(hints.isConnected && next.isConnected, 'navigation hints remain on the open screen');
-    await act(async () => reportMenuDevice('keyboard'));
-    assert(previous.querySelector('[data-keyboard-key="1"]') && next.querySelector('[data-keyboard-key="3"]'));
-    await tap(next);
-    assert.equal(hints.dataset.inputDevice, 'touch', 'the first tap replaces the keyboard bindings with touch glyphs');
-    assert.equal(activeGroup(), 'rotation', 'that same tap advances exactly once');
+    assert.equal(footer(), hints, 'keyboard hints stay visible after inactivity');
     await act(async () => reportMenuDevice('controller'));
     assert(previous.querySelector('[data-controller-key="LT"]') && next.querySelector('[data-controller-key="RT"]'));
     assert(hints.querySelector('[data-controller-key="LB"]') && hints.querySelector('[data-controller-key="RB"]'));
-    await act(async () => reportMenuDevice('touch'));
-    assert.equal(hints.getAttribute('data-input-device'), 'touch');
-    assert(previous.querySelector('svg') && next.querySelector('svg'));
     await act(async () => document.querySelector('.garage-hide-toggle').click());
     assert(hints.closest('[inert]'), 'Hide interface also hides its navigation hints');
+    const wake = document.querySelector('.wardrobe-wake-surface');
+    await act(async () => {
+      wake.dispatchEvent(new window.PointerEvent('pointerdown', {bubbles:true, pointerType:'touch'}));
+      wake.click();
+    });
+    assert.equal(footer(), null, 'waking by touch leaves the row free');
+    assert(!document.querySelector('.hero-workshop').hasAttribute('inert'));
+    await act(async () => prefs.setState({inputDevice:'controller'}));
+    assert(footer().querySelector('[data-controller-key="RT"]'), 'an explicit input preference is respected');
+    await act(async () => prefs.setState({inputDevice:'touch'}));
+    assert.equal(footer(), null);
   } finally {
     releaseInput?.();
     t.mock.timers.reset();
@@ -1217,8 +1221,15 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       await key('KeyQ');
       assert.equal(document.activeElement, backButton, 'Q focuses Back without leaving');
       await controller('previous_tab');
-      assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');
-      assert.equal(tabs[0].getAttribute('aria-selected'), 'true', 'focusing a header action preserves the current section');
+      if (entry === 'wardrobe') {
+        assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
+        assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
+        assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
+      } else {
+        assert.equal(rightActions.length, 2, 'Vehicle keeps both customization shortcuts');
+        assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');
+        assert.equal(tabs[0].getAttribute('aria-selected'), 'true', 'focusing a header action preserves the current section');
+      }
       await key('KeyE');
       assert.equal(document.activeElement, backButton);
       await controller('next_tab');

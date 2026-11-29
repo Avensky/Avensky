@@ -632,7 +632,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   );
 
   return (
-    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : tab}${emoteGroup === "Creator" && tab === "emotes" ? " character-page--creator" : ""}`}
+    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : tab}`}
       role="tabpanel" id="character-editor-panel" aria-labelledby={"character-editor-tab-" + tab}
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
@@ -646,12 +646,14 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       {tab === "details" && <CharacterDetails name={characterName} gender={choice.identity ?? character.gender}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
         onPreview={playEmote} />}
-      {tab === "emotes" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--left" aria-label="Emote filters">
-        {emoteBrowser}
-      </section>}
-      {tab === "emotes" && emoteResultsPanel}
+      {tab === "emotes" && <div className="character-emote-inspector">
+        <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--left" aria-label="Emote filters">
+          {emoteBrowser}
+        </section>
+        {emoteResultsPanel}
+        {playback}
+      </div>}
       {(tab === "profile" || tab === "account") && <AlphaAccountPanel key={JSON.stringify([connectedOwner, tab])} tab={tab} />}
-      {playback}
       {(tab === "body" || tab === "details" || tab === "emotes") && angles}
       {framing}{rotation}
       {status === "error" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--bottom" aria-label="Recover unsaved changes">

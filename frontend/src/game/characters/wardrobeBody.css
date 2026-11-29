@@ -105,7 +105,7 @@
 
 @media (min-width: 761px) and (min-height: 500px) and (orientation: landscape) {
   .character-page--editor.character-page--body {
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 44%, 40rem);
+    --inspector-width: clamp(320px, 44%, 40rem);
   }
   .character-page--body .character-body-style.menu-panel-frame {
     align-self: start; max-height: 100%;

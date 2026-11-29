@@ -1,20 +1,11 @@
 .character-page {
   --dressing-chamfer: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
   --dressing-control-shape: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-.character-page--editor:is(.character-page--dressing, .character-page--emotes) {
-  gap: 4px clamp(6px, 1.1vw, 16px);
-}
-.character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) {
   --dressing-surface: color-mix(in srgb, var(--app-panel) 82%, transparent);
   --dressing-raised: color-mix(in srgb, var(--app-raised) 82%, var(--app-background));
-  grid-template-columns: minmax(0, 1fr) clamp(270px, 37%, 490px);
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  gap: 2px clamp(6px, .9vw, 15px);
 }
-.character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-stage { grid-area: 1 / 1 / -1 / 2; }
 .dressing-camera-block {
-  grid-area: 1 / 2;
+  grid-area: stage;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -23,9 +14,6 @@
   min-width: 0;
   min-height: 0;
   pointer-events: none;
-}
-.character-page:is(.character-page--setup, .character-page--dressing, .character-page--details, .character-page--body) > .dressing-camera-block {
-  grid-area: 1 / 1;
 }
 .dressing-camera-shortcuts.fitting-camera-toolbar {
   --fitting-tool-size: 34px;
@@ -87,7 +75,7 @@
 }
 .dressing-preview-zoom.fitting-camera-toolbar {
   --fitting-tool-size: 34px;
-  grid-area: 1 / 2;
+  grid-area: stage;
   align-self: start;
   justify-self: end;
   display: flex;
@@ -118,9 +106,6 @@
   border: 0;
   background: transparent;
 }
-.character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .dressing-preview-zoom { grid-area: 1 / 1; }
-.character-page--setup > .dressing-preview-zoom.fitting-camera-toolbar { grid-area: 1 / 1; }
-
 .dressing-wardrobe, .dressing-details {
   min-width: 0;
   min-height: 0;
@@ -135,7 +120,7 @@
   touch-action: pan-y;
 }
 .dressing-wardrobe {
-  grid-area: 1 / 2 / -1 / 3;
+  grid-area: inspector;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -332,7 +317,7 @@
   clip-path: var(--dressing-control-shape);
   background: linear-gradient(135deg, var(--item-color) 50%, var(--item-accent) 50%);
 }
-.dressing-details { grid-area: 1 / 2 / -1 / 3; align-self: start; max-height: 100%; container-type: inline-size; }
+.dressing-details { grid-area: inspector; align-self: start; max-height: 100%; container-type: inline-size; }
 .dressing-details header { padding: 1px 3px 6px; border-bottom: 1px solid var(--app-line); }
 .dressing-details h2 {
   margin: 0;
@@ -375,24 +360,9 @@
   white-space: normal;
 }
 .dressing-details .fit-review-toggle .fit-badge { padding: 0; }
-.character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-controls--bottom { grid-area: 2 / 1; }
-.character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .fitting-rotation-grid { grid-row: 3; }
 .character-page--dressing :is([role="button"], [role="tab"], button, input, select, textarea):focus-visible { outline: 2px solid var(--app-accent); outline-offset: -2px; }
 .character-page--dressing [role="button"].dressing-item:focus-visible { outline: 0; }
 .character-page--dressing button:not(:disabled):hover { border-color: var(--app-accent); }
-@media (orientation: portrait) and (max-width: 760px) {
-  .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 42%) auto auto;
-    padding: 5px max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
-  }
-  .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-stage { grid-area: 1 / 1; }
-  .character-page--dressing :is(.dressing-wardrobe, .dressing-details),
-  .character-page--editor:is(.character-page--details, .character-page--body) > :is(.character-details, .character-body-style) { grid-area: 2 / 1; align-self: stretch; }
-  .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .character-controls--bottom { grid-row: 3; }
-  .character-page--editor:is(.character-page--dressing, .character-page--details, .character-page--body) > .fitting-rotation-grid { grid-row: 4; }
-  .dressing-wardrobe:has(.dressing-categories:not([hidden])) { align-self: end; }
-}
 @media (pointer: coarse) {
   .character-page :is(.dressing-camera-shortcuts, .dressing-preview-zoom, .dressing-color-toolbar) { --fitting-tool-size: 44px; }
   .character-page--dressing .dressing-search input { font-size: 16px; }
@@ -402,14 +372,22 @@
 .character-setting { display: grid; gap: 5px; font-size: 11px; color: var(--app-muted); }
 .character-setting select { max-width: 100%; color: var(--app-text); background: var(--app-raised); }
 
-.character-page--editor.character-page--emotes { grid-template-columns: minmax(126px, 20%) minmax(0, 1fr) minmax(184px, 28%); }
-.character-page--emotes .character-controls--left { grid-area: 1 / 1 / -1 / 2; }
-.character-page--emotes .character-controls--right { grid-area: 1 / 3 / -1 / 4; }
-.character-page--editor.character-page--emotes :is(.character-controls--left, .character-controls--right) {
-  align-self: stretch;
+/* Filters and results share one inspector underneath the rotation controls. */
+.character-page--emotes { --inspector-width: clamp(295px, 46%, 680px); }
+.character-emote-inspector {
+  grid-area: inspector;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  min-width: 0;
   min-height: 0;
-  overscroll-behavior: contain;
 }
+.character-emote-inspector:has(.character-controls--right:not([hidden])) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.character-emote-inspector > .character-controls { grid-row: 1; min-height: 0; overscroll-behavior: contain; }
+.character-emote-inspector > .character-controls--right { grid-column: 2; align-self: stretch; }
+.character-emote-inspector > .character-controls--right[hidden] { display: none; }
 .character-emote-search { display: grid; gap: 5px; }
 .character-emote-search input { width: 100%; min-width: 0; box-sizing: border-box; }
 .character-emote-results {
@@ -431,8 +409,7 @@
 .character-emotes .emote-name { min-width: 0; overflow-wrap: anywhere; }
 .character-emote-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 .character-emote-star { justify-content: center !important; min-width: 2rem; line-height: 1; }
-.character-playback { grid-area: 2 / 2; justify-self: center; align-self: end; display: flex; gap: 4px; z-index: 2; pointer-events: auto; }
-.character-page--editor.character-page--creator { grid-template-columns: minmax(110px, 18%) minmax(0, 1fr) minmax(190px, 38%); }
+.character-playback { grid-column: 1 / -1; justify-self: center; align-self: end; display: flex; gap: 4px; z-index: 2; pointer-events: auto; }
 .emote-creator { display: grid; gap: 8px; }
 .emote-creator fieldset { min-width: 0; display: grid; gap: 5px; margin: 0; padding: 6px; border: 1px solid var(--app-line); }
 .emote-creator :is(select, input) { max-width: 100%; min-width: 0; }
@@ -451,11 +428,10 @@
 .fit-badge--issue { color: #f0ac82; }
 .character-page--emotes .fit-review { flex: none; margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .character-page--editor.character-page--emotes { grid-template-columns: minmax(89px, 23%) minmax(0, 1fr) minmax(115px, 29%); gap: 4px; padding: 5px; }
   .character-page--emotes .fit-checks { gap: 4px 6px; }
 }
 
-.character-details, .character-body-style { grid-area: 1 / 2 / -1 / 3; min-height: 0; }
+.character-details, .character-body-style { grid-area: inspector; min-height: 0; }
 .character-traits {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -516,3 +492,23 @@
 }
 .fit-review-actions .menu-control:first-child:not(:disabled) { border-color: var(--app-accent); }
 .fit-review-actions svg { width: 12px; height: 12px; }
+
+/* Keep short-landscape notices in the live preview between the camera rails. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .character-page > .character-stage { anchor-name: --wardrobe-preview; }
+  body:has(.hero-workshop[data-character-page]) .screen-notices {
+    --angle-rail-space: 94px;
+    --zoom-rail-space: 48px;
+    inset-inline-start: calc(env(safe-area-inset-left, 0px) + 8px + var(--angle-rail-space));
+    inset-inline-end: auto;
+    inline-size: clamp(6rem, calc(50vw - 11rem), 18rem);
+  }
+  @supports (inset-inline-start: anchor(left)) {
+    body:has(.hero-workshop[data-character-page]) .screen-notices {
+      position-anchor: --wardrobe-preview;
+      inset-inline-start: calc(anchor(left) + var(--angle-rail-space));
+      inset-inline-end: calc(anchor(right) + var(--zoom-rail-space));
+      inline-size: auto;
+    }
+  }
+}

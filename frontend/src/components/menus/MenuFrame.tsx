@@ -31,18 +31,18 @@ export function MenuFrameHeader({
 }:{
  title:string;showProgress?:boolean;titleId?:string;compact?:boolean;eyebrow?:string;
  className?:string;variant?:'panel'|'scene';team?:MatchTeam;children?:ReactNode;titleTeam?:MatchTeam;actions?:ReactNode;
- character?:CharacterHeaderProfileProps;brandBack?:ReactNode;
+ character?:CharacterHeaderProfileProps|null;brandBack?:ReactNode;
  backAction:BackShortcutAction;
 }){
  return <header className={`menu-frame-header alpha-header ${compact?'menu-frame-header--compact':''} ${className}`} data-menu-chrome={variant} data-team-heading={team?true:undefined}>
   {brandBack ?? <div className="menu-frame-title" data-title-team={titleTeam}><MenuHeaderBack {...backAction}/>{eyebrow&&<small>{eyebrow}</small>}{title && <h1 id={titleId}>{title}</h1>}</div>}
   {children}
   {team&&<div className="menu-header-team" data-team={team}><strong>{team.toUpperCase()}</strong><span>TEAM</span></div>}
-  <div className="menu-header-actions">
+  {(character!==null||actions||showProgress)&&<div className="menu-header-actions">
    {actions}
    {showProgress&&<ProgressBadge/>}
-   <CharacterHeaderProfile compact={showProgress} {...character}/>
-  </div>
+   {character!==null&&<CharacterHeaderProfile compact={showProgress} {...character}/>}
+  </div>}
  </header>;
 }
 export function MenuFooter({className = '', ...props}: ComponentPropsWithoutRef<'footer'>) {
