@@ -15,6 +15,9 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from strand_color import bake_strand_table, vertex_colors
+
 
 def surface(obj, polygons):
     points = [obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
@@ -32,7 +35,9 @@ def source_sections(source, recipe):
             continue
         key = obj.name.strip()
         section = recipe["sections"][key]
-        if obj.data.surface != scalp:
+        if obj.data.surface != scalp and not (
+            obj.data.surface is None and key in recipe.get("free_sections", [])
+        ):
             raise ValueError(f"Unexpected attachment surface on {key}")
         evaluated = obj.evaluated_get(deps)
         curves = evaluated.data
@@ -56,13 +61,15 @@ def source_sections(source, recipe):
         data.calc_loop_triangles()
         vertices = np.array([obj.matrix_world @ v.co for v in data.vertices])
         faces = [list(tri.vertices) for tri in data.loop_triangles]
-        shader = next(
-            n
-            for n in obj.material_slots[0].material.node_tree.nodes
-            if n.type == "BSDF_PRINCIPLED"
-        )
-        tint = shader.inputs["Base Color"]
-        if tint.is_linked:
+        nodes = obj.material_slots[0].material.node_tree.nodes
+        source_socket = recipe.get("accessory_swatch", {}).get(name)
+        if source_socket:
+            node, io, socket = source_socket
+            tint = getattr(nodes[node], io)[socket]
+        else:
+            shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+            tint = shader.inputs["Base Color"]
+        if tint.is_linked and not tint.is_output:
             raise ValueError(f"Bake the accessory texture for {name} before export")
         accessories.append((name, vertices, faces, tuple(tint.default_value)))
     mat = next(m for m in bpy.data.materials if m.name.strip() == recipe["material"])
@@ -73,6 +80,13 @@ def source_sections(source, recipe):
         and n.target == recipe.get("material_output", "CYCLES")
     )
     hair = output.inputs["Surface"].links[0].from_node
+    if hair.type == "GROUP":
+        return (
+            parts,
+            donor,
+            bake_strand_table(output.inputs["Surface"].links[0]),
+            accessories,
+        )
     if hair.type == "BSDF_PRINCIPLED" and not hair.inputs["Base Color"].is_linked:
         return (
             parts,
@@ -140,11 +154,13 @@ def load_wearer(args):
     return target, rig, shells
 
 
-def fit_strand(points, donor, target, recipe):
+def fit_strand(points, donor, target, recipe, attached=True):
     scale = recipe["source_scale"]
     offset = np.array(recipe["vesper_crown"]) - scale * np.array(recipe["source_crown"])
     mapped = points * scale + offset
     along = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(mapped, axis=0), axis=1))]
+    if not attached:
+        return mapped, along, None, None
     ref, _, _, gap = donor.find_nearest(Vector(points[0]))
     delta = np.zeros(3)
     before = after = None
@@ -325,7 +341,11 @@ def make_lod(
         indices = rng.permutation(len(starts) - 1)[::stride]
         for index in indices:
             p, along, before, after = fit_strand(
-                world[starts[index] : starts[index + 1]], donor, target, recipe
+                world[starts[index] : starts[index + 1]],
+                donor,
+                target,
+                recipe,
+                key not in recipe.get("free_sections", []),
             )
             if before is not None:
                 errors.append([before, after])
@@ -342,7 +362,7 @@ def make_lod(
                     (t, np.full(t.size, variation), np.full(t.size, section))
                 )
             )
-            colors.append(np.tile(np.r_[color, 1.0], (len(t), 1)))
+            colors.append(vertex_colors(color, t, variation))
             rings = np.arange(0, len(t) - 3, 3)[:, None]
             i = np.arange(3)
             a = offset + rings + i

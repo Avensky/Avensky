@@ -1,6 +1,6 @@
 import { preparePortraitOutfit, renderWardrobeThumbnail } from "./wardrobeThumbnail.worker";
 import { Box3, LoadingManager, Mesh, OrthographicCamera, Vector3, type Object3D } from "three";
-import { dressHairPortrait } from "./hairPortraitShirt";
+import { prepareHairPortrait } from "./hairPortraitOutfit";
 import { frameHairThumbnail } from "./hairThumbnail";
 import { loadPortraitAsset, renderPortraitImage } from "./portraitRendering";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -77,8 +77,7 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       ]);
       const source = selectedHair && hair?.getObjectByName(selectedHair.mesh);
       if (!source && look.appearance.hair !== "natural") throw Error("The hairstyle preview is unavailable.");
-      model = prepareVillager(actor, { female: look.female, fitted: true, hairSource: source });
-      applyVillagerLook(model, look);
+      model = await prepareHairPortrait(actor, source || undefined, look, loadScene);
       const root = model.root;
       const cut = source ? model.fittedHair : root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
       if (!cut) throw Error("The hairstyle preview is unavailable.");
@@ -86,10 +85,7 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       if (model.hat?.visible) parts.push(model.hat);
       // The stock cut is open beneath its bonnet. Profile shows its fringe and braid together.
       const view = model.hat?.visible ? "profile" : "front";
-      const releaseShirt = dressHairPortrait(root, look.female);
-      try {
-        return await renderPortraitImage(root, frameHairThumbnail(root, parts, view), HAIRSTYLE_SIZE, "hair");
-      } finally { releaseShirt(); }
+      return await renderPortraitImage(root, frameHairThumbnail(root, parts, view), HAIRSTYLE_SIZE, "hair");
     }
     const layeredOutfit = look.corset || look.wardrobe || look.bra !== undefined ||
       Object.keys(look.garments ?? {}).some(slot => slot !== "dress") ||

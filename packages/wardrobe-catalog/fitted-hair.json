@@ -146,5 +146,122 @@
     "sha256": "53d54abe78251df414ae05cfb50dc7b25b22c57bf1c8881469f3e8866d5988c1",
     "size": 7725544,
     "previewFromFile": true
+  },
+  {
+    "id": "Amber_01",
+    "label": "High Ponytail with Full Fringe",
+    "mesh": "Amber_01",
+    "url": "/models/characters/female/wardrobe/alpha/high-ponytail-with-full-fringe.glb",
+    "sha256": "5518ed3af61bc1cd09a616ec689ad479049878f4b1df3597ff65be0d5cd26794",
+    "size": 7814540,
+    "previewFromFile": true
+  },
+  {
+    "id": "Bridget_01",
+    "label": "Sleek Side-Part Bob",
+    "mesh": "Bridget_01",
+    "url": "/models/characters/female/wardrobe/alpha/sleek-side-part-bob.glb",
+    "sha256": "af9d39017da6c5950d21b7b2012fbf2a51c0bd4f6ce04b154ced6f3326139f6f",
+    "size": 3384444,
+    "previewFromFile": true
+  },
+  {
+    "id": "Camille_01",
+    "label": "Face-Framing Low Buns",
+    "mesh": "Camille_01",
+    "url": "/models/characters/female/wardrobe/alpha/face-framing-low-buns.glb",
+    "sha256": "b94c2829a81a96fa84a002af6b1d5aa908465ca5f9e8f4092b16a3ddcc1caba6",
+    "size": 2800500,
+    "previewFromFile": true
+  },
+  {
+    "id": "Elara_01",
+    "label": "Feathered Curtain Layers",
+    "mesh": "Elara_01",
+    "url": "/models/characters/female/wardrobe/alpha/feathered-curtain-layers.glb",
+    "sha256": "dc8c06a58e5bfb89a26ea5ba1c69fc047dd048c65e0bf8ff63c90d45b5a15db2",
+    "size": 4375176,
+    "previewFromFile": true
+  },
+  {
+    "id": "Hazel_01",
+    "label": "Center-Part Twin Plaits",
+    "mesh": "Hazel_01",
+    "url": "/models/characters/female/wardrobe/alpha/center-part-twin-plaits.glb",
+    "sha256": "a6d0682837fb97344465c88c592fcab112c6220abdd14e5c2dce78e3608c1bd4",
+    "size": 4510416,
+    "previewFromFile": true
+  },
+  {
+    "id": "Iris_01",
+    "label": "Braided High Ponytail",
+    "mesh": "Iris_01",
+    "url": "/models/characters/female/wardrobe/alpha/braided-high-ponytail.glb",
+    "sha256": "092d860cde453854af7d09b04aaa204a07951725fe6ea0546023d588cd272708",
+    "size": 6812828,
+    "previewFromFile": true
+  },
+  {
+    "id": "Isabelle_01",
+    "label": "Waist-Length Center-Part Waves",
+    "mesh": "Isabelle_01",
+    "url": "/models/characters/female/wardrobe/alpha/waist-length-center-part-waves.glb",
+    "sha256": "5ea930daf954c56a82e7b0b2da8727274a7c0bee2d0372a0fdf903c84d7b7349",
+    "size": 10171612,
+    "previewFromFile": true
+  },
+  {
+    "id": "Luna_01",
+    "label": "Curtain-Fringe Low Ponytail",
+    "mesh": "Luna_01",
+    "url": "/models/characters/female/wardrobe/alpha/curtain-fringe-low-ponytail.glb",
+    "sha256": "e5e6dab39f9afbd489e4be07a0b5fb408a29f9efa9436a91fd1e9d97f8a4beab",
+    "size": 3285316,
+    "previewFromFile": true
+  },
+  {
+    "id": "Pixie_01",
+    "label": "Bow Bun with Wispy Bangs",
+    "mesh": "Pixie_01",
+    "url": "/models/characters/female/wardrobe/alpha/bow-bun-with-wispy-bangs.glb",
+    "sha256": "61ecb05aba4ec4a28c4b15f8d20e92c668edd1fcd0da7e796ccf3545625aaff0",
+    "size": 3340104,
+    "previewFromFile": true
+  },
+  {
+    "id": "Ruby_01",
+    "label": "Braided Topknot with Bangs",
+    "mesh": "Ruby_01",
+    "url": "/models/characters/female/wardrobe/alpha/braided-topknot-with-bangs.glb",
+    "sha256": "f968d2bf5312bb5f7625cf795125ba0a8d8eab93c868e0324ec522692b86e2ec",
+    "size": 3875468,
+    "previewFromFile": true
+  },
+  {
+    "id": "Scarlett_01",
+    "label": "Side-Swept Long Waves",
+    "mesh": "Scarlett_01",
+    "url": "/models/characters/female/wardrobe/alpha/side-swept-long-waves.glb",
+    "sha256": "56567ae9909a699593ff0bbfdbe70c861453627973869553bc2f09ba3ad06caa",
+    "size": 10502396,
+    "previewFromFile": true
+  },
+  {
+    "id": "Sophie_01",
+    "label": "Ribbon-Tied Crown Braids",
+    "mesh": "Sophie_01",
+    "url": "/models/characters/female/wardrobe/alpha/ribbon-tied-crown-braids.glb",
+    "sha256": "4adb3d8b4ba9443cbed267b293fcff2a4ee773788ce42a3c1b3b640805b08f5c",
+    "size": 4804116,
+    "previewFromFile": true
+  },
+  {
+    "id": "Yuki_01",
+    "label": "Flipped Collarbone Bob",
+    "mesh": "Yuki_01",
+    "url": "/models/characters/female/wardrobe/alpha/flipped-collarbone-bob.glb",
+    "sha256": "b420c675e36a437c255d1f90152a8cd1f4d6dabed7cc955667c7aaf99c06a52d",
+    "size": 4984580,
+    "previewFromFile": true
   }
 ]

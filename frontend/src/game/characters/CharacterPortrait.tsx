@@ -128,7 +128,7 @@ export function CharacterPortrait({ choice, label, welcomePreview, cacheOnly, ha
   const dress = !hairstylePreview && look?.garments?.dress ? getWardrobeGarment(look.garments.dress) : undefined;
   const dressUrl = dress?.outfit ? wardrobeGarmentModelUrl(dress, "portrait") : undefined;
   const key = !look || !url ? "" : hairstylePreview
-    ? JSON.stringify(["hairstyle", look.character.id, url, look.appearance.hair])
+    ? JSON.stringify(["hairstyle-top05", look.character.id, url, look.appearance.hair])
     : portraitKey(look, url, dressUrl);
   const cached = useSyncExternalStore(subscribeCharacterPortrait, () => key ? peekCharacterPortrait(key) : null, () => null);
   const [failedKey, setFailedKey] = useState<string>();

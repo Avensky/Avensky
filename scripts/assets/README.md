@@ -96,3 +96,20 @@ See [asset clearance](../../docs/ASSET_CLEARANCE.md): imported models are evalua
 ~~~powershell
 py -3 -m unittest discover -s scripts/assets -p "test_*.py" -v
 ~~~
+
+## Wardrobe pack for phone and staging
+
+The deployment hostname is **staging.avensky.com**. Each main merge publishes the site and catalog. The pack contains fifteen fitted hair models, including Flora and Jasmine, and five original Pack 7 tops. All fifteen hairstyle paths come from the shared fitted-hair catalog. The five top rows are pinned to the same SHA-256 and length as the existing staging garment entries.
+
+1. Place the verified phone GLBs and the original five tops in a private directory. The pack builder accepts logical model paths, matching catalog basenames, or `objects/<sha256>`. Build the ZIP with the command below. It rejects missing or mismatched exports. Keep the package outside the public checkout.
+2. For **all testers**, extract it on the staging operator host and use its existing writer identity. Run the uploader with `--upload --verify-remote`. Existing keys are left intact. The tool confirms the remote size and SHA-256, including a readback when an old key lacks a full-object checksum. Alternatively, from a signed-in AWS console on a phone, add the twenty files **inside** `objects` directly under the private bucket’s `staging/objects/` prefix. The filenames are the digests and have no extension. Do not upload the ZIP or introduce a second `objects` folder.
+3. For **this device**, select the ZIP in **Load wardrobe pack**. This control appears on a pending hairstyle and in **Wardrobe → Middle → Tops**. The browser validates each object against its own release catalog and reuses it after reload. This path also works when a shared object is missing.
+4. Verify shared availability from a signed-in browser with an empty device cache. Select each cut and equip each top. Inspect the authenticated same-origin model request and compare its size and digest as described above. Record the site commit, release ID, remote receipts and any missing objects separately. A locally loaded model cannot establish availability for other accounts.
+
+```sh
+python3 scripts/assets/wardrobe_pack.py --source /private/avensky/exports --output /private/Avensky-Staging-Wardrobe-Pack.zip
+# From the extracted ZIP on the operator host
+python3 staging_upload.py --source . --manifest catalog.json --server-identity --upload --verify-remote
+# Read-only receipt check
+python3 staging_upload.py --source . --manifest catalog.json --server-identity --verify-remote
+```

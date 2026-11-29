@@ -88,6 +88,25 @@ class StagingUploadTests(unittest.TestCase):
             return SimpleNamespace(returncode=255, stderr="(PreconditionFailed)")
         self.assertIn("already present", publisher.put_object(self.asset, self.sha, "avensky-lightsail", "caring-vegan", "us-west-2", run=already))
 
+    def test_pack_objects_are_found_and_remote_checksum_is_verified(self):
+        folder = self.root / "objects"
+        folder.mkdir()
+        self.asset.rename(folder / self.sha)
+        calls = []
+        def remote(args, **kwargs):
+            calls.append(args)
+            checksum = publisher.base64.b64encode(bytes.fromhex(self.sha)).decode()
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"ContentLength": len(glb()), "ChecksumSHA256": checksum}))
+        count, missing = publisher.publish_once(self.root, [self.manifest], upload=False, verify_remote=True,
+            profile=None, bucket="caring-vegan", region="us-west-2", run=remote)
+        self.assertEqual((count, missing), (1, []))
+        self.assertEqual([args[2] for args in calls], ["head-object"])
+        def mismatch(args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"ContentLength": len(glb()), "ChecksumSHA256": "wrong"}))
+        with self.assertRaisesRegex(publisher.AssetError, "Remote checksum"):
+            publisher.publish_once(self.root, [self.manifest], upload=False, verify_remote=True,
+                profile=None, bucket="caring-vegan", region="us-west-2", run=mismatch)
+
     def test_connected_server_uses_its_existing_identity(self):
         def run(args, **kwargs):
             self.assertEqual(args[:3], ["aws", "s3api", "put-object"])

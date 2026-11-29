@@ -1,0 +1,61 @@
+{
+  "name": "Ribbon-Tied Crown Braids",
+  "mesh": "Sophie_01",
+  "scalp": "[pomiya]node_hair_Fairy Tale Collection_sophie",
+  "material": "both of cycles and eevee 02",
+  "source_scale": 0.96,
+  "source_crown": [
+    1e-05,
+    0.00304,
+    1.67478
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "acfc612a79819d006b5064086a596b8ac937aca1009b25fdc59f987df7b67be2",
+  "step_scale": {
+    "3.braid": 0.55,
+    "3.braid2": 0.55
+  },
+  "sections": {
+    "1.bangs": 1,
+    "2.temple": 2,
+    "3.braid": 4,
+    "3.braid2": 4,
+    "4.top": 0,
+    "5.under": 6,
+    "6.back": 6
+  },
+  "lods": {
+    "hero": [
+      24,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      48,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      96,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE",
+  "accessories": [
+    "Post circle.001"
+  ],
+  "accessory_swatch": {
+    "Post circle.001": [
+      "RGB",
+      "outputs",
+      "Color"
+    ]
+  }
+}

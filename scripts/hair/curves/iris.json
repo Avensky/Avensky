@@ -1,0 +1,58 @@
+{
+  "name": "Braided High Ponytail",
+  "mesh": "Iris_01",
+  "scalp": "[pomiya]node_hair_Flower Collection_iris",
+  "material": "Pomiya Hair Material",
+  "source_scale": 0.96,
+  "source_crown": [
+    1e-05,
+    0.00304,
+    1.67478
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "287e428ec038730f47d91dc34c3bf16cea565f2032dbed9ed870afa73749d0d0",
+  "step_scale": {},
+  "sections": {
+    "3.head1top": 0,
+    "3.head1side": 2,
+    "3.ead1back": 6,
+    "1.Front": 0,
+    "3.head2top": 0,
+    "3.head2side": 2,
+    "3.ead3back": 6,
+    "2.fawy": 0,
+    "4.Mawei": 8,
+    "tie": 0
+  },
+  "lods": {
+    "hero": [
+      14,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      28,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      56,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE",
+  "free_sections": [
+    "tie"
+  ],
+  "blender_version": [
+    5,
+    2
+  ]
+}

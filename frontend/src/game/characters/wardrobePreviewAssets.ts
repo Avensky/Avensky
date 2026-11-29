@@ -37,7 +37,7 @@ function isOutfitActor(scene: Object3D | null | undefined, bundledSet?: string) 
 
 /** Resolve the next requests and the preview that can be displayed from the current sources. */
 export function resolveWardrobePreview({
-  preferredUrl, look, kind, villageKind, sources, previous, allowStockHair = false, hairFileUrl,
+  preferredUrl, look, kind, villageKind, sources, previous, allowStockHair = false, hairFileUrl, topFileUrl,
 }: {
   preferredUrl: string;
   look: CharacterLook;
@@ -47,6 +47,7 @@ export function resolveWardrobePreview({
   previous?: WardrobePreview;
   allowStockHair?: boolean;
   hairFileUrl?: string;
+  topFileUrl?: string;
 }) {
   // A candidate omitted from the verified release is already unavailable.
   // Resolve a shipped fallback without throwing inside the live scene.
@@ -93,7 +94,7 @@ export function resolveWardrobePreview({
     const item = getWardrobeGarment(id);
     if (!item) return [];
     const tier = item.villageNode ? villageAssetKind : kind;
-    const preferred = (item.villageNode && stockActor) || wardrobeGarmentModelUrl(item, tier);
+    const preferred = (item.slot === "top" && topFileUrl) || (item.villageNode && stockActor) || wardrobeGarmentModelUrl(item, tier);
     if (!preferred) return [];
     const loaded = sourceFor(preferred);
     const brokenRevision = preferred === item.revisionUrl && loaded !== undefined

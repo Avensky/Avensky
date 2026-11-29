@@ -14,6 +14,7 @@ import { useRosterEmoteCycle } from "../preview/useRosterEmoteCycle";
 import { DriverBag } from "./DriverBag";
 import { SELECTION_POSES, holdCharacterPose } from "./selectionPoses";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
+import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "./previewHairFile";
 import { installedHairStyles, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
 import { GarageEmotePlayer, type VictoryPlayback } from "./GarageEmotePlayer";
@@ -76,13 +77,16 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   const fileStyle = installedHairStyles(look.character.id).find(style => style.previewFromFile && style.id === look.appearance.hair);
   const hairFileUrl = useSyncExternalStore(subscribeHairFiles, () => fileStyle && localHairUrl(fileStyle), () => undefined);
   useEffect(() => { if (fileStyle) void restoreHairFile(fileStyle); }, [fileStyle]);
+  const topFile = packTops.find(item => item.id === look.garments?.top);
+  const topFileUrl = useSyncExternalStore(subscribeHairFiles, () => topFile && localHairUrl(topFile), () => undefined);
+  useEffect(() => { if (topFile) void restoreHairFile(topFile); }, [topFile]);
   const boarding = useGarageParking(s => Boolean(playback.rosterPreview && s.departurePhase));
   const [sources, setSources] = useState<WardrobeAssetSources>({});
   const onReady = useCallback<WardrobeAssetListener>((asset, loaded) => setSources(current => current[asset] === loaded
     ? current : { ...current, [asset]: loaded }), []);
   const { scene, pendingUrls, optionalHairUrl, unavailable, preview } = useMemo(() => resolveWardrobePreview({
-    preferredUrl, look, kind, villageKind, sources, previous: active, hairFileUrl, allowStockHair: playback.rosterPreview,
-  }), [preferredUrl, look, kind, villageKind, sources, active, hairFileUrl, playback.rosterPreview]);
+    preferredUrl, look, kind, villageKind, sources, previous: active, hairFileUrl, topFileUrl, allowStockHair: playback.rosterPreview,
+  }), [preferredUrl, look, kind, villageKind, sources, active, hairFileUrl, topFileUrl, playback.rosterPreview]);
   // A late optional hair or clothing download can prepare a different skeleton.
   // Finish boarding on the dressed rig the player saw walk up to the door.
   if (preview !== active && (!boarding || active?.look.character.id !== look.character.id)) setActive(preview);

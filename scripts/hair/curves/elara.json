@@ -1,0 +1,52 @@
+{
+  "name": "Feathered Curtain Layers",
+  "mesh": "Elara_01",
+  "scalp": "[pomiya]node_hair_Urban Mystique_Elara",
+  "material": "both of cycles and eevee",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.0,
+    0.00594,
+    1.70622
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "8a604c95cea2cc9fcf4e218e3460f5e84799959cf7e26ab97ffcbe5554a0c95f",
+  "step_scale": {},
+  "sections": {
+    "back top": 6,
+    "back under": 6,
+    "back under right side": 3,
+    "middle side": 2,
+    "middle top side": 2,
+    "back top side": 2,
+    "bangs": 1,
+    "temple": 2,
+    "middle": 0,
+    "fly": 0,
+    "back under  left side": 2
+  },
+  "lods": {
+    "hero": [
+      8,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      16,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      32,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}

@@ -1,0 +1,54 @@
+{
+  "name": "Sleek Side-Part Bob",
+  "mesh": "Bridget_01",
+  "scalp": "[pomiya]node_hair_Urban Mystique_bridget",
+  "material": "both of cycles and eevee",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.0,
+    0.00594,
+    1.70622
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "18ee4d86858f9d1bc832e8ca8729fa709712f6e7514db644072c441110dca7ce",
+  "step_scale": {},
+  "sections": {
+    "1.bangs": 1,
+    "2.right side": 3,
+    "2.right side top": 3,
+    "3.left side": 2,
+    "3.left temple": 2,
+    "3.left top": 2,
+    "4.back left": 2,
+    "4..back side": 2,
+    "4.back right": 3,
+    "4.back top": 6,
+    "5.under": 6,
+    "6.fly": 0,
+    "6.fly2": 0
+  },
+  "lods": {
+    "hero": [
+      9,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      18,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      36,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}

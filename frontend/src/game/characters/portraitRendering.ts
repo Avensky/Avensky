@@ -1,12 +1,12 @@
 import { ACESFilmicToneMapping, Box3, DirectionalLight, HemisphereLight, Matrix4, Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderer, type Object3D } from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import fittedHair from "../../../../packages/wardrobe-catalog/fitted-hair.json";
+import { packExportForUrl } from "./wardrobePack";
 import { localHairUrl, restoreHairFile } from "./previewHairFile";
 import { assetUrl } from "../../assets/runtimeAssets";
 
 export async function loadPortraitAsset(loader: GLTFLoader, url: string): Promise<Object3D> {
   try {
-    const file = fittedHair.find(style => style.previewFromFile && style.url === url);
+    const file = packExportForUrl(url);
     const source = file && await restoreHairFile(file) ? localHairUrl(file) : undefined;
     return (await loader.loadAsync(source ?? assetUrl(url))).scene;
   } catch (error) {

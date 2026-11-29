@@ -90,7 +90,7 @@ and staging procedures. [Private assets](CLOUD_ASSETS.md) · [Staging deployment
 
 The original Mia Blender file assigns the same hair shader to all nine rear ponytail sections. Its active Mocha Black Tea length ramp brightens toward its end. The runtime fit shortened the rear lengths and clamped their depth at 28 mm, allowing several outer locks to lie on one plane. Their lighting normals still described the earlier shape. The revised fit keeps a small separation between the outer locks and rotates their authored normals and tangents with the fitted surface. It preserves the color channels and the original shortening. Compare the marked region just below shoulder height with bare shoulders and on a collarless shirt in the staging garage.
 
-Braided Ponytail uses a front three-quarter catalog portrait in the white studio T-shirt. Both hairstyle menus use that photo. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
+Braided Ponytail uses a front three-quarter catalog portrait wearing white Pack 7 Top 05. Both hairstyle menus use that photo. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
 
 ## Flora and Jasmine
 
@@ -99,3 +99,5 @@ Flora replaces Long Waves in the hairstyle grid. Existing Long Waves saves load 
 Bow-Tied Ribbon Curls is the Jasmine fit. Its separate bow follows the head. The phone fit aligns 1,231 measured strand roots to the target scalp. The angled catalog image, side and rear checks used the phone GLB on Vesper. Review motion, garment clearance and frame time on a physical phone before approving either groom.
 
 Flora and Jasmine have baked WebP cards, including four combinations of Flora’s fringe and braid. If a shared model request fails, choose **Preview from Files** on the hairstyle card and open that style’s private fitted export. The browser verifies the release digest before loading the model. The cache belongs to that device and origin. Global availability requires a verified upload through the [staging asset publisher](../scripts/assets/README.md#publish-from-the-connected-staging-server).
+
+The remaining thirteen Pomiya styles have individual fits, three detail levels and live-rig catalog photos. See the [style names and recipes](../scripts/hair/README.md#fitting-the-remaining-pomiya-collection) and [private pack publishing instructions](../scripts/assets/README.md#wardrobe-pack-for-phone-and-staging). Vesper wears Top 05 in both hairstyle menus. Physical-device fit and frame time remain open.

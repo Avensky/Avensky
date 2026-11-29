@@ -1,0 +1,59 @@
+{
+  "name": "High Ponytail with Full Fringe",
+  "mesh": "Amber_01",
+  "scalp": "[pomiya]node_hair_Summer Sweetheart_amber",
+  "material": "hair color",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.00013,
+    0.0064,
+    1.69804
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "06f045cc2e3770f89735ad8eaa5d0f10ff66a0cc0cc8b5982962db2f64c080f7",
+  "step_scale": {},
+  "sections": {
+    "head2side": 2,
+    "head2top": 0,
+    "head3back": 6,
+    "bangs": 1,
+    "ponytail_back": 8,
+    "baby_hair": 1,
+    "ponytail_wips": 8,
+    "ponytail_front": 8
+  },
+  "lods": {
+    "hero": [
+      21,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      43,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      86,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE",
+  "accessories": [
+    "hair_tie"
+  ],
+  "accessory_swatch": {
+    "hair_tie": [
+      "Fabric Seams color2",
+      "inputs",
+      "Color1"
+    ]
+  }
+}

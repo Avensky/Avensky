@@ -1,0 +1,50 @@
+{
+  "name": "Bow Bun with Wispy Bangs",
+  "mesh": "Pixie_01",
+  "scalp": "[pomiya]node_hair_Fairy Tale Collection_pixie",
+  "material": "HAIR",
+  "source_scale": 0.96,
+  "source_crown": [
+    1e-05,
+    0.00304,
+    1.67478
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "57941623125ac51081accb8c1fb18258c6ad234e90fd180e158ed8c20a38c8b1",
+  "step_scale": {
+    "6.bow": 0.55
+  },
+  "sections": {
+    "6.bow": 7,
+    "4.baisc": 0,
+    "3.top": 0,
+    "5.back": 6,
+    "1.bangs": 1,
+    "2.bangs": 1,
+    "7.fly": 0
+  },
+  "lods": {
+    "hero": [
+      17,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      34,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      68,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}
