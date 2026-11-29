@@ -46,3 +46,6 @@ Workflow
 - When a task changes the alpha status, update the relevant README/readiness documentation with remaining blockers.
 - Always differentiate candidate, fitted, provisionally approved, fully approved, integrated, tested on a physical device and ready to ship.
 - For previously uploaded digest keys, organize them using [the verified server-side copy workflow](scripts/assets/README.md#organize-a-verified-manual-upload-inside-lightsail).
+
+Continuation checkpoint
+- Read [the November 29 handoff](docs/PERSONAL_HANDOFF.md) when resuming prior character, dialogue, tactical or hair work. Prefer the strongest accepted assets and small proven fitting operations; do not attempt a universal geometry optimizer before a reproducible pilot. Verify current branches and storage availability rather than relying on an old checkpoint.
