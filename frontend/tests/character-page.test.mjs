@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { openApparelCategory } from './fixtures/apparel-navigation.mjs';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
@@ -120,17 +121,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
       assert(find('[aria-label="Emote details"]'));
       await click('.character-emote-back');
     };
-    const browseWardrobe = async category => {
-      if (!find('.dressing-details').hidden) await click('.dressing-details .menu-back-button');
-      if (!find('.dressing-catalog').hidden) await click('[data-wardrobe-back]');
-      if (!find(`[data-category=${category}]`)) {
-        for (const group of document.querySelectorAll('[data-wardrobe-group]')) {
-          await act(async () => group.click());
-          if (find(`[data-category=${category}]`)) break;
-        }
-      }
-      await click(`[data-category=${category}]`);
-    };
+    const browseWardrobe = category => openApparelCategory(category, {
+      back: () => click('[data-header-back]'), click,
+    });
     const select = (label, value) => act(async () => {
       const input = find(`select[aria-label="${label}"]`);
       input.value = value;
@@ -314,7 +307,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     const identityTab = `${characterTabs} #character-editor-tab-body`;
     const identityControl = find(identityTab);
     assert.deepEqual([...document.querySelectorAll(`${characterTabs} [role=tab]`)].map(node => node.textContent),
-      ['Details', 'Body', 'Appearance', 'Emotes']);
+      ['Details', 'Body', 'Apparel', 'Emotes']);
     assert.equal(find(`${characterTabs} [aria-selected="true"]`).id, 'character-editor-tab-appearance');
     await move('previous_tab');
     assert.equal(characterViews.at(-1), 'body');
@@ -462,7 +455,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-appearance');
     assert.equal(find('[data-character-option]'), null, 'the Dressing Room uses the active character model');
     await browseWardrobe('outfits');
-    assert.equal(cameraView('Coat').getAttribute('aria-pressed'), 'true');
+    assert.equal(cameraView('Full body').getAttribute('aria-pressed'), 'true');
     for (const category of ['hair', 'face', 'skin']) assert.equal(find(`[data-category=${category}]`), null);
     assert(find('.dressing-preview-zoom [aria-label="Hide interface"]'), 'Dressing Room keeps the eye on the zoom rail');
     assert.equal(preview.getState().insideCar, false);
@@ -553,7 +546,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(find('input[aria-label="Custom accent color"]').value, '#ad444d');
     assert.equal(preview.getState().camera, 'Selected item', 'applying color keeps the current close-up');
     await browseWardrobe('outfits');
-    assert.equal(find('.dressing-color-panel').hidden, true, 'browsing dismisses the color palette');
+    assert.equal(find('.dressing-color-panel'), null, 'browsing releases the previous item palette');
     await click('[data-wardrobe-item=race-crew]');
     assert(find('[data-equip-outfit]'));
     assert.equal(requests.length, 1, 'browsing an approved outfit does not write to the profile');
@@ -1021,7 +1014,7 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
       document.activeElement.dispatchEvent(event('keyup'));
     });
     const activeGroup = () => document.activeElement.closest('[data-wardrobe-focus-group]')?.dataset.wardrobeFocusGroup;
-    const selectedGroup = () => find('[data-wardrobe-group][aria-selected=true]').dataset.wardrobeGroup;
+    const atApparelRoot = () => Boolean(find('[data-apparel-entry=outfits]'));
     const openColorChannel = () => find('[data-color-field]')?.dataset.colorField;
     await poll(); // Let the neutral device connect before its first press.
     assert.equal(document.activeElement.id, 'character-editor-tab-appearance');
@@ -1055,19 +1048,19 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(preview.getState().playbackPaused, false);
     assert.equal(preview.getState().camera, shot);
     assert.equal(preview.getState().zoom, zoom);
-    assert.equal(selectedGroup(), 'Outfits', 'cycling neither activates a control nor changes a content tab');
+    assert.ok(atApparelRoot(), 'toolbar cycling leaves the Apparel gallery at its root');
 
     const zoomGroup = find('[data-wardrobe-focus-group=zoom]');
     zoomGroup.hidden = true;
     await press(7);
     assert.equal(activeGroup(), 'content', 'skip a hidden toolbar');
     zoomGroup.hidden = false;
-    await focus(find('[data-wardrobe-group=Outfits]'));
+    await focus(find('[data-apparel-entry=outfits]'));
     await key('ArrowRight', 'ArrowRight');
-    assert.equal(document.activeElement.dataset.wardrobeGroup, 'Clothing');
-    assert.equal(selectedGroup(), 'Outfits');
+    assert.equal(document.activeElement.dataset.apparelEntry, 'underwear');
+    assert.ok(atApparelRoot(), 'moving focus alone preserves the gallery');
     await press(0);
-    assert.equal(selectedGroup(), 'Clothing', 'A opens the focused wardrobe category');
+    assert.ok(!atApparelRoot(), 'A enters the focused layer');
     await key('KeyQ', 'q');
     assert.equal(document.activeElement.id, 'character-editor-tab-body');
     await press(6);
@@ -1085,12 +1078,11 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(openColorChannel(), 'eyeshadow');
     await press(5); // RB
     assert.equal(document.activeElement.id, 'character-editor-tab-appearance');
-    await act(async () => find('[data-category=outfits]').click());
-    const search = find('.dressing-search input');
-    await focus(search);
-    const number = new window.KeyboardEvent('keydown', { code: 'Digit3', key: '3', bubbles: true, cancelable: true });
-    await act(async () => assert(search.dispatchEvent(number), 'search receives numeric keystrokes for text entry'));
-    assert.equal(document.activeElement, search);
+    await act(async () => find('[data-apparel-entry=outfits]').click());
+    assert.ok(find('[data-category=saved]'));
+    assert.equal(find('.dressing-search input'), null);
+    await act(async () => find('[data-header-back]').click());
+    assert.equal(document.activeElement.dataset.apparelEntry, 'outfits');
 
     // Details can change angle without opening an inspector for a worn garment.
     await act(async () => find('#character-editor-tab-details').click());
@@ -1301,7 +1293,6 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await key('ArrowLeft');
         assert.equal(preview.getState().zoom, initialZoom, 'keyboard Left takes one zoom step back');
         assert.equal(document.activeElement, slider);
-        const group = () => document.querySelector('[data-wardrobe-group][aria-selected=true]').textContent;
         const eye = document.querySelector('.garage-hide-toggle');
         const immersed = () => document.documentElement.hasAttribute('data-wardrobe-immersive');
         const hide = () => act(async () => { eye.focus(); eye.click(); });
@@ -1331,10 +1322,11 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(consumePreviewWakeInput(pad), true);
         assert.equal(consumePreviewWakeInput(pad), false, 'navigation resumes after release');
         assert.equal(document.activeElement, eye);
-        assert.equal(group(), 'Outfits');
-        await act(async () => document.querySelector('[data-wardrobe-group=Clothing]').click());
-        assert.equal(group(), 'Clothing');
-        await act(async () => document.querySelector('[data-wardrobe-group=Outfits]').click());
+        await act(async () => document.querySelector('[data-apparel-entry=middle]').click());
+        assert.ok(document.querySelector('[data-category=corsets]'));
+        await controller('back');
+        assert.equal(document.activeElement.dataset.apparelEntry, 'middle');
+        await act(async () => document.querySelector('[data-apparel-entry=outfits]').click());
         await act(async () => document.querySelector('[data-category=outfits]').click());
         const outfit = document.querySelector('[data-wardrobe-item=dockwear]');
         for (const detail of [1, 0]) {
@@ -1445,6 +1437,7 @@ test('device character edits stay local when the connected profile has no charac
     writeLocalOutfit('Race fit', { ...saved, outfit: 'race-crew',
       appearance: { ...characterAppearance(saved), hair_palette: HAIR_COLOR_THEMES['Icy Blue'] } });
     await show('appearance');
+    await click('[data-apparel-entry=outfits]');
     await click('[data-category=saved]');
     await click('[aria-label="Try on Race fit"]');
     assert(!document.querySelector('[aria-label="Clear saved outfit preview"]').disabled);
@@ -1464,6 +1457,7 @@ test('device character edits stay local when the connected profile has no charac
     await body.pick('eyes', 'obsidian');
     await act(async () => button('Revert unsaved').click());
     await show('appearance');
+    await click('[data-apparel-entry=outfits]');
     await click('[data-category=saved]');
     assert(document.querySelector('[aria-label="Clear saved outfit preview"]').disabled);
   } finally {
@@ -1742,6 +1736,7 @@ test('equipping a device outfit on the active roster character survives returnin
     const click = selector => act(async () => document.querySelector(selector).click());
     await open();
     assert.deepEqual(previews.at(-1), active, 'Wardrobe uses the same active slot fallback as the main garage');
+    await click('[data-apparel-entry=outfits]');
     await click('[data-category=saved]');
     await click('[aria-label="Try on Custom shirt"]');
     assert.equal(selectMainGarageCharacter(social.getState()), active, 'trying on leaves the equipped appearance alone');

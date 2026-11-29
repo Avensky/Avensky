@@ -2,12 +2,16 @@
 // The source art is the original Avensky UI concept imagery created for the project in November 2026.
 // Identify the full-resolution Body overview (1846 × 852), portrait Hairstyle (910 × 1729) and Identity (1774 × 887)
 // by SHA-256 prefix, respectively: 88f5d2963e0e9842, ff99be3a8182ec81 and 9f34242dea0ae627.
+// Tattoo sheet: node scripts/bake-body-feature-art.mjs --tattoo NO_TATTOO.png TWIN_BAND.png
+// Both are 1254 × 1254 renders of the same clothed arm. Sources: 79f554ab1c3f4f6e and 91dbef1b6b60f972.
 // Requires ImageMagick 6+ with WebP. Runtime only reads the finished WebP sheets.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const [overview, portrait, identity] = process.argv.slice(2);
-if (!overview || !portrait || !identity) throw new Error("Pass the three original concept PNGs in display order.");
+const sources = process.argv.slice(2);
+const [overview, portrait, identity] = sources;
+const tattooOnly = sources[0] === "--tattoo";
+if (!overview || !portrait || !identity) throw new Error("Pass the three Body concept PNGs or --tattoo NO_TATTOO.png TWIN_BAND.png.");
 const base = fileURLToPath(new URL("../src/game/characters/bodyArt/", import.meta.url));
 const w = 256, h = 192;
 const iris = "path 'M77 89 Q107 71 154 80 L177 89 C187 122 162 150 132 151 C100 154 70 132 77 89 Z' fill black ellipse 126,98 14,15 0,360";
@@ -21,7 +25,12 @@ const ends = "path 'M104 -5 L148 -5 Q146 25 125 55 Q114 82 121 111 Q123 134 113 
 const baseHair = { source: overview, crop: "264x198+1252+192" };
 const eye = { source: overview, crop: "264x198+1542+192" };
 const browCrop = { source: overview, crop: "264x198+1542+471" };
-const sheets = {
+const sheets = tattooOnly ? {
+  "body-tattoo": { columns: 2, cells: sources.slice(1, 3).map(source => ({
+    // The bands are centered at (704, 772). Include the sleeve as a scale reference.
+    source, crop: "672x504+368+520",
+  })) },
+} : {
   "body-features": { columns: 3, cells: [
     { source: portrait, crop: "576x432+177+66" }, baseHair, eye,
     { source: overview, crop: "252x189+975+471" }, { source: overview, crop: "264x198+1252+471" }, browCrop,

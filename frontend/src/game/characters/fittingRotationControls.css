@@ -2,16 +2,16 @@
   grid-area: rotation;
   place-self: end center;
   display: flex;
-  gap: 2px;
+  gap: var(--turn-gap);
   z-index: 2;
   pointer-events: none;
 }
 .fitting-rotation-grid .fitting-rotation-button {
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 var(--turn-target);
+  width: var(--turn-target);
+  height: var(--turn-target);
   padding: 0;
   border: 0;
   border-radius: 50%;

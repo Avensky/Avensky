@@ -13,6 +13,6 @@ export type CharacterPortraitResult = { image: Blob } | { error: string };
 
 export type WardrobePortraitJob =
   | { kind: "garment"; modelUrl: string; nodes?: readonly string[] }
-  | { kind: "outfit"; modelUrl: string; look: CharacterLook; bag: boolean; piece?: ClothingPiece };
+  | { kind: "outfit"; modelUrl: string; look: CharacterLook; bag: boolean; piece?: ClothingPiece; tall?: boolean };
 
 export type PortraitJob = CharacterPortraitJob | WardrobePortraitJob;

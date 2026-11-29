@@ -112,6 +112,7 @@
 .dressing-preview-zoom .preview-zoom-slider {
   flex: 0 1 auto;
   min-height: 32px;
+  height: clamp(76px, 32dvh, 210px);
   width: var(--fitting-tool-size);
   border: 0;
   background: transparent;

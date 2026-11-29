@@ -13,7 +13,7 @@ export async function loadPortraitAsset(loader: GLTFLoader, url: string): Promis
 }
 
 /** Frame the chosen skinned meshes. A portrait can retain surrounding clothing in the image. */
-export function framePortraitMeshes(root: Object3D, direction: Vector3, include: (part: Mesh) => boolean, { isolate = true } = {}) {
+export function framePortraitMeshes(root: Object3D, direction: Vector3, include: (part: Mesh) => boolean, { isolate = true, aspect = 1 } = {}) {
   const camera = new OrthographicCamera();
   direction.normalize();
   camera.position.copy(direction);
@@ -35,10 +35,12 @@ export function framePortraitMeshes(root: Object3D, direction: Vector3, include:
   if (box.isEmpty()) throw Error("The preview contains no visible meshes.");
   const center = box.getCenter(new Vector3()).applyMatrix4(camera.matrixWorld);
   const extent = box.getSize(vertex);
-  const half = Math.max(.001, extent.x, extent.y) * .56;
+  const half = Math.max(.001, extent.x / aspect, extent.y) * .56;
   const distance = extent.z / 2 + half + .02;
-  camera.left = camera.bottom = -half;
-  camera.right = camera.top = half;
+  camera.left = -half * aspect;
+  camera.right = half * aspect;
+  camera.bottom = -half;
+  camera.top = half;
   camera.near = .01;
   camera.far = distance + extent.z / 2 + half;
   camera.position.copy(center).addScaledVector(direction, distance);
@@ -48,7 +50,7 @@ export function framePortraitMeshes(root: Object3D, direction: Vector3, include:
   return camera;
 }
 
-export async function renderPortraitImage(root: Object3D, camera: OrthographicCamera, size: number, lighting: "standard" | "hair" = "standard") {
+export async function renderPortraitImage(root: Object3D, camera: OrthographicCamera, size: number | { width: number; height: number }, lighting: "standard" | "hair" = "standard") {
   const scene = new Scene();
   scene.add(root);
   const key = new DirectionalLight(0xffefe1, 2);
@@ -61,10 +63,11 @@ export async function renderPortraitImage(root: Object3D, camera: OrthographicCa
     scene.add(rim);
   }
   scene.add(key, new HemisphereLight(0xe5eeff, 0x73685e, 1.25));
-  const canvas = new OffscreenCanvas(size, size);
+  const { width, height } = typeof size === "number" ? { width: size, height: size } : size;
+  const canvas = new OffscreenCanvas(width, height);
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   try {
-    renderer.setSize(size, size, false);
+    renderer.setSize(width, height, false);
     renderer.toneMapping = ACESFilmicToneMapping;
     if (lighting === "hair") renderer.toneMappingExposure = 1.2;
     renderer.setClearColor(0, 0);

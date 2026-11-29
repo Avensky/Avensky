@@ -9,7 +9,7 @@ import { clothingPieceFor, type ClothingPiece } from "./clothingPieces";
 import { usesFittedAnimation } from "./animationFit";
 import { resolveWardrobePreview } from "./wardrobePreviewAssets";
 
-function frameItem(root: Object3D, allowedNodes?: readonly string[], piece?: ClothingPiece) {
+function frameItem(root: Object3D, allowedNodes?: readonly string[], piece?: ClothingPiece, aspect = 1) {
   // Some garment files contain both fits or the whole Village actor. Keep one
   // matching garment subtree and retain its skeleton in the scene graph.
   const selected = allowedNodes?.map(name => root.getObjectByName(name)).find(Boolean);
@@ -19,7 +19,7 @@ function frameItem(root: Object3D, allowedNodes?: readonly string[], piece?: Clo
 
   return framePortraitMeshes(root, new Vector3(.22, .07, 1), part =>
     (!selected || visible.has(part)) && (!piece || clothingPieceFor(part) === piece) &&
-    (Array.isArray(part.material) || !part.material.userData.runtimeExclude));
+    (Array.isArray(part.material) || !part.material.userData.runtimeExclude), { aspect });
 }
 
 export async function preparePortraitOutfit(job: Extract<WardrobePortraitJob, { kind: "outfit" }>, loader: GLTFLoader) {
@@ -53,7 +53,9 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
   try {
     if (job.kind === "outfit") {
       model = await preparePortraitOutfit(job, loader);
-      return await renderPortraitImage(model.root, frameItem(model.root, undefined, job.piece), 256);
+      const size = job.tall ? { width: 256, height: 384 } : { width: 256, height: 256 };
+      const camera = frameItem(model.root, undefined, job.piece, size.width / size.height);
+      return await renderPortraitImage(model.root, camera, size);
     }
     const source = await loadPortraitAsset(loader, job.modelUrl);
     return await renderPortraitImage(source, frameItem(source, job.nodes), 256);
