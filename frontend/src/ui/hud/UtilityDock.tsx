@@ -4,6 +4,7 @@ import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
 import { Minimap } from "../Minimap/Minimap";
+import { TacticalLauncher } from "../Tactical/TacticalWheel";
 import { ConsoleDisplay } from "../Cockpit/ConsoleDisplay";
 import { ClimatePanel } from "../Cockpit/ClimatePanel";
 import { CabinPerformance } from "./CabinPerformance";
@@ -95,6 +96,7 @@ export const UtilityDock = memo(function UtilityDock() {
           )}
         </div>
       </div>
+      <div className="utility-comms-row"><TacticalLauncher /></div>
       {showDisplay && radio && (
         <section
           className="hud-group utility-radio"
