@@ -182,7 +182,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     const current = useHeroLoadouts.getState();
     if (job.makeDefault && current.defaultHero === job.hero && previous.defaultHero !== current.defaultHero)
       notifyVehicleCommitted(previous.defaultHero, current.defaultHero);
-    else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body, current.loadouts[job.vehicle]?.body);
+    else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body ?? FACTORY_APPEARANCE.body, current.loadouts[job.vehicle]?.body);
   }
  },(next,error)=>{setStatus(next);setMessage(error??"");}),[owner]);
  useEffect(()=>()=>queue.dispose(),[queue]);
@@ -482,4 +482,3 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  {characterOpen&&!overlay&&<WardrobeImmersion root={root} hiddenUI={panelsHidden}/>}
  </>;
 }
-
