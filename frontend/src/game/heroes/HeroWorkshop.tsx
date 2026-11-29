@@ -36,6 +36,7 @@ import type {CharacterChoice} from "../characters/characterCatalog";
 import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
 import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
+import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import {VehicleStudio,VEHICLE_APPEARANCE_TABS,VEHICLE_STUDIO_TABS,vehicleStudioSection,VehicleStudioTabIcon,STOCK_VEHICLE_SUMMARY,type VehiclePerformanceSummary,type VehicleStudioTab} from "./VehicleStudio";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
 import {PAINT_FINISHES} from "../../vehicles/cosmetics/paintFinishes";
@@ -169,13 +170,20 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   return requestSocial("hero_loadout_save",{hero:job.hero,appearance:job.appearance,make_default:job.makeDefault});
  },(job,result)=>{
   if(!owner||useHeroLoadouts.getState().ownerId!==owner)return;
+  const previous = useHeroLoadouts.getState();
   useSocialStore.getState().acknowledgeProgression(owner,progression=>({
    ...progression,
    default_hero:job.makeDefault?job.hero:progression.default_hero,
    hero_loadouts:{...progression.hero_loadouts,[job.vehicle]:job.appearance},
   }),result);
   const progression=useSocialStore.getState().view?.profile.progression;
-  if(progression)useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+  if(progression) {
+    useHeroLoadouts.getState().adopt(owner,progression.default_hero,progression.hero_loadouts);
+    const current = useHeroLoadouts.getState();
+    if (job.makeDefault && current.defaultHero === job.hero && previous.defaultHero !== current.defaultHero)
+      notifyVehicleCommitted(previous.defaultHero, current.defaultHero);
+    else notifyVehiclePaintCommitted(previous.loadouts[job.vehicle]?.body, current.loadouts[job.vehicle]?.body);
+  }
  },(next,error)=>{setStatus(next);setMessage(error??"");}),[owner]);
  useEffect(()=>()=>queue.dispose(),[queue]);
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
@@ -474,3 +482,4 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  {characterOpen&&!overlay&&<WardrobeImmersion root={root} hiddenUI={panelsHidden}/>}
  </>;
 }
+
