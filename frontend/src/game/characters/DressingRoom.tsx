@@ -8,6 +8,7 @@ import { ClothingColorEntry, ClothingColorToolbar } from "./ClothingColorToolbar
 import { braFitsWith, clothingPieceLabel, UNDERWEAR_PIECES, underwearColors, wornClothing, type ClothingPiece, type UnderwearPiece } from "./clothingPieces";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardrobeRemoval, wardrobeGarmentModelUrl, villageWardrobeItems, wardrobeRemovalPieces, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
+import { WardrobePackPicker } from "./WardrobePackPicker";
 import type { WardrobeTilePreview } from "./WardrobeThumbnail";
 import { ApparelItemArt } from "./ApparelItemArt";
 import { apparelGarmentArt, apparelLayerArt } from "./apparelArt";
@@ -646,6 +647,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
             </div>}
           </section>;
         })}
+        {catalogOpen && entry === "Middle" && category === "tops" && <WardrobePackPicker />}
         {entry === "Outfits" && category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
           <button type="button" className="menu-control" data-remove-outfit disabled={outfitRemoved} onClick={removeOutfit}>Remove outfit</button>
         </div>}

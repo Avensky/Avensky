@@ -1,0 +1,48 @@
+{
+  "name": "Curtain-Fringe Low Ponytail",
+  "mesh": "Luna_01",
+  "scalp": "[pomiya]node_hair_Fairy Tale Collection_luna",
+  "material": "Pomiya Hair Material",
+  "source_scale": 0.96,
+  "source_crown": [
+    1e-05,
+    0.00304,
+    1.67478
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "be5d1f03abe2277e2dc28133ee0128d74646d1a8b58c28086a43d9034d6ff67a",
+  "step_scale": {},
+  "sections": {
+    "6.bun": 7,
+    "3.middle": 0,
+    "2.side": 2,
+    "5.basic": 0,
+    "4.back": 6,
+    "7.ponytail": 8,
+    "1.bang": 1
+  },
+  "lods": {
+    "hero": [
+      18,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      37,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      74,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}

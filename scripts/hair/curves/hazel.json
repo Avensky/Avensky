@@ -1,0 +1,57 @@
+{
+  "name": "Center-Part Twin Plaits",
+  "mesh": "Hazel_01",
+  "scalp": "[pomiya]node_hair_Summer_Sweetheart_hazel",
+  "material": "hair color",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.00013,
+    0.0064,
+    1.69804
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "cbce21f53a0bd2d82c625081cb839d8ce4ca1c078b101023c2f0b45ed6c2a213",
+  "step_scale": {
+    "braid left": 0.55,
+    "braid left.001": 0.55
+  },
+  "sections": {
+    "bangs.003": 1,
+    "side.004": 2,
+    "temple": 2,
+    "bangs.001": 1,
+    "side.003": 2,
+    "side.002": 2,
+    "side.001": 2,
+    "side": 2,
+    "bangs.002": 1,
+    "back": 6,
+    "braid left": 4,
+    "bangs": 1,
+    "braid left.001": 4
+  },
+  "lods": {
+    "hero": [
+      18,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      36,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      72,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}

@@ -18,6 +18,15 @@ test("staging automatically includes all approved private hair and fitted wardro
   const release = stagingRelease();
   const hair = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/fitted-hair.json", import.meta.url), "utf8"));
   const fitted = JSON.parse(readFileSync(new URL("../scripts/staging-fitted-assets.json", import.meta.url), "utf8"));
+  const tops = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/pack7-top-exports.json", import.meta.url), "utf8"));
+  assert.deepEqual(tops.map(top => top.id), ["top-01", "top-02", "top-03", "top-04", "top-05"]);
+  for (const { url, sha256, size } of tops) assert.deepEqual(release.assets[url], { sha256, size });
+  for (const style of hair.filter(cut => cut.previewFromFile)) {
+    const recipe = new URL("../../scripts/hair/curves/" + style.id.split("_")[0].toLowerCase() + ".json", import.meta.url);
+    const source = JSON.parse(readFileSync(recipe, "utf8"));
+    assert.equal(source.mesh, style.mesh);
+    assert.equal(source.name, style.label);
+  }
   const paths = Object.keys(release.assets).filter(url => url.startsWith("/models/characters/female/hair/"));
   const pack = hair.filter(style => /^hair-\d{2}$/.test(style.id));
   const curly = hair.filter(style => /^Curly_\d{2}$/.test(style.id));

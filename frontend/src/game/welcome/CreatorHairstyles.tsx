@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
   CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, availableHairStyles, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
@@ -11,6 +12,19 @@ import plainWaves from "../characters/previews/hairstyle-flora-plain.webp?no-inl
 import braidedWaves from "../characters/previews/hairstyle-flora-braid.webp?no-inline";
 import wavesWithBangs from "../characters/previews/hairstyle-flora-bangs.webp?no-inline";
 import jasminePhoto from "../characters/previews/hairstyle-jasmine.webp?no-inline";
+import amberPhoto from "../characters/previews/hairstyle-amber.webp?no-inline";
+import bridgetPhoto from "../characters/previews/hairstyle-bridget.webp?no-inline";
+import camillePhoto from "../characters/previews/hairstyle-camille.webp?no-inline";
+import elaraPhoto from "../characters/previews/hairstyle-elara.webp?no-inline";
+import hazelPhoto from "../characters/previews/hairstyle-hazel.webp?no-inline";
+import irisPhoto from "../characters/previews/hairstyle-iris.webp?no-inline";
+import isabellePhoto from "../characters/previews/hairstyle-isabelle.webp?no-inline";
+import lunaPhoto from "../characters/previews/hairstyle-luna.webp?no-inline";
+import pixiePhoto from "../characters/previews/hairstyle-pixie.webp?no-inline";
+import rubyPhoto from "../characters/previews/hairstyle-ruby.webp?no-inline";
+import scarlettPhoto from "../characters/previews/hairstyle-scarlett.webp?no-inline";
+import sophiePhoto from "../characters/previews/hairstyle-sophie.webp?no-inline";
+import yukiPhoto from "../characters/previews/hairstyle-yuki.webp?no-inline";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { importHairFile, restoreHairFile, sharedHairAvailable, type HairExport } from "../characters/previewHairFile";
 import { GameButton } from "../../components/GameButton";
@@ -19,7 +33,11 @@ import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorHairstyles.css";
 
-const cutPhotos: Record<string, string> = { Mia_01: miaPhoto, Flora_01: floraPhoto, Jasmine_01: jasminePhoto };
+const cutPhotos: Record<string, string> = {
+  Mia_01: miaPhoto, Flora_01: floraPhoto, Jasmine_01: jasminePhoto,
+  Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Elara_01: elaraPhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
+  Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
+};
 
 export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = "roster" }: {
   choice: CharacterChoice;
@@ -126,6 +144,14 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       {!missing && scope === "catalog" && <GameButton variant="menu" disabled={busy} onPress={() =>
         useCharacterPreviewStore.setState({ emote: { id: "twirl-a-lock" }, playbackPaused: false })}>Twirl a lock</GameButton>}
     </div>}
+    {missing && <WardrobePackPicker key={missing.id} onReady={async () => {
+      if (await restoreHairFile(missing)) {
+        ready.current.add(missing.id);
+        selectHair(missing.id, missing.id === "Flora_01" ? fileGroom : undefined);
+        setMissing(undefined);
+        setMessage("");
+      }
+    }} />}
     {missing && <label className="hairstyle-file">Preview from Files
       <input type="file" aria-label={"Preview " + missing.label + " from Files"} onChange={event => {
         const file = event.currentTarget.files?.[0];

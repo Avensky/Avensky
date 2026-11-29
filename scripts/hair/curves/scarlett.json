@@ -1,0 +1,53 @@
+{
+  "name": "Side-Swept Long Waves",
+  "mesh": "Scarlett_01",
+  "scalp": "[pomiya]node_hair_Urban Mystique_scarlett",
+  "material": "both of cycles and eevee",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.0,
+    0.00594,
+    1.70622
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "88efb83e6e93b779e32b70e5517eeddb393dd395421b85a72d747ac5fa23ec47",
+  "step_scale": {},
+  "sections": {
+    "2.back under": 6,
+    "1.right side": 3,
+    "3.fly left": 2,
+    "3.fly right": 3,
+    "1.left side": 2,
+    "1.right side.001": 3,
+    "2.back 1": 6,
+    "2.back 2": 6,
+    "2.back side left 1": 2,
+    "2.back side left 2": 2,
+    "2.back side right 1": 3,
+    "2.back side right 2": 3
+  },
+  "lods": {
+    "hero": [
+      7,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      15,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      30,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE"
+}

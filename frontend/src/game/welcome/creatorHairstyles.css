@@ -41,3 +41,5 @@
 .hairstyle-file:focus-within { outline: 2px solid var(--garage-menu-accent); }
 .hairstyle-settings { display: flex; flex: none; align-items: center; gap: 4px; }
 .hairstyle-settings > [role=button] { flex: 1; min-width: 0; min-height: 44px; }
+.wardrobe-pack-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+.wardrobe-pack-picker .hairstyle-file { flex: 0 1 auto; }

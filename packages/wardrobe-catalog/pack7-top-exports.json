@@ -1,0 +1,37 @@
+[
+  {
+    "id": "top-01",
+    "label": "Top 01",
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-01.glb",
+    "sha256": "cbbc700cd41318f50b54d2013244c41a3f7862dfdfc99f4ab43b1e3a8f3ab6e9",
+    "size": 2543916
+  },
+  {
+    "id": "top-02",
+    "label": "Top 02",
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-02.glb",
+    "sha256": "a75f6d20913a3ac980c222a9908b9b233fe74307bc56c56ce8f596f4f8a66e17",
+    "size": 1862988
+  },
+  {
+    "id": "top-03",
+    "label": "Top 03",
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-03.glb",
+    "sha256": "6ac0c41c78744a16f84c2a66169769b7c7bfbc815cf6fe4367640c92f2213ff3",
+    "size": 3072456
+  },
+  {
+    "id": "top-04",
+    "label": "Top 04",
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-04.glb",
+    "sha256": "8ce4bd3e7ac767b78a9d7ce11c1cdb7deaa1356545cbcbf03c5bd4fb36e93efe",
+    "size": 3046416
+  },
+  {
+    "id": "top-05",
+    "label": "Top 05",
+    "url": "/models/characters/female/wardrobe/tops/pack7-top-05.glb",
+    "sha256": "9d7c3a8936a1dbb69f5eedc0c5b8b486d82c4de674c5b1af25ee7e88a1b6d76c",
+    "size": 1022556
+  }
+]

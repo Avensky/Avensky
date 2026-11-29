@@ -88,3 +88,28 @@ The game catalog currently selects one file per style. The private release packa
 ### Bow-Tied Ribbon Curls
 
 Use the native Blender version recorded in `curves/jasmine.json` (5.2) and the same private rig and Face4 inputs as Flora. The recipe samples 14 evaluated curve sections. It uses the source's blonde EEVEE color and exports the pink bow as a separate head-weighted mesh inside the named cut. Each LOD checks its exported accessory color against the source material’s surface node. The phone export is selected in the release catalog. The remaining LODs are comparison candidates. Keep both the source archive and fitted binaries in private storage. When preparing a delivery, include the phone export under its immutable object name for phone-based publication and keep the alternate LODs separate.
+
+### Fitting the remaining Pomiya collection
+
+Each named recipe in `curves/` pins one Blender source digest. A second copy of Mia matched the existing source byte for byte. Reuse that cut and its saved ID. For a new source, inspect the visible curve sections, their attachment surfaces, accessory meshes, active shader output and the scalp crown in world coordinates. Compare the author's reference image before naming the cut.
+
+| Collection | Private source and game name |
+| --- | --- |
+| Summer Sweetheart | Amber — High Ponytail with Full Fringe · Hazel — Center-Part Twin Plaits · Ruby — Braided Topknot with Bangs · Yuki — Flipped Collarbone Bob |
+| Urban Mystique | Bridget — Sleek Side-Part Bob · Camille — Face-Framing Low Buns · Elara — Feathered Curtain Layers · Isabelle — Waist-Length Center-Part Waves · Scarlett — Side-Swept Long Waves |
+| Fairy Tale | Luna — Curtain-Fringe Low Ponytail · Pixie — Bow Bun with Wispy Bangs · Sophie — Ribbon-Tied Crown Braids |
+| Floral | Iris — Braided High Ponytail |
+
+Run the Flora command above with the matching source, recipe and private output directory. The default is Blender 4.5. Use Blender 5.2 for Iris and Jasmine. For the Summer grooms the exporter follows the selected EEVEE group output and samples the authored color ramp along the strand and across strand variation. Ruby’s unattached topknot and Iris’s tie keep their authored positions. The small accessories on Amber and Sophie use the source fabric's base swatch and ribbon pigment respectively. These staged materials simplify the source fabric seams and view-dependent sheen.
+
+Each successful run writes hero, phone and distant GLBs and a fit report. Inspect root distance after fitting, strand counts and the full silhouette, and bind the named phone export to Vesper. Confirm the head turns in both directions and check loose ends against collars. Review phone frame time before promoting a candidate. Register the **phone** SHA-256, size, mesh name and URL in `packages/wardrobe-catalog/fitted-hair.json`. Keep the comparison LODs and reports with the private sources.
+
+Vesper’s shared hairstyle cards use the actual Pack 7 **Top 05**, in neutral white, on the fitted body. Use `prepareHairPortrait` with the fitted garment, `frameHairThumbnail` for the angled camera and `renderPortraitImage` at 320 px. Check the garment and named hair are bound before capturing. Character creation and Wardrobe use the same WebP. Rook’s stock cut uses his own rig and outfit. The five Pack 7 top cards show the individual garments. [Build, publish and verify the private wardrobe pack](../assets/README.md#wardrobe-pack-for-phone-and-staging)
+
+For a repeatable catalog capture, start the frontend from a pointer checkout with `cd frontend && npm exec -- vite --mode staging --host 127.0.0.1`. Install Python Playwright and its Chromium browser in the private authoring environment. The capture command below sends only the named local inputs to the local browser. Supply a full fitted actor or add `--body /private/vesper-body.glb`. Repeat with `--yaw -25` and `--yaw 25` into private review files before selecting the neutral angled card.
+
+```sh
+python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /private/pack7-top-05.glb \
+  --hair /private/amber/Amber_01-phone.glb --recipe scripts/hair/curves/amber.json \
+  --output /private/amber/hairstyle-amber.webp
+```

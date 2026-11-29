@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -62,10 +63,12 @@ def read_manifest(path):
     return found
 
 
-def locate_asset(source, url):
+def locate_asset(source, url, digest=None):
     root = Path(source).resolve(strict=True)
     basename = PurePosixPath(url).name
     paths = [root / url.lstrip("/"), root / basename, root / "models" / basename]
+    if digest and SHA256.fullmatch(digest):
+        paths.append(root / "objects" / digest)
     matches = []
     for candidate in paths:
         if not candidate.is_file():
@@ -117,7 +120,31 @@ def put_object(path, digest, profile, bucket, region, run=subprocess.run):
     raise AssetError("AWS upload rejected " + path.name + ": " + (match.group(1) if match else "AWS CLI error"))
 
 
-def publish_once(source, manifests, *, upload, profile, bucket, region, known=None, run=subprocess.run):
+def confirm_object(path, url, digest, size, profile, bucket, region, run):
+    identity = ["--profile", profile] if profile else []
+    common = ["--region", region, "--bucket", bucket, "--key", "staging/objects/" + digest, "--no-cli-pager"]
+    cli = ["aws", *identity, "s3api"]
+    head = run([*cli, "head-object", *common, "--checksum-mode", "ENABLED", "--output", "json"],
+               capture_output=True, text=True)
+    if head.returncode:
+        raise AssetError("Cannot confirm remote object for " + path.name)
+    metadata = json.loads(head.stdout)
+    checksum = metadata.get("ChecksumSHA256")
+    if metadata.get("ContentLength") != size:
+        raise AssetError("Remote byte count differs for " + path.name)
+    if checksum and metadata.get("ChecksumType") != "COMPOSITE":
+        if checksum != base64.b64encode(bytes.fromhex(digest)).decode("ascii"):
+            raise AssetError("Remote checksum differs for " + path.name)
+    else:
+        with tempfile.TemporaryDirectory() as temp:
+            saved = Path(temp) / "object"
+            fetch = run([*cli, "get-object", *common, str(saved)], capture_output=True, text=True)
+            if fetch.returncode:
+                raise AssetError("Cannot read back the remote object for " + path.name)
+            verify_file(saved, url, (digest, size))
+
+
+def publish_once(source, manifests, *, upload, profile, bucket, region, known=None, run=subprocess.run, verify_remote=False):
     known = {} if known is None else known
     approved = {}
     for file in manifests:
@@ -127,7 +154,7 @@ def publish_once(source, manifests, *, upload, profile, bucket, region, known=No
             approved[url] = metadata
     count, missing = 0, []
     for url, (sha, size) in sorted(approved.items()):
-        asset = locate_asset(source, url)
+        asset = locate_asset(source, url, sha)
         if asset is None:
             missing.append(url)
             continue
@@ -137,6 +164,9 @@ def publish_once(source, manifests, *, upload, profile, bucket, region, known=No
             continue
         verify_file(asset, url, (sha, size))
         status = put_object(asset, sha, profile, bucket, region, run=run) if upload else "validated (dry run)"
+        if verify_remote:
+            confirm_object(asset, url, sha, size, profile, bucket, region, run)
+            status = "remote SHA-256 and size verified"
         known[url] = stamp
         count += 1
         print(asset.name + ": " + status, flush=True)
@@ -157,6 +187,7 @@ def main(argv=None):
     parser.add_argument("--upload", action="store_true", help="Write only immutable digest-keyed objects; default is dry run")
     parser.add_argument("--watch", action="store_true", help="Continuously scan for newly approved exports")
     parser.add_argument("--interval", type=int, default=10, help="Seconds between scans in watch mode (>= 5)")
+    parser.add_argument("--verify-remote", action="store_true", help="Confirm the remote SHA-256 and size for each object")
     args = parser.parse_args(argv)
     if args.watch and not args.upload:
         parser.error("--watch requires explicit --upload")
@@ -169,7 +200,7 @@ def main(argv=None):
         while True:
             try:
                 count, missing = publish_once(args.source, args.manifest, upload=args.upload,
-                    profile=args.profile, bucket=args.bucket, region=args.region, known=known)
+                    profile=args.profile, bucket=args.bucket, region=args.region, known=known, verify_remote=args.verify_remote)
                 if not args.watch:
                     if missing:
                         raise AssetError(str(len(missing)) + " approved asset(s) missing from " + str(args.source))
