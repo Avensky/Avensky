@@ -2578,6 +2578,30 @@
         }
       ],
       "interruptible": true
+    },
+    {
+      "id": "garage.poke",
+      "event": "character.repeatedTap",
+      "source": "client_ui",
+      "contexts": [
+        "garage"
+      ],
+      "scope": "self",
+      "priority": 35,
+      "cooldownSeconds": 30,
+      "predicates": [
+        {
+          "field": "deliberateTap",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "burstCount",
+          "op": "gte",
+          "value": 3
+        }
+      ],
+      "interruptible": true
     }
   ],
   "commands": [
@@ -16207,6 +16231,426 @@
           "personalityPreference": null,
           "emotion": "neutral",
           "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.001",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.001.01",
+          "text": "Hey! I'm right here.",
+          "subtitle": "Hey! I'm right here.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.002",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.002.01",
+          "text": "Okay, okay. You've got my attention.",
+          "subtitle": "Okay, okay. You've got my attention.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.003",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.003.01",
+          "text": "Is there something you wanted?",
+          "subtitle": "Is there something you wanted?",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "curious",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.004",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.004.01",
+          "text": "That's enough poking for now.",
+          "subtitle": "That's enough poking for now.",
+          "speaker": "self",
+          "personalityPreference": "commander",
+          "emotion": "composed",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.005",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.005.01",
+          "text": "You trying to start something?",
+          "subtitle": "You trying to start something?",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.006",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.006.01",
+          "text": "Careful, you'll wrinkle my outfit.",
+          "subtitle": "Careful, you'll wrinkle my outfit.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.007",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.007.01",
+          "text": "Everything alright over there?",
+          "subtitle": "Everything alright over there?",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "concerned",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.008",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.008.01",
+          "text": "Three taps. Was that an experiment?",
+          "subtitle": "Three taps. Was that an experiment?",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "dry",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.009",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.009.01",
+          "text": "Hello? This is not a doorbell.",
+          "subtitle": "Hello? This is not a doorbell.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.010",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.010.01",
+          "text": "Yep. Still here.",
+          "subtitle": "Yep. Still here.",
+          "speaker": "self",
+          "personalityPreference": "lone_wolf",
+          "emotion": "deadpan",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.011",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.011.01",
+          "text": "What are you trying to tell me?",
+          "subtitle": "What are you trying to tell me?",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "curious",
+          "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.012",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "poke",
+        "local_interaction",
+        "friendly"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.012.01",
+          "text": "I think the button works.",
+          "subtitle": "I think the button works.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "amused",
+          "delivery": "short playful conversational; no hostile delivery",
           "voiceProfile": "character_assigned",
           "audio": {
             "status": "pending",
