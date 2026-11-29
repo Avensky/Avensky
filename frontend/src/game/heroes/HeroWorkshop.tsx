@@ -26,7 +26,7 @@ import {HeroRoster} from "../alpha/HeroRoster";
 import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
-import {CHARACTER_TABS,CharacterPage,type CharacterTab} from "../characters/CharacterPage";
+import {GROWTH_TABS,WARDROBE_TABS,CharacterPage,type CharacterTab} from "../characters/CharacterPage";
 import {PreviewZoom} from "../preview/PreviewZoom";
 import {PreviewVisibilityToggle} from "../preview/PreviewVisibilityToggle";
 import {GaragePreviewControls} from "../preview/GaragePreviewControls";
@@ -105,8 +105,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const characterSlot=useSocialStore(selectCharacterSlot);
  const owner=useSocialStore(s=>s.view?.profile.id??s.profileOwner);
  const connected=useSocialStore(s=>Boolean(s.view));
- const stagingSignedIn=useSocialStore(s=>s.stagingSignIn && s.profileStatus==="ready" && Boolean(s.view?.profile));
- const visibleCharacterTabs=stagingSignedIn?CHARACTER_TABS:CHARACTER_TABS.filter(item=>item.id!=="profile"&&item.id!=="account");
+ const wardrobeEntry=entry==="wardrobe";
+ const visibleCharacterTabs=wardrobeEntry?WARDROBE_TABS:GROWTH_TABS;
  const main=useHeroLoadouts(s=>s.ownerId===owner?s.defaultHero:null);
  const mainDefinition=HEROES.find(item=>item.id===main);
  const skins=useSocialStore(s=>s.view?.alpha?.skins);
@@ -114,14 +114,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [chosen,setHero]=useState<string|null>(null);
  const stationEntry=entry==="vehicle";
  const hero=chosen??mainDefinition?.id??(stationEntry?HEROES[0]?.id:null)??null;
- const [page,setPage]=useState<WorkshopPage>(()=>entry==="wardrobe"?"character":"heroes");
- const [selectedCharacterTab,setCharacterTab]=useState<CharacterTab>("appearance");
- const characterTab=!stagingSignedIn&&(selectedCharacterTab==="profile"||selectedCharacterTab==="account")?"appearance":selectedCharacterTab;
+ const [page,setPage]=useState<WorkshopPage>(()=>entry==="wardrobe"||entry==="character"?"character":"heroes");
+ const [selectedCharacterTab,setCharacterTab]=useState<CharacterTab>(wardrobeEntry?"appearance":"details");
+ const characterTab:CharacterTab=wardrobeEntry?"appearance":selectedCharacterTab==="appearance"?"details":selectedCharacterTab;
  const [characterReady,setCharacterReady]=useState(false);
  const wardrobeNavigation=useRef<WardrobeNavigation>(null);
  const [wardrobeToolbars]=useState(createWardrobeToolbarNavigation);
  const beforeCharacterClose=useRef<()=>Promise<boolean>>(null);
- const previousCharacterPage=useRef<WorkshopPage|"main">(entry==="wardrobe"?"main":"heroes");
+ const previousCharacterPage=useRef<WorkshopPage|"main">(entry==="wardrobe"||entry==="character"?"main":"heroes");
  const openCharacter=()=>{
   if(page==="character")return;
   previousCharacterPage.current=page;
@@ -347,10 +347,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   onPointerUpCapture={event=>{
     pressOwner.onPointerUpCapture(event);
     if(characterOpen&&!event.defaultPrevented)wardrobeToolbars.remember(event.target,true);
-  }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?"Character":"Heroes garage"} data-controller-form data-controller-rows>
+  }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?(wardrobeEntry?"Wardrobe":"Character"):"Heroes garage"} data-controller-form data-controller-rows>
   <ScreenNotice message={status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
     status==="pending" || status==="saving" ? "Saving vehicle style…" : ""}/>
-  {characterOpen?<SceneTabHeader station={Boolean(entry)} title="" tablistLabel="Character sections" compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
+  {characterOpen?<SceneTabHeader station={Boolean(entry)} title={wardrobeEntry?"Wardrobe":"Character"} tablistLabel={wardrobeEntry?"Wardrobe sections":"Character sections"} compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
     character={null} backAction={{onClick:back}}
     onTabChange={id=>setCharacterTab(id as CharacterTab)} idPrefix="character-editor" panelId="character-editor-panel"/>
     :editing&&definition
@@ -371,7 +371,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
         idPrefix="hero-workshop-role" panelId="hero-workshop-role-panel"/>}
   <div className="hero-selection-stage hero-workshop-body">
    {characterOpen&&<CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab}
-    beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation}/>}
+    beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation} onOpenEmotes={()=>setCharacterTab("emotes")}/>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker={stationEntry||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview" ref={observeWorkshopViewport} data-workshop-viewport>
