@@ -8,14 +8,19 @@ const defaultLayer = {
   accessories: 'overwear', props: 'overwear',
 };
 
-export async function openApparelCategory(category, { back, click }, layer = defaultLayer[category]) {
+export async function openApparelCategory(category, { back, click }, layer = defaultLayer[category], collection) {
   for (let depth = 0; !document.querySelector('[data-apparel-entry]'); depth++) {
-    assert(depth < 4, 'Apparel Back reaches the layer tiles');
+    assert(depth < 6, 'Apparel Back reaches the layer tiles');
     await back();
   }
   await click(`[data-apparel-entry="${layer}"]`);
   const selector = `[data-category="${category}"]`;
-  if (document.querySelector(selector)) await click(selector);
+  const group = collection && `[data-collection="${collection}"]`;
+  if (group && document.querySelector(group)) await click(group);
+  else if (document.querySelector(selector)) {
+    await click(selector);
+    if (group) await click(group);
+  }
   assert.equal(document.querySelector('.dressing-catalog')?.hidden, false, `${layer} opens ${category}`);
 }
 

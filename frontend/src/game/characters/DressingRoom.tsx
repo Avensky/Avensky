@@ -1,4 +1,3 @@
-import { FitBadge, FitReview } from "./FitReview";
 import { GameButton } from "../../components/GameButton";
 import { FittingAngleRail } from "./FittingCameraToolbar";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
@@ -64,7 +63,6 @@ type WardrobeFocus = ClothingPiece | "Face" | "Hands" | "Full body";
 const REMOVAL_CARDS: { category: Category; slot: WardrobeRemoval; label: string; section: string; focus: WardrobeFocus; layer: ClothingLayer }[] = [
   { category: "corsets", slot: "corset", label: "corset", section: "Gothic corsets", focus: "corset", layer: GARMENT_LAYERS.top },
   { category: "tops", slot: "top", label: "top", section: "Tops", focus: "shirt", layer: "Middle" },
-  { category: "bottoms", slot: "skirt", label: "skirt", section: "Skirts", focus: "skirt", layer: "Outer" },
   { category: "footwear", slot: "socks", label: "socks", section: "Socks", focus: "socks", layer: "Inner" },
   { category: "footwear", slot: "shoes", label: "shoes", section: "Shoes", focus: "shoes", layer: "Overwear" },
   { category: "headwear", slot: "bonnet-bow", label: "bonnet bow", section: "Headwear", focus: "Face", layer: "Overwear" },
@@ -75,10 +73,10 @@ const REMOVAL_CARDS: { category: Category; slot: WardrobeRemoval; label: string;
 ];
 type Item = {
   id: string; label: string; section: string; icon: Icon; description?: string; preview?: WardrobeTilePreview;
-  selected?: boolean; detail?: string; unavailable?: "Pack not installed";
-  color?: string; accent?: string; focus?: WardrobeFocus; choose?: () => void; remove?: () => void; clear?: (choice: CharacterChoice) => CharacterChoice; trial?: boolean;
+  selected?: boolean; unavailable?: "Pack not installed";
+  color?: string; accent?: string; focus?: WardrobeFocus; choose?: () => void; remove?: () => void; clear?: (choice: CharacterChoice) => CharacterChoice;
   pieces?: "outfit" | readonly ClothingPiece[]; included?: boolean; set?: string; layer?: ClothingLayer;
-  underwear?: UnderwearPiece; alphaStatus?: AlphaStatus;
+  underwear?: UnderwearPiece;
 };
 function entryFor(category: Category, item: Item): ApparelEntry {
   // Complete looks are browsed together. Separately fitted dresses can share
@@ -93,22 +91,6 @@ function categoryLabel(category: Category, entry: ApparelEntry) {
   if (category === "footwear") return entry === "Inner" ? "Socks" : "Shoes";
   if (category === "underwear") return "Bras & briefs";
   return CATEGORIES.find(item => item.id === category)!.label;
-}
-
-const ALPHA_STATUSES = {
-  "near-pass": { label: "Alpha — Nearly Passing", description: "The fit is close to passing for alpha; final visual review remains." },
-  provisional: { label: "Provisional pass", description: "The fit has passed its initial review." },
-  passed: { label: "Alpha Pass", description: "Passing for alpha for now." },
-  development: { label: "Under Development", description: "Available for fitting while development continues." },
-} as const;
-type AlphaStatus = keyof typeof ALPHA_STATUSES;
-
-function alphaStatus(pieces: Item["pieces"]): AlphaStatus | undefined {
-  if (!pieces || pieces.length === 0) return undefined;
-  if (pieces === "outfit") return "development";
-  if (pieces.every(piece => piece === "socks")) return "passed";
-  if (pieces.every(piece => piece === "skirt" || piece === "underskirt")) return "near-pass";
-  return "development";
 }
 
 const OUTFIT_DESCRIPTIONS: Record<string, string> = {
@@ -151,7 +133,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     setInspectedId(id);
   }
 
-  const [alphaOnly, setAlphaOnly] = useState(false);
+  const [collection, setCollection] = useState<string>();
   const catalogId = useId(), detailsId = useId();
   const detailsRef = useRef<HTMLElement>(null);
   const catalogRef = useRef<HTMLElement>(null);
@@ -199,13 +181,13 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     const panel = inspectedId ? detailsRef.current : catalogOpen ? catalogRef.current : categoryRef.current;
     if (!panel) return;
     const destination = (requested && panel.querySelector<HTMLElement>(requested))
-      || panel.querySelector<HTMLElement>(".dressing-item:not([data-unavailable]), [data-apparel-entry], [data-category]")
+      || panel.querySelector<HTMLElement>(".dressing-item:not([data-unavailable]), [data-apparel-entry], [data-collection], [data-category]")
       || panel.querySelector<HTMLElement>("button:not(:disabled), [role=button]:not([aria-disabled=true]), input:not(:disabled)")
       || panel.querySelector<HTMLElement>("[data-apparel-title]");
     if (!requested) panel.scrollTop = 0;
     destination?.focus({ preventScroll: true });
     destination?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [entry, openCategory, inspectedId, catalogOpen, colorOpen]);
+  }, [entry, openCategory, collection, inspectedId, catalogOpen, colorOpen]);
 
   function edit(field: CharacterStyleField, value: string) {
     onChange({ ...choice, appearance: { ...appearance, [field]: value } });
@@ -263,8 +245,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     const installed = !preset || Boolean(wardrobeGarmentModelUrl(preset, "garage"));
     const selected = !wardrobe && !corset && !choice.garments && !choice.removedClothing?.length && outfit.id === item.id;
     return {
-      id: item.id, label: item.name, section: preset?.section ?? "Complete outfits", icon: "outfits",
-      description: preset?.outfit?.description ?? OUTFIT_DESCRIPTIONS[item.id], pieces: "outfit", alphaStatus: preset?.outfit?.alphaStatus,
+      id: item.id, label: item.name, section: preset?.section ?? (female ? "Dresses" : "Complete outfits"), icon: "outfits",
+      description: preset?.outfit?.description ?? OUTFIT_DESCRIPTIONS[item.id], pieces: "outfit",
       selected: installed && selected, color: item.jacket, accent: item.trim, focus: preset ? "Full body" : undefined,
       unavailable: installed ? undefined : "Pack not installed",
       remove: selected && preset ? () => onTryOn(setWardrobeRemoval(choice, "dress", true)) : undefined,
@@ -274,6 +256,23 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         ? next => ({ ...next, outfit: character.outfits[0].id }) : undefined,
     };
   });
+  if (female) {
+    const tennisDress = "local-tennis-dress", shoes = "local-wave-wedges";
+    const installed = [tennisDress, shoes].every(id => {
+      const item = getWardrobeGarment(id);
+      return item && wardrobeGarmentModelUrl(item, "garage");
+    });
+    const tennis: CharacterChoice = { ...outfitChoice("dockwear"), garments: { dress: tennisDress, shoes }, removedClothing: ["hat"],
+      appearance: { ...appearance, color: "original", accent: undefined } };
+    completeOutfits.push({
+      id: "court-doubles", label: "Court Doubles", section: "Sport", icon: "outfits", pieces: "outfit", focus: "Full body",
+      description: "The fitted tennis dress with Wave Wedge Sandals.",
+      selected: garments?.dress === tennisDress && garments.shoes === shoes,
+      unavailable: installed ? undefined : "Pack not installed",
+      preview: installed ? { kind: "outfit", choice: tennis } : undefined,
+      choose: installed ? () => onPreviewOutfit(tennis) : undefined,
+    });
+  }
   const outfitRemoved = OUTFIT_LAYERS.every(slot => choice.removedClothing?.includes(slot));
   function removeOutfit() {
     onTryOn({ ...choice, removedClothing: [...new Set([...(choice.removedClothing ?? []), ...OUTFIT_LAYERS])] });
@@ -282,10 +281,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   }
 
   const allItems: Record<Category, Item[]> = {
-    outfits: [
-      ...completeOutfits.filter(item => item.section === "Complete outfits"),
-      ...completeOutfits.filter(item => item.section !== "Complete outfits"),
-    ],
+    outfits: completeOutfits,
     saved: [],
     underwear: female ? UNDERWEAR_PIECES.map((item): Item => {
       const revealed = pieces.includes(item);
@@ -294,7 +290,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         description: item === "bra" ? "Can also be worn under the Gothic Underbust Vest." : undefined,
         focus: item, layer: "Underwear", underwear: item, pieces: [item], included: true,
         preview: { kind: "outfit", choice: underwearChoice(item), piece: item },
-        selected: revealed, detail: "Base layer", ...underwearColors(look, item),
+        selected: revealed, ...underwearColors(look, item),
         clear: revealed || (item === "bra" && choice.bra !== undefined) ? next => {
           const covered = setWardrobeRemoval(next, "dress", false);
           return item === "bra"
@@ -313,7 +309,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       return {
         id: set.id, set: set.id, label: underbust ? "Gothic Underbust Vest" : set.name, section: "Gothic corsets", icon: "corsets",
         preview: installed && portrait ? { kind: "garment", modelUrl: portrait, nodes: ["UNDERBUST_SOURCE_REFIT", "CLOTH_CORSET_OVER", "CLOTH_CORSET_TUCKED"] } : undefined,
-        trial: true, selected, detail: "Try-on", focus: "corset", pieces: ["corset"], layer: GARMENT_LAYERS.top,
+        selected, focus: "corset", pieces: ["corset"], layer: GARMENT_LAYERS.top,
         unavailable: installed ? undefined : "Pack not installed",
         description: underbust
           ? (hasTuckedUnderbust()
@@ -338,7 +334,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     accessories: options("glasses", "Glasses", "accessories"),
     props: [
       { id: "empty-hands", label: "Empty hands", section: "Handheld props", icon: "props", focus: "Hands", selected: !choice.prop, choose: () => onChange({ ...choice, prop: undefined }) },
-      { id: "shop-bag", label: "Shop bag", section: "Handheld props", icon: "props", focus: "bag", description: "Carry a shop bag to use the bag emotes.", pieces: ["bag"], selected: choice.prop === "shop-bag", detail: "Unlocks bag emotes", choose: () => onChange({ ...choice, prop: "shop-bag" }),
+      { id: "shop-bag", label: "Shop bag", section: "Handheld props", icon: "props", focus: "bag", description: "Carry a shop bag to use the bag emotes.", pieces: ["bag"], selected: choice.prop === "shop-bag", choose: () => onChange({ ...choice, prop: "shop-bag" }),
         preview: __CHARACTER_BAG_URL__ ? { kind: "garment", modelUrl: __CHARACTER_BAG_URL__ } : undefined,
         clear: choice.prop ? next => ({ ...next, prop: undefined }) : undefined },
     ],
@@ -348,13 +344,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     const category = CATEGORIES.find(category => category.id === item.category);
     if (!category) continue;
     const modelUrl = wardrobeGarmentModelUrl(item, "garage");
-    const revised = modelUrl !== undefined && modelUrl === item.revisionUrl;
     const portrait = wardrobeGarmentModelUrl(item, "portrait");
     const selected = garments?.[item.slot] === item.id;
     allItems[category.id].push({
       id: item.id, label: item.label, section: item.section, icon: category.icon,
       preview: modelUrl && portrait ? { kind: "garment", modelUrl: portrait } : undefined,
-      trial: true, selected, detail: revised ? "Revised model" : "Try-on", focus: item.piece, pieces: [item.piece],
+      selected, focus: item.piece, pieces: [item.piece],
       layer: item.piece === "armor" ? "Outer" : GARMENT_LAYERS[item.slot],
       unavailable: modelUrl ? undefined : "Pack not installed",
       description: item.description,
@@ -395,7 +390,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       const garment = getWardrobeGarment(id);
       return garment?.slot === slot && garment.section !== section;
     });
-    const hasBundledLayer = slot === "corset" || slot === "top" || slot === "skirt" || slot === "shoes"
+    const hasBundledLayer = slot === "corset" || slot === "top" || slot === "shoes"
       || slot === "hat" || slot === "bow";
     allItems[category].unshift({
       id: `remove-${slot}`, label: selected ? `Restore ${name}` : `Remove ${name}`, section, focus, layer,
@@ -405,13 +400,18 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         ? next => setWardrobeRemoval(next, slot, true) : undefined,
     });
   }
-  for (const item of Object.values(allItems).flat()) item.alphaStatus ??= alphaStatus(item.pieces);
   function entriesFor(id: Category) {
     return allItems[id].filter(item => entryFor(id, item) === entry);
   }
   const categoryItems = catalogOpen ? entriesFor(category) : [];
-  const items = categoryItems.filter(item => !alphaOnly || !item.alphaStatus || (!item.unavailable && item.alphaStatus !== "development"));
-  const sections = [...new Set(items.map(item => item.section))];
+  const skirtCatalog = openCategory === "bottoms" && entry === "Outer";
+  function collectionFor(id: Category, item: Item) {
+    if (id === "bottoms" && item.layer === "Outer") return item.section === "Gothic skirts" ? "Gothic skirts" : "Classic skirts";
+    if (id === "outfits" && female && !item.layer) return item.section;
+  }
+  const items = collection ? categoryItems.filter(item => collectionFor(category, item) === collection) : categoryItems;
+  const choosingSkirts = skirtCatalog && !collection;
+  const sections = collection ? [collection] : [...new Set(items.map(item => item.section))];
   const inspected = categoryItems.find(item => item.id === inspectedId);
   const underwearColor = inspected?.underwear;
   const underbust = corset?.set === UNDERBUST_WARDROBE_SET && inspected?.set === corset.set;
@@ -424,8 +424,6 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const colorPiece = underwearColor ?? ((inspected?.selected || matchesOutfit) && !inspected?.unavailable
     ? (itemPieces.includes(piece) ? piece : itemPieces[0]) : undefined);
   const showingColors = colorOpen && colorPiece !== undefined;
-  const reviewPieces = inspected?.pieces === "outfit" ? itemPieces : inspected?.pieces ?? [];
-  const reviewPiece = reviewPieces.includes(piece) ? piece : reviewPieces[0];
   const inspectedSleeves = sleeveSource && (inspected?.id === sleeveSource || (inspected?.selected && inspected.pieces !== "outfit"
     && inspected.pieces?.some(piece => piece === "corset" || piece === "shirt" || piece === "sleeves")));
 
@@ -444,9 +442,10 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     focusDestination.current = "";
     setEntry(next);
   }
-  function enterCategory(next: Category) {
+  function enterCategory(next: Category, group?: string) {
     focusDestination.current = "";
     setOpenCategory(next);
+    setCollection(group);
     const representative = entriesFor(next).find(item => item.focus && item.icon !== "remove");
     inspectWardrobe(next === "outfits" && entry === "Outfits" ? "Full body" : representative?.focus ?? categoryFocus[next]);
   }
@@ -464,8 +463,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     back() {
       if (showingColors) closeColors();
       else if (inspectedId) closeDetails();
-      else if (openCategory) {
-        focusDestination.current = `[data-category="${openCategory}"]`;
+      else if (skirtCatalog && collection) {
+        focusDestination.current = `[data-collection="${collection}"]`;
+        setCollection(undefined);
+      } else if (openCategory) {
+        focusDestination.current = collection ? `[data-collection="${collection}"]` : `[data-category="${openCategory}"]`;
+        setCollection(undefined);
         setOpenCategory(undefined);
       } else if (entry) {
         focusDestination.current = `[data-apparel-entry="${entry.toLowerCase()}"]`;
@@ -480,7 +483,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     setEntry(entryFor(next, item));
     setOpenCategory(next);
     inspectItem(item.id);
-    if (item.unavailable || item.alphaStatus === "development") setAlphaOnly(false);
+    setCollection(collectionFor(next, item));
   }
 
   function inspectWornPiece(piece: ClothingPiece) {
@@ -507,7 +510,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     focusView(view);
     if (view === "Full body") {
       const dress = getWardrobeGarment(garments?.dress);
-      const worn = allItems.outfits.find(item => dress ? item.id === dress.id : item.selected);
+      const worn = completeOutfits.find(item => item.selected) ?? allItems.outfits.find(item => item.id === dress?.id);
       if (worn) revealCameraItem("outfits", worn);
       else if (dress) inspectWornPiece(dress.piece);
       else inspectItem(undefined);
@@ -530,10 +533,10 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           Equip outfit
         </button>
       )}
-      <button type="button" className="menu-control" data-discard-outfit-preview onClick={() => {
+      {(!skirtCatalog || inspected) && <button type="button" className="menu-control" data-discard-outfit-preview onClick={() => {
         onDiscardPreview();
         if (inspected) closeDetails();
-      }}>Discard preview</button>
+      }}>Discard preview</button>}
       {(equipPreview?.hint || !equipPreview) && <small className="dressing-note">
         {equipPreview?.hint ?? "Fitting preview. Use Saved outfits to keep your custom combination."}
       </small>}
@@ -542,8 +545,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   function renderItem(item: Item) {
     return <GameButton key={item.id} variant="custom" pressFeedback data-wardrobe-item={item.id}
       data-inspected={inspected?.id === item.id || undefined} data-unavailable={item.unavailable ? true : undefined}
-      data-alpha-status={item.alphaStatus}
-      className="dressing-item menu-control chamfered-frame" aria-pressed={item.selected ?? false}
+      className="dressing-item menu-control chamfered-frame" aria-description={item.unavailable} aria-pressed={item.selected ?? false}
       aria-controls={detailsId} onPress={() => {
         focusDestination.current = "[data-apparel-title]";
         inspectItem(item.id);
@@ -556,22 +558,26 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       </span>
       <span className="dressing-item-copy">
         <span className="dressing-item-name">{item.label}</span>
-        {item.alphaStatus && <span className="dressing-alpha-badge" data-alpha-status={item.alphaStatus}>{ALPHA_STATUSES[item.alphaStatus].label}</span>}
-        {item.set && !item.unavailable && item.selected && <FitBadge choice={choice} piece="corset" itemId={item.id} />}
-        {(item.unavailable || item.selected || item.detail) &&
-          <small>{item.unavailable ?? (item.selected ? (item.trial || onDiscardPreview ? "Trying on" : "Wearing") : item.detail)}</small>}
       </span>
     </GameButton>;
   }
 
-  function navigationTile(label: string, image: ReactNode, target: { entry: ApparelEntry } | { category: Category }) {
+  function navigationTile(label: string, image: ReactNode, target: { entry: ApparelEntry } | { category: Category; group?: string }) {
     const isEntry = "entry" in target;
     return <GameButton key={label} variant="custom" pressFeedback className="apparel-tile chamfered-frame menu-control"
       data-category={isEntry ? undefined : target.category} data-apparel-entry={isEntry ? target.entry.toLowerCase() : undefined}
-      aria-label={label} onPress={() => isEntry ? enterLayer(target.entry) : enterCategory(target.category)}>
+      data-collection={isEntry ? undefined : target.group}
+      aria-label={label} onPress={() => isEntry ? enterLayer(target.entry) : enterCategory(target.category, target.group)}>
       <span className="apparel-tile-art">{image}</span>
       <span className="apparel-tile-name">{label}</span>
     </GameButton>;
+  }
+
+  function categoryTile(id: Category, icon: Icon, candidates: Item[], label: string, group?: string) {
+    const hasArt = (item: Item) => Boolean(apparelGarmentArt(item.id) || item.preview);
+    const sample = candidates.find(item => item.selected && hasArt(item)) ?? candidates.find(hasArt);
+    const image = sample ? <ApparelItemArt item={sample} look={look}><WardrobeIcon name={icon} /></ApparelItemArt> : <WardrobeIcon name={icon} />;
+    return navigationTile(label, image, { category: id, group });
   }
 
   function layerArt(key: ApparelEntry) {
@@ -588,27 +594,43 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
               {entry ? categories.map(({ id, icon }) => {
                 const candidates = entriesFor(id);
                 if (id === "saved" ? entry !== "Outfits" : !candidates.length) return null;
-                const hasArt = (item: Item) => Boolean(apparelGarmentArt(item.id) || item.preview);
-                const sample = candidates.find(item => item.selected && hasArt(item)) ?? candidates.find(hasArt);
-                const image = sample ? <ApparelItemArt item={sample} look={look}><WardrobeIcon name={icon} /></ApparelItemArt> : layerArt(entry);
-                return navigationTile(categoryLabel(id, entry), image, { category: id });
+                if (id === "outfits" && entry === "Outfits" && female) {
+                  return [...new Set(candidates.map(item => item.section))].map(group =>
+                    categoryTile(id, icon, candidates.filter(item => item.section === group), group, group));
+                }
+                if (id === "saved") return navigationTile("Saved outfits", layerArt("Outfits"), { category: id });
+                return categoryTile(id, icon, candidates, categoryLabel(id, entry));
               }) : (["Outfits", ...LAYERS] as const).filter(option => option === "Outfits" || categories.some(({ id }) =>
                 allItems[id].some(item => entryFor(id, item) === option))).map(option =>
                   navigationTile(option, layerArt(option), { entry: option }))}
             </div>
           </>}
         </nav>
-      <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={entry && categoryLabel(category, entry)} hidden={!catalogOpen}>
-        {catalogOpen && entry && <h3 className="apparel-page-title" data-apparel-title tabIndex={-1}>{categoryLabel(category, entry)}</h3>}
+      <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={collection ?? (entry && categoryLabel(category, entry))} hidden={!catalogOpen}>
+        {catalogOpen && entry && <h3 className="apparel-page-title" data-apparel-title tabIndex={-1}>{collection ?? categoryLabel(category, entry)}</h3>}
         {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} equippedChoice={equippedChoice} onTryOn={onLoad} onEndPreview={onEndPreview} equipPreview={equipPreview} clearPreview /> : catalogOpen && <>
-        {sections.map(section => {
-          const cleared = clearedSection(section);
+        {skirtCatalog && <div className="apparel-skirt-actions" data-controller-row data-controller-columns="2">
+          <button type="button" className="menu-control" data-wardrobe-item="remove-skirt"
+            disabled={!pieces.some(piece => piece === "skirt" || piece === "underskirt" || piece === "dress" || piece === "shorts")} onClick={() => {
+              onTryOn(setWardrobeRemoval(choice, "skirt", true));
+              focusClothingPiece("skirt");
+            }}>Remove skirt</button>
+          <button type="button" className="menu-control" data-restore-equipped disabled={!onDiscardPreview}
+            onClick={onDiscardPreview}>Remove preview</button>
+        </div>}
+        {choosingSkirts && <div className="dressing-category-grid apparel-grid" data-controller-row data-controller-columns="2">
+          {["Classic skirts", "Gothic skirts"].map(group =>
+            categoryTile("bottoms", "skirts", items.filter(item => collectionFor(category, item) === group), group, group))}
+        </div>}
+        {!choosingSkirts && sections.map(section => {
+          const listed = collection ? items : items.filter(item => item.section === section);
+          const cleared = skirtCatalog ? choice : clearedSection(section);
           return <section className="dressing-section" key={section} aria-label={section}>
-            {entry && sections.length > 1 && section !== categoryLabel(category, entry) && <h4 className="apparel-collection-title">{section}</h4>}
+            {!collection && entry && sections.length > 1 && section !== categoryLabel(category, entry) && <h4 className="apparel-collection-title">{section}</h4>}
             <div className="dressing-items" data-controller-row data-controller-columns="2">
-              {items.filter(item => item.section === section && item.icon !== "remove").map(renderItem)}
+              {listed.filter(item => item.icon !== "remove").map(renderItem)}
             </div>
-            <div className="dressing-section-heading apparel-item-actions" data-controller-row>
+            {!skirtCatalog && <div className="dressing-section-heading apparel-item-actions" data-controller-row>
               <button type="button" className="dressing-section-clear menu-control" data-clear-section
                 aria-label={`Clear ${section}`} disabled={cleared === choice} onClick={event => {
                   const firstItem = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])");
@@ -621,7 +643,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
                   item.choose?.();
                   inspectWardrobe(item.focus ?? categoryFocus[category]);
                 }}>{item.label}</button>)}
-            </div>
+            </div>}
           </section>;
         })}
         {entry === "Outfits" && category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
@@ -636,11 +658,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           </div>}
         {(category === "corsets" || category === "tops") && sleeveSource &&
           <div className="dressing-layer-options" role="group" aria-label="Sleeve controls" data-controller-row>{sleeveToggle}</div>}
-        <div className="dressing-filter" role="group" aria-label="Alpha readiness" data-controller-row>
-          <button type="button" className="menu-control" aria-pressed={!alphaOnly} onClick={() => setAlphaOnly(false)}>All items</button>
-          <button type="button" className="menu-control" aria-pressed={alphaOnly} onClick={() => setAlphaOnly(true)}>Alpha items</button>
-        </div>
-        {!items.length && <p className="dressing-empty" role="status">{alphaOnly ? "No alpha items in this category yet." : "No separate pieces for this character yet."}</p>}
+        {!items.length && <p className="dressing-empty" role="status">No separate pieces for this character yet.</p>}
         </>}
       </section>
       </div>
@@ -685,7 +703,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
               <button type="button" className="menu-control" data-remove-try-on onClick={() => {
                 inspected.remove?.();
                 closeDetails();
-              }}>{inspected.focus === "shirt" || inspected.focus === "armor" ? "Remove top" : inspected.focus === "corset" ? "Remove corset" : inspected.focus === "skirt" ? "Remove skirt" : inspected.included ? "Remove piece" : inspected.focus === "dress" || inspected.pieces === "outfit" ? "Remove dress" : "Clear try-on"}</button>
+              }}>{inspected.focus === "shirt" || inspected.focus === "armor" ? "Remove top" : inspected.focus === "corset" ? "Remove corset" : inspected.focus === "skirt" ? "Remove skirt" : inspected.included ? "Remove piece" : inspected.focus === "dress" || inspected.pieces === "outfit" ? "Remove dress" : "Remove piece"}</button>
             </div>}
             {(underwearColor === "bra" || underbust) && <div data-controller-row>
               <button type="button" className="menu-control" data-wardrobe-toggle="bra" disabled={!canWearBra}
@@ -721,14 +739,10 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
                 aria-pressed={corset.cut === cut} onClick={() => {
                   if (corset.cut !== cut) onTryOn({ ...choice, wardrobeTrial: { ...corset, cut } });
                 }}>{cut === "original" ? "Original Cut" : "Restored Cut"}</button>), 2)}
-            <FitReview key={inspected.id} compact choice={choice} piece={reviewPiece}
-              note={underbustOver ? "Changing linked dye groups together still needs testing." : undefined}
-              subject={{ id: inspected.id, label: inspected.label, kind: "garment" }} />
             <details className="apparel-item-info" data-controller-row>
               <summary>Item information</summary>
-              {inspected.alphaStatus && <p className="dressing-alpha-summary"><span className="dressing-alpha-badge" data-alpha-status={inspected.alphaStatus}>{ALPHA_STATUSES[inspected.alphaStatus].label}</span><span>{ALPHA_STATUSES[inspected.alphaStatus].description}</span></p>}
               {inspected.description && <p className="dressing-item-description">{inspected.description}</p>}
-              <dl><dt>Price</dt><dd>{inspected.unavailable ? "Not listed" : inspected.trial ? "Free try-on" : inspected.included ? "Included" : "0 credits"}</dd>
+              <dl><dt>Price</dt><dd>{inspected.unavailable ? "Not listed" : inspected.included ? "Included" : "0 credits"}</dd>
                 <dt>Item ID</dt><dd className="dressing-item-id">{inspected.id}</dd>
                 {inspected.layer && <><dt>Layer</dt><dd>{inspected.layer}</dd></>}</dl>
             </details>

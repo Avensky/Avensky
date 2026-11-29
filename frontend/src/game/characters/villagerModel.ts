@@ -247,6 +247,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 }
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+  const harborDress = look.outfit.id === "dockwear" && !look.wardrobe;
   const savedWardrobe = look.wardrobe && model.detachedCorset && look.corset
     ? { ...look.wardrobe, waist: look.corset.waist } : look.wardrobe;
   model.wardrobe.apply(savedWardrobe, model.detachedCorset ? 0 : look.overEase);
@@ -265,7 +266,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
     switch (material.name) {
       case "MAT_ClothUpper":
       case "MAT_ClothLower":
-        if (look.appearance.color !== "original" || look.outfit.id === "shop-crew" || look.outfit.id === "race-crew") {
+        if (harborDress || look.appearance.color !== "original" || look.outfit.id === "shop-crew" || look.outfit.id === "race-crew") {
           const tint = material.color.set(look.fabric);
           if (!look.appearance.color.startsWith("#")) {
             // Keep a trace of the source on lighter dyes without washing out deep shades.
@@ -290,12 +291,12 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
     }
   }
   for (const [source, material] of [...(model.pieceMaterials.get("bow") ?? []), ...(model.pieceMaterials.get("belt") ?? [])]) {
-    const map = look.appearance.accent ? null : source.map;
+    const map = harborDress || look.appearance.accent ? null : source.map;
     if (material.map !== map) {
       material.map = map;
       material.needsUpdate = true;
     }
-    if (look.appearance.accent) material.color.set(look.trim);
+    if (harborDress || look.appearance.accent) material.color.set(look.trim);
   }
   const outfitColor = look.appearance.color === "original" ? undefined : look.fabric;
   for (const [piece, palette] of model.pieceMaterials) {

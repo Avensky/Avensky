@@ -3,7 +3,7 @@
     "id": "everyday",
     "name": "Everyday",
     "attitude": "neutral",
-    "female": { "outfit": "dockwear", "color": "original", "accent": "#e7ab62" },
+    "female": { "outfit": "dockwear", "color": "original", "accent": "#101015" },
     "male": { "outfit": "night-run", "color": "original", "accent": "#dfa9ea" }
   },
   {

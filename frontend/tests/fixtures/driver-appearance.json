@@ -2,7 +2,7 @@
   {
     "name": "default occupied Vesper",
     "choice": {"id":"mara-vega","outfit":"dockwear"},
-    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#46584b","bottom":"#46584b"}
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
   },
   {
     "name": "Rook silhouette follows the selected body",
@@ -37,7 +37,7 @@
   {
     "name": "saved red hair on the long style",
     "choice": {"id":"mara-vega","outfit":"dockwear","appearance":{"hair":"natural","hair_color":"red","skin":"original","headwear":"none","color":"original"}},
-    "driver": {"body":"female","skin":"#d49673","hair":"#a32733","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#46584b","bottom":"#46584b"}
+    "driver": {"body":"female","skin":"#d49673","hair":"#a32733","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
   },
   {
     "name": "saved dirty blonde hair on the short style",

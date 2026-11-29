@@ -555,7 +555,7 @@ or wardrobe set plus piece, such as `gothic-01:skirt` or `aviator:glasses`.
 Reset piece clears only that override; switching outfits retains each palette.
 Shared GLB materials are cloned per garment and actor. Original fabric textures
 remain in place; trim affects materials with a separate trim/hardware channel.
-The former Dockwear label is Village dress & petticoat; its saved ID is unchanged.
+The Midnight Harbor Dress retains the saved ID `dockwear` and defaults to navy fabric and black trim. The [catalog README](../../../../packages/wardrobe-catalog/README.md) lists skirt names, outfit collections and fit status.
 
 Identity includes Friendly, Playful, Shy, Tsundere, Stoic, Elegant, Racer, and
 Scientist personalities. A character click selects one of four matching emotes,

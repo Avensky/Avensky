@@ -19,7 +19,7 @@ impl Default for DriverAppearance {
     fn default() -> Self {
         Self { body: "female".into(), skin: "#d49673".into(), hair: "#7c573c".into(),
             hair_style: "long".into(), headwear: "hat".into(), headwear_color: "#e7cda0".into(),
-            top: "#46584b".into(), bottom: "#46584b".into() }
+            top: "#223451".into(), bottom: "#223451".into() }
     }
 }
 
@@ -36,7 +36,7 @@ impl CharacterChoice {
             });
             color.unwrap_or(fallback).into()
         };
-        let fabric = option_color("color", appearance.map(|a| a.color.as_str()), outfit.jacket.as_deref().unwrap_or("#46584b"));
+        let fabric = option_color("color", appearance.map(|a| a.color.as_str()), outfit.jacket.as_deref().unwrap_or("#223451"));
         let authored = self.wardrobe.as_ref().filter(|_| appearance.is_none_or(|a| a.color == "original"))
             .and_then(|choice| WARDROBE.iter().find(|item| item.id == choice.set)).and_then(|item| item.gameplay_colors.as_ref());
         let variant = self.wardrobe.as_ref().map(|w| w.set.as_str()).unwrap_or(&self.outfit);

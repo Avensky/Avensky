@@ -121,9 +121,9 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
       assert(find('[aria-label="Emote details"]'));
       await click('.character-emote-back');
     };
-    const browseWardrobe = category => openApparelCategory(category, {
+    const browseWardrobe = (category, collection) => openApparelCategory(category, {
       back: () => click('[data-header-back]'), click,
-    });
+    }, undefined, collection);
     const select = (label, value) => act(async () => {
       const input = find(`select[aria-label="${label}"]`);
       input.value = value;
@@ -760,7 +760,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(drafts.at(-1).removedClothing, undefined);
     assert.equal(drafts.at(-1).appearance.item_colors['underwear:briefs'].accent, '#ff2d95', 'clearing the preview leaves its separate color available to save');
     assert.equal(drafts.at(-1).appearance.briefs_style, 'boxer-briefs', 'restoring the skirt keeps the chosen cut');
-    await browseWardrobe('bottoms');
+    await browseWardrobe('bottoms', 'Gothic skirts');
     await click('[data-wardrobe-item=gothic-skirt-04]');
     await browseWardrobe('tops');
     await click('[data-wardrobe-item=top-01]');
@@ -823,7 +823,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await select('Animation clothing fit', 'fitted');
     assert.equal(drafts.at(-1).appearance.animation_fit, 'fitted');
     await click('#character-editor-tab-appearance');
-    await browseWardrobe('outfits');
+    await browseWardrobe('outfits', 'Gowns');
     assert.equal(find('[data-wardrobe-item="shop-crew"]'), null);
     await click('[data-wardrobe-item="medieval-05"]');
     assert.equal(drafts.at(-1).garments, undefined);
@@ -1451,7 +1451,7 @@ test('device character edits stay local when the connected profile has no charac
     await show('appearance');
     await click('[data-apparel-entry=outfits]');
     await click('[data-category=saved]');
-    await click('[aria-label="Try on Race fit"]');
+    await click('[aria-label="Race fit"]');
     assert(!document.querySelector('[aria-label="Clear saved outfit preview"]').disabled);
     await show('body');
     await body.open('hair');
@@ -1750,7 +1750,7 @@ test('equipping a device outfit on the active roster character survives returnin
     assert.deepEqual(previews.at(-1), active, 'Wardrobe uses the same active slot fallback as the main garage');
     await click('[data-apparel-entry=outfits]');
     await click('[data-category=saved]');
-    await click('[aria-label="Try on Custom shirt"]');
+    await click('[aria-label="Custom shirt"]');
     assert.equal(selectMainGarageCharacter(social.getState()), active, 'trying on leaves the equipped appearance alone');
     await click('[data-equip-outfit]');
     const [request] = requests;

@@ -15,6 +15,22 @@ and profile persistence live in their respective frontend and server paths.
 | [`character-garments.json`](character-garments.json) | Curated standalone garments with slots and asset paths |
 | [`discovered-wardrobe-garments.json`](discovered-wardrobe-garments.json) | Generated manifest for compatible loose GLBs |
 
+## Apparel collections and fit notes
+
+The skirt galleries contain five pieces each. The catalog keeps the same model paths and saved IDs across display-name changes.
+
+| Classic skirts | Saved ID | Gothic skirts | Saved ID |
+| --- | --- | --- | --- |
+| Harbor Belle | `village-skirt` | Vesper Bell | `gothic-skirt-01` |
+| Harbor Walk | `skirt-01` | Thorn Rose | `gothic-skirt-02` |
+| Market Day | `skirt-02` | Cathedral Veil | `gothic-skirt-03` |
+| Orchard Lane | `skirt-03` | Nightshade | `gothic-skirt-04` |
+| Sunday Promenade | `skirt-04` | Raven Court | `gothic-skirt-05` |
+
+Skirts and petticoats are near passing. Remaining visual checks include regular skirt contact with tucked corsets and deep folds on the Gothic skirts. Socks have passed their alpha review. The five Pack 7 tops and five corsets have individual alpha approval. The linen nightgown and belted tunic have provisional passes. Other garments remain under development unless their fit notes record a later decision. See the [character fit review](../../frontend/src/game/characters/README.md#current-fit-review) for checks by garment and pose.
+
+The Midnight Harbor Dress uses the original `dockwear` ID with navy fabric and black trim. Court Doubles in Sport combines `local-tennis-dress` and `local-wave-wedges` on the original rig. Both fitted pieces must be installed for the complete look to be available. The preset uses the player's hair and saved piece dyes. The [staging asset guide](../../docs/CLOUD_ASSETS.md) covers its privately served fitting body and models.
+
 ## Edit the catalog
 
 Keep IDs stable across relabeling, refits, and Garage or Mobile revisions.

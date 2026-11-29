@@ -36,6 +36,11 @@ function ColorRow({ label, value, onChange, onReset }: {
   </PaletteRow>;
 }
 
+type OutfitTheme = typeof OUTFIT_THEMES[number];
+function themeColors(theme: OutfitTheme, reverse: boolean) {
+  return reverse ? { color: theme.accent, accent: theme.color } : theme;
+}
+
 type ColorSubject = { choice: CharacterChoice; piece: ClothingPiece };
 
 function clothingPalette({ choice, piece }: ColorSubject) {
@@ -79,6 +84,7 @@ export function ClothingColorEntry({ choice, piece, onOpen }: ColorSubject & { o
 export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject & { onChange: (next: CharacterChoice) => void }) {
   const { rows, trim, colors, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor } = clothingPalette({ choice, piece });
   const [selectedChannel, setChannel] = useState("themes");
+  const [lastTheme, setLastTheme] = useState<OutfitTheme>();
   const channels: { key: string; label: string; value?: string }[] = [
     { key: "themes", label: "Themes" }, ...rows,
     ...(originalBeltColor ? [{ key: "belt", label: "Utility belt", value: beltColor ?? originalBeltColor }] : []),
@@ -86,7 +92,13 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
   ];
   const channel = channels.some(option => option.key === selectedChannel) ? selectedChannel : "themes";
   const row = rows.find(group => group.key === channel);
-  const theme = OUTFIT_THEMES.find(theme => rows.every(group => !group.theme || group.value.toLowerCase() === theme[group.theme].toLowerCase()));
+  function matchesTheme(option: OutfitTheme, reverse = false) {
+    const palette = themeColors(option, reverse);
+    return rows.every(({ theme, value }) => !theme || value.toLowerCase() === palette[theme]);
+  }
+  const theme = lastTheme && (matchesTheme(lastTheme) || matchesTheme(lastTheme, true)) ? lastTheme
+    : OUTFIT_THEMES.find(option => matchesTheme(option)) ?? OUTFIT_THEMES.find(option => matchesTheme(option, true));
+  const reversed = theme && !matchesTheme(theme);
   const resetLabel = profile?.finishes ? "Reset piece appearance" : "Reset piece colors";
   function dye(value?: PieceColors) {
     let next = choice;
@@ -99,10 +111,12 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
     onChange(next);
   }
 
-  function applyTheme(theme: typeof OUTFIT_THEMES[number]) {
+  function applyTheme(theme: OutfitTheme) {
+    const palette = themeColors(theme, theme === lastTheme && matchesTheme(theme));
+    setLastTheme(theme);
     const next: PieceColors = {};
     for (const group of profile?.themeGroups ?? rows) {
-      if (group.theme) next[group.key] = theme[group.theme];
+      if (group.theme) next[group.key] = palette[group.theme];
     }
     dye(next);
   }
@@ -116,9 +130,9 @@ export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject &
         </button>)}
       </div>
       <div className="apparel-color-palette">
-        {channel === "themes" && <PaletteRow label={theme?.name ?? "Themes"} group="Color combinations">
-          {OUTFIT_THEMES.map(option => <ColorSwatchButton key={option.name} className={presetClass} color={option.color} accent={option.accent}
-            label={option.name} pressed={theme === option} onClick={() => applyTheme(option)} />)}
+        {channel === "themes" && <PaletteRow label={theme ? theme.name + (reversed ? " · Reversed" : "") : "Themes"} group="Color combinations">
+          {OUTFIT_THEMES.map(option => <ColorSwatchButton key={option.name} className={presetClass} {...themeColors(option, theme === option && Boolean(reversed))}
+            label={option.name} title={`${option.name} · Tap again to reverse`} pressed={theme === option} onClick={() => applyTheme(option)} />)}
         </PaletteRow>}
         {row && <ColorRow label={row.label} value={row.value}
           onChange={color => dye(row.key === "color" && !profile && !underwear && !gown ? { color, accent: trim } : { [row.key]: color })} />}

@@ -5,7 +5,8 @@ import { createServer } from 'vite';
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 test('skin coverage accepts a double-sided hit inside the sample range and checks triangle corners', async () => {
-  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error',
+    optimizeDeps: { noDiscovery: true, include: [] } });
   try {
     const { prepareWardrobeCoverage, wardrobeCoverageSurface } = await vite.ssrLoadModule('/src/game/characters/wardrobeCoverage.ts');
     const a = new Vector3(-1, -1, 0), b = new Vector3(1, -1, 0), c = new Vector3(0, 2, 0);
@@ -198,9 +199,9 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
       button.click();
     });
   };
-  const open=category=>openApparelCategory(category,{back,click});
+  const open=(category, collection)=>openApparelCategory(category,{back,click},undefined,collection);
   const layer=async(label)=>act(async()=>{const button=[...document.querySelectorAll('.dressing-layer-options button')].find(e=>e.textContent===label);assert(button,label);button.click();});
-  await open('outfits');
+  await open('outfits', 'Dresses');
   assert.equal(document.querySelectorAll('[data-wardrobe-item^="gothic-"]').length,0,'separate corsets do not occupy whole-outfit tiles');
   assert.equal(document.querySelector('[data-wardrobe-item="gothic-04"]'),null);
   assert.deepEqual(previews.at(-1).wardrobe,character.wardrobe,'opening the editor preserves the retired preset');
@@ -209,13 +210,10 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(document.querySelectorAll('[aria-label="Gothic corsets"] [data-wardrobe-item]').length,6);
   await click('[aria-label="Gothic corsets"] [data-wardrobe-item="gothic-02"]');
   assert.deepEqual(previews.at(-1).wardrobeTrial,{set:'gothic-02',shirt:'none',waist:'tucked'},'Sweetheart tries on tucked with one installed model tier');
-  const detailsDyeNote=()=>document.querySelector('[aria-label="Item details"]')?.textContent.includes('Changing linked dye groups together still needs testing.');
-  assert.equal(detailsDyeNote(),false);
   await click('[aria-label="Gothic corsets"] [data-wardrobe-item="gothic-04"]');
   assert.deepEqual(previews.at(-1).wardrobeTrial,{set:'gothic-04',shirt:'none',waist:'over'});
   const cutButtons='[aria-label="Vest cut"] button';
   assert.equal(document.querySelector(`${cutButtons}:first-child`).getAttribute('aria-pressed'),'true');
-  assert.equal(detailsDyeNote(),true);
   const braToggle='[aria-label="Item details"] [data-wardrobe-toggle="bra"]';
   assert.equal(document.querySelector(braToggle).textContent.trim(),'Put on bra');
   await click(braToggle);
@@ -233,7 +231,6 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).appearance.bra_style,undefined);
   await click(braToggle);
   assert.equal(previews.at(-1).bra,false);
-  assert.equal(detailsDyeNote(),true);
   for (const [view,tier] of [['garage','garage'],['portrait','mobile']]) {
     assert.deepEqual(corsetModelUrls(originalCut,view).slice(0,2).map(url=>url.split('/').at(-1)),
       [`gothic-underbust-vest-original-cut.${tier}.glb`,`gothic-underbust-vest.${tier}.glb`]);
@@ -248,7 +245,6 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).wardrobeTrial.waist,'tucked');
   assert.equal(previews.at(-1).wardrobeTrial.cut,undefined);
   assert.equal(document.querySelector(cutButtons),null,'Tucked has one authored cut');
-  assert.equal(detailsDyeNote(),false);
   assert.equal(previews.at(-1).wardrobeEase,undefined);
   assert.deepEqual(previews.at(-1).wardrobe,character.wardrobe);
   for (const [view,tier] of [['garage','garage'],['portrait','mobile']]) {
@@ -300,7 +296,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).garments?.top,undefined);
   await click('[data-wardrobe-item="gothic-04"]');
   assert.equal(previews.at(-1).garments?.top,undefined);
-  await open('bottoms');
+  await open('bottoms', 'Gothic skirts');
   await click('[data-wardrobe-item="gothic-skirt-04"]');
   assert.equal(previews.at(-1).garments.skirt,'gothic-skirt-04');
   assert.equal(previews.at(-1).wardrobeTrial.set,'gothic-04','changing skirts keeps the selected corset');
@@ -324,7 +320,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).wardrobeTrial,undefined);
   assert.equal(previews.at(-1).garments.skirt,'gothic-skirt-04','removing the corset keeps the separate skirt');
   assert.equal(previews.at(-1).garments.top,undefined);
-  await open('outfits');
+  await open('outfits', 'Dresses');
   // Start a fresh, equippable look before fitting the individual corsets.
   await click('[data-wardrobe-item=dockwear]');
   await open('corsets');
@@ -358,7 +354,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
     }}}});
   });
   await open('saved');
-  await click('[aria-label="Try on Village"]');
+  await click('[aria-label="Village"]');
   assert.equal(previews.at(-1).wardrobeTrial,undefined,'an unlayered saved look also previews');
   await act(async()=>{
     const button=document.querySelector('[aria-label="Clear saved outfit preview"]');
