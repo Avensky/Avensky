@@ -12,7 +12,7 @@ It checks each export's hash and exact byte count, rejects incomplete GLBs and u
 
 **GitHub staging configuration.** The environment secret is `RELEASE_SSH_KEY`. Its matching variables are `RELEASE_HOST`, `RELEASE_KNOWN_HOSTS` and `RELEASE_USER`. The separate `STAGING_PLAYER_ONBOARDING` variable controls sign-in behavior. The receiver accepts only `publish-frontend` and `publish-staging-with-game` for a commit. A successful site publish confirms the website and release metadata. Record a separate object receipt for each private model.
 
-**From a phone.** For an upload-ready delivery, extract the private package in Files. The **objects** directory contains the exported GLBs named with their exact catalog SHA-256. An operator signed into the AWS console can open the private bucket’s `staging/objects/` prefix and add the missing files inside that directory. Check each key first and skip existing objects. Keep the bucket’s existing private permissions. Use the receipt checks below. For a preview on just that device, the game accepts the same file through **Preview from Files**. No desktop install is required.
+**From a phone.** For an upload-ready delivery, extract the private package in Files. The **objects** directory contains the exported GLBs named with their exact catalog SHA-256. An operator signed into the Lightsail console can open the private bucket’s `staging/objects/` prefix and add the missing files inside that directory. Check each key first and skip existing objects. Keep the bucket’s existing private permissions. Use the receipt checks below. For a preview on just that device, the game accepts the same file through **Preview from Files**. No desktop install is required.
 
 1. From an authorized workstation, use the team's configured SSH alias to copy the fitted export and its small release manifest into a private directory owned by the operator, outside the served site. The Flora delivery package contains a single-model staging manifest and a copy of this uploader. A fresh agent needs the operator session or an attached private export folder. Record the approved host alias and role in the team's private infrastructure notes. Keep credentials out of Git, CI logs and chat.
 2. On that host, use the existing AWS CLI identity. `aws sts get-caller-identity` identifies the principal locally when STS is available. The following commands run from the extracted package. The first validates the GLB header, length and digest. The second conditionally creates exactly the listed object under `staging/objects/<sha256>`. For a named publisher profile, replace `--server-identity` with `--profile avensky-lightsail`.
@@ -43,9 +43,36 @@ console.log(bytes.byteLength, Array.from(hash, n => n.toString(16).padStart(2, "
 | Observation | Next step |
 | --- | --- |
 | An agent has GitHub and can open sign-in, but has no server shell or publisher profile | Transfer the private package through the authorized operator session. Reuse the configured host or the Windows publisher below. |
-| The server can stream a model, but an upload returns AccessDenied | Verify the principal selected by the operator session and its scoped object-write grant. Keep the player-facing gateway read-only. |
+| The server can stream a model, but an upload returns AccessDenied | Check the [publisher identity and upload policy](#upload-returns-accessdenied). Keep the player-facing gateway read-only. |
 | The browser returns 401 | Sign in normally, then repeat the same-origin model request. |
 | A new model is missing after deploy | Compare the release's logical path, digest and size with the durable object and staging request. Check deployment and object publication separately. |
+
+## Upload returns AccessDenied
+
+Check the action and identity in the AWS error. For a server upload, run `aws sts get-caller-identity` in the same shell as the uploader. For a named profile, add the same `--profile` to the identity check. For a phone upload, check the role in the console account menu. The game uses a read-only identity to serve assets.
+
+If `s3:PutObject` was denied, an IAM administrator can add this identity policy to the operator user or role used for publishing. In IAM, select that user or role, open **Permissions → Add permissions → Create inline policy → JSON**, paste the policy, and name it `AvenskyStagingAssetPublisher`. For an IAM Identity Center sign-in, update the permission set assigned to the operator account. Keep the game reader’s existing policy.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublishAndVerifyStagingObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject"
+      ],
+      "Resource": "arn:aws:s3:::caring-vegan/staging/objects/*"
+    }
+  ]
+}
+```
+
+The publisher can upload and verify a known release key under `staging/objects/`. The uploader uses a conditional write to preserve existing objects. A console session also needs permission to open the Lightsail bucket and list the folder. If the error occurs while opening the Objects tab, check the action named in that error. [AWS Lightsail console permissions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-bucket-management-policies.html)
+
+On a phone, open **Lightsail → Storage → caring-vegan → Objects → staging → objects** with the operator sign-in. Extract the wardrobe pack and upload the missing files from inside its `objects` folder using **Upload → File**. On the operator host, run the pack’s `--verify-remote` command to confirm all twenty digests. [AWS Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html)
 
 ## One-time dry run and upload
 
@@ -102,7 +129,7 @@ py -3 -m unittest discover -s scripts/assets -p "test_*.py" -v
 The deployment hostname is **staging.avensky.com**. Each main merge publishes the site and catalog. The pack contains fifteen fitted hair models, including Flora and Jasmine, and five original Pack 7 tops. All fifteen hairstyle paths come from the shared fitted-hair catalog. The five top rows are pinned to the same SHA-256 and length as the existing staging garment entries.
 
 1. Place the verified phone GLBs and the original five tops in a private directory. The pack builder accepts logical model paths, matching catalog basenames, or `objects/<sha256>`. Build the ZIP with the command below. It rejects missing or mismatched exports. Keep the package outside the public checkout.
-2. For **all testers**, extract it on the staging operator host and use its existing writer identity. Run the uploader with `--upload --verify-remote`. Existing keys are left intact. The tool confirms the remote size and SHA-256, including a readback when an old key lacks a full-object checksum. Alternatively, from a signed-in AWS console on a phone, add the twenty files **inside** `objects` directly under the private bucket’s `staging/objects/` prefix. The filenames are the digests and have no extension. Do not upload the ZIP or introduce a second `objects` folder.
+2. For **all testers**, extract it on the staging operator host and use its existing writer identity. Run the uploader with `--upload --verify-remote`. Existing keys are left intact. The tool confirms the remote size and SHA-256, including a readback when an old key lacks a full-object checksum. Alternatively, from a signed-in Lightsail console on a phone, add the twenty files **inside** `objects` directly under the private bucket’s `staging/objects/` prefix. The filenames are the digests and have no extension. Do not upload the ZIP or introduce a second `objects` folder.
 3. For **this device**, select the ZIP in **Load wardrobe pack**. This control appears on a pending hairstyle and in **Wardrobe → Middle → Tops**. The browser validates each object against its own release catalog and reuses it after reload. This path also works when a shared object is missing.
 4. Verify shared availability from a signed-in browser with an empty device cache. Select each cut and equip each top. Inspect the authenticated same-origin model request and compare its size and digest as described above. Record the site commit, release ID, remote receipts and any missing objects separately. A locally loaded model cannot establish availability for other accounts.
 
