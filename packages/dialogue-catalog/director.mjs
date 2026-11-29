@@ -1,3 +1,5 @@
+import { rankRequirementsMet } from "./rankDialogue.mjs";
+
 // Pure, clock-injected dialogue scheduler. No DOM, sockets, timers or synthesis.
 export function createDialogueDirector(catalog, options = {}) {
   const triggers = new Map(catalog.triggers.map(t => [t.id, t]));
@@ -54,12 +56,7 @@ export function createDialogueDirector(catalog, options = {}) {
         !actors.A.consents || !actors.B.consents || (e.participants ?? 2) !== 2)) return false;
     if (entry.lines.some(line => !actors[line.speaker]?.consents)) return false;
     if (e.speakerSpecialty && (actors[e.speakerSpecialty.speaker]?.specialties?.[e.speakerSpecialty.id] ?? 0) < e.speakerSpecialty.minimum) return false;
-    if (e.speakerRanks && !e.speakerRanks.every(requirement => {
-      const {speaker,pool,id,minimum}=requirement;
-      if (!["attributes","traits","specialties"].includes(pool)) return false;
-      const rank=actors[speaker]?.[pool]?.[id];
-      return Number.isSafeInteger(rank) && Number.isSafeInteger(minimum) && minimum>=1 && rank>=minimum && rank<=({attributes:10,traits:5,specialties:2}[pool]);
-    })) return false;
+    if (e.speakerRanks !== undefined && !rankRequirementsMet(e.speakerRanks, actors)) return false;
     if (trigger.universal && !e.universal) return false;
     return true;
   }
