@@ -5,6 +5,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { canUseDeviceCharacter, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { readLocalCharacter } from "../characters/deviceCharacter";
 import type { CharacterChoice } from "../characters/characterCatalog";
+import { readPointBuild } from "../characters/pointBuildStorage";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 
@@ -30,8 +31,11 @@ function readActor(): DialogueActor | null {
   const choice = selectEquippedCharacter(state) ?? (canUseDeviceCharacter(state) ? readLocalCharacter() : undefined);
   const id = dialogueActorKey(state.view?.profile.id ?? state.profileOwner, selectCharacterSlot(state), choice?.id);
   if (!id) return null;
+  const profile=state.view?.profile;
+  const slot=profile?.characters?.find(item=>item.id===profile.active_character_id);
+  const build=profile&&slot ? readPointBuild(profile.id,slot.id,slot.level) : null;
   return { id, consents: usePreferencesStore.getState().dialogueSubtitles,
-    traits: legacyTraits[choice?.appearance?.personality ?? "neutral"] ?? {} };
+    traits: legacyTraits[choice?.appearance?.personality ?? "neutral"] ?? {}, ...(build??{}) };
 }
 function liveContext(): GarageDialogueContext | null {
   const ui = useUIStore.getState(), parking = useGarageParking.getState();
