@@ -299,6 +299,41 @@ def settle_over_shoulder(points, shells, radius, support):
                 points[i] += np.asarray(normal) * (margin - signed)
 
 
+def settle_downward_tail(points, settings):
+    """Ease excessive shoulder-level sideways runs into a gravity-led tail.
+
+    Opt-in on loose lengths only: never reshape braids, fringe or scalp roots.
+    Preserve the authored X/Y waves; lower nearly horizontal shoulder spans.
+    """
+    if len(points) < 4:
+        return
+    top, bottom = settings["height_band_m"]
+    max_slope = settings["max_horizontal_to_drop"]
+    max_drop = settings["max_drop_m"]
+    blend = settings["blend_m"]
+    if not (top > bottom and max_slope > 0 and max_drop > 0 and blend > 0):
+        raise ValueError("Invalid downward-tail controls")
+    original = points.copy()
+    arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(original, axis=0), axis=1))]
+    if arc[-1] < 0.035:
+        return
+    if original[:, 2].min() > bottom or original[:, 2].max() < top:
+        return
+    drop = np.zeros(len(points))
+    for i in range(1, len(points)):
+        planar = np.linalg.norm(original[i, :2] - original[i - 1, :2])
+        zloss = original[i - 1, 2] - original[i, 2]
+        shortage = max(0.0, planar / max_slope - max(zloss, 0.0))
+        drop[i] = min(max_drop, drop[i - 1] + shortage)
+    shoulder = np.minimum(np.clip((top - original[:, 2]) / blend, 0, 1),
+                          np.clip((original[:, 2] - bottom) / blend, 0, 1))
+    ends = np.minimum(np.clip(arc / blend, 0, 1),
+                      np.clip((arc[-1] - arc) / blend, 0, 1))
+    weights = (shoulder * shoulder * (3 - 2 * shoulder)) * (
+        ends * ends * (3 - 2 * ends))
+    points[:, 2] -= drop * weights
+
+
 def simplify(points, lengths, tolerance):
     keep = {0, len(points) - 1}
     spans = [(0, len(points) - 1)]
@@ -343,6 +378,8 @@ def tube(points, along, step, radius, shells, drape=None, support=None):
         settle_over_shoulder(p, shells, radius, support)
     elif not drape:
         settle_on_outfit(p, shells, radius)
+    if support and support.get("downward_tail"):
+        settle_downward_tail(p, support["downward_tail"])
     keep = simplify(p, dist, radius * 0.44)
     p, dist = p[keep], dist[keep]
     tangent = np.gradient(p, axis=0)
