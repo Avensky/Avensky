@@ -41,12 +41,12 @@
     "phone": [
       8,
       0.012,
-      0.00146
+      0.00173
     ],
     "distant": [
       17,
       0.018,
-      0.00215
+      0.00243
     ]
   },
   "underlayer": {
@@ -68,7 +68,13 @@
       "4.back under",
       "5.under side"
     ],
-    "clearance_m": 0.0045
+    "clearance_m": 0.0045,
+    "downward_tail": {
+      "start_m": 1.53,
+      "shoulder_m": 1.43,
+      "depth_per_drop": 0.68,
+      "blend_m": 0.038
+    }
   },
   "overlay_m": {
     "2.Braid": 0.011
@@ -76,5 +82,6 @@
   "pigment_scale": {
     "2.Braid": 1.24
   },
-  "wearer_profile": "vesper-top-05"
+  "wearer_profile": "vesper-top-05",
+  "lock_normal_blend": 0.7
 }

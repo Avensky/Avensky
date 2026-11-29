@@ -48,6 +48,37 @@ def rotate_head(rigs, yaw):
     bpy.context.view_layer.update()
 
 
+def profile_bridges(hair, positions):
+    """Measure whole runs of short segments, as seen from the side of the shoulder."""
+    attribute = next((a for a in hair.data.attributes if a.name.lower() == "_avensky_groom"), None)
+    if attribute is None:
+        return {}
+    tags = np.empty((len(positions), 3), dtype=np.float32)
+    attribute.data.foreach_get("vector", tags.ravel())
+    loose = np.isin(tags[:, 2], (2, 3, 6))
+    tags, vertices = tags[loose], positions[loose]
+    if not len(tags):
+        return {}
+    order = np.lexsort((tags[:, 0], tags[:, 1], tags[:, 2]))
+    tags, vertices = tags[order], vertices[order]
+    # Each ring shares (along-curve, strand variation, section).
+    rings = np.flatnonzero(np.r_[True, np.any(np.diff(tags, axis=0), axis=1)])
+    centers = np.add.reduceat(vertices, rings, axis=0) / np.diff(np.r_[rings, len(tags)])[:, None]
+    strands = tags[rings, 1:]
+    ends = np.flatnonzero(np.r_[True, np.any(np.diff(strands, axis=0), axis=1), True])
+    spans = []
+    for start, stop in zip(ends, ends[1:]):
+        curve = centers[start:stop]
+        largest = 0.0
+        for index in np.flatnonzero((curve[:, 2] >= 1.34) & (curve[:, 2] <= 1.485)):
+            run = curve[index:]
+            height = np.maximum.accumulate(run[:, 2]) - np.minimum.accumulate(run[:, 2])
+            largest = max(largest, float(np.max(np.abs(run[height <= 0.013, 1] - run[0, 1]))))
+        spans.append(largest)
+    return {"shoulder_bridge_strands": sum(span >= 0.035 for span in spans),
+            "widest_shoulder_bridge_mm": round(1000 * max(spans, default=0), 1)}
+
+
 def measure(body, hair, rigs):
     rest = world_positions(hair)
     lower = (rest[:, 2] > 1.06) & (rest[:, 2] < 1.475)
@@ -63,6 +94,7 @@ def measure(body, hair, rigs):
     )
     result = {
         "long_flat_edges": int(flat.sum()),
+        **profile_bridges(hair, rest),
         "lower_vertices": int(lower.sum()),
         "poses": {},
     }
