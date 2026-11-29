@@ -167,3 +167,9 @@ For an agent with a GitHub connector and no authenticated local `gh` session:
 2. Download the matching run’s `wardrobe-ticket` artifact and extract `ticket.cms`. Run `python3 scripts/assets/wardrobe_delivery.py send /private/pack.zip /private/this-release/private.pem /private/ticket.cms`. Record the verified filenames and any failures. A lost private key requires a fresh recipient. Upload links expire after fifteen minutes.
 
 For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --source DIR --output Folders.zip --folders-only`. Extract it, open **Lightsail → Storage → caring-vegan → Objects → staging → objects**, then upload the two directories. This adds the named copies for a batch whose game keys are already present. The original game ZIP continues to work with **Load wardrobe pack**.
+
+### Organize a verified manual upload inside Lightsail
+
+For a batch already uploaded under its full digest keys, the **Organize verified staging wardrobe** workflow copies the model data inside S3. Its input is `scripts/assets/verified-wardrobe-sources.json`. Each entry maps a catalog SHA-256 to the quoted ETag from the same successful full-object GET used to verify its size and SHA-256. An ETag alone cannot establish that the model matches the catalog.
+
+Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above.

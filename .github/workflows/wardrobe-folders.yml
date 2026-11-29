@@ -1,0 +1,17 @@
+name: Organize verified staging wardrobe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/verified-wardrobe-sources.json
+permissions: {}
+jobs:
+  organize:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/wardrobe-upload.yml
+    with:
+      organize_existing: true
