@@ -560,7 +560,7 @@ test('hairstyle framing includes the crown, side strands and longest ends of a m
   const vite = await createServer(serverOptions);
   try {
     const { frameHairThumbnail } = await vite.ssrLoadModule('/src/game/characters/hairThumbnail.ts');
-    for (const view of ['straightOn', 'front', 'side', 'profile', 'back']) {
+    for (const view of ['front', 'side', 'profile', 'back']) {
       const actor = new Group(), cut = new Group(), strands = new Group();
       actor.position.set(3, 2, -4);
       actor.rotation.y = .45;
@@ -577,9 +577,9 @@ test('hairstyle framing includes the crown, side strands and longest ends of a m
       const coat = new Mesh(new BoxGeometry(.8, 1.2, .4));
       actor.add(coat);
       const camera = frameHairThumbnail(actor, [cut], view);
-      if (view === 'straightOn') {
+      if (view === 'front') {
         const aim = camera.getWorldDirection(new Vector3());
-        assert.ok(Math.abs(aim.x) < 1e-6 && aim.z < -.99, 'Mia faces the lens directly');
+        assert.ok(Math.abs(aim.x) > .35 && aim.z < -.65, 'the face and front braids are photographed at an angle');
       }
       assert.equal(coat.layers.test(camera.layers), true, 'the surrounding wearer stays visible without enlarging the crop');
       const point = new Vector3();

@@ -105,7 +105,10 @@ export function starterDriverChoice(driver: VehicleDriver): CharacterChoice {
 }
 
 export function characterAppearance(choice: CharacterChoice | null | undefined): CharacterAppearance {
-  const appearance = choice?.appearance ?? DEFAULT_APPEARANCE;
+  let appearance = choice?.appearance ?? DEFAULT_APPEARANCE;
+  if (choice?.id === VILLAGER_ID && appearance.hair === "hair-07") {
+    appearance = { ...appearance, hair: "Flora_01", hair_groom: { pieces: {}, volume: 0, thickness: 0, bangs: false, crown_braid: false } };
+  }
   return choice?.id === VILLAGER_ID && appearance.headwear !== "hat"
     ? { ...appearance, headwear: "hat" } : appearance;
 }

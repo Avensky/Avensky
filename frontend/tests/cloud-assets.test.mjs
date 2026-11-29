@@ -21,7 +21,9 @@ test("staging automatically includes all approved private hair and fitted wardro
   const paths = Object.keys(release.assets).filter(url => url.startsWith("/models/characters/female/hair/"));
   const pack = hair.filter(style => /^hair-\d{2}$/.test(style.id));
   const curly = hair.filter(style => /^Curly_\d{2}$/.test(style.id));
-  assert.equal(pack.length, 12);
+  assert.equal(pack.length, 11);
+  assert.ok(!hair.some(style => style.id === "hair-07"));
+  assert.equal(hair.find(style => style.id === "Jasmine_01")?.label, "Bow-Tied Ribbon Curls");
   assert.deepEqual(curly.map(style => style.id), ["Curly_01", "Curly_02", "Curly_03"]);
   assert.deepEqual(paths.sort(), [...pack, ...curly].map(style => style.url).sort());
   const braided = hair.find(style => style.id === "Mia_01");

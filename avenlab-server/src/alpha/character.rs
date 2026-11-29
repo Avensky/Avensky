@@ -14,7 +14,7 @@ pub struct CharacterChoice {
     pub driver_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<CharacterIdentity>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "read_appearance", skip_serializing_if = "Option::is_none")]
     pub appearance: Option<CharacterAppearance>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prop: Option<CharacterProp>,
@@ -211,6 +211,20 @@ struct HairGroom {
     pieces: BTreeMap<String, HairPalette>,
     volume: serde_json::Number,
     thickness: serde_json::Number,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bangs: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    crown_braid: Option<bool>,
+}
+
+fn read_appearance<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<CharacterAppearance>, D::Error> {
+    let mut appearance = Option::<CharacterAppearance>::deserialize(deserializer)?;
+    if let Some(look) = appearance.as_mut().filter(|a| a.hair == "hair-07") {
+        look.hair = "Flora_01".into();
+        look.hair_groom = Some(HairGroom { pieces: BTreeMap::new(), volume: 0.into(), thickness: 0.into(),
+            bangs: Some(false), crown_braid: Some(false) });
+    }
+    Ok(appearance)
 }
 
 impl HairGroom {
@@ -432,7 +446,8 @@ impl CharacterChoice {
                     && (colors.finish.is_none() || supports("finish"))
             })) { return false; }
             if let Some(groom) = &appearance.hair_groom {
-                if !FITTED_HAIR.iter().any(|style| style.id == appearance.hair && style.editable_groom) || !groom.is_valid() {
+                if !FITTED_HAIR.iter().any(|style| style.id == appearance.hair && style.editable_groom) || !groom.is_valid()
+                    || (appearance.hair != "Flora_01" && (groom.bangs.is_some() || groom.crown_braid.is_some())) {
                     return false;
                 }
             }
@@ -513,6 +528,27 @@ mod wardrobe_tests {
         assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("natural");
         assert!(equippable(value));
+    }
+
+    #[test]
+    fn long_waves_load_as_flora_and_optional_styling_round_trips() {
+        let legacy = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
+            "hair":"hair-07","hair_color":"copper","skin":"original","headwear":"hat","color":"original"
+        }});
+        let saved: CharacterChoice = serde_json::from_value(legacy).unwrap();
+        assert!(saved.is_equippable());
+        let mut updated = serde_json::to_value(saved).unwrap();
+        assert_eq!(updated["appearance"]["hair"], "Flora_01");
+        assert_eq!(updated["appearance"]["hair_color"], "copper");
+        for field in ["bangs", "crown_braid"] {
+            assert_eq!(updated["appearance"]["hair_groom"][field], false);
+            updated["appearance"]["hair_groom"][field] = true.into();
+            let styled: CharacterChoice = serde_json::from_value(updated.clone()).unwrap();
+            assert!(styled.is_equippable());
+            assert_eq!(serde_json::to_value(styled).unwrap(), updated);
+        }
+        updated["appearance"]["hair"] = "Mia_01".into();
+        assert!(!serde_json::from_value::<CharacterChoice>(updated).unwrap().is_equippable());
     }
 
     #[test]

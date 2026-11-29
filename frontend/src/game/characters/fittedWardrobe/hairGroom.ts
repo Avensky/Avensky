@@ -10,6 +10,8 @@ export type HairGroom = {
   pieces: Partial<Record<HairPiece, HairPalette>>;
   volume: number;
   thickness: number;
+  bangs?: boolean;
+  crown_braid?: boolean;
 };
 export const DEFAULT_HAIR_GROOM: HairGroom = { pieces: {}, volume: 0, thickness: 0 };
 
@@ -46,5 +48,7 @@ export function normalizeHairGroom(value: unknown): HairGroom {
     const palette = source.pieces?.[piece];
     if (palette && typeof palette === "object") pieces[piece] = normalizeHairPalette(palette);
   }
-  return { pieces, volume: clamp(source.volume, 0), thickness: clamp(source.thickness, -1) };
+  return { pieces, volume: clamp(source.volume, 0), thickness: clamp(source.thickness, -1),
+    ...(typeof source.bangs === "boolean" && { bangs: source.bangs }),
+    ...(typeof source.crown_braid === "boolean" && { crown_braid: source.crown_braid }) };
 }

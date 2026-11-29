@@ -9,7 +9,7 @@ type LegacyLocalOutfit = CharacterChoice & {
 
 function fittedOutfitHair(id: string | undefined) {
   // The local fitting room used a separate ID for the original-card fit.
-  const savedId = id === "Space_Buns_Original_Cards" ? "Space_Buns" : id;
+  const savedId = id === "hair-07" ? "Flora_01" : id === "Space_Buns_Original_Cards" ? "Space_Buns" : id;
   return fittedHair.find(style => style.id === savedId);
 }
 
@@ -23,7 +23,8 @@ export function restoreLocalOutfitHair(outfit: LegacyLocalOutfit): CharacterChoi
   if (!style) return { ...choice, appearance: { ...characterAppearance(choice), hair: "natural", hair_groom: undefined } };
   return { ...choice, appearance: { ...characterAppearance(choice), hair: style.id, hair_color: "original",
     hair_palette: localHair.original !== false ? undefined : normalizeHairPalette(localHair.palette),
-    hair_groom: style.editableGroom && localHair.groom ? normalizeHairGroom(localHair.groom) : undefined } };
+    hair_groom: localHair.id === "hair-07" ? { pieces: {}, volume: 0, thickness: 0, bangs: false, crown_braid: false }
+      : style.editableGroom && localHair.groom ? normalizeHairGroom(localHair.groom) : undefined } };
 }
 
 export function localOutfitHairLabel(outfit: LegacyLocalOutfit) {

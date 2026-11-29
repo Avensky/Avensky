@@ -32,19 +32,19 @@ test("a published hairstyle reopens from disk and a changed model or framing rep
   assert.equal(await read("bust", "release-b"), "6");
 });
 
-test("Mia's saved rear portrait is replaced even on the same release", async t => {
+test("Mia's saved straight-on portrait is replaced even on the same release", async t => {
   const jobMia = { ...job, look: { ...job.look, appearance: { hair: "Mia_01" } } };
-  const old = encodeURIComponent(JSON.stringify(["clothed-three-quarter-v1", "test-release", "portrait"]));
-  let stored = new Response("rear", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
+  const old = encodeURIComponent(JSON.stringify(["clothed-front-v1", "test-release", "portrait"]));
+  let stored = new Response("straight-on", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
   globalThis.caches = { open: async () => ({
     match: async () => stored.clone(),
     put: async (_, response) => { stored = response; },
     keys: async () => [],
   }) };
   t.after(() => { delete globalThis.caches; });
-  const render = async () => new Blob(["front"], { type: "image/webp" });
+  const render = async () => new Blob(["angled"], { type: "image/webp" });
   const blob = await catalogHairImage(jobMia, "portrait", "test-release", render);
-  assert.equal(await blob.text(), "front");
-  const cached = await catalogHairImage(jobMia, "portrait", "test-release", () => assert.fail("front portrait should be cached"));
-  assert.equal(await cached.text(), "front");
+  assert.equal(await blob.text(), "angled");
+  const cached = await catalogHairImage(jobMia, "portrait", "test-release", () => assert.fail("angled portrait should be cached"));
+  assert.equal(await cached.text(), "angled");
 });

@@ -5,7 +5,7 @@ import { measureFittingBody } from "./fullBodyFraming";
 import { CharacterTurntable } from "./CharacterTurntable";
 import { usesFittedAnimation } from "./animationFit";
 import { clothingColors } from "./clothingPieces";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AnimationMixer, type Group, type Object3D } from "three";
@@ -14,7 +14,8 @@ import { useRosterEmoteCycle } from "../preview/useRosterEmoteCycle";
 import { DriverBag } from "./DriverBag";
 import { SELECTION_POSES, holdCharacterPose } from "./selectionPoses";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
-import { ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
+import { localHairUrl, restoreHairFile, subscribeHairFiles } from "./previewHairFile";
+import { installedHairStyles, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
 import { GarageEmotePlayer, type VictoryPlayback } from "./GarageEmotePlayer";
 import { CharacterLoadingEffect } from "./CharacterLoadingEffect";
 import { SpaceBunsMotion } from "./fittedWardrobe/SpaceBunsMotion";
@@ -72,13 +73,16 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   url: string; look: CharacterLook; kind: WardrobeAssetTier; villageKind: WardrobeAssetTier; fallback: ReactNode;
 }) {
   const [active, setActive] = useState<WardrobePreview>();
+  const fileStyle = installedHairStyles(look.character.id).find(style => style.previewFromFile && style.id === look.appearance.hair);
+  const hairFileUrl = useSyncExternalStore(subscribeHairFiles, () => fileStyle && localHairUrl(fileStyle), () => undefined);
+  useEffect(() => { if (fileStyle) void restoreHairFile(fileStyle); }, [fileStyle]);
   const boarding = useGarageParking(s => Boolean(playback.rosterPreview && s.departurePhase));
   const [sources, setSources] = useState<WardrobeAssetSources>({});
   const onReady = useCallback<WardrobeAssetListener>((asset, loaded) => setSources(current => current[asset] === loaded
     ? current : { ...current, [asset]: loaded }), []);
   const { scene, pendingUrls, optionalHairUrl, unavailable, preview } = useMemo(() => resolveWardrobePreview({
-    preferredUrl, look, kind, villageKind, sources, previous: active, allowStockHair: playback.rosterPreview,
-  }), [preferredUrl, look, kind, villageKind, sources, active, playback.rosterPreview]);
+    preferredUrl, look, kind, villageKind, sources, previous: active, hairFileUrl, allowStockHair: playback.rosterPreview,
+  }), [preferredUrl, look, kind, villageKind, sources, active, hairFileUrl, playback.rosterPreview]);
   // A late optional hair or clothing download can prepare a different skeleton.
   // Finish boarding on the dressed rig the player saw walk up to the door.
   if (preview !== active && (!boarding || active?.look.character.id !== look.character.id)) setActive(preview);

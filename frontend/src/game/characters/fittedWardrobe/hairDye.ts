@@ -2,7 +2,7 @@ import { Color, Vector2, Vector3, type BufferGeometry, type MeshStandardMaterial
 import { DEFAULT_HAIR_PALETTE, type HairPalette } from "./hairColors";
 import { DEFAULT_HAIR_GROOM, HAIR_PIECES, type HairGroom } from "./hairGroom";
 
-export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferGeometry, curly: boolean, tailOffset?: Vector3, male = false) {
+export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferGeometry, curly: boolean, tailOffset?: Vector3, male = false, waves = false, finger?: Vector3) {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   // Convert the taller warrior's authored hair coordinates into the shared head profile.
   const rigHeight = male ? .172 : 0;
@@ -28,6 +28,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
     avenskyPieceMix: { value: HAIR_PIECES.map(() => new Vector3()) },
   } : undefined;
   const shape = groomShape ? { value: new Vector2() } : undefined;
+  const styling = waves && groomColor ? { value: new Vector2(1, 1) } : undefined;
   const uniforms = {
     avenskyHairRigOffset: { value: new Vector2(rigHeight, male ? .020 : 0) },
     avenskyHairBase: { value: new Color() },
@@ -46,6 +47,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
       else material.color.set(0xffffff);
     }
     shape?.value.set(groom.volume, groom.thickness);
+    styling?.value.set(Number(groom.bangs !== false), Number(groom.crown_braid !== false));
     if (pieceUniforms) HAIR_PIECES.forEach(([piece], i) => {
       const override = groom.pieces[piece];
       const color = override ?? palette;
@@ -65,7 +67,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
   }
   setPalette(DEFAULT_HAIR_PALETTE, true);
   material.customProgramCacheKey = () =>
-    `avensky-hair-dye-v5${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}`;
+    `avensky-hair-dye-v5${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}${styling ? "-waves" : ""}${finger ? "-touch" : ""}`;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = "uniform vec2 avenskyHairRigOffset; varying vec3 vAvenskyHairRest;\n" + shader.vertexShader.replace(
@@ -104,6 +106,23 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
         uniform vec3 avenskyPieceBase[${pieces}], avenskyPieceRoots[${pieces}],
           avenskyPieceHighlights[${pieces}], avenskyPieceTips[${pieces}], avenskyPieceMix[${pieces}];
       ` + shader.fragmentShader;
+    }
+    if (styling) {
+      shader.uniforms.avenskyWaveParts = styling;
+      shader.vertexShader = "uniform vec2 avenskyWaveParts;\n" + shader.vertexShader.replace(
+        "#include <project_vertex>", `#include <project_vertex>
+        // All three vertices on each strand share its authored section.
+        if ((_avensky_groom.z == 1. && avenskyWaveParts.x < .5) || (_avensky_groom.z == 0. && avenskyWaveParts.y < .5))
+          gl_Position = vec4(2.,2.,2.,1.);`);
+      if (finger) {
+        shader.uniforms.avenskyHairFinger = { value: finger };
+        shader.vertexShader = "uniform vec3 avenskyHairFinger;\n" + shader.vertexShader.replace(
+          "#include <skinning_vertex>", `#include <skinning_vertex>
+          vec3 toFinger = (modelMatrix * vec4(transformed,1.)).xyz - avenskyHairFinger;
+          float reach = 1. - smoothstep(.012,.073,length(toFinger)/max(.001,length(modelMatrix[0].xyz)));
+          float freeLength = smoothstep(.12,.7,_avensky_groom.x) * step(1.5,_avensky_groom.z);
+          transformed += vec3(-.016,.008,.010) * reach * freeLength;`);
+      }
     }
     if (shape) {
       shader.uniforms.avenskyGroomShape = shape;

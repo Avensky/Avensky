@@ -1,0 +1,62 @@
+{
+  "name": "Bow-Tied Ribbon Curls",
+  "mesh": "Jasmine_01",
+  "scalp": "[pomiya]node_hair_Fairy_Tale_Collection_jasmine",
+  "material": "Pomiya Hair Material",
+  "source_scale": 0.96,
+  "source_crown": [
+    0,
+    -0.012,
+    1.677
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "b14ac53ce788950bfd46e161d673165536fec2a3d174206b04c8fa03b582af94",
+  "step_scale": {},
+  "sections": {
+    "sideburns1": 2,
+    "sideburns2": 3,
+    "Flyaway": 1,
+    "Forehead": 1,
+    "Frontal1": 1,
+    "Frontal2": 1,
+    "Middle1": 0,
+    "Middle2": 0,
+    "Back of the head1": 0,
+    "Back of the head2": 0,
+    "Front side": 2,
+    "Back of the head4": 6,
+    "Back of the head3": 6,
+    "Tail hair": 6
+  },
+  "lods": {
+    "hero": [
+      12,
+      0.012,
+      0.0015
+    ],
+    "phone": [
+      24,
+      0.016,
+      0.0021
+    ],
+    "distant": [
+      52,
+      0.024,
+      0.0031
+    ]
+  },
+  "material_output": "EEVEE",
+  "blender_version": [
+    5,
+    2
+  ],
+  "accessories": [
+    "BowAcc"
+  ]
+}

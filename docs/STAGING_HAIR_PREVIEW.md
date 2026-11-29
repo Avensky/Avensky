@@ -90,4 +90,12 @@ and staging procedures. [Private assets](CLOUD_ASSETS.md) · [Staging deployment
 
 The original Mia Blender file assigns the same hair shader to all nine rear ponytail sections. Its active Mocha Black Tea length ramp brightens toward its end. The runtime fit shortened the rear lengths and clamped their depth at 28 mm, allowing several outer locks to lie on one plane. Their lighting normals still described the earlier shape. The revised fit keeps a small separation between the outer locks and rotates their authored normals and tangents with the fitted surface. It preserves the color channels and the original shortening. Compare the marked region just below shoulder height with bare shoulders and on a collarless shirt in the staging garage.
 
-Braided Ponytail uses a straight-on catalog portrait so both face braids are visible. The change invalidates Mia's cached rear portrait. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
+Braided Ponytail uses a front three-quarter catalog portrait in the white studio T-shirt. Both hairstyle menus use that photo. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
+
+## Flora and Jasmine
+
+Flora replaces Long Waves in the hairstyle grid. Existing Long Waves saves load Flora with the fringe and crown braid switched off and keep their dye. Bangs and Crown braid can be changed independently in creation and Wardrobe. The sections under Hair color use the groom’s authored strand groups. In Wardrobe, **Twirl a lock** reaches for a side wave with the right hand. The same gesture is in the Elegant emotes. Inspect the approach, release and return to rest with a bare shoulder and with a collar.
+
+Bow-Tied Ribbon Curls is the Jasmine fit. Its separate bow follows the head. The phone fit aligns 1,231 measured strand roots to the target scalp. The angled catalog image, side and rear checks used the phone GLB on Vesper. Review motion, garment clearance and frame time on a physical phone before approving either groom.
+
+Flora and Jasmine have baked WebP cards, including four combinations of Flora’s fringe and braid. If a shared model request fails, choose **Preview from Files** on the hairstyle card and open that style’s private fitted export. The browser verifies the release digest before loading the model. The cache belongs to that device and origin. Global availability requires a verified upload through the [staging asset publisher](../scripts/assets/README.md#publish-from-the-connected-staging-server).

@@ -46,6 +46,8 @@ type Pose = {
   rightPalm?: Palm;
   skirtClearanceWithPalm?: boolean;
   rightAtLips?: boolean;
+  /** Right index contact relative to the resting head, in model-space metres. */
+  rightAtHair?: XYZ;
   joinIndexTips?: boolean;
   fingers?: readonly [HandShape | null, HandShape | null];
   wristLeft?: number;
@@ -322,6 +324,10 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     const lips = root.localToWorld(new Vector3(0, restHead.y - .014, .105));
     lipAnchor = head.worldToLocal(lips);
   }
+  const hairContact = head && emotes.some(emote => emote.keys.some(([, pose]) => pose.rightAtHair)) ? {
+    headInModel: root.worldToLocal(head.getWorldPosition(new Vector3())),
+    modelToHead: head.matrixWorld.clone().invert().multiply(modelMatrix),
+  } : undefined;
   const lipClearance = new Vector3().setFromMatrixColumn(modelMatrix, 2).multiplyScalar(.026);
   const up = new Vector3(0, 1, 0);
   const across = new Vector3(1, 0, 0);
@@ -534,6 +540,13 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
           aimLimb(arm.shoulder, arm.elbow, arm.hand, goal, pole);
           orientPalm(rig, palm);
         }
+      }
+      if (pose.rightAtHair && head && hairContact && rightRig?.index) {
+        const fingertip = rightRig.index[2].getWorldPosition(new Vector3());
+        const offset = fingertip.sub(rightRig.hand.getWorldPosition(new Vector3()));
+        const contact = new Vector3(...pose.rightAtHair).add(hairContact.headInModel).applyMatrix4(hairContact.modelToHead);
+        const goal = head.localToWorld(contact).sub(offset);
+        hands(right, left, undefined, -1, { articulated: true, contact: goal });
       }
       if (pose.rightAtLips && head && lipAnchor && rightRig?.fingertip) {
         // Offset the wrist by the posed finger length so the kiss meets the head
