@@ -97,6 +97,8 @@ blender --background --factory-startup --python scripts/hair/curves/check_drape.
   --body "$private/vesper-body.glb" --hair "$private/flora-fitted/Flora_01-phone.glb" --recipe scripts/hair/curves/flora.json
 ```
 
+For Flora, choose the chest or back from the authored lower curl once per lock. Project the lock in depth against the body and Top 05 while preserving its vertical path. The side-profile check counts strands spanning 35 mm front to back within 13 mm of vertical travel in the shoulder band, including runs made of multiple short edges. Compare the phone export in profile with a bright dye and antialiasing disabled, as in the live garage. Its loose fibers use blended lock normals and a wider phone radius. The crown braid retains more strand-level relief.
+
 ### Bow-Tied Ribbon Curls
 
 Use the native Blender version recorded in `curves/jasmine.json` (5.2) and the same private rig and Face4 inputs as Flora. The recipe samples 14 evaluated curve sections. It uses the source's blonde EEVEE color and exports the pink bow as a separate head-weighted mesh inside the named cut. Each LOD checks its exported accessory color against the source material’s surface node. The phone export is selected in the release catalog. The remaining LODs are comparison candidates. Keep both the source archive and fitted binaries in private storage. When preparing a delivery, include the phone export under its immutable object name for phone-based publication and keep the alternate LODs separate.
