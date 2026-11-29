@@ -4,6 +4,7 @@ import { MenuIcon } from "../../components/menus/MenuIcon";
 import { CHARACTER_IDENTITIES } from "./characterCatalog";
 import { characterPersonality, type CharacterPersonality } from "./characterPersonality";
 import { CHARACTER_STYLES } from "./characterStyles";
+import { CharacterProgression } from "./CharacterProgression";
 import { findGaragePreviewEmote } from "./garageEmotes";
 import type { PreviewEmote } from "./CharacterEmoteList";
 
@@ -26,6 +27,7 @@ export function CharacterDetails({ name, gender, personality, bag, selectedId, d
       <dt>Personality</dt><dd>{traits.label}</dd>
       {style && <><dt>Starter wardrobe</dt><dd>{style.name}</dd></>}
     </dl>
+    <CharacterProgression disabled={disabled} />
     <h3>Signature emotes</h3>
     <div className="character-signature-emotes" role="group" aria-label="Signature emotes" data-controller-row data-controller-columns="2">
       {emotes.map(item => <GameButton key={item.id} variant="menu" className="chamfered-frame" pressFeedback
