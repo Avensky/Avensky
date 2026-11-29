@@ -20,10 +20,11 @@ export function TacticalLauncher(){
 export function TacticalLifecycle(){
  const preview=useTacticalStore(s=>s.preview),ping=useTacticalStore(s=>s.ping);
  const captions=usePreferencesStore(s=>s.dialogueSubtitles);
+ const overlay=useUIStore(s=>s.overlay);
  useEffect(()=>{
   function sync(){const key=tacticalSession();useTacticalStore.getState().sync(key);if(useUIStore.getState().overlay==="tactical"&&(!key||!tacticalInputAllowed()))useUIStore.getState().closeOverlay();}
   const n=useMotionView.subscribe(sync),u=useUIStore.subscribe(sync),w=useWorldStore.subscribe(sync);
-  const hidden=()=>{if(document.hidden&&useUIStore.getState().overlay==="tactical")useUIStore.getState().closeOverlay();};
+  const hidden=(event:Event)=>{if((document.hidden||event.type==="blur")&&useUIStore.getState().overlay==="tactical")useUIStore.getState().closeOverlay();};
   document.addEventListener("visibilitychange",hidden);window.addEventListener("blur",hidden);sync();
   return()=>{n();u();w();document.removeEventListener("visibilitychange",hidden);window.removeEventListener("blur",hidden);useTacticalStore.getState().sync(null);};
  },[]);
@@ -33,7 +34,7 @@ export function TacticalLifecycle(){
   const t=window.setTimeout(()=>useTacticalStore.getState().expire(performance.now()),Math.max(0,deadline-performance.now())+10);
   return()=>window.clearTimeout(t);
  },[ping,preview]);
- return captions&&preview?<div className="tactical-preview-caption menu-panel-frame" role="status"><small>LOCAL COMMAND PREVIEW · NOT SENT</small><strong>{preview.subtitle}</strong></div>:null;
+ return captions&&preview&&overlay===null?<div className="tactical-preview-caption menu-panel-frame" role="status"><small>LOCAL COMMAND PREVIEW · NOT SENT</small><strong>{preview.subtitle}</strong></div>:null;
 }
 
 export function TacticalWheel(){
@@ -60,7 +61,10 @@ export function TacticalWheel(){
    if(action==="back"){back();return;}
    if(section==="map"){
     if(action==="activate"&&document.activeElement instanceof HTMLElement&&document.activeElement.closest("[data-tactical-map]"))document.activeElement.click();
-    else if(["left","right","up","down"].includes(action))window.dispatchEvent(new CustomEvent("avensky:map-cursor",{detail:action}));
+    else if(["left","right","up","down"].includes(action)){
+     root.current?.querySelector<HTMLElement>("[data-map-cursor]")?.focus({preventScroll:true});
+     window.dispatchEvent(new CustomEvent("avensky:map-cursor",{detail:action}));
+    }else if(action==="previous_tab"||action==="next_tab")root.current?.querySelector<HTMLElement>('[data-tactical-zoom="'+(action==="next_tab"?"in":"out")+'"]')?.click();
     return;
    }
    const items=Array.from(root.current?.querySelectorAll<HTMLElement>("[data-tactical-id]:not(:disabled)")??[]);
@@ -78,7 +82,7 @@ export function TacticalWheel(){
  const entries=section&&section!=="map"?commandsForWheel(catalog,section):[];
  return <section ref={root} className="tactical-overlay" role="dialog" aria-modal="true" aria-label={section==="map"?"Tactical minimap":section?labels[section]+" wheel":"Tactical communication"}>
   <header className="tactical-heading"><button className="chamfered-frame" type="button" onClick={back}><MenuIcon name="back"/>{section?"Comms":"Close"}</button><strong>{section==="map"?"MAP":section?labels[section]:"TACTICAL COMMUNICATION"}</strong><small>LOCAL PREVIEW</small></header>
-  {section==="map"?<div className="tactical-map-panel" data-tactical-map><Minimap forceExpanded tacticalMap/><p>Move cursor with D-pad / arrows, confirm on the map. Tap a road to mark it.</p></div>:
+  {section==="map"?<div className="tactical-map-panel" data-tactical-map><Minimap forceExpanded tacticalMap/><p>Move cursor with D-pad / arrows, confirm on the map. Tap inside the map to mark a location. LB/RB or Q/E zooms.</p></div>:
    <div className="tactical-wheel" data-wheel-root={!section||undefined}>
     {!section?WHEELS.map((wheel,i)=><button type="button" key={wheel} className="tactical-segment chamfered-frame" data-tactical-id={wheel}
       style={{"--slot":i} as CSSProperties} onClick={()=>open(wheel)}><MenuIcon name={icons[wheel]}/><span>{labels[wheel]}</span></button>):
