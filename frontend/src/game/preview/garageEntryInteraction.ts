@@ -1,5 +1,6 @@
 import { clampGarageElevation } from "./garageOrbitAngles.ts";
 import { createGarageOrbitIdle } from "./garageOrbitIdle.ts";
+import { isCharacterTap } from "../../../../packages/dialogue-catalog/poke.mjs";
 
 export type EntryMotion = {
   yaw: number; pitch: number; dragging: boolean; lastInput?: number; dragStarted?: number; targetYaw?: number; targetPitch?: number;
@@ -8,7 +9,7 @@ export type EntryMotion = {
   invalidate?: () => void;
 };
 
-export type ActorInput = { hit: (clientX: number, clientY: number) => boolean; turn: (radians: number) => void };
+export type ActorInput = { hit: (clientX: number, clientY: number) => boolean; turn: (radians: number) => void; poke?: () => void };
 const IDLE_MS = 18000;
 const DRAG_RADIANS_PER_PIXEL = .004;
 const STICK_RADIANS_PER_SECOND = 2;
@@ -22,7 +23,7 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     motion.lastInput = performance.now();
     motion.invalidate?.();
   });
-  let pointer: { id: number; x: number; y: number; actor?: ActorInput } | null = null;
+  let pointer: { id: number; x: number; y: number; startX: number; startY: number; started: number; maxTravel: number; cancelled: boolean; actor?: ActorInput } | null = null;
   let idleTimer = 0;
   let lastActivity = 0;
   let wakePointer: number | undefined;
@@ -55,13 +56,14 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
       return;
     }
     if (login) wake();
+    if (pointer && event.pointerId !== pointer.id) pointer.cancelled = true;
     if (event.button !== 0 || !event.isPrimary || pointer || interactivePreview()) return;
     const target = event.target as Element;
     if (login ? target.closest(".garage-entry-card,.garage-entry-header,.garage-notices,.text-keyboard-overlay")
         : !target.closest(".garage-orbit-surface")) return;
     const actor = getActor?.();
     const hit = actor?.hit(event.clientX, event.clientY) ? actor : undefined;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, actor: hit };
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, started: performance.now(), maxTravel: 0, cancelled: false, actor: hit };
     root.setPointerCapture(event.pointerId);
     event.preventDefault();
     if (hit) return;
@@ -81,8 +83,10 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     else if (idleTimer) lastActivity = performance.now();
     if (!pointer || pointer.id !== event.pointerId) return;
     if (pointer.actor) {
-      if (pointer.actor === getActor?.()) pointer.actor.turn((event.clientX - pointer.x) * .008);
-      pointer.x = event.clientX;
+      pointer.maxTravel = Math.max(pointer.maxTravel, Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY));
+      if(pointer.maxTravel<=8)return; // Taps do not rotate the actor.
+      if (!pointer.cancelled && pointer.actor === getActor?.()) pointer.actor.turn((event.clientX - pointer.x) * .008);
+      pointer.x = event.clientX; pointer.y = event.clientY;
       return;
     }
     const yaw = (motion.targetYaw ?? motion.yaw) + (event.clientX - pointer.x) * DRAG_RADIANS_PER_PIXEL;
@@ -100,8 +104,14 @@ export function installGarageEntryInteraction(motion: EntryMotion, interactivePr
     }
     if (!pointer || pointer.id !== event.pointerId) return;
     if (motion.dragging && (motion.targetYaw || motion.targetPitch)) motion.idle?.arm();
+    const press = pointer;
     pointer = null; motion.dragging = false;
-    motion.lastInput = performance.now();
+    const now=performance.now();
+    motion.lastInput = now;
+    const travel=Math.max(press.maxTravel,Math.hypot(event.clientX-press.startX,event.clientY-press.startY));
+    if (press.actor?.poke && press.actor===getActor?.() && !interactivePreview() && !document.hidden &&
+        isCharacterTap({durationMs:now-press.started,maxTravelPx:travel,endHit:true,cancelled:press.cancelled||event.type!=="pointerup"}) &&
+        press.actor.hit(event.clientX,event.clientY)) press.actor.poke();
     if (root.hasPointerCapture(event.pointerId)) root.releasePointerCapture(event.pointerId);
     motion.invalidate?.();
     wake();
