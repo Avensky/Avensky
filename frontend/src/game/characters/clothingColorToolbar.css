@@ -1,86 +1,158 @@
-.dressing-color-toolbar {
-  --color-swatch-shape: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
-  position: relative;
-  z-index: 4;
-  flex: none;
-  pointer-events: auto;
+.apparel-color-entry.menu-control,
+.apparel-color-channels [data-color-channel] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .5rem;
+  padding: .4rem .6rem;
+  color: var(--app-text);
+  font-size: calc(.83rem * var(--menu-text-scale, 1));
+  font-weight: 650;
+  text-align: start;
 }
-.dressing-color-toolbar .menu-control.menu-panel-frame {
-  --menu-panel-cut: 5px;
-  --menu-panel-fill: var(--app-raised);
-  display: grid;
-  place-items: center;
-  min-height: 26px;
-  width: 25px;
-  padding: 4px;
-}
-.dressing-color-toolbar .menu-control.dressing-color-toggle {
-  width: 34px;
-  min-height: 32px;
-}
-.dressing-color-toolbar .menu-control.dressing-color-finish {
-  width: auto;
-  padding-inline: 7px;
-  font-size: 11px;
-}
-.dressing-color-toolbar .menu-control:is([aria-pressed="true"], [aria-expanded="true"]) {
-  --menu-panel-edge: var(--app-accent);
-}
-.dressing-color-toolbar .color-swatch {
-  width: 15px;
-  height: 15px;
-  clip-path: var(--color-swatch-shape);
-}
-.dressing-color-toolbar .dressing-color-toggle .color-swatch { width: 18px; height: 18px; }
-.dressing-color-panel.menu-panel-frame {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  display: grid;
-  gap: 5px;
-  width: min(23rem, calc(100dvw - 16px));
-  max-height: min(9rem, 40dvh);
-  box-sizing: border-box;
-  padding: 8px;
-  transform: translateX(-50%);
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.dressing-color-panel[hidden] { display: none; }
-:is(.dressing-details, .dressing-wardrobe) .dressing-color-panel {
-  position: static;
+.apparel-color-entry.menu-control {
   width: 100%;
-  transform: none;
-  margin-bottom: 5px;
+  justify-content: start;
+}
+.apparel-color-entry > :last-child { margin-inline-start: auto; }
+.apparel-color-entry .color-swatch {
+  width: 1.35rem;
+  aspect-ratio: 1;
+  flex: none;
+  border: 1px solid var(--app-line);
+  border-radius: 50%;
+}
+.apparel-color-channels .color-swatch {
+  width: .8rem;
+  height: .8rem;
+  flex: none;
+  border: 1px solid var(--app-line);
+  border-radius: 50%;
+}
+.dressing-color-toolbar {
+  --color-swatch-shape: polygon(6px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 6px);
+}
+.dressing-color-panel {
+  display: grid;
+  gap: .7rem;
+  align-content: start;
+}
+.apparel-color-palette {
+  display: grid;
+  align-content: start;
+  gap: .7rem;
+}
+.apparel-color-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: .25rem;
+}
+@container (max-width: 25rem) {
+  .apparel-color-channels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.7rem), 1fr)); }
+  .apparel-color-channels [data-color-channel] {
+    flex-direction: column;
+    justify-content: center;
+    gap: .1rem;
+    padding-inline: .18rem;
+    font-size: calc(.74rem * var(--menu-text-scale, 1));
+    text-align: center;
+  }
+}
+.apparel-color-channels [aria-pressed="true"],
+.dressing-color-chips [aria-pressed="true"] {
+  --menu-panel-edge: var(--app-accent);
+  --menu-panel-fill: color-mix(in srgb, var(--app-raised) 80%, var(--app-accent));
+  border-color: var(--app-accent);
 }
 .dressing-color-bar {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr);
-  align-items: start;
-  gap: 5px;
+  gap: .3rem;
 }
 .dressing-color-bar > span {
-  align-self: center;
   color: var(--app-muted);
-  font-size: 10px;
-  font-weight: 750;
-  text-transform: uppercase;
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+  font-weight: 650;
 }
-.dressing-color-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dressing-color-chips {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+.dressing-color-chips .menu-control,
 .dressing-color-chips input[type="color"] {
-  width: 27px;
-  height: 26px;
+  --menu-panel-cut: 7px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: .3rem;
   box-sizing: border-box;
-  padding: 3px;
+}
+.dressing-color-preset .color-swatch {
+  width: 1.9rem;
+  height: 1.9rem;
+  clip-path: var(--color-swatch-shape);
+  box-shadow: inset 0 0 0 1px #ffffff45;
+}
+.dressing-color-preset[aria-pressed="true"] .color-swatch {
+  display: grid;
+  place-items: center;
+}
+.dressing-color-preset[aria-pressed="true"] .color-swatch::after {
+  content: "";
+  width: .6rem;
+  height: .3rem;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  filter: drop-shadow(0 1px 1px black);
+}
+.dressing-color-chips input[type="color"] {
+  width: 44px;
+  height: 44px;
   border: 1px dashed var(--app-muted);
   border-radius: 0;
   background: var(--app-raised);
-  clip-path: var(--color-swatch-shape);
   cursor: pointer;
 }
 .dressing-color-chips input::-webkit-color-swatch-wrapper { padding: 0; }
-.dressing-color-chips input::-webkit-color-swatch { border: 0; clip-path: var(--color-swatch-shape); }
-.dressing-color-chips input::-moz-color-swatch { border: 0; clip-path: var(--color-swatch-shape); }
-.dressing-color-reset { margin-inline-start: auto; }
-.dressing-color-reset svg { width: 14px; height: 14px; }
+.dressing-color-chips input::-webkit-color-swatch { border: 0; }
+.dressing-color-chips input::-moz-color-swatch { border: 0; }
+.dressing-color-chips .dressing-color-finish { padding-inline: .6rem; }
+.dressing-color-toolbar .dressing-color-reset { padding: .4rem .7rem; }
+
+/* Keep the active palette within reach while browsing a long list of dye channels. */
+@media (pointer: coarse) and (max-height: 660px) {
+  .dressing-details[data-detail-page="color"] .apparel-detail-scroll,
+  .dressing-color-toolbar {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .dressing-color-toolbar, .dressing-color-panel {
+    flex: 1;
+    min-height: 0;
+  }
+  .dressing-color-panel {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.4fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: .4rem;
+    align-content: stretch;
+  }
+  .apparel-color-channels, .apparel-color-palette {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--app-line) transparent;
+  }
+  .apparel-color-channels { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .apparel-color-channels [data-color-channel] {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: .3rem;
+    padding-inline: .35rem;
+    text-align: start;
+  }
+}

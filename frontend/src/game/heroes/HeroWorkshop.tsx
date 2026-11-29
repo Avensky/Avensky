@@ -98,7 +98,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
  const inputDevice=useMenuInputDevice();
- const pressOwner=useMenuPressOwner();
+ const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details");
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
@@ -334,9 +334,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
- return <><section {...pressOwner} ref={root}
+ return <><section {...pressOwner} ref={root} data-preserve-touch-layout={characterOpen||undefined}
   onFocusCapture={characterOpen?event=>wardrobeToolbars.remember(event.target):undefined}
-  onPointerUpCapture={characterOpen?event=>wardrobeToolbars.remember(event.target,true):undefined} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?"Character":"Heroes garage"} data-controller-form data-controller-rows>
+  onPointerUpCapture={event=>{
+    pressOwner.onPointerUpCapture(event);
+    if(characterOpen&&!event.defaultPrevented)wardrobeToolbars.remember(event.target,true);
+  }} className={`game-ui menu-surface alpha-selection hero-selection hero-workshop${panelsHidden?" hero-workshop--hidden":""}${viewingConcepts?" hero-ability-guide":""}`} data-character-page={characterOpen||undefined} inert={overlay!==null||(characterOpen&&panelsHidden)} tabIndex={-1} aria-label={characterOpen?"Character":"Heroes garage"} data-controller-form data-controller-rows>
   <ScreenNotice message={status==="error" ? message : status==="saved" ? "Vehicle style saved to your profile." :
     status==="pending" || status==="saving" ? "Saving vehicle style…" : ""}/>
   {characterOpen?<SceneTabHeader station={Boolean(entry)} title="" tablistLabel="Character sections" compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}

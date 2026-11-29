@@ -74,14 +74,94 @@
 @media (hover: hover) {
   .character-page--dressing .apparel-tile.menu-control:hover { --frame-line-color: var(--app-accent); }
 }
-.apparel-detail-heading { gap: .6rem; }
+.dressing-details[data-detail-page]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  overflow: hidden;
+  gap: .35rem;
+}
+.dressing-details > .apparel-detail-heading {
+  flex: none;
+  gap: .6rem;
+  min-width: 0;
+  margin: 0;
+}
+.apparel-detail-heading h2 {
+  font-size: calc(clamp(1rem, 1.45vw, 1.25rem) * var(--menu-text-scale, 1));
+  line-height: 1.17;
+}
+/* Back and drill-in announce the new page by focusing this non-interactive heading. */
+.apparel-detail-heading h2[data-apparel-title]:focus { outline: none; }
+.apparel-detail-heading small {
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
 .apparel-detail-image {
   position: relative;
   display: block;
-  width: clamp(4.5rem, 27%, 8rem);
+  width: clamp(2.75rem, 12cqi, 4.5rem);
   aspect-ratio: 1;
   flex: none;
   overflow: hidden;
+}
+.apparel-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: .3rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line) transparent;
+}
+.dressing-details .apparel-detail-scroll button,
+.dressing-details .apparel-item-info summary {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.apparel-item-info { border-block-start: 1px solid var(--app-line); }
+.apparel-item-info summary {
+  display: list-item;
+  align-content: center;
+  padding-inline: .4rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.apparel-item-info summary:focus-visible { outline: 2px solid var(--app-accent); outline-offset: -2px; }
+.dressing-details > .dressing-preview-actions {
+  flex: none;
+  gap: .3rem;
+  padding-top: .35rem;
+  border-top: 1px solid var(--app-line);
+}
+.dressing-details > .dressing-preview-actions small {
+  flex-basis: 100%;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
+.dressing-details > .dressing-preview-actions button {
+  flex: 1;
+  min-height: 44px;
+  min-width: 0;
+  padding: .25rem .5rem;
+  font-size: calc(.85rem * var(--menu-text-scale, 1));
+  font-weight: 700;
+  white-space: normal;
+}
+.dressing-details > .dressing-preview-actions [data-equip-outfit]:enabled {
+  color: var(--app-background);
+  background: var(--app-accent);
+  border-color: var(--app-accent);
+}
+@media (orientation: landscape) and (min-height: 600px) and (hover: hover) {
+  .dressing-details[data-detail-page]:not([hidden]) { align-self: start; }
+}
+@media (orientation: portrait) and (max-height: 660px) and (max-width: 760px) {
+  .character-page:has(.dressing-details[data-detail-page]:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) auto fit-content(56%) auto;
+  }
 }
 @container (min-width: 285px) {
   .apparel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

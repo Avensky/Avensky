@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ColorSwatch, ColorSwatchButton } from "../../components/menus/ColorSwatch";
 import { CHARACTER_APPEARANCE_OPTIONS, OUTFIT_THEMES, characterLook, type CharacterChoice } from "./characterCatalog";
 import { clothingColors, clothingPieceLabel, isUnderwearPiece, underwearColors, withClothingColors, type ClothingPiece, type PieceColors } from "./clothingPieces";
@@ -13,9 +13,9 @@ const presetClass = "menu-control menu-panel-frame dressing-color-preset";
 type DyeRow = Pick<CorsetDyeGroup, "key" | "label" | "theme"> & { value: string };
 
 function PaletteRow({ label, group, children }: { label: string; group: string; children: ReactNode }) {
-  return <div className="dressing-color-bar" role="group" aria-label={group} data-controller-row>
-    <span aria-hidden="true">{label}</span>
-    <div className="dressing-color-chips">{children}</div>
+  return <div className="dressing-color-bar" role="group" aria-label={group}>
+    <span>{label}</span>
+    <div className="dressing-color-chips" data-controller-row data-controller-columns="auto">{children}</div>
   </div>;
 }
 
@@ -23,9 +23,11 @@ function ColorRow({ label, value, onChange, onReset }: {
   label: string; value: string; onChange: (color: string) => void; onReset?: () => void;
 }) {
   const customLabel = `Custom ${label.toLowerCase()} color`;
-  return <PaletteRow label={label} group={`${label} color`}>
+  const selected = colorPresets.find(preset => preset.color.toLowerCase() === value.toLowerCase());
+  const selectedLabel = selected?.label ?? value.toUpperCase();
+  return <PaletteRow label={selectedLabel} group={`${label} color`}>
     {colorPresets.map(preset => <ColorSwatchButton key={preset.color} color={preset.color} className={presetClass}
-      label={`${label} color: ${preset.label}`} title={preset.label} pressed={value === preset.color}
+      label={`${label} color: ${preset.label}`} title={preset.label} pressed={selected?.color === preset.color}
       onClick={() => onChange(preset.color)} />)}
     <input type="color" aria-label={customLabel} title={customLabel} value={value}
       onChange={event => onChange(event.currentTarget.value)} />
@@ -34,16 +36,9 @@ function ColorRow({ label, value, onChange, onReset }: {
   </PaletteRow>;
 }
 
-export function ClothingColorToolbar({ choice, piece, onChange }: {
-  choice: CharacterChoice;
-  piece: ClothingPiece;
-  onChange: (next: CharacterChoice) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const toolbar = useRef<HTMLElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const focusPalette = useRef(false);
+type ColorSubject = { choice: CharacterChoice; piece: ClothingPiece };
+
+function clothingPalette({ choice, piece }: ColorSubject) {
   const look = characterLook(choice)!;
   const gown = piece === "dress" && look.garments?.dress === HOODED_GOWN;
   const dress = look.garments?.dress;
@@ -65,6 +60,33 @@ export function ClothingColorToolbar({ choice, piece, onChange }: {
   ]);
   const fabric = rows[0].value;
   const trim = rows.find(row => row.theme === "accent")?.value ?? fabric;
+  return { rows, fabric, trim, colors, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor };
+}
+
+export function ClothingColorEntry({ choice, piece, onOpen }: ColorSubject & { onOpen: () => void }) {
+  const { fabric, trim } = clothingPalette({ choice, piece });
+  return <div data-controller-row>
+    <button type="button" className="apparel-color-entry dressing-color-toggle menu-control menu-panel-frame"
+      data-apparel-open-color aria-label="Open clothing colors" title={`${clothingPieceLabel(piece)} colors`} onClick={onOpen}>
+      <ColorSwatch color={fabric} accent={trim} /><span>Color</span>
+      <svg className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="m9 5 7 7-7 7" />
+      </svg>
+    </button>
+  </div>;
+}
+
+export function ClothingColorToolbar({ choice, piece, onChange }: ColorSubject & { onChange: (next: CharacterChoice) => void }) {
+  const { rows, trim, colors, profile, gown, gownDyes, underwear, dress, beltColor, originalBeltColor } = clothingPalette({ choice, piece });
+  const [selectedChannel, setChannel] = useState("themes");
+  const channels: { key: string; label: string; value?: string }[] = [
+    { key: "themes", label: "Themes" }, ...rows,
+    ...(originalBeltColor ? [{ key: "belt", label: "Utility belt", value: beltColor ?? originalBeltColor }] : []),
+    ...(profile?.finishes ? [{ key: "finish", label: "Finish" }] : []),
+  ];
+  const channel = channels.some(option => option.key === selectedChannel) ? selectedChannel : "themes";
+  const row = rows.find(group => group.key === channel);
+  const theme = OUTFIT_THEMES.find(theme => rows.every(group => !group.theme || group.value.toLowerCase() === theme[group.theme].toLowerCase()));
   const resetLabel = profile?.finishes ? "Reset piece appearance" : "Reset piece colors";
   function dye(value?: PieceColors) {
     let next = choice;
@@ -76,7 +98,6 @@ export function ClothingColorToolbar({ choice, piece, onChange }: {
     } else next = withClothingColors(choice, piece, value);
     onChange(next);
   }
-  const pieceName = clothingPieceLabel(piece);
 
   function applyTheme(theme: typeof OUTFIT_THEMES[number]) {
     const next: PieceColors = {};
@@ -86,58 +107,35 @@ export function ClothingColorToolbar({ choice, piece, onChange }: {
     dye(next);
   }
 
-  useEffect(() => {
-    if (!open) return;
-    if (focusPalette.current) toolbar.current?.querySelector<HTMLButtonElement>(".dressing-color-preset")?.focus();
-    const closeOutside = (event: MouseEvent) => {
-      if (event.target instanceof window.Node && !toolbar.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener("click", closeOutside, true);
-    return () => document.removeEventListener("click", closeOutside, true);
-  }, [open]);
-
-  return <section ref={toolbar} className="dressing-color-toolbar" aria-label="Clothing colors" onKeyDownCapture={event => {
-    if (!open || event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    setOpen(false);
-    toggle.current?.focus();
-  }}>
-    <div id={panelId} className="dressing-color-panel menu-panel-frame" hidden={!open}>
-      {open && <>
-        <PaletteRow label="Themes" group="Color combinations">
-          {OUTFIT_THEMES.map(theme => <ColorSwatchButton key={theme.name} className={presetClass} color={theme.color} accent={theme.accent}
-            label={theme.name} pressed={rows.every(row => !row.theme || row.value === theme[row.theme])}
-            onClick={() => applyTheme(theme)} />)}
-          <button type="button" className="menu-control menu-panel-frame dressing-color-reset"
-            disabled={gownDyes ? !Object.values(gownDyes).some(Boolean) : !colors}
-            aria-label={resetLabel} title={resetLabel} onClick={() => dye()}>
-            <svg className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-              <path d="M4 6v5h5M4.4 10a8 8 0 1 1 1.2 7" />
-            </svg>
-          </button>
-        </PaletteRow>
-        {profile?.finishes && <PaletteRow label="Finish" group="Fabric finish">
-          {profile.finishes.map(({ id, label }) => <button key={id} type="button"
-            className="menu-control menu-panel-frame dressing-color-finish"
-            aria-pressed={(colors?.finish ?? "original") === id}
-            onClick={() => dye({ finish: id })}>{label}</button>)}
+  return <section className="dressing-color-toolbar" aria-label="Clothing colors">
+    <div className="dressing-color-panel">
+      <div className="apparel-color-channels" role="group" aria-label="Color channels" data-controller-row data-controller-columns="auto">
+        {channels.map(option => <button key={option.key} type="button" className="menu-control menu-panel-frame"
+          data-color-channel={option.key} aria-pressed={channel === option.key} onClick={() => setChannel(option.key)}>
+          {option.value && <ColorSwatch color={option.value} />}{option.label}
+        </button>)}
+      </div>
+      <div className="apparel-color-palette">
+        {channel === "themes" && <PaletteRow label={theme?.name ?? "Themes"} group="Color combinations">
+          {OUTFIT_THEMES.map(option => <ColorSwatchButton key={option.name} className={presetClass} color={option.color} accent={option.accent}
+            label={option.name} pressed={theme === option} onClick={() => applyTheme(option)} />)}
         </PaletteRow>}
-        {dress && originalBeltColor && <ColorRow label="Utility belt" value={beltColor ?? originalBeltColor}
+        {row && <ColorRow label={row.label} value={row.value}
+          onChange={color => dye(row.key === "color" && !profile && !underwear && !gown ? { color, accent: trim } : { [row.key]: color })} />}
+        {channel === "belt" && dress && originalBeltColor && <ColorRow label="Utility belt" value={beltColor ?? originalBeltColor}
           onChange={color => onChange(withClothingColors(choice, "belt", { color }, dress))}
           onReset={beltColor ? () => onChange(withClothingColors(choice, "belt", undefined, dress)) : undefined} />}
-        {rows.map(({ key, label, value }) => <ColorRow key={key} label={label} value={value}
-          onChange={color => dye(key === "color" && !profile && !underwear && !gown ? { color, accent: trim } : { [key]: color })} />)}
-      </>}
-    </div>
-    <div data-controller-row>
-      <button ref={toggle} type="button" className="menu-control menu-panel-frame dressing-color-toggle" aria-expanded={open} aria-controls={panelId}
-        aria-label={open ? "Close clothing colors" : "Open clothing colors"} title={`${pieceName} colors`} onClick={event => {
-          focusPalette.current = event.detail === 0;
-          setOpen(value => !value);
-        }}>
-        <ColorSwatch color={fabric} accent={trim} />
-      </button>
+        {channel === "finish" && profile?.finishes && <PaletteRow label="Finish" group="Fabric finish">
+          {profile.finishes.map(({ id, label }) => <button key={id} type="button"
+            className="menu-control menu-panel-frame dressing-color-finish" aria-pressed={(colors?.finish ?? "original") === id}
+            onClick={() => dye({ finish: id })}>{label}</button>)}
+        </PaletteRow>}
+        <div data-controller-row>
+          <button type="button" className="menu-control menu-panel-frame dressing-color-reset"
+            disabled={gownDyes ? !Object.values(gownDyes).some(Boolean) : !colors}
+            aria-label={resetLabel} onClick={() => dye()}>{resetLabel}</button>
+        </div>
+      </div>
     </div>
   </section>;
 }
