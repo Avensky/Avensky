@@ -1,4 +1,5 @@
 import { useMotionView } from "../store/session/networkViews";
+import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
 import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove } from "../game/hub/hubControls";
 import {requestTankBarrage} from "../combat/tankBarrage";
@@ -108,6 +109,16 @@ export function Keyboard() {
       )
         return;
       const ui = useUIStore.getState();
+      if(ui.overlay==="tactical") {
+        if(event.ctrlKey||event.metaKey||event.altKey)return;
+        event.preventDefault();release();
+        if(event.code==="KeyC"&&event.shiftKey){ui.closeOverlay();return;}
+        const action=menuActionForKey(event);if(action)routeMenuAction(action);
+        return;
+      }
+      if(event.code==="KeyC"&&event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&canDrive()){
+        if(openTactical()){event.preventDefault();release();return;}
+      }
       if (ui.screen === "main" && useGarageParking.getState().departurePhase) {
         if (event.code === "Escape") useGarageParking.getState().cancelDeparture();
         if (!event.ctrlKey && !event.metaKey && !event.altKey) event.preventDefault();
