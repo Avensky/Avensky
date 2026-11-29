@@ -148,7 +148,7 @@ The private bucket has two views of each released model. The game reads `staging
 ### Enable the publisher once
 
 1. In the AWS account that owns `caring-vegan`, an IAM administrator runs [enable-wardrobe-role.sh](enable-wardrobe-role.sh) in AWS CloudShell. This sets up a dedicated role for Avensky’s main branch to read and write only `staging/objects/*`. It reuses an existing GitHub OIDC provider or creates one. For a previously created publisher role with this trust and grant, use its ARN directly. The game reader and deployment SSH key serve separate purposes.
-2. In the **Avensky/Avensky** repository, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Set `STAGING_ASSET_ROLE_ARN` to the role ARN. For accounts with customized GitHub OIDC subjects, set the trust to the actual main-branch subject. The setup script uses this repository’s immutable owner and repository IDs.
+2. In the **Avensky/Avensky** repository, open **Settings → Environments → staging → Environment variables**. Set `STAGING_ASSET_ROLE_ARN` to the role ARN. A repository Actions variable of the same name also works. The first job reads the configuration inside staging. The signing job uses the trusted main-branch OIDC subject. For accounts with customized GitHub OIDC subjects, set the trust to the actual main-branch subject. The setup script uses this repository’s immutable owner and repository IDs.
 3. Run the private publisher below to confirm access. A successful ticket job authorizes delivery. The local publisher prints a confirmation for each model only after reading both objects back and hashing the actual bytes.
 
 ### Publish the next pack

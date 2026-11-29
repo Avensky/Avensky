@@ -33,5 +33,5 @@ cat > "$tmp/grant" <<'JSON'
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject"],"Resource":"arn:aws:s3:::caring-vegan/staging/objects/*"}]}
 JSON
 aws iam put-role-policy --role-name "$role" --policy-name AvenskyStagingWardrobeObjects --policy-document "file://$tmp/grant"
-echo "Set the GitHub repository Actions variable STAGING_ASSET_ROLE_ARN to:"
+echo "In the GitHub staging environment, set the variable STAGING_ASSET_ROLE_ARN to:"
 echo "arn:aws:iam::${account}:role/$role"
