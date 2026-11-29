@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from staging_upload import AssetError
-from wardrobe_delivery import BUCKET, REGION, checksum, keys
+from wardrobe_delivery import BUCKET, OWNER_ACL, REGION, checksum, keys
 from wardrobe_pack import pack_rows
 
 
@@ -20,7 +20,7 @@ def organize(s3, rows, sources):
         try:
             # Pin the exact object that the operator read and hashed, even for legacy multipart uploads.
             s3.copy_object(Bucket=BUCKET, Key=dest, CopySource={"Bucket": BUCKET, "Key": source},
-                           CopySourceIfMatch=etag, IfNoneMatch="*", ChecksumAlgorithm="SHA256")
+                           CopySourceIfMatch=etag, IfNoneMatch="*", ACL=OWNER_ACL, ChecksumAlgorithm="SHA256")
         except s3.exceptions.ClientError as error:
             if error.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
                 raise

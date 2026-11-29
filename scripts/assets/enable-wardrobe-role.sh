@@ -30,7 +30,30 @@ else
   aws iam create-role --role-name "$role" --assume-role-policy-document "file://$tmp/trust" >/dev/null
 fi
 cat > "$tmp/grant" <<'JSON'
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject"],"Resource":"arn:aws:s3:::caring-vegan/staging/objects/*"}]}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::caring-vegan/staging/objects/*"
+    },
+    {
+      "Sid": "SetStagingBucketOwnerControl",
+      "Effect": "Allow",
+      "Action": "s3:PutObjectAcl",
+      "Resource": "arn:aws:s3:::caring-vegan/staging/objects/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:x-amz-acl": "bucket-owner-full-control"
+        }
+      }
+    }
+  ]
+}
 JSON
 aws iam put-role-policy --role-name "$role" --policy-name AvenskyStagingWardrobeObjects --policy-document "file://$tmp/grant"
 echo "In the GitHub staging environment, set the variable STAGING_ASSET_ROLE_ARN to:"

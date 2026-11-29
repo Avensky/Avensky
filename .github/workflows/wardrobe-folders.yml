@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - scripts/assets/verified-wardrobe-sources.json
+      - scripts/assets/organize_verified_wardrobe.py
 permissions: {}
 jobs:
   organize:
