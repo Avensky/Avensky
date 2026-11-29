@@ -1109,6 +1109,32 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     await key('Digit1', '1');
     assert.ok(document.activeElement === face, '1 retraces the move to the camera button that was tapped');
     assert.equal(preview.getState().playbackPaused, false, 'focusing Pause after a tap does not activate it');
+
+    const { useFittingTurnStore } = await load('game/characters/fittingControlsStore.ts');
+    const yaw = () => useFittingTurnStore.getState().characterYaw;
+    const waitForTurn = async () => {
+      const initial = yaw(), deadline = Date.now() + 2000;
+      while (yaw() === initial && Date.now() < deadline) await poll();
+      assert(yaw() > initial, 'holding controller A continues to turn the character right');
+    };
+    await focus(find('[aria-label="Rotate character right"]'));
+    pad.buttons[0] = { pressed: true, value: 1 };
+    await waitForTurn();
+    await waitForTurn();
+    assert.equal(find('.wardrobe-navigation-hints').dataset.inputDevice, 'controller');
+    pad.buttons[0] = { pressed: false, value: 0 };
+    await poll();
+    const releasedYaw = yaw();
+    await poll();
+    assert.equal(yaw(), releasedYaw, 'releasing A stops the turn');
+
+    pad.buttons[0] = { pressed: true, value: 1 };
+    await waitForTurn();
+    pad.connected = false;
+    await poll();
+    const disconnectedYaw = yaw();
+    await poll();
+    assert.equal(yaw(), disconnectedYaw, 'losing the pad cancels a held turn');
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close();

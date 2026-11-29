@@ -600,7 +600,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const togglePose = () => useCharacterPreviewStore.setState({ playbackPaused: !playbackPaused });
   const angles = <div className="dressing-camera-block"><FittingAngleRail>{cameraSelect}</FittingAngleRail></div>;
   const framing = <FittingZoomRail insideCar={insideCar} />;
-  const rotation = <FittingRotationControls characterDisabled={rotationDisabled} garageDisabled={insideCar}
+  const rotation = <FittingRotationControls key={tab} characterDisabled={rotationDisabled} garageDisabled={insideCar}
     paused={playbackPaused} reducedMotion={reducedMotion} onTogglePose={togglePose} />;
 
   if (!locked) return (

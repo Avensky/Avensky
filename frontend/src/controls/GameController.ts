@@ -399,7 +399,8 @@ export function GameController() {
           return;
         }
         if (edges[0]) {
-          if (ui.overlay === "cockpit" && routePhysicalMenuPress(true))
+          const workshopOpen = ui.screen === "heroes" && !ui.overlay && !keyboardOpen && !performanceOverlayHasFocus();
+          if ((ui.overlay === "cockpit" || workshopOpen) && routePhysicalMenuPress(true))
             panelPressHeld = true;
           else routeMenuAction("activate");
         } else if (edges[1]) routeMenuAction("back");

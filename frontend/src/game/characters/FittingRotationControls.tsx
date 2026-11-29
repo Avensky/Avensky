@@ -1,6 +1,7 @@
+import { useLayoutEffect, useRef } from "react";
 import { GameButton } from "../../components/GameButton";
 import { PreviewToolIcon } from "../preview/PreviewToolIcon";
-import { turnCharacter, turnGarage } from "./fittingControlsStore";
+import { bindFittingTurnPress } from "./fittingTurnPress";
 import "./fittingRotationControls.css";
 
 function RotateArrow({ right, garage }: { right: boolean; garage: boolean }) {
@@ -20,18 +21,19 @@ function RotationButton({ subject, direction, disabled }: {
   const right = direction > 0;
   const garage = subject === "garage";
   const label = `Rotate ${subject} ${right ? "right" : "left"}`;
-  return <GameButton variant="custom" pressFeedback className="fitting-rotation-button"
-    data-rotation={subject} disabled={disabled} aria-label={label} title={label}
-    onPress={() => (garage ? turnGarage : turnCharacter)(direction)}>
+  return <button type="button" className="fitting-rotation-button" data-rotation={subject}
+    data-direction={right ? "right" : "left"} disabled={disabled} aria-disabled={disabled} aria-label={label} title={label}>
     <RotateArrow garage={garage} right={right} />
-  </GameButton>;
+  </button>;
 }
 
 export function FittingRotationControls({ characterDisabled, garageDisabled, paused, reducedMotion, onTogglePose }: {
   characterDisabled: boolean; garageDisabled: boolean; paused: boolean; reducedMotion: boolean; onTogglePose: () => void;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => bindFittingTurnPress(group.current!), []);
   const label = reducedMotion ? "Pose playback paused by Reduced Motion" : paused ? "Resume pose" : "Pause pose";
-  return <div data-wardrobe-focus-group="rotation" className="fitting-rotation-grid" role="group" aria-label="Rotation and pose playback" data-controller-row>
+  return <div ref={group} data-wardrobe-focus-group="rotation" className="fitting-rotation-grid" role="group" aria-label="Rotation and pose playback" data-controller-row>
     <RotationButton subject="garage" direction={-1} disabled={garageDisabled} />
     <RotationButton subject="character" direction={-1} disabled={characterDisabled} />
     <GameButton variant="custom" pressFeedback className="fitting-rotation-button"

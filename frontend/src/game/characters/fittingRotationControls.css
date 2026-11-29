@@ -20,6 +20,7 @@
   pointer-events: auto;
   touch-action: manipulation;
 }
+.fitting-rotation-button:disabled { opacity: .4; }
 .fitting-rotation-button svg {
   box-sizing: border-box;
   width: 34px;
