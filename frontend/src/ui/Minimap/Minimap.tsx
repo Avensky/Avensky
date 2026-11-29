@@ -4,7 +4,7 @@ import {HarborChart,harborRoads,isHarbor} from "./HarborChart";
 import {MapPlayerMarkers} from "./MapPlayerMarkers";
 import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
 import { useMapTelemetryStore } from "../../store/telemetry";
-import { memo, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useWorldStore } from "../../store/world/worldStore";
 import { startVehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
@@ -18,6 +18,8 @@ import {
   pathDistance,
 } from "../../navigation/roadNavigation";
 import {type DebugAabbBox} from "../../store/session/networkStore";
+import { activeLocalPing,mapTapValid } from "../../../../packages/dialogue-catalog/tactical.mjs";
+import { placePersonalMapPing,tacticalSession,tacticalInputAllowed,useTacticalStore } from "../Tactical/tacticalStore";
 
 const RoadLayer = memo(function RoadLayer({
   roads,
@@ -88,7 +90,16 @@ const MissionReadout = memo(function MissionReadout() {
     </div>
   );
 });
-function MapContent({ circular = false }: { circular?: boolean }) {
+function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean;tacticalMap?:boolean }) {
+  const press=useRef<{id:number;x:number;y:number;maxTravel:number;time:number;session:string|null;point:{x:number;z:number};cancelled:boolean}|null>(null);
+  const [cursor,setCursor]=useState({u:.5,v:.5});
+  const ping=useTacticalStore(s=>s.ping),session=useTacticalStore(s=>s.session);
+  const currentPing=activeLocalPing(ping,session,performance.now())?ping:null;
+  useEffect(()=>{
+    if(!tacticalMap)return;
+    function move(e:Event){const action=(e as CustomEvent<string>).detail;setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right"?.06:action==="left"?-.06:0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down"?.06:action==="up"?-.06:0)))}));}
+    window.addEventListener("avensky:map-cursor",move);return()=>window.removeEventListener("avensky:map-cursor",move);
+  },[tacticalMap]);
   useEffect(startVehicleTelemetry, []);
   const map = useWorldStore((s) => s.map),
     x = useMapTelemetryStore((s) => s.x),
@@ -151,6 +162,25 @@ function MapContent({ circular = false }: { circular?: boolean }) {
       ),
     [graph, cx, cz, cell, range],
   );
+  function mapPoint(svg:SVGSVGElement,clientX:number,clientY:number){
+    const matrix=svg.getScreenCTM();if(!matrix)return null;
+    const p=new DOMPoint(clientX,clientY).matrixTransform(matrix.inverse());
+    const u=(p.x-px+range/2)/range,v=(p.y-pz+depth/2)/depth;
+    if(!Number.isFinite(u)||!Number.isFinite(v)||u<0||u>1||v<0||v>1||(circular&&(u-.5)**2+(v-.5)**2>.25))return null;
+    return {x:p.x,z:p.y};
+  }
+  function selectPoint(point:{x:number;z:number},key:string|null){
+    if(!map||key!==tacticalSession())return;
+    const p=nearestRoad(graph,point);
+    if(!p||p.distance>80){setNotice("SELECT A ROAD");return;}
+    if(tacticalMap&&!tacticalInputAllowed())return;
+    if(key&&tacticalInputAllowed()){
+      if(!placePersonalMapPing(p.point,key)){setNotice("WAIT BEFORE PINGING");return;}
+      setNotice("PERSONAL PING · NOT SHARED");
+    }else setNotice("");
+    // Preserve the existing road GPS selection; ping and route are separate state.
+    set(p.point);
+  }
   const idlePrompt = modern && circular && map && graph.roads.length > 0 && x !== null && !destination && !notice;
   return (
     <>
@@ -159,21 +189,22 @@ function MapContent({ circular = false }: { circular?: boolean }) {
           className="gps-map"
           viewBox={`${px - range / 2} ${pz - depth / 2} ${range} ${depth}`}
           role="img"
-          aria-label="GPS road map; click a road to set a destination"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            if (!r.width || !r.height) return;
-            const u = (e.clientX - r.left) / r.width,
-              v = (e.clientY - r.top) / r.height;
-            if (circular && (u - 0.5) ** 2 + (v - 0.5) ** 2 > 0.25) return;
-            const p = nearestRoad(graph, {
-              x: px - range / 2 + u * range,
-              z: pz - depth / 2 + v * depth,
-            });
-            if (p && p.distance <= 80) {
-              set(p.point);
-              setNotice("");
-            } else setNotice("SELECT A ROAD");
+          aria-label="GPS road map; tap a road for personal ping and navigation"
+          onPointerDown={e=>{
+            if(press.current){press.current.cancelled=true;return;}
+            if(e.button!==0||!e.isPrimary)return;
+            const point=mapPoint(e.currentTarget,e.clientX,e.clientY);if(!point)return;
+            press.current={id:e.pointerId,x:e.clientX,y:e.clientY,maxTravel:0,time:performance.now(),session:tacticalSession(),point,cancelled:false};
+            e.currentTarget.setPointerCapture(e.pointerId);e.stopPropagation();
+          }}
+          onPointerMove={e=>{const p=press.current;if(p?.id===e.pointerId)p.maxTravel=Math.max(p.maxTravel,Math.hypot(e.clientX-p.x,e.clientY-p.y));}}
+          onPointerCancel={()=>{press.current=null;}}
+          onLostPointerCapture={()=>{press.current=null;}}
+          onPointerUp={e=>{
+            const p=press.current;if(!p||p.id!==e.pointerId)return;press.current=null;
+            const inside=!!mapPoint(e.currentTarget,e.clientX,e.clientY);
+            if(mapTapValid({durationMs:performance.now()-p.time,travelPx:Math.max(p.maxTravel,Math.hypot(e.clientX-p.x,e.clientY-p.y)),inside,cancelled:p.cancelled}))selectPoint(p.point,p.session);
+            e.stopPropagation();
           }}
         >
           {harbor && <g fill="#41504f">{harbor.objects.filter(o=>o.piece==="coastal-land").map(o=><rect key={o.id}
@@ -198,6 +229,10 @@ function MapContent({ circular = false }: { circular?: boolean }) {
               fill="#ffb75b"
             />
           )}
+          {currentPing && <g pointerEvents="none" aria-label="Personal ping, not shared" transform={`translate(${currentPing.x} ${currentPing.z}) scale(${range/95})`}>
+            <title>Personal ping · not shared</title><path d="M0 -8 6 -2 0 7 -6 -2Z" fill="var(--app-accent,#efb265)" stroke="#121212" strokeWidth="1.3"/><circle cy="-2" r="2" fill="#121212"/>
+          </g>}
+          {tacticalMap&&<g pointerEvents="none" aria-hidden="true" transform={`translate(${px-range/2+cursor.u*range} ${pz-depth/2+cursor.v*depth}) scale(${range/95})`} fill="none" stroke="var(--app-text,#fff)" strokeWidth="1.4"><circle r="4"/><path d="M-8 0h4m8 0h4M0 -8v4m0 8v4"/></g>}
           {objective && (
             <g
               transform={`translate(${objective.x} ${objective.z}) scale(${range / 100})`}
@@ -230,6 +265,8 @@ function MapContent({ circular = false }: { circular?: boolean }) {
       </div>
       {harbor && !circular && <small className="harbor-chart-key">F · FUEL　 R · REPAIR　 DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
+        {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
+        {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
         <button
           aria-label="GPS destination ahead"
           disabled={x === null || !graph.roads.length}
@@ -276,9 +313,9 @@ function MapContent({ circular = false }: { circular?: boolean }) {
   );
 }
 export const Minimap = memo(function Minimap({
-  forceExpanded = false,
+  forceExpanded = false,tacticalMap=false,
 }: {
-  forceExpanded?: boolean;
+  forceExpanded?: boolean;tacticalMap?:boolean;
 }) {
   const visible = usePreferencesStore((s) => s.hudGroups.minimap);
   const expanded = useHudPanelsStore((s) => s.map);
@@ -327,7 +364,7 @@ export const Minimap = memo(function Minimap({
         )}
         <MatchClock />
       </div>
-      {open && <MapContent circular={!forceExpanded} />}
+      {open && <MapContent circular={!forceExpanded} tacticalMap={tacticalMap} />}
     </section>
   );
 });
