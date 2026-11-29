@@ -8,7 +8,7 @@
     "check:rust": "cd avenlab-server && cargo check",
     "wardrobe:catalog": "node frontend/scripts/discover-wardrobe-garments.mts --write",
     "wardrobe:catalog:check": "node frontend/scripts/discover-wardrobe-garments.mts --check",
-    "test:dialogue": "node --test packages/dialogue-catalog/catalog.test.mjs packages/dialogue-catalog/director.test.mjs",
+    "test:dialogue": "node --test packages/dialogue-catalog/catalog.test.mjs packages/dialogue-catalog/director.test.mjs packages/dialogue-catalog/progression.test.mjs",
     "dev": "concurrently -k -n frontend,rust \"npm:dev:frontend\" \"npm:dev:rust\"",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:rust": "cd avenlab-server && cargo run",
