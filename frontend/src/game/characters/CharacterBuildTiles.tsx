@@ -1,6 +1,6 @@
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
-import { POINT_POOLS, pointsLeft, budget, type PointBuild, type PointPool } from "../../../../packages/dialogue-catalog/progression.mjs";
+import { POINT_POOLS, pointsLeft, budget, type PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 import { rankDialogueEntries, rankRequirementsMet } from "../../../../packages/dialogue-catalog/rankDialogue.mjs";
 import "../welcome/personalityPoints.css";
@@ -29,7 +29,7 @@ export function CharacterBuildTiles({build,level=1,busy=false,creator=false,onOp
   return <div className="character-build-tiles" role="group" aria-label="Character build sections" data-controller-row data-controller-columns="2">
     {BUILD_SECTIONS.map(section=>{
       const pool=section==="style"||section==="talents"?null:section;
-      return <GameButton key={section} variant="custom" className="character-build-tile apparel-tile chamfered-frame" pressFeedback
+      return <GameButton key={section} variant="custom" className="character-build-tile chamfered-frame" pressFeedback
         data-build-tile={section} data-creator-option={creator?"build-"+section:undefined} disabled={busy}
         aria-label={BUILD_LABELS[section]} onPress={()=>onOpen(section)}>
         <BuildArt section={section}/>
@@ -40,10 +40,10 @@ export function CharacterBuildTiles({build,level=1,busy=false,creator=false,onOp
     })}
   </div>;
 }
-export function CharacterBuildBack({section,creator=false,onBack}:{section:BuildSection;creator?:boolean;onBack:()=>void}) {
+export function CharacterBuildBack({section,creator=false,busy=false,onBack}:{section:BuildSection;creator?:boolean;busy?:boolean;onBack:()=>void}) {
   return <div className="character-build-heading" data-controller-row>
     <GameButton variant="custom" className="chamfered-frame build-layer-back" data-creator-option={creator?"build-parent":undefined} data-build-back
-      aria-label="Back to character build" onPress={onBack}><MenuIcon name="back"/><span>Character</span></GameButton>
+      aria-label="Back to character build" disabled={busy} onPress={onBack}><MenuIcon name="back"/><span>Character</span></GameButton>
     <strong>{BUILD_LABELS[section]}</strong>
   </div>;
 }
