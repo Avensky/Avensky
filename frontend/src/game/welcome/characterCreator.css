@@ -153,3 +153,78 @@
   .welcome-creator { --garage-menu-line: ButtonText; --garage-menu-accent: Highlight; }
   .creator-option .color-swatch { forced-color-adjust: none; }
 }
+
+/* The final creator step keeps the character's existing left-side camera
+   framing. Only the right inspector is sized; never put a modal over the actor.
+   Primary header and Create/Continue footer remain shared with earlier steps. */
+.welcome-creator:has(.creator-panel[data-creator-step="personality"]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.creator-panel[data-creator-step="personality"] {
+  width: min(49%, 47rem);
+  min-width: 0;
+  height: 100%;
+  max-height: 38rem;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  gap: 6px;
+  overflow: auto;
+  pointer-events: auto;
+}
+.creator-panel[data-creator-step="personality"] > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.creator-panel[data-creator-step="personality"] .creator-personalities {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.creator-panel[data-creator-step="personality"] .creator-name {
+  align-self: end;
+  min-width: 0;
+  gap: 5px;
+}
+.creator-panel[data-creator-step="personality"] .creator-name > label {
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+}
+.creator-panel[data-creator-step="personality"] .creator-name-input-wrap {
+  flex-basis: 8rem;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .creator-panel[data-creator-step="personality"] {
+    width: min(54%, 36rem);
+    max-height: 100%;
+    gap: 4px;
+  }
+  .creator-panel[data-creator-step="personality"] .personality-build-tab {
+    padding-inline: 5px;
+  }
+}
+/* At very short heights or browser zoom, preserve every control by scrolling
+   the inspector instead of collapsing the list or hiding the name input. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .creator-panel[data-creator-step="personality"] {
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overscroll-behavior-y: contain;
+  }
+  .creator-panel[data-creator-step="personality"] .personality-point-rows {
+    max-height: 138px;
+  }
+}
+@media (orientation: portrait) {
+  .creator-panel[data-creator-step="personality"] {
+    width: 100%;
+    height: min(62%, 32rem);
+    max-height: calc(100% - 44px);
+  }
+}
