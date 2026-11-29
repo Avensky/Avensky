@@ -481,7 +481,8 @@
       "event": "vehicle.paintCommitted",
       "source": "client_ui",
       "contexts": [
-        "vehicle_garage"
+        "vehicle_garage",
+        "heroes"
       ],
       "scope": "self",
       "priority": 30,
