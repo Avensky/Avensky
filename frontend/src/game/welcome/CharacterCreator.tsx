@@ -15,10 +15,9 @@ import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
-import { PersonalityPoints, POINT_SECTIONS } from "./PersonalityPoints";
-import { POINT_POOLS, type PointBuild, type PointPool } from "../../../../packages/dialogue-catalog/progression.mjs";
-const buildSections = [...POINT_SECTIONS, "style"] as const;
-type BuildSection = PointPool | "style";
+import { PersonalityPoints } from "./PersonalityPoints";
+import { type PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
+import { BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, CharacterTalents, type BuildSection } from "../characters/CharacterBuildTiles";
 import "./characterCreator.css";
 
 export const CREATOR_STEPS = ["gender", "looks", "skin", "hairstyle", "hair", "eyes", "makeup", "personality"] as const;
@@ -57,12 +56,22 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const footerAction = useRef<HTMLDivElement>(null);
   const nameRow = useRef<HTMLSpanElement>(null);
   const [editingName, setEditingName] = useState(false);
-  const [buildSection, setBuildSection] = useState<BuildSection>("attributes");
-  const focusBuildTab = useRef(false);
-  function chooseBuildSection(section: BuildSection, fromCycle = false) {
+  const [buildSection, setBuildSection] = useState<BuildSection | null>(null);
+  const returnTile = useRef<BuildSection | null>(null);
+  const focusBuildChild = useRef(false);
+  function chooseBuildSection(section: BuildSection) {
     onPreviewStyle();
-    focusBuildTab.current = fromCycle;
+    returnTile.current = section;
+    focusBuildChild.current = true;
     setBuildSection(section);
+  }
+  function closeBuildSection() {
+    onPreviewStyle();
+    setBuildSection(null);
+  }
+  function back() {
+    if (final && buildSection) closeBuildSection();
+    else onBack();
   }
   const scope = useId();
   const faceOptions = choice.id === VILLAGER_ID ? CHARACTER_APPEARANCE_OPTIONS.face_shape : CHARACTER_APPEARANCE_OPTIONS.face_shape.slice(0, 1);
@@ -74,6 +83,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       return;
     }
     setEditingName(false);
+    if (final) closeBuildSection();
     onStep(next);
   }
   function advance() {
@@ -110,8 +120,12 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       return;
     }
     if (final && (action === "previous_option" || action === "next_option")) {
-      const offset = action === "previous_option" ? -1 : 1;
-      chooseBuildSection(buildSections[(buildSections.indexOf(buildSection) + offset + buildSections.length) % buildSections.length], true);
+      if (!buildSection) {
+        const offset = action === "previous_option" ? -1 : 1;
+        const current = BUILD_SECTIONS.findIndex(section => active instanceof HTMLElement && active.dataset.buildTile === section);
+        const next = BUILD_SECTIONS[(current < 0 ? (offset > 0 ? 0 : BUILD_SECTIONS.length-1) : (current+offset+BUILD_SECTIONS.length)%BUILD_SECTIONS.length)];
+        panel.current?.querySelector<HTMLElement>('[data-build-tile="'+next+'"]')?.focus({preventScroll:true});
+      }
       return;
     }
     if (action === "previous_tab" || action === "next_tab") {
@@ -130,7 +144,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       if (nameRow.current && active === nameRow.current) beginName(true);
       else if (active instanceof HTMLElement && active.closest(".creator-controls")) active.click();
       else selectedOption()?.click();
-    } else if (action === "back") onBack();
+    } else if (action === "back") back();
   }
   const onPanelAction = useEffectEvent((event: Event) => navigate((event as CustomEvent<MenuAction>).detail));
   useEffect(() => {
@@ -145,9 +159,12 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     if (panel.current) return bindWelcomeMenuPanel(panel.current);
   }, []);
   useLayoutEffect(() => {
-    if (final && focusBuildTab.current) {
-      focusBuildTab.current = false;
-      panel.current?.querySelector<HTMLElement>('[data-creator-option="build-' + buildSection + '"]')?.focus({ preventScroll: true });
+    if (final && buildSection && focusBuildChild.current) {
+      focusBuildChild.current = false;
+      panel.current?.querySelector<HTMLElement>('[data-build-back]')?.focus({preventScroll:true});
+    } else if (final && !buildSection && returnTile.current) {
+      panel.current?.querySelector<HTMLElement>('[data-build-tile="'+returnTile.current+'"]')?.focus({preventScroll:true});
+      returnTile.current = null;
     } else if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
   }, [step, buildSection, final]);
   function keyboard(event: KeyboardEvent) {
@@ -172,7 +189,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   return <div className="creator-controls" onKeyDown={keyboard}>
     <header className="garage-entry-header angled-tab-header creator-header">
       <AngledHeaderLeft leading={<GarageBrandTab ref={backButton} className="creator-back"
-        aria-label="Back to character selection" disabled={busy} onPress={onBack} />}>
+        aria-label={final && buildSection ? "Back to character build" : "Back to character selection"} disabled={busy} onPress={back} />}>
         <nav className="angled-header-tabs" role="tablist" aria-label="Character creation steps">
           {CREATOR_STEPS.map(key => <AngledGameTab key={key} id={scope + key} aria-label={labels[key]}
             aria-controls={scope + "-panel"} selected={step === key} disabled={busy} onPress={() => go(key)}>
@@ -182,7 +199,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       </AngledHeaderLeft>
     </header>
     <div ref={panel} id={scope + "-panel"} role="tabpanel" aria-labelledby={scope + step}
-      className="creator-panel" data-creator-step={step} data-build-section={final ? buildSection : undefined}
+      className="creator-panel" data-creator-step={step} data-build-section={final ? buildSection ?? "root" : undefined}
       onPointerUpCapture={event => {
         if (event.pointerType === "mouse" && event.button !== 0) return;
         const option = (event.target as Element).closest<HTMLElement>('[data-creator-option]:not([aria-disabled="true"])');
@@ -222,13 +239,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
-        <div className="personality-build-tabs" role="group" aria-label="Character build sections">
-          {buildSections.map(section => <GameButton key={section} variant="custom" className="personality-build-tab chamfered-frame"
-            data-creator-option={"build-" + section} aria-pressed={buildSection === section} selected={buildSection === section}
-            disabled={busy} onPress={() => chooseBuildSection(section)}>{section === "style" ? "Style" : POINT_POOLS[section].label}</GameButton>)}
-        </div>
-        {buildSection !== "style" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
-        {buildSection === "style" && <div className="creator-options creator-personalities" role="group" aria-label="Personality"
+        {buildSection ? <CharacterBuildBack section={buildSection} creator onBack={closeBuildSection} /> : <div className="character-build-heading"><strong>Character build</strong></div>}
+        {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator onOpen={chooseBuildSection}/>}
+        {buildSection && buildSection !== "style" && buildSection !== "talents" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
+        {buildSection === "talents" && <CharacterTalents build={build} creator/>}
+        {buildSection === "style" && <div className="creator-options creator-personalities" role="group" aria-label="Starter style and signature emotes"
           onMouseLeave={() => onPreviewStyle()} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onPreviewStyle(); }}>
           {CHARACTER_STYLES.map(item => {
             const label = attitudeName(item.attitude) ?? item.name;
