@@ -5,6 +5,7 @@ import json
 from unittest.mock import patch
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from zipfile import ZipFile
 
 from staging_upload import AssetError
 import wardrobe_delivery as delivery
+import wardrobe_pack as pack_builder
 from wardrobe_pack import pack_rows
 
 
@@ -49,6 +51,94 @@ class Signer:
             assert Params["ACL"] == "bucket-owner-full-control"
             assert Params["IfNoneMatch"] == "*" and Params["ChecksumSHA256"] and Params["ContentLength"]
         return "https://" + delivery.HOST + "/" + Params["Key"] + "?signature=test"
+
+
+class CatalogSelectionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.catalog = self.root / "catalog"
+        self.catalog.mkdir()
+        for name in ("fitted-hair.json", "pack7-top-exports.json"):
+            (self.catalog / name).write_bytes((pack_builder.CATALOG / name).read_bytes())
+        self.hair = json.loads((self.catalog / "fitted-hair.json").read_text())
+        self.tops = json.loads((self.catalog / "pack7-top-exports.json").read_text())
+        for target in ("wardrobe_pack.CATALOG", "wardrobe_delivery.CATALOG"):
+            patched = patch(target, self.catalog)
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def test_default_pack_keeps_new_styles_and_tops_only(self):
+        expected = {row["id"] for row in self.hair if row.get("previewFromFile")}
+        expected.update(row["id"] for row in self.tops)
+        self.assertEqual({row["id"] for row in pack_rows()}, expected)
+        self.assertNotIn("Space_Buns", expected)
+
+    def test_explicit_installed_style_uses_exact_current_metadata(self):
+        expected = next(row for row in self.hair if row["id"] == "Space_Buns")
+        row, = pack_rows(["Space_Buns"])
+        self.assertEqual({key: row[key] for key in ("id", "label", "url", "sha256", "size")},
+                         {key: expected[key] for key in ("id", "label", "url", "sha256", "size")})
+        self.assertEqual(row["browsePath"],
+                         "hairstyles/space-buns-loose-waves--" + expected["sha256"][:12] + ".glb")
+        with self.assertRaisesRegex(AssetError, "Unknown wardrobe ID: absent-item"):
+            pack_rows(["Space_Buns", "absent-item"])
+
+    def test_single_installed_pack_verifies_bytes_without_other_exports(self):
+        data = b"glTF\x02\0\0\0\x10\0\0\0{}  "
+        digest = hashlib.sha256(data).hexdigest()
+        hair = next(row for row in self.hair if row["id"] == "Space_Buns")
+        hair.update(sha256=digest, size=len(data))
+        (self.catalog / "fitted-hair.json").write_text(json.dumps(self.hair))
+        exports = self.root / "exports"
+        exports.mkdir()
+        model = exports / Path(hair["url"]).name
+        model.write_bytes(data)
+        output = self.root / "selected.zip"
+        self.assertEqual(pack_builder.build(exports, output, only=["Space_Buns"]), 1)
+        with ZipFile(output) as archive:
+            self.assertEqual(archive.read("objects/" + digest), data)
+            self.assertEqual([row["id"] for row in json.loads(archive.read("catalog.json"))], ["Space_Buns"])
+        original = output.read_bytes()
+        model.write_bytes(data[:-1] + b"x")
+        with self.assertRaisesRegex(AssetError, "SHA-256 or size differs"):
+            pack_builder.build(exports, output, only=["Space_Buns"])
+        self.assertEqual(output.read_bytes(), original)
+
+    def test_pending_installed_revision_keeps_runtime_catalog_unchanged(self):
+        current = pack_rows(["Space_Buns"])[0]
+        before = (self.catalog / "fitted-hair.json").read_bytes()
+        (self.catalog / "pending-wardrobe.json").write_text(json.dumps({
+            current["url"]: {"sha256": "a" * 64, "size": 128},
+        }))
+        row, = pack_rows(["Space_Buns"], pending=True)
+        self.assertEqual((row["id"], row["url"], row["sha256"], row["size"]),
+                         ("Space_Buns", current["url"], "a" * 64, 128))
+        self.assertEqual(row["browsePath"], "hairstyles/space-buns-loose-waves--aaaaaaaaaaaa.glb")
+        self.assertEqual(pack_rows(pending=True), [row])
+        self.assertEqual(pack_rows(["Space_Buns"]), [current])
+        self.assertEqual((self.catalog / "fitted-hair.json").read_bytes(), before)
+
+    def test_ticket_command_covers_current_catalog_and_pending_installed_revision(self):
+        current = pack_rows(["Space_Buns"])[0]
+        (self.catalog / "pending-wardrobe.json").write_text(json.dumps({
+            current["url"]: {"sha256": "a" * 64, "size": 128},
+        }))
+        modules = {
+            "boto3": SimpleNamespace(client=lambda *args, **kwargs: Signer()),
+            "botocore.config": SimpleNamespace(Config=lambda **kwargs: kwargs),
+        }
+        with patch.dict("sys.modules", modules), patch("sys.argv", [
+                "wardrobe_delivery.py", "issue", "recipient.pem", "ticket.cms"]), \
+                patch("wardrobe_delivery.issue") as issue:
+            delivery.main()
+        rows = issue.call_args.args[1]
+        expected = {row["id"] for row in self.hair + self.tops}
+        self.assertEqual({row["id"] for row in rows}, expected)
+        self.assertEqual(len(rows), len(self.hair) + len(self.tops) + 1)
+        self.assertIn(current, rows)
+        self.assertIn(pack_rows(["Space_Buns"], pending=True)[0], rows)
 
 
 class DeliveryTests(unittest.TestCase):
