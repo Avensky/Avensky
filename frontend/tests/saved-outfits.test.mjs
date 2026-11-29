@@ -71,11 +71,11 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     assert(button('Manage outfits'));
     await act(async () => button('Manage outfits').click());
     assert(button('Save outfit').disabled);
-    assert.equal(document.querySelector('[aria-label="Try on Night"]'), null);
-    const layerCheck = document.querySelector('[aria-label="Try on Layer check"]').getAttribute('aria-description');
+    assert.equal(document.querySelector('[aria-label="Night"]'), null);
+    const layerCheck = document.querySelector('[aria-label="Layer check"]').getAttribute('aria-description');
     assert.match(layerCheck, /Top 01/);
     assert.match(layerCheck, /Socks 01/);
-    assert.doesNotMatch(layerCheck, /Underbust|Gothic Skirt|Bow tie|Wide over/);
+    assert.doesNotMatch(layerCheck, /Underbust|Nightshade|Bow tie|Wide over/);
     const input = document.querySelector('input');
     const { set } = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value');
     await act(async () => {
@@ -95,26 +95,26 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     assert.deepEqual(sent[0], {
       type: 'social_request', request_id: sent[0].request_id, action: 'character_outfit_save', name, character: tuned,
     });
-    assert.equal(document.querySelector('[aria-label="Try on Harbor practice"]'), null);
+    assert.equal(document.querySelector('[aria-label="Harbor practice"]'), null);
 
     await act(async () => client.receiveSocialResult({ request_id: sent[0].request_id, ok: true, data: confirmed }));
     await act(async () => receive(oldProgression));
-    const harborPractice = document.querySelector('[aria-label="Try on Harbor practice"]').getAttribute('aria-description');
+    const harborPractice = document.querySelector('[aria-label="Harbor practice"]').getAttribute('aria-description');
     assert.match(harborPractice, /Underbust.*Village petticoat.*Wide over/);
-    assert.doesNotMatch(harborPractice, /Gothic Skirt/, 'the saved outer skirt stays off');
+    assert.doesNotMatch(harborPractice, /Nightshade/, 'the saved outer skirt stays off');
     assert.doesNotMatch(harborPractice, /Bow tie/);
     assert.deepEqual(useSocialStore.getState().view.profile.progression.character, equipped);
 
     await act(async () => client.setSocialConnection(null));
     assert.match(document.body.textContent, /Connect your profile/);
-    assert(document.querySelector('[aria-label="Try on Harbor practice"]'), 'profile cache stays available while disconnected');
+    assert(document.querySelector('[aria-label="Harbor practice"]'), 'profile cache stays available while disconnected');
     await act(async () => {
       connect();
       receive(confirmed);
     });
-    await act(async () => document.querySelector('[aria-label="Try on Harbor practice"]').click());
+    await act(async () => document.querySelector('[aria-label="Harbor practice"]').click());
     assert.deepEqual(previews, [tuned]);
-    assert.equal(document.querySelector('[aria-label="Try on Harbor practice"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(document.querySelector('[aria-label="Harbor practice"]').getAttribute('aria-pressed'), 'true');
     await act(async () => button('Wear outfit').click());
     assert.equal(worn, 1, 'the explicit wear action commits the current preview');
     assert.equal(sent.length, 1, 'previewing a saved combination sends no equip command');
@@ -132,15 +132,15 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     assert.equal(sent.length, 1);
     assert(button('Save outfit').disabled);
 
-    await act(async () => document.querySelector('[aria-label="Try on Harbor practice"]').click());
+    await act(async () => document.querySelector('[aria-label="Harbor practice"]').click());
     await act(async () => document.querySelector('[aria-label="Delete Harbor practice"]').click());
     assert.equal(sent[1].action, 'character_outfit_delete');
     assert.equal(sent[1].name, name);
-    assert(document.querySelector('[aria-label="Try on Harbor practice"]'));
+    assert(document.querySelector('[aria-label="Harbor practice"]'));
     await act(async () => client.receiveSocialResult({
       request_id: sent[1].request_id, ok: true, data: { ...oldProgression, cosmetics_revision: 4 },
     }));
-    assert.equal(document.querySelector('[aria-label="Try on Harbor practice"]'), null);
+    assert.equal(document.querySelector('[aria-label="Harbor practice"]'), null);
     assert.deepEqual(useSocialStore.getState().view.profile.progression.character, equipped);
 
     await act(async () => client.setSocialConnection(null));
@@ -163,7 +163,7 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     await act(async () => root.render(null));
     await act(async () => root.render(createElement(SavedOutfits, { choice: equipped, onTryOn: choice => previews.push(choice) })));
     await act(async () => button('This device').click());
-    await act(async () => document.querySelector('[aria-label="Try on Offline fit"]').click());
+    await act(async () => document.querySelector('[aria-label="Offline fit"]').click());
     assert.deepEqual(previews.at(-1), tuned);
     const newName = document.querySelector('input');
     await act(async () => {
@@ -181,7 +181,7 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
     assert.deepEqual(JSON.parse(window.localStorage.getItem(LOCAL_OUTFITS_KEY)), stored);
 
     await act(async () => button('Profile').click());
-    await act(async () => document.querySelector('[aria-label="Try on Layer check"]').click());
+    await act(async () => document.querySelector('[aria-label="Layer check"]').click());
     const borrowed = previews.at(-1);
     assert.equal(borrowed.identity, tuned.identity);
     assert.equal(borrowed.driver_id, tuned.driver_id);
@@ -194,7 +194,7 @@ test('saved outfits preserve a tuned look through a confirmed save, reconnect, a
       window.dispatchEvent(new dom.window.StorageEvent('storage', { key: LOCAL_OUTFITS_KEY }));
       button('This device').click();
     });
-    await act(async () => document.querySelector('[aria-label="Try on Classic"]').click());
+    await act(async () => document.querySelector('[aria-label="Classic"]').click());
     assert.equal(previews.at(-1).outfit, legacy.outfit);
     assert.deepEqual(previews.at(-1).appearance, equipped.appearance);
     assert.equal(previews.at(-1).identity, tuned.identity);

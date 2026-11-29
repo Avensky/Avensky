@@ -216,9 +216,9 @@
   font-size: 11px;
 }
 .dressing-search input::placeholder { color: var(--app-muted); }
-.dressing-filter, .dressing-layer-options { display: flex; gap: 4px; margin-top: 4px; }
+.dressing-layer-options { display: flex; gap: 4px; margin-top: 4px; }
 .dressing-layer-options[data-controller-columns="2"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dressing-filter .menu-control, .dressing-layer-options .menu-control {
+.dressing-layer-options .menu-control {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -233,7 +233,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.dressing-filter [aria-pressed="true"], .dressing-layer-options [aria-pressed="true"] { color: var(--app-text); border-color: var(--app-accent); }
+.dressing-layer-options [aria-pressed="true"] { color: var(--app-text); border-color: var(--app-accent); }
 .dressing-section h3, .dressing-layer-group h3 {
   margin: 8px 0 4px;
   font-size: 9px;
@@ -301,9 +301,6 @@
 }
 .dressing-item-copy { display: grid; gap: 2px; min-width: 0; padding: 5px 7px 7px; }
 .dressing-item-name { font-size: clamp(12px, 1.1vw, 16px); font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
-.dressing-alpha-badge { color: var(--app-muted); font-size: 9px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.dressing-alpha-badge[data-alpha-status="near-pass"] { color: #e5c38d; }
-.dressing-alpha-badge:is([data-alpha-status="passed"], [data-alpha-status="provisional"]) { color: #81d6aa; }
 .dressing-item small { color: var(--app-muted); font-size: 9px; line-height: 1.15; overflow-wrap: anywhere; }
 .character-page--dressing .dressing-item:is([aria-pressed="true"], :focus-visible, [data-pressing]) {
   --frame-line-color: var(--app-accent);
@@ -338,7 +335,6 @@
   overflow-wrap: anywhere;
 }
 .dressing-details p, .dressing-empty { margin: 7px 0; color: var(--app-muted); font-size: 11px; line-height: 1.35; }
-.dressing-alpha-summary { display: grid; gap: 3px; }
 .dressing-details dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

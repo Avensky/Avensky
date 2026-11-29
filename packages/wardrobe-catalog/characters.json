@@ -6,7 +6,7 @@
     "title": "Harbor mechanic",
     "bio": "Mara runs a late-shift repair bay on the waterfront. On quiet nights, she takes the long way home through the hill roads to test what she fixed.",
     "outfits": [
-      { "id": "dockwear", "name": "Village dress & petticoat", "jacket": "#46584b", "trim": "#e7ab62" },
+      { "id": "dockwear", "name": "Midnight Harbor Dress", "jacket": "#223451", "trim": "#101015" },
       { "id": "shop-crew", "name": "Shop crew", "jacket": "#32566a", "trim": "#9de0d6" },
       { "id": "linen-nightgown", "name": "Linen nightgown", "jacket": "#e6ddcf", "trim": "#a98caa" },
       { "id": "medieval-01", "name": "Laced linen dress", "jacket": "#302337", "trim": "#d8c6ab" },

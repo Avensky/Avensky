@@ -197,7 +197,7 @@ export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, on
     </div>
     {cards.length ? <div ref={list} className="saved-outfit-list" role="group" aria-label="Saved outfits" data-controller-row data-controller-columns="auto">
       {cards.map(card => <button key={card.outfitName} type="button" className="menu-control saved-outfit-preview chamfered-frame"
-        aria-label={`Try on ${card.outfitName}`} aria-description={[card.worn && "Equipped", card.details].filter(Boolean).join(". ")}
+        aria-label={card.outfitName} aria-description={[card.worn && "Equipped", card.details].filter(Boolean).join(". ")}
         aria-pressed={active === card} disabled={!editingAllowed} onClick={() => {
           if (!canEditCharacter()) return;
           onTryOn(card.savedLook);
