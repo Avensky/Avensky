@@ -253,7 +253,10 @@ def attach_accessory(source, rig, recipe):
     mesh.validate()
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))
     material = bpy.data.materials.new(name)
-    material.diffuse_color = color
+    # Blender 5's glTF exporter reads the surface node, not the viewport swatch.
+    material.use_nodes = True
+    surface = material.node_tree.nodes.get("Principled BSDF")
+    surface.inputs["Base Color"].default_value = color
     mesh.materials.append(material)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
@@ -265,7 +268,7 @@ def attach_accessory(source, rig, recipe):
     return obj
 
 
-def group_gltf_parts(path, label, names):
+def group_gltf_parts(path, label, names, accessories):
     # Blender puts each skinned object directly beneath the armature. The
     # runtime binds the entire named cut, so group just its sibling meshes.
     import struct
@@ -273,6 +276,13 @@ def group_gltf_parts(path, label, names):
     raw = path.read_bytes()
     length = struct.unpack_from("<I", raw, 12)[0]
     doc = json.loads(raw[20 : 20 + length])
+    for name, _, _, expected in accessories:
+        material = next(mat for mat in doc["materials"] if mat["name"] == name)
+        color = material.get("pbrMetallicRoughness", {}).get(
+            "baseColorFactor", [1, 1, 1, 1]
+        )
+        if not np.allclose(color, expected, atol=1e-6):
+            raise ValueError(f"{name} lost its source color in {path.name}")
     parts = [
         i for i, n in enumerate(doc["nodes"]) if n.get("name") in names and "skin" in n
     ]
@@ -396,7 +406,10 @@ def make_lod(
     )
     if attachments:
         group_gltf_parts(
-            path, recipe["mesh"], [obj.name, *(item.name for item in attachments)]
+            path,
+            recipe["mesh"],
+            [obj.name, *(item.name for item in attachments)],
+            accessories,
         )
         for item in attachments:
             accessory_mesh = item.data
