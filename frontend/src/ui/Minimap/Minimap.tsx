@@ -97,7 +97,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const currentPing=activeLocalPing(ping,session,performance.now())?ping:null;
   useEffect(()=>{
     if(!tacticalMap)return;
-    function move(e:Event){const action=(e as CustomEvent<string>).detail;setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right"?.06:action==="left"?-.06:0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down"?.06:action==="up"?-.06:0)))}));}
+    function move(e:Event){const action=(e as CustomEvent<string>).detail;setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right" ? .06 : action==="left" ? -.06 : 0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down" ? .06 : action==="up" ? -.06 : 0)))}));}
     window.addEventListener("avensky:map-cursor",move);return()=>window.removeEventListener("avensky:map-cursor",move);
   },[tacticalMap]);
   useEffect(startVehicleTelemetry, []);
@@ -171,15 +171,17 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   }
   function selectPoint(point:{x:number;z:number},key:string|null){
     if(!map||key!==tacticalSession())return;
-    const p=nearestRoad(graph,point);
-    if(!p||p.distance>80){setNotice("SELECT A ROAD");return;}
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.z))return;
     if(tacticalMap&&!tacticalInputAllowed())return;
     if(key&&tacticalInputAllowed()){
-      if(!placePersonalMapPing(p.point,key)){setNotice("WAIT BEFORE PINGING");return;}
+      if(!placePersonalMapPing(point,key)){setNotice("WAIT BEFORE PINGING");return;}
       setNotice("PERSONAL PING · NOT SHARED");
     }else setNotice("");
-    // Preserve the existing road GPS selection; ping and route are separate state.
-    set(p.point);
+    // The marker records the displayed map coordinate, including off-road clicks.
+    // Road navigation still snaps to a known road, and never changes on an off-road miss.
+    const p=nearestRoad(graph,point);
+    if(p&&p.distance<=80)set(p.point);
+    else if(!key)setNotice("SELECT A ROAD");
   }
   const idlePrompt = modern && circular && map && graph.roads.length > 0 && x !== null && !destination && !notice;
   return (
@@ -189,7 +191,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           className="gps-map"
           viewBox={`${px - range / 2} ${pz - depth / 2} ${range} ${depth}`}
           role="img"
-          aria-label="GPS road map; tap a road for personal ping and navigation"
+          aria-label="GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."
           onPointerDown={e=>{
             if(press.current){press.current.cancelled=true;return;}
             if(e.button!==0||!e.isPrimary)return;
@@ -285,13 +287,13 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           {circular ? "×" : "CLEAR"}
         </button>
         <button
-          aria-label="Map zoom in"
+          data-tactical-zoom="in" aria-label="Map zoom in"
           onClick={() => setRange(Math.max(150, range / 2))}
         >
           +
         </button>
         <button
-          aria-label="Map zoom out"
+          data-tactical-zoom="out" aria-label="Map zoom out"
           onClick={() => setRange(Math.min(1600, range * 2))}
         >
           −
