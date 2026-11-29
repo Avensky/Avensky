@@ -4,20 +4,77 @@
   "scalp": "[pomiya]node_hair_Fairy Tale Collection_flora",
   "material": "both of cycles and eevee",
   "source_scale": 0.96,
-  "source_crown": [0, 0, 1.6897],
-  "vesper_crown": [0, -0.018, 1.6627],
+  "source_crown": [
+    0,
+    0,
+    1.6897
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
   "root_limit_m": 0.008,
   "falloff_m": 0.045,
   "source_sha256": "38a1c6eb954251ee24bd10c6a41b4893f7eaac93cd80cdade9fa6c2058bb93db",
-  "step_scale": {"2.Braid": 0.4},
+  "step_scale": {
+    "2.Braid": 0.4
+  },
   "sections": {
-    "1.bangs": 1, "2.Braid": 0, "3.side left": 2, "3.top left": 2,
-    "3.top right": 3, "4.back": 6, "4.back side": 6,
-    "4.back under": 6, "5.under side": 6, "6.temple": 3
+    "1.bangs": 1,
+    "2.Braid": 0,
+    "3.side left": 2,
+    "3.top left": 2,
+    "3.top right": 3,
+    "4.back": 6,
+    "4.back side": 6,
+    "4.back under": 6,
+    "5.under side": 6,
+    "6.temple": 3
   },
   "lods": {
-    "hero": [12, 0.012, 0.0015],
-    "phone": [24, 0.016, 0.0021],
-    "distant": [52, 0.024, 0.0031]
-  }
+    "hero": [
+      4,
+      0.009,
+      0.00105
+    ],
+    "phone": [
+      8,
+      0.012,
+      0.00146
+    ],
+    "distant": [
+      17,
+      0.018,
+      0.00215
+    ]
+  },
+  "underlayer": {
+    "sweep_rad": 0.24,
+    "root_sweep_rad": 0.68,
+    "hairline_strands": 640
+  },
+  "stride_scale": {
+    "2.Braid": 0.38,
+    "6.temple": 0.68
+  },
+  "shoulder_contact": {
+    "sections": [
+      "3.side left",
+      "3.top left",
+      "3.top right",
+      "4.back",
+      "4.back side",
+      "4.back under",
+      "5.under side"
+    ],
+    "clearance_m": 0.0045
+  },
+  "overlay_m": {
+    "2.Braid": 0.011
+  },
+  "pigment_scale": {
+    "2.Braid": 1.24
+  },
+  "wearer_profile": "vesper-top-05"
 }

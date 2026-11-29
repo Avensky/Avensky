@@ -17,6 +17,10 @@ def main():
     parser.add_argument("--port", type=int, default=5173)
     parser.add_argument("--chromium", help="Optional installed Chromium executable")
     parser.add_argument("--yaw", type=float, default=0)
+    parser.add_argument("--view", choices=("front", "side", "profile", "back"), default="front")
+    parser.add_argument("--size", type=int, choices=(320, 640, 960), default=320)
+    parser.add_argument("--no-bangs", action="store_true")
+    parser.add_argument("--no-braid", action="store_true")
     args = parser.parse_args()
     recipe = json.loads(args.recipe.read_text())
     sources = {"actor": args.actor, "hair": args.hair, "top": args.top, "body": args.body or args.actor}
@@ -42,7 +46,7 @@ def main():
                 if attempt == 2 or "import" not in str(error):
                     raise
                 page.wait_for_timeout(1000)
-        data = page.evaluate("([id,yaw]) => window.captureHair(id,id,yaw)", [recipe["mesh"], args.yaw])
+        data = page.evaluate("([id,...options]) => window.captureHair(id,id,...options)", [recipe["mesh"], args.yaw, args.view, args.size, not args.no_bangs, not args.no_braid])
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(base64.b64decode(data, validate=True))
         browser.close()

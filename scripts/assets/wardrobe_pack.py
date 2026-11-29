@@ -13,7 +13,7 @@ from staging_upload import AssetError, locate_asset, read_manifest, verify_file
 CATALOG = Path(__file__).resolve().parents[2] / "packages/wardrobe-catalog"
 
 
-def pack_rows(only=None):
+def pack_rows(only=None, pending=False):
     rows = []
     names = set()
     for filename, folder in (("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")):
@@ -30,6 +30,18 @@ def pack_rows(only=None):
                 raise AssetError("Missing or duplicate wardrobe filename for " + row["label"])
             names.add(name)
             rows.append({**row, "browsePath": name})
+    if pending:
+        path = CATALOG / "pending-wardrobe.json"
+        revisions = read_manifest(path)
+        if unknown := revisions.keys() - {row["url"] for row in rows}:
+            raise AssetError("Unknown pending wardrobe URL: " + ", ".join(sorted(unknown)))
+        pending_rows = []
+        for row in rows:
+            if row["url"] in revisions:
+                sha, size = revisions[row["url"]]
+                prefix = row["browsePath"].rsplit("--", 1)[0]
+                pending_rows.append({**row, "sha256": sha, "size": size, "browsePath": f"{prefix}--{sha[:12]}.glb"})
+        rows = pending_rows
     if only:
         selected = set(only)
         missing = selected.difference(row["id"] for row in rows)
@@ -39,8 +51,8 @@ def pack_rows(only=None):
     return rows
 
 
-def build(source, output, folders_only=False, only=None):
-    rows = pack_rows(only)
+def build(source, output, folders_only=False, only=None, pending=False):
+    rows = pack_rows(only, pending)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         package = Path(temp) / "staging.zip"
@@ -77,8 +89,9 @@ if __name__ == "__main__":
     parser.add_argument("--folders-only", action="store_true", help="Build a Lightsail folder upload with readable GLB names")
     parser.add_argument("--only", action="append", metavar="ID", help="Include this catalog ID (repeat for more); default is the full pack")
     parser.add_argument("--publish", action="store_true", help="Send the verified pack directly to private staging after building it")
+    parser.add_argument("--pending", action="store_true", help="Use reviewed replacements awaiting staging readback")
     args = parser.parse_args()
-    print(f"Packed {build(args.source, args.output, args.folders_only, args.only)} verified models in {args.output}")
+    print(f"Packed {build(args.source, args.output, args.folders_only, args.only, args.pending)} verified models in {args.output}")
     if args.publish:
         from wardrobe_delivery import publish_auto
-        publish_auto(args.output, pack_rows(args.only))
+        publish_auto(args.output, pack_rows(args.only, args.pending))

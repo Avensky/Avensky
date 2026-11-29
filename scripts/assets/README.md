@@ -6,6 +6,8 @@ The uploader replaces collection-specific upload scripts and supports both list-
 
 It checks each export's hash and exact byte count, rejects incomplete GLBs and unsafe paths, and uploads only to immutable private S3 keys under `staging/objects/` using AWS profile `avensky-lightsail`. Existing keys are not overwritten. **Staging deploys no longer require an independent approval/verification ceremony per release**; a missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private, and follow the original creator's terms for the permitted scope of evaluation.
 
+For routine hair and top releases, the fitting agent can [publish the next pack directly](#publish-the-next-pack) from its cloud workspace. The staging environment already supplies the publisher role. Use the host route below for an export that is already on the operator host.
+
 ## Publish from the connected staging server
 
 **Where the connection lives.** The staging game streams released models from the private Lightsail bucket. Its HTTP gateway accepts GET and HEAD. GitHub's deployment key runs a restricted site/game receiver. For model uploads, use an authorized operator shell on the connected host or the existing authoring publisher. The shell's AWS identity needs permission to put the one new object. A working garage proves that reads work. It does not establish which identity can write.
@@ -14,7 +16,7 @@ It checks each export's hash and exact byte count, rejects incomplete GLBs and u
 
 **From a phone.** For an upload-ready delivery, extract the private package in Files. The **objects** directory contains the exported GLBs named with their exact catalog SHA-256. An operator signed into the Lightsail console can open the private bucket’s `staging/objects/` prefix and add the missing files inside that directory. Check each key first and skip existing objects. Keep the bucket’s existing private permissions. Use the receipt checks below. For a preview on just that device, the game accepts the same file through **Preview from Files**. No desktop install is required.
 
-1. From an authorized workstation, use the team's configured SSH alias to copy the fitted export and its small release manifest into a private directory owned by the operator, outside the served site. The Flora delivery package contains a single-model staging manifest and a copy of this uploader. A fresh agent needs the operator session or an attached private export folder. Record the approved host alias and role in the team's private infrastructure notes. Keep credentials out of Git, CI logs and chat.
+1. From an authorized workstation, use the team's configured SSH alias to copy the fitted export and its small release manifest into a private directory owned by the operator, outside the served site. The Flora delivery package contains a single-model staging manifest and a copy of this uploader. For this host-based route, the operator needs the fitted bytes on that host. Record the approved host alias and role in the team's private infrastructure notes. Keep credentials out of Git, CI logs and chat.
 2. On that host, use the existing AWS CLI identity. `aws sts get-caller-identity` identifies the principal locally when STS is available. The following commands run from the extracted package. The first validates the GLB header, length and digest. The second conditionally creates exactly the listed object under `staging/objects/<sha256>`. For a named publisher profile, replace `--server-identity` with `--profile avensky-lightsail`.
 
 ```sh
@@ -171,6 +173,8 @@ python3 scripts/assets/wardrobe_delivery.py publish /private/Avensky-Staging-War
 ```
 
 The command checks the whole pack, requests a short-lived grant from GitHub Actions, and streams the GLBs **directly to the private bucket**. It accepts both the game ZIP and the named-folder ZIP. Existing correct objects pass readback and mismatches fail. Rerun after an interruption. For automatic delivery during fitting, add `--publish` to the existing `wardrobe_pack.py --source DIR --output PACK.zip` build command. For a single new or revised item, add `--only ID` to the build command, using its approved catalog ID (for example, `--only Iris_01`). Repeat the option for a small batch. Only those source GLBs are needed. Use the same selection when retrying `publish` or `send` on that ZIP. No workstation is needed when a cloud fitting agent holds the exports. The GitHub runner receives a public certificate and returns an encrypted ticket; model bytes stay on the private export machine and in the bucket.
+
+To stage replacements while testers continue using the current fits, put the proposed URL-to-{SHA-256, size} mappings in `packages/wardrobe-catalog/pending-wardrobe.json` using the same `sha256` and `size` fields as the runtime manifest. Only existing wardrobe URLs are accepted. Include the manifest and the public delivery certificate in the preparatory merge. Add `--pending` to the pack builder and to `publish` or `send`. After both object readbacks succeed, promote those exact hashes and sizes in the runtime catalog, refresh their preview cards, and remove the promoted entries. Remove the pending file when it is empty.
 
 For an agent with a GitHub connector and no authenticated local `gh` session:
 

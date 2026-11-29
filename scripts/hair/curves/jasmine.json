@@ -36,19 +36,19 @@
   },
   "lods": {
     "hero": [
-      12,
-      0.012,
-      0.0015
+      4,
+      0.01056,
+      0.00111
     ],
     "phone": [
-      24,
-      0.016,
-      0.0021
+      9,
+      0.01408,
+      0.001554
     ],
     "distant": [
-      52,
-      0.024,
-      0.0031
+      19,
+      0.02112,
+      0.002294
     ]
   },
   "material_output": "EEVEE",
@@ -58,5 +58,11 @@
   ],
   "accessories": [
     "BowAcc"
-  ]
+  ],
+  "wearer_profile": "vesper-top-05",
+  "underlayer": {
+    "sweep_rad": -0.24,
+    "root_sweep_rad": 0.44,
+    "hairline_strands": 420
+  }
 }

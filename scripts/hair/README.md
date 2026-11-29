@@ -76,14 +76,26 @@ Crown Braid & Cascading Waves is the first private pilot for the Flora recipe. R
 blender --background --factory-startup --disable-autoexec --python scripts/hair/curves/fit.py -- \
   --source "$private/Flora.blend" --face "$private/SK_Village_Lady_Face4.fbx" \
   --base-color "$private/T_Villager_Lady_Face_BaseColor.tga" --rig "$private/Vesper.glb" \
+  --body "$private/vesper-body.glb" --top "$private/pack7-top-05.glb" \
   --recipe scripts/hair/curves/flora.json --out "$private/flora-fitted"
 ```
 
 The fitter evaluates all ten Geometry Nodes sections. It takes the first spline point as the root and preserves its offset from the donor scalp. A uniform transform aligns the donor with Face4. Local corrections have an 8 mm limit and taper out over 45 mm. Loose waves settle against the neutral outfit. A fixed sample per section becomes tapered three-sided strands with the source shader color, a root-to-tip coordinate and head-to-upper-spine weights. The export contains one hair primitive. The original head, donor scalp, clothing and textures stay in the authoring scene.
 
-The pilot used 346 source guides and 17,417 evaluated curves. Two exports in Blender 4.5.4 produced identical GLB bytes at all three levels. All bound to the game renderer's 88-joint rig. The hero model has 228,102 triangles, the phone candidate 100,218 and the distant model 36,678. Before and after root measurements in `fit.json` describe the donor attachment surface relative to Face4. Six views and opposing head turns are part of the visual review. Check the crown part, loose ends, collar clearance and physical-phone performance during staging review.
+The fifteen native curve recipes use the shared Vesper shoulder and hairline profile. They require the full `BODY_WARDROBE` donor and the real Pack 7 Top 05 as collision inputs. Supply Blender-readable GLBs. For Meshopt-compressed collision donors, decode the buffers before importing into Blender. The lower locks follow continuous contact around the shoulder and keep their original front/back sweep. Each style includes a tinted Face4 underlayer beneath their individual strands. Flora’s braid and bangs keep separate groom IDs, so the base coverage remains visible with either piece hidden.
 
-The game catalog currently selects one file per style. The private release package designates the phone candidate for staging. The other two exports are available for comparison. The `Flora_01` row in `packages/wardrobe-catalog/fitted-hair.json` identifies the package's phone GLB. At this checkpoint its private upload is pending. Use the [server publisher](../assets/README.md#publish-from-the-connected-staging-server) to publish and verify the bytes on the connected host. Additional grooms need their own measured recipe and shader inspection before conversion.
+Compress the fitted phone GLB with the frontend dependencies installed, then record the compressed file’s byte size and SHA-256 in the shared catalog. The meshopt encoding preserves the original attribute values. Run the shared card capture on that final file. For Flora, also render with `--no-bangs`, `--no-braid`, and both flags together. Use `--view profile --size 640` for side-by-side shoulder review. Verify both head turns and review performance on a physical phone.
+
+```sh
+node frontend/scripts/compress-fitted-hair.mjs "$private/flora-fitted/Flora_01-phone.glb" "$private/exports/crown-braid-cascading-waves.glb"
+```
+
+Compare the previously released mesh and proposed export with the same decoded body. The drape check counts mesh edges longer than 65 mm that rise or fall less than 18% of their length in the shoulder/chest band. It also measures signed skin distance at rest and at each 25-degree head turn. Inspect the profile render alongside these numbers. Deliberately flipped ends and loops may contain short horizontal segments.
+
+```sh
+blender --background --factory-startup --python scripts/hair/curves/check_drape.py -- \
+  --body "$private/vesper-body.glb" --hair "$private/flora-fitted/Flora_01-phone.glb" --recipe scripts/hair/curves/flora.json
+```
 
 ### Bow-Tied Ribbon Curls
 

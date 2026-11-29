@@ -1,0 +1,62 @@
+{
+  "/models/characters/female/wardrobe/alpha/crown-braid-cascading-waves.glb": {
+    "sha256": "aa4c0b72c175315048156c93c6850c1984a98476002d56f9f06da5f4a7024172",
+    "size": 6737088
+  },
+  "/models/characters/female/wardrobe/alpha/bow-tied-ribbon-curls.glb": {
+    "sha256": "08e60852c44f0eb1df934c2bd2d2a71b01448cce2b747c2f16415ca565527980",
+    "size": 7914052
+  },
+  "/models/characters/female/wardrobe/alpha/high-ponytail-with-full-fringe.glb": {
+    "sha256": "793d5b6e05a2303d49f861650038874f3b99eb4cbbc8379288d09c27f9cef3d2",
+    "size": 7322572
+  },
+  "/models/characters/female/wardrobe/alpha/sleek-side-part-bob.glb": {
+    "sha256": "45dbdb18b8dd74d8a94b4c719080976a809e3fb400b075bcce51f726da19794c",
+    "size": 3618532
+  },
+  "/models/characters/female/wardrobe/alpha/face-framing-low-buns.glb": {
+    "sha256": "975f91dad35f39b65a64d17c57d423fec30e4a2085d4cd24936133c50b8a3f6d",
+    "size": 3569548
+  },
+  "/models/characters/female/wardrobe/alpha/feathered-curtain-layers.glb": {
+    "sha256": "319106b68db098fcf7340ece8a4431fc9cda2f152620cfa7f13942e2116dc645",
+    "size": 5294356
+  },
+  "/models/characters/female/wardrobe/alpha/center-part-twin-plaits.glb": {
+    "sha256": "917028638d9ab02355d1d079be224156d649d87937ae514ab6aa8cd83b9ddc4d",
+    "size": 5575848
+  },
+  "/models/characters/female/wardrobe/alpha/braided-high-ponytail.glb": {
+    "sha256": "0a56444db2e2646b1b10734bf3474a9c338b54585ef254d54268044c67127bab",
+    "size": 5770684
+  },
+  "/models/characters/female/wardrobe/alpha/waist-length-center-part-waves.glb": {
+    "sha256": "bba300b06b384b8c7f264d5c1ad14bfbe8e15b12893c571fac68129d9af2ebc8",
+    "size": 10068560
+  },
+  "/models/characters/female/wardrobe/alpha/curtain-fringe-low-ponytail.glb": {
+    "sha256": "472242df44ba32376e49dc051411f0209dffe665386cb23f6d8b87f2a1241e88",
+    "size": 4451848
+  },
+  "/models/characters/female/wardrobe/alpha/bow-bun-with-wispy-bangs.glb": {
+    "sha256": "4fcf92e373dd580cab092372f600833fc0a70e525c4c246f2bfa493e721e49e3",
+    "size": 3875076
+  },
+  "/models/characters/female/wardrobe/alpha/braided-topknot-with-bangs.glb": {
+    "sha256": "58834bd4b6556347bf758eca3227b8ed76ce75cfbbdbffe041dcd39fd9d49313",
+    "size": 4905364
+  },
+  "/models/characters/female/wardrobe/alpha/side-swept-long-waves.glb": {
+    "sha256": "cb34029141b8c988a31e254b0d8d74dd494e5c57e98609c794aaca47f1b63754",
+    "size": 10395876
+  },
+  "/models/characters/female/wardrobe/alpha/ribbon-tied-crown-braids.glb": {
+    "sha256": "25530b38a5e129622944f46b5f25592a16b2a746ab0860b0f2c78a605fe10a72",
+    "size": 5584888
+  },
+  "/models/characters/female/wardrobe/alpha/flipped-collarbone-bob.glb": {
+    "sha256": "2088787fbae9f4369559f47a3540c23e93a35428f6b8b2f02098f2daeab6528b",
+    "size": 6699280
+  }
+}
