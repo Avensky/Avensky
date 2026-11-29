@@ -15,6 +15,10 @@ import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
+import { PersonalityPoints, POINT_SECTIONS } from "./PersonalityPoints";
+import { POINT_POOLS, type PointBuild, type PointPool } from "../../../../packages/dialogue-catalog/progression.mjs";
+const buildSections = [...POINT_SECTIONS, "style"] as const;
+type BuildSection = PointPool | "style";
 import "./characterCreator.css";
 
 export const CREATOR_STEPS = ["gender", "looks", "skin", "hairstyle", "hair", "eyes", "makeup", "personality"] as const;
@@ -40,10 +44,11 @@ type Props = {
   name: string; nameIssue?: string; onName: (value: string) => void;
   busy: boolean; canSubmit: boolean; submitLabel: string; onBack: () => void; onSubmit: () => void;
   original?: CharacterChoice;
+  build: PointBuild; onBuild: (build: PointBuild) => void;
 };
 
 export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, onBody, style, onStyle, onPreviewStyle,
-  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original }: Props) {
+  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild }: Props) {
   const index = CREATOR_STEPS.indexOf(step);
   const final = step === "personality";
   const panel = useRef<HTMLDivElement>(null);
@@ -52,6 +57,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const footerAction = useRef<HTMLDivElement>(null);
   const nameRow = useRef<HTMLSpanElement>(null);
   const [editingName, setEditingName] = useState(false);
+  const [buildSection, setBuildSection] = useState<BuildSection>("attributes");
+  function chooseBuildSection(section: BuildSection) {
+    onPreviewStyle();
+    setBuildSection(section);
+  }
   const scope = useId();
   const faceOptions = choice.id === VILLAGER_ID ? CHARACTER_APPEARANCE_OPTIONS.face_shape : CHARACTER_APPEARANCE_OPTIONS.face_shape.slice(0, 1);
 
@@ -97,6 +107,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       if (action === "back") finishNativeName(false);
       return;
     }
+    if (final && (action === "previous_option" || action === "next_option")) {
+      const offset = action === "previous_option" ? -1 : 1;
+      chooseBuildSection(buildSections[(buildSections.indexOf(buildSection) + offset + buildSections.length) % buildSections.length]);
+      return;
+    }
     if (action === "previous_tab" || action === "next_tab") {
       const offset = action === "previous_tab" ? -1 : 1;
       const from = active === backButton.current ? "back" : step;
@@ -105,6 +120,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       else go(next);
     } else if (action === "left" || action === "right" || action === "up" || action === "down") {
       const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-creator-option]:not([aria-disabled="true"]), [data-creator-name-nav]') ?? []);
+      if (final && footerAction.current && canSubmit) controls.push(footerAction.current);
       const current = active instanceof HTMLElement && controls.includes(active) ? active : selectedOption();
       const next = active === backButton.current ? current : current && nextCreatorControl(controls, current, action);
       next?.focus({ preventScroll: true });
@@ -128,7 +144,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }, []);
   useLayoutEffect(() => {
     if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
-  }, [step]);
+  }, [step, buildSection]);
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.target === field.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const key = event.key.toLowerCase();
@@ -144,7 +160,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     event.stopPropagation();
     if (event.repeat) return;
     if (nameKey) beginName(false);
-    else if (action === "previous_option" || action === "next_option") routeMenuAction(action);
+    else if (action === "previous_option" || action === "next_option") { if (final) navigate(action); else routeMenuAction(action); }
     else if (action) navigate(action);
   }
 
@@ -201,7 +217,13 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
-        <div className="creator-options creator-personalities" role="group" aria-label="Personality"
+        <div className="personality-build-tabs" role="group" aria-label="Character build sections">
+          {buildSections.map(section => <GameButton key={section} variant="custom" className="personality-build-tab chamfered-frame"
+            data-creator-option={"build-" + section} aria-pressed={buildSection === section} selected={buildSection === section}
+            disabled={busy} onPress={() => chooseBuildSection(section)}>{section === "style" ? "Style" : POINT_POOLS[section].label}</GameButton>)}
+        </div>
+        {buildSection !== "style" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
+        {buildSection === "style" && <div className="creator-options creator-personalities" role="group" aria-label="Personality"
           onMouseLeave={() => onPreviewStyle()} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onPreviewStyle(); }}>
           {CHARACTER_STYLES.map(item => {
             const label = attitudeName(item.attitude) ?? item.name;
@@ -214,7 +236,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
             hoverPreview onFocusOption={() => onPreviewStyle("original")} onPick={() => onStyle("original")} onConfirm={beginName}>
             <MenuIcon name="profile" /><span>Keep current look</span>
           </CreatorOption>}
-        </div>
+        </div>}
         <div className="creator-name">
           <label htmlFor={scope + "-name"}>Character name</label>
           <div className="creator-name-input-wrap">
