@@ -255,7 +255,14 @@
   .personality-unlock-footer { border: 0; padding: 0; }
   .personality-unlock-footer small:first-child { display: none; }
   .personality-unlock p { font-size: calc(.78rem * var(--menu-text-scale, 1)); }
-  .personality-unlock { max-height: min(34dvh, 9rem); overflow-y: auto; }
+  .personality-unlock { max-height: min(27dvh, 8rem); overflow-y: auto; }
+  @container point-inspector (min-width: 27rem) {
+    .personality-points-body { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: minmax(44px, 1fr); }
+    .personality-unlock { max-height: 100%; align-self: start; }
+    .personality-point-name .menu-icon { display: none; }
+    .personality-point-preview { grid-template-columns: minmax(0, 1fr) auto; }
+    .personality-point-marks { display: none; }
+  }
 }
 @media (forced-colors: active) {
   .personality-point-row[data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
