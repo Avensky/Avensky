@@ -9,13 +9,13 @@ import type { WardrobeNavigation } from "./DressingRoom";
 import { findGaragePreviewEmote } from "./garageEmotes";
 import type { PreviewEmote } from "./CharacterEmoteList";
 
-export function CharacterDetails({ name, gender, personality, bag, selectedId, disabled, onPreview, navigation, onEmotes }: {
+export function CharacterDetails({ name, gender, personality, bag, selectedId, disabled, onPreview, navigation, onEmotes, progressionDisabled = disabled }: {
   name?: string;
   gender: string;
   personality?: CharacterPersonality;
   bag: boolean;
   selectedId?: string;
-  disabled: boolean;
+  disabled: boolean; progressionDisabled?:boolean;
   onPreview: (emote: PreviewEmote) => void;
   navigation?: Ref<WardrobeNavigation>; onEmotes?:()=>void;
 }) {
@@ -37,6 +37,6 @@ export function CharacterDetails({ name, gender, personality, bag, selectedId, d
   </>;
   return <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-details" aria-label="Character growth">
     <header className="character-description"><h2>{name ?? "Your character"}</h2></header>
-    <CharacterProgression disabled={disabled} styleContent={styleContent} navigation={navigation} onEmotes={onEmotes}/>
+    <CharacterProgression disabled={progressionDisabled} styleContent={styleContent} navigation={navigation} onEmotes={onEmotes}/>
   </section>;
 }
