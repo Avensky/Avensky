@@ -26,7 +26,7 @@ python3 -c 'import base64,json; e=json.load(open("catalog.json"))[0]; print(e["s
 aws s3api head-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" --checksum-mode ENABLED --query '[ContentLength,ChecksumSHA256]'
 ```
 
-4. Add the verified row to the registered catalog and merge the focused PR. After staging deploys, open the style while signed in. Inspect its request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash in the signed-in browser, paste that request's same-origin URL into the following snippet. Keep session cookies on the host.
+4. Add the matching row to the registered catalog and merge the focused PR. Staging can install these release coordinates before the upload succeeds. Record a pending upload in the release notes so another agent can finish it. Once the bytes and website are both published, open the style while signed in. Inspect its request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash in the signed-in browser, paste that request's same-origin URL into the following snippet. Keep session cookies on the host.
 
 ```js
 const res = await fetch(prompt("Paste the staging model URL"));

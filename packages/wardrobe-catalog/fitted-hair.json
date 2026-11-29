@@ -135,5 +135,13 @@
     "url": "/models/characters/female/hair/Curly_03_espresso.glb",
     "sha256": "85ec9afc1ea6a21c141ab07477027fc2edbb30aaf59d57623c9ccfbe32ca6bf1",
     "size": 19476192
+  },
+  {
+    "id": "Flora_01",
+    "label": "Crown Braid & Cascading Waves",
+    "mesh": "Flora_01",
+    "url": "/models/characters/female/wardrobe/alpha/crown-braid-cascading-waves.glb",
+    "sha256": "f8e41ec95d0a1e02aa1c2ef422b4888d8aac762be7843c9b0a5fcaf7188f08da",
+    "size": 4186560
   }
 ]
