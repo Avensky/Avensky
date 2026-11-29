@@ -160,7 +160,11 @@
     },
     "unknownSound": "uncertain local audible observation only; no identity, precise coordinate or unseen enemy position",
     "speechFallback": "subtitle only until approved audio exists",
-    "noProductionAudio": true
+    "noProductionAudio": true,
+    "ambientMultiplayer": "Only consenting speakers and authorized listeners in same session; lobby/team scopes must not broadcast to opponents.",
+    "predicateEvaluation": "Fail closed on missing or stale fields; explicit true/false and typed comparisons. Entry predicates combine with trigger predicates.",
+    "lineSelection": "Use neutral universal fallback for every tactical intent; personality preferences weight variants, never gate commands.",
+    "mapVoice": "Only one accepted ping or referencing command voice per dedupe group and event; no auto ping on sound detection."
   },
   "triggers": [
     {
@@ -748,6 +752,11 @@
           "field": "visualConfirmed",
           "op": "eq",
           "value": false
+        },
+        {
+          "field": "observationShareAllowed",
+          "op": "eq",
+          "value": true
         }
       ],
       "interruptible": false,
@@ -774,6 +783,11 @@
         },
         {
           "field": "contactConfirmed",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "observationShareAllowed",
           "op": "eq",
           "value": true
         }
@@ -804,12 +818,18 @@
           "field": "accepted",
           "op": "eq",
           "value": true
+        },
+        {
+          "field": "pingAudienceValid",
+          "op": "eq",
+          "value": true
         }
       ],
       "interruptible": false,
       "requiresPingId": true,
       "createsPing": false,
-      "revealTargetLocation": false
+      "revealTargetLocation": false,
+      "dedupeGroup": "map_communication"
     },
     {
       "id": "command.follow_me",
@@ -1038,7 +1058,8 @@
       "createsPing": false,
       "revealTargetLocation": false,
       "requiresPingId": true,
-      "reportType": "command"
+      "reportType": "command",
+      "dedupeGroup": "map_communication"
     },
     {
       "id": "command.on_my_way",
@@ -2894,7 +2915,28 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "vehicle_passenger",
+          "free_roam"
+        ],
+        "predicates": [
+          {
+            "field": "trafficObserved",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "engineRunning",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "trafficWaitSeconds",
+            "op": "gte",
+            "value": 360
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -3062,7 +3104,18 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "free_roam",
+          "vehicle_passenger"
+        ],
+        "predicates": [
+          {
+            "field": "sunsetVisible",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -3146,7 +3199,18 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "lobby",
+          "free_roam"
+        ],
+        "predicates": [
+          {
+            "field": "missionInProgress",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -3228,7 +3292,7 @@
         "nostalgia"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -3480,7 +3544,7 @@
         "fashion"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -3564,7 +3628,7 @@
         "fashion"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -3984,7 +4048,7 @@
         "relationships"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -4068,9 +4132,20 @@
         "music"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "vehicle_passenger",
+          "garage"
+        ],
+        "predicates": [
+          {
+            "field": "radioPlaying",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -4152,7 +4227,7 @@
         "team"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -4320,7 +4395,7 @@
         "humor"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
         "personalityPreferenceOnly": true
       },
@@ -4574,7 +4649,14 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "predicates": [
+          {
+            "field": "velvetSaleActive",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -4740,9 +4822,21 @@
         "humor"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "garage",
+          "free_roam",
+          "vehicle_passenger"
+        ],
+        "predicates": [
+          {
+            "field": "witnessedDoublePark",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -4910,7 +5004,14 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "predicates": [
+          {
+            "field": "fictionalPhoneBatteryLow",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -4994,7 +5095,18 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "free_roam",
+          "vehicle_passenger"
+        ],
+        "predicates": [
+          {
+            "field": "oceanVisible",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -5076,9 +5188,16 @@
         "weather"
       ],
       "eligibility": {
-        "minimumRelationship": "acquaintance",
+        "minimumRelationship": "friend",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "predicates": [
+          {
+            "field": "forecastRain",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -5162,7 +5281,18 @@
       "eligibility": {
         "minimumRelationship": "acquaintance",
         "participants": 2,
-        "personalityPreferenceOnly": true
+        "personalityPreferenceOnly": true,
+        "contexts": [
+          "free_roam",
+          "vehicle_passenger"
+        ],
+        "predicates": [
+          {
+            "field": "hillsideHomesVisible",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -5942,7 +6072,15 @@
       "category": "social",
       "language": "en-US",
       "tags": [],
-      "eligibility": {},
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "sameTeam",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -6004,9 +6142,7 @@
       "category": "social",
       "language": "en-US",
       "tags": [],
-      "eligibility": {
-        "minimumRelationship": "acquaintance"
-      },
+      "eligibility": {},
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -6037,9 +6173,7 @@
       "category": "social",
       "language": "en-US",
       "tags": [],
-      "eligibility": {
-        "minimumRelationship": "acquaintance"
-      },
+      "eligibility": {},
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -6104,7 +6238,13 @@
       "language": "en-US",
       "tags": [],
       "eligibility": {
-        "minimumRelationship": "acquaintance"
+        "predicates": [
+          {
+            "field": "recoveredConnection",
+            "op": "eq",
+            "value": true
+          }
+        ]
       },
       "provenance": {
         "origin": "original Avensky dialogue draft",
@@ -6136,9 +6276,7 @@
       "category": "social",
       "language": "en-US",
       "tags": [],
-      "eligibility": {
-        "minimumRelationship": "acquaintance"
-      },
+      "eligibility": {},
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -6231,7 +6369,15 @@
       "category": "social",
       "language": "en-US",
       "tags": [],
-      "eligibility": {},
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "teamShortHanded",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
@@ -6550,8 +6696,8 @@
       "lines": [
         {
           "id": "team.goodplay.003.01",
-          "text": "You've been practicing, haven't you?",
-          "subtitle": "You've been practicing, haven't you?",
+          "text": "That was a smooth move.",
+          "subtitle": "That was a smooth move.",
           "speaker": "self",
           "personalityPreference": null,
           "emotion": "neutral",
@@ -8029,7 +8175,15 @@
       "category": "vehicle",
       "language": "en-US",
       "tags": [],
-      "eligibility": {},
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "allOccupantsSafe",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
       "provenance": {
         "origin": "original Avensky dialogue draft",
         "thirdPartyText": false,
