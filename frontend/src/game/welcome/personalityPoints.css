@@ -1,0 +1,47 @@
+/* Inherit the live garage theme; never cover the actor or introduce a palette. */
+.personality-build-tabs { display:flex; gap:2px; overflow-x:auto; pointer-events:auto; }
+.personality-build-tab {
+  flex:1 0 auto; min-height:44px; padding:3px 8px; color:var(--garage-menu-ink,var(--app-text));
+  background:var(--garage-menu-row,var(--app-panel)); border:0; border-radius:0;
+  --frame-line-color:var(--garage-menu-line,var(--app-line)); font-weight:750; font-style:italic;
+  font-size:calc(.8rem * var(--menu-text-scale,1)); white-space:nowrap;
+}
+.personality-build-tab:is([aria-pressed=true],:focus-visible) {
+  --frame-line-color:var(--garage-menu-accent,var(--app-accent)); --frame-line-width:2px;
+  background:color-mix(in srgb,var(--app-panel) 75%,var(--app-accent));
+}
+.personality-points {display:grid;gap:5px;min-width:0;pointer-events:auto;color:var(--garage-menu-ink,var(--app-text));}
+.personality-points-summary,.personality-unlock {
+  --menu-panel-fill:color-mix(in srgb,var(--app-panel) 84%,transparent);
+  padding:7px 10px;display:grid;gap:3px;
+}
+.personality-points-summary strong {font-size:1.4em;color:var(--app-accent);font-variant-numeric:tabular-nums;}
+.personality-points-summary small,.personality-unlock small,.personality-device-note {font-size:calc(.72rem * var(--menu-text-scale,1));color:var(--garage-menu-muted,var(--app-muted));}
+.personality-point-rows {display:grid;gap:2px;}
+.personality-point-row {
+ display:grid;grid-template-columns:minmax(66px,1.2fr) minmax(20px,1fr) 35px 44px 44px;gap:4px;
+ align-items:center;min-height:44px;padding-inline:7px 2px;
+ background:var(--garage-menu-row,var(--app-panel));border-inline-start:1px solid var(--app-line);
+}
+.personality-point-row[data-active] {border-inline-start:2px solid var(--app-accent);}
+.personality-point-name {font-size:calc(.82rem * var(--menu-text-scale,1));font-weight:650;overflow-wrap:anywhere;}
+.personality-point-marks {display:flex;gap:2px;min-width:0;}
+.personality-point-marks i {height:10px;flex:1;min-width:1px;background:var(--app-raised);border:1px solid var(--app-line);}
+.personality-point-marks i[data-filled] {background:var(--app-accent);border-color:var(--app-accent);}
+.personality-point-number {text-align:right;font-size:.75rem;font-variant-numeric:tabular-nums;}
+.personality-point-control {
+ min-width:44px;min-height:44px;color:var(--garage-menu-ink,var(--app-text));background:var(--app-panel);
+ border:0; border-radius:0; font-size:1.2rem;--frame-line-color:var(--app-line);
+}
+.personality-point-control:focus-visible {--frame-line-width:2px;--frame-line-color:var(--app-accent);background:var(--app-raised);}
+.personality-unlock header {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+.personality-unlock p {margin:0;font-size:calc(.8rem * var(--menu-text-scale,1));}
+.personality-unlock-quote {color:var(--app-text);font-weight:600;}
+.personality-unlock-locked {color:var(--app-muted);}
+.creator-panel[data-creator-step=personality] {width:min(46%,35rem);pointer-events:auto;}
+@media (orientation:landscape) and (max-height:480px) {
+ .creator-panel[data-creator-step=personality] {width:min(54%,35rem);}
+ .personality-point-row {grid-template-columns:minmax(58px,1fr) minmax(12px,.7fr) 30px 44px 44px;gap:3px;}
+}
+@media (orientation:portrait) {.creator-panel[data-creator-step=personality] {width:100%;}}
+@media (max-width:350px) {.personality-point-marks {display:none;} .personality-point-row{grid-template-columns:minmax(60px,1fr) 32px 44px 44px;}}
