@@ -1,9 +1,9 @@
 import { useScreenNotice } from "../../components/menus/ScreenNotice";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
 import { useSocialStore } from "../../store/social/socialStore";
-import { characterLook, type CharacterChoice } from "./characterCatalog";
+import { characterAppearance, characterLook, type CharacterChoice } from "./characterCatalog";
 import { clothingPieceLabel, wornClothing } from "./clothingPieces";
 import { resolveCharacterWardrobe, wardrobeOverEase, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS } from "./wardrobe";
 import { getWardrobeGarment, visibleWardrobeGarments } from "./wardrobeGarments";
@@ -46,14 +46,24 @@ function outfitDetails(choice: CharacterChoice) {
     : characterLook(choice)?.outfit.name;
 }
 
+// Device and profile records can have different key order and omit default fields.
+function outfitSignature(choice: CharacterChoice) {
+  return JSON.stringify([choice.id, choice.outfit, choice.wardrobe, choice.wardrobeTrial, choice.wardrobeEase ?? 0,
+    choice.garments ?? {}, (choice.removedClothing ?? []).slice().sort(), choice.bra, choice.prop, characterAppearance(choice)],
+    (_key, value) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+}
+
 type SavedOutfitsProps = {
   choice: CharacterChoice;
+  equippedChoice?: CharacterChoice;
+  equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
   onTryOn: (choice: CharacterChoice) => void;
   onEndPreview?: () => void;
   clearPreview?: boolean;
 };
 
-export function SavedOutfits({ choice, onTryOn, onEndPreview, clearPreview }: SavedOutfitsProps) {
+export function SavedOutfits({ choice, equippedChoice, equipPreview, onTryOn, onEndPreview, clearPreview }: SavedOutfitsProps) {
   const editingAllowed = useUIStore(canEditCharacter);
   const owner = useSocialStore(({ view }) => view?.profile.progression ? view.profile.id : undefined);
   const profileOutfits = useSocialStore(state => state.view ? state.view.profile.progression?.character_outfits : state.cachedCosmetics?.character_outfits);
@@ -73,7 +83,10 @@ export function SavedOutfits({ choice, onTryOn, onEndPreview, clearPreview }: Sa
   const [pending, setPending] = useState(false);
   const setMessage = useScreenNotice();
   const requestPending = useRef(false);
-  const nameInput = useRef<HTMLInputElement>(null);
+  const [manage, setManage] = useState(false);
+  const manageId = useId();
+  const [selected, setSelected] = useState("");
+  const list = useRef<HTMLDivElement>(null);
   const entries = Object.entries(records ?? {});
   const looks = entries.filter(([, outfit]) => outfit.id === choice.id).sort(([a], [b]) => a.localeCompare(b));
   const trimmedName = name.trim();
@@ -154,61 +167,77 @@ export function SavedOutfits({ choice, onTryOn, onEndPreview, clearPreview }: Sa
   const profileReadOnly = source === "profile" && !owner;
   const readOnly = !editingAllowed || profileReadOnly;
 
+  const equipped = equippedChoice && outfitSignature(equippedChoice);
+  const preview = onEndPreview && outfitSignature(choice);
+  const cards = looks.map(([outfitName, outfit]) => {
+    const savedLook = outfitForCharacter(source === "device" ? restoreLocalOutfitHair(outfit) : outfit, equippedChoice ?? choice);
+    const signature = outfitSignature(savedLook);
+    return { outfitName, savedLook, signature, worn: signature === equipped,
+      details: [outfitDetails(outfit), source === "device" && localOutfitHairLabel(outfit)].filter(Boolean).join(" · ") };
+  });
+  const active = cards.find(card => card.signature === preview && card.outfitName === selected)
+    ?? cards.find(card => card.signature === preview);
+  const manageOpen = manage || !cards.length;
+
+  function endPreview() {
+    onEndPreview?.();
+    setName("");
+    setSelected("");
+    setMessage("");
+    list.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
 
   return <div className="saved-outfits">
     <div className="saved-outfit-sources" role="group" aria-label="Outfit storage" data-controller-row>
       {(["device", "profile"] as const).map(location => <button key={location} type="button" className="menu-control"
         aria-pressed={source === location} disabled={pending} onClick={() => {
-          setSource(location);
+          if (location !== source) { setSource(location); setName(""); setSelected(""); }
           setMessage("");
         }}>{location === "device" ? "This device" : "Profile"}</button>)}
     </div>
-    {(onEndPreview || clearPreview) && <div className={clearPreview ? "dressing-section-heading" : undefined} data-controller-row>
-      <button type="button" className={clearPreview ? "dressing-section-clear menu-control" : "menu-control"}
+    {cards.length ? <div ref={list} className="saved-outfit-list" role="group" aria-label="Saved outfits" data-controller-row data-controller-columns="auto">
+      {cards.map(card => <button key={card.outfitName} type="button" className="menu-control saved-outfit-preview chamfered-frame"
+        aria-label={`Try on ${card.outfitName}`} aria-description={[card.worn && "Equipped", card.details].filter(Boolean).join(". ")}
+        aria-pressed={active === card} disabled={!editingAllowed} onClick={() => {
+          if (!canEditCharacter()) return;
+          onTryOn(card.savedLook);
+          setName(card.outfitName);
+          setSelected(card.outfitName);
+          setMessage(`Previewing ${card.outfitName}.`);
+        }}>
+        <WardrobeThumbnail preview={{ kind: "outfit", choice: card.savedLook, tall: true }}><MenuIcon name="wardrobe" /></WardrobeThumbnail>
+        {card.worn && <span className="saved-outfit-equipped" aria-hidden="true" title="Equipped">✓</span>}
+        <strong>{card.outfitName}</strong>
+      </button>)}
+    </div> : <p className="dressing-empty">No saved outfits for this character.</p>}
+    <div className="saved-outfit-actions" data-controller-row>
+      {(onEndPreview || clearPreview) && <button type="button" className="menu-control"
         aria-label={clearPreview ? "Clear saved outfit preview" : undefined} data-clear-section={clearPreview || undefined}
-        disabled={!onEndPreview} onClick={() => {
-        onEndPreview?.();
-        setName("");
-        setMessage("");
-        nameInput.current?.focus({ preventScroll: true });
-      }}>{clearPreview ? "Clear" : "Return to equipped"}</button>
-    </div>}
-    <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}>
-      <label data-controller-row>Outfit name
-        <input ref={nameInput} className="menu-control" value={name} maxLength={MAX_NAME_LENGTH * 2} autoComplete="off"
-          onChange={event => { setName(event.target.value); setMessage(""); }} />
-      </label>
-      <div data-controller-row>
-        <button type="submit" className="menu-control" disabled={readOnly || pending || !trimmedName || Boolean(saveProblem)}>
-          {existing?.id === choice.id ? "Update outfit" : "Save outfit"}
-        </button>
-        {source === "profile" && existing?.id === choice.id && <button type="button" className="menu-control" disabled={pending || !editingAllowed}
-          onClick={() => saveDeviceCopy(trimmedName, existing)}>Copy profile outfit to this device</button>}
-      </div>
-    </form>
+        disabled={!onEndPreview} onClick={endPreview}>Return to equipped</button>}
+      {equippedChoice && cards.length > 0 && <button type="button" className="menu-control saved-outfit-wear"
+        data-equip-outfit title={equipPreview?.hint} disabled={!equipPreview || equipPreview.disabled || !active || active.worn}
+        onClick={equipPreview?.onEquip}>Wear outfit</button>}
+    </div>
     {profileReadOnly && <p className="saved-outfit-message">Connect your profile to change profile saves. Cached outfits can still be tried on.</p>}
-    {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
-    {looks.length > 0 ? <ul className="saved-outfit-list" aria-label="Saved outfits">
-      {looks.map(([outfitName, outfit]) => {
-        const savedLook = outfitForCharacter(source === "device" ? restoreLocalOutfitHair(outfit) : outfit, choice);
-        const details = [outfitDetails(outfit), source === "device" && localOutfitHairLabel(outfit)].filter(Boolean).join(" · ");
-        return <li key={outfitName} data-controller-row data-controller-columns="2">
-          <button type="button" className="menu-control saved-outfit-preview" aria-label={`Try on ${outfitName}`} disabled={!editingAllowed} onClick={() => {
-            if (!canEditCharacter()) return;
-            onTryOn(savedLook);
-            setName(outfitName);
-            setMessage(`Previewing ${outfitName}.`);
-          }}>
-            <WardrobeThumbnail preview={{ kind: "outfit", choice: savedLook }}><MenuIcon name="wardrobe" /></WardrobeThumbnail>
-            <strong>{outfitName}</strong>
-            {details && <small>{details}</small>}
+    {cards.length > 0 && <div data-controller-row><button className="menu-control saved-outfit-manage-toggle" type="button"
+      aria-expanded={manageOpen} aria-controls={manageId} onClick={() => setManage(!manageOpen)}>Manage outfits</button></div>}
+    <div id={manageId} hidden={!manageOpen}>
+      <form className="saved-outfit-form" aria-label="Save current outfit" onSubmit={save}>
+        <label data-controller-row>Outfit name
+          <input className="menu-control" value={name} maxLength={MAX_NAME_LENGTH * 2} autoComplete="off"
+            onChange={event => { setName(event.target.value); setMessage(""); }} />
+        </label>
+        <div data-controller-row>
+          <button type="submit" className="menu-control" disabled={readOnly || pending || !trimmedName || Boolean(saveProblem)}>
+            {existing?.id === choice.id ? "Update outfit" : "Save outfit"}
           </button>
-          <button type="button" className="menu-control saved-outfit-delete" aria-label={`Delete ${outfitName}`} title={`Delete ${outfitName}`}
-            disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", outfitName)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 9v8m4-8v8" /></svg>
-          </button>
-        </li>;
-      })}
-    </ul> : <p className="dressing-empty">No saved outfits for this character.</p>}
+          {source === "profile" && existing?.id === choice.id && <button type="button" className="menu-control" disabled={pending || !editingAllowed}
+            onClick={() => saveDeviceCopy(trimmedName, existing)}>Copy profile outfit to this device</button>}
+          {existing?.id === choice.id && <button type="button" className="menu-control saved-outfit-delete"
+            aria-label={`Delete ${trimmedName}`} disabled={readOnly || pending} onClick={() => void changeOutfits("character_outfit_delete", trimmedName)}>Delete outfit</button>}
+        </div>
+      </form>
+      {saveProblem && <p className="saved-outfit-message" role="status">{saveProblem}</p>}
+    </div>
   </div>;
 }

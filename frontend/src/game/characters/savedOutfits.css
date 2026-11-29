@@ -1,6 +1,6 @@
 .saved-outfits {
   display: grid;
-  gap: 6px;
+  gap: 7px;
   padding-top: 3px;
 }
 .saved-outfit-form, .saved-outfit-form label {
@@ -9,54 +9,85 @@
 }
 .saved-outfit-form label, .saved-outfit-message {
   color: var(--app-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
 }
 .saved-outfits .menu-control {
   min-width: 0;
-  min-height: 28px;
-  padding: 4px 6px;
+  min-height: 36px;
+  padding: 4px 8px;
   border: 1px solid var(--app-line);
   border-radius: 0;
-  clip-path: var(--dressing-control-shape);
   background: var(--dressing-raised);
   color: var(--app-text);
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.2;
 }
-.saved-outfit-form input, .saved-outfit-form button {
-  box-sizing: border-box;
-  width: 100%;
+.saved-outfit-sources, .saved-outfit-actions, .saved-outfit-form [data-controller-row]:last-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
 }
-.saved-outfit-form input { text-transform: none; cursor: text; }
-.saved-outfit-form button { justify-content: center; }
-.saved-outfit-message { margin: 0; overflow-wrap: anywhere; }
-.saved-outfit-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.saved-outfit-list li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; }
-.saved-outfit-preview.menu-control {
+.saved-outfit-sources .menu-control { flex: 1; }
+.saved-outfit-list {
   display: grid;
-  grid-template-columns: min(65%, 11.25rem) minmax(0, 1fr);
-  gap: 2px 7px;
-  align-content: center;
-  justify-content: stretch;
-  white-space: normal;
-  text-align: left;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(84px, 10.5vw, 142px)), 1fr));
+  gap: 5px;
+}
+.saved-outfits .saved-outfit-preview {
+  --frame-cut-tl: 14px;
+  --frame-top-cut: 5px;
+  --frame-bottom-cut: 5px;
+  --frame-line-color: var(--app-line);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(2em, auto);
+  align-content: start;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  border: 0;
   text-transform: none;
-  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.saved-outfits .saved-outfit-preview:is([aria-pressed="true"], :focus-visible) {
+  --frame-line-width: 2px;
+  --frame-line-color: var(--app-accent);
 }
 .saved-outfit-preview .wardrobe-thumbnail {
-  grid-area: 1 / 1 / span 2;
   width: 100%;
-  aspect-ratio: 1;
-  min-height: 0;
-  align-self: center;
-  background: var(--app-panel);
+  aspect-ratio: 2 / 3;
+  background: radial-gradient(ellipse at 50% 68%, var(--dressing-raised), var(--app-panel));
 }
-.saved-outfit-preview strong { align-self: end; font-size: max(1em, 13px); }
-.saved-outfit-preview small { align-self: start; color: var(--app-muted); font-size: max(.9em, 11px); }
-.saved-outfit-delete.menu-control { display: grid; place-items: center; align-self: center; min-height: 44px; padding: 3px; }
-.saved-outfit-delete svg { width: 15px; height: 15px; }
-
-.saved-outfit-sources { display: flex; gap: 4px; }
-.saved-outfit-sources .menu-control { flex: 1; justify-content: center; }
-.saved-outfit-form [data-controller-row]:last-child { display: grid; gap: 4px; }
+.saved-outfit-preview strong { padding: 4px; font-size: clamp(12px, .9vw, 15px); overflow-wrap: anywhere; }
+.saved-outfit-preview .saved-outfit-equipped {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: var(--app-panel);
+  color: var(--app-text);
+}
+.saved-outfit-actions { justify-content: flex-end; }
+.saved-outfits .saved-outfit-wear {
+  padding-inline: 1em;
+  font-weight: 750;
+}
+.character-page--dressing .saved-outfits .saved-outfit-wear.menu-control:enabled {
+  background: var(--app-accent);
+  color: #15110b;
+}
+.saved-outfits .saved-outfit-wear:disabled { background: var(--dressing-raised); color: var(--app-muted); }
+.saved-outfit-actions button:first-child:not(.saved-outfit-wear) { margin-right: auto; }
+.saved-outfit-form input { text-transform: none; cursor: text; }
+.saved-outfit-message { margin: 0; overflow-wrap: anywhere; }
+.saved-outfits .saved-outfit-delete { color: var(--app-danger, #e39c90); }
+@media (pointer: coarse) {
+  .saved-outfits .menu-control { min-height: 44px; }
+}

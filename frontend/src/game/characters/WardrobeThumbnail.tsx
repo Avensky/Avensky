@@ -6,13 +6,13 @@ import type { ClothingPiece } from "./clothingPieces";
 import type { WardrobePortraitJob } from "./characterPortraitJob";
 import { villagerModelUrl } from "./villagerModel";
 
-export type WardrobeTilePreview = Extract<WardrobePortraitJob, { kind: "garment" }> | { kind: "outfit"; choice: CharacterChoice; piece?: ClothingPiece };
+export type WardrobeTilePreview = Extract<WardrobePortraitJob, { kind: "garment" }> | { kind: "outfit"; choice: CharacterChoice; piece?: ClothingPiece; tall?: boolean };
 
 function portraitJob(preview: WardrobeTilePreview): WardrobePortraitJob | undefined {
   if (preview.kind === "garment") return preview;
   const look = characterLook(preview.choice);
   const modelUrl = look && (villagerModelUrl(look, "portrait") ?? villagerModelUrl(look, "garage"));
-  return look && modelUrl ? { kind: "outfit", look, modelUrl, piece: preview.piece, bag: Boolean(preview.choice.prop) } : undefined;
+  return look && modelUrl ? { kind: "outfit", look, modelUrl, piece: preview.piece, tall: preview.tall, bag: Boolean(preview.choice.prop) } : undefined;
 }
 
 /** Only visible, settled choices may enqueue a single static portrait in the shared worker queue. */

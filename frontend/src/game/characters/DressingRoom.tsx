@@ -1,7 +1,5 @@
 import { FitBadge, FitReview } from "./FitReview";
-import { MenuBackButton } from "../../components/menus/MenuFrame";
 import { GameButton } from "../../components/GameButton";
-import { SecondaryTabRow } from "../../components/menus/SecondaryTabRow";
 import { FittingAngleRail } from "./FittingCameraToolbar";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterStyleField } from "./characterCatalog";
@@ -11,25 +9,26 @@ import { ClothingColorToolbar } from "./ClothingColorToolbar";
 import { braFitsWith, clothingPieceLabel, UNDERWEAR_PIECES, underwearColors, wornClothing, type ClothingPiece, type UnderwearPiece } from "./clothingPieces";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardrobeRemoval, wardrobeGarmentModelUrl, villageWardrobeItems, wardrobeRemovalPieces, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
-import { WardrobeThumbnail, type WardrobeTilePreview } from "./WardrobeThumbnail";
+import type { WardrobeTilePreview } from "./WardrobeThumbnail";
+import { ApparelItemArt } from "./ApparelItemArt";
+import { apparelGarmentArt, apparelLayerArt } from "./apparelArt";
 import { SavedOutfits } from "./SavedOutfits";
 import "./dressingRoom.css";
+import "./apparel.css";
 
 const CATEGORIES = [
-  { id: "outfits", label: "Outfits", group: "Outfits", icon: "outfits" },
-  { id: "saved", label: "Saved outfits", group: "Outfits", icon: "saved" },
-  { id: "layers", label: "Layers", group: "Clothing", icon: "layers", femaleOnly: true },
-  { id: "underwear", label: "Underwear", group: "Clothing", icon: "layers", femaleOnly: true },
-  { id: "corsets", label: "Corsets", group: "Clothing", icon: "corsets", femaleOnly: true },
-  { id: "tops", label: "Tops", group: "Clothing", icon: "tops", femaleOnly: true },
-  { id: "bottoms", label: "Skirts", group: "Clothing", icon: "skirts", femaleOnly: true },
-  { id: "footwear", label: "Shoes & socks", group: "Clothing", icon: "footwear" },
-  { id: "headwear", label: "Headwear", group: "Accessories", icon: "headwear" },
-  { id: "bows", label: "Bows", group: "Accessories", icon: "bows", femaleOnly: true },
-  { id: "accessories", label: "Accessories", group: "Accessories", icon: "accessories" },
-  { id: "props", label: "Handheld props", group: "Accessories", icon: "props" },
+  { id: "outfits", label: "Outfits", icon: "outfits" },
+  { id: "saved", label: "Saved outfits", icon: "saved" },
+  { id: "underwear", label: "Underwear", icon: "layers", femaleOnly: true },
+  { id: "corsets", label: "Corsets", icon: "corsets", femaleOnly: true },
+  { id: "tops", label: "Tops", icon: "tops", femaleOnly: true },
+  { id: "bottoms", label: "Skirts", icon: "skirts", femaleOnly: true },
+  { id: "footwear", label: "Shoes & socks", icon: "footwear" },
+  { id: "headwear", label: "Headwear", icon: "headwear" },
+  { id: "bows", label: "Bows", icon: "bows", femaleOnly: true },
+  { id: "accessories", label: "Accessories", icon: "accessories" },
+  { id: "props", label: "Handheld props", icon: "props" },
 ] as const;
-const WARDROBE_GROUPS = ["Outfits", "Clothing", "Accessories"] as const;
 export type WardrobeNavigation = { back: () => boolean };
 type Category = typeof CATEGORIES[number]["id"];
 type Icon = typeof CATEGORIES[number]["icon"] | "remove";
@@ -55,6 +54,7 @@ function WardrobeIcon({ name }: { name: Icon }) {
 const LAYERS = ["Underwear", "Inner", "Middle", "Outer", "Overwear"] as const;
 const OUTFIT_LAYERS: readonly WardrobeRemoval[] = ["dress", "top", "corset", "skirt", "hat", "shoes", "socks", "bow", "harness", "bracer", "coat", "sleeves", "underskirt", "belt"];
 type ClothingLayer = typeof LAYERS[number];
+type ApparelEntry = "Outfits" | ClothingLayer;
 const GARMENT_LAYERS: Record<WardrobeGarmentSlot, ClothingLayer> = {
   top: "Middle", skirt: "Outer", coat: "Overwear", dress: "Outer", hat: "Overwear", socks: "Inner", bow: "Overwear", harness: "Overwear", bracer: "Overwear",
   sleeves: "Middle", belt: "Overwear", underskirt: "Inner", shoes: "Overwear",
@@ -80,6 +80,21 @@ type Item = {
   pieces?: "outfit" | readonly ClothingPiece[]; included?: boolean; set?: string; layer?: ClothingLayer;
   underwear?: UnderwearPiece; alphaStatus?: AlphaStatus;
 };
+function entryFor(category: Category, item: Item): ApparelEntry {
+  // Complete looks are browsed together. Separately fitted dresses can share
+  // their manifest category while still belonging to the Outer layer.
+  return item.layer ?? (category === "outfits" ? "Outfits" : "Overwear");
+}
+
+function categoryLabel(category: Category, entry: ApparelEntry) {
+  if (category === "outfits") return entry === "Outfits" ? "Complete outfits" : "Dresses";
+  if (category === "tops" && entry === "Outer") return "Armor";
+  if (category === "bottoms" && entry === "Inner") return "Petticoats";
+  if (category === "footwear") return entry === "Inner" ? "Socks" : "Shoes";
+  if (category === "underwear") return "Bras & briefs";
+  return CATEGORIES.find(item => item.id === category)!.label;
+}
+
 const ALPHA_STATUSES = {
   "near-pass": { label: "Alpha — Nearly Passing", description: "The fit is close to passing for alpha; final visual review remains." },
   provisional: { label: "Provisional pass", description: "The fit has passed its initial review." },
@@ -115,28 +130,27 @@ function inspectWardrobe(focus: WardrobeFocus) {
 }
 
 /** One live scene; browsing the catalog never changes or saves the equipped look. */
-export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
+export function DressingRoom({ choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
   equipPreview, onDiscardPreview, onEndPreview, navigation, onColors = onChange }: {
   navigation?: Ref<WardrobeNavigation>;
-  choice: CharacterChoice; onChange: (choice: CharacterChoice) => void;
+  choice: CharacterChoice; equippedChoice?: CharacterChoice; onChange: (choice: CharacterChoice) => void;
   onPreviewOutfit?: (choice: CharacterChoice) => void; onTryOn: (choice: CharacterChoice) => void;
   equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
   onDiscardPreview?: () => void;
   onLoad?: (choice: CharacterChoice) => void; onEndPreview?: () => void;
   onColors?: (choice: CharacterChoice) => void;
 }) {
-  const [category, setCategory] = useState<Category>("outfits");
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [entry, setEntry] = useState<ApparelEntry>();
+  const [openCategory, setOpenCategory] = useState<Category>();
+  const category = openCategory ?? "outfits";
+  const catalogOpen = openCategory !== undefined;
   const [inspectedId, setInspectedId] = useState<string>();
-  const [search, setSearch] = useState("");
   const [alphaOnly, setAlphaOnly] = useState(false);
-  const [layer, setLayer] = useState<ClothingLayer>("Inner");
-  const catalogId = useId(), detailsId = useId(), groupId = useId();
+  const catalogId = useId(), detailsId = useId();
   const detailsRef = useRef<HTMLElement>(null);
-  const restoreItem = useRef<string>(undefined);
   const catalogRef = useRef<HTMLElement>(null);
   const categoryRef = useRef<HTMLElement>(null);
-  const focusLayer = useRef(false);
+  const focusDestination = useRef<string>(undefined);
   const look = characterLook(choice)!;
   const { character, outfit, appearance, wardrobe, corset, garments, overEase, outfitRemovals, removedClothing } = look;
   const waistSelection = removedClothing.includes("corset") || removedClothing.includes("top") || hasSeparateWardrobeTop(choice) ? undefined : corset ?? wardrobe;
@@ -157,46 +171,35 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     : pieces.includes(selectedPiece) ? selectedPiece : pieces[0];
   const female = choice.id === VILLAGER_ID;
   const categories = CATEGORIES.filter(item => female || !("femaleOnly" in item));
-  const currentCategory = CATEGORIES.find(item => item.id === category)!;
   const hasAuthoredMale = choice.id === ROOK_ID && Boolean(__ROOK_MODEL_URL__);
   const upperPiece = female ? "corset" : "coat";
   const categoryFocus: Record<Category, WardrobeFocus> = {
-    outfits: garments?.dress ? "Full body" : upperPiece, saved: "Full body", layers: "Full body", underwear: "Full body",
+    outfits: garments?.dress ? "Full body" : upperPiece, saved: "Full body", underwear: "Full body",
     corsets: "corset", tops: "shirt", bottoms: "skirt", bows: "bow",
     footwear: "shoes", headwear: pieces.includes("hat") ? "hat" : "Face", accessories: pieces.includes("glasses") ? "glasses" : "Face",
     props: pieces.includes("bag") ? "bag" : "Hands",
   };
 
   useLayoutEffect(() => {
-    // Entering/leaving the Appearance tab should preserve the chosen face/body
+    // Entering/leaving the Apparel tab should preserve the chosen face/body
     // shot. Only retire the vehicle-only view when entering the dressing room.
     // Restoring a stale camera on unmount previously sent the eye behind walls.
     if (useCharacterPreviewStore.getState().camera === "Whole car") focusView("Full body");
   }, []);
   useLayoutEffect(() => {
-    if (!focusLayer.current) return;
-    focusLayer.current = false;
-    if (catalogOpen) {
-      const catalog = catalogRef.current;
-      catalog?.scrollTo?.({ top: 0 });
-      (catalog?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])")
-        ?? catalog?.querySelector<HTMLButtonElement>("[data-wardrobe-back]"))?.focus({ preventScroll: true });
-    } else categoryRef.current?.querySelector<HTMLButtonElement>(`[data-category=${category}]`)?.focus();
-  }, [catalogOpen, category]);
-
-  useLayoutEffect(() => {
-    if (inspectedId) {
-      detailsRef.current?.querySelector<HTMLElement>("[data-wardrobe-details-back]")?.focus({ preventScroll: true });
-      return;
-    }
-    if (restoreItem.current) {
-      const cards = catalogRef.current?.querySelectorAll<HTMLElement>("[data-wardrobe-item]");
-      const card = Array.from(cards ?? []).find(node => node.dataset.wardrobeItem === restoreItem.current);
-      (card ?? catalogRef.current?.querySelector<HTMLElement>("[data-wardrobe-back]"))?.focus({ preventScroll: true });
-      card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-      restoreItem.current = undefined;
-    }
-  }, [inspectedId]);
+    const requested = focusDestination.current;
+    if (requested === undefined) return;
+    focusDestination.current = undefined;
+    const panel = inspectedId ? detailsRef.current : catalogOpen ? catalogRef.current : categoryRef.current;
+    if (!panel) return;
+    const destination = (requested && panel.querySelector<HTMLElement>(requested))
+      || panel.querySelector<HTMLElement>(".dressing-item:not([data-unavailable]), [data-apparel-entry], [data-category]")
+      || panel.querySelector<HTMLElement>("button:not(:disabled), [role=button]:not([aria-disabled=true]), input:not(:disabled)")
+      || panel.querySelector<HTMLElement>("[data-apparel-title]");
+    if (!requested) panel.scrollTop = 0;
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [entry, openCategory, inspectedId, catalogOpen]);
 
   function edit(field: CharacterStyleField, value: string) {
     onChange({ ...choice, appearance: { ...appearance, [field]: value } });
@@ -226,6 +229,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
       : setWardrobeRemoval(base, "skirt", true);
   }
   function revealUnderwear(piece: UnderwearPiece) {
+    focusDestination.current = "[data-apparel-title]";
     const next = underwearChoice(piece);
     if (next !== choice) onTryOn(next);
     setInspectedId(`underwear-${piece}`);
@@ -276,7 +280,7 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
       ...completeOutfits.filter(item => item.section === "Complete outfits"),
       ...completeOutfits.filter(item => item.section !== "Complete outfits"),
     ],
-    saved: [], layers: [],
+    saved: [],
     underwear: female ? UNDERWEAR_PIECES.map((item): Item => {
       const revealed = pieces.includes(item);
       return {
@@ -396,13 +400,13 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     });
   }
   for (const item of Object.values(allItems).flat()) item.alphaStatus ??= alphaStatus(item.pieces);
-  allItems.layers = Object.values(allItems).flat().filter(item => item.layer);
-  const categoryItems = catalogOpen ? allItems[category].filter(item => category !== "layers" || item.layer === layer) : [];
-  const query = search.trim().toLocaleLowerCase();
-  const items = categoryItems.filter(item => (!alphaOnly || !item.alphaStatus || (!item.unavailable && item.alphaStatus !== "development"))
-    && (!query || `${item.label} ${item.section}`.toLocaleLowerCase().includes(query)));
+  function entriesFor(id: Category) {
+    return allItems[id].filter(item => entryFor(id, item) === entry);
+  }
+  const categoryItems = catalogOpen ? entriesFor(category) : [];
+  const items = categoryItems.filter(item => !alphaOnly || !item.alphaStatus || (!item.unavailable && item.alphaStatus !== "development"));
   const sections = [...new Set(items.map(item => item.section))];
-  const inspected = catalogOpen ? allItems[category].find(item => item.id === inspectedId) : undefined;
+  const inspected = categoryItems.find(item => item.id === inspectedId);
   const underwearColor = inspected?.underwear;
   const underbust = corset?.set === UNDERBUST_WARDROBE_SET && inspected?.set === corset.set;
   const underbustOver = underbust && corset.waist === "over";
@@ -425,63 +429,47 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     inspectWardrobe(categoryFocus[category]);
   }
 
-  function showCatalog(next: Category, item?: Item) {
-    setCategory(next);
-    setCatalogOpen(true);
-    setInspectedId(item?.id);
-    setSearch("");
+  function enterLayer(next: ApparelEntry) {
+    focusDestination.current = "";
+    setEntry(next);
   }
-  function openCategory(next: Category) {
-    focusLayer.current = true;
-    showCatalog(next);
-    inspectWardrobe(categoryFocus[next]);
+  function enterCategory(next: Category) {
+    focusDestination.current = "";
+    setOpenCategory(next);
+    const representative = entriesFor(next).find(item => item.focus && item.icon !== "remove");
+    inspectWardrobe(next === "outfits" && entry === "Outfits" ? "Full body" : representative?.focus ?? categoryFocus[next]);
   }
-  function selectGroup(group: typeof WARDROBE_GROUPS[number]) {
-    const first = categories.find(item => item.group === group);
-    if (!first) return;
-    if (category === first.id && !catalogOpen) {
-      categoryRef.current?.querySelector<HTMLElement>("[data-category]")?.focus({ preventScroll: true });
-      return;
-    }
-    focusLayer.current = true;
-    setCategory(first.id);
-    setCatalogOpen(false);
-    setInspectedId(undefined);
-    setSearch("");
-    if (catalogOpen) focusView("Full body");
-  }
-
   function closeDetails() {
-    restoreItem.current = inspectedId;
+    focusDestination.current = `[data-wardrobe-item="${inspectedId}"]`;
     setInspectedId(undefined);
-    inspectWardrobe(categoryFocus[category]);
+    inspectWardrobe(inspected?.focus ?? categoryFocus[category]);
   }
 
   useImperativeHandle(navigation, () => ({
     back() {
-      if (inspected) closeDetails();
-      else if (catalogOpen) closeCatalog();
-      else return false;
+      if (inspectedId) closeDetails();
+      else if (openCategory) {
+        focusDestination.current = `[data-category="${openCategory}"]`;
+        setOpenCategory(undefined);
+      } else if (entry) {
+        focusDestination.current = `[data-apparel-entry="${entry.toLowerCase()}"]`;
+        setEntry(undefined);
+        focusView("Full body");
+      } else return false;
       return true;
     },
   }));
 
-  function closeCatalog() {
-    focusLayer.current = true;
-    setCatalogOpen(false);
-    setInspectedId(undefined);
-    focusView("Full body");
-  }
-
-  function revealCameraItem(category: Category, item: Item) {
-    showCatalog(category, item);
+  function revealCameraItem(next: Category, item: Item) {
+    setEntry(entryFor(next, item));
+    setOpenCategory(next);
+    setInspectedId(item.id);
     if (item.unavailable || item.alphaStatus === "development") setAlphaOnly(false);
   }
 
   function inspectWornPiece(piece: ClothingPiece) {
     const garment = Object.values(garments ?? {}).map(getWardrobeGarment).find(item => item?.piece === piece);
     for (const { id } of categories) {
-      if (id === "layers") continue;
       const item = allItems[id].find(candidate => garment ? candidate.id === garment.id
         : candidate.selected && candidate.icon !== "remove" && candidate.pieces !== "outfit" && candidate.pieces?.includes(piece));
       if (item) {
@@ -530,41 +518,96 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
       <small className="dressing-note">{equipPreview?.hint ?? (equipPreview ? "Equip to save this outfit." : "Fitting preview. Use Saved outfits to keep your custom combination.")}</small>
     </div>
   );
+  function renderItem(item: Item) {
+    return <GameButton key={item.id} variant="custom" pressFeedback data-wardrobe-item={item.id}
+      data-inspected={inspected?.id === item.id || undefined} data-unavailable={item.unavailable ? true : undefined}
+      data-alpha-status={item.alphaStatus}
+      className="dressing-item menu-control chamfered-frame" aria-pressed={item.selected ?? false}
+      aria-controls={detailsId} onPress={() => {
+        focusDestination.current = "[data-apparel-title]";
+        setInspectedId(item.id);
+        item.choose?.();
+        inspectWardrobe(item.focus ?? categoryFocus[category]);
+      }}>
+      <span className="dressing-item-art" style={{ "--item-color": item.color ?? "var(--app-muted)", "--item-accent": item.accent ?? item.color ?? "var(--app-accent)" } as CSSProperties}>
+        <ApparelItemArt item={item} look={look}><WardrobeIcon name={item.icon} /></ApparelItemArt>
+        {item.selected && <span className="dressing-item-check" aria-hidden="true">✓</span>}
+      </span>
+      <span className="dressing-item-copy">
+        <span className="dressing-item-name">{item.label}</span>
+        {item.alphaStatus && <span className="dressing-alpha-badge" data-alpha-status={item.alphaStatus}>{ALPHA_STATUSES[item.alphaStatus].label}</span>}
+        {item.set && !item.unavailable && item.selected && <FitBadge choice={choice} piece="corset" itemId={item.id} />}
+        {(item.unavailable || item.selected || item.detail) &&
+          <small>{item.unavailable ?? (item.selected ? (item.trial || onDiscardPreview ? "Trying on" : "Wearing") : item.detail)}</small>}
+      </span>
+    </GameButton>;
+  }
+
+  function navigationTile(label: string, image: ReactNode, target: { entry: ApparelEntry } | { category: Category }) {
+    const isEntry = "entry" in target;
+    return <GameButton key={label} variant="custom" pressFeedback className="apparel-tile chamfered-frame menu-control"
+      data-category={isEntry ? undefined : target.category} data-apparel-entry={isEntry ? target.entry.toLowerCase() : undefined}
+      aria-label={label} onPress={() => isEntry ? enterLayer(target.entry) : enterCategory(target.category)}>
+      <span className="apparel-tile-art">{image}</span>
+      <span className="apparel-tile-name">{label}</span>
+    </GameButton>;
+  }
+
+  function layerArt(key: ApparelEntry) {
+    return <img src={apparelLayerArt[key]} loading="lazy" decoding="async" alt="" draggable={false} />;
+  }
+
   const pieceColors = piece && <ClothingColorToolbar choice={choice} piece={piece} onChange={onColors} />;
   return <>
     <aside data-wardrobe-focus-group="content" className="dressing-wardrobe" aria-label="Wardrobe" hidden={Boolean(inspected)}>
-      <SecondaryTabRow navigation="arrows" aria-label="Wardrobe groups" className="dressing-groups">
-        {WARDROBE_GROUPS.map(group => <GameButton key={group} variant="custom" role="tab" pressFeedback
-          aria-selected={group === currentCategory.group} id={`${groupId}-${group}`} aria-controls={groupId}
-          data-wardrobe-group={group} onPress={() => selectGroup(group)}>{group}</GameButton>)}
-      </SecondaryTabRow>
-      <div id={groupId} role="tabpanel" aria-labelledby={`${groupId}-${currentCategory.group}`} className="dressing-browser">
-        <nav ref={categoryRef} className="dressing-categories" aria-label="Dressing room categories" hidden={catalogOpen}>
-          <div className="dressing-category-grid" data-controller-row data-controller-columns="2">
-            {categories.filter(item => item.group === currentCategory.group).map(item =>
-              <GameButton key={item.id} variant="custom" pressFeedback className="dressing-category menu-control" data-category={item.id}
-                aria-controls={catalogId} onPress={() => openCategory(item.id)}>
-                <WardrobeIcon name={item.icon} /><span>{item.label}</span>
-              </GameButton>)}
-          </div>
+      <div className="dressing-browser">
+        <nav ref={categoryRef} className="dressing-categories" aria-label={entry ?? "Apparel layers"} hidden={catalogOpen}>
+          {!catalogOpen && <>
+            {entry && <h3 className="apparel-page-title">{entry}</h3>}
+            <div className="dressing-category-grid apparel-grid" data-controller-row data-controller-columns="auto">
+              {entry ? categories.map(({ id, icon }) => {
+                const candidates = entriesFor(id);
+                if (id === "saved" ? entry !== "Outfits" : !candidates.length) return null;
+                const hasArt = (item: Item) => Boolean(apparelGarmentArt(item.id) || item.preview);
+                const sample = candidates.find(item => item.selected && hasArt(item)) ?? candidates.find(hasArt);
+                const image = sample ? <ApparelItemArt item={sample} look={look}><WardrobeIcon name={icon} /></ApparelItemArt> : layerArt(entry);
+                return navigationTile(categoryLabel(id, entry), image, { category: id });
+              }) : (["Outfits", ...LAYERS] as const).filter(option => option === "Outfits" || categories.some(({ id }) =>
+                allItems[id].some(item => entryFor(id, item) === option))).map(option =>
+                  navigationTile(option, layerArt(option), { entry: option }))}
+            </div>
+          </>}
         </nav>
-      <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={currentCategory.label} hidden={!catalogOpen}>
-        <div className="dressing-catalog-toolbar">
-          <header className="dressing-catalog-heading" data-controller-row>
-            <MenuBackButton data-wardrobe-back label="Back to wardrobe categories" onClick={closeCatalog} />
-            <h3>{currentCategory.label}</h3>
-          </header>
-          {catalogOpen && category !== "saved" && <div className="dressing-search" data-controller-row><input type="search" aria-label={`Search ${currentCategory.label}`} placeholder="Find an item…" value={search} onChange={event => setSearch(event.target.value)} /></div>}
-        </div>
-        {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} onTryOn={onLoad} onEndPreview={onEndPreview} clearPreview /> : catalogOpen && <>
-        {category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
+      <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={entry && categoryLabel(category, entry)} hidden={!catalogOpen}>
+        {catalogOpen && entry && <h3 className="apparel-page-title" data-apparel-title tabIndex={-1}>{categoryLabel(category, entry)}</h3>}
+        {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} equippedChoice={equippedChoice} onTryOn={onLoad} onEndPreview={onEndPreview} equipPreview={equipPreview} clearPreview /> : catalogOpen && <>
+        {sections.map(section => {
+          const cleared = clearedSection(section);
+          return <section className="dressing-section" key={section} aria-label={section}>
+            {entry && sections.length > 1 && section !== categoryLabel(category, entry) && <h4 className="apparel-collection-title">{section}</h4>}
+            <div className="dressing-items" data-controller-row data-controller-columns="2">
+              {items.filter(item => item.section === section && item.icon !== "remove").map(renderItem)}
+            </div>
+            <div className="dressing-section-heading apparel-item-actions" data-controller-row>
+              <button type="button" className="dressing-section-clear menu-control" data-clear-section
+                aria-label={`Clear ${section}`} disabled={cleared === choice} onClick={event => {
+                  const firstItem = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])");
+                  const target = firstItem ?? catalogRef.current?.querySelector("[data-apparel-title]");
+                  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+                  clearSection(cleared);
+                }}>Clear</button>
+              {items.filter(item => item.section === section && item.icon === "remove").map(item =>
+                <button key={item.id} type="button" className="menu-control" data-wardrobe-item={item.id} onClick={() => {
+                  item.choose?.();
+                  inspectWardrobe(item.focus ?? categoryFocus[category]);
+                }}>{item.label}</button>)}
+            </div>
+          </section>;
+        })}
+        {entry === "Outfits" && category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
           <button type="button" className="menu-control" data-remove-outfit disabled={outfitRemoved} onClick={removeOutfit}>Remove outfit</button>
         </div>}
-        {category === "layers" && <div className="dressing-layer-options" role="group" aria-label="Clothing layers" data-controller-row data-controller-columns="2">
-          {LAYERS.map(option => <button key={option} type="button" className="menu-control" aria-pressed={layer === option}
-            onClick={() => { setLayer(option); setInspectedId(undefined); }}>{option}</button>)}
-        </div>}
-        {(category === "underwear" || category === "layers" && layer === "Underwear") &&
+        {category === "underwear" &&
           <div className="dressing-layer-options" role="group" aria-label="Underwear preview" data-controller-row>
             <button type="button" className="menu-control" data-wardrobe-remove="top" disabled={!pieces.some(piece =>
               ["corset", "shirt", "dress", "armor"].includes(piece))} onClick={() => revealUnderwear("bra")}>Remove tops</button>
@@ -577,52 +620,11 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
           <button type="button" className="menu-control" aria-pressed={!alphaOnly} onClick={() => setAlphaOnly(false)}>All items</button>
           <button type="button" className="menu-control" aria-pressed={alphaOnly} onClick={() => setAlphaOnly(true)}>Alpha items</button>
         </div>
-        {sections.map(section => {
-          const cleared = clearedSection(section);
-          return <section className="dressing-section" key={section} aria-label={section}>
-            <header className="dressing-section-heading" data-controller-row>
-              <h3>{section}</h3>
-              <button type="button" className="dressing-section-clear menu-control" data-clear-section
-                aria-label={`Clear ${section}`} disabled={cleared === choice} onClick={event => {
-                  const firstItem = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>("[data-wardrobe-item]:not([data-unavailable])");
-                  const target = alphaOnly || query ? catalogRef.current?.querySelector("[data-wardrobe-back]") : firstItem;
-                  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
-                  clearSection(cleared);
-                }}>Clear</button>
-            </header>
-            <div className="dressing-items" data-controller-row data-controller-columns="2">
-              {items.filter(item => item.section === section).map(item => <GameButton key={item.id} variant="custom" pressFeedback data-wardrobe-item={item.id}
-                data-inspected={inspected?.id === item.id || undefined} data-unavailable={item.unavailable ? true : undefined}
-                data-alpha-status={item.alphaStatus}
-                className={`dressing-item menu-control chamfered-frame${item.icon === "remove" ? " dressing-item--remove" : ""}`} aria-pressed={item.selected ?? false}
-                aria-controls={item.icon === "remove" ? undefined : detailsId} onPress={() => {
-                  setInspectedId(item.icon === "remove" ? undefined : item.id);
-                  item.choose?.();
-                  inspectWardrobe(item.focus ?? categoryFocus[category]);
-                }}>
-                <span className="dressing-item-art" style={{ "--item-color": item.color ?? "var(--app-muted)", "--item-accent": item.accent ?? item.color ?? "var(--app-accent)" } as CSSProperties}>
-                  {item.preview
-                    ? <WardrobeThumbnail preview={item.preview}><WardrobeIcon name={item.icon} /></WardrobeThumbnail>
-                    : <WardrobeIcon name={item.icon} />}
-                  {item.color && <i className="dressing-swatch" />}
-                  {item.selected && item.icon !== "remove" && <span className="dressing-item-check" aria-hidden="true">✓</span>}
-                </span>
-                <span className="dressing-item-copy">
-                  <span className="dressing-item-name">{item.label}</span>
-                  {item.alphaStatus && <span className="dressing-alpha-badge" data-alpha-status={item.alphaStatus}>{ALPHA_STATUSES[item.alphaStatus].label}</span>}
-                  {item.set && !item.unavailable && item.selected && <FitBadge choice={choice} piece="corset" itemId={item.id} />}
-                  {item.icon !== "remove" && (item.unavailable || item.selected || item.detail) &&
-                    <small>{item.unavailable ?? (item.selected ? (item.trial || onDiscardPreview ? "Trying on" : "Wearing") : item.detail)}</small>}
-                </span>
-              </GameButton>)}
-            </div>
-          </section>;
-        })}
-        {!items.length && <p className="dressing-empty" role="status">{query ? "No items match your search." : alphaOnly ? "No alpha items in this category yet." : "No separate pieces for this character yet."}</p>}
+        {!items.length && <p className="dressing-empty" role="status">{alphaOnly ? "No alpha items in this category yet." : "No separate pieces for this character yet."}</p>}
         </>}
       </section>
       </div>
-      {!inspected && <>{pieceColors}{previewActions}</>}
+      {!inspected && category !== "saved" && previewActions}
     </aside>
     <div className="dressing-camera-block">
       <FittingAngleRail>
@@ -632,10 +634,13 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
     </div>
     <aside data-wardrobe-focus-group="content" ref={detailsRef} className="dressing-details" id={detailsId} aria-label="Item details" hidden={!inspected}>
       {inspected && <>
-        <header className="dressing-catalog-heading" data-controller-row>
-          <MenuBackButton data-wardrobe-details-back label={`Back to ${currentCategory.label}`} onClick={closeDetails} />
-          <h2>{inspected.label}</h2>
+        <header className="dressing-catalog-heading apparel-detail-heading">
+          {apparelGarmentArt(inspected.id) && <span className="apparel-detail-image">
+            <ApparelItemArt item={inspected} look={look}><WardrobeIcon name={inspected.icon} /></ApparelItemArt>
+          </span>}
+          <h2 data-apparel-title tabIndex={-1}>{inspected.label}</h2>
         </header>
+        {previewActions}
         {inspected.alphaStatus && <p className="dressing-alpha-summary"><span className="dressing-alpha-badge" data-alpha-status={inspected.alphaStatus}>{ALPHA_STATUSES[inspected.alphaStatus].label}</span><span>{ALPHA_STATUSES[inspected.alphaStatus].description}</span></p>}
         {inspected.description && <p className="dressing-item-description">{inspected.description}</p>}
         {underbustOver && !hasUnderbustCut(corset.cut) &&
@@ -647,7 +652,6 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
         {inspected.remove && <div className="dressing-layer-options" data-controller-row>
           <button type="button" className="menu-control" data-remove-try-on onClick={() => {
             inspected.remove?.();
-            inspectWardrobe(categoryFocus[category]);
             closeDetails();
           }}>{inspected.focus === "shirt" || inspected.focus === "armor" ? "Remove top" : inspected.focus === "corset" ? "Remove corset" : inspected.focus === "skirt" ? "Remove skirt" : inspected.included ? "Remove piece" : inspected.focus === "dress" || inspected.pieces === "outfit" ? "Remove dress" : "Clear try-on"}</button>
         </div>}
@@ -687,7 +691,6 @@ export function DressingRoom({ choice, onChange, onPreviewOutfit = onChange, onT
               if (corset.cut !== cut) onTryOn({ ...choice, wardrobeTrial: { ...corset, cut } });
             }}>{cut === "original" ? "Original Cut" : "Restored Cut"}</button>), 2)}
         {!underwearColor && pieceColors}
-        {previewActions}
         <FitReview key={inspected.id} compact choice={choice} piece={reviewPiece}
           note={underbustOver ? "Changing linked dye groups together still needs testing." : undefined}
           subject={{ id: inspected.id, label: inspected.label, kind: "garment" }} />

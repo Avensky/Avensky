@@ -1,0 +1,21 @@
+.dressing-item-art:has(> .apparel-garment-art) { aspect-ratio: 4 / 5; }
+.apparel-garment-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.apparel-tile-dye {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #000a;
+  overflow: hidden;
+}

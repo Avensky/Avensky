@@ -41,7 +41,7 @@ import { EmoteCreator } from "./EmoteCreator";
 import { CREATED_EMOTE_ID, readCreatedEmotes } from "./emoteAuthoring";
 
 export const CHARACTER_TABS = [
-  { id: "details", label: "Details" }, { id: "body", label: "Body" }, { id: "appearance", label: "Appearance" },
+  { id: "details", label: "Details" }, { id: "body", label: "Body" }, { id: "appearance", label: "Apparel" },
   { id: "emotes", label: "Emotes" },
   { id: "profile", label: "Profile" }, { id: "account", label: "Account" },
 ] as const;
@@ -637,7 +637,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
         aria-label={`Preview of ${characterName ?? "Your character"}`} />
-      {fitting && <DressingRoom navigation={wardrobeNavigation} choice={previewChoice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
+      {fitting && <DressingRoom navigation={wardrobeNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
         onColors={saveClothingColors} />}

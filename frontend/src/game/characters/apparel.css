@@ -1,0 +1,99 @@
+/* The catalog occupies the same inspector as Body. Only its current level scrolls. */
+.character-page--dressing .dressing-wardrobe:has(.dressing-categories:not([hidden])) { align-self: stretch; }
+.dressing-categories { container-type: inline-size; }
+.dressing-categories, .dressing-catalog {
+  scroll-padding-block: .3rem;
+}
+.apparel-grid {
+  align-content: start;
+  gap: clamp(4px, .65vw, 9px);
+}
+.character-page--dressing .apparel-tile.menu-control {
+  --frame-cut-tl: clamp(12px, 1.7vw, 24px);
+  --frame-top-cut: 4px;
+  --frame-bottom-cut: 4px;
+  --frame-line-color: var(--app-line);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-content: stretch;
+  min-width: 0;
+  min-height: 44px;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  color: var(--app-text);
+  background: var(--dressing-raised);
+  touch-action: pan-y;
+  text-align: start;
+}
+.apparel-tile-art {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1.25;
+  background: var(--dressing-raised);
+  place-items: center;
+  overflow: hidden;
+}
+.apparel-tile-art > img, .apparel-tile-art .wardrobe-thumbnail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.apparel-tile-art > img { object-fit: contain; }
+.apparel-tile-art > svg, .apparel-tile-art .wardrobe-thumbnail > svg { width: 2.2rem; height: 2.2rem; }
+.apparel-tile-name {
+  padding: .24rem .5rem .33rem;
+  font: 650 calc(clamp(.8rem, 1.2vw, 1rem) * var(--menu-text-scale, 1))/1.16 system-ui, sans-serif;
+  white-space: normal;
+}
+.apparel-page-title {
+  margin: 0 0 .45rem;
+  color: var(--app-text);
+  font-size: calc(clamp(1rem, 1.6vw, 1.3rem) * var(--menu-text-scale, 1));
+  line-height: 1.16;
+}
+.apparel-collection-title {
+  margin: .32rem 0;
+  color: var(--app-muted);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.dressing-section .apparel-item-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: .2rem 0 .55rem;
+}
+.apparel-item-actions .dressing-section-clear.menu-control { margin: 0; }
+.dressing-item-art { height: auto; aspect-ratio: 1.4; }
+.character-page--dressing .apparel-tile.menu-control:is(:focus-visible, [data-pressing]) {
+  --frame-line-color: var(--app-accent);
+  --frame-line-width: 2px;
+}
+@media (hover: hover) {
+  .character-page--dressing .apparel-tile.menu-control:hover { --frame-line-color: var(--app-accent); }
+}
+.apparel-detail-heading { gap: .6rem; }
+.apparel-detail-image {
+  position: relative;
+  display: block;
+  width: clamp(4.5rem, 27%, 8rem);
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+}
+@container (min-width: 285px) {
+  .apparel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
+  @container (min-width: 260px) {
+    .apparel-grid:has(> [data-apparel-entry]) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    [data-apparel-entry] .apparel-tile-name {
+      padding-inline: .3rem;
+      overflow-wrap: anywhere;
+    }
+  }
+}

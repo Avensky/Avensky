@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { openApparelCategory } from './fixtures/apparel-navigation.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
@@ -192,39 +193,25 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     const { navigateFormRows } = await vite.ssrLoadModule('/src/game/social/formRows.ts');
     const { wornClothing } = await vite.ssrLoadModule('/src/game/characters/clothingPieces.ts');
     const changes = [], trials = [];
+    const navigation = { current: null };
     function Harness({ initial }) {
       const [choice, setChoice] = useState(initial);
       return h(DressingRoom, {
-        choice,
+        navigation, choice,
         onChange: next => { changes.push(next); setChoice(next); },
         onTryOn: next => { trials.push(next); setChoice(next); },
       });
     }
     const find = selector => document.querySelector(selector);
     const click = async selector => act(async () => { assert(find(selector), selector); find(selector).click(); });
-    const open = async category => {
-      if (!find('.dressing-details').hidden) await click('.dressing-details .menu-back-button');
-      if (!find('.dressing-catalog').hidden) await click('[data-wardrobe-back]');
-      if (!find(`[data-category=${category}]`)) {
-        for (const group of document.querySelectorAll('[data-wardrobe-group]')) {
-          await act(async () => group.click());
-          if (find(`[data-category=${category}]`)) break;
-        }
-      }
-      await click(`[data-category=${category}]`);
-    };
+    const back = () => act(async () => assert.equal(navigation.current.back(), true));
+    const open = (category, layer) => openApparelCategory(category, { back, click }, layer);
     root = createRoot(find('#root'));
     preview.setState({ camera: 'Hands', zoom: 1.2 });
     await act(async () => root.render(h(Harness, { initial: DEFAULT_CHARACTER })));
-    const groups = [...document.querySelectorAll('[role=tab][data-wardrobe-group]')];
-    assert.deepEqual(groups.map(button => button.textContent), ['Outfits', 'Clothing', 'Accessories']);
-    const sets = [['outfits', 'saved'], ['layers', 'underwear', 'corsets', 'tops', 'bottoms', 'footwear'], ['headwear', 'bows', 'accessories', 'props']];
-    for (const [index, group] of groups.entries()) {
-      await act(async () => group.click());
-      assert.equal(group.getAttribute('aria-selected'), 'true');
-      assert.deepEqual([...document.querySelectorAll('[data-category]')].map(button => button.dataset.category), sets[index]);
-    }
-    await act(async () => groups[0].click());
+    assert.deepEqual([...document.querySelectorAll('[data-apparel-entry]')].map(tile => tile.dataset.apparelEntry),
+      ['outfits', 'underwear', 'inner', 'middle', 'outer', 'overwear']);
+    assert.equal(find('[data-wardrobe-group], input[type=search], [data-wardrobe-back]'), null);
     const cameraRail = find('.dressing-camera-shortcuts');
     const views = [...cameraRail.querySelectorAll('[data-camera-choice]')];
     const expectedViews = ['Full body', 'Face', 'Hands', ...wornClothing(DEFAULT_CHARACTER).map(piece => 'piece:' + piece)];
@@ -255,13 +242,10 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(find('.dressing-details').hidden, true, 'an empty camera region never inspects an unrelated garment');
     assert.equal(trials.length + changes.length, 0);
     await open('outfits');
-    assertPiece('corset');
+    assert.equal(preview.getState().camera, 'Full body');
     assert.equal(find('.dressing-categories').hidden, true);
-    const toolbar = find('.dressing-catalog-toolbar');
-    assert(toolbar.contains(find('[data-wardrobe-back]')), 'Back stays in the pinned catalog toolbar');
-    assert(toolbar.contains(find('.dressing-catalog-heading h3')), 'the current section stays with Back');
-    assert(toolbar.contains(find('[aria-label="Search Outfits"]')), 'search shares the pinned toolbar');
-    assert.equal(toolbar.nextElementSibling.querySelector('[data-remove-outfit]').textContent, 'Remove outfit');
+    assert.equal(find('.dressing-catalog .apparel-page-title').textContent, 'Complete outfits');
+    assert.equal(find('[data-remove-outfit]').textContent, 'Remove outfit');
     assert.equal(find('[data-wardrobe-item=shop-crew]'), null);
     assert.equal(find('[aria-label="Gothic collection"]'), null);
     assert.equal(find('[data-wardrobe-item^=gothic-]'), null);
@@ -284,7 +268,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await act(async () => [...document.querySelectorAll('.fit-review-actions button')].find(button => button.textContent.includes('Copy ticket draft')).click());
     assert.match(find('[aria-label="Ticket draft"]').value, new RegExp(`${missingOutfit}[\\s\\S]+Verify strap in idle`));
     assert.equal(changes.length, 0, 'inspecting a missing pack never equips it');
-    await click('[data-wardrobe-back]');
+    await back();
+    assert.equal(document.activeElement.dataset.wardrobeItem, missingOutfit);
+    await back();
     assert.equal(find('.dressing-catalog [data-wardrobe-item]'), null, 'returning to categories releases the previous item list');
     assert.equal(find('.dressing-details').hidden, true);
     assert.equal(document.activeElement.dataset.category, 'outfits');
@@ -294,9 +280,20 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
 
     assert(find('[aria-label="Clear Complete outfits"]').disabled, 'the default outfit has nothing to reset');
     const found = new Set();
-    for (const category of new Set(imports.map(item => item.category))) {
-      await open(category);
-      for (const item of imports.filter(item => item.category === category)) {
+    const paths = new Map();
+    for (const item of imports) {
+      const layer = item.piece === 'armor' ? 'outer' : {
+        dress: 'outer', top: 'middle', skirt: 'outer', hat: 'overwear', socks: 'inner',
+        bow: 'overwear', bracer: 'overwear', harness: 'overwear',
+      }[item.slot];
+      const key = layer + '/' + item.category;
+      if (!paths.has(key)) paths.set(key, []);
+      paths.get(key).push(item);
+    }
+    for (const [path, garments] of paths) {
+      const [layer, category] = path.split('/');
+      await open(category, layer);
+      for (const item of garments) {
         const card = find(`[data-wardrobe-item="${item.id}"]`);
         assert(card, `${item.id} is listed in ${category}`);
         assert.equal(card.querySelector('.dressing-item-name').textContent, item.label);
@@ -313,13 +310,14 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
       }
     }
     assert.equal(found.size, imports.length, 'all separate garments remain discoverable');
-    await open('footwear');
+    await open('footwear', 'inner');
     await click('.dressing-filter button:last-child');
     assert(find('[data-wardrobe-item=socks-01]'), 'imported socks are available through the alpha filter');
     assert.equal(find('.dressing-catalog .dressing-item[data-alpha-status=development]'), null, 'the alpha filter excludes unfinished shoes');
     assert.equal(find('[data-wardrobe-item=remove-socks]').dataset.alphaStatus, undefined, 'removal controls are not graded as garments');
     await open('bottoms');
     assert(find('[data-wardrobe-item=gothic-skirt-02]'), 'nearly passing skirts remain available through the alpha filter');
+    await open('bottoms', 'inner');
     assert.equal(find('[data-wardrobe-item=village-petticoat]').dataset.alphaStatus, 'near-pass');
     await open('corsets');
     assert.equal(find('.dressing-catalog .dressing-alpha-badge'), null, 'unfinished corsets are excluded from the alpha filter');
@@ -329,32 +327,21 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
       await open(category);
       assertPiece(piece);
     }
-    await open('layers');
-    assert.equal(preview.getState().camera, 'Full body');
-    const chooseLayer = name => act(async () => {
-      const button = [...document.querySelectorAll('[aria-label="Clothing layers"] button')].find(item => item.textContent === name);
-      assert(button, name);
-      button.click();
-    });
+    await open('footwear', 'inner');
     assert(find('[data-wardrobe-item=socks-01]'));
-    assert.equal(find('[data-wardrobe-item=top-01]'), null);
-    await chooseLayer('Middle');
+    assert.equal(find('[data-wardrobe-item=remove-shoes]'), null);
+    await open('tops');
     assert(find('[data-wardrobe-item=top-01]'));
     assert.equal(find('[data-wardrobe-item=socks-01]'), null);
-    await chooseLayer('Outer');
-    assert(find('[data-wardrobe-item=gothic-skirt-04]'));
+    await open('bottoms');
     assert.match(find('[data-wardrobe-item=gothic-skirt-02]').textContent, /Revised model/);
     assert.doesNotMatch(find('[data-wardrobe-item=gothic-skirt-03]').textContent, /Revised model/);
-    assert.equal(find('[data-wardrobe-item=dress-01]'), null);
-    await chooseLayer('Overwear');
+    await open('accessories');
     assert(find('[data-wardrobe-item=harness-01]'));
-    assert.equal(find('[data-wardrobe-item=coat-01]'), null);
-    await chooseLayer('Underwear');
+    await open('underwear');
     assert.deepEqual([...document.querySelectorAll('[data-wardrobe-item]')].map(button => button.dataset.wardrobeItem),
       ['underwear-bra', 'underwear-briefs']);
-    assert.equal(changes.length + trials.length, 0, 'category and camera changes never alter the outfit');
-
-    await open('underwear');
+    assert.equal(changes.length + trials.length, 0, 'category and camera changes preserve the outfit');
     assert(find('[aria-label="Clear Underwear"]').disabled);
     assert(find('[data-wardrobe-item=underwear-bra] .wardrobe-thumbnail'));
     assert(find('[data-wardrobe-item=underwear-briefs] .wardrobe-thumbnail'));
@@ -387,22 +374,17 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.deepEqual(trials.at(-1).appearance.item_colors, changes.at(-1).appearance.item_colors);
     trials.length = changes.length = 0;
 
-    await open('footwear');
+    await open('footwear', 'inner');
     await click('[aria-label="Alpha readiness"] button:last-child');
     assert.deepEqual(new Set([...document.querySelectorAll('[data-wardrobe-item]')].map(button => button.dataset.wardrobeItem)),
-      new Set(['remove-shoes', 'remove-socks', ...imports.filter(item => item.piece === 'socks').map(item => item.id)]));
+      new Set(['remove-socks', ...imports.filter(item => item.piece === 'socks').map(item => item.id)]));
     await click('[aria-label="Alpha readiness"] button:first-child');
     await open('bows');
-    const search = find('input[type=search]');
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(search, 'bow tie 14');
-      search.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    assert.equal(document.querySelectorAll('[data-wardrobe-item]').length, 1);
+    assert.equal(find('input[type=search]'), null);
     assert(find('[data-wardrobe-item=bowtie-14]'));
     for (const [category, id, piece] of [['tops', 'top-01', 'shirt'], ['bottoms', 'gothic-skirt-04', 'skirt'],
       ['footwear', 'socks-01', 'socks'], ['bows', 'bowtie-14', 'bow']]) {
-      await open(category);
+      await open(category, piece === 'socks' ? 'inner' : undefined);
       if (category === 'bottoms') assert.match(find('[aria-label="Gothic skirts"] [data-wardrobe-item=gothic-skirt-04]').textContent, /Gothic Skirt 04/i);
       await click(`[data-wardrobe-item=${id}]`);
       assertPiece(piece);
@@ -523,7 +505,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(trials.at(-1).outfit, sleepwear.outfit);
     assert.equal(trials.at(-1).removedClothing, undefined);
     assert.deepEqual(characterLook(trials.at(-1)).garments, { dress: 'linen-nightgown' });
-    await open('outfits');
+    await open('outfits', 'outer');
     await click('[aria-label="Medieval kaftans"] [data-wardrobe-item=medieval-kaftan-01]');
     const sleeveToggle = '[data-wardrobe-remove=sleeves]';
     const detailSleeveToggle = `.dressing-details ${sleeveToggle}`;
@@ -554,7 +536,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await open('corsets');
     await click('[data-wardrobe-item=gothic-05]');
     assert.equal(trials.at(-1).wardrobeTrial.set, 'gothic-05');
-    await open('tops');
+    await open('tops', 'outer');
     await click('[aria-label="Armor"] [data-wardrobe-item=armor-01]');
     assert.equal(trials.at(-1).wardrobeTrial, undefined);
     assert.deepEqual(trials.at(-1).garments, { skirt: 'gothic-skirt-04', top: 'armor-01' });
@@ -594,8 +576,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await open('tops');
     await click('.dressing-catalog [data-wardrobe-remove=sleeves]');
     assert(find('[data-wearable-quick-select=sleeves]'), 'Tops can restore the same sleeves');
-    await open('bottoms');
+    await open('bottoms', 'inner');
     await click('[data-wardrobe-item=village-petticoat]');
+    await open('bottoms');
     await click('[data-wardrobe-item=village-skirt]');
     await click('[data-remove-try-on]');
     assert(!find('[data-wearable-quick-select=skirt]'));
@@ -607,9 +590,11 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await click('[data-remove-try-on]');
     assert(find('[data-wearable-quick-select=briefs]') && !find('[data-wearable-quick-select=underskirt]'));
     assert.equal(trials.at(-1).garments.skirt, 'skirt-01', 'Restore skirt remembers the imported skirt');
+    await open('bottoms', 'inner');
     await click('[data-wardrobe-item=village-petticoat]');
     assert(!find('[data-wearable-quick-select=skirt]') && !find('[data-wearable-quick-select=belt]'));
     assert(find('[data-wearable-quick-select=underskirt]'), 'the petticoat can be worn on its own');
+    await open('bottoms');
     await click('[data-wardrobe-item=remove-skirt]');
     assert.equal(characterLook(trials.at(-1)).garments.skirt, 'skirt-01', 'restoring remembers what was under review');
     const legacy = characterLook({ ...DEFAULT_CHARACTER, garments: { skirt: 'skirt-03' }, removedClothing: ['village-skirt'] });
@@ -693,7 +678,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     root = createRoot(find('#root'));
     await act(async () => root.render(h(Harness, { initial: { id: rook.id, outfit: rook.outfits[0].id } })));
     await open('outfits');
-    assertPiece('coat');
+    assert.equal(preview.getState().camera, 'Full body');
     await click(`[data-wardrobe-item="${rook.outfits[0].id}"]`);
     await click('[data-camera-choice=Hands]');
     assert.equal(preview.getState().camera, 'Hands');

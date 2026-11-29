@@ -167,6 +167,8 @@ button.character-header-profile { cursor: pointer; }
 
 .hero-selection.hero-workshop[data-character-page] { background: transparent; }
 .character-page {
+  --turn-target: 44px;
+  --turn-gap: 2px;
   display: grid;
   grid-template:
     "stage    rotation"  auto
@@ -306,6 +308,26 @@ button.character-header-profile { cursor: pointer; }
 }
 .character-controls--bottom .character-color-pickers > button { grid-column: auto; padding: 3px 6px; }
 .character-controls--bottom .character-color-pickers input { min-height: 23px; }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
+  .character-page {
+    --wardrobe-turn-row-width: calc(5 * var(--turn-target) + 4 * var(--turn-gap));
+    --wardrobe-column-gap: 4px;
+    --stage-minimum: calc(var(--wardrobe-turn-row-width) + var(--wardrobe-column-gap));
+    grid-template:
+      "stage    inspector" minmax(0, 1fr)
+      "rotation inspector" auto
+      "recovery inspector" auto / minmax(0, 1fr) min(var(--inspector-width, clamp(270px, 37%, 490px)), calc(100% - var(--stage-minimum)));
+    gap: 0 var(--wardrobe-column-gap);
+    /* The workshop already clears each physical inset. Add a gutter only where needed. */
+    padding-inline: max(0px, calc(4px - env(safe-area-inset-left, 0px)))
+      max(0px, calc(4px - env(safe-area-inset-right, 0px)));
+  }
+  .character-page > .character-stage { grid-row: 1 / 3; }
+  .character-page:has(.dressing-camera-shortcuts) > .fitting-rotation-grid {
+    /* Center between the double-width angle rail and single-width zoom rail. */
+    margin-inline-start: clamp(0px, calc(100% - var(--wardrobe-turn-row-width)), 46px);
+  }
+}
 .character-emotes { display: grid; gap: 4px; }
 .character-emotes .menu-control { min-height: 28px; padding: 4px; text-align: left; }
 .character-page--editor :is(.menu-control, p) { font-size: calc(11px * var(--menu-text-scale, 1)); }

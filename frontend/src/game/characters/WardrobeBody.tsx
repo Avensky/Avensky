@@ -123,11 +123,11 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
       base: hairBase, roots: hairBase, highlights: hairBase, tips: hairBase },
   } } : choice;
   return <section data-wardrobe-focus-group="content" ref={panel} className="character-controls menu-panel-frame character-body-style" aria-label="Body customization">
-    <header className="wardrobe-body-heading">
-      {section && <GameButton variant="custom" className="wardrobe-body-back" data-body-back data-controller-row
-        aria-label={"Back to " + parentTitle} onPress={back}><MenuIcon name="back" /></GameButton>}
+    {section && <header className="wardrobe-body-heading">
+      <GameButton variant="custom" className="wardrobe-body-back" data-body-back data-controller-row
+        aria-label={"Back to " + parentTitle} onPress={back}><MenuIcon name="back" /></GameButton>
       <h2>{title}</h2>
-    </header>
+    </header>}
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
         {(Object.keys(sections) as BodySection[]).map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]}
