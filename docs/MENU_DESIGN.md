@@ -22,7 +22,7 @@ Let real text inputs handle typing, autofill, and password managers. While editi
 | --- | --- |
 | Sign-in | Signed-in players go to character selection. The signed-out screen has the logo and Avensky name flush at the upper left. Email, password with centered eye control, Sign in, and Forgot password form a compact, vertically centered stack of translucent bars. Put status and errors in their own space so the form stays put. Show account actions after authentication. |
 | Character selection | Branded header on the left, joined Log out and Profile tabs on the right. Give the outer Profile tab the prominent face and Log out the smaller one. Use portrait tiles and short details beside each portrait. Put Manage on the selected character. Keep the selected actor visible while managing it and as the Garage opens. |
-| Garage | Keep the selected character in the room. Frame Enter World at the middle of the three overhead doors opposite the 0999 sign, Wardrobe at the mirror and lockers, Vehicle at the service bay, and World Editor at the map table. Focusing a station moves the camera. On touch, the first tap on a different station previews it. A second tap or Continue opens it. In portrait, use a two-by-two tile grid with the character visible above. Keep the Avensky Back tab at the upper left for returning to the roster, Career, Social and Settings in the joined upper-right header, and Continue at the bottom right. |
+| Garage | Keep the selected character in the room. Frame Enter World at the middle of the three overhead doors opposite the 0999 sign, Wardrobe at the mirror and lockers, Vehicle at the service bay, and World Editor at the map table. Focusing a station moves the camera. On touch, the first tap on a different station previews it. A second tap or Continue opens it. In portrait, use a two-by-two tile grid with the character visible above. Keep the Avensky Back tab at the upper left for returning to the roster, Character, Profile, Career, Social and Settings in the joined upper-right header, and Continue at the bottom right. |
 | Character creation | The angled Avensky Back control participates in the primary tab cycle. Show visual tiles and swatches, with one caption below Hairstyle, Eyes, and Eyeliner. Keep Continue/Create in a compact bottom-right action with a glyph and open space behind it. Choose the name on Personality. Appearance tabs use quiet emotes. Previewing a personality blends into its gestures and changes the wardrobe while preserving the player’s chosen face, hair, and colors. |
 | Profile | Keep the selected character gesturing in the same garage as the roster. Show touch feedback as soon as the player presses the tab, and show loading in the panel while Profile data is pending. Use the branded header for Back. Back closes the open settings row first and then returns to the screen that opened Profile. |
 
@@ -48,7 +48,7 @@ Display character names with an initial capital for each part, as in **Vesper Ve
 
 ## From character creation to garage customization
 
-The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Wardrobe Details describes the character’s saved gender, personality, starter style and associated gestures. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Self growth → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe is reserved for apparel and outfits. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
 
 Apply the same pattern when adding a garage option.
 
@@ -153,3 +153,17 @@ Introduce assets at the first screen that can use them. Sign-in needs the room i
 - At 320 px and 390 px in portrait, compare the branded Back width in the creator and workshop. Cycle to the last section and back while watching the pinned face. Check a screen with a right header and a screen without one.
 - Check desktop, phone landscape, and phone portrait, including an installed Home Screen launch. Look for obscured corners, a bottom strip, clipped hair, duplicate borders, or a notice that moves a form.
 - Switch camera tabs rapidly, interrupt a move with a drag, and repeat with reduced motion. Verify the actor and camera stay continuous. Record which checks used actual hardware and which used browser emulation.
+
+## Character growth layers
+
+Keep the live character on the left and the build navigation on the right.
+Use five illustrated landing tiles: Attributes, Personality, Interests, Style,
+and Talents & Skills. Activation replaces the landing with one child inspector;
+Back returns one layer and restores the originating tile. Do not stack all
+allocators below a tile grid. The creator retains its name and submit action.
+Character opens Self growth, Body, and Emotes; Wardrobe contains Apparel only.
+Profile opens account administration, not character editing. Talents are
+derived from actual acquired ranks; emote browsing is available from growth.
+Do not advertise unimplemented skill rewards or bonuses. In the main garage
+a deliberate repeated tap on the actor may elicit a local playful reaction;
+dragging, hovering, cancelled gestures and UI clicks must not count.

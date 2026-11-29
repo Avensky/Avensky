@@ -88,7 +88,7 @@ export function canNavigateMenu() {
   const panel = ui.overlay ?? ui.screen;
   return (
     !ui.isModeLoading &&
-    (ui.getActiveMenuId() !== null || panel === "survey_map" ||
+    (ui.getActiveMenuId() !== null || panel === "survey_map" || panel === "tactical" ||
       [
         "debug_menu",
         "settings",
@@ -144,6 +144,7 @@ export function routeMenuAction(action: MenuAction) {
   }
   const ui = useUIStore.getState();
   if (!canNavigateMenu()) return;
+  if(ui.overlay==="tactical"){window.dispatchEvent(new CustomEvent<MenuAction>("avensky:tactical-action",{detail:action}));return;}
   if(ui.overlay==="survey_map"){ if(action==="back"||action==="activate")ui.closeOverlay(); return; }
   const panel = ui.overlay ?? ui.screen;
   if (panel === "main") {

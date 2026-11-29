@@ -1,0 +1,10 @@
+export type PointPool = "attributes" | "traits" | "specialties";
+export type PointBuild = Record<PointPool, Record<string, number>>;
+export type PointItem = { id:string;label:string;description:string;lines:string[] };
+export const POINT_POOLS: Record<PointPool,{label:string;base:number;cap:number;start:number;perTen:number;thresholds:number[];items:PointItem[]}>;
+export function budget(pool:PointPool,level?:number):number;
+export function emptyBuild():PointBuild;
+export function validateBuild(value:unknown,level?:number):PointBuild|null;
+export function pointsLeft(build:PointBuild,pool:PointPool,level?:number):number;
+export function adjustRank(build:PointBuild,pool:PointPool,id:string,delta:number,level?:number):PointBuild;
+export function eligibleRankLines(build:PointBuild):{pool:PointPool;id:string;minimum:number;text:string}[];

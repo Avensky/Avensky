@@ -66,9 +66,11 @@ function useRosterTabFade(visible: boolean) {
 }
 
 const shortcuts = [
-  { id: "career", label: "Career" },
-  { id: "social", label: "Social" },
-  { id: "settings", label: "Settings" },
+  { id: "character", label: "Character", icon: "heroes" },
+  { id: "profile", label: "Profile", icon: "profile" },
+  { id: "career", label: "Career", icon: "career" },
+  { id: "social", label: "Social", icon: "social" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ] as const;
 
 type MenuShortcuts = {
@@ -96,10 +98,10 @@ export function GarageEntryHeader({ showBrand, account, menu, backAction }: {
         aria-pressed={account.profileOpen} data-profile-header-tab={account.profileOpen || undefined} onPress={account.onProfile} disabled={account.busy}><MenuIcon name="profile" /></GameButton>
     </nav>}
     {menu && <nav className="garage-entry-actions" aria-label="Garage shortcuts">
-      {shortcuts.map(({ id, label }) => <GameButton key={id} pressFeedback variant="custom"
+      {shortcuts.map(({ id, label, icon }) => <GameButton key={id} pressFeedback variant="custom"
         className="garage-entry-action joined-header-action"
         aria-label={label} title={label} disabled={menu.busy} onPress={() => menu.onOpen(id)}>
-        <MenuIcon name={id} />
+        <MenuIcon name={icon} />
       </GameButton>)}
     </nav>}
   </header>;

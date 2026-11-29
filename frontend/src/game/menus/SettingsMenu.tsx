@@ -423,6 +423,8 @@ export function SettingsMenu() {
               {id:'tire-volume',label:'Tire squeal volume',value:`${Math.round(tireEffects.volume*100)}%`,adjustable:true,action:direction=>tireEffects.setVolume(Math.round((tireEffects.volume+direction*.05)*100)/100)},
               {id:'tire-marks',label:'Skid marks',value:tireEffects.marks?'On':'Off',action:()=>tireEffects.setMarks(!tireEffects.marks)},
               {id:'vehicle-audio',label:'Vehicle sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
+              {id:'dialogue-subtitles',label:'Character dialogue subtitles',description:'Show character dialogue captions. Voice assets are not available yet.',value:prefs.dialogueSubtitles?'On':'Off',action:()=>prefs.update({dialogueSubtitles:!prefs.dialogueSubtitles})},
+              {id:'dialogue-ambient',label:'Ambient character chatter',description:'Allow spontaneous idle comments in the garage; committed actions still have reactions.',value:prefs.ambientDialogue?'On':'Off',action:()=>prefs.update({ambientDialogue:!prefs.ambientDialogue})},
               audioVolume('master','Vehicle sound master'),
               audioVolume('engines','Engine and intake'),
               audioVolume('tires','Tires and road noise'),
@@ -720,3 +722,4 @@ export function SettingsMenu() {
     </>
   );
 }
+

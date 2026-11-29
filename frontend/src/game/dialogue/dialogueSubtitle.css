@@ -1,0 +1,54 @@
+/* Use the same shared chamfer and palette as current garage menus.
+   Captions are inert and never take focus or cover input hit targets. */
+.dialogue-subtitle-region {
+  position: fixed;
+  z-index: 85;
+  inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 52px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.dialogue-subtitle {
+  --menu-panel-cut: 8px;
+  --menu-panel-fill: color-mix(in srgb, var(--app-panel) 94%, transparent);
+  box-sizing: border-box;
+  max-width: min(34rem, 100%);
+  padding: .45rem .85rem .6rem;
+  color: var(--app-text);
+  text-align: center;
+  line-height: 1.3;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.dialogue-subtitle-speaker {
+  display: block;
+  margin-bottom: .15rem;
+  color: var(--app-accent);
+  font-size: calc(.7rem * var(--menu-text-scale, 1));
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+}
+.dialogue-subtitle-text {
+  display: block;
+  font-weight: 600;
+  font-size: calc(clamp(.88rem, 1.25vw, 1.08rem) * var(--menu-text-scale, 1));
+  overflow-wrap: anywhere;
+}
+html[data-high-contrast="true"] .dialogue-subtitle {
+  --app-text: #fff;
+  --app-accent: #fff;
+  --app-line: #fff;
+  --menu-panel-fill: #000;
+}
+@media (orientation: portrait), (max-width: 640px) {
+  .dialogue-subtitle-region[data-dialogue-context="garage"] {
+    bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 154px);
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .dialogue-subtitle-region { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 44px); }
+  .dialogue-subtitle { padding: .3rem .7rem; }
+}

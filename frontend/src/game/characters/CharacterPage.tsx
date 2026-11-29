@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { readLocalCharacter, writeLocalCharacter } from "./localOutfits";
 import { ControllerAction } from "../../components/controller";
 import { MenuBackButton } from "../../components/menus/MenuFrame";
+import { notifyWardrobeCommitted } from "../dialogue/garageDialogueRuntime";
 import { requestSocial } from "../../net/socialClient";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
@@ -15,7 +16,6 @@ import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
 import { CHARACTERS, DEFAULT_CHARACTER, type CharacterAppearance, characterAppearance, characterLook, isEquippableOutfit, type CharacterChoice } from "./characterCatalog";
 import { CharacterDetails } from "./CharacterDetails";
 import { CharacterPortrait } from "./CharacterPortrait";
-import { AlphaAccountPanel } from "./AlphaAccountPanel";
 import { CHARACTER_CAMERAS, useCharacterPreviewStore } from "./characterPreviewStore";
 import { EMOTE_GROUPS } from "./garageEmotes";
 import { CharacterPosePack } from "./CharacterPosePack";
@@ -40,11 +40,9 @@ import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { EmoteCreator } from "./EmoteCreator";
 import { CREATED_EMOTE_ID, readCreatedEmotes } from "./emoteAuthoring";
 
-export const CHARACTER_TABS = [
-  { id: "details", label: "Details" }, { id: "body", label: "Body" }, { id: "appearance", label: "Apparel" },
-  { id: "emotes", label: "Emotes" },
-  { id: "profile", label: "Profile" }, { id: "account", label: "Account" },
-] as const;
+export const WARDROBE_TABS = [{ id: "appearance", label: "Apparel" }] as const;
+export const GROWTH_TABS = [{ id: "details", label: "Self growth" }, { id: "body", label: "Body" }, { id: "emotes", label: "Emotes" }] as const;
+export const CHARACTER_TABS = [...GROWTH_TABS, ...WARDROBE_TABS] as const;
 export type CharacterTab = typeof CHARACTER_TABS[number]["id"];
 
 const PREVIEW_CAST = CHARACTERS.map(item => ({ gender: item.gender, choice: { id: item.id, outfit: item.outfits[0].id } }));
@@ -82,12 +80,13 @@ function playEmote(item: PreviewEmote) {
   }));
 }
 
-export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNavigation }: {
+export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNavigation, onOpenEmotes }: {
   onPreview?: (choice: CharacterChoice | null) => void;
   onReady: (ready: boolean) => void;
   tab: CharacterTab;
   beforeClose: Ref<() => Promise<boolean>>;
   wardrobeNavigation?: Ref<WardrobeNavigation>;
+  onOpenEmotes?: () => void;
 }) {
   const page = useRef<HTMLDivElement>(null);
   const owner = useSocialStore(state => state.view?.profile.id ?? state.profileOwner);
@@ -183,8 +182,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
           if (profile.view?.profile.id !== owner || !confirmed || confirmed.id !== next.id || !characterLook(confirmed)) {
             throw Error("The server did not confirm the equipped outfit. Reconnect and retry the save.");
           }
+          const previous = acknowledged.current;
           profile.acknowledgeProgression(owner, progression => ({ ...progression, character: confirmed }), result);
           acknowledged.current = useSocialStore.getState().view?.profile.progression?.character ?? confirmed;
+          if (!queued.current.size && canEditCharacter()) notifyWardrobeCommitted(previous, acknowledged.current);
           setLocked(true);
         } catch (error) {
           // Keep another model's pending edits and the order in which the player selected them.
@@ -264,8 +265,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   function saveLocalCharacter(next: CharacterChoice) {
     if (!canEditCharacter()) return;
     try {
+      const previous = acknowledged.current;
       writeLocalCharacter(next);
       acknowledged.current = next;
+      notifyWardrobeCommitted(previous, next);
       setStatus("local");
       notify("Saved on this device.");
       setLocked(true);
@@ -645,7 +648,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
       {tab === "details" && <CharacterDetails name={characterName} gender={choice.identity ?? character.gender}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
-        onPreview={playEmote} />}
+        onPreview={playEmote} progressionDisabled={!editingAllowed} navigation={wardrobeNavigation} onEmotes={onOpenEmotes} />}
       {tab === "emotes" && <div className="character-emote-inspector">
         <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--left" aria-label="Emote filters">
           {emoteBrowser}
@@ -653,7 +656,6 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         {emoteResultsPanel}
         {playback}
       </div>}
-      {(tab === "profile" || tab === "account") && <AlphaAccountPanel key={JSON.stringify([connectedOwner, tab])} tab={tab} />}
       {(tab === "body" || tab === "details" || tab === "emotes") && angles}
       {framing}{rotation}
       {status === "error" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--bottom" aria-label="Recover unsaved changes">

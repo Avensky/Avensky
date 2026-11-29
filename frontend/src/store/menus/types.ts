@@ -17,6 +17,7 @@ export type MenuScreen =
 
 export type UIOverlay =
   | "survey_map"
+  | "tactical"
   | "match_results"
   | "team_lineup"
   | "hero_abilities"
@@ -71,12 +72,12 @@ export type UIState = {
   setCockpitTab: (tab: CockpitTab) => void;
   openCockpit: (tab?: CockpitTab) => void;
   screen: MenuScreen;
-  workshopEntry: "wardrobe" | "vehicle" | null;
+  workshopEntry: "wardrobe" | "vehicle" | "character" | null;
   heroSelectionParent: "main" | "mode_select";
   mainWorldJoining: boolean;
   mainWorldError: string;
   welcomeSection: "account" | null;
-  setScreen: { (screen: MenuScreen): void; (screen: "welcome", section: "account"): void; (screen: "heroes", section: "wardrobe" | "vehicle"): void };
+  setScreen: { (screen: MenuScreen): void; (screen: "welcome", section: "account"): void; (screen: "heroes", section: "wardrobe" | "vehicle" | "character"): void };
 
   overlay: UIOverlay;
   setOverlay: (overlay: UIOverlay) => void;

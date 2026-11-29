@@ -148,7 +148,12 @@ function GarageStations() {
       if (event.target instanceof HTMLElement) event.target.closest<HTMLElement>(".garage-station-button")?.focus({ preventScroll: true });
     }}>
     <GarageOrbitSurface />
-    <GarageEntryHeader showBrand menu={{ busy: joining, onBack: back, onOpen: screen => useUIStore.getState().setScreen(screen) }} />
+    <GarageEntryHeader showBrand menu={{ busy: joining, onBack: back, onOpen: screen => {
+      const ui=useUIStore.getState();
+      if(screen==="character")ui.setScreen("heroes","character");
+      else if(screen==="profile")ui.setScreen("welcome","account");
+      else ui.setScreen(screen);
+    } }} />
     <section ref={stations} className="garage-menu-stations" aria-label="Garage stations">
       <div className="garage-menu-markers">
         {MAIN_MENU_ITEMS.map((item, index) => <div key={item.id} ref={stationRefs[index]}

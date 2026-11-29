@@ -1,4 +1,5 @@
 import {SurveyMap} from "../ui/Minimap/SurveyMap";
+import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
 import {MatchResultsScreen} from "./results/MatchResultsScreen";
@@ -39,6 +40,7 @@ import { PerformanceOverlay } from "../performance/PerformanceOverlay";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { ModeSelection } from "./alpha/ModeSelection";
 import { QueueScreen } from "./alpha/QueueScreen";
+import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
 const LazyWorkshop = lazy(loadGarageWorkshop);
 const HeroSelection = lazy(() => import("./alpha/HeroSelection").then(module => ({ default: module.HeroSelection })));
@@ -58,14 +60,15 @@ const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(mod
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
 
-function GarageWorkshopScene({ entry }: { entry: "wardrobe" | "vehicle" | null }) {
+function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | "character" | null; onDialogueReady: (ready: boolean) => void }) {
   const Workshop = loadedGarageWorkshop() ?? LazyWorkshop;
-  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : null);
+  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "details" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);
   const camera = useCharacterPreviewStore(s => s.camera);
   const emote = useCharacterPreviewStore(s => s.emote?.id);
   const insideCar = useCharacterPreviewStore(s => s.insideCar);
+  useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
     <FullCanvas preview roomReady={roomReady}>
@@ -100,6 +103,7 @@ export function GameUI() {
   const heroOwner = useSocialStore(s=>s.view?.profile.id??s.profileOwner??"guest");
   const station = useUIStore(s => s.workshopEntry);
   const [collapsed, setCollapsed] = useState(false);
+  const [workshopDialogueReady, setWorkshopDialogueReady] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
 
   const surface = useRef<HTMLDivElement>(null);
@@ -111,11 +115,12 @@ export function GameUI() {
       inert={garageHandoff} aria-busy={garageHandoff || undefined} data-live-world={screen === "sandbox" || undefined} data-world-cover={worldCover || undefined}>
       <HeroLoadoutSync />
       <MinimapSessionLifecycle />
+      <TacticalLifecycle />
       <CtfMissionLifecycle />
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
-        <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : "garage"}…</MenuLoadingStatus>
+        <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
       </div>}>
-        <GarageWorkshopScene key={heroOwner} entry={station} />
+        <GarageWorkshopScene key={JSON.stringify([heroOwner,station])} entry={station} onDialogueReady={setWorkshopDialogueReady} />
       </Suspense>}
       {/* Requires Canvas */}
       {needsCanvas && (
@@ -195,6 +200,7 @@ export function GameUI() {
         </Suspense>
       )}
       {screen === "sandbox" && overlay === "survey_map" && <SurveyMap/>}
+      {screen === "sandbox" && overlay === "tactical" && !isModeLoading && <TacticalWheel/>}
       {screen === "sandbox" && overlay === "cockpit" && <CockpitPanel />}
       {(screen === "world_builder" ||
         (screen === "sandbox" && overlay === "world_builder")) && (
@@ -205,6 +211,7 @@ export function GameUI() {
 
       {screen === "sandbox" && !overlay && <PerformanceOverlay />}
       {!garageHandoff && <ModeLoadingScreen />}
+      <GarageDialogueLayer workshopReady={workshopDialogueReady} />
     </div>
   );
 }

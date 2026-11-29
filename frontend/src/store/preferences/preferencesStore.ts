@@ -42,6 +42,8 @@ export type Preferences = {
   radioHudStyle: "classic" | "streamlined" | "no-tabs";
   healthBars: HealthBarMode;
   notificationChannels:Record<NoticeChannel,boolean>;
+  dialogueSubtitles: boolean;
+  ambientDialogue: boolean;
   theme: UITheme;
   menuHeaderStyle: MenuHeaderStyle;
   inputDevice: MenuInputPreference;
@@ -95,6 +97,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   radioHudStyle: "no-tabs",
   healthBars: "all",
   notificationChannels:DEFAULT_NOTICE_CHANNELS,
+  dialogueSubtitles: true,
+  ambientDialogue: true,
   theme: DEFAULT_GARAGE_THEME,
   menuHeaderStyle: "angled",
   inputDevice: "browser",
@@ -175,6 +179,8 @@ export function sanitizePreferences(value: unknown): Preferences {
     hudVisibilityVersion: HUD_VISIBILITY_VERSION,
     healthBars: sanitizeHealthBarMode(data.healthBars),
     notificationChannels:sanitizeNoticeChannels(data.notificationChannels),
+    dialogueSubtitles: data.dialogueSubtitles !== false,
+    ambientDialogue: data.ambientDialogue !== false,
     radioHudStyle:
       data.radioHudStyle === "streamlined" || data.radioHudStyle === "classic"
         ? data.radioHudStyle
@@ -302,3 +308,4 @@ export const usePreferencesStore = create<
     },
   ),
 );
+

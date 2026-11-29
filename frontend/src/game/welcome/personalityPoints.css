@@ -1,0 +1,298 @@
+/* Compact allocation inspector. Shared garage palette, no independent theme. */
+.personality-build-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+.personality-build-tab {
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--garage-menu-row, var(--app-panel));
+  color: var(--garage-menu-ink, var(--app-text));
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+  font-weight: 750;
+  font-style: italic;
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+  white-space: nowrap;
+}
+.personality-build-tab:is([aria-pressed="true"], :focus-visible) {
+  --frame-line-color: var(--garage-menu-accent, var(--app-accent));
+  --frame-line-width: 2px;
+  background: color-mix(in srgb, var(--app-panel) 78%, var(--garage-menu-accent, var(--app-accent)));
+}
+.personality-points {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: auto;
+  color: var(--garage-menu-ink, var(--app-text));
+  container: point-inspector / inline-size;
+  --point-accent: var(--garage-menu-accent, var(--app-accent));
+  --point-muted: var(--garage-menu-muted, var(--app-muted));
+  --point-edge: var(--garage-menu-line, var(--app-line));
+}
+.personality-points-summary, .personality-unlock {
+  --menu-panel-fill: color-mix(in srgb, var(--app-panel) 90%, transparent);
+  --menu-panel-cut: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 7px 10px;
+}
+.personality-points-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 10px;
+  flex-wrap: wrap;
+}
+.personality-budget { font-size: calc(.83rem * var(--menu-text-scale, 1)); }
+.personality-budget strong {
+  color: var(--point-accent);
+  font-size: 1.6em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.personality-budget-meta, .personality-unlock small {
+  font-size: calc(.72rem * var(--menu-text-scale, 1));
+  color: var(--point-muted);
+  line-height: 1.25;
+}
+.personality-points-body {
+  display: grid;
+  grid-template-rows: minmax(44px, 1fr) auto;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.personality-point-rows {
+  display: grid;
+  grid-auto-rows: minmax(44px, auto);
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+.personality-points:not([data-creator-points]) .personality-point-rows {
+  max-height: min(44dvh, 23rem);
+}
+.personality-point-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 2px;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--garage-menu-row, var(--app-panel));
+  box-shadow: inset 0 0 0 1px var(--point-edge);
+}
+.personality-point-row:first-child {
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px);
+}
+.personality-point-row:last-child {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.personality-point-row[data-active] {
+  box-shadow: inset 0 0 0 1px var(--point-accent);
+  background: color-mix(in srgb, var(--garage-menu-row, var(--app-panel)) 85%, var(--point-accent));
+}
+.personality-point-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(20px, .75fr) auto;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 5px 3px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  touch-action: pan-y;
+}
+.personality-point-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: calc(.82rem * var(--menu-text-scale, 1));
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.personality-point-name .menu-icon { flex: none; width: 1em; height: 1em; color: var(--point-muted); }
+.personality-point-row[data-active] .menu-icon { color: var(--point-accent); }
+.personality-point-marks { display: flex; gap: 2px; min-width: 0; }
+.personality-point-marks i {
+  height: 9px;
+  flex: 1 1 0;
+  min-width: 1px;
+  box-sizing: border-box;
+  background: var(--app-raised);
+  border: 1px solid var(--point-edge);
+}
+.personality-point-marks i[data-filled] {
+  background: var(--point-accent);
+  border-color: var(--point-accent);
+}
+.personality-point-number {
+  color: var(--garage-menu-ink, var(--app-text));
+  text-align: right;
+  font-size: calc(.72rem * var(--menu-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.personality-point-control {
+  display: grid;
+  place-items: center;
+  justify-self: stretch;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--garage-menu-ink, var(--app-text));
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: 1.25rem;
+  --frame-line-color: var(--point-edge);
+  --frame-top-cut: 5px;
+  --frame-bottom-cut: 5px;
+  touch-action: pan-y;
+}
+.personality-point-control:is(:focus-visible, [data-pressing]) {
+  --frame-line-width: 2px;
+  --frame-line-color: var(--point-accent);
+  background: var(--app-raised);
+}
+.personality-point-preview:focus-visible {
+  outline: 2px solid var(--point-accent);
+  outline-offset: -3px;
+}
+.personality-point-control[aria-disabled="true"] { opacity: .42; }
+.personality-unlock {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.personality-unlock header, .personality-unlock-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.personality-unlock header strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--point-accent);
+  font-style: italic;
+  font-size: calc(.95rem * var(--menu-text-scale, 1));
+}
+.personality-unlock header .menu-icon { width: 1.1em; height: 1.1em; flex: none; }
+.personality-unlock p {
+  margin: 0;
+  font-size: calc(.82rem * var(--menu-text-scale, 1));
+  line-height: 1.35;
+}
+.personality-unlock-description { color: var(--point-muted); }
+.personality-unlock-sample {
+  border-top: 1px solid var(--point-edge);
+  padding-top: 4px;
+  display: grid;
+  gap: 2px;
+}
+.personality-unlock-quote { color: var(--garage-menu-ink, var(--app-text)); font-weight: 650; }
+.personality-unlock-sample[data-locked] .personality-unlock-quote { color: var(--point-muted); font-style: italic; }
+.personality-unlock-footer {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--point-edge);
+  padding-top: 4px;
+}
+@container point-inspector (min-width: 39rem) {
+  .personality-points-body { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: minmax(44px, 1fr); }
+  .personality-unlock { align-self: start; max-height: 100%; overflow-y: auto; }
+}
+@container point-inspector (max-width: 23rem) {
+  .personality-point-name .menu-icon { display: none; }
+  .personality-point-preview { grid-template-columns: minmax(0, 1fr) minmax(12px, .6fr) auto; gap: 4px; padding-inline: 5px 3px; }
+  .personality-point-marks { gap: 1px; }
+}
+@container point-inspector (max-width: 18rem) {
+  .personality-point-preview { grid-template-columns: minmax(0, 1fr) auto; }
+  .personality-point-marks { display: none; }
+}
+/* On short landscape screens retain the selected quote and rank, but put
+   secondary explanatory text below the fold in the scroll fallback. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .personality-points-summary { padding: 5px 8px; }
+  .personality-unlock { padding: 5px 8px; gap: 3px; }
+  .personality-unlock-description { display: none; }
+  .personality-unlock-footer { border: 0; padding: 0; }
+  .personality-unlock-footer small:first-child { display: none; }
+  .personality-unlock p { font-size: calc(.78rem * var(--menu-text-scale, 1)); }
+  .personality-unlock { max-height: min(27dvh, 8rem); overflow-y: auto; }
+  @container point-inspector (min-width: 27rem) {
+    .personality-points-body { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: minmax(44px, 1fr); }
+    .personality-unlock { max-height: 100%; align-self: start; }
+    .personality-point-name .menu-icon { display: none; }
+    .personality-point-preview { grid-template-columns: minmax(0, 1fr) auto; }
+    .personality-point-marks { display: none; }
+  }
+}
+@media (forced-colors: active) {
+  .personality-point-row[data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .personality-point-marks i[data-filled] { background: Highlight; forced-color-adjust: none; }
+}
+
+/* Layered character menu: the tile grid OR its child, never both. */
+.character-build-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;pointer-events:auto}
+.character-build-tile {position:relative;display:grid!important;align-items:end;isolation:isolate;min-height:clamp(70px,14vh,116px);min-width:0;padding:8px!important;overflow:hidden;color:var(--garage-menu-ink,var(--app-text));background:var(--garage-menu-row,var(--app-panel));border:0!important;border-radius:0!important;--frame-line-color:var(--garage-menu-line,var(--app-line));text-align:left}
+.character-build-tile:focus-visible,.character-build-tile[data-pressing] {--frame-line-color:var(--garage-menu-accent,var(--app-accent));--frame-line-width:2px;background:var(--app-raised)}
+.character-build-tile:last-child {grid-column:1/-1}
+.build-tile-art {position:absolute;right:0;top:0;height:100%;width:65%;color:var(--garage-menu-accent,var(--app-accent));opacity:.7;z-index:-2;pointer-events:none}
+.character-build-tile:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--app-panel) 5%,color-mix(in srgb,var(--app-panel) 75%,transparent) 45%,transparent 100%);pointer-events:none}
+.build-tile-copy {display:grid;gap:3px;min-width:0;text-shadow:0 1px 2px var(--app-panel)}
+.build-tile-copy strong {display:flex;gap:5px;align-items:center;font-size:calc(.95rem * var(--menu-text-scale,1));font-style:italic;line-height:1.15}
+.build-tile-copy strong .menu-icon,.build-layer-back .menu-icon {width:1.1em;height:1.1em;flex:none}
+.build-tile-copy small,.character-talents small {font-size:calc(.72rem * var(--menu-text-scale,1));color:var(--garage-menu-muted,var(--app-muted));line-height:1.2}
+.character-build-heading {display:flex;gap:8px;align-items:center;min-height:44px;pointer-events:auto}
+.character-build-heading>strong {color:var(--garage-menu-accent,var(--app-accent));font-style:italic}
+.build-layer-back {display:flex;gap:5px;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:4px 10px!important;border:0!important;color:var(--app-text);background:var(--app-panel);--frame-line-color:var(--app-line)}
+.build-layer-back:focus-visible {--frame-line-color:var(--app-accent);--frame-line-width:2px}
+.character-talents {display:grid;grid-template-rows:auto minmax(44px,1fr) auto auto;gap:5px;min-height:0;min-width:0;pointer-events:auto}
+.character-talent-list {overflow-y:auto;min-height:0;max-height:45dvh;overscroll-behavior:contain}
+.character-talent-list h3 {font-size:.8rem;color:var(--app-accent);margin:7px 0 3px}
+.character-talent-row {display:flex;justify-content:space-between;gap:5px;align-items:center;padding:5px;background:var(--app-panel);border-bottom:1px solid var(--app-line);font-size:.8rem}
+.character-build-growth {display:grid;gap:6px;min-width:0}
+.character-build-growth .character-build-tiles {max-height:55dvh}
+@media (orientation:landscape) and (max-height:500px) {
+ .character-build-tile {min-height:58px}
+ .character-build-tiles {gap:3px}
+ .build-tile-copy strong {font-size:calc(.84rem * var(--menu-text-scale,1))}
+ .build-tile-copy small {font-size:calc(.68rem * var(--menu-text-scale,1))}
+}

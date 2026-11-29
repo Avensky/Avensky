@@ -1,0 +1,22 @@
+name: Dialogue catalog and progression
+on:
+  pull_request:
+    paths:
+      - 'packages/dialogue-catalog/**'
+      - 'frontend/src/game/dialogue/**'
+      - 'frontend/src/game/welcome/**'
+      - 'frontend/src/game/characters/CharacterProgression.tsx'
+      - 'package.json'
+      - '.github/workflows/dialogue-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dialogue-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run test:dialogue

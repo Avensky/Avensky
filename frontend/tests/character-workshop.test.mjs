@@ -16,8 +16,10 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
     setItem: (key, value) => stored.set(key, value),
   } });
   try {
-    const { CHARACTER_TABS } = await load("CharacterPage.tsx");
-    assert.deepEqual(CHARACTER_TABS.map(item => item.id), ["details", "body", "appearance", "emotes", "profile", "account"]);
+    const { CHARACTER_TABS, GROWTH_TABS, WARDROBE_TABS } = await load("CharacterPage.tsx");
+    assert.deepEqual(GROWTH_TABS.map(item => item.id), ["details", "body", "emotes"]);
+    assert.deepEqual(WARDROBE_TABS.map(item => item.id), ["appearance"]);
+    assert.deepEqual(CHARACTER_TABS.map(item => item.id), ["details", "body", "emotes", "appearance"]);
 
     const { createdEmoteClip, defaultEmoteFrame, creatorTimeline, readCreatedEmotes, writeCreatedEmotes } = await load("emoteAuthoring.ts");
     const frames = [defaultEmoteFrame(), { ...defaultEmoteFrame("pose-greeting"), hold: .8, hands: "Open", facing: "Left" }];
