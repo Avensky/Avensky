@@ -73,17 +73,17 @@ function same(a: unknown, b: unknown): boolean {
 // Called after a successful equip/save, not try-on, hover, focus or a failed request.
 export function notifyWardrobeCommitted(previous: CharacterChoice | null | undefined, next: CharacterChoice) {
   if (!previous || previous.id !== next.id || liveContext() !== "heroes") return;
-  if (previous.appearance?.hair !== next.appearance?.hair) {
+  if ((previous.appearance?.hair ?? "natural") !== (next.appearance?.hair ?? "natural")) {
     emitGarageDialogue("wardrobe.hair", committed); return;
   }
-  if (previous.outfit !== next.outfit || !same(previous.wardrobe, next.wardrobe) || !same(previous.garments, next.garments)) {
+  if (previous.outfit !== next.outfit || !same(previous.wardrobe, next.wardrobe) || !same(previous.garments ?? {}, next.garments ?? {})) {
     const before = previous.garments as Record<string, string> | undefined;
     const after = next.garments as Record<string, string> | undefined;
     const category = ["corset", "skirt", "dress", "boots", "coat", "top"].find(k => after?.[k] && after[k] !== before?.[k]);
     emitGarageDialogue("wardrobe.item", { ...committed, ...(category ? { garmentCategory: category } : {}) }); return;
   }
-  if (previous.appearance?.color !== next.appearance?.color || previous.appearance?.accent !== next.appearance?.accent ||
-      !same(previous.appearance?.item_colors, next.appearance?.item_colors)) {
+  if ((previous.appearance?.color ?? "original") !== (next.appearance?.color ?? "original") || previous.appearance?.accent !== next.appearance?.accent ||
+      !same(previous.appearance?.item_colors ?? {}, next.appearance?.item_colors ?? {})) {
     emitGarageDialogue("wardrobe.color", committed);
   }
 }
