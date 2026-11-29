@@ -586,7 +586,7 @@ with the runtime tattoo shader disabled and enabled. Rebuild the concept atlases
 `frontend/scripts/bake-body-feature-art.mjs` using the approved concept renders.
 
 For stock hairstyle tiles, bake a 320px WebP of each rig with its first catalog
-outfit, neutral appearance and natural hair. Use the same `hairstylePreview`
+outfit, neutral appearance, and the shared Warm Chestnut card palette. Use the same `hairstylePreview`
 worker framing as the fitted cuts. Check the crown, longest end and contrast
 against the actual tile, then replace the matching image in `previews/`.
 Published fitted cuts can reuse their catalog image across browser visits.

@@ -37,11 +37,13 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
     avenskyHairTips: { value: new Color() },
     avenskyHairMix: { value: new Vector2() },
     avenskyHairOriginal: { value: 1 },
+    avenskyCatalogColor: { value: 0 },
     avenskyHairProfile: { value: new Vector2(inverseLength, curly ? 1 : 0) },
     // Keep the bridging strands between the root pigment and the swept hair.
     avenskyHairRootStrength: { value: material.name.endsWith("Root strands") ? .64 : .83 },
   };
-  function setPalette(palette: HairPalette, original = false, groom: HairGroom = DEFAULT_HAIR_GROOM) {
+  function setPalette(palette: HairPalette, original = false, groom: HairGroom = DEFAULT_HAIR_GROOM, catalogColor = false) {
+    uniforms.avenskyCatalogColor.value = Number(catalogColor);
     if (sourceTint) {
       if (original) material.color.copy(sourceTint);
       else material.color.set(0xffffff);
@@ -67,7 +69,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
   }
   setPalette(DEFAULT_HAIR_PALETTE, true);
   material.customProgramCacheKey = () =>
-    `avensky-hair-dye-v5${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}${styling ? "-waves" : ""}${finger ? "-touch" : ""}`;
+    `avensky-hair-dye-v6${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}${styling ? "-waves" : ""}${finger ? "-touch" : ""}`;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = "uniform vec2 avenskyHairRigOffset; varying vec3 vAvenskyHairRest;\n" + shader.vertexShader.replace(
@@ -147,6 +149,8 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
       if (selected.z < 0.5) {
         float strand = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float grain = clamp(log2(max(strand, 0.008) / 0.063), -1.7, 1.7);
+        // Catalog portraits compare silhouettes in one pigment across source hair colors.
+        grain = mix(grain, ${groomColor ? "(vAvenskyGroom.y - 0.5) * 0.7" : "grain * 0.18"}, avenskyCatalogColor);
         float drape = clamp((1.642 - vAvenskyHairRest.y) * avenskyHairProfile.x, 0.0, 1.0);
         float shell = length((vAvenskyHairRest - vec3(0.0, 1.569, 0.012)) / vec3(0.080, 0.109, 0.103));
         float root = (1.0 - smoothstep(0.97, 1.21, shell))
@@ -175,7 +179,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
       varying vec3 vAvenskyHairRest;
       uniform vec3 avenskyHairBase, avenskyHairRoots, avenskyHairHighlights, avenskyHairTips;
       uniform vec2 avenskyHairMix, avenskyHairProfile;
-      uniform float avenskyHairOriginal, avenskyHairRootStrength;
+      uniform float avenskyHairOriginal, avenskyHairRootStrength, avenskyCatalogColor;
     ` + colored;
   };
   material.needsUpdate = true;

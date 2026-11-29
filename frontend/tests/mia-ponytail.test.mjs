@@ -144,8 +144,13 @@ test("Mia collar locks share the selected dye across atlas and vertex-colored ex
       assert.equal(avenskyTailOffset.value, spring);
       assert.ok(shader.fragmentShader.indexOf("vec3 pigment") > shader.fragmentShader.indexOf("#include <color_fragment>"),
         "dye replaces the final baked hue, including base-color factors and vertex colors");
+      const chestnut = HAIR_COLOR_THEMES["Warm Chestnut"];
+      setPalette(chestnut, false, DEFAULT_HAIR_GROOM, true);
+      assert.equal(shader.uniforms.avenskyCatalogColor.value, 1);
+      assert.equal("#" + avenskyPieceBase.value[6].getHexString(), chestnut.base);
       const palette = HAIR_COLOR_THEMES.Red;
       setPalette(palette);
+      assert.equal(shader.uniforms.avenskyCatalogColor.value, 0, "the live actor uses the selected dye");
       assert.equal(material.color.getHex(), 0x776650, "whole and per-section dye see the same original strand luminance");
       for (const index of [2, 3, 6, 7]) {
         assert.equal(avenskyPieceMix.value[index].z, 0);
