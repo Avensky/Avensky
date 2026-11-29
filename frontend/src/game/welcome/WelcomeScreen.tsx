@@ -11,6 +11,8 @@ import { formatCharacterName } from "../characters/characterName";
 import { CHARACTERS, characterAppearance, characterLook, ROOK_ID, type CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_STYLES, applyCreatorWardrobe, creatorChoice, type CharacterBody } from "../characters/characterStyles";
 import { CharacterCreator, CREATOR_STEPS } from "./CharacterCreator";
+import { emptyBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
+import { savePointBuild } from "../characters/pointBuildStorage";
 import { CharacterRoster } from "./CharacterRoster";
 import { RosterCharacterManager } from "./RosterCharacterManager";
 import { creatorStepFrames } from "../preview/rosterCamera";
@@ -79,6 +81,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const [showAccountEntry, setShowAccountEntry] = useState(false);
   const [name, setName] = useState("");
   const [creation, setCreation] = useState(() => initialDraft());
+  const [dialogueBuild, setDialogueBuild] = useState(emptyBuild);
   const [creatorStep, setCreatorStep] = useState<typeof CREATOR_STEPS[number]>("gender");
   const [previewStyle, setPreviewStyle] = useState<string>();
   const [preview, setPreview] = useState<{ owner: string; slotId: string }>();
@@ -429,6 +432,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
     if (action === "character_select") {
       useUIStore.getState().setScreen("main");
     } else {
+      if (!savePointBuild(owner, activeSlot.id, activeSlot.level, dialogueBuild))
+        setRosterNotice({ owner, text: "Character created, but dialogue points could not be saved on this device. Open Details to allocate them again." });
       setPreview({ owner, slotId: activeSlot.id });
       setStep("characters");
       setName("");
@@ -462,6 +467,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   }
   function beginCreation(adopting?: CharacterChoice) {
     setCreation(initialDraft(adopting));
+    setDialogueBuild(emptyBuild());
     changeCreatorStep("gender");
     setName("");
     clearFeedback();
@@ -535,7 +541,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
           style={creation.style} onStyle={chooseStyle} onPreviewStyle={setPreviewStyle} onBody={chooseBody}
           name={name} nameIssue={nameIssue} onName={changeName} busy={busy} canSubmit={Boolean(draft && connected && accounts && (player || newPlayer))}
           onBack={() => back(true)} onSubmit={createDraft}
-          submitLabel={player ? "Create character" : "Continue"} original={originalLook} />
+          submitLabel={player ? "Create character" : "Continue"} original={originalLook} build={dialogueBuild} onBuild={setDialogueBuild} />
         : screen === "characters" && player && managedSlot ? <RosterCharacterManager key={`${player.id}/${managedSlot.id}`}
             owner={player.id} slot={managedSlot} connected={connected && !busy} onClose={() => setManagement(undefined)}
             onDeleted={() => {
