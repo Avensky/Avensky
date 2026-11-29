@@ -14015,6 +14015,2206 @@
           "emoteCue": null
         }
       ]
+    },
+    {
+      "id": "idle.rank.attributes.strength.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "strength"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "strength",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.strength.3.01",
+          "text": "I don't mind doing the heavy lifting.",
+          "subtitle": "I don't mind doing the heavy lifting.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.strength.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "strength"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "strength",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.strength.6.01",
+          "text": "A little leverage makes a big difference.",
+          "subtitle": "A little leverage makes a big difference.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.strength.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "strength"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "strength",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.strength.9.01",
+          "text": "Strength's useful. Knowing when to use it is better.",
+          "subtitle": "Strength's useful. Knowing when to use it is better.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.endurance.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "endurance"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "endurance",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.endurance.3.01",
+          "text": "I could keep going for a while.",
+          "subtitle": "I could keep going for a while.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.endurance.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "endurance"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "endurance",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.endurance.6.01",
+          "text": "Pace yourself. That's how you make it through a long day.",
+          "subtitle": "Pace yourself. That's how you make it through a long day.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.endurance.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "endurance"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "endurance",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.endurance.9.01",
+          "text": "Consistency beats burning yourself out in the first hour.",
+          "subtitle": "Consistency beats burning yourself out in the first hour.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.dexterity.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "dexterity"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "dexterity",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.dexterity.3.01",
+          "text": "I like working with my hands.",
+          "subtitle": "I like working with my hands.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.dexterity.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "dexterity"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "dexterity",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.dexterity.6.01",
+          "text": "Small adjustments are usually better than big ones.",
+          "subtitle": "Small adjustments are usually better than big ones.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.dexterity.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "dexterity"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "dexterity",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.dexterity.9.01",
+          "text": "Smooth and precise. Speed tends to follow.",
+          "subtitle": "Smooth and precise. Speed tends to follow.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.intellect.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "intellect"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "intellect",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.intellect.3.01",
+          "text": "I wonder how all of this works.",
+          "subtitle": "I wonder how all of this works.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.intellect.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "intellect"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "intellect",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.intellect.6.01",
+          "text": "The simplest explanation isn't always the right one.",
+          "subtitle": "The simplest explanation isn't always the right one.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.intellect.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "intellect"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "intellect",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.intellect.9.01",
+          "text": "Understanding a system means knowing where your assumptions break down.",
+          "subtitle": "Understanding a system means knowing where your assumptions break down.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.perception.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "perception"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "perception",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.perception.3.01",
+          "text": "It's nice to notice the little things.",
+          "subtitle": "It's nice to notice the little things.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.perception.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "perception"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "perception",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.perception.6.01",
+          "text": "I like watching how the light changes in a room.",
+          "subtitle": "I like watching how the light changes in a room.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.perception.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "perception"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "perception",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.perception.9.01",
+          "text": "The more you pay attention, the more ordinary places surprise you.",
+          "subtitle": "The more you pay attention, the more ordinary places surprise you.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.charisma.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "charisma"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "charisma",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.charisma.3.01",
+          "text": "I could go for some company.",
+          "subtitle": "I could go for some company.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.charisma.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "charisma"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "charisma",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.charisma.6.01",
+          "text": "A good conversation starts with listening.",
+          "subtitle": "A good conversation starts with listening.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.charisma.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "charisma"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "charisma",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.charisma.9.01",
+          "text": "Sometimes the best thing you can do is make someone feel welcome.",
+          "subtitle": "Sometimes the best thing you can do is make someone feel welcome.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.willpower.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "willpower"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "willpower",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.willpower.3.01",
+          "text": "One thing at a time.",
+          "subtitle": "One thing at a time.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.willpower.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "willpower"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "willpower",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.willpower.6.01",
+          "text": "Bad days don't have to change the plan.",
+          "subtitle": "Bad days don't have to change the plan.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.willpower.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "willpower"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "willpower",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.willpower.9.01",
+          "text": "Discipline is what you fall back on when motivation disappears.",
+          "subtitle": "Discipline is what you fall back on when motivation disappears.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.luck.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "luck"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "luck",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.luck.3.01",
+          "text": "Maybe today's my lucky day.",
+          "subtitle": "Maybe today's my lucky day.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.luck.6",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "luck"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "luck",
+            "minimum": 6
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.luck.6.01",
+          "text": "I've got a good feeling about this.",
+          "subtitle": "I've got a good feeling about this.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.attributes.luck.9",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "attributes",
+        "luck"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "attributes",
+            "id": "luck",
+            "minimum": 9
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.attributes.luck.9.01",
+          "text": "Luck is a funny thing. I prefer to be ready when it shows up.",
+          "subtitle": "Luck is a funny thing. I prefer to be ready when it shows up.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.commander.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "commander"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "commander",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.commander.3.01",
+          "text": "Let's make a plan before we head out.",
+          "subtitle": "Let's make a plan before we head out.",
+          "speaker": "self",
+          "personalityPreference": "commander",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.commander.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "commander"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "commander",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.commander.5.01",
+          "text": "A good leader knows when to listen.",
+          "subtitle": "A good leader knows when to listen.",
+          "speaker": "self",
+          "personalityPreference": "commander",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.rebel.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "rebel"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "rebel",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.rebel.3.01",
+          "text": "I could use a change of scenery.",
+          "subtitle": "I could use a change of scenery.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.rebel.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "rebel"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "rebel",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.rebel.5.01",
+          "text": "The interesting roads never seem to be the easy ones.",
+          "subtitle": "The interesting roads never seem to be the easy ones.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.socialite.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "socialite"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "socialite",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.socialite.3.01",
+          "text": "I wonder what everyone is wearing downtown tonight.",
+          "subtitle": "I wonder what everyone is wearing downtown tonight.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.socialite.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "socialite"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "socialite",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.socialite.5.01",
+          "text": "Half the fun of getting dressed is deciding who you want to be today.",
+          "subtitle": "Half the fun of getting dressed is deciding who you want to be today.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.guardian.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "guardian"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "guardian",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.guardian.3.01",
+          "text": "Hope everyone's having a good day.",
+          "subtitle": "Hope everyone's having a good day.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.guardian.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "guardian"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "guardian",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.guardian.5.01",
+          "text": "Being there for somebody matters more than saying the perfect thing.",
+          "subtitle": "Being there for somebody matters more than saying the perfect thing.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.analyst.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "analyst"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "analyst",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.analyst.3.01",
+          "text": "There's usually a reason things work the way they do.",
+          "subtitle": "There's usually a reason things work the way they do.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.analyst.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "analyst"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "analyst",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.analyst.5.01",
+          "text": "A confident guess is still a guess.",
+          "subtitle": "A confident guess is still a guess.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.joker.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "joker"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "joker",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.joker.3.01",
+          "text": "I should make a list of things I'm not procrastinating on. Tomorrow.",
+          "subtitle": "I should make a list of things I'm not procrastinating on. Tomorrow.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.joker.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "joker"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "joker",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.joker.5.01",
+          "text": "My five-year plan has a surprisingly flexible definition of five years.",
+          "subtitle": "My five-year plan has a surprisingly flexible definition of five years.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.lone_wolf.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "lone_wolf"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "lone_wolf",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.lone_wolf.3.01",
+          "text": "A little quiet is underrated.",
+          "subtitle": "A little quiet is underrated.",
+          "speaker": "self",
+          "personalityPreference": "lone_wolf",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.lone_wolf.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "lone_wolf"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "lone_wolf",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.lone_wolf.5.01",
+          "text": "I like good company. I just don't need it every minute.",
+          "subtitle": "I like good company. I just don't need it every minute.",
+          "speaker": "self",
+          "personalityPreference": "lone_wolf",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.dreamer.3",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "dreamer"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "dreamer",
+            "minimum": 3
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.dreamer.3.01",
+          "text": "Imagine all the places we haven't seen yet.",
+          "subtitle": "Imagine all the places we haven't seen yet.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.traits.dreamer.5",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "traits",
+        "dreamer"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "traits",
+            "id": "dreamer",
+            "minimum": 5
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.traits.dreamer.5.01",
+          "text": "The city looks different when you stop thinking about where you need to go.",
+          "subtitle": "The city looks different when you stop thinking about where you need to go.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.automotive.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "automotive"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "automotive",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.automotive.2.01",
+          "text": "A good chassis can make an ordinary engine feel exciting.",
+          "subtitle": "A good chassis can make an ordinary engine feel exciting.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.fashion.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "fashion"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "fashion",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.fashion.2.01",
+          "text": "A change in fabric can make the same silhouette feel completely different.",
+          "subtitle": "A change in fabric can make the same silhouette feel completely different.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.engineering.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "engineering"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "engineering",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.engineering.2.01",
+          "text": "A well-designed system makes the complicated parts feel simple.",
+          "subtitle": "A well-designed system makes the complicated parts feel simple.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.aviation.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "aviation"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "aviation",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.aviation.2.01",
+          "text": "I've always liked the way aircraft balance lift and drag.",
+          "subtitle": "I've always liked the way aircraft balance lift and drag.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.tactics.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "tactics"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "tactics",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.tactics.2.01",
+          "text": "A good plan leaves room for the things you didn't anticipate.",
+          "subtitle": "A good plan leaves room for the things you didn't anticipate.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.pop_culture.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "pop_culture"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "pop_culture",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.pop_culture.2.01",
+          "text": "I wonder what Luma Vex's next album will sound like.",
+          "subtitle": "I wonder what Luma Vex's next album will sound like.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.history.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "history"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "history",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.history.2.01",
+          "text": "Old photographs can tell you a lot about a place.",
+          "subtitle": "Old photographs can tell you a lot about a place.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.philosophy.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "philosophy"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "philosophy",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.philosophy.2.01",
+          "text": "I wonder how many of our preferences are really just habits.",
+          "subtitle": "I wonder how many of our preferences are really just habits.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.music.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "music"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "music",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.music.2.01",
+          "text": "A good bass line can carry an entire song.",
+          "subtitle": "A good bass line can carry an entire song.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.rank.specialties.city_exploration.2",
+      "type": "line",
+      "triggerId": "idle.solo",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "rank_unlock",
+        "specialties",
+        "city_exploration"
+      ],
+      "eligibility": {
+        "speakerRanks": [
+          {
+            "speaker": "self",
+            "pool": "specialties",
+            "id": "city_exploration",
+            "minimum": 2
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.rank.specialties.city_exploration.2.01",
+          "text": "My favorite way to find a new spot is to take a different route home.",
+          "subtitle": "My favorite way to find a new spot is to take a different route home.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
     }
   ]
 }
