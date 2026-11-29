@@ -39,6 +39,7 @@ import { PerformanceOverlay } from "../performance/PerformanceOverlay";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { ModeSelection } from "./alpha/ModeSelection";
 import { QueueScreen } from "./alpha/QueueScreen";
+import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
 const LazyWorkshop = lazy(loadGarageWorkshop);
 const HeroSelection = lazy(() => import("./alpha/HeroSelection").then(module => ({ default: module.HeroSelection })));
@@ -58,7 +59,7 @@ const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(mod
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
 
-function GarageWorkshopScene({ entry }: { entry: "wardrobe" | "vehicle" | null }) {
+function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | null; onDialogueReady: (ready: boolean) => void }) {
   const Workshop = loadedGarageWorkshop() ?? LazyWorkshop;
   const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
@@ -66,6 +67,7 @@ function GarageWorkshopScene({ entry }: { entry: "wardrobe" | "vehicle" | null }
   const camera = useCharacterPreviewStore(s => s.camera);
   const emote = useCharacterPreviewStore(s => s.emote?.id);
   const insideCar = useCharacterPreviewStore(s => s.insideCar);
+  useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
     <FullCanvas preview roomReady={roomReady}>
@@ -100,6 +102,7 @@ export function GameUI() {
   const heroOwner = useSocialStore(s=>s.view?.profile.id??s.profileOwner??"guest");
   const station = useUIStore(s => s.workshopEntry);
   const [collapsed, setCollapsed] = useState(false);
+  const [workshopDialogueReady, setWorkshopDialogueReady] = useState(false);
   const [roomReady, setRoomReady] = useState(false);
 
   const surface = useRef<HTMLDivElement>(null);
@@ -115,7 +118,7 @@ export function GameUI() {
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : "garage"}…</MenuLoadingStatus>
       </div>}>
-        <GarageWorkshopScene key={heroOwner} entry={station} />
+        <GarageWorkshopScene key={heroOwner} entry={station} onDialogueReady={setWorkshopDialogueReady} />
       </Suspense>}
       {/* Requires Canvas */}
       {needsCanvas && (
@@ -205,6 +208,8 @@ export function GameUI() {
 
       {screen === "sandbox" && !overlay && <PerformanceOverlay />}
       {!garageHandoff && <ModeLoadingScreen />}
+      <GarageDialogueLayer workshopReady={workshopDialogueReady} />
     </div>
   );
 }
+
