@@ -202,14 +202,15 @@ def main():
     if args.action == "recipient":
         make_recipient(args.directory)
         return
-    rows = pack_rows(getattr(args, "only", None), getattr(args, "pending", False))
+    rows = pack_rows(getattr(args, "only", None), getattr(args, "pending", False),
+                     include_installed=args.action == "issue")
     if args.action == "issue":
         import boto3
         from botocore.config import Config
         s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
                           config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
         if (CATALOG / "pending-wardrobe.json").is_file():
-            rows += pack_rows(pending=True)
+            rows += pack_rows(pending=True, include_installed=True)
         issue(s3, rows, args.cert, args.output)
     elif args.action == "send":
         send(args.pack, args.key, args.ticket, rows)

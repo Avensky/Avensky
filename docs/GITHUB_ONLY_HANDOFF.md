@@ -23,6 +23,30 @@ python3 scripts/assets/recover_private_hair.py --repo . --exports /private/avens
 
 The first command checks local bytes without network access; missing objects are expected on a new checkout. The second fetches only the default 16 active hairstyle targets by immutable digest, checks actual length and SHA-256, and refuses to overwrite incorrect existing exports. Use repeatable `--only ID` for any other current catalog hairstyle (including the later named grooms). Use `--profile avensky-lightsail` only if that profile exists and has permission. Read-only recovery does not require the publisher's write role. Keep the receipt private and record only IDs/status in Git. Never publish a mismatch or a static prototype.
 
+### Recovery with the existing publisher ticket
+
+An agent with the GitHub connector can also recover the current models without
+an AWS CLI identity. Follow the existing public-recipient/encrypted-ticket
+procedure in `scripts/assets/README.md`. Keep the new private key outside Git,
+merge only its public certificate, and download the matching run's encrypted
+`wardrobe-ticket` artifact. The publisher includes the current catalog's
+installed hairstyles as well as the newer preview collection. Use the ticket
+within its fifteen-minute lifetime:
+
+```sh
+python3 scripts/assets/recover_private_hair.py --repo . \
+  --exports /private/avensky/exports --only Space_Buns --fetch \
+  --ticket /private/avensky/ticket.cms --key /private/avensky/recipient/private.pem \
+  --receipt /private/avensky/space-buns-recovery.json
+```
+
+This route uses only the ticket's GET grant for the exact current catalog
+digest. It does not upload, activate a revision, or use the PUT grants. The
+same size, SHA-256, no-overwrite and private-receipt checks still apply. A
+missing object, expired grant or wrong recipient is a recovery failure, not
+permission to substitute a different model. The default local check never
+requires a ticket. The AWS route above remains available.
+
 For the retired Hair_07, use the separate legacy entry in the inventory to retrieve its old digest key through the authorized CLI, save in a private legacy folder, and verify the exact size/hash before opening it. If not found, locate the owner's original 12-style archive. Do not activate or replace Flora with Hair_07.
 
 ## Publish only missing approved fits

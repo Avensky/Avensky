@@ -174,12 +174,26 @@ python3 scripts/assets/wardrobe_delivery.py publish /private/Avensky-Staging-War
 
 The command checks the whole pack, requests a short-lived grant from GitHub Actions, and streams the GLBs **directly to the private bucket**. It accepts both the game ZIP and the named-folder ZIP. Existing correct objects pass readback and mismatches fail. Rerun after an interruption. For automatic delivery during fitting, add `--publish` to the existing `wardrobe_pack.py --source DIR --output PACK.zip` build command. For a single new or revised item, add `--only ID` to the build command, using its approved catalog ID (for example, `--only Iris_01`). Repeat the option for a small batch. Only those source GLBs are needed. Use the same selection when retrying `publish` or `send` on that ZIP. No workstation is needed when a cloud fitting agent holds the exports. The GitHub runner receives a public certificate and returns an encrypted ticket; model bytes stay on the private export machine and in the bucket.
 
+An explicit `--only` can select any current fitted-hair catalog ID, including
+`Space_Buns` and the older installed styles. Eligibility does not depend on
+the UI's `previewFromFile` flag. Omitting `--only` retains the existing newer
+hairstyle collection plus five tops, so existing full-pack deliveries do not
+suddenly require the older assets. Pending replacements may target any
+current wardrobe URL and still require verification before catalog promotion.
+
 To stage replacements while testers continue using the current fits, put the proposed URL-to-{SHA-256, size} mappings in `packages/wardrobe-catalog/pending-wardrobe.json` using the same `sha256` and `size` fields as the runtime manifest. Only existing wardrobe URLs are accepted. Include the manifest and the public delivery certificate in the preparatory merge. Add `--pending` to the pack builder and to `publish` or `send`. After both object readbacks succeed, promote those exact hashes and sizes in the runtime catalog, refresh their preview cards, and remove the promoted entries. Remove the pending file when it is empty.
 
 For an agent with a GitHub connector and no authenticated local `gh` session:
 
 1. Run `python3 scripts/assets/wardrobe_delivery.py recipient /private/this-release` in a new private directory. Copy **only** its `recipient.pem` to `scripts/assets/upload-recipient.pem` in the focused catalog PR. Keep `private.pem` with the private pack. Merging the public certificate into main triggers **Authorize private wardrobe upload**. The same job can be re-run from Actions if the ticket expires while the recipient certificate is valid.
 2. Download the matching run’s `wardrobe-ticket` artifact and extract `ticket.cms`. Run `python3 scripts/assets/wardrobe_delivery.py send /private/pack.zip /private/this-release/private.pem /private/ticket.cms`. Record the verified filenames and any failures. A lost private key requires a fresh recipient. Upload links expire after fifteen minutes.
+
+For recovery, pass that same private ticket and key to
+`recover_private_hair.py --fetch --ticket /private/ticket.cms --key
+/private/this-release/private.pem --exports /private/exports --only Space_Buns`.
+This uses only the exact catalog digest's GET grant and verifies the downloaded
+bytes before installing them. It never sends an upload. See the
+[GitHub-only recovery handoff](../../docs/GITHUB_ONLY_HANDOFF.md#recovery-with-the-existing-publisher-ticket).
 
 For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --source DIR --output Folders.zip --folders-only`. Extract it, open **Lightsail → Storage → caring-vegan → Objects → staging → objects**, then upload the two directories. This adds the named copies for a batch whose game keys are already present. The original game ZIP continues to work with **Load wardrobe pack**.
 

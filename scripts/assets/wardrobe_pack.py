@@ -13,15 +13,20 @@ from staging_upload import AssetError, locate_asset, read_manifest, verify_file
 CATALOG = Path(__file__).resolve().parents[2] / "packages/wardrobe-catalog"
 
 
-def pack_rows(only=None, pending=False):
+def pack_rows(only=None, pending=False, *, include_installed=False):
+    """Select verified catalog rows, retaining the usual new-style/top pack default.
+
+    Explicit IDs and reviewed pending revisions can also target an installed cut.
+    The ticket issuer includes every current row so those selections can be sent
+    without making the default pack depend on all older private exports.
+    """
     rows = []
     names = set()
+    default_ids = set()
     for filename, folder in (("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")):
         path = CATALOG / filename
         approved = read_manifest(path)
         for item in json.loads(path.read_text()):
-            if folder == "hairstyles" and not item.get("previewFromFile"):
-                continue
             row = {key: item[key] for key in ("id", "label", "url", "sha256", "size")}
             sha, _ = approved[row["url"]]
             slug = re.sub(r"[^a-z0-9]+", "-", row["label"].lower()).strip("-")
@@ -30,6 +35,8 @@ def pack_rows(only=None, pending=False):
                 raise AssetError("Missing or duplicate wardrobe filename for " + row["label"])
             names.add(name)
             rows.append({**row, "browsePath": name})
+            if folder == "tops" or item.get("previewFromFile"):
+                default_ids.add(row["id"])
     if pending:
         path = CATALOG / "pending-wardrobe.json"
         revisions = read_manifest(path)
@@ -42,6 +49,8 @@ def pack_rows(only=None, pending=False):
                 prefix = row["browsePath"].rsplit("--", 1)[0]
                 pending_rows.append({**row, "sha256": sha, "size": size, "browsePath": f"{prefix}--{sha[:12]}.glb"})
         rows = pending_rows
+    elif not only and not include_installed:
+        rows = [row for row in rows if row["id"] in default_ids]
     if only:
         selected = set(only)
         missing = selected.difference(row["id"] for row in rows)
