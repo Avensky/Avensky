@@ -101,6 +101,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
         "team_lineup",
         "cockpit",
         "world_builder",
+        "tactical",
       ].includes(overlay) &&
       !isDrivingScreen(get().screen)
     )
