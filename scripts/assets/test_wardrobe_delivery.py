@@ -85,6 +85,12 @@ class DeliveryTests(unittest.TestCase):
             delivery.send(self.pack, other_key, self.ticket, [self.row], self.store)
         self.assertFalse(self.store.requests)
 
+    def test_publish_only_requested_catalog_items(self):
+        selected = pack_rows(["top-05", "Iris_01"])
+        self.assertEqual({row["id"] for row in selected}, {"top-05", "Iris_01"})
+        with self.assertRaisesRegex(AssetError, "Unknown wardrobe ID"):
+            pack_rows(["Iris_01", "absent-item"])
+
     def test_catalog_names_and_destination(self):
         rows = pack_rows()
         self.assertTrue(any(row["browsePath"].startswith("hairstyles/braided-high-ponytail--") for row in rows))

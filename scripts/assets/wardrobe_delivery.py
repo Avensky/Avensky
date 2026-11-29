@@ -169,7 +169,8 @@ def publish_auto(pack, rows):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="action", required=True)
-    sub.add_parser("publish").add_argument("pack", type=Path)
+    publish = sub.add_parser("publish")
+    publish.add_argument("pack", type=Path)
     rec = sub.add_parser("recipient")
     rec.add_argument("directory", type=Path)
     issue_args = sub.add_parser("issue")
@@ -179,11 +180,13 @@ def main():
     deliver.add_argument("pack", type=Path)
     deliver.add_argument("key", type=Path)
     deliver.add_argument("ticket", type=Path)
+    for cmd in (publish, deliver):
+        cmd.add_argument("--only", action="append", metavar="ID", help="Deliver only these catalog items (repeatable)")
     args = cli.parse_args()
     if args.action == "recipient":
         make_recipient(args.directory)
         return
-    rows = pack_rows()
+    rows = pack_rows(getattr(args, "only", None))
     if args.action == "issue":
         import boto3
         from botocore.config import Config

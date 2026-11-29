@@ -13,7 +13,7 @@ from staging_upload import AssetError, locate_asset, read_manifest, verify_file
 CATALOG = Path(__file__).resolve().parents[2] / "packages/wardrobe-catalog"
 
 
-def pack_rows():
+def pack_rows(only=None):
     rows = []
     names = set()
     for filename, folder in (("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")):
@@ -30,11 +30,17 @@ def pack_rows():
                 raise AssetError("Missing or duplicate wardrobe filename for " + row["label"])
             names.add(name)
             rows.append({**row, "browsePath": name})
+    if only:
+        selected = set(only)
+        missing = selected.difference(row["id"] for row in rows)
+        if missing:
+            raise AssetError("Unknown wardrobe ID: " + ", ".join(sorted(missing)))
+        rows = [row for row in rows if row["id"] in selected]
     return rows
 
 
-def build(source, output, folders_only=False):
-    rows = pack_rows()
+def build(source, output, folders_only=False, only=None):
+    rows = pack_rows(only)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         package = Path(temp) / "staging.zip"
@@ -69,9 +75,10 @@ if __name__ == "__main__":
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--folders-only", action="store_true", help="Build a Lightsail folder upload with readable GLB names")
+    parser.add_argument("--only", action="append", metavar="ID", help="Include this catalog ID (repeat for more); default is the full pack")
     parser.add_argument("--publish", action="store_true", help="Send the verified pack directly to private staging after building it")
     args = parser.parse_args()
-    print(f"Packed {build(args.source, args.output, args.folders_only)} verified models in {args.output}")
+    print(f"Packed {build(args.source, args.output, args.folders_only, args.only)} verified models in {args.output}")
     if args.publish:
         from wardrobe_delivery import publish_auto
-        publish_auto(args.output, pack_rows())
+        publish_auto(args.output, pack_rows(args.only))
