@@ -1,5 +1,6 @@
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 import { createDialogueDirector, type DialogueActor, type DialogueScene } from "../../../../packages/dialogue-catalog/director.mjs";
+import { createPokeTracker } from "../../../../packages/dialogue-catalog/poke.mjs";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { canUseDeviceCharacter, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
@@ -14,6 +15,7 @@ export type GarageDialogueContext = "garage" | "heroes" | "world_editor";
 type Fields = Record<string, string | number | boolean>;
 let current: DialogueScene | null = null;
 let sequence = 0;
+const pokeTracker = createPokeTracker();
 
 // Preserve the existing saved personality enum. These provisional mappings affect
 // only dialogue weighting; the point-based creator and save migration are separate.
@@ -47,10 +49,12 @@ function liveContext(): GarageDialogueContext | null {
 export function activateGarageDialogue(speakerId: string, context: GarageDialogueContext) {
   const scene = { key: "garage:" + (++sequence), context, speakerId };
   current = scene;
+  pokeTracker.reset();
   dialogueDirector.setScene(scene);
   return () => {
     if (current !== scene) return;
     current = null;
+    pokeTracker.reset();
     dialogueDirector.setScene(null);
   };
 }
@@ -65,6 +69,11 @@ export function emitGarageDialogue(triggerId: string, fields: Fields) {
   const now = performance.now();
   dialogueDirector.submit({ id: "local:" + (++sequence), sceneKey: current.key, context: current.context,
     triggerId, event: trigger.event, source: trigger.source, occurredAt: now, fields, actors: { self: actor } }, now);
+}
+// Only an active, visible local garage scene can accumulate a poke burst.
+export function notifyCharacterPoke() {
+  if (!current || current.context !== "garage" || liveContext() !== "garage" || document.hidden || !readActor()?.consents) { pokeTracker.reset(); return; }
+  if (pokeTracker.record(current.key,performance.now())) emitGarageDialogue("garage.poke",{deliberateTap:true,burstCount:3});
 }
 const committed = { committed: true, changed: true, selectionSettled: true } as const;
 function same(a: unknown, b: unknown): boolean {
