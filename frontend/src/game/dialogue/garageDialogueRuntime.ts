@@ -32,7 +32,7 @@ function readActor(): DialogueActor | null {
   const id = dialogueActorKey(state.view?.profile.id ?? state.profileOwner, selectCharacterSlot(state), choice?.id);
   if (!id) return null;
   const profile=state.view?.profile;
-  const slot=profile?.characters?.find(item=>item.id===profile.active_character_id);
+  const slot=profile?.characters?.find(item=>item.id===profile?.active_character_id);
   const build=profile&&slot ? readPointBuild(profile.id,slot.id,slot.level) : null;
   return { id, consents: usePreferencesStore.getState().dialogueSubtitles,
     traits: legacyTraits[choice?.appearance?.personality ?? "neutral"] ?? {}, ...(build??{}) };
