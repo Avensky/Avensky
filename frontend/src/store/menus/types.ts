@@ -17,6 +17,7 @@ export type MenuScreen =
 
 export type UIOverlay =
   | "survey_map"
+  | "tactical"
   | "match_results"
   | "team_lineup"
   | "hero_abilities"
