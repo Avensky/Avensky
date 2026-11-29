@@ -22,6 +22,33 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
   }
 });
 
+test("saved Vesper tennis outfits resolve both Space Buns IDs to the installed fit", async () => {
+  const server = await wardrobePreviewServer();
+  try {
+    const { characterLook, installedHairStyles, VILLAGER_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { restoreLocalOutfitHair, localOutfitHairLabel } = await server.ssrLoadModule("/src/game/characters/fittedWardrobe/localOutfitHair.ts");
+    const garments = { dress: "local-tennis-dress", shoes: "local-wave-wedges" };
+    const outfit = { id: VILLAGER_ID, outfit: "dockwear", garments, appearance: { hair: "Space_Buns" } };
+    const installed = installedHairStyles(VILLAGER_ID).find(style => style.id === "Space_Buns");
+    assert.ok(installed);
+    assert.equal(characterLook(restoreLocalOutfitHair(outfit)).appearance.hair, installed.id);
+    assert.deepEqual(restoreLocalOutfitHair(outfit).garments, garments);
+
+    for (const id of ["Space_Buns", "Space_Buns_Original_Cards"]) {
+      const saved = { ...outfit, appearance: { hair: "natural" }, localHair: {
+        id, original: false, palette: { base: "#8e362a" },
+      } };
+      const restored = restoreLocalOutfitHair(saved);
+      assert.equal(characterLook(restored).appearance.hair, installed.id);
+      assert.equal(restored.appearance.hair_palette.base, "#8e362a");
+      assert.deepEqual(restored.garments, garments);
+      assert.equal(localOutfitHairLabel(saved), installed.label);
+    }
+  } finally {
+    await server.close();
+  }
+});
+
 test("emote tab keeps the stable fitting stage unless a garage interaction needs a car", async () => {
   const server = await wardrobePreviewServer();
   try {
