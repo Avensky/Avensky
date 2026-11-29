@@ -299,39 +299,37 @@ def settle_over_shoulder(points, shells, radius, support):
                 points[i] += np.asarray(normal) * (margin - signed)
 
 
-def settle_downward_tail(points, settings):
-    """Ease excessive shoulder-level sideways runs into a gravity-led tail.
-
-    Opt-in on loose lengths only: never reshape braids, fringe or scalp roots.
-    Preserve the authored X/Y waves; lower nearly horizontal shoulder spans.
-    """
-    if len(points) < 4:
+def drape_loose_lock(points, shells, radius, support):
+    """Keep a cascading lock on one side of the shoulder without lifting its crest."""
+    settings = support["downward_tail"]
+    top = settings["start_m"]
+    below = points[:, 2] < settings["shoulder_m"]
+    if not below.any():
+        settle_over_shoulder(points, shells, radius, support)
         return
-    top, bottom = settings["height_band_m"]
-    max_slope = settings["max_horizontal_to_drop"]
-    max_drop = settings["max_drop_m"]
-    blend = settings["blend_m"]
-    if not (top > bottom and max_slope > 0 and max_drop > 0 and blend > 0):
-        raise ValueError("Invalid downward-tail controls")
-    original = points.copy()
-    arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(original, axis=0), axis=1))]
-    if arc[-1] < 0.035:
-        return
-    if original[:, 2].min() > bottom or original[:, 2].max() < top:
-        return
-    drop = np.zeros(len(points))
+    # Use the authored lower curl to choose the chest or back once for the whole lock.
+    sign = 1 if np.median(points[below, 1]) >= support["pivot_yz_m"][0] else -1
+    normal = Vector((0, sign, 0))
+    displacement = np.zeros(len(points))
+    for i, (x, y, z) in enumerate(points):
+        if z >= top:
+            continue
+        for shell in shells:
+            origin = Vector((x, sign * 0.60, z))
+            hit, face_normal, _, _ = shell.ray_cast(origin, -normal, 0.76)
+            if hit is None or face_normal.dot(normal) <= 0:
+                continue
+            margin = (radius + support["clearance_m"]) / max(0.25, face_normal.dot(normal))
+            displacement[i] = max(displacement[i], sign * (hit.y - y) + margin)
+    # Spread the depth correction primarily over vertical travel. Individual short
+    # segments then follow the torso instead of collecting into a flat shoulder shelf.
+    step = np.abs(np.diff(points[:, 2])) * settings["depth_per_drop"]
     for i in range(1, len(points)):
-        planar = np.linalg.norm(original[i, :2] - original[i - 1, :2])
-        zloss = original[i - 1, 2] - original[i, 2]
-        shortage = max(0.0, planar / max_slope - max(zloss, 0.0))
-        drop[i] = min(max_drop, drop[i - 1] + shortage)
-    shoulder = np.minimum(np.clip((top - original[:, 2]) / blend, 0, 1),
-                          np.clip((original[:, 2] - bottom) / blend, 0, 1))
-    ends = np.minimum(np.clip(arc / blend, 0, 1),
-                      np.clip((arc[-1] - arc) / blend, 0, 1))
-    weights = (shoulder * shoulder * (3 - 2 * shoulder)) * (
-        ends * ends * (3 - 2 * ends))
-    points[:, 2] -= drop * weights
+        displacement[i] = max(displacement[i], displacement[i - 1] - step[i - 1])
+    for i in range(len(points) - 2, -1, -1):
+        displacement[i] = max(displacement[i], displacement[i + 1] - step[i])
+    blend = np.clip((top - points[:, 2]) / settings["blend_m"], 0, 1)
+    points[:, 1] += sign * displacement * blend**2 * (3 - 2 * blend)
 
 
 def simplify(points, lengths, tolerance):
@@ -374,12 +372,12 @@ def tube(points, along, step, radius, shells, drape=None, support=None):
         end = np.clip((p[:, 2] - low) / release, 0, 1)
         weight = (start**2 * (3 - 2 * start)) * (end**2 * (3 - 2 * end))
         p[:, :2] += weight[:, None] * np.asarray(drape["offset_xy_m"])
-    if support:
+    if support and support.get("downward_tail"):
+        drape_loose_lock(p, shells, radius, support)
+    elif support:
         settle_over_shoulder(p, shells, radius, support)
     elif not drape:
         settle_on_outfit(p, shells, radius)
-    if support and support.get("downward_tail"):
-        settle_downward_tail(p, support["downward_tail"])
     keep = simplify(p, dist, radius * 0.44)
     p, dist = p[keep], dist[keep]
     tangent = np.gradient(p, axis=0)
@@ -695,6 +693,20 @@ def make_lod(
     mesh.polygons.foreach_set("vertices", triangles.astype(np.int32).ravel())
     mesh.update(calc_edges=True)
     mesh.polygons.foreach_set("use_smooth", np.ones(len(triangles), dtype=bool))
+    if "lock_normal_blend" in recipe:
+        # At phone resolution a pixel covers several triangular strands. Light them
+        # partly as one lock while retaining the authored relief of the crown braid.
+        normals = np.empty_like(vertices, dtype=np.float32)
+        mesh.vertices.foreach_get("normal", normals.ravel())
+        envelope = vertices - np.array([0.0, -0.006, 1.56])
+        envelope[:, 1] *= 0.78
+        envelope[:, 2] = np.maximum(0, envelope[:, 2]) * 0.92
+        envelope /= np.maximum(np.linalg.norm(envelope, axis=1, keepdims=True), 1e-8)
+        weight = np.full((len(vertices), 1), recipe["lock_normal_blend"])
+        weight[np.concatenate(tags)[:, 2] == 0] *= 0.48
+        normals = normals * (1 - weight) + envelope * weight
+        normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-8)
+        mesh.normals_split_custom_set_from_vertices(normals)
     attr = mesh.attributes.new("_AVENSKY_GROOM", "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", np.concatenate(tags).astype(np.float32).ravel())
     attr = mesh.color_attributes.new(
@@ -703,6 +715,8 @@ def make_lod(
     attr.data.foreach_set("color", np.concatenate(colors).astype(np.float32).ravel())
     mat = bpy.data.materials.new("Wave strands")
     mat.use_nodes = True
+    if "lock_normal_blend" in recipe:
+        mat.use_backface_culling = True  # Closed fibers need only their outward faces.
     nodes = mat.node_tree.nodes
     shader = nodes.get("Principled BSDF")
     shader.inputs["Roughness"].default_value = 0.50
