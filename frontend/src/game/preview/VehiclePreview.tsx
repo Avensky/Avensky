@@ -340,16 +340,18 @@ export function VehiclePreview({
           offset.copy(FITTING_BODY_DIRECTION).multiplyScalar(body.distance * scale);
           orientFittingCameraOffset(offset, anchorRotation, true);
         } else if (view.camera === "Selected item") {
-          const key = [anchor.uuid, anchor.children[0]?.uuid, view.focusRevision, view.selectedPiece, driver?.wardrobe?.set, driver?.wardrobe?.shirt, driver?.wardrobe?.waist, driver?.appearance?.glasses, width, height, area?.width, area?.height].join(":");
+          const bag = view.selectedPiece === "bag" ? findPreviewAnchor(aim.anchors, anchor, "driver-shop-bag") : undefined;
+          const frameSpace = bag ?? anchor.parent!.parent!;
+          const key = [anchor.uuid, anchor.children[0]?.uuid, bag?.uuid, bag?.children[0]?.uuid, view.focusRevision, view.selectedPiece, driver?.wardrobe?.set, driver?.wardrobe?.shirt, driver?.wardrobe?.waist, driver?.appearance?.glasses, width, height, area?.width, area?.height].join(":");
           if (aim.itemKey !== key) {
-            const shot = clothingFrame(anchor, view.selectedPiece, fov, area?.width && area.height ? area.width / area.height : aspect);
-            // Keep the selected region attached to the stage, not to the rotating clothing.
+            const shot = clothingFrame(bag ?? anchor, view.selectedPiece, fov, area?.width && area.height ? area.width / area.height : aspect);
+            // Follow the animated bag grip. Garments keep the existing fixed stage shot.
             aim.itemCenter.copy(shot.center);
-            anchor.parent!.parent!.worldToLocal(aim.itemCenter);
+            frameSpace.worldToLocal(aim.itemCenter);
             aim.itemDistance = shot.distance * height / Math.max(1, area?.height || height);
             aim.itemKey = key;
           }
-          anchor.parent!.parent!.localToWorld(target.copy(aim.itemCenter));
+          frameSpace.localToWorld(target.copy(aim.itemCenter));
           radius = aim.itemDistance / MathUtils.clamp(view.zoom, CHARACTER_ZOOM_MIN, CHARACTER_ZOOM_MAX);
           anchor.parent!.parent!.getWorldQuaternion(anchorRotation);
           orientFittingCameraOffset(offset.set(0, radius * .06, radius), anchorRotation, characterOnly);

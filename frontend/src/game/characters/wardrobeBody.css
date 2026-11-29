@@ -131,3 +131,11 @@
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 56%) auto;
   }
 }
+
+.character-body-style .hairstyle-detail {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
+.hairstyle-detail-picture { flex: none; width: min(45%, 9rem); align-self: center; }
+.hairstyle-detail-picture .profile-portrait-frame,
+.hairstyle-detail-picture .character-portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.character-body-style .wardrobe-item-actions { flex: none; }

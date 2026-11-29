@@ -171,8 +171,8 @@ button.character-header-profile { cursor: pointer; }
   --turn-gap: 2px;
   display: grid;
   grid-template:
-    "stage    rotation"  auto
     "stage    inspector" minmax(0, 1fr)
+    "rotation inspector" auto
     "recovery inspector" auto / minmax(0, 1fr) var(--inspector-width, clamp(270px, 37%, 490px));
   gap: 2px clamp(6px, .9vw, 15px);
   flex: 1;
@@ -183,6 +183,9 @@ button.character-header-profile { cursor: pointer; }
   box-sizing: border-box;
 }
 .character-stage { grid-area: stage; min-height: 0; pointer-events: none; }
+@media (min-width: 761px), (orientation: landscape) {
+  .character-page > .character-stage { grid-row: 1 / 3; }
+}
 .character-page--setup > .character-controls { grid-area: inspector; min-height: 0; }
 .character-controls.menu-panel-frame {
   --menu-panel-fill: var(--app-panel);
