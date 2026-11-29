@@ -61,3 +61,20 @@ test('rank unlocks are fail closed, including malformed and missing attributes',
  }
  assert.ok(catalog.entries.filter(e=>e.eligibility.universal).every(e=>!e.eligibility.speakerRanks));
 });
+
+test('garage poke requires a deliberate burst and obeys local cooldown',()=>{
+ const director=createDialogueDirector(catalog);
+ const trigger=catalog.triggers.find(t=>t.id==='garage.poke');
+ assert.equal(trigger.scope,'self');
+ assert.equal(trigger.cooldownSeconds,30);
+ const actor={id:'self',consents:true,traits:{joker:5}};
+ director.setScene({key:'garage',context:'garage',speakerId:'self'});
+ const event=(id,time,fields)=>({id,sceneKey:'garage',context:'garage',triggerId:trigger.id,event:trigger.event,source:trigger.source,occurredAt:time,actors:{self:actor},fields});
+ assert.equal(director.submit(event('one',0,{deliberateTap:true,burstCount:1}),0),'predicate');
+ assert.equal(director.submit(event('drag',1,{deliberateTap:false,burstCount:3}),1),'predicate');
+ assert.equal(director.submit(event('poke',2,{deliberateTap:true,burstCount:3}),2),'started');
+ assert.equal(director.getSnapshot().triggerId,'garage.poke');
+ assert.equal(director.getSnapshot().audio,null);
+ director.tick(10000);
+ assert.equal(director.submit(event('again',10000,{deliberateTap:true,burstCount:3}),10000),'cooldown');
+});
