@@ -177,7 +177,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       </AngledHeaderLeft>
     </header>
     <div ref={panel} id={scope + "-panel"} role="tabpanel" aria-labelledby={scope + step}
-      className="creator-panel" data-creator-step={step}
+      className="creator-panel" data-creator-step={step} data-build-section={final ? buildSection : undefined}
       onPointerUpCapture={event => {
         if (event.pointerType === "mouse" && event.button !== 0) return;
         const option = (event.target as Element).closest<HTMLElement>('[data-creator-option]:not([aria-disabled="true"])');
@@ -188,7 +188,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       onFocusCapture={event => {
         if (event.target.matches("[data-creator-option],[data-creator-name-nav]")) event.target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }}>
-      <h1>{labels[step]}</h1>
+      <h1>{final ? "Character build" : labels[step]}</h1>
       {(step === "gender" || step === "looks") && <div key={step} className="creator-options creator-portraits" role="group"
         aria-label={labels[step]}>
         {step === "gender" ? starterFaces.map(({ character, choice: face }) => {
