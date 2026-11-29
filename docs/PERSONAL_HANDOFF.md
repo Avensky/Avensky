@@ -92,7 +92,7 @@ Rollback by reverting catalog revision, not deleting original storage keys.
 
 ## Other completed and pending work
 
-- PR #153 / feat/dialogue-catalog-v1: 395 original dialogue lines, 80 triggers,
+- PR #153 / feat/dialogue-catalog-v1 (merged into main at 85fe150ae168fac892235c7bb5be28d815b2b681): 395 original dialogue lines, 80 triggers,
   48 universal commands, garage/workshop subtitle director, RPG point pools,
   five layered growth tiles, independent Character/Wardrobe/Profile routes,
   local repeated-tap reactions and six tactical wheels plus personal map
@@ -100,12 +100,12 @@ Rollback by reverting catalog revision, not deleting original storage keys.
   merged). No generated audio, server-side point migration, focused training,
   world-space ping indicators or multiplayer broadcast. Personal map pings
   and command previews are explicitly local and not server accepted.
-- Latest prior quick-ui-build and dialogue tests passed, but staging-pointer
-  tests failed on the old combined character tab contract and old Personality
-  page layout. The branch has revised regression tests for distinct tabs,
-  one-layer navigation, point selection and restored focus. Check actual
-  latest CI; do not claim these changes passed unless the workflow is green.
-  Finish staging build and browser/phone/controller QA before main integration.
+- The earlier staging-pointer test failures were addressed by exercising the
+  actual distinct tabs, one-layer navigation, point selection and restored focus.
+  At head 8e152b4c3907506b759e8402f4cedf8ba9810774, dialogue workflow
+  46321540825 and both Cloud asset streaming jobs in run 46321540823 passed.
+  PR #153 is merged. Verify the combined main deployment, browser, phone and
+  controller QA separately; no physical-device validation is claimed.
 - PR #132: older Wardrobe layered layout and illustrated tile implementation;
   conflicts with main. Compare current main behavior and port only missing,
   tested changes, not the whole stale branch.
