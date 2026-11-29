@@ -140,3 +140,30 @@ python3 staging_upload.py --source . --manifest catalog.json --server-identity -
 # Read-only receipt check
 python3 staging_upload.py --source . --manifest catalog.json --server-identity --verify-remote
 ```
+
+## Direct uploads and readable wardrobe folders
+
+The private bucket has two views of each released model. The game reads `staging/objects/<full-sha256>`. Operators browse the actual GLBs under `staging/objects/hairstyles/` and `staging/objects/tops/`. The label comes first in each filename. The twelve-character suffix identifies its fit revision. Keep existing game keys in place. A new fit gets a new key in each view. The named copies use additional private bucket storage.
+
+### Enable the publisher once
+
+1. In the AWS account that owns `caring-vegan`, an IAM administrator runs [enable-wardrobe-role.sh](enable-wardrobe-role.sh) in AWS CloudShell. This sets up a dedicated role for Avensky’s main branch to read and write only `staging/objects/*`. It reuses an existing GitHub OIDC provider or creates one. For a previously created publisher role with this trust and grant, use its ARN directly. The game reader and deployment SSH key serve separate purposes.
+2. In the **Avensky/Avensky** repository, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Set `STAGING_ASSET_ROLE_ARN` to the role ARN. For accounts with customized GitHub OIDC subjects, set the trust to the actual main-branch subject. The setup script uses this repository’s immutable owner and repository IDs.
+3. Run the private publisher below to confirm access. A successful ticket job authorizes delivery. The local publisher prints a confirmation for each model only after reading both objects back and hashing the actual bytes.
+
+### Publish the next pack
+
+On the machine holding the private fits, use Python 3.11+, OpenSSL 3 and a GitHub CLI session with permission to dispatch workflows and download artifacts. From a checkout of the approved main catalog, run:
+
+```sh
+python3 scripts/assets/wardrobe_delivery.py publish /private/Avensky-Staging-Wardrobe-Pack.zip
+```
+
+The command checks the whole pack, requests a short-lived grant from GitHub Actions, and streams the GLBs **directly to the private bucket**. It accepts both the game ZIP and the named-folder ZIP. Existing correct objects pass readback and mismatches fail. Rerun after an interruption. For automatic delivery during fitting, add `--publish` to the existing `wardrobe_pack.py --source DIR --output PACK.zip` build command. If authorization fails, the built ZIP can be retried with the command above. No workstation is needed when a cloud fitting agent holds the exports. The GitHub runner receives a public certificate and returns an encrypted ticket; model bytes stay on the private export machine and in the bucket.
+
+For an agent with a GitHub connector and no authenticated local `gh` session:
+
+1. Run `python3 scripts/assets/wardrobe_delivery.py recipient /private/this-release` in a new private directory. Copy **only** its `recipient.pem` to `scripts/assets/upload-recipient.pem` in the focused catalog PR. Keep `private.pem` with the private pack. Merging the public certificate into main triggers **Authorize private wardrobe upload**. The same job can be re-run from Actions if the ticket expires while the recipient certificate is valid.
+2. Download the matching run’s `wardrobe-ticket` artifact and extract `ticket.cms`. Run `python3 scripts/assets/wardrobe_delivery.py send /private/pack.zip /private/this-release/private.pem /private/ticket.cms`. Record the verified filenames and any failures. A lost private key requires a fresh recipient. Upload links expire after fifteen minutes.
+
+For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --source DIR --output Folders.zip --folders-only`. Extract it, open **Lightsail → Storage → caring-vegan → Objects → staging → objects**, then upload the two directories. This adds the named copies for a batch whose game keys are already present. The original game ZIP continues to work with **Load wardrobe pack**.

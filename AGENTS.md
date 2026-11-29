@@ -43,3 +43,4 @@ Workflow
 - Preserve existing saved profile schema and IDs, unless a migration is implemented and tested.
 - When a task changes the alpha status, update the relevant README/readiness documentation with remaining blockers.
 - Always differentiate candidate, fitted, provisionally approved, fully approved, integrated, tested on a physical device and ready to ship.
+- For private wardrobe deliveries and organizing existing hashes, follow [direct bucket uploads](scripts/assets/README.md#direct-uploads-and-readable-wardrobe-folders). Retain the private recipient key with the private fits through remote readback. Only the public certificate belongs in a catalog PR.

@@ -1,0 +1,68 @@
+name: Authorize private wardrobe upload
+run-name: Wardrobe upload ${{ inputs.request_id || github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      recipient:
+        description: Base64 public delivery certificate (defaults to the reviewed certificate on main)
+        type: string
+      request_id:
+        description: Delivery request identifier
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/upload-recipient.pem
+
+permissions: {}
+
+jobs:
+  authorize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check staging role configuration
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE" ]; then
+            echo "::error::Set the repository Actions variable STAGING_ASSET_ROLE_ARN to the staging asset publisher role. See scripts/assets/README.md."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/assets
+            packages/wardrobe-catalog
+      - name: Prepare public recipient and signing tools
+        env:
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          if [ -n "$RECIPIENT" ]; then
+            printf %s "$RECIPIENT" | base64 --decode > "$RUNNER_TEMP/recipient.pem"
+          else
+            cp scripts/assets/upload-recipient.pem "$RUNNER_TEMP/recipient.pem"
+          fi
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 900
+          python -m pip install --quiet boto3==1.40.76
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+          role-duration-seconds: 1800
+          role-session-name: avensky-wardrobe-${{ github.run_id }}
+          mask-aws-account-id: true
+      - name: Seal fifteen-minute upload grants for approved catalog objects
+        run: python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wardrobe-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1
