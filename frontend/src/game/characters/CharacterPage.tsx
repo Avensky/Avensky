@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { readLocalCharacter, writeLocalCharacter } from "./localOutfits";
 import { ControllerAction } from "../../components/controller";
 import { MenuBackButton } from "../../components/menus/MenuFrame";
+import { notifyWardrobeCommitted } from "../dialogue/garageDialogueRuntime";
 import { requestSocial } from "../../net/socialClient";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
@@ -183,8 +184,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
           if (profile.view?.profile.id !== owner || !confirmed || confirmed.id !== next.id || !characterLook(confirmed)) {
             throw Error("The server did not confirm the equipped outfit. Reconnect and retry the save.");
           }
+          const previous = acknowledged.current;
           profile.acknowledgeProgression(owner, progression => ({ ...progression, character: confirmed }), result);
           acknowledged.current = useSocialStore.getState().view?.profile.progression?.character ?? confirmed;
+          if (!queued.current.size && canEditCharacter()) notifyWardrobeCommitted(previous, acknowledged.current);
           setLocked(true);
         } catch (error) {
           // Keep another model's pending edits and the order in which the player selected them.
@@ -264,8 +267,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   function saveLocalCharacter(next: CharacterChoice) {
     if (!canEditCharacter()) return;
     try {
+      const previous = acknowledged.current;
       writeLocalCharacter(next);
       acknowledged.current = next;
+      notifyWardrobeCommitted(previous, next);
       setStatus("local");
       notify("Saved on this device.");
       setLocked(true);
@@ -672,3 +677,4 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
     </div>
   );
 }
+
