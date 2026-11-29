@@ -62,8 +62,12 @@ and signature emotes; selecting points does not change the rig or clothing.
 Use the secondary controller cycle (LT/RT or 1/3), directional controls, and
 the shared game button for adjustments. In Wardrobe → Details, the active
 character can spend additional points. The 50 rank-gated lines are original
-catalog entries, not UI-only mock dialogue. Locked previews are explicitly
-labeled. Missing or out-of-range actor ranks cannot unlock entries.
+catalog entries, not UI-only mock dialogue. The preview reads the actual catalog
+through rankDialogue.mjs, which also supplies the director's rank check. Locked
+previews are explicitly labeled. Missing, unknown or out-of-range actor ranks
+cannot unlock entries. Selecting a row changes only the preview, never the
+allocation or live dialogue; +/− commits points independently. Preview audio
+is not generated or played.
 
 | Pool | Initial spendable points | Rank range | Per ten character levels |
 | --- | --- | --- | --- |
@@ -84,6 +88,23 @@ there is no Rust profile schema migration or cloud synchronization yet. No
 points affect combat, health, driving performance, sensors, permissions or
 access to tactical commands. Do not use these local values in a server
 authority decision.
+
+### Compact creator layout
+
+The character and existing left-side garage framing remain unchanged. The final
+creator step uses a right-side inspector with a stable section selector, compact
+budget bar, independently scrolling allocation rows and selected rank dialogue
+preview. The name and existing Create/Continue action stay reachable. Wide panels
+show the preview alongside the list; short landscape layouts use a side preview
+when there is space, otherwise a compact stacked preview. Very short layouts
+scroll rather than hiding the controls. Touch targets remain at least 44 CSS px.
+The row's preview button remains focusable at a rank cap or zero budget; disabled
+increment/decrement controls return focus to that row after an edit. The existing
+secondary controller cycle selects and focuses the corresponding section. No new
+palette, modal or camera shot is introduced. Review 1920×1080, 1280×720,
+844×390 and 640×360 in Pit Wall and Navy, with controller, touch and keyboard,
+including enlarged text, capped and depleted budgets, switching sections, and
+returning from name entry. Browser/device verification remains required.
 
 ### Focused training and server migration (next)
  
@@ -123,7 +144,7 @@ to server-owned validation and migration before enabling multiplayer use.
 
 ## Verification
 
-From repository root: `npm run test:dialogue` (catalog, director and progression suites).
+From repository root: `npm run test:dialogue` (catalog, director, progression and rank-preview suites).
 The original catalog readback passed 766 inline assertions; the initial director
 function passed 28 inline behavioral checks; the new progression model passed
 17 inline budget, cap, validation and unlock checks. The saved Node test suite and full
