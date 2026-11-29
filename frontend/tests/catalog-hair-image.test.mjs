@@ -32,10 +32,10 @@ test("a published hairstyle reopens from disk and a changed model or framing rep
   assert.equal(await read("bust", "release-b"), "6");
 });
 
-test("Mia's saved straight-on portrait is replaced even on the same release", async t => {
+test("Mia's old color portrait is replaced even on the same release", async t => {
   const jobMia = { ...job, look: { ...job.look, appearance: { hair: "Mia_01" } } };
-  const old = encodeURIComponent(JSON.stringify(["clothed-front-v1", "test-release", "portrait"]));
-  let stored = new Response("straight-on", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
+  const old = encodeURIComponent(JSON.stringify(["top05-three-quarter-v3", "test-release", "portrait"]));
+  let stored = new Response("original-color", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
   globalThis.caches = { open: async () => ({
     match: async () => stored.clone(),
     put: async (_, response) => { stored = response; },

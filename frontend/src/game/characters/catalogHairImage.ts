@@ -3,7 +3,7 @@ import type { PortraitJob } from "./characterPortraitJob";
 const CACHE = "avensky-catalog-hair-images";
 const REVISION = "X-Avensky-Preview";
 const MAX_IMAGES = 48;
-const FRAMING = "top05-three-quarter-v3";
+const FRAMING = "top05-chestnut-three-quarter-v4";
 
 /** Only the fixed catalog models use disk storage. A release or framing change
  * replaces the image for that cut in the same slot. */
