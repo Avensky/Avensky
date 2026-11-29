@@ -1,47 +1,263 @@
-/* Inherit the live garage theme; never cover the actor or introduce a palette. */
-.personality-build-tabs { display:flex; gap:2px; overflow-x:auto; pointer-events:auto; }
+/* Compact allocation inspector. Shared garage palette, no independent theme. */
+.personality-build-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
 .personality-build-tab {
-  flex:1 0 auto; min-height:44px; padding:3px 8px; color:var(--garage-menu-ink,var(--app-text));
-  background:var(--garage-menu-row,var(--app-panel)); border:0; border-radius:0;
-  --frame-line-color:var(--garage-menu-line,var(--app-line)); font-weight:750; font-style:italic;
-  font-size:calc(.8rem * var(--menu-text-scale,1)); white-space:nowrap;
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--garage-menu-row, var(--app-panel));
+  color: var(--garage-menu-ink, var(--app-text));
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+  font-weight: 750;
+  font-style: italic;
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+  white-space: nowrap;
 }
-.personality-build-tab:is([aria-pressed=true],:focus-visible) {
-  --frame-line-color:var(--garage-menu-accent,var(--app-accent)); --frame-line-width:2px;
-  background:color-mix(in srgb,var(--app-panel) 75%,var(--app-accent));
+.personality-build-tab:is([aria-pressed="true"], :focus-visible) {
+  --frame-line-color: var(--garage-menu-accent, var(--app-accent));
+  --frame-line-width: 2px;
+  background: color-mix(in srgb, var(--app-panel) 78%, var(--garage-menu-accent, var(--app-accent)));
 }
-.personality-points {display:grid;gap:5px;min-width:0;pointer-events:auto;color:var(--garage-menu-ink,var(--app-text));}
-.personality-points-summary,.personality-unlock {
-  --menu-panel-fill:color-mix(in srgb,var(--app-panel) 84%,transparent);
-  padding:7px 10px;display:grid;gap:3px;
+.personality-points {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: auto;
+  color: var(--garage-menu-ink, var(--app-text));
+  container: point-inspector / inline-size;
+  --point-accent: var(--garage-menu-accent, var(--app-accent));
+  --point-muted: var(--garage-menu-muted, var(--app-muted));
+  --point-edge: var(--garage-menu-line, var(--app-line));
 }
-.personality-points-summary strong {font-size:1.4em;color:var(--app-accent);font-variant-numeric:tabular-nums;}
-.personality-points-summary small,.personality-unlock small,.personality-device-note {font-size:calc(.72rem * var(--menu-text-scale,1));color:var(--garage-menu-muted,var(--app-muted));}
-.personality-point-rows {display:grid;gap:2px;}
+.personality-points-summary, .personality-unlock {
+  --menu-panel-fill: color-mix(in srgb, var(--app-panel) 90%, transparent);
+  --menu-panel-cut: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 7px 10px;
+}
+.personality-points-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 10px;
+  flex-wrap: wrap;
+}
+.personality-budget { font-size: calc(.83rem * var(--menu-text-scale, 1)); }
+.personality-budget strong {
+  color: var(--point-accent);
+  font-size: 1.6em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.personality-budget-meta, .personality-unlock small {
+  font-size: calc(.72rem * var(--menu-text-scale, 1));
+  color: var(--point-muted);
+  line-height: 1.25;
+}
+.personality-points-body {
+  display: grid;
+  grid-template-rows: minmax(44px, 1fr) auto;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.personality-point-rows {
+  display: grid;
+  grid-auto-rows: minmax(44px, auto);
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+.personality-points:not([data-creator-points]) .personality-point-rows {
+  max-height: min(44dvh, 23rem);
+}
 .personality-point-row {
- display:grid;grid-template-columns:minmax(66px,1.2fr) minmax(20px,1fr) 35px 44px 44px;gap:4px;
- align-items:center;min-height:44px;padding-inline:7px 2px;
- background:var(--garage-menu-row,var(--app-panel));border-inline-start:1px solid var(--app-line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 2px;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--garage-menu-row, var(--app-panel));
+  box-shadow: inset 0 0 0 1px var(--point-edge);
 }
-.personality-point-row[data-active] {border-inline-start:2px solid var(--app-accent);}
-.personality-point-name {font-size:calc(.82rem * var(--menu-text-scale,1));font-weight:650;overflow-wrap:anywhere;}
-.personality-point-marks {display:flex;gap:2px;min-width:0;}
-.personality-point-marks i {height:10px;flex:1;min-width:1px;background:var(--app-raised);border:1px solid var(--app-line);}
-.personality-point-marks i[data-filled] {background:var(--app-accent);border-color:var(--app-accent);}
-.personality-point-number {text-align:right;font-size:.75rem;font-variant-numeric:tabular-nums;}
+.personality-point-row:first-child {
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px);
+}
+.personality-point-row:last-child {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.personality-point-row[data-active] {
+  box-shadow: inset 0 0 0 1px var(--point-accent);
+  background: color-mix(in srgb, var(--garage-menu-row, var(--app-panel)) 85%, var(--point-accent));
+}
+.personality-point-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(20px, .75fr) auto;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 5px 3px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  touch-action: pan-y;
+}
+.personality-point-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: calc(.82rem * var(--menu-text-scale, 1));
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.personality-point-name .menu-icon { flex: none; width: 1em; height: 1em; color: var(--point-muted); }
+.personality-point-row[data-active] .menu-icon { color: var(--point-accent); }
+.personality-point-marks { display: flex; gap: 2px; min-width: 0; }
+.personality-point-marks i {
+  height: 9px;
+  flex: 1 1 0;
+  min-width: 1px;
+  box-sizing: border-box;
+  background: var(--app-raised);
+  border: 1px solid var(--point-edge);
+}
+.personality-point-marks i[data-filled] {
+  background: var(--point-accent);
+  border-color: var(--point-accent);
+}
+.personality-point-number {
+  color: var(--garage-menu-ink, var(--app-text));
+  text-align: right;
+  font-size: calc(.72rem * var(--menu-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .personality-point-control {
- min-width:44px;min-height:44px;color:var(--garage-menu-ink,var(--app-text));background:var(--app-panel);
- border:0; border-radius:0; font-size:1.2rem;--frame-line-color:var(--app-line);
+  display: grid;
+  place-items: center;
+  justify-self: stretch;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--garage-menu-ink, var(--app-text));
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: 1.25rem;
+  --frame-line-color: var(--point-edge);
+  --frame-top-cut: 5px;
+  --frame-bottom-cut: 5px;
+  touch-action: pan-y;
 }
-.personality-point-control:focus-visible {--frame-line-width:2px;--frame-line-color:var(--app-accent);background:var(--app-raised);}
-.personality-unlock header {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;}
-.personality-unlock p {margin:0;font-size:calc(.8rem * var(--menu-text-scale,1));}
-.personality-unlock-quote {color:var(--app-text);font-weight:600;}
-.personality-unlock-locked {color:var(--app-muted);}
-.creator-panel[data-creator-step=personality] {width:min(46%,35rem);pointer-events:auto;}
-@media (orientation:landscape) and (max-height:480px) {
- .creator-panel[data-creator-step=personality] {width:min(54%,35rem);}
- .personality-point-row {grid-template-columns:minmax(58px,1fr) minmax(12px,.7fr) 30px 44px 44px;gap:3px;}
+.personality-point-control:is(:focus-visible, [data-pressing]) {
+  --frame-line-width: 2px;
+  --frame-line-color: var(--point-accent);
+  background: var(--app-raised);
 }
-@media (orientation:portrait) {.creator-panel[data-creator-step=personality] {width:100%;}}
-@media (max-width:350px) {.personality-point-marks {display:none;} .personality-point-row{grid-template-columns:minmax(60px,1fr) 32px 44px 44px;}}
+.personality-point-preview:focus-visible {
+  outline: 2px solid var(--point-accent);
+  outline-offset: -3px;
+}
+.personality-point-control[aria-disabled="true"] { opacity: .42; }
+.personality-unlock {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.personality-unlock header, .personality-unlock-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.personality-unlock header strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--point-accent);
+  font-style: italic;
+  font-size: calc(.95rem * var(--menu-text-scale, 1));
+}
+.personality-unlock header .menu-icon { width: 1.1em; height: 1.1em; flex: none; }
+.personality-unlock p {
+  margin: 0;
+  font-size: calc(.82rem * var(--menu-text-scale, 1));
+  line-height: 1.35;
+}
+.personality-unlock-description { color: var(--point-muted); }
+.personality-unlock-sample {
+  border-top: 1px solid var(--point-edge);
+  padding-top: 4px;
+  display: grid;
+  gap: 2px;
+}
+.personality-unlock-quote { color: var(--garage-menu-ink, var(--app-text)); font-weight: 650; }
+.personality-unlock-sample[data-locked] .personality-unlock-quote { color: var(--point-muted); font-style: italic; }
+.personality-unlock-footer {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--point-edge);
+  padding-top: 4px;
+}
+@container point-inspector (min-width: 39rem) {
+  .personality-points-body { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: minmax(44px, 1fr); }
+  .personality-unlock { align-self: start; max-height: 100%; overflow-y: auto; }
+}
+@container point-inspector (max-width: 23rem) {
+  .personality-point-name .menu-icon { display: none; }
+  .personality-point-preview { grid-template-columns: minmax(0, 1fr) minmax(12px, .6fr) auto; gap: 4px; padding-inline: 5px 3px; }
+  .personality-point-marks { gap: 1px; }
+}
+@container point-inspector (max-width: 18rem) {
+  .personality-point-preview { grid-template-columns: minmax(0, 1fr) auto; }
+  .personality-point-marks { display: none; }
+}
+/* On short landscape screens retain the selected quote and rank, but put
+   secondary explanatory text below the fold in the scroll fallback. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .personality-points-summary { padding: 5px 8px; }
+  .personality-unlock { padding: 5px 8px; gap: 3px; }
+  .personality-unlock-description { display: none; }
+  .personality-unlock-footer { border: 0; padding: 0; }
+  .personality-unlock-footer small:first-child { display: none; }
+  .personality-unlock p { font-size: calc(.78rem * var(--menu-text-scale, 1)); }
+  .personality-unlock { max-height: min(34dvh, 9rem); overflow-y: auto; }
+}
+@media (forced-colors: active) {
+  .personality-point-row[data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .personality-point-marks i[data-filled] { background: Highlight; forced-color-adjust: none; }
+}
