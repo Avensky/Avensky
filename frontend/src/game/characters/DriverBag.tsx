@@ -46,6 +46,8 @@ function BagModel({ url, colors }: { url: string; colors?: PieceColors }) {
 export function DriverBag({ driver, colors }: { driver: Object3D; colors?: PieceColors }) {
   const holder = useRef<Group>(null);
   const fit = useMemo(() => createHeldBagFit(driver), [driver]);
+  // The selection camera can measure the prop before the first animation frame.
+  useLayoutEffect(() => { if (holder.current) fit?.(holder.current); }, [fit]);
   useFrame(() => {
     if (holder.current) fit?.(holder.current);
   });

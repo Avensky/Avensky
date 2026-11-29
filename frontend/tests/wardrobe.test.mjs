@@ -168,7 +168,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
  HTMLElement.prototype.attachEvent=()=>{};
  HTMLElement.prototype.detachEvent=()=>{};
  try{
-  vite=await createServer({define:{__WARDROBE_SET_IDS__:JSON.stringify(['gothic-01','gothic-02','gothic-03','gothic-04','gothic-05']),
+  vite=await createServer({define:{__FITTED_HAIR_IDS__:JSON.stringify(['hair-01']),__WARDROBE_SET_IDS__:JSON.stringify(['gothic-01','gothic-02','gothic-03','gothic-04','gothic-05']),
    __STANDALONE_CORSET_LODS__:JSON.stringify({'gothic-02':{garage:true,mobile:false},'gothic-04':{garage:true,mobile:true},
     'gothic-underbust-vest':{garage:true,mobile:true},'gothic-underbust-vest-original-cut':{garage:true,mobile:true},
     'gothic-underbust-vest-tucked':{garage:true,mobile:true}}),
@@ -364,6 +364,55 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).wardrobeTrial.set,'gothic-05');
   assert(await beforeClose.current());
   assert.equal(requests.length,1,'opening and leaving a saved preview do not save an equipped character');
+  await open('props');
+  await click('[data-wardrobe-item=empty-hands]');
+  assert.equal(previews.at(-1).prop, undefined);
+  assert.equal(requests.length, 1);
+  await click('[data-discard-item-preview]');
+  assert.equal(previews.at(-1).prop, 'shop-bag');
+  assert.equal(document.activeElement.dataset.wardrobeItem, 'empty-hands');
+  await click('[data-wardrobe-item=empty-hands]');
+  await click('[data-equip-item]');
+  assert.equal(requests.at(-1).character.prop, undefined);
+  async function confirmItem() {
+    const request = requests.at(-1);
+    await act(async () => { client.receiveSocialResult({request_id:request.request_id, ok:true, data:{character:request.character}}); await beforeClose.current(); });
+  }
+  await confirmItem();
+  await click('[data-wardrobe-item=shop-bag]');
+  assert.equal(camera.getState().selectedPiece, 'bag');
+  await click('.dressing-details [data-wardrobe-back]');
+  assert.equal(previews.at(-1).prop, undefined, 'Back abandons the bag preview');
+  await click('.dressing-catalog [data-wardrobe-back]');
+  assert.equal(document.activeElement.dataset.category, 'props');
+  await click('.dressing-categories [data-wardrobe-back]');
+  assert.equal(document.activeElement.dataset.apparelEntry, 'overwear');
+  await open('tops');
+  await click('[data-wardrobe-item=top-02]');
+  while (!document.querySelector('[data-wardrobe-hairstyles]')) await back();
+  await click('[data-wardrobe-hairstyles]');
+  await click('[data-creator-option=hair-01]');
+  assert.equal(previews.at(-1).appearance.hair, 'hair-01');
+  assert.equal(camera.getState().camera, 'Hair');
+  assert.equal(document.querySelector('[data-body-back]').getAttribute('aria-label'), 'Back to Hairstyle');
+  await click('[data-discard-item-preview]');
+  assert.equal(previews.at(-1).appearance.hair, 'natural');
+  assert.equal(document.activeElement.dataset.creatorOption, 'hair-01');
+  await click('[data-creator-option=hair-01]');
+  await click('[data-equip-item]');
+  assert.equal(requests.at(-1).character.appearance.hair, 'hair-01');
+  assert.notEqual(requests.at(-1).character.garments?.top, 'top-02', 'only the inspected style enters the save');
+  assert.equal(previews.at(-1).garments.top, 'top-02', 'the apparel trial remains available');
+  await confirmItem();
+  await click('[data-body-back]');
+  assert.ok(document.activeElement.hasAttribute('data-wardrobe-hairstyles'));
+  await showTab('body');
+  await click('[data-body-section=hairstyle]');
+  await click('[data-creator-option=natural]');
+  await back();
+  assert.equal(previews.at(-1).appearance.hair, 'hair-01');
+  assert.equal(requests.length, 3, 'discard and Back never enqueue a save');
+
  }finally{
   if(root)await act(async()=>root.unmount());await vite?.close();dom.window.close();
   for(const[k,d]of original){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}

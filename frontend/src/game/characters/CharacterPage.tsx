@@ -3,7 +3,7 @@ import { observeWorkshopViewport } from "../preview/workshopViewport";
 import { isMirrorMakeupEmote, MAKEUP_EMOTES } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
 import { FitReview } from "./FitReview";
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type FocusEvent, type Ref } from "react";
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type Ref } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { readLocalCharacter, writeLocalCharacter } from "./localOutfits";
 import { ControllerAction } from "../../components/controller";
@@ -26,6 +26,7 @@ import { CHARACTER_PERSONALITIES, type AnimationFit } from "./characterPersonali
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { FittingAngleRail, FittingZoomRail } from "./FittingCameraToolbar";
 import { DressingRoom, type WardrobeNavigation } from "./DressingRoom";
+import { applyWardrobeItem, type PreviewSlot } from "./WardrobeItemPreview";
 import { WardrobeBody } from "./WardrobeBody";
 import { clothingColorKey, UNDERWEAR_PIECES } from "./clothingPieces";
 import { FittingRotationControls } from "./FittingRotationControls";
@@ -129,7 +130,20 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const [loadedOutfit, setLoadedOutfit] = useState(false);
   const activeTrial = trial?.id === choice.id ? trial : undefined;
   const wardrobeChoice = activeTrial ?? choice;
-  const previewChoice = wardrobeChoice;
+  const [wardrobeHair, setWardrobeHair] = useState(false);
+  const returnToHairTile = useRef(false);
+  const browsingHair = tab === "appearance" && wardrobeHair;
+  const [itemPreview, setItemPreview] = useState<{ slot: PreviewSlot; source: CharacterChoice }>();
+  const item = itemPreview?.source.id === choice.id && (itemPreview.slot === "prop" ? tab === "appearance" && !browsingHair : tab === "body" || browsingHair)
+    ? itemPreview : undefined;
+  const previewChoice = useMemo(() => item ? applyWardrobeItem(wardrobeChoice, item.source, item.slot) : wardrobeChoice, [item, wardrobeChoice]);
+  useLayoutEffect(() => { setItemPreview(undefined); setWardrobeHair(false); }, [tab, choice.id]);
+  useLayoutEffect(() => {
+    if (!wardrobeHair && returnToHairTile.current) {
+      returnToHairTile.current = false;
+      page.current?.querySelector<HTMLElement>("[data-wardrobe-hairstyles]")?.focus();
+    }
+  }, [wardrobeHair]);
   const [locked, setLocked] = useState(Boolean(initialChoice));
   const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "local" | "error">("idle");
   const notify = useScreenNotice();
@@ -373,6 +387,20 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
     update({ ...choice, appearance: { ...characterAppearance(choice), item_colors } }, activeTrial ? next : undefined);
   }
 
+  function previewItem(slot: PreviewSlot, source: CharacterChoice) {
+    if (canEditCharacter()) setItemPreview({ slot, source });
+  }
+  const itemActions = {
+    onDiscard: () => setItemPreview(undefined),
+    onEquip: item && editingAllowed && (!saveToProfile || connectedOwner) ? () => {
+      if (!canEditCharacter()) return;
+      update(applyWardrobeItem(choice, item.source, item.slot),
+        activeTrial && applyWardrobeItem(activeTrial, item.source, item.slot));
+      setItemPreview(undefined);
+      if (saveToProfile) void flush();
+    } : undefined,
+  };
+
   function editBodyAppearance(change: Partial<CharacterAppearance>) {
     const next = { ...choice, appearance: { ...(choice.appearance ?? characterAppearance(choice)), ...change } };
     const preview = activeTrial && { ...activeTrial, appearance: { ...(activeTrial.appearance ?? appearance), ...change } };
@@ -590,10 +618,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       useCharacterPreviewStore.setState({ emote: null, loopEmote: false, automaticEmotes: false, playbackPaused: false, cockpitError: null })
     }>Stop</button>
   </div>;
-  const fitting = tab === "appearance";
+  const fitting = tab === "appearance" && !browsingHair;
   const rotationDisabled = characterTurnLocked(insideCar, emote?.id);
   const vehiclePreview = tab === "emotes" && Boolean(cockpitVehicle);
-  const cameraViews = tab === "body" ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
+  const cameraViews = tab === "body" || browsingHair ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
   const changeCamera = (view: typeof camera) => useCharacterPreviewStore.setState(s => ({ camera: view, zoom: 1, focusRevision: s.focusRevision + 1 }));
   const cameraSelect = insideCar
     ? <FittingCameraSelect views={COCKPIT_CAMERAS} driver view={camera === "Whole car" ? "Whole car" : "Full body"}
@@ -635,7 +663,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   );
 
   return (
-    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : tab}`}
+    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : browsingHair ? "body" : tab}`}
       role="tabpanel" id="character-editor-panel" aria-labelledby={"character-editor-tab-" + tab}
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
@@ -643,8 +671,11 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       {fitting && <DressingRoom navigation={wardrobeNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
+        onOpenHairstyles={() => setWardrobeHair(true)} onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
         onColors={saveClothingColors} />}
-      {tab === "body" && <WardrobeBody choice={previewChoice} onChange={editBodyAppearance}
+      {(tab === "body" || browsingHair) && <WardrobeBody choice={previewChoice} onChange={editBodyAppearance}
+        onBackToApparel={browsingHair ? () => { returnToHairTile.current = true; setWardrobeHair(false); } : undefined}
+        onPreviewHair={next => previewItem("hairstyle", next)} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
       {tab === "details" && <CharacterDetails name={characterName} gender={choice.identity ?? character.gender}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
@@ -656,7 +687,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         {emoteResultsPanel}
         {playback}
       </div>}
-      {(tab === "body" || tab === "details" || tab === "emotes") && angles}
+      {(browsingHair || tab === "body" || tab === "details" || tab === "emotes") && angles}
       {framing}{rotation}
       {status === "error" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--bottom" aria-label="Recover unsaved changes">
         <div className="character-equip" data-controller-row>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
@@ -38,7 +38,8 @@ const cutPhotos: Record<string, string> = {
   Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
 };
 
-export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = "roster" }: {
+export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = "roster", detailId, onInspect }: {
+  detailId?: string; onInspect?: (id: string) => void;
   choice: CharacterChoice;
   onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; onContinue?: () => void; scope?: "roster" | "catalog";
 }) {
@@ -59,7 +60,15 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
   const [missing, setMissing] = useState<HairExport>();
   const [message, setMessage] = useState("");
   const [fileGroom, setFileGroom] = useState<HairGroom>();
-  const showingWaves = (missing?.id ?? selectedStyle?.id) === "Flora_01";
+  const showingWaves = (detailId ?? missing?.id ?? selectedStyle?.id) === "Flora_01";
+  const catalog = scope === "catalog";
+  useLayoutEffect(() => {
+    if (catalog && !detailId) {
+      attempt.current?.abort();
+      setMissing(undefined);
+      setMessage("");
+    }
+  }, [catalog, detailId]);
   const waveGroom = (missing ? fileGroom : appearance.hair_groom) ?? DEFAULT_HAIR_GROOM;
   const wavePhoto = waveGroom.bangs === false
     ? waveGroom.crown_braid === false ? plainWaves : braidedWaves
@@ -106,13 +115,21 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       if (!check?.signal.aborted) setMessage(error instanceof Error ? error.message : "The fitted file could not be opened.");
     }
   }
-  return <div className="creator-preview-field">
+  function portrait(style: typeof styles[number], index: number) {
+    const photo = style.id === "natural" ? choice.id === ROOK_ID ? maleCut : femaleBraid
+      : style.id === "Flora_01" && showingWaves ? wavePhoto : cutPhotos[style.id];
+    return photo
+      ? <span className="profile-portrait-frame" aria-hidden="true"><img className="character-portrait character-portrait--model"
+          src={photo} width={320} height={320} loading="lazy" decoding="async" alt="" /></span>
+      : <ProfilePortrait choice={portraits[index]} welcomePreview={scope} hairstylePreview />;
+  }
+  const detailIndex = styles.findIndex(style => style.id === detailId);
+  return <div className={detailId ? "creator-preview-field hairstyle-detail" : "creator-preview-field"}>
+    {detailIndex >= 0 ? <div className="hairstyle-detail-picture">{portrait(styles[detailIndex], detailIndex)}</div> :
     <div className="creator-options creator-hairstyles" role="group" aria-label="Hairstyles" data-controller-row data-controller-columns="auto">
       {styles.map((style, index) => {
         const selected = appearance.hair === style.id;
-        const pick = () => { void pickHair(style.id); };
-        const photo = style.id === "natural" ? choice.id === ROOK_ID ? maleCut : femaleBraid
-          : style.id === "Flora_01" && showingWaves ? wavePhoto : cutPhotos[style.id];
+        const pick = () => { onInspect?.(style.id); void pickHair(style.id); };
         return <CreatorOption className="hairstyle-card" key={style.id} id={style.id} label={style.label} selected={selected}
           hideTooltip busy={busy} onPick={pick} onFocusOption={() => {
             // If the saved cut is retired or unavailable, entering the tab
@@ -122,15 +139,12 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
           }} onConfirm={onContinue && (() => {
             if (!("previewFromFile" in style && style.previewFromFile) || ready.current.has(style.id)) onContinue();
           })}>
-          {photo
-            ? <span className="profile-portrait-frame" aria-hidden="true"><img className="character-portrait character-portrait--model"
-                src={photo} width={320} height={320} loading="lazy" decoding="async" alt="" /></span>
-            : <ProfilePortrait choice={portraits[index]} welcomePreview={scope} hairstylePreview />}
+          {portrait(style, index)}
         </CreatorOption>;
       })}
-    </div>
-    <span className="creator-preview-caption" role="status">{message || previewLabel}</span>
-    {showingWaves && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Wave styling">
+    </div>}
+    {(message || !detailId) && <span className="creator-preview-caption" role="status">{message || previewLabel}</span>}
+    {showingWaves && (!catalog || (detailId && (missing || selectedStyle?.id === detailId))) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Wave styling">
       {([["bangs", "Bangs"], ["crown_braid", "Crown braid"]] as const).map(([key, label]) => {
         const enabled = waveGroom[key] !== false;
         return <GameButton key={key} variant="menu" selected={enabled} aria-pressed={enabled} disabled={busy}
@@ -144,7 +158,8 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
         useCharacterPreviewStore.setState({ emote: { id: "twirl-a-lock" }, playbackPaused: false })}>Twirl a lock</GameButton>}
     </div>}
     {missing && <WardrobePackPicker key={missing.id} onReady={async () => {
-      if (await restoreHairFile(missing)) {
+      const check = attempt.current;
+      if (await restoreHairFile(missing) && !check?.signal.aborted) {
         ready.current.add(missing.id);
         selectHair(missing.id, missing.id === "Flora_01" ? fileGroom : undefined);
         setMissing(undefined);
