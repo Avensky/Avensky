@@ -7,12 +7,18 @@ type LegacyLocalOutfit = CharacterChoice & {
   localHair?: { id: string; palette: HairPalette; original: boolean; groom?: HairGroom };
 };
 
+function fittedOutfitHair(id: string | undefined) {
+  // The local fitting room used a separate ID for the original-card fit.
+  const savedId = id === "Space_Buns_Original_Cards" ? "Space_Buns" : id;
+  return fittedHair.find(style => style.id === savedId);
+}
+
 /** Older device saves stored the fitting room's visible hair outside CharacterChoice. */
 export function restoreLocalOutfitHair(outfit: LegacyLocalOutfit): CharacterChoice {
   if (!outfit.localHair) return outfit;
   const { localHair, ...choice } = outfit;
   if (choice.id !== "mara-vega") return choice;
-  const style = fittedHair.find(style => style.id === localHair.id);
+  const style = fittedOutfitHair(localHair.id);
   if (!style && localHair.id !== "stock") return choice;
   if (!style) return { ...choice, appearance: { ...characterAppearance(choice), hair: "natural", hair_groom: undefined } };
   return { ...choice, appearance: { ...characterAppearance(choice), hair: style.id, hair_color: "original",
@@ -22,5 +28,5 @@ export function restoreLocalOutfitHair(outfit: LegacyLocalOutfit): CharacterChoi
 
 export function localOutfitHairLabel(outfit: LegacyLocalOutfit) {
   return outfit.localHair?.id === "stock" ? "Long braid and bonnet"
-    : fittedHair.find(style => style.id === (outfit.localHair?.id ?? outfit.appearance?.hair))?.label;
+    : fittedOutfitHair(outfit.localHair?.id ?? outfit.appearance?.hair)?.label;
 }
