@@ -68,7 +68,16 @@
       "4.back under",
       "5.under side"
     ],
-    "clearance_m": 0.0045
+    "clearance_m": 0.0045,
+    "downward_tail": {
+      "height_band_m": [
+        1.51,
+        1.32
+      ],
+      "max_horizontal_to_drop": 1.65,
+      "max_drop_m": 0.075,
+      "blend_m": 0.035
+    }
   },
   "overlay_m": {
     "2.Braid": 0.011
