@@ -32,13 +32,13 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   heroSelectionParent: "mode_select",
   mainWorldJoining: false,
   mainWorldError: "",
-  setScreen: (screen, section?: "account" | "wardrobe" | "vehicle") => {
+  setScreen: (screen, section?: "account" | "wardrobe" | "vehicle" | "character") => {
     if (screen !== "sandbox" && useGarageParking.getState().departurePhase)
       useGarageParking.getState().completeDeparture();
     set({
       screen,
       welcomeSection: screen === "welcome" && section === "account" ? section : null,
-      workshopEntry: screen === "heroes" && (section === "wardrobe" || section === "vehicle") ? section : null,
+      workshopEntry: screen === "heroes" && (section === "wardrobe" || section === "vehicle" || section === "character") ? section : null,
       heroSelectionParent: screen === "hero_select" && get().screen === "main" ? "main" : "mode_select",
       mainWorldJoining: false,
       mainWorldError: "",
