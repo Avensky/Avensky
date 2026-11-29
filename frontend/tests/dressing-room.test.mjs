@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { openApparelCategory } from './fixtures/apparel-navigation.mjs';
+import { colorChannel, openApparelCategory, selectColorChannel } from './fixtures/apparel-navigation.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
@@ -54,34 +54,38 @@ test('corset palettes save independent colors and the Laced Bodice finish', asyn
     });
     root = createRoot(document.querySelector('#root'));
     await act(async () => root.render(h(Palette, { key: 'over', set: 'gothic-01', waist: 'over' })));
-    await pick('[aria-label="Open clothing colors"]');
+    const chooseSwatch = async (group, color) => {
+      await selectColorChannel(group);
+      await pick(`[aria-label="${group} color: ${color}"]`);
+    };
+    await selectColorChannel('Finish');
     const finish = () => [...document.querySelectorAll('[aria-label="Fabric finish"] button')];
     assert.deepEqual(finish().map(button => button.textContent), ['Original', 'Matte', 'Satin', 'Glossy']);
     await act(async () => finish().at(-1).click());
     for (const group of ['Fabric', 'Trim', 'Laces', 'Eyelets', 'Zipper']) {
-      await pick(`[aria-label="${group} color: White"]`);
+      await chooseSwatch(group, 'White');
     }
     assert.deepEqual(readLocalOutfits()['Laced Bodice'].appearance.item_colors['gothic-01:corset'], {
       finish: 'glossy', color: '#ffffff', panel: '#ffffff', laces: '#ffffff', hardware: '#ffffff', closure: '#ffffff',
     });
+    await selectColorChannel('Finish');
     assert.equal(finish().at(-1).getAttribute('aria-pressed'), 'true');
     await pick('[aria-label="Reset piece appearance"]');
     assert.equal(finish()[0].getAttribute('aria-pressed'), 'true');
     assert.equal(readLocalOutfits()['Laced Bodice'].appearance.item_colors, undefined);
 
     await act(async () => root.render(h(Palette, { key: 'tucked', set: 'gothic-01', waist: 'tucked' })));
-    await pick('[aria-label="Open clothing colors"]');
+    await selectColorChannel('Finish');
     assert.equal(finish().length, 4);
-    assert(!document.querySelector('[aria-label="Zipper color"]'), 'Tucked hides its covered zipper');
+    assert(!colorChannel('Zipper'), 'Tucked hides its covered zipper');
     await act(async () => root.render(h(Palette, { key: 'sweetheart-over', name: 'Sweetheart', set: 'gothic-02', waist: 'over' })));
-    await pick('[aria-label="Open clothing colors"]');
-    assert.equal(finish().length, 0, 'the Sweetheart has no Laced Bodice finish controls');
+    assert.equal(colorChannel('Finish'), undefined, 'the Sweetheart has no Laced Bodice finish controls');
     const swatches = [
       ['Fabric', 'Crimson', 'fabric', '#ad444d'], ['Front laces', 'Forest', 'laces', '#5f8962'],
       ['Hip laces', 'Navy', 'accent', '#4b79a4'], ['Eyelets', 'Ink', 'hardware', '#262630'],
       ['Front fasteners', 'White', 'closure', '#ffffff'],
     ];
-    for (const [group, color] of swatches) await pick(`[aria-label="${group} color: ${color}"]`);
+    for (const [group, color] of swatches) await chooseSwatch(group, color);
     const dye = readLocalOutfits().Sweetheart.appearance.item_colors['gothic-02:corset'];
     assert.deepEqual(dye, { color: '#ad444d', laces: '#5f8962', panel: '#4b79a4', hardware: '#262630', closure: '#ffffff' });
     for (const [, , slot, hex] of swatches) {
@@ -98,9 +102,8 @@ test('corset palettes save independent colors and the Laced Bodice finish', asyn
       material.dispose();
     }
     await act(async () => root.render(h(Palette, { key: 'sweetheart-tucked', name: 'Sweetheart', set: 'gothic-02', waist: 'tucked', saved: true })));
-    await pick('[aria-label="Open clothing colors"]');
-    assert(!document.querySelector('[aria-label="Hip laces color"]'), 'the tucked fit hides the hip laces');
-    await pick('[aria-label="Front fasteners color: Forest"]');
+    assert(!colorChannel('Hip laces'), 'the tucked fit hides the hip laces');
+    await chooseSwatch('Front fasteners', 'Forest');
     assert.deepEqual(readLocalOutfits().Sweetheart.appearance.item_colors['gothic-02:corset'], { closure: '#5f8962' });
 
     for (const { name, set, waist, groups, values } of [
@@ -112,10 +115,10 @@ test('corset palettes save independent colors and the Laced Bodice finish', asyn
         values: { color: '#ad444d', panel: '#5f8962', laces: '#4b79a4', lining: '#262630', hardware: '#ffffff' } },
     ]) {
       await act(async () => root.render(h(Palette, { key: set, name, set, waist, saved: true })));
-      await pick('[aria-label="Open clothing colors"]');
-      for (const [group, color] of groups) await pick(`[aria-label="${group} color: ${color}"]`);
+      for (const [group, color] of groups) await chooseSwatch(group, color);
       assert.deepEqual(readLocalOutfits()[name].appearance.item_colors[`${set}:corset`], values);
       for (const [group, color] of groups) {
+        await selectColorChannel(group);
         assert.equal(document.querySelector(`[aria-label="${group} color: ${color}"]`).getAttribute('aria-pressed'), 'true');
       }
       await pick('[aria-label="Reset piece colors"]');
@@ -203,8 +206,15 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
       });
     }
     const find = selector => document.querySelector(selector);
-    const click = async selector => act(async () => { assert(find(selector), selector); find(selector).click(); });
     const back = () => act(async () => assert.equal(navigation.current.back(), true));
+    const click = async selector => {
+      if (find(selector)?.closest('.dressing-wardrobe[hidden]')) await back();
+      await act(async () => {
+        const button = find(selector);
+        assert(button && !button.closest('[hidden]'), selector);
+        button.click();
+      });
+    };
     const open = (category, layer) => openApparelCategory(category, { back, click }, layer);
     root = createRoot(find('#root'));
     preview.setState({ camera: 'Hands', zoom: 1.2 });
@@ -255,7 +265,12 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.match(find(`[data-wardrobe-item=${missingOutfit}]`).textContent, /Pack not installed/);
     await click(`[data-wardrobe-item=${missingOutfit}]`);
     assert.equal(find('.dressing-details').hidden, false, 'unavailable cards can still be inspected');
-    assert.equal(find('.dressing-details dd').textContent, 'Not listed');
+    assert.equal(find('[data-apparel-open-color]'), null, 'an unavailable garment cannot dye the previously worn item');
+    const itemInfo = find('.dressing-details details');
+    assert.equal(itemInfo.open, false);
+    await click('.dressing-details details summary');
+    assert.equal(itemInfo.open, true);
+    assert.equal(itemInfo.querySelector('dd').textContent, 'Not listed');
     assert.equal(find('.fit-review-toggle').getAttribute('aria-expanded'), 'false');
     await click('.fit-review-toggle');
     assert.equal(find('.fit-review-toggle').getAttribute('aria-expanded'), 'true');
@@ -348,7 +363,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await click('[data-wardrobe-item=underwear-bra]');
     assertPiece('bra');
     assert.equal(trials.length, 0, 'inspecting a covered base layer preserves the outfit');
-    assert.equal(find('.dressing-details .dressing-color-toggle').title, 'Bra colors');
+    assert.equal(find('[data-apparel-open-color]').title, 'Bra colors');
     await click('[data-wardrobe-remove=top]');
     assert.deepEqual(trials.at(-1).removedClothing, ['top', 'corset']);
     assert(find('[data-wardrobe-remove=top]').disabled);
@@ -356,16 +371,19 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await click('[data-wardrobe-remove=bottom]');
     assertPiece('briefs');
     assert.deepEqual(trials.at(-1).removedClothing, ['top', 'corset', 'skirt']);
-    assert.equal(find('.dressing-details .dressing-color-toggle').title, 'Briefs colors');
+    assert.equal(find('[data-apparel-open-color]').title, 'Briefs colors');
     const briefsStyles = '[aria-label="Briefs style"] button';
     assert.equal(find(`${briefsStyles}:first-child`).getAttribute('aria-pressed'), 'true');
     await click(`${briefsStyles}:last-child`);
     assert.equal(trials.at(-1).appearance.briefs_style, 'boxer-briefs');
     assert.equal(find(`${briefsStyles}:last-child`).getAttribute('aria-pressed'), 'true');
-    await click('.dressing-details .dressing-color-toggle');
-    await click('.dressing-details [aria-label="Main color: White"]');
+    await click('[data-apparel-open-color]');
+    await selectColorChannel('Main');
+    await click('[aria-label="Main color: White"]');
     assert.deepEqual(changes.at(-1).appearance.item_colors, { 'underwear:briefs': { color: '#ffffff' } });
     assert.equal(changes.at(-1).appearance.briefs_style, 'boxer-briefs', 'boxer briefs share the base layer dye controls');
+    await back();
+    assert.equal(document.activeElement, find('[data-apparel-open-color]'));
     await click(`${briefsStyles}:first-child`);
     assert.equal(trials.at(-1).appearance.briefs_style, undefined, 'switching back restores the legacy default');
     await click('[aria-label="Clear Underwear"]');
@@ -430,10 +448,11 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(changes.at(-1).outfit, 'medieval-05');
     assert.equal(changes.at(-1).garments, undefined, 'a whole outfit clears try-on pieces');
     assert.equal(preview.getState().camera, 'Full body');
-    const outfitColors = '.dressing-details .dressing-color-toolbar';
+    const outfitColors = '[data-detail-page=color]';
     const existingDyes = changes.at(-1).appearance.item_colors;
-    await click(`${outfitColors} .dressing-color-toggle`);
+    await click('[data-apparel-open-color]');
     for (const label of ['Gown fabric', 'Inset panels', 'Hood and cuffs', 'Bodice laces']) {
+      await selectColorChannel(label);
       await click(`${outfitColors} [aria-label="${label} color: White"]`);
     }
     assert.deepEqual(changes.at(-1).appearance.item_colors, {
@@ -444,7 +463,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     }, 'the full-body color control targets the gown and keeps all four dyes');
     await click(`${outfitColors} [aria-label="Reset piece colors"]`);
     assert.deepEqual(changes.at(-1).appearance.item_colors, existingDyes);
-    await click(`${outfitColors} .dressing-color-toggle`);
+    await back();
     assert.equal(find('[data-wardrobe-item=medieval-06]').dataset.alphaStatus, 'provisional');
     assert.match(find('[data-wardrobe-item=medieval-06]').textContent, /Provisional pass/);
     const beltDefaults = [
@@ -456,22 +475,24 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     const selectedDyes = { ...existingDyes };
     for (const [outfit, original] of beltDefaults) {
       await click(`[data-wardrobe-item=${outfit}]`);
-      await click(`${outfitColors} .dressing-color-toggle`);
+      await click('[data-apparel-open-color]');
+      await selectColorChannel('Utility belt');
       assert.equal(find('[aria-label="Custom utility belt color"]').value, original);
       await click(`${outfitColors} [aria-label="Utility belt color: White"]`);
       selectedDyes[`${outfit}:belt`] = { color: '#ffffff' };
       assert.deepEqual(changes.at(-1).appearance.item_colors, selectedDyes);
-      await click(`${outfitColors} .dressing-color-toggle`);
+      await back();
     }
     for (const [outfit, original] of beltDefaults) {
       await click(`[data-wardrobe-item=${outfit}]`);
-      await click(`${outfitColors} .dressing-color-toggle`);
+      await click('[data-apparel-open-color]');
+      await selectColorChannel('Utility belt');
       assert.equal(find('[aria-label="Custom utility belt color"]').value, '#ffffff');
       await click(`${outfitColors} [aria-label="Reset utility belt color"]`);
       delete selectedDyes[`${outfit}:belt`];
       assert.deepEqual(changes.at(-1).appearance.item_colors, selectedDyes);
       assert.equal(find('[aria-label="Custom utility belt color"]').value, original);
-      await click(`${outfitColors} .dressing-color-toggle`);
+      await back();
     }
     await click('[aria-label="Clear Medieval outfits"]');
     assert.equal(changes.at(-1).outfit, DEFAULT_CHARACTER.outfit);

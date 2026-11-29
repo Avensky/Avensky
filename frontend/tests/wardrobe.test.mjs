@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { openApparelCategory } from './fixtures/apparel-navigation.mjs';
+import { openApparelCategory, selectColorChannel } from './fixtures/apparel-navigation.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
@@ -260,10 +260,12 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).bra,true,'the rebuilt Tucked fit accepts the optional bra');
   await click(braToggle);
   assert.equal(previews.at(-1).bra,false);
-  await click('.dressing-color-toolbar [aria-label="Open clothing colors"]');
+  await click('[data-apparel-open-color]');
   for (const slot of ['Main','Binding','Front panel','Lining','Hardware']) {
-    assert(document.querySelector(`.dressing-color-toolbar [aria-label="${slot} color"]`), `Tucked exposes the ${slot} dye group`);
+    await selectColorChannel(slot);
+    assert(document.querySelector(`[data-detail-page=color] [aria-label="${slot} color"]`), `Tucked exposes the ${slot} dye group`);
   }
+  await back();
   await open('tops');
   await click('[data-wardrobe-item="top-02"]');
   assert.equal(previews.at(-1).garments.top,'top-02');

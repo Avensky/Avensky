@@ -36,6 +36,7 @@ Asset rights
 - Do not commit purchased source hair, clothing, character archives, extracted textures or modified commercial models to this public repository without checking redistributable licensing.
 - Prefer source-safe fitting code, manifests, tests, import recipes and documentation. Document any assets that are intentionally installed separately.
 Workflow
+- For Avensky updates, merge the focused PR after its checks pass and verify the staging deployment so the owner can review it on a phone. Honor any request to hold a specific change.
 - Make focused branches and PRs. Do not merge unrelated performance, hair, pose and wardrobe tasks.
 - Preserve existing saved profile schema and IDs, unless a migration is implemented and tested.
 - When a task changes the alpha status, update the relevant README/readiness documentation with remaining blockers.

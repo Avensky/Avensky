@@ -77,6 +77,7 @@ export const GameButton = forwardRef<HTMLDivElement, GameButtonProps>(
         }}
         onPointerUp={(e) => {
           if (pressFeedback) e.currentTarget.removeAttribute("data-pressing");
+          if (e.defaultPrevented) return;
           e.preventDefault();
           if (!disabled && (e.pointerType !== "mouse" || e.button === 0)) onPress?.(e);
         }}

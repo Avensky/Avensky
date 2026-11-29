@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { act } from 'react';
 
 const defaultLayer = {
   outfits: 'outfits', saved: 'outfits', underwear: 'underwear',
@@ -16,4 +17,14 @@ export async function openApparelCategory(category, { back, click }, layer = def
   const selector = `[data-category="${category}"]`;
   if (document.querySelector(selector)) await click(selector);
   assert.equal(document.querySelector('.dressing-catalog')?.hidden, false, `${layer} opens ${category}`);
+}
+
+export function colorChannel(label) {
+  return [...document.querySelectorAll('[data-color-channel]')].find(button => button.textContent.trim() === label);
+}
+
+export async function selectColorChannel(label) {
+  const button = colorChannel(label);
+  assert(button, `Color offers the ${label} channel`);
+  await act(async () => button.click());
 }
