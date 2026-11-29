@@ -1,0 +1,6 @@
+export type DialogueActor = { id: string; consents: boolean; traits?: Record<string, number>; specialties?: Record<string, number> };
+export type DialogueScene = { key: string; context: string; speakerId: string };
+export type DialogueEvent = { id: string; sceneKey: string; context: string; triggerId: string; event: string; source: string; occurredAt: number; fields: Record<string, string | number | boolean>; actors: { self: DialogueActor; A?: DialogueActor; B?: DialogueActor }; relationship?: string; pingId?: string; correlationId?: string };
+export type DialogueSnapshot = Readonly<{ entryId: string; lineId: string; triggerId: string; speakerId: string; subtitle: string; priority: number; emotion: string; delivery: string; emoteCue: string | null; voiceProfile: string; audio: null; expiresAt: number }>;
+export type DialogueDirector = { submit(event: DialogueEvent, now: number): string; tick(now: number): DialogueSnapshot | null; setScene(scene: DialogueScene | null): void; clear(): void; getSnapshot(): DialogueSnapshot | null; subscribe(listener: () => void): () => void };
+export function createDialogueDirector(catalog: unknown, options?: { authorize?: (event: DialogueEvent, scope: string) => boolean }): DialogueDirector;
