@@ -212,6 +212,16 @@ test("the creator preserves an eight-step appearance through registration, name 
     await select("Cat eye");
     assertPreviewCaption("Cat eye");
     await jumpTo("Personality");
+    assert.deepEqual([...document.querySelectorAll("[data-build-tile]")].map(tile=>tile.getAttribute("data-build-tile")), ["attributes","traits","specialties","style","talents"]);
+    assert.equal(button("Neutral"), undefined, "style choices are hidden on the landing layer");
+    await select("Attributes");
+    assert.equal(document.querySelector("[data-build-tile]"), null, "only one child is visible");
+    assert.ok(button("Increase Intellect"));
+    await select("Increase Intellect");
+    assert.equal(button("Preview Intellect, rank 2 of 10")?.getAttribute("aria-label"), "Preview Intellect, rank 2 of 10");
+    await act(async()=>panelAction("back"));
+    assert.equal(document.activeElement, button("Attributes"), "Back restores originating tile focus");
+    await select("Style");
     assert.equal(button("Neutral").getAttribute("aria-pressed"), "true");
     assert.equal(button("Rival"), undefined);
     assert.ok(button("Racer"));
