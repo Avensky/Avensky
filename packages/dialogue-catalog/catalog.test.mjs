@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+const c=JSON.parse(readFileSync(new URL('./catalog.v1.json',import.meta.url),'utf8'));
+const triggers=new Map(c.triggers.map(t=>[t.id,t]));
+const classes=new Set(c.personality.classes.map(p=>p.id));
+const specialties=new Set(c.personality.specialties.map(p=>p.id));
+const matches=(p,fields)=>Object.hasOwn(fields,p.field)&&(p.op==='eq'?fields[p.field]===p.value:p.op==='gte'&&typeof fields[p.field]==='number'&&fields[p.field]>=p.value);
+test('stable unique IDs and valid references',()=>{
+ const ids=new Set();
+ assert.equal(triggers.size,c.triggers.length);
+ for(const e of c.entries){
+  assert(!ids.has(e.id));ids.add(e.id);assert(triggers.has(e.triggerId));
+  assert.equal(e.language,'en-US');assert.equal(e.provenance.thirdPartyText,false);
+  if(e.eligibility.speakerSpecialty)assert(specialties.has(e.eligibility.speakerSpecialty.id));
+  for(const l of e.lines){
+   assert(!ids.has(l.id));ids.add(l.id);assert(l.text.trim());assert.equal(l.subtitle,l.text);
+   assert(!l.personalityPreference||classes.has(l.personalityPreference));
+   assert.deepEqual(l.audio,{status:'pending',assetId:null});
+  }
+  if(e.type==='conversation'){
+   const turns=new Set(e.lines.map(l=>l.id.split('.').at(-1)));
+   assert(turns.has(e.conversation.entryTurn));
+   for(const edge of e.conversation.edges){assert(turns.has(edge.from));assert(turns.has(edge.to));}
+   for(const end of e.conversation.terminalTurns)assert(turns.has(end));
+  }
+ }
+});
+test('universal commands retain neutral fallback and never create pings',()=>{
+ assert.equal(new Set(c.commands.map(x=>x.intent)).size,c.commands.length);
+ for(const cmd of c.commands){
+  assert.equal(cmd.universal,true);assert.equal(cmd.createsPing,false);
+  const t=triggers.get(cmd.triggerId);assert(t);assert.equal(t.source,'server_validated');
+  assert.equal(t.createsPing,false);assert.equal(t.revealTargetLocation,false);
+  assert(c.entries.some(e=>e.triggerId===t.id&&e.eligibility.universal&&e.lines.some(l=>!l.personalityPreference)));
+ }
+ assert.equal(triggers.get('command.go_to_ping').requiresPingId,true);
+ assert(triggers.get('map.ping').predicates.some(p=>p.field==='createdByMinimap'&&p.value===true));
+});
+test('hover, unchanged and unsettled selections cannot qualify',()=>{
+ for(const id of ['wardrobe.item','wardrobe.color','wardrobe.hair','vehicle.select','vehicle.paint']){
+  const t=triggers.get(id);const fields={committed:true,changed:true,selectionSettled:true};
+  assert(t.predicates.every(p=>matches(p,fields)));
+  for(const field of Object.keys(fields))assert(!t.predicates.every(p=>matches(p,{...fields,[field]:false})));
+  assert(!t.predicates.every(p=>matches(p,{})));
+ }
+});
+test('unknown sounds require authorized audible observations without exact locations',()=>{
+ const t=triggers.get('awareness.sound');
+ assert.equal(t.revealTargetLocation,false);
+ assert.equal(t.perception,'audible_only');
+ assert(t.predicates.some(p=>p.field==='audibleToSpeaker'&&p.value===true));
+ assert(t.predicates.some(p=>p.field==='observationShareAllowed'&&p.value===true));
+ assert(!t.predicates.every(p=>matches(p,{audibleToSpeaker:true,visualConfirmed:false})));
+ assert.equal(c.runtimePolicy.noProductionAudio,true);
+});
+test('all triggers have content, positive cooldowns and known predicates',()=>{
+ for(const t of c.triggers){
+  assert(c.entries.some(e=>e.triggerId===t.id));assert(t.cooldownSeconds>0);
+  assert(t.priority>=0&&t.priority<=100);
+  for(const p of t.predicates)assert(['eq','gte'].includes(p.op));
+ }
+ assert.equal(c.personality.budget,16);assert.equal(c.personality.maximumPerClass,5);
+ assert.equal(c.personality.specialtyBudget,4);assert.equal(c.personality.maximumPerSpecialty,2);
+});
