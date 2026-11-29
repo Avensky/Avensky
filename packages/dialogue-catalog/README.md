@@ -1,6 +1,7 @@
 # Avensky dialogue catalog v1
 
-Status: authored draft, not wired to frontend or Rust events. No generated audio.
+Status: draft catalog and client director with local garage/workshop adapters.
+No generated audio; no Rust/network dialogue adapters. Browser build and device review pending.
 The versioned JSON is independent of the voice engine and the runtime.
 
 ## Authoring
@@ -26,6 +27,33 @@ The versioned JSON is independent of the voice engine and the runtime.
 - Emote cues are semantic requests, not actual animation IDs. Map to verified
   existing animations; skip unsupported cues and preserve movement/control state.
 
+## Director and local UI
+
+The pure director in `director.mjs` consumes catalog events with injected monotonic
+clock and an explicit scene and actor. `director.d.mts` defines the frontend API.
+The director validates context, event age, source, predicates and consent; tracks
+cooldowns and bounded repeat history; chooses weighted variants deterministically;
+and advances conversation turns. It drops busy lower-priority events instead of
+queuing stale chatter. Higher priority interrupts an interruptible line; priority
+100 can interrupt a lower-priority protected line. Non-self audience scopes are
+rejected unless an explicitly trusted adapter authorizes them. This is not a
+server security boundary; no multiplayer adapter is installed.
+
+`frontend/src/game/dialogue` integrates the existing committed garage route,
+Heroes workshop readiness, World Editor route, acknowledged wardrobe changes and
+vehicle default/paint saves. No hover, try-on or failed save events. Departure,
+match, health, player session and map events remain unwired. The idle timer starts
+at 45 seconds of inactivity, then 95 seconds between opportunities. It stops for
+menus, hidden tabs, garage driving and loading. Pending audio stays silent.
+
+The subtitle panel reuses `menu-panel-frame`, active `--app-*` palette tokens,
+menu text scale, high-contrast mode and safe-area spacing. Settings → Audio has
+independent subtitle and ambient-chatter switches (on by default for alpha).
+The existing personality enum is provisionally mapped to dialogue weights, with
+no change to saved profile schema or emote selections. Specialty allocation and
+point-based personality UI are future work. Existing voice profiles are not yet
+assigned; the director returns metadata for a future audio/animation consumer.
+
 ## Integration order
 
 1. Inspect actual garage routing and committed wardrobe/vehicle selections. Emit
@@ -48,9 +76,12 @@ The versioned JSON is independent of the voice engine and the runtime.
 
 ## Verification
 
-From repository root: `node --test packages/dialogue-catalog/catalog.test.mjs`.
-This verifies catalog structure and selected predicate contracts, not game runtime,
-audio quality, network security, UI, or device behavior. Runtime integration tests
+From repository root: `npm run test:dialogue` (catalog and director suites).
+The original catalog readback passed 766 inline assertions; the initial director
+function passed 28 inline behavioral checks. The saved Node test suite and full
+frontend build require CI/local execution; do not confuse these with in-browser
+or physical-device validation. The tests check catalog structure and scheduler
+contracts, not audio quality, network security, UI, or device behavior. Runtime integration tests
 must cover event dedupe, priority, cooldowns, missing audio, map gesture separation,
 spoofed commands, cross-team leakage, and interrupted dialogue.
 
