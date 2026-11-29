@@ -49,11 +49,58 @@ menus, hidden tabs, garage driving and loading. Pending audio stays silent.
 The subtitle panel reuses `menu-panel-frame`, active `--app-*` palette tokens,
 menu text scale, high-contrast mode and safe-area spacing. Settings → Audio has
 independent subtitle and ambient-chatter switches (on by default for alpha).
-The existing personality enum is provisionally mapped to dialogue weights, with
-no change to saved profile schema or emote selections. Specialty allocation and
-point-based personality UI are future work. Existing voice profiles are not yet
-assigned; the director returns metadata for a future audio/animation consumer.
+The existing personality enum remains the starter style and emote preset. New
+point builds override local dialogue weights when a valid allocation exists.
+Voice profiles are not assigned yet; the director returns metadata for a future
+audio/animation consumer.
 
+## RPG dialogue progression (device-local alpha)
+ 
+The existing creator Personality step now contains Attributes, Personality,
+Interests and Style sections. Style continues to choose the existing wardrobe
+and signature emotes; selecting points does not change the rig or clothing.
+Use the secondary controller cycle (LT/RT or 1/3), directional controls, and
+the shared game button for adjustments. In Wardrobe → Details, the active
+character can spend additional points. The 50 rank-gated lines are original
+catalog entries, not UI-only mock dialogue. Locked previews are explicitly
+labeled. Missing or out-of-range actor ranks cannot unlock entries.
+
+| Pool | Initial spendable points | Rank range | Per ten character levels |
+| --- | --- | --- | --- |
+| Attributes | 12 | 1–10 | +2 |
+| Personality | 16 | 0–5 | +1 |
+| Interests | 4 | 0–2 | +1 |
+
+Budgets are cumulative and bounded by total rank capacity, calculated from the
+server-provided character slot level, not a second client XP counter. Unspent
+points carry over; refunds are allowed within the budget in this alpha. There
+is no repeatable grant transaction to duplicate at a milestone. Initial values
+are balance proposals, not final progression requirements. Rank thresholds
+are 3/6/9 for attributes, 3/5 for personality and 2 for interests.
+
+Allocation is stored in a versioned localStorage record scoped to the confirmed
+account and character slot, after successful creation. It is device-local only;
+there is no Rust profile schema migration or cloud synchronization yet. No
+points affect combat, health, driving performance, sensors, permissions or
+access to tactical commands. Do not use these local values in a server
+authority decision.
+
+### Focused training and server migration (next)
+ 
+Add a server-owned character progression record with a schema version, rank
+allocation, authoritative lifetime level, milestone budget and verified
+training progress per attribute. Use server-validated completion events with
+unique IDs, caps and rate limits; persist the grant and completion ID atomically
+and reject replay. Each attribute can be raised through focused training even
+between level milestones. Suggested training categories: strength workouts,
+endurance activities, precision driving/handling for dexterity, engineering
+challenges for intellect, visible landmark discovery for perception, social
+tasks for charisma, sustained goals for willpower, and non-wagering chance
+challenges for luck. No rewards for AFK loops or client-only telemetry.
+Design threshold costs and activity definitions before implementing grants.
+Do not imply these activities or bonuses already exist. Move profile saves
+to server-owned validation and migration before enabling multiplayer use.
+ 
 ## Integration order
 
 1. Inspect actual garage routing and committed wardrobe/vehicle selections. Emit
@@ -68,17 +115,18 @@ assigned; the director returns metadata for a future audio/animation consumer.
    hidden enemy coordinates, no exact locations from audible-only observations.
    Server must independently validate team, match, command permissions and rate.
    Competitive automatic observations require an explicit fairness review.
-5. Add character creation point allocation, preserving existing profile IDs and
-   save compatibility through a tested migration.
+5. Complete server-owned point allocation, level rewards and focused training;
+   device-local creator and Details UI are implemented in draft.
 6. Add offline generation adapters and Voice Studio audition/approval controls.
 7. Expand jokes, recurring gossip, branching conversations, reactions, and
    localization in independently reviewable batches.
 
 ## Verification
 
-From repository root: `npm run test:dialogue` (catalog and director suites).
+From repository root: `npm run test:dialogue` (catalog, director and progression suites).
 The original catalog readback passed 766 inline assertions; the initial director
-function passed 28 inline behavioral checks. The saved Node test suite and full
+function passed 28 inline behavioral checks; the new progression model passed
+17 inline budget, cap, validation and unlock checks. The saved Node test suite and full
 frontend build require CI/local execution; do not confuse these with in-browser
 or physical-device validation. The tests check catalog structure and scheduler
 contracts, not audio quality, network security, UI, or device behavior. Runtime integration tests
