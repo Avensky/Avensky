@@ -49,3 +49,4 @@ Workflow
 
 Continuation checkpoint
 - Read [the November 29 handoff](docs/PERSONAL_HANDOFF.md) when resuming prior character, dialogue, tactical or hair work. Prefer the strongest accepted assets and small proven fitting operations; do not attempt a universal geometry optimizer before a reproducible pilot. Verify current branches and storage availability rather than relying on an old checkpoint.
+- For account migration without downloadable attachments, read [GitHub-only handoff](docs/GITHUB_ONLY_HANDOFF.md). Recover current approved hair GLBs using `scripts/assets/recover_private_hair.py` and an authorized private storage identity. Never assume catalog metadata or a local verification receipt proves a remote upload.
