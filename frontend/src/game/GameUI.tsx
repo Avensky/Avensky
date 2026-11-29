@@ -1,4 +1,5 @@
 import {SurveyMap} from "../ui/Minimap/SurveyMap";
+import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
 import {MatchResultsScreen} from "./results/MatchResultsScreen";
@@ -114,6 +115,7 @@ export function GameUI() {
       inert={garageHandoff} aria-busy={garageHandoff || undefined} data-live-world={screen === "sandbox" || undefined} data-world-cover={worldCover || undefined}>
       <HeroLoadoutSync />
       <MinimapSessionLifecycle />
+      <TacticalLifecycle />
       <CtfMissionLifecycle />
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
@@ -198,6 +200,7 @@ export function GameUI() {
         </Suspense>
       )}
       {screen === "sandbox" && overlay === "survey_map" && <SurveyMap/>}
+      {screen === "sandbox" && overlay === "tactical" && !isModeLoading && <TacticalWheel/>}
       {screen === "sandbox" && overlay === "cockpit" && <CockpitPanel />}
       {(screen === "world_builder" ||
         (screen === "sandbox" && overlay === "world_builder")) && (
