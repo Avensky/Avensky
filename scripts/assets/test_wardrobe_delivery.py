@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import io
+import json
+from unittest.mock import patch
 from pathlib import Path
 import tempfile
 import unittest
@@ -92,6 +94,22 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual({row["id"] for row in selected}, {"top-05", "Iris_01"})
         with self.assertRaisesRegex(AssetError, "Unknown wardrobe ID"):
             pack_rows(["Iris_01", "absent-item"])
+
+    def test_pending_revision_is_scoped_to_a_known_runtime_url(self):
+        from wardrobe_pack import CATALOG
+        real = pack_rows(["top-05"])[0]
+        for name in ("fitted-hair.json", "pack7-top-exports.json"):
+            (self.root / name).write_bytes((CATALOG / name).read_bytes())
+        pending = self.root / "pending-wardrobe.json"
+        replacement = {"sha256": "a"*64, "size": 128}
+        with patch("wardrobe_pack.CATALOG", self.root):
+            pending.write_text(json.dumps({real["url"]: replacement}))
+            self.assertEqual(pack_rows(["top-05"])[0], real)
+            row, = pack_rows(pending=True)
+            self.assertEqual((row["url"], row["size"], row["browsePath"]), (real["url"], 128, "tops/top-05--aaaaaaaaaaaa.glb"))
+            pending.write_text(json.dumps({"/models/unknown.glb": replacement}))
+            with self.assertRaisesRegex(AssetError, "Unknown pending"):
+                pack_rows(pending=True)
 
     def test_catalog_names_and_destination(self):
         rows = pack_rows()

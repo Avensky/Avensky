@@ -1,0 +1,57 @@
+{
+  "shoulder_contact": {
+    "body_mesh": "BODY_WARDROBE",
+    "top_mesh": "CLOTH_TOP_PACK7_05",
+    "pivot_yz_m": [
+      0.02,
+      1.29
+    ],
+    "ceiling_m": 1.51,
+    "clearance_m": 0.0035,
+    "crest_rounding_m": 0.042
+  },
+  "underlayer": {
+    "hairline_deg_z_m": [
+      [
+        0,
+        1.614
+      ],
+      [
+        28,
+        1.611
+      ],
+      [
+        48,
+        1.597
+      ],
+      [
+        64,
+        1.575
+      ],
+      [
+        78,
+        1.577
+      ],
+      [
+        94,
+        1.583
+      ],
+      [
+        115,
+        1.564
+      ],
+      [
+        143,
+        1.546
+      ],
+      [
+        180,
+        1.54
+      ]
+    ]
+  },
+  "torso_blend_z_m": [
+    1.55,
+    1.435
+  ]
+}

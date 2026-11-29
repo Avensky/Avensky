@@ -11,10 +11,11 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from staging_upload import AssetError
-from wardrobe_pack import pack_rows
+from wardrobe_pack import CATALOG, pack_rows
 
 BUCKET = "caring-vegan"
 REGION = "us-west-2"
@@ -57,6 +58,15 @@ def checked_url(url, key):
         raise AssetError("Upload ticket has an unexpected destination")
 
 
+def error_code(reply):
+    # S3 messages may contain signing details. Report only a short service code.
+    try:
+        code = ElementTree.fromstring(reply.read(4096)).findtext("Code", "")
+    except ElementTree.ParseError:
+        code = ""
+    return f" ({code})" if code.isascii() and code.isalnum() and len(code) <= 64 else ""
+
+
 def transfer(data, row, key, grant, opener):
     for method in ("put", "get"):
         checked_url(grant[method], key)
@@ -71,9 +81,9 @@ def transfer(data, row, key, grant, opener):
             if reply.status != 200:
                 raise AssetError(f"Unexpected upload status {reply.status} for {key}")
     except HTTPError as exc:
-        exc.close()
-        if exc.code != 412:
-            raise AssetError(f"Upload returned HTTP {exc.code} for {key}") from None
+        with exc:
+            if exc.code != 412:
+                raise AssetError(f"Upload returned HTTP {exc.code}{error_code(exc)} for {key}") from None
     # A manually uploaded or older object may lack a full SHA-256 in its metadata.
     try:
         with opener.open(grant["get"], timeout=90) as reply:
@@ -82,8 +92,8 @@ def transfer(data, row, key, grant, opener):
             if hashlib.file_digest(reply, "sha256").hexdigest() != row["sha256"]:
                 raise AssetError("Remote checksum differs for " + key)
     except HTTPError as exc:
-        exc.close()
-        raise AssetError(f"Readback returned HTTP {exc.code} for {key}") from None
+        with exc:
+            raise AssetError(f"Readback returned HTTP {exc.code}{error_code(exc)} for {key}") from None
 
 
 def visit_pack(pack, rows, visit):
@@ -186,17 +196,20 @@ def main():
     deliver.add_argument("key", type=Path)
     deliver.add_argument("ticket", type=Path)
     for cmd in (publish, deliver):
+        cmd.add_argument("--pending", action="store_true", help="Deliver a reviewed replacement before activating it in the game")
         cmd.add_argument("--only", action="append", metavar="ID", help="Deliver only these catalog items (repeatable)")
     args = cli.parse_args()
     if args.action == "recipient":
         make_recipient(args.directory)
         return
-    rows = pack_rows(getattr(args, "only", None))
+    rows = pack_rows(getattr(args, "only", None), getattr(args, "pending", False))
     if args.action == "issue":
         import boto3
         from botocore.config import Config
         s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
                           config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
+        if (CATALOG / "pending-wardrobe.json").is_file():
+            rows += pack_rows(pending=True)
         issue(s3, rows, args.cert, args.output)
     elif args.action == "send":
         send(args.pack, args.key, args.ticket, rows)

@@ -131,7 +131,7 @@ def source_sections(source, recipe):
     return parts, donor, np.array(hair.inputs["Color"].default_value[:3]), accessories
 
 
-def load_wearer(args):
+def load_wearer(args, recipe):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(args.face), use_anim=False)
     original = bpy.data.objects["Face4"]
@@ -145,6 +145,18 @@ def load_wearer(args):
         )
 
     target = surface(original, (p for p in original.data.polygons if skull_face(p)))
+    scalp_skin = (
+        surface(
+            original,
+            (
+                p
+                for p in original.data.polygons
+                if p.material_index == original.material_slots.find("Face")
+            ),
+        )
+        if "underlayer" in recipe
+        else None
+    )
     source_bounds = np.array(
         [original.matrix_world @ v.co for v in original.data.vertices]
     )
@@ -177,7 +189,24 @@ def load_wearer(args):
         if obj.type == "MESH"
         and obj.name.startswith(("BODY_", "CLOTH_TOP_", "CLOTH_ARMS_"))
     ]
-    return target, rig, shells
+    support = recipe.get("shoulder_contact")
+    if support:
+        shells = []
+        for file, name in (
+            (args.body, support["body_mesh"]),
+            (args.top, support["top_mesh"]),
+        ):
+            if not file:
+                raise ValueError(f"Supply the wardrobe collision mesh {name}")
+            bpy.ops.import_scene.gltf(filepath=str(file))
+            # Imported objects may be suffixed if an earlier scene already used the name.
+            obj = next(
+                o
+                for o in bpy.context.selected_objects
+                if o.type == "MESH" and o.name.split(".")[0] == name
+            )
+            shells.append(surface(obj, obj.data.polygons))
+    return target, rig, shells, scalp_skin
 
 
 def fit_strand(points, donor, target, recipe, attached=True):
@@ -225,6 +254,51 @@ def settle_on_outfit(points, shells, width):
     points[:, 1] += signs * deltas
 
 
+def settle_over_shoulder(points, shells, radius, support):
+    # Rotate the contact direction continuously over the shoulder crest. Opposing
+    # depth projections at the same X/Z slice put neighbouring samples on opposite sides.
+    center_y, center_z = support["pivot_yz_m"]
+    direction = np.zeros_like(points)
+    direction[:, 1] = points[:, 1] - center_y
+    direction[:, 2] = np.maximum(points[:, 2] - center_z, support["crest_rounding_m"])
+    direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+    distance = np.zeros(len(points))
+    for i, (point, outward) in enumerate(zip(points, direction)):
+        if point[2] > support["ceiling_m"]:
+            continue
+        normal = Vector(outward)
+        origin = Vector(point) + 0.55 * normal
+        for shell in shells:
+            hit, face_normal, _, depth = shell.ray_cast(origin, -normal, 0.70)
+            if hit is None or face_normal.dot(normal) <= 0.08:
+                continue
+            # Expand along the ray enough to retain normal clearance even on a slope.
+            margin = (radius + support["clearance_m"]) / max(
+                face_normal.dot(normal), 0.22
+            )
+            distance[i] = max(distance[i], 0.55 - depth + margin)
+    # Spread support along arc length so a garment seam cannot introduce a kink.
+    span = 0.60 * np.linalg.norm(np.diff(points, axis=0), axis=1)
+    for i in range(1, len(points)):
+        distance[i] = max(distance[i], distance[i - 1] - span[i - 1])
+    for i in range(len(points) - 2, -1, -1):
+        distance[i] = max(distance[i], distance[i + 1] - span[i])
+    points += direction * distance[:, None]
+    if support.get("body_clearance_m"):
+        # Concave neck and back folds can sit between successive shoulder rays.
+        # Correct only the part of a lock within the skin's clearance envelope.
+        for i, point in enumerate(points):
+            if point[2] > support["ceiling_m"]:
+                continue
+            match, normal, _, gap = shells[0].find_nearest(Vector(point))
+            if gap > 0.032:
+                continue
+            signed = (Vector(point) - match).dot(normal)
+            margin = radius + support["body_clearance_m"]
+            if signed < margin:
+                points[i] += np.asarray(normal) * (margin - signed)
+
+
 def simplify(points, lengths, tolerance):
     keep = {0, len(points) - 1}
     spans = [(0, len(points) - 1)]
@@ -248,7 +322,7 @@ def simplify(points, lengths, tolerance):
     return sorted(keep)
 
 
-def tube(points, along, step, radius, shells, drape=None):
+def tube(points, along, step, radius, shells, drape=None, support=None):
     length = along[-1]
     if length < 0.0003:
         return
@@ -265,7 +339,9 @@ def tube(points, along, step, radius, shells, drape=None):
         end = np.clip((p[:, 2] - low) / release, 0, 1)
         weight = (start**2 * (3 - 2 * start)) * (end**2 * (3 - 2 * end))
         p[:, :2] += weight[:, None] * np.asarray(drape["offset_xy_m"])
-    else:
+    if support:
+        settle_over_shoulder(p, shells, radius, support)
+    elif not drape:
         settle_on_outfit(p, shells, radius)
     keep = simplify(p, dist, radius * 0.44)
     p, dist = p[keep], dist[keep]
@@ -362,12 +438,150 @@ def group_gltf_parts(path, label, names, accessories):
     )
 
 
+def tube_faces(count, offset):
+    rings = offset + np.arange(0, count - 3, 3)[:, None]
+    sides = np.arange(3)
+    a = rings + sides
+    b = rings + (sides + 1) % 3
+    return (
+        np.stack((a, b, b + 3), axis=-1).reshape(-1, 3),
+        np.stack((a, b + 3, a + 3), axis=-1).reshape(-1, 3),
+    )
+
+
+def skin_ray(skin, center, azimuth, polar):
+    d = np.array(
+        [
+            np.sin(azimuth) * np.sin(polar),
+            -np.cos(azimuth) * np.sin(polar),
+            np.cos(polar),
+        ]
+    )
+    hit, normal, _, _ = skin.ray_cast(Vector(center + 0.20 * d), Vector(-d), 0.20)
+    return hit, normal
+
+
+def hairline_angle(skin, center, azimuth, outline, jitter=0):
+    degree = abs((np.degrees(azimuth) + 180) % 360 - 180)
+    height = np.interp(degree, outline[:, 0], outline[:, 1]) + jitter
+    radial = np.array([np.sin(azimuth), -np.cos(azimuth), 0.0])
+    edge_center = np.array([*center[:2], height])
+    hit, _, _, _ = skin.ray_cast(
+        Vector(edge_center + radial * 0.20), Vector(-radial), 0.20
+    )
+    if hit is None:
+        raise ValueError("Hairline missed the wearer's skin")
+    edge = np.asarray(hit) - center
+    return np.arctan2(np.linalg.norm(edge[:2]), edge[2])
+
+
+def scalp_underlayer(skin, color, settings):
+    """Sample Face4 along the hairline and lay a fine, tinted base below the guides."""
+    center = np.array([0.0001, -0.018, 1.568])
+    columns, rows = 128, 18
+    verts, faces, tags, colors = [], [], [], []
+    outline = np.asarray(settings["hairline_deg_z_m"])
+    for col in range(columns):
+        azimuth = 2 * np.pi * (col + 0.5) / columns
+        degree = abs((np.degrees(azimuth) + 180) % 360 - 180)
+        stop = hairline_angle(skin, center, azimuth, outline)
+        for row in range(rows):
+            t = (row + 1) / rows
+            theta = t * stop
+            # Sweep the underlayer pigment in the same direction as the combed roots.
+            phi = azimuth + settings["sweep_rad"] * (1 - t)
+            hit, normal = skin_ray(skin, center, phi, theta)
+            if hit is None:
+                raise ValueError("Scalp underlayer missed the wearer's skin")
+            verts.append(np.asarray(hit) + np.asarray(normal) * 0.0009)
+            section = 6 if degree > 108 else 2 if np.sin(azimuth) < 0 else 3
+            tags.append([0.08 + 0.22 * t, 0.5, section])
+            pigment = vertex_colors(color, np.array([0.20 + 0.25 * t]), 0.47)[0]
+            pigment[:3] *= (
+                0.81 + 0.07 * np.sin(azimuth * 42) + 0.04 * np.cos(azimuth * 61)
+            )
+            colors.append(pigment)
+        nxt = ((col + 1) % columns) * rows
+        for row in range(rows - 1):
+            a, b = col * rows + row, nxt + row
+            faces.extend([(a, a + 1, b), (a + 1, b + 1, b)])
+    pole = len(verts)
+    hit, normal, _, _ = skin.ray_cast(
+        Vector((center[0], center[1], 1.72)), Vector((0, 0, -1)), 0.2
+    )
+    verts.append(np.asarray(hit) + np.asarray(normal) * 0.0009)
+    tags.append(tags[0])
+    colors.append(colors[0])
+    faces.extend(
+        (pole, col * rows, ((col + 1) % columns) * rows) for col in range(columns)
+    )
+    # Add individually tapered, combed roots over the front and temple hairline.
+    # Their ends pass beneath the source guides. They remain when the optional
+    # fringe or crown braid is hidden and share the adjacent side's dye controls.
+    rng = np.random.default_rng(7021)
+    roots = settings["hairline_strands"]
+    for index in range(roots):
+        phi = np.radians(-108 + (index + rng.uniform()) * 216 / roots)
+        theta = hairline_angle(skin, center, phi, outline, rng.uniform(-0.0012, 0.0014))
+        side = 1 if phi >= 0 else -1
+        t = np.linspace(0, 1, 11)
+        # Wave roots turn away from the part; ponytail roots sweep toward the tie.
+        az = phi + side * settings["root_sweep_rad"] * t**1.35
+        polar = theta - rng.uniform(0.32, 0.58) * t
+        points = []
+        for azimuth, angle, u in zip(az, polar, t):
+            hit, n = skin_ray(skin, center, azimuth, angle)
+            if hit is None:
+                break
+            points.append(
+                np.asarray(hit)
+                + np.asarray(n) * (0.0007 + 0.0045 * np.sin(u * np.pi * 0.70))
+            )
+        if len(points) < 4:
+            continue
+        points = np.array(points)
+        along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+        strand = tube(points, along, 0.005, rng.uniform(0.00035, 0.00057), [])
+        if strand is None:
+            continue
+        geometry, u = strand
+        variation = rng.random()
+        for strip in tube_faces(len(u), len(verts)):
+            faces.extend(strip)
+        verts.extend(geometry)
+        tags.extend(
+            np.column_stack(
+                (
+                    u * 0.45,
+                    np.full(len(u), variation),
+                    np.full(len(u), 2 if side < 0 else 3),
+                )
+            )
+        )
+        pigment = vertex_colors(color, u * 0.45, variation)
+        pigment[:, :3] *= 0.85 + 0.35 * variation
+        colors.extend(np.clip(pigment, 0, 1))
+    return np.array(verts), np.array(faces), np.array(tags), np.array(colors)
+
+
 def make_lod(
-    parts, donor, target, rig, shells, color, accessories, recipe, tier, folder
+    parts,
+    donor,
+    target,
+    rig,
+    shells,
+    color,
+    accessories,
+    recipe,
+    tier,
+    folder,
+    scalp_skin,
 ):
     stride, step, width = recipe["lods"][tier]
     verts, faces, tags, colors, errors = [], [], [], [], []
     offset = 0
+    section_counts = {}
+    support = recipe.get("shoulder_contact", {})
     for key, (section, world, starts, _) in parts.items():
         # Fixed seed per section keeps repeat exports stable. Include the small
         # crown braid on every LOD and preserve its tightly wound turns.
@@ -378,6 +592,7 @@ def make_lod(
             1, round(stride * recipe.get("stride_scale", {}).get(key, 1))
         )
         indices = rng.permutation(len(starts) - 1)[::section_stride]
+        section_counts[key] = 0
         for index in indices:
             p, along, before, after = fit_strand(
                 world[starts[index] : starts[index + 1]],
@@ -388,6 +603,15 @@ def make_lod(
             )
             if before is not None:
                 errors.append([before, after])
+            lift = recipe.get("overlay_m", {}).get(key)
+            if lift:
+                # Lift the authored weave as one band. Ease into its attachment points.
+                normal = p - np.array([0.0, -0.018, 1.568])
+                normal /= np.maximum(
+                    np.linalg.norm(normal, axis=1, keepdims=True), 1e-9
+                )
+                ramp = np.clip(np.minimum(along, along[-1] - along) / 0.018, 0, 1)
+                p += normal * (lift * ramp**2 * (3 - 2 * ramp))[:, None]
             result = tube(
                 p,
                 along,
@@ -395,9 +619,11 @@ def make_lod(
                 width,
                 shells,
                 recipe.get("front_drape", {}).get(key),
+                support if key in support.get("sections", []) else None,
             )
             if result is None:
                 continue
+            section_counts[key] += 1
             vertices, t = result
             verts.append(vertices)
             variation = float(rng.random())
@@ -406,21 +632,31 @@ def make_lod(
                     (t, np.full(t.size, variation), np.full(t.size, section))
                 )
             )
-            colors.append(vertex_colors(color, t, variation))
-            rings = np.arange(0, len(t) - 3, 3)[:, None]
-            i = np.arange(3)
-            a = offset + rings + i
-            b = offset + rings + (i + 1) % 3
-            faces.extend(
-                (
-                    np.stack((a, b, b + 3), axis=-1).reshape(-1, 3),
-                    np.stack((a, b + 3, a + 3), axis=-1).reshape(-1, 3),
-                )
-            )
+            pigment = vertex_colors(color, t, variation)
+            pigment[:, :3] *= recipe.get("pigment_scale", {}).get(key, 1)
+            colors.append(np.clip(pigment, 0, 1))
+            faces.extend(tube_faces(len(t), offset))
             offset += len(vertices)
+    if "underlayer" in recipe:
+        base, base_faces, base_tags, base_colors = scalp_underlayer(
+            scalp_skin, color, recipe["underlayer"]
+        )
+        verts.append(base)
+        faces.append(base_faces + offset)
+        tags.append(base_tags)
+        colors.append(base_colors)
     vertices, triangles = np.concatenate(verts), np.concatenate(faces)
     mesh = bpy.data.meshes.new(recipe["mesh"])
-    mesh.from_pydata(vertices.tolist(), [], triangles.tolist())
+    # Bulk arrays keep the denser hero exports within Blender's memory budget.
+    mesh.vertices.add(len(vertices))
+    mesh.loops.add(triangles.size)
+    mesh.polygons.add(len(triangles))
+    mesh.vertices.foreach_set("co", vertices.astype(np.float32).ravel())
+    mesh.polygons.foreach_set(
+        "loop_start", np.arange(0, triangles.size, 3, dtype=np.int32)
+    )
+    mesh.polygons.foreach_set("vertices", triangles.astype(np.int32).ravel())
+    mesh.update(calc_edges=True)
     mesh.polygons.foreach_set("use_smooth", np.ones(len(triangles), dtype=bool))
     attr = mesh.attributes.new("_AVENSKY_GROOM", "FLOAT_VECTOR", "POINT")
     attr.data.foreach_set("vector", np.concatenate(tags).astype(np.float32).ravel())
@@ -445,7 +681,8 @@ def make_lod(
     arm.object = rig
     head, spine = [obj.vertex_groups.new(name=name) for name in ("head", "spine_05")]
     # Transfer progressively to the upper torso through the shoulder region.
-    weights = np.clip((1.49 - vertices[:, 2]) / 0.13, 0, 1)
+    high, low = recipe.get("torso_blend_z_m", (1.49, 1.36))
+    weights = np.clip((high - vertices[:, 2]) / (high - low), 0, 1)
     weights = np.round(weights, 2)
     for weight in np.unique(weights):
         selected = np.flatnonzero(weights == weight).tolist()
@@ -492,6 +729,7 @@ def make_lod(
         "vertices": len(vertices) + sum(len(a[1]) for a in accessories),
         "triangles": len(triangles) + sum(len(a[2]) for a in accessories),
         "measured_roots": len(errors),
+        "strands_per_section": section_counts,
         "root_surface_mm_before_after_p50_p95_max": q.round(2).tolist(),
     }
 
@@ -500,10 +738,28 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for name in ("source", "rig", "face", "base-color", "recipe", "out"):
         ap.add_argument("--" + name, type=Path, required=True)
+    ap.add_argument(
+        "--body",
+        type=Path,
+        help="Decoded wardrobe body GLB for fitted shoulder contact",
+    )
+    ap.add_argument("--top", type=Path, help="Fitted garment GLB for shoulder contact")
     args = ap.parse_args(
         sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else None
     )
     recipe = json.loads(args.recipe.read_text())
+    if "wearer_profile" in recipe:
+        profile_path = (
+            Path(__file__).parent / "profiles" / (recipe["wearer_profile"] + ".json")
+        )
+        profile = json.loads(profile_path.read_text())
+        recipe["underlayer"] = {**profile["underlayer"], **recipe["underlayer"]}
+        recipe["shoulder_contact"] = {
+            **profile["shoulder_contact"],
+            "sections": list(recipe["sections"]),
+            **recipe.get("shoulder_contact", {}),
+        }
+        recipe.setdefault("torso_blend_z_m", profile["torso_blend_z_m"])
     expected = tuple(recipe.get("blender_version", [4, 5]))
     if bpy.app.version[:2] != expected:
         raise ValueError(f"Use Blender {expected[0]}.{expected[1]} for this groom")
@@ -511,7 +767,7 @@ def main():
         raise ValueError("Source differs from the groom used to calibrate this recipe")
     args.out.mkdir(parents=True, exist_ok=True)
     parts, donor, color, accessories = source_sections(args.source, recipe)
-    target, rig, shells = load_wearer(args)
+    target, rig, shells, scalp_skin = load_wearer(args, recipe)
     report = {
         "style": recipe["name"],
         "blender": bpy.app.version_string,
@@ -531,6 +787,7 @@ def main():
                 recipe,
                 lod,
                 args.out,
+                scalp_skin,
             )
             for lod in recipe["lods"]
         ],
