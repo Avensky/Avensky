@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "r
 import { useFrame, useThree } from "@react-three/fiber";
 import { Box3, Group, Mesh, Raycaster, Vector2, Vector3, type Intersection } from "three";
 import type { CharacterChoice } from "../characters/characterCatalog";
+import { notifyCharacterPoke } from "../dialogue/garageDialogueRuntime";
 import type { CreatorEmoteMode } from "../characters/garageEmotes";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { getGarageMotion, setGaragePreview, type GarageEntryShot } from "./LiveGarage";
@@ -92,6 +93,7 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
     const hits: Intersection[] = [];
     shot.actor = {
       turn,
+      poke: mode === "main" ? notifyCharacterPoke : undefined,
       hit(clientX, clientY) {
         const rect = gl.domElement.getBoundingClientRect();
         if (!rect.width || !rect.height || !pivot.current || useGarageParking.getState().departurePhase) return false;
@@ -108,7 +110,7 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
       },
     };
     return () => { delete shot.actor; };
-  }, [gl, camera, invalidate, shot]);
+  }, [gl, camera, invalidate, shot, mode]);
   return <group name="roster-character-pivot" ref={pivot} userData={{ actorAsset }} rotation-y={ROSTER_HEADING}>
     <PreviewContactShadow footprint={[.52, .46]} />
     <AssetBoundary resetKey={choice.id} fallback={<UnavailableRosterActor settled={settled} />}>
