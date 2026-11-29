@@ -239,7 +239,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
-        {buildSection ? <CharacterBuildBack section={buildSection} creator onBack={closeBuildSection} /> : <div className="character-build-heading"><strong>Character build</strong></div>}
+        {buildSection ? <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} /> : <div className="character-build-heading"><strong>Character build</strong></div>}
         {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator onOpen={chooseBuildSection}/>}
         {buildSection && buildSection !== "style" && buildSection !== "talents" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
         {buildSection === "talents" && <CharacterTalents build={build} creator/>}
