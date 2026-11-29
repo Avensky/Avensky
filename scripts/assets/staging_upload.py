@@ -107,6 +107,7 @@ def put_object(path, digest, profile, bucket, region, run=subprocess.run):
     identity = ["--profile", profile] if profile else []
     args = ["aws", *identity, "s3api", "put-object", "--region", region,
             "--bucket", bucket, "--key", key, "--body", str(path), "--if-none-match", "*",
+            "--acl", "bucket-owner-full-control",
             "--checksum-algorithm", "SHA256", "--checksum-sha256",
             base64.b64encode(bytes.fromhex(digest)).decode("ascii"), "--no-cli-pager"]
     result = run(args, capture_output=True, text=True)

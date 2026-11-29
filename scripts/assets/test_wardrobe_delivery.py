@@ -31,6 +31,7 @@ class Store:
             return Response(self.objects[urlsplit(request).path])
         path = urlsplit(request.full_url).path
         self.requests.append(path)
+        assert request.get_header("X-amz-acl") == "bucket-owner-full-control"
         assert request.get_header("If-none-match") == "*"
         assert request.get_header("X-amz-checksum-sha256") == base64.b64encode(hashlib.sha256(request.data).digest()).decode()
         if path in self.objects:
@@ -43,6 +44,7 @@ class Signer:
     def generate_presigned_url(self, action, *, ExpiresIn, Params):
         assert ExpiresIn == 900 and Params["Bucket"] == delivery.BUCKET
         if action == "put_object":
+            assert Params["ACL"] == "bucket-owner-full-control"
             assert Params["IfNoneMatch"] == "*" and Params["ChecksumSHA256"] and Params["ContentLength"]
         return "https://" + delivery.HOST + "/" + Params["Key"] + "?signature=test"
 

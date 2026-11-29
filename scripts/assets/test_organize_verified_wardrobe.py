@@ -28,7 +28,7 @@ class OrganizeTests(unittest.TestCase):
         source, dest = keys(self.row)
         self.s3.copy_object.assert_called_once_with(Bucket=BUCKET, Key=dest,
             CopySource={"Bucket": BUCKET, "Key": source}, CopySourceIfMatch=self.tag,
-            IfNoneMatch="*", ChecksumAlgorithm="SHA256")
+            IfNoneMatch="*", ACL="bucket-owner-full-control", ChecksumAlgorithm="SHA256")
         self.s3.head_object.assert_called_once_with(Bucket=BUCKET, Key=dest, ChecksumMode="ENABLED")
 
     def test_rejects_stale_receipts_checksum_mismatch_and_denied_copy(self):

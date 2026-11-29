@@ -65,12 +65,23 @@ If `s3:PutObject` was denied, an IAM administrator can add this identity policy 
         "s3:GetObject"
       ],
       "Resource": "arn:aws:s3:::caring-vegan/staging/objects/*"
+    },
+    {
+      "Sid": "SetStagingBucketOwnerControl",
+      "Effect": "Allow",
+      "Action": "s3:PutObjectAcl",
+      "Resource": "arn:aws:s3:::caring-vegan/staging/objects/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:x-amz-acl": "bucket-owner-full-control"
+        }
+      }
     }
   ]
 }
 ```
 
-The publisher can upload and verify a known release key under `staging/objects/`. The uploader uses a conditional write to preserve existing objects. A console session also needs permission to open the Lightsail bucket and list the folder. If the error occurs while opening the Objects tab, check the action named in that error. [AWS Lightsail console permissions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-bucket-management-policies.html)
+The ACL statement permits only the bucket-owner-full-control setting for this prefix. The publisher can upload and verify a known release key under `staging/objects/`. The uploader uses a conditional write to preserve existing objects. A console session also needs permission to open the Lightsail bucket and list the folder. If the error occurs while opening the Objects tab, check the action named in that error. [AWS Lightsail console permissions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-bucket-management-policies.html)
 
 On a phone, open **Lightsail → Storage → caring-vegan → Objects → staging → objects** with the operator sign-in. Extract the wardrobe pack and upload the missing files from inside its `objects` folder using **Upload → File**. On the operator host, run the pack’s `--verify-remote` command to confirm all twenty digests. [AWS Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html)
 
@@ -172,4 +183,4 @@ For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --sourc
 
 For a batch already uploaded under its full digest keys, the **Organize verified staging wardrobe** workflow copies the model data inside S3. Its input is `scripts/assets/verified-wardrobe-sources.json`. Each entry maps a catalog SHA-256 to the quoted ETag from the same successful full-object GET used to verify its size and SHA-256. An ETag alone cannot establish that the model matches the catalog.
 
-Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above.
+Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above. Both PUT and COPY send the Lightsail ownership setting `bucket-owner-full-control`. The direct upload includes it in the signed headers. See the [Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html) and [Lightsail copy instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-copying-moving-bucket-objects.html).

@@ -21,6 +21,7 @@ REGION = "us-west-2"
 HOST = f"{BUCKET}.s3.{REGION}.amazonaws.com"
 REPO = "Avensky/Avensky"
 WORKFLOW = "wardrobe-upload.yml"
+OWNER_ACL = "bucket-owner-full-control"
 
 
 def keys(row):
@@ -37,9 +38,9 @@ def issue(s3, rows, recipient, output):
         for key in keys(row):
             params = {"Bucket": BUCKET, "Key": key}
             put = s3.generate_presigned_url("put_object", ExpiresIn=900, Params={
-                **params, "IfNoneMatch": "*", "ChecksumSHA256": checksum(row["sha256"]), "ContentLength": row["size"]})
+                **params, "ACL": OWNER_ACL, "IfNoneMatch": "*", "ChecksumSHA256": checksum(row["sha256"]), "ContentLength": row["size"]})
             get = s3.generate_presigned_url("get_object", ExpiresIn=900, Params=params)
-            grants[key] = {"put": put, "get": get}
+            grants[key] = {"put": put, "get": get, "acl": OWNER_ACL}
     subprocess.run(["openssl", "cms", "-encrypt", "-aes-256-gcm", "-binary", "-outform", "DER",
                     "-out", str(output), str(recipient)], input=json.dumps(grants).encode(), check=True)
 
@@ -60,6 +61,10 @@ def transfer(data, row, key, grant, opener):
     for method in ("put", "get"):
         checked_url(grant[method], key)
     headers = {"If-None-Match": "*", "x-amz-checksum-sha256": checksum(row["sha256"])}
+    if "acl" in grant:
+        if grant["acl"] != OWNER_ACL:
+            raise AssetError("Unexpected object ownership setting for " + key)
+        headers["x-amz-acl"] = OWNER_ACL
     try:
         request = Request(grant["put"], data=data, headers=headers, method="PUT")
         with opener.open(request, timeout=90) as reply:
