@@ -56,12 +56,13 @@ audio/animation consumer.
 
 ## RPG dialogue progression (device-local alpha)
  
-The existing creator Personality step now contains Attributes, Personality,
-Interests and Style sections. Style continues to choose the existing wardrobe
-and signature emotes; selecting points does not change the rig or clothing.
-Use the secondary controller cycle (LT/RT or 1/3), directional controls, and
-the shared game button for adjustments. In Wardrobe → Details, the active
-character can spend additional points. The 50 rank-gated lines are original
+The creator's Character Build landing and Character → Self growth use five
+illustrated destinations: Attributes, Personality, Interests, Style, and Talents
+& Skills. Only the chosen child is displayed; Back returns to the landing.
+Style retains starter identity and signature emotes, not the clothing editor.
+The existing controller and shared game buttons are used. LT/RT or 1/3 moves
+focus among creator landing tiles; activation opens a child. Saved characters
+allocate additional points in Character → Self growth. The 50 rank-gated lines are original
 catalog entries, not UI-only mock dialogue. The preview reads the actual catalog
 through rankDialogue.mjs, which also supplies the director's rank check. Locked
 previews are explicitly labeled. Missing, unknown or out-of-range actor ranks
@@ -92,15 +93,16 @@ authority decision.
 ### Compact creator layout
 
 The character and existing left-side garage framing remain unchanged. The final
-creator step uses a right-side inspector with a stable section selector, compact
-budget bar, independently scrolling allocation rows and selected rank dialogue
-preview. The name and existing Create/Continue action stay reachable. Wide panels
+creator step uses a right-side five-tile landing or a single child inspector
+with a compact budget bar, independently scrolling allocation rows and selected
+rank dialogue preview. Tiles use original lightweight vector art and live point
+or acquired-dialogue counts; no new image requests or preview canvases. The name and existing Create/Continue action stay reachable. Wide panels
 show the preview alongside the list; short landscape layouts use a side preview
 when there is space, otherwise a compact stacked preview. Very short layouts
 scroll rather than hiding the controls. Touch targets remain at least 44 CSS px.
 The row's preview button remains focusable at a rank cap or zero budget; disabled
 increment/decrement controls return focus to that row after an edit. The existing
-secondary controller cycle selects and focuses the corresponding section. No new
+secondary controller cycle moves focus on the landing without entering a section. No new
 palette, modal or camera shot is introduced. Review 1920×1080, 1280×720,
 844×390 and 640×360 in Pit Wall and Navy, with controller, touch and keyboard,
 including enlarged text, capped and depleted budgets, switching sections, and
@@ -144,7 +146,7 @@ to server-owned validation and migration before enabling multiplayer use.
 
 ## Verification
 
-From repository root: `npm run test:dialogue` (catalog, director, progression and rank-preview suites).
+From repository root: `npm run test:dialogue` (catalog, director, progression, rank-preview and poke suites).
 The original catalog readback passed 766 inline assertions; the initial director
 function passed 28 inline behavioral checks; the new progression model passed
 17 inline budget, cap, validation and unlock checks. The saved Node test suite and full
@@ -156,3 +158,31 @@ spoofed commands, cross-team leakage, and interrupted dialogue.
 
 No purchased or third-party media are included. Apple Music is deferred; broadcaster
 and podcast permissions must be documented separately before integration.
+
+### Character, Wardrobe, Profile, and poke interaction
+
+The garage retains its four existing physical stations. Character and Profile
+are distinct header links: Character opens Self growth, Body, and Emotes;
+Wardrobe opens Apparel alone; Profile uses the existing authenticated account
+page (including admin-only invitations). Talents & Skills reports acquired
+rank-based dialogue and the next unlock per attribute/trait/interest; a link
+opens the existing emote browser. Independent skill XP, training rewards and
+new emote entitlement rules are not implemented. The artwork is vector
+illustration, not captured model screenshots.
+
+In the main garage, three deliberate actor taps within 2.5 seconds can produce
+one playful subtitle reaction (12 variants, personality-weighted, 30-second
+cooldown). The original actor raycast must hit on press and release; reject
+long presses, movement over 8 CSS px, cancellation and multitouch. The burst
+is reset across scenes. Dragging still turns the actor after the tap threshold.
+Dialogue is local, observes subtitle consent, and is disabled in loading,
+hidden, driving and editor contexts. The creator and workshop use other
+preview paths; poke integration there, an animation cue, and generated voice
+audio remain future work. No multiplayer command or gameplay stat change.
+
+QA: test parent/child Back and focus restoration, preservation of draft points,
+name entry, wardrobe fitting and save, profile return and permissions, emote
+browser return, both desktop and mobile landscape, and deliberate actor taps
+versus drag/multitouch/camera gestures. The new pure tap/burst logic passed 19
+inline checks; the preceding dialogue CI suite passed. The latest full build
+and physical-device checks remain necessary before merging.
