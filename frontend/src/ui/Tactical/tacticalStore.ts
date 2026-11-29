@@ -33,8 +33,8 @@ export function openTactical() {
   useTacticalStore.getState().sync(tacticalSession());
   useUIStore.getState().setOverlay("tactical");return true;
 }
-// Only invoked by the minimap after a valid tap on a known road (or its
-// accessible cursor). This is a personal marker, NOT a server-accepted ping.
+// Only invoked by the minimap after a valid tap inside its displayed area (or
+// its accessible cursor). This is a personal marker, NOT a server-accepted ping.
 export function placePersonalMapPing(point:{x:number;z:number},session:string) {
   if(!tacticalInputAllowed()||tacticalSession()!==session)return false;
   const now=performance.now();useTacticalStore.getState().sync(session);
