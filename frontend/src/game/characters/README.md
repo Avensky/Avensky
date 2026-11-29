@@ -590,7 +590,7 @@ outfit, neutral appearance and natural hair. Use the same `hairstylePreview`
 worker framing as the fitted cuts. Check the crown, longest end and contrast
 against the actual tile, then replace the matching image in `previews/`.
 Published fitted cuts can reuse their catalog image across browser visits.
-Change the cache revision for the affected framing recipe in `catalogHairImage.ts`. Braided Ponytail uses a straight-on portrait of its two face braids.
+Change the cache revision for the affected framing recipe in `catalogHairImage.ts`. Braided Ponytail and the other fitted cuts use an angled portrait with a plain white T-shirt. Both menus share the same images.
 
 The Heroes Fitting Room uses the garage with an angled
 mirror that reflects the live character. Ruffled Corset first equips in

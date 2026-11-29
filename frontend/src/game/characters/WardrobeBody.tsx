@@ -44,7 +44,7 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
   const piece = groomLayer && groomLayer !== "sections" ? groomLayer : null;
   const panel = useRef<HTMLElement>(null);
   const focusTarget = useRef<string>(null);
-  const appearance = choice.appearance ?? characterAppearance(choice);
+  const appearance = characterAppearance(choice);
   const groom = appearance.hair_groom ?? DEFAULT_HAIR_GROOM;
   const look = characterLook(choice);
   const style = installedHairStyles(choice.id).find(item => item.id === appearance.hair);
@@ -136,16 +136,16 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
       </div>
     </div> : groomLayer === "sections" ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Hair sections">
-        {HAIR_PIECES.map(([id, label]) => <GameButton key={id} variant="menu" data-hair-piece={id}
+        {HAIR_PIECES.filter(([id]) => style?.id !== "Flora_01" || ["crown", "bangs", "left-side", "right-side", "nape"].includes(id)).map(([id, label]) => <GameButton key={id} variant="menu" data-hair-piece={id}
           disabled={disabled} onPress={() => {
             focusTarget.current = "[data-creator-channel]"; setGroomLayer(id);
-          }}>{label}</GameButton>)}
+          }}>{style?.id === "Flora_01" && id === "crown" ? "Crown braid" : style?.id === "Flora_01" && id === "nape" ? "Back waves" : label}</GameButton>)}
       </div>
       <GameButton variant="menu" data-controller-row
         disabled={disabled || (!appearance.hair_palette && appearance.hair_color === "original" && !Object.keys(groom.pieces).length)}
         onPress={() => onChange({ hair_color: "original", hair_palette: undefined,
           hair_groom: appearance.hair_groom && { ...groom, pieces: {} } })}>Reset hair colors</GameButton>
-      {(["volume", "thickness"] as const).map(key => <div key={key} className="wardrobe-groom-amount" data-controller-row>
+      {style?.id === "Mia_01" && (["volume", "thickness"] as const).map(key => <div key={key} className="wardrobe-groom-amount" data-controller-row>
         <span>{key === "volume" ? "Crown volume" : "Crown strand width"}</span>
         {([-1, 1] as const).map(direction => {
           const next = Math.max(key === "volume" ? 0 : -1, Math.min(1, Math.round((groom[key] + direction * .05) * 100) / 100));

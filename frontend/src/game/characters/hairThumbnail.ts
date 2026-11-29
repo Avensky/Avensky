@@ -3,7 +3,7 @@ import { Mesh, Vector3, type Object3D } from "three";
 import { framePortraitMeshes } from "./portraitRendering";
 
 const viewOffset = {
-  straightOn: [0, .035, 1], front: [.94, .07, 1.35], side: [.94, .07, .48],
+  front: [.94, .07, 1.35], side: [.94, .07, .48],
   profile: [-.94, .055, -.15], back: [.94, .07, -.72],
 } as const;
 export type HairThumbnailView = keyof typeof viewOffset;

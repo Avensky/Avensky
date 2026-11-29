@@ -1,6 +1,6 @@
 import { Quaternion, Vector2, Vector3, type Object3D } from "three";
 
-export function createPonySway(root: Object3D, head: Object3D) {
+export function createPonySway(root: Object3D, head: Object3D, finger?: Object3D) {
   const axis = new Vector3();
   const rotation = new Quaternion();
   const rootRotation = new Quaternion();
@@ -8,24 +8,33 @@ export function createPonySway(root: Object3D, head: Object3D) {
   const velocity = new Vector2();
   const displacement = new Vector2();
   const offset = new Vector3();
+  const touchPoint = finger && new Vector3(0, -10000, 0);
+  const lastTouch = new Vector3();
   let initialized = false;
   return {
-    offset,
+    offset, touchPoint,
     step(delta: number, enabled: boolean) {
       if (!enabled) {
-        const reset = offset.lengthSq() > 0;
+        const reset = offset.lengthSq() > 0 || Boolean(touchPoint && touchPoint.y !== -10000);
+        touchPoint?.set(0, -10000, 0);
         initialized = false;
         velocity.set(0, 0);
         displacement.set(0, 0);
         offset.set(0, 0, 0);
         return reset;
       }
+      let handMoved = false;
+      if (finger && touchPoint) {
+        lastTouch.copy(touchPoint);
+        finger.getWorldPosition(touchPoint);
+        handMoved = lastTouch.distanceToSquared(touchPoint) > 1e-9;
+      }
       head.getWorldQuaternion(rotation).premultiply(root.getWorldQuaternion(rootRotation).invert());
       axis.set(0, 0, 1).applyQuaternion(rotation);
       if (!initialized) {
         previous.set(axis.x, axis.y);
         initialized = true;
-        return false;
+        return handMoved;
       }
       const elapsed = Math.max(1 / 240, Math.min(delta, .2));
       const driveTime = Math.min(elapsed, .075);
@@ -44,7 +53,7 @@ export function createPonySway(root: Object3D, head: Object3D) {
       // The loose ends sway laterally and away from their resting surface.
       offset.set(Math.max(-.009, Math.min(.009, displacement.x)), 0,
         -Math.min(.007, Math.abs(displacement.x) * .40 + Math.max(0, displacement.y)));
-      return moving;
+      return moving || handMoved;
     },
   };
 }

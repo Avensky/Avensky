@@ -169,12 +169,15 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     const racer = creatorChoice('street', 'female', edited);
     assert.equal(racer.appearance.personality, 'racer');
     assert.notEqual(racer.outfit, edited.outfit);
-    for (const [field, value] of Object.entries(edits)) assert.deepEqual(racer.appearance[field], value, field);
+    for (const [field, value] of Object.entries(edits)) assert.deepEqual(racer.appearance[field], field === "hair" ? "Flora_01" : value, field);
+    assert.deepEqual(racer.appearance.hair_groom, { pieces: {}, volume: 0, thickness: 0, bangs: false, crown_braid: false });
     const restored = applyCreatorWardrobe(fresh, racer);
     assert.equal(restored.outfit, fresh.outfit);
-    for (const [field, value] of Object.entries(edits)) assert.deepEqual(restored.appearance[field], value, field);
+    for (const [field, value] of Object.entries(edits)) assert.deepEqual(restored.appearance[field], field === "hair" ? "Flora_01" : value, field);
+    assert.deepEqual(restored.appearance.hair_groom, racer.appearance.hair_groom);
     const other = creatorChoice('trailhead', 'male', edited);
     assert.equal(other.appearance.hair, 'natural');
+    assert.equal(other.appearance.hair_groom, undefined);
     const cropped = { ...edited, appearance: { ...edited.appearance, hair: 'cropped' } };
     assert.equal(creatorChoice('street', 'female', cropped).appearance.hair, 'cropped');
     assert.equal(creatorChoice('trailhead', 'male', cropped).appearance.hair, 'natural',

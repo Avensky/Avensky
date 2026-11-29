@@ -1,6 +1,6 @@
 """Fit evaluated Blender curves to Face4 and export private, rigged pilot meshes.
 
-Run in Blender 4.5 with auto-execution disabled, or with its matching bpy module.
+Use the Blender version in the recipe with auto-execution disabled.
 All scene coordinates and tolerances are in metres, Z up and -Y forward.
 """
 
@@ -49,13 +49,37 @@ def source_sections(source, recipe):
         )
     if parts.keys() != recipe["sections"].keys():
         raise ValueError("Recipe and visible source curve sections differ")
+    accessories = []
+    for name in recipe.get("accessories", []):
+        obj = bpy.data.objects[name].evaluated_get(deps)
+        data = obj.data
+        data.calc_loop_triangles()
+        vertices = np.array([obj.matrix_world @ v.co for v in data.vertices])
+        faces = [list(tri.vertices) for tri in data.loop_triangles]
+        shader = next(
+            n
+            for n in obj.material_slots[0].material.node_tree.nodes
+            if n.type == "BSDF_PRINCIPLED"
+        )
+        tint = shader.inputs["Base Color"]
+        if tint.is_linked:
+            raise ValueError(f"Bake the accessory texture for {name} before export")
+        accessories.append((name, vertices, faces, tuple(tint.default_value)))
     mat = next(m for m in bpy.data.materials if m.name.strip() == recipe["material"])
     output = next(
         n
         for n in mat.node_tree.nodes
-        if n.type == "OUTPUT_MATERIAL" and n.target == "CYCLES"
+        if n.type == "OUTPUT_MATERIAL"
+        and n.target == recipe.get("material_output", "CYCLES")
     )
     hair = output.inputs["Surface"].links[0].from_node
+    if hair.type == "BSDF_PRINCIPLED" and not hair.inputs["Base Color"].is_linked:
+        return (
+            parts,
+            donor,
+            np.array(hair.inputs["Base Color"].default_value[:3]),
+            accessories,
+        )
     if (
         hair.type != "BSDF_HAIR_PRINCIPLED"
         or hair.inputs["Color"].is_linked
@@ -64,7 +88,7 @@ def source_sections(source, recipe):
         raise ValueError(
             "This pilot needs a direct, constant hair color. Bake this source shader separately."
         )
-    return parts, donor, np.array(hair.inputs["Color"].default_value[:3])
+    return parts, donor, np.array(hair.inputs["Color"].default_value[:3]), accessories
 
 
 def load_wearer(args):
@@ -220,7 +244,65 @@ def tube(points, along, step, radius, shells):
     )
 
 
-def make_lod(parts, donor, target, rig, shells, color, recipe, tier, folder):
+def attach_accessory(source, rig, recipe):
+    name, vertices, faces, color = source
+    scale = recipe["source_scale"]
+    offset = np.array(recipe["vesper_crown"]) - scale * np.array(recipe["source_crown"])
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata((vertices * scale + offset).tolist(), [], faces)
+    mesh.validate()
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))
+    material = bpy.data.materials.new(name)
+    material.diffuse_color = color
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = rig
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    obj.modifiers.new("Vesper bind", "ARMATURE").object = rig
+    obj.vertex_groups.new(name="head").add(list(range(len(vertices))), 1, "REPLACE")
+    obj.select_set(True)
+    return obj
+
+
+def group_gltf_parts(path, label, names):
+    # Blender puts each skinned object directly beneath the armature. The
+    # runtime binds the entire named cut, so group just its sibling meshes.
+    import struct
+
+    raw = path.read_bytes()
+    length = struct.unpack_from("<I", raw, 12)[0]
+    doc = json.loads(raw[20 : 20 + length])
+    parts = [
+        i for i, n in enumerate(doc["nodes"]) if n.get("name") in names and "skin" in n
+    ]
+    if len(parts) != len(names):
+        raise ValueError("Incomplete skinned accessory export")
+    parent = next(n for n in doc["nodes"] if set(parts).issubset(n.get("children", [])))
+    parent["children"] = [i for i in parent["children"] if i not in parts] + [
+        len(doc["nodes"])
+    ]
+    doc["nodes"].append({"name": label, "children": parts})
+    payload = json.dumps(doc, separators=(",", ":")).encode()
+    payload += b" " * (-len(payload) % 4)
+    tail = raw[20 + length :]
+    path.write_bytes(
+        struct.pack(
+            "<4sIIII",
+            b"glTF",
+            2,
+            20 + len(payload) + len(tail),
+            len(payload),
+            0x4E4F534A,
+        )
+        + payload
+        + tail
+    )
+
+
+def make_lod(
+    parts, donor, target, rig, shells, color, accessories, recipe, tier, folder
+):
     stride, step, width = recipe["lods"][tier]
     verts, faces, tags, colors, errors = [], [], [], [], []
     offset = 0
@@ -300,6 +382,9 @@ def make_lod(parts, donor, target, rig, shells, color, recipe, tier, folder):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     rig.select_set(True)
+    attachments = [attach_accessory(item, rig, recipe) for item in accessories]
+    if attachments:
+        obj.name = recipe["mesh"] + " strands"
     path = folder / f"{recipe['mesh']}-{tier}.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(path),
@@ -309,6 +394,16 @@ def make_lod(parts, donor, target, rig, shells, color, recipe, tier, folder):
         export_all_influences=False,
         export_extras=False,
     )
+    if attachments:
+        group_gltf_parts(
+            path, recipe["mesh"], [obj.name, *(item.name for item in attachments)]
+        )
+        for item in attachments:
+            accessory_mesh = item.data
+            accessory_material = accessory_mesh.materials[0]
+            bpy.data.objects.remove(item, do_unlink=True)
+            bpy.data.meshes.remove(accessory_mesh)
+            bpy.data.materials.remove(accessory_material)
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.meshes.remove(mesh)
     bpy.data.materials.remove(mat)
@@ -317,8 +412,8 @@ def make_lod(parts, donor, target, rig, shells, color, recipe, tier, folder):
         "file": path.name,
         "bytes": path.stat().st_size,
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "vertices": len(vertices),
-        "triangles": len(triangles),
+        "vertices": len(vertices) + sum(len(a[1]) for a in accessories),
+        "triangles": len(triangles) + sum(len(a[2]) for a in accessories),
         "measured_roots": len(errors),
         "root_surface_mm_before_after_p50_p95_max": q.round(2).tolist(),
     }
@@ -331,13 +426,14 @@ def main():
     args = ap.parse_args(
         sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else None
     )
-    if bpy.app.version[:2] != (4, 5):
-        raise ValueError("Use Blender 4.5 LTS")
     recipe = json.loads(args.recipe.read_text())
+    expected = tuple(recipe.get("blender_version", [4, 5]))
+    if bpy.app.version[:2] != expected:
+        raise ValueError(f"Use Blender {expected[0]}.{expected[1]} for this groom")
     if hashlib.sha256(args.source.read_bytes()).hexdigest() != recipe["source_sha256"]:
         raise ValueError("Source differs from the groom used to calibrate this recipe")
     args.out.mkdir(parents=True, exist_ok=True)
-    parts, donor, color = source_sections(args.source, recipe)
+    parts, donor, color, accessories = source_sections(args.source, recipe)
     target, rig, shells = load_wearer(args)
     report = {
         "style": recipe["name"],
@@ -347,7 +443,18 @@ def main():
             for key, p in parts.items()
         },
         "lods": [
-            make_lod(parts, donor, target, rig, shells, color, recipe, lod, args.out)
+            make_lod(
+                parts,
+                donor,
+                target,
+                rig,
+                shells,
+                color,
+                accessories,
+                recipe,
+                lod,
+                args.out,
+            )
             for lod in recipe["lods"]
         ],
     }

@@ -48,12 +48,14 @@
     "size": 1141768
   },
   {
-    "id": "hair-07",
-    "label": "Long waves",
-    "mesh": "Hair_07",
-    "url": "/models/characters/female/hair/Hair_07_espresso.glb",
-    "sha256": "dd2d57ec1899520cb00420ed05e8dc52f7a018ff3cf158cbc3c6ee068bc79b93",
-    "size": 1247404
+    "id": "Flora_01",
+    "label": "Crown Braid & Cascading Waves",
+    "mesh": "Flora_01",
+    "url": "/models/characters/female/wardrobe/alpha/crown-braid-cascading-waves.glb",
+    "sha256": "f8e41ec95d0a1e02aa1c2ef422b4888d8aac762be7843c9b0a5fcaf7188f08da",
+    "size": 4186560,
+    "previewFromFile": true,
+    "editableGroom": true
   },
   {
     "id": "hair-08",
@@ -137,11 +139,12 @@
     "size": 19476192
   },
   {
-    "id": "Flora_01",
-    "label": "Crown Braid & Cascading Waves",
-    "mesh": "Flora_01",
-    "url": "/models/characters/female/wardrobe/alpha/crown-braid-cascading-waves.glb",
-    "sha256": "f8e41ec95d0a1e02aa1c2ef422b4888d8aac762be7843c9b0a5fcaf7188f08da",
-    "size": 4186560
+    "id": "Jasmine_01",
+    "label": "Bow-Tied Ribbon Curls",
+    "mesh": "Jasmine_01",
+    "url": "/models/characters/female/wardrobe/alpha/bow-tied-ribbon-curls.glb",
+    "sha256": "bde7148abb8a72be028ea70bc93874be15dafbf1cac729be9b8a3dfeb173f528",
+    "size": 7725540,
+    "previewFromFile": true
   }
 ]

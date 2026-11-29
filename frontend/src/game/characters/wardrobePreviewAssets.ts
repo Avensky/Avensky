@@ -37,7 +37,7 @@ function isOutfitActor(scene: Object3D | null | undefined, bundledSet?: string) 
 
 /** Resolve the next requests and the preview that can be displayed from the current sources. */
 export function resolveWardrobePreview({
-  preferredUrl, look, kind, villageKind, sources, previous, allowStockHair = false,
+  preferredUrl, look, kind, villageKind, sources, previous, allowStockHair = false, hairFileUrl,
 }: {
   preferredUrl: string;
   look: CharacterLook;
@@ -46,6 +46,7 @@ export function resolveWardrobePreview({
   sources: WardrobeAssetSources;
   previous?: WardrobePreview;
   allowStockHair?: boolean;
+  hairFileUrl?: string;
 }) {
   // A candidate omitted from the verified release is already unavailable.
   // Resolve a shipped fallback without throwing inside the live scene.
@@ -142,8 +143,9 @@ export function resolveWardrobePreview({
   const assetUrls = [...urls];
   const pendingUrls = assetUrls.filter(asset => sourceFor(asset) === undefined);
   const style = installedHairStyles(look.character.id).find(item => item.id === look.appearance.hair);
-  const hairScene = style ? sourceFor(style.url) : undefined;
-  const pendingHair = style && hairScene === undefined ? style.url : undefined;
+  const hairUrl = style && (hairFileUrl ?? style.url);
+  const hairScene = hairUrl ? sourceFor(hairUrl) : undefined;
+  const pendingHair = hairScene === undefined ? hairUrl : undefined;
   const optionalHairUrl = allowStockHair ? pendingHair : undefined;
   if (pendingHair && !allowStockHair) pendingUrls.push(pendingHair);
   const hairMesh = style && hairScene ? hairScene.getObjectByName(style.mesh) : undefined;

@@ -3,7 +3,7 @@ import type { PortraitJob } from "./characterPortraitJob";
 const CACHE = "avensky-catalog-hair-images";
 const REVISION = "X-Avensky-Preview";
 const MAX_IMAGES = 48;
-const FRAMING = "clothed-three-quarter-v1";
+const FRAMING = "white-tee-three-quarter-v2";
 
 /** Only the fixed catalog models use disk storage. A release or framing change
  * replaces the image for that cut in the same slot. */
@@ -15,8 +15,7 @@ export async function catalogHairImage(
   const rig = encodeURIComponent(job.look.character.id);
   const style = encodeURIComponent(job.look.appearance.hair);
   const slot = `/__wardrobe-thumbnails/${rig}/${style}`;
-  const framing = job.look.appearance.hair === "Mia_01" ? "clothed-front-v1" : FRAMING;
-  const revision = encodeURIComponent(JSON.stringify([framing, releaseId, portraitKey]));
+  const revision = encodeURIComponent(JSON.stringify([FRAMING, releaseId, portraitKey]));
   let cache: Cache | undefined;
   try {
     cache = await globalThis.caches?.open(CACHE);

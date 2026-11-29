@@ -25,7 +25,18 @@ const farewell = {
   rightHand: [-1.47, .15, .51], rightPalm: [[.04, 1, .1], [0, -.1, 1]], fingers: [null, "open"],
 } as const;
 
+const twirl = { rightHand: [-.62, .14, .50], rightPalm: [[.16, .93, -.28], [.93, -.06, .25]],
+  fingers: [null, "pinch"], face: [.32,.14] } as const;
+
 const ELEGANT_EMOTES = [
+  { id: "twirl-a-lock", name: "Twirl a lock", duration: 4.1, keys: [
+    [.17, { rightHand: [-1.05, -.25, .67], head: [.04, -.08, .035] }],
+    [.35, { ...twirl, rightAtHair: [-.086, -.025, .077], head: [.06,-.10,.06] }],
+    [.48, { ...twirl, rightAtHair: [-.099, -.053, .090], wrist: .3, head: [.09,-.12,.07] }],
+    [.62, { ...twirl, rightAtHair: [-.087, -.077, .095], wrist: -.24, head: [.11,-.10,.06] }],
+    [.73, { ...twirl, rightAtHair: [-.10, -.098, .105], fingers: [null,"open"], head: [.08,-.07,.04] }],
+    [.86, { rightHand: [-1.12,-.50,.62], head: [.02,-.03,.02] }],
+  ] },
   { id: "113", name: "Gracious presentation", duration: 3.55, keys: [
     [.19, { ...invitation, rightHand: [-.82, -.41, .62], head: [.08, .1, -.035], torso: [.065, .05, -.03] }],
     [.37, { ...invitation, rightHand: [-1.34, -.23, .73], turn: -.1, head: [.02, -.18, .03], face: [.54, .32] }],
@@ -100,7 +111,7 @@ const ELEGANT_EMOTES = [
   ] },
 ] as const satisfies readonly Emote[];
 
-const BAG_COMPATIBLE = ["113", "116", "117", "119", "120"];
+const BAG_COMPATIBLE = ["twirl-a-lock", "113", "116", "117", "119", "120"];
 
 export function availableElegantEmotes(bag: boolean) {
   return bag ? ELEGANT_EMOTES.filter(emote => BAG_COMPATIBLE.includes(emote.id)) : ELEGANT_EMOTES;
