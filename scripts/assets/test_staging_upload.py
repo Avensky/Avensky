@@ -88,6 +88,15 @@ class StagingUploadTests(unittest.TestCase):
             return SimpleNamespace(returncode=255, stderr="(PreconditionFailed)")
         self.assertIn("already present", publisher.put_object(self.asset, self.sha, "avensky-lightsail", "caring-vegan", "us-west-2", run=already))
 
+    def test_connected_server_uses_its_existing_identity(self):
+        def run(args, **kwargs):
+            self.assertEqual(args[:3], ["aws", "s3api", "put-object"])
+            self.assertNotIn("--profile", args)
+            self.assertIn("staging/objects/" + self.sha, args)
+            self.assertIn("--if-none-match", args)
+            return SimpleNamespace(returncode=0, stderr="")
+        self.assertEqual(publisher.put_object(self.asset, self.sha, None, "caring-vegan", "us-west-2", run=run), "uploaded")
+
     def test_missing_export_and_duplicate_manifest_are_safe(self):
         self.asset.unlink()
         count, missing = publisher.publish_once(self.root, [self.manifest], upload=False,

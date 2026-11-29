@@ -33,6 +33,7 @@ Characters and appearance
 - Keep accepted silhouette, skirt waist heights, hairline, corset lacing, body coverage and animation behavior unless a task explicitly targets them.
 - Validate new hair for UVs/opacity, scalp clearance, head turns, hoods, clothing, material color and target mobile performance.
 Asset rights
+- For new or changed private models, start with [publishing from the connected staging server](scripts/assets/README.md#publish-from-the-connected-staging-server). It covers host access, the publisher identity, immutable uploads and verification from the deployed game.
 - Do not commit purchased source hair, clothing, character archives, extracted textures or modified commercial models to this public repository without checking redistributable licensing.
 - Prefer source-safe fitting code, manifests, tests, import recipes and documentation. Document any assets that are intentionally installed separately.
 Workflow

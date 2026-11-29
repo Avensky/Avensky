@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, MathUtils, Ray, SkinnedMesh, type Intersection, type Object3D } from "three";
+import { BufferGeometry, DoubleSide, MathUtils, Quaternion, Ray, SkinnedMesh, Vector3, type Intersection, type Object3D } from "three";
 import { wardrobeCoverageSurface } from "../wardrobeCoverage";
 import { clothingPieceFor, type ClothingPiece } from "../clothingPieces";
 import { HAIR_PIECES } from "./hairGroom";
@@ -180,6 +180,48 @@ function hangingBraid(strand: Strand, chest: ReturnType<typeof torsoDepth>) {
   return { release, landing, from, to: surface === undefined ? from : surface + braidGap };
 }
 
+// Rotate authored strand normals with the fitted surface. Hair cards may use
+// custom normals, so replacing them with triangle normals changes the dye's appearance.
+function orientTailNormals(source: BufferGeometry, fit: BufferGeometry) {
+  const normals = fit.getAttribute("normal");
+  if (!normals) return;
+  const groom = source.getAttribute("_avensky_groom"), index = source.index;
+  const positions = [source.getAttribute("position"), fit.getAttribute("position")];
+  const sums = positions.map(() => new Float32Array(normals.count * 3));
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const count = index?.count ?? normals.count;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const x = index?.getX(i) ?? i, y = index?.getX(i + 1) ?? i + 1, z = index?.getX(i + 2) ?? i + 2;
+    if (Math.round(groom.getZ(x)) !== tail) continue;
+    for (let state = 0; state < positions.length; state++) {
+      const position = positions[state], sum = sums[state];
+      a.fromBufferAttribute(position, x);
+      b.fromBufferAttribute(position, y).sub(a);
+      c.fromBufferAttribute(position, z).sub(a);
+      b.cross(c);
+      for (const vertex of [x, y, z]) {
+        sum[vertex * 3] += b.x;
+        sum[vertex * 3 + 1] += b.y;
+        sum[vertex * 3 + 2] += b.z;
+      }
+    }
+  }
+  const rotation = new Quaternion(), tangents = fit.getAttribute("tangent");
+  for (let i = 0; i < normals.count; i++) {
+    if (Math.round(groom.getZ(i)) !== tail) continue;
+    a.fromArray(sums[0], i * 3);
+    b.fromArray(sums[1], i * 3);
+    if (!a.lengthSq() || !b.lengthSq()) continue;
+    rotation.setFromUnitVectors(a.normalize(), b.normalize());
+    c.fromBufferAttribute(normals, i).applyQuaternion(rotation);
+    normals.setXYZ(i, c.x, c.y, c.z);
+    if (tangents) {
+      c.fromBufferAttribute(tangents, i).applyQuaternion(rotation);
+      tangents.setXYZ(i, c.x, c.y, c.z);
+    }
+  }
+}
+
 /** Fit tagged Mia locks once for this wearer. Shared GLB attributes remain immutable. */
 export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMesh) {
   const meshes: SkinnedMesh[] = [];
@@ -210,6 +252,7 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
     // A cloned geometry owns its modified positions/weights and releases them
     // with this actor. Avoid cloning crown-only primitives.
     let geometry: BufferGeometry | undefined;
+    let fittedTail = false;
     for (let i = 0; i < source.count; i++) {
       const strand = profiles.get(Math.round(groom.getZ(i)));
       if (!strand) continue;
@@ -229,7 +272,12 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
       const inner = insideOfStrand(strand, oldY);
       // Preserve the taper and folds. At the nape let the hair pass through
       // the collar; below it the loose lengths lie against the torso.
-      const relief = MathUtils.clamp(z - inner, rear ? -.028 : 0, rear ? 0 : .009);
+      // A hard depth limit presses the outer locks onto one plane where
+      // overlapping cards make a dark band. Ease the outer layers together.
+      const distance = Math.max(0, inner - z);
+      const excess = Math.max(0, distance - .020);
+      const relief = rear ? -(Math.min(distance, .020) + excess / (1 + excess / .016))
+        : MathUtils.clamp(z - inner, 0, .009);
       let fittedZ = z;
       if (surface !== undefined) {
         let target = surface + (rear ? -.005 : braidGap) + relief;
@@ -245,6 +293,7 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
         if (!rear) fittedZ = MathUtils.lerp(fittedZ, Math.max(fittedZ, surface + .0025),
           loose * (1 - MathUtils.smoothstep(shortened, 1.39, 1.45)));
       }
+      fittedTail ||= rear && (oldY !== shortened || z !== fittedZ);
       geometry.getAttribute("position").setXYZ(i, x, shortened, fittedZ);
       if (!contact) continue;
       const indices = geometry.getAttribute("skinIndex"), weights = geometry.getAttribute("skinWeight");
@@ -285,6 +334,7 @@ export function fitMiaPonytail(hair: Object3D, actor: Object3D, body: SkinnedMes
       }
     }
     if (geometry) {
+      if (fittedTail) orientTailNormals(original, geometry);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
       mesh.geometry = geometry;

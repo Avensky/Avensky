@@ -67,3 +67,20 @@ The unit tests need Pillow/NumPy but no installed Blender. The material validato
 ### Repository boundary
 
 Do not copy automotive research, CAN-bus tooling, soft-body solvers or experimental datasets from AvenLab into Avensky. Do not publish paid assets merely because their authoring settings were updated.
+
+## Native curve fitting on Vesper
+
+Crown Braid & Cascading Waves is the first private pilot for the Flora recipe. Run the following in Blender 4.5 LTS with the original Face4 FBX, its Face BaseColor and the actual neutral Vesper portrait GLB. The receipt and artist's web-app permission belong with the private source. The original Blender file stays editable. The fitter checks the source hash and writes derived models into a separate output directory.
+
+```sh
+blender --background --factory-startup --disable-autoexec --python scripts/hair/curves/fit.py -- \
+  --source "$private/Flora.blend" --face "$private/SK_Village_Lady_Face4.fbx" \
+  --base-color "$private/T_Villager_Lady_Face_BaseColor.tga" --rig "$private/Vesper.glb" \
+  --recipe scripts/hair/curves/flora.json --out "$private/flora-fitted"
+```
+
+The fitter evaluates all ten Geometry Nodes sections. It takes the first spline point as the root and preserves its offset from the donor scalp. A uniform transform aligns the donor with Face4. Local corrections have an 8 mm limit and taper out over 45 mm. Loose waves settle against the neutral outfit. A fixed sample per section becomes tapered three-sided strands with the source shader color, a root-to-tip coordinate and head-to-upper-spine weights. The export contains one hair primitive. The original head, donor scalp, clothing and textures stay in the authoring scene.
+
+The pilot used 346 source guides and 17,417 evaluated curves. Two exports in Blender 4.5.4 produced identical GLB bytes at all three levels. All bound to the game renderer's 88-joint rig. The hero model has 228,102 triangles, the phone candidate 100,218 and the distant model 36,678. Before and after root measurements in `fit.json` describe the donor attachment surface relative to Face4. Six views and opposing head turns are part of the visual review. Check the crown part, loose ends, collar clearance and physical-phone performance during staging review.
+
+The game catalog currently selects one file per style. The private release package designates the phone candidate for staging. The other two exports are available for comparison. Upload the package's cataloged file with the [server publisher](../assets/README.md#publish-from-the-connected-staging-server), verify the object and use its matching row in `packages/wardrobe-catalog/fitted-hair.json`. Additional grooms need their own measured recipe and shader inspection before conversion.

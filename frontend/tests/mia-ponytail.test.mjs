@@ -163,3 +163,40 @@ test("Mia collar locks share the selected dye across atlas and vertex-colored ex
     geometry.dispose(); atlas.dispose(); await vite.close();
   }
 });
+
+test("Mia's overlapping rear locks keep separate surfaces and their strand lighting after fitting", async () => {
+  const vite = await createServer({ root: process.cwd(), configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  try {
+    const { fitMiaPonytail } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/miaFit.ts");
+    const root = new Group(), head = new Bone();
+    head.name = "head";
+    const skeleton = new Skeleton([head]);
+    const skin = new SkinnedMesh(new BoxGeometry(.33, .5, .18).translate(0, 1.25, 0));
+    const hair = new Group(), source = new BufferGeometry();
+    const positions = [], groom = [];
+    for (const z of [-.12, -.18, -.20]) {
+      positions.push(-.01, 1.53, z, .01, 1.24, z - .025, -.01, 1.24, z - .025);
+      groom.push(0, .5, 8, 1, .5, 8, 1, .5, 8);
+    }
+    source.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    source.setAttribute("_avensky_groom", new Float32BufferAttribute(groom, 3));
+    source.setAttribute("color", new Float32BufferAttribute(Array(27).fill(.48), 3));
+    source.computeVertexNormals();
+    const strand = new SkinnedMesh(source);
+    strand.bind(skeleton);
+    hair.add(strand);
+    const release = fitMiaPonytail(hair, root, skin);
+    const fit = strand.geometry;
+    const vertex = i => new Vector3().fromBufferAttribute(fit.attributes.position, i);
+    assert.ok(vertex(4).z - vertex(7).z > .0005, "outer locks stay visibly ordered beyond the former depth limit");
+    assert.deepEqual(fit.attributes.color.array, source.attributes.color.array);
+    assert.deepEqual(fit.attributes._avensky_groom.array, source.attributes._avensky_groom.array);
+    for (const start of [0, 3, 6]) {
+      const geometric = vertex(start + 1).sub(vertex(start)).cross(vertex(start + 2).sub(vertex(start))).normalize();
+      const lighting = new Vector3().fromBufferAttribute(fit.attributes.normal, start);
+      assert.ok(lighting.dot(geometric) > .9999);
+    }
+    assert.deepEqual(Array.from(source.attributes.position.array), Array.from(new Float32Array(positions)));
+    release();
+  } finally { await vite.close(); }
+});

@@ -15,7 +15,8 @@ export async function catalogHairImage(
   const rig = encodeURIComponent(job.look.character.id);
   const style = encodeURIComponent(job.look.appearance.hair);
   const slot = `/__wardrobe-thumbnails/${rig}/${style}`;
-  const revision = encodeURIComponent(JSON.stringify([FRAMING, releaseId, portraitKey]));
+  const framing = job.look.appearance.hair === "Mia_01" ? "clothed-front-v1" : FRAMING;
+  const revision = encodeURIComponent(JSON.stringify([framing, releaseId, portraitKey]));
   let cache: Cache | undefined;
   try {
     cache = await globalThis.caches?.open(CACHE);

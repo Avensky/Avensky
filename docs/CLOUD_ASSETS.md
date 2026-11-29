@@ -80,7 +80,7 @@ This order ensures a missing/unverified export cannot break the live staging sit
 
 ## Automatic private asset uploads
 
-New fitted hair, garments and donor meshes can use the tested [Windows watcher and manifest-driven uploader](../scripts/assets/README.md). It validates Blender exports against public hash metadata and uploads only approved matching files through the existing `avensky-lightsail` profile. Uploads do not by themselves activate a staging release; the separate server-side verified manifest and matching frontend release remain mandatory.
+New fitted hair, garments and donor meshes can use the tested [Windows watcher and manifest-driven uploader](../scripts/assets/README.md). It validates Blender exports against public hash metadata and uploads only approved matching files through the existing `avensky-lightsail` profile. For current fast staging, the main merge installs the catalog. Use the [server publishing runbook](../scripts/assets/README.md#publish-from-the-connected-staging-server) to upload and verify new bytes.
 
 ## Verify the private bucket
 

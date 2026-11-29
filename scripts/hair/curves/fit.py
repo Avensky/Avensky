@@ -1,0 +1,358 @@
+"""Fit evaluated Blender curves to Face4 and export private, rigged pilot meshes.
+
+Run in Blender 4.5 with auto-execution disabled, or with its matching bpy module.
+All scene coordinates and tolerances are in metres, Z up and -Y forward.
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+
+def surface(obj, polygons):
+    points = [obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
+    return BVHTree.FromPolygons(points, [list(face.vertices) for face in polygons])
+
+
+def source_sections(source, recipe):
+    bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
+    scalp = bpy.data.objects[recipe["scalp"]]
+    donor = surface(scalp, scalp.data.polygons)
+    deps = bpy.context.evaluated_depsgraph_get()
+    parts = {}
+    for obj in bpy.context.scene.objects:
+        if obj.type != "CURVES" or obj.hide_render:
+            continue
+        key = obj.name.strip()
+        section = recipe["sections"][key]
+        if obj.data.surface != scalp:
+            raise ValueError(f"Unexpected attachment surface on {key}")
+        evaluated = obj.evaluated_get(deps)
+        curves = evaluated.data
+        coords = np.empty(3 * len(curves.points), dtype=np.float32)
+        curves.attributes["position"].data.foreach_get("vector", coords)
+        matrix = np.array(evaluated.matrix_world)
+        world = coords.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+        starts = [curve.first_point_index for curve in curves.curves]
+        parts[key] = (
+            section,
+            world,
+            np.array([*starts, len(world)]),
+            len(obj.data.curves),
+        )
+    if parts.keys() != recipe["sections"].keys():
+        raise ValueError("Recipe and visible source curve sections differ")
+    mat = next(m for m in bpy.data.materials if m.name.strip() == recipe["material"])
+    output = next(
+        n
+        for n in mat.node_tree.nodes
+        if n.type == "OUTPUT_MATERIAL" and n.target == "CYCLES"
+    )
+    hair = output.inputs["Surface"].links[0].from_node
+    if (
+        hair.type != "BSDF_HAIR_PRINCIPLED"
+        or hair.inputs["Color"].is_linked
+        or hair.parametrization != "COLOR"
+    ):
+        raise ValueError(
+            "This pilot needs a direct, constant hair color. Bake this source shader separately."
+        )
+    return parts, donor, np.array(hair.inputs["Color"].default_value[:3])
+
+
+def load_wearer(args):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(args.face), use_anim=False)
+    original = bpy.data.objects["Face4"]
+
+    # Use skin triangles only. Exclude facial features and the low lateral ear
+    # shells before asking for near-root correspondences on the skull.
+    def skull_face(p):
+        x, y, z = original.matrix_world @ p.center
+        return p.material_index == original.material_slots.find("Face") and (
+            z > 1.585 or (y > -0.038 and z > 1.505 and abs(x) < 0.067)
+        )
+
+    target = surface(original, (p for p in original.data.polygons if skull_face(p)))
+    source_bounds = np.array(
+        [original.matrix_world @ v.co for v in original.data.vertices]
+    )
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(args.rig))
+    face = bpy.data.objects["HEAD_FACE4"]
+    shipped = np.array([face.matrix_world @ v.co for v in face.data.vertices])
+    for reduce in (np.min, np.max):
+        if not np.allclose(
+            reduce(shipped, axis=0), reduce(source_bounds, axis=0), atol=0.0005
+        ):
+            raise ValueError("Face4 differs from the shipped neutral rig")
+    rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+    if len(rig.data.bones) != 88 or "head" not in rig.data.bones:
+        raise ValueError("Expected Vesper's neutral 88-joint skeleton")
+    texture = bpy.data.images.load(str(args.base_color))
+    if min(texture.size) < 1024:
+        raise ValueError("Expected original high-resolution Face BaseColor")
+    for slot in face.material_slots:
+        if slot.name == "MAT_SkinFace":
+            shader = next(
+                n for n in slot.material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"
+            )
+            shader.inputs["Base Color"].links[0].from_node.image = texture
+    # Keep the torso shell separate from the scalp. Shoulders support loose
+    # lengths while the source part and fringe keep their authored curve.
+    shells = [
+        surface(obj, obj.data.polygons)
+        for obj in bpy.context.scene.objects
+        if obj.type == "MESH"
+        and obj.name.startswith(("BODY_", "CLOTH_TOP_", "CLOTH_ARMS_"))
+    ]
+    return target, rig, shells
+
+
+def fit_strand(points, donor, target, recipe):
+    scale = recipe["source_scale"]
+    offset = np.array(recipe["vesper_crown"]) - scale * np.array(recipe["source_crown"])
+    mapped = points * scale + offset
+    along = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(mapped, axis=0), axis=1))]
+    ref, _, _, gap = donor.find_nearest(Vector(points[0]))
+    delta = np.zeros(3)
+    before = after = None
+    if gap <= 0.018:
+        origin = scale * np.array(ref) + offset
+        match, _, _, before = target.find_nearest(Vector(origin))
+        delta = np.array(match) - origin
+        delta *= min(1.0, recipe["root_limit_m"] / max(before, 1e-9))
+        after = float(np.linalg.norm(np.array(match) - origin - delta))
+        t = np.clip(along / recipe["falloff_m"], 0, 1)
+        mapped += (1 - t * t * (3 - 2 * t))[:, None] * delta
+    return mapped, along, before, after
+
+
+def settle_on_outfit(points, shells, width):
+    deltas = np.zeros(len(points))
+    # Keep each lock on its authored shoulder. A radial push can fan a back
+    # lock sideways across a puff sleeve. Sample front/back depth at fixed X.
+    signs = np.where(points[:, 1] >= -0.014, 1.0, -1.0)
+    for i, point in enumerate(points):
+        if point[2] > 1.49:
+            continue
+        direction = Vector((0.0, signs[i], 0.0))
+        outside = Vector((point[0], -0.014, point[2])) + 0.58 * direction
+        depth = (outside - Vector(point)).dot(direction)
+        hits = [shell.ray_cast(outside, -direction, 0.58)[3] for shell in shells]
+        for hit in hits:
+            if hit is not None:
+                deltas[i] = max(deltas[i], depth - hit + width + 0.002)
+    # Bridge neckline folds without making a sharp corner in the wave.
+    span = 0.85 * np.linalg.norm(np.diff(points, axis=0), axis=1)
+    for i in range(1, len(points)):
+        deltas[i] = max(deltas[i], deltas[i - 1] - span[i - 1])
+    for i in range(len(points) - 2, -1, -1):
+        deltas[i] = max(deltas[i], deltas[i + 1] - span[i])
+    points[:, 1] += signs * deltas
+
+
+def simplify(points, lengths, tolerance):
+    keep = {0, len(points) - 1}
+    spans = [(0, len(points) - 1)]
+    while spans:
+        lo, hi = spans.pop()
+        if hi - lo < 2:
+            continue
+        line = points[hi] - points[lo]
+        segment = points[lo + 1 : hi] - points[lo]
+        f = np.clip(segment @ line / max(line @ line, 1e-12), 0, 1)
+        distances = np.linalg.norm(segment - f[:, None] * line, axis=1)
+        peak = int(np.argmax(distances))
+        if distances[peak] <= tolerance:
+            if lengths[hi] - lengths[lo] <= 0.045:
+                continue
+            mid = (hi + lo) // 2
+        else:
+            mid = lo + 1 + peak
+        keep.add(mid)
+        spans.extend(((lo, mid), (mid, hi)))
+    return sorted(keep)
+
+
+def tube(points, along, step, radius, shells):
+    length = along[-1]
+    if length < 0.0003:
+        return
+    # Sample by arc length. Keep tighter sampling for short curls.
+    count = max(4, int(np.ceil(length / step)) + 1)
+    dist = np.linspace(0.0, length, count)
+    p = np.stack([np.interp(dist, along, axis) for axis in points.T], axis=1)
+    settle_on_outfit(p, shells, radius)
+    keep = simplify(p, dist, radius * 0.44)
+    p, dist = p[keep], dist[keep]
+    tangent = np.gradient(p, axis=0)
+    tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-10)
+    # Three sides retain volume from either profile without transparent card sorting.
+    axis = np.eye(3)[np.argmin(np.abs(tangent[0]))]
+    right = np.zeros_like(p)
+    for i, direction in enumerate(tangent):
+        axis = axis - direction * np.dot(axis, direction)
+        axis /= max(np.linalg.norm(axis), 1e-10)
+        right[i] = axis
+    up = np.cross(tangent, right)
+    t = dist / length
+    width = (
+        radius
+        * (0.90 + 0.10 * np.sin(t * np.pi))
+        * (1 - 0.96 * t**3)
+        * np.minimum(1, 0.55 + 4 * t)
+    )
+    angles = np.arange(3) * (2 * np.pi / 3)
+    cross = (
+        right[:, None, :] * np.cos(angles)[None, :, None]
+        + up[:, None, :] * np.sin(angles)[None, :, None]
+    )
+    return (p[:, None, :] + width[:, None, None] * cross).reshape(-1, 3), np.repeat(
+        t, 3
+    )
+
+
+def make_lod(parts, donor, target, rig, shells, color, recipe, tier, folder):
+    stride, step, width = recipe["lods"][tier]
+    verts, faces, tags, colors, errors = [], [], [], [], []
+    offset = 0
+    for key, (section, world, starts, _) in parts.items():
+        # Fixed seed per section keeps repeat exports stable. Include the small
+        # crown braid on every LOD and preserve its tightly wound turns.
+        rng = np.random.default_rng(
+            int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "little")
+        )
+        indices = rng.permutation(len(starts) - 1)[::stride]
+        for index in indices:
+            p, along, before, after = fit_strand(
+                world[starts[index] : starts[index + 1]], donor, target, recipe
+            )
+            if before is not None:
+                errors.append([before, after])
+            result = tube(
+                p, along, step * recipe["step_scale"].get(key, 1), width, shells
+            )
+            if result is None:
+                continue
+            vertices, t = result
+            verts.append(vertices)
+            variation = float(rng.random())
+            tags.append(
+                np.column_stack(
+                    (t, np.full(t.size, variation), np.full(t.size, section))
+                )
+            )
+            colors.append(np.tile(np.r_[color, 1.0], (len(t), 1)))
+            rings = np.arange(0, len(t) - 3, 3)[:, None]
+            i = np.arange(3)
+            a = offset + rings + i
+            b = offset + rings + (i + 1) % 3
+            faces.extend(
+                (
+                    np.stack((a, b, b + 3), axis=-1).reshape(-1, 3),
+                    np.stack((a, b + 3, a + 3), axis=-1).reshape(-1, 3),
+                )
+            )
+            offset += len(vertices)
+    vertices, triangles = np.concatenate(verts), np.concatenate(faces)
+    mesh = bpy.data.meshes.new(recipe["mesh"])
+    mesh.from_pydata(vertices.tolist(), [], triangles.tolist())
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(triangles), dtype=bool))
+    attr = mesh.attributes.new("_AVENSKY_GROOM", "FLOAT_VECTOR", "POINT")
+    attr.data.foreach_set("vector", np.concatenate(tags).astype(np.float32).ravel())
+    attr = mesh.color_attributes.new(
+        name="Strand color", type="BYTE_COLOR", domain="POINT"
+    )
+    attr.data.foreach_set("color", np.concatenate(colors).astype(np.float32).ravel())
+    mat = bpy.data.materials.new("Wave strands")
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    shader = nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = 0.50
+    vertex_color = nodes.new("ShaderNodeVertexColor")
+    vertex_color.layer_name = attr.name
+    mat.node_tree.links.new(vertex_color.outputs["Color"], shader.inputs["Base Color"])
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(recipe["mesh"], mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = rig
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    arm = obj.modifiers.new("Vesper bind", "ARMATURE")
+    arm.object = rig
+    head, spine = [obj.vertex_groups.new(name=name) for name in ("head", "spine_05")]
+    # Transfer progressively to the upper torso through the shoulder region.
+    weights = np.clip((1.49 - vertices[:, 2]) / 0.13, 0, 1)
+    weights = np.round(weights, 2)
+    for weight in np.unique(weights):
+        selected = np.flatnonzero(weights == weight).tolist()
+        if weight < 1:
+            head.add(selected, 1 - weight, "REPLACE")
+        if weight > 0:
+            spine.add(selected, weight, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    rig.select_set(True)
+    path = folder / f"{recipe['mesh']}-{tier}.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(path),
+        use_selection=True,
+        export_animations=False,
+        export_attributes=True,
+        export_all_influences=False,
+        export_extras=False,
+    )
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+    bpy.data.materials.remove(mat)
+    q = np.percentile(errors, [50, 95, 100], axis=0) * 1000
+    return {
+        "file": path.name,
+        "bytes": path.stat().st_size,
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "vertices": len(vertices),
+        "triangles": len(triangles),
+        "measured_roots": len(errors),
+        "root_surface_mm_before_after_p50_p95_max": q.round(2).tolist(),
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    for name in ("source", "rig", "face", "base-color", "recipe", "out"):
+        ap.add_argument("--" + name, type=Path, required=True)
+    args = ap.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else None
+    )
+    if bpy.app.version[:2] != (4, 5):
+        raise ValueError("Use Blender 4.5 LTS")
+    recipe = json.loads(args.recipe.read_text())
+    if hashlib.sha256(args.source.read_bytes()).hexdigest() != recipe["source_sha256"]:
+        raise ValueError("Source differs from the groom used to calibrate this recipe")
+    args.out.mkdir(parents=True, exist_ok=True)
+    parts, donor, color = source_sections(args.source, recipe)
+    target, rig, shells = load_wearer(args)
+    report = {
+        "style": recipe["name"],
+        "blender": bpy.app.version_string,
+        "sections": {
+            key: {"guides": p[3], "evaluated_curves": len(p[2]) - 1}
+            for key, p in parts.items()
+        },
+        "lods": [
+            make_lod(parts, donor, target, rig, shells, color, recipe, lod, args.out)
+            for lod in recipe["lods"]
+        ],
+    }
+    (args.out / "fit.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

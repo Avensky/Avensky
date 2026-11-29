@@ -101,7 +101,8 @@ def verify_file(path, url, expected):
 
 def put_object(path, digest, profile, bucket, region, run=subprocess.run):
     key = "staging/objects/" + digest
-    args = ["aws", "--profile", profile, "s3api", "put-object", "--region", region,
+    identity = ["--profile", profile] if profile else []
+    args = ["aws", *identity, "s3api", "put-object", "--region", region,
             "--bucket", bucket, "--key", key, "--body", str(path), "--if-none-match", "*",
             "--checksum-algorithm", "SHA256", "--checksum-sha256",
             base64.b64encode(bytes.fromhex(digest)).decode("ascii"), "--no-cli-pager"]
@@ -109,8 +110,7 @@ def put_object(path, digest, profile, bucket, region, run=subprocess.run):
     if result.returncode == 0:
         return "uploaded"
     if "PreconditionFailed" in result.stderr:
-        # The gateway performs a full SHA-256/ETag verification before activation.
-        return "already present; gateway verification required"
+        return "already present; verify the remote checksum"
     if "ConditionalRequestConflict" in result.stderr:
         raise AssetError("Concurrent write conflict for " + path.name + "; retry the upload")
     match = re.search(r"\(([A-Za-z][A-Za-z0-9]+)\)", result.stderr)
@@ -147,7 +147,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True, help="Private Blender exports or extracted pack directory")
     parser.add_argument("--manifest", type=Path, action="append", required=True, help="Approved JSON catalog; repeat for more collections")
-    parser.add_argument("--profile", default="avensky-lightsail", help="AWS CLI profile with private Lightsail bucket write access")
+    identity = parser.add_mutually_exclusive_group()
+    identity.add_argument("--server-identity", dest="profile", action="store_const", const=None,
+                          help="Use the credentials available to the connected server operator session")
+    identity.add_argument("--profile", default="avensky-lightsail", help="AWS CLI profile with private Lightsail bucket write access")
+    parser.set_defaults(profile="avensky-lightsail")
     parser.add_argument("--bucket", default="caring-vegan")
     parser.add_argument("--region", default="us-west-2")
     parser.add_argument("--upload", action="store_true", help="Write only immutable digest-keyed objects; default is dry run")
