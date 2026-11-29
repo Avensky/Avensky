@@ -81,6 +81,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton) : undefined;
   if (fittedHair) root.add(fittedHair);
   const mia = fittedHair?.name === "Mia_01" ? fittedHair : undefined;
+  const curlyHair = fittedHair?.name.startsWith("Curly_") ?? false;
   const head = root.getObjectByName("head");
   const ponySway = mia && head ? createPonySway(root, head) : undefined;
   let releaseMiaFit: (() => void) | undefined;
@@ -127,7 +128,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       if (detachedCorset?.authoredLacedBodice && part === detachedCorset.group) copy.userData.rebuiltLacedBodice = true;
       const taggedHair = object.geometry.hasAttribute("_avensky_groom") || object.geometry.hasAttribute("_avensky_tail");
       if ((copy.map && copy.name === "MAT_Hair") || (fittedPart && (copy.map || taggedHair))) {
-        hairDyes.set(copy, prepareHairDye(copy, object.geometry, false, fittedPart ? ponySway?.offset : undefined, !female));
+        hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, !female));
       }
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) hairMaterials.push(copy);

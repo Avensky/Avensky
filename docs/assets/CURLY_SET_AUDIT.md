@@ -1,6 +1,8 @@
 # Curly hair set — source inspection / reuse assessment
 
-Archive: `CURLY HAIR SET.zip` provided by the user. Examined directly on 2026-11-18. Contains exactly **3 binary FBX meshes** and **43 PNG images** (plus folder entries). No bundled license text was found. Treat as third-party commercial source material until rights are established.
+Archive: `CURLY HAIR SET.zip` by Inma López. The listed archive and three FBX names match the files inspected on 2026-11-18. The archive contains **3 binary FBX meshes** and **43 PNG images** plus folder entries. [ArtStation source listing](https://www.artstation.com/marketplace/p/kx7yl/realtime-curly-hair-asset-10-textures)
+
+The listing offers Standard and Extended Commercial licenses. Both use ArtStation's stock-asset terms, which permit use in a game and limit standalone distribution. The fitted exports are for authenticated Avensky staging evaluation. The source archive and fitted model binaries are stored separately from this repository. Review the purchase tier and browser-delivery terms before a public release. [ArtStation stock-asset terms](https://www.artstation.com/marketplace-product-eula)
 
 ## Mesh geometry (raw binary FBX topology)
 

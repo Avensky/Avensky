@@ -1,6 +1,6 @@
 # Avensky alpha — asset readiness register
 
-Updated 2026-11-24. This is an approval/integration tracker, **not** a statement that every listed asset is released or even installed in the new repository. This tracker belongs to the Avensky game repo and does not imply that previously approved AvenLab assets have been validated here.
+Updated 2026-11-29. This is an approval/integration tracker, **not** a statement that every listed asset is released or even installed in the new repository. This tracker belongs to the Avensky game repo and does not imply that previously approved AvenLab assets have been validated here.
 
 ## Status definitions
 - **Approved**: user accepted the asset's appearance for alpha; individual compatibility issues can still block a combination.
@@ -24,9 +24,9 @@ Updated 2026-11-24. This is an approval/integration tracker, **not** a statement
 | Underwear and bras | Integrated functionality, not independent final sign-off | V-cut/boxer briefs and classic/pushup bra controls merged in AvenLab | Verify skin clipping, colors, saves on phone |
 | Repaired 12-style hair pack | **Provisional appearance pass** | 12 fitted hair meshes; UVs reconstructed; Style 12 exported as a Vesper GLB with strand maps | **In-game color + highlight + roots**, save/reload, caps, hat rules, mobile cost |
 | CC-character detailed hairstyle | Textured fit proof, not final alpha pass | Fitted to Vesper; 13 controls and six material groups; 64,984 triangles | Mobile LODs, hairline, clothing contact and animation |
-| Curly 01 Mane | Candidate | FBX geometry + UVs + Curls 2K atlas verified | Fit to Vesper, performance LODs, license restrictions, mobile QA |
-| Curly 02 Ponytail | Candidate | FBX geometry + UVs + texture atlases verified | Fit to Vesper, rigging, movement, color QA |
-| Curly 03 Punk | Candidate | FBX geometry + UVs + texture atlases verified | Fit to Vesper, rigging, movement, color QA |
+| Loose Curl Mane (`Curly_01`) | Private staging candidate | Vesper export with UVs, alpha cutout and the 88-joint rig. Rendered at both full head turns with the stock dress in the local garage. | Color QA, headwear, mobile LOD and device QA, public delivery review |
+| Curly High Ponytail (`Curly_02`) | Private staging candidate | Vesper export with refined sideburn and nape strands. Rendered at both full head turns with the stock dress in the local garage. | Movement, color QA, headwear, mobile LOD and device QA, public delivery review |
+| Side-Swept Curls (`Curly_03`) | Private staging candidate | Vesper export with refined sideburn and nape strands. Rendered at both full head turns with the stock dress in the local garage. | Movement, color QA, headwear, mobile LOD and device QA, public delivery review |
 | Pose collection | Preview-capable draft, not merged alpha-ready | Draft PR #37 reports 117 community poses + four native poses | In-app render, fingers, props, skirt levels, clothing |
 | Vehicles | Existing game vehicles; ungraded as complete set | BRZ/AE86 material/LOD performance instrumentation in draft PR #36 | Interaction, damage/respawn, controls, multiplayer/device QA |
 | World/maps | In development | City renderer audit draft PR #38 | At least one fully playable map + device performance and multiplayer QA |
@@ -39,13 +39,13 @@ Updated 2026-11-24. This is an approval/integration tracker, **not** a statement
 
 ## Current Avensky runtime integration gap
 
-Natural is the base hairstyle on both rigs. Existing saves can still display Close crop. The twelve Espresso fitted styles are exported and cataloged for private staging. The Body editor lists the styles enabled in the asset release. The three curly candidates still require fitting. [Private staging installation](../CLOUD_ASSETS.md#fitted-vesper-hairstyles)
+Natural is the base hairstyle on both rigs. Existing saves can still display Close crop. The Body editor lists the styles enabled in the asset release. The three fitted curly hairstyles use the existing authenticated asset gateway in staging. The [fitted hair catalog](../../packages/wardrobe-catalog/fitted-hair.json) records their paths, sizes, and hashes. [Curly pack provenance](CURLY_SET_AUDIT.md)
 
 ## Immediate acceptance matrix
 1. Hair Style 12 on Vesper: dark brunette / ash / blonde / caramel balayage in garage lighting, sun and shade, and after reload.
 2. Compare hair from front/side/back, with different collars, hood and headset/cap; scalp coverage, shadow fringes, card sorting.
 3. Verify hair material under both desktop and mobile LODs, look for white alpha halos and transparent overdraw.
-4. Try curly mane as the target look: espresso roots, warm caramel highlights, controlled curl frizz. Optimize the 55,836-triangle source for mobile.
+4. Validate the curly mane's espresso roots and warm highlights in the garage, then compare a lower-detail export with the fitted 79,502-triangle version on a physical phone.
 5. Review remaining nine regular-skirt/corset collision cases rather than regrading approved individual items.
 
 ## References
