@@ -20,6 +20,7 @@ import { useEffect } from "react";
 import { useInputStore } from "../store/input/inputStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { VehicleFlags, PlayerFlags } from "../store/input/protocol/inputMasks";
+import { openTactical } from "../ui/Tactical/tacticalStore";
 import {
   canDrive,
   canNavigateMenu,
@@ -249,6 +250,10 @@ export function GameController() {
       // Menu X and driving RB+View open the same chat without changing the
       // existing engine (X) or performance (View) actions during normal driving.
       const keyboardOpen = Boolean(useTextKeyboardStore.getState().session);
+      if(!scoreboardOpen&&!keyboardOpen&&edges[8]&&pressed(4)&&pressed(5)&&canDrive()&&openTactical()){
+        releasePanelPress();release();return;
+      }
+      if(ui.overlay==="tactical"&&edges[9]){releasePanelPress();release();ui.closeOverlay();return;}
       if(edges[2]&&(ui.overlay??ui.screen)==='social'&&!keyboardOpen&&!ui.isModeLoading&&menuArmed&&canNavigateMenu()&&!performanceOverlayHasFocus()&&!isTypingTarget(document.activeElement)){
         // A contextual X action shares the clickable footer control, including
         // its pending/offline guards. Held presses cannot repeat a refresh.
