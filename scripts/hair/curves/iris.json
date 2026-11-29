@@ -52,7 +52,35 @@
     "tie"
   ],
   "blender_version": [
-    5,
-    2
-  ]
+    4,
+    5
+  ],
+  "node_controls": {
+    "4.Mawei": {
+      "group": "Braidify - Performance Update.009",
+      "inputs": {
+        "Input_17": 2.0,
+        "Input_15": 36
+      }
+    }
+  },
+  "stride_scale": {
+    "4.Mawei": 0.07142857142857142
+  },
+  "front_drape": {
+    "4.Mawei": {
+      "heights_m": [
+        1.52,
+        1.12
+      ],
+      "fade_m": [
+        0.15,
+        0.13
+      ],
+      "offset_xy_m": [
+        0.009,
+        -0.048
+      ]
+    }
+  }
 }

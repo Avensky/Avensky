@@ -24,8 +24,34 @@ def surface(obj, polygons):
     return BVHTree.FromPolygons(points, [list(face.vertices) for face in polygons])
 
 
+def open_groom(source, recipe):
+    controls = recipe.get("node_controls")
+    if not controls:
+        bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
+        return
+    # Apply the release's curve evaluation budget before Blender expands the groom.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    names = {recipe["scalp"], *recipe["sections"], *recipe.get("accessories", [])}
+    with bpy.data.libraries.load(str(source), link=False) as (available, selected):
+        selected.objects = [name for name in available.objects if name.strip() in names]
+    for obj in selected.objects:
+        control = controls.get(obj.name.strip())
+        if control:
+            modifier = next(
+                m
+                for m in obj.modifiers
+                if m.type == "NODES" and m.node_group.name == control["group"]
+            )
+            for socket, value in control["inputs"].items():
+                if socket not in modifier:
+                    raise ValueError(f"Missing geometry input {socket} on {obj.name}")
+                modifier[socket] = value
+        bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+
+
 def source_sections(source, recipe):
-    bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
+    open_groom(source, recipe)
     scalp = bpy.data.objects[recipe["scalp"]]
     donor = surface(scalp, scalp.data.polygons)
     deps = bpy.context.evaluated_depsgraph_get()
@@ -222,7 +248,7 @@ def simplify(points, lengths, tolerance):
     return sorted(keep)
 
 
-def tube(points, along, step, radius, shells):
+def tube(points, along, step, radius, shells, drape=None):
     length = along[-1]
     if length < 0.0003:
         return
@@ -230,7 +256,17 @@ def tube(points, along, step, radius, shells):
     count = max(4, int(np.ceil(length / step)) + 1)
     dist = np.linspace(0.0, length, count)
     p = np.stack([np.interp(dist, along, axis) for axis in points.T], axis=1)
-    settle_on_outfit(p, shells, radius)
+    if drape:
+        # Carry the crossing lock over one shoulder with a continuous offset.
+        # Fade back into the authored centerline at the free ends.
+        high, low = drape["heights_m"]
+        onset, release = drape["fade_m"]
+        start = np.clip((high - p[:, 2]) / onset, 0, 1)
+        end = np.clip((p[:, 2] - low) / release, 0, 1)
+        weight = (start**2 * (3 - 2 * start)) * (end**2 * (3 - 2 * end))
+        p[:, :2] += weight[:, None] * np.asarray(drape["offset_xy_m"])
+    else:
+        settle_on_outfit(p, shells, radius)
     keep = simplify(p, dist, radius * 0.44)
     p, dist = p[keep], dist[keep]
     tangent = np.gradient(p, axis=0)
@@ -338,7 +374,10 @@ def make_lod(
         rng = np.random.default_rng(
             int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "little")
         )
-        indices = rng.permutation(len(starts) - 1)[::stride]
+        section_stride = max(
+            1, round(stride * recipe.get("stride_scale", {}).get(key, 1))
+        )
+        indices = rng.permutation(len(starts) - 1)[::section_stride]
         for index in indices:
             p, along, before, after = fit_strand(
                 world[starts[index] : starts[index + 1]],
@@ -350,7 +389,12 @@ def make_lod(
             if before is not None:
                 errors.append([before, after])
             result = tube(
-                p, along, step * recipe["step_scale"].get(key, 1), width, shells
+                p,
+                along,
+                step * recipe["step_scale"].get(key, 1),
+                width,
+                shells,
+                recipe.get("front_drape", {}).get(key),
             )
             if result is None:
                 continue
