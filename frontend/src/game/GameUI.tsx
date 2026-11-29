@@ -59,9 +59,9 @@ const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(mod
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
 
-function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | null; onDialogueReady: (ready: boolean) => void }) {
+function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | "character" | null; onDialogueReady: (ready: boolean) => void }) {
   const Workshop = loadedGarageWorkshop() ?? LazyWorkshop;
-  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : null);
+  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "details" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);
   const camera = useCharacterPreviewStore(s => s.camera);
@@ -116,9 +116,9 @@ export function GameUI() {
       <MinimapSessionLifecycle />
       <CtfMissionLifecycle />
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
-        <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : "garage"}…</MenuLoadingStatus>
+        <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
       </div>}>
-        <GarageWorkshopScene key={heroOwner} entry={station} onDialogueReady={setWorkshopDialogueReady} />
+        <GarageWorkshopScene key={JSON.stringify([heroOwner,station])} entry={station} onDialogueReady={setWorkshopDialogueReady} />
       </Suspense>}
       {/* Requires Canvas */}
       {needsCanvas && (
@@ -212,4 +212,3 @@ export function GameUI() {
     </div>
   );
 }
-
