@@ -1,6 +1,11 @@
 name: Authorize private wardrobe upload
 run-name: Wardrobe upload ${{ inputs.request_id || github.sha }}
 on:
+  workflow_call:
+    inputs:
+      organize_existing:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       recipient:
@@ -58,7 +63,8 @@ jobs:
           sparse-checkout: |
             scripts/assets
             packages/wardrobe-catalog
-      - name: Prepare public recipient and signing tools
+      - name: Prepare public recipient
+        if: ${{ !inputs.organize_existing }}
         env:
           RECIPIENT: ${{ inputs.recipient }}
         run: |
@@ -68,7 +74,8 @@ jobs:
             cp scripts/assets/upload-recipient.pem "$RUNNER_TEMP/recipient.pem"
           fi
           openssl x509 -in "$RUNNER_TEMP/recipient.pem" -noout -checkend 900
-          python -m pip install --quiet boto3==1.40.76
+      - name: Install the S3 client
+        run: python -m pip install --quiet boto3==1.40.76
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           aws-region: us-west-2
@@ -76,9 +83,15 @@ jobs:
           role-duration-seconds: 1800
           role-session-name: avensky-wardrobe-${{ github.run_id }}
           mask-aws-account-id: true
+      - name: Organize hash-verified models inside the staging bucket
+        if: ${{ inputs.organize_existing }}
+        run: python scripts/assets/organize_verified_wardrobe.py
       - name: Seal fifteen-minute upload grants for approved catalog objects
+        if: ${{ !inputs.organize_existing }}
         run: python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Save encrypted delivery ticket
+        if: ${{ !inputs.organize_existing }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: wardrobe-ticket
           path: ${{ runner.temp }}/ticket.cms
