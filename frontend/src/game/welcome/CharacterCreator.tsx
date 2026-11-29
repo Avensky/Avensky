@@ -58,8 +58,10 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const nameRow = useRef<HTMLSpanElement>(null);
   const [editingName, setEditingName] = useState(false);
   const [buildSection, setBuildSection] = useState<BuildSection>("attributes");
-  function chooseBuildSection(section: BuildSection) {
+  const focusBuildTab = useRef(false);
+  function chooseBuildSection(section: BuildSection, fromCycle = false) {
     onPreviewStyle();
+    focusBuildTab.current = fromCycle;
     setBuildSection(section);
   }
   const scope = useId();
@@ -109,7 +111,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     }
     if (final && (action === "previous_option" || action === "next_option")) {
       const offset = action === "previous_option" ? -1 : 1;
-      chooseBuildSection(buildSections[(buildSections.indexOf(buildSection) + offset + buildSections.length) % buildSections.length]);
+      chooseBuildSection(buildSections[(buildSections.indexOf(buildSection) + offset + buildSections.length) % buildSections.length], true);
       return;
     }
     if (action === "previous_tab" || action === "next_tab") {
@@ -143,8 +145,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     if (panel.current) return bindWelcomeMenuPanel(panel.current);
   }, []);
   useLayoutEffect(() => {
-    if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
-  }, [step, buildSection]);
+    if (final && focusBuildTab.current) {
+      focusBuildTab.current = false;
+      panel.current?.querySelector<HTMLElement>('[data-creator-option="build-' + buildSection + '"]')?.focus({ preventScroll: true });
+    } else if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
+  }, [step, buildSection, final]);
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.target === field.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const key = event.key.toLowerCase();
