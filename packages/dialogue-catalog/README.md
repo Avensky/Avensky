@@ -146,7 +146,7 @@ to server-owned validation and migration before enabling multiplayer use.
 
 ## Verification
 
-From repository root: `npm run test:dialogue` (catalog, director, progression, rank-preview and poke suites).
+From repository root: `npm run test:dialogue` (catalog, director, progression, rank-preview, poke and tactical suites).
 The original catalog readback passed 766 inline assertions; the initial director
 function passed 28 inline behavioral checks; the new progression model passed
 17 inline budget, cap, validation and unlock checks. The saved Node test suite and full
@@ -186,3 +186,47 @@ browser return, both desktop and mobile landscape, and deliberate actor taps
 versus drag/multitouch/camera gestures. The new pure tap/burst logic passed 19
 inline checks; the preceding dialogue CI suite passed. The latest full build
 and physical-device checks remain necessary before merging.
+
+## Tactical communication and minimap (local alpha prototype)
+
+The driving HUD has a Comms launcher below the existing minimap, a layered
+category wheel, and eight commands per category. The six categories are
+Movement, Objective, Support, Awareness, Social and Vehicle. All 48 commands
+come directly from the catalog, with neutral fallback subtitles and no
+personality/level gate. Selecting a command closes the wheel and displays a
+local preview, not a delivered team message. No server-accepted event is
+fabricated, and no socket packet or chat message is sent.
+
+Controls: Shift+C opens/closes the wheel; arrows/D-pad or left stick navigate,
+Enter/A confirms, Escape/B backs up a layer. The controller opener is View
+while both bumpers are held (existing View shortcuts retain their normal
+behavior otherwise). The touch launcher opens the same wheel. Opening the
+overlay releases driving inputs through existing menu routing; multiplayer
+simulation does not pause. The central Minimap action opens the map layer
+but does not create a ping. D-pad/arrows move a map cursor, A/Enter places
+the personal marker on the map, LB/RB or Q/E zooms. Touch and mouse may tap
+directly within the rendered map. The wheel uses themed chamfered controls.
+
+Pings use the SVG screen transform and the coordinate captured at press,
+including off-road points within the displayed map. Reject outside clicks,
+multitouch, long presses, cancellation, and travel over 8 CSS pixels; dragging
+does not place a ping (map panning is not implemented). A single personal
+marker lasts 30 seconds; subsequent valid taps replace it, subject to a
+600ms local cooldown. The existing road GPS destination and route continue
+to work when a road is within the previous 80m snap tolerance. Off-road
+misses do not replace the GPS destination. Clear Ping is independent from
+Clear GPS. A command can reference the active personal ping but cannot
+create one. Go to ping is disabled for missing/expired markers. Scope is
+player, room, team, map and match phase; leaving/changing session clears
+the marker and local preview. Local commands have a one-second cooldown.
+
+This is local UI validation, not authoritative world-bound validation.
+Server work remains: implement whitelisted request/acknowledgment schemas,
+validate actual session/team/match, legal position and map bounds, ping
+ownership/expiry/visibility and rate limits, replicate only to authorized
+recipients, and pass only accepted events to the director. No hidden enemy
+location may be inferred or attached to awareness commands; retain the
+existing minimap contact visibility policy. No generated voice or world-space
+markers yet. Review real device/controller behavior and layout; the pure
+catalog/gesture checks do not prove runtime integration. Run npm run
+test:dialogue and frontend build before promotion.
