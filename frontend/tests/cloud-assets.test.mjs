@@ -27,6 +27,9 @@ test("staging automatically includes all approved private hair and fitted wardro
   const braided = hair.find(style => style.id === "Mia_01");
   assert.equal(braided?.label, "Braided Ponytail");
   assert.equal(braided?.editableGroom, true);
+  const flora = hair.find(style => style.id === "Flora_01");
+  assert.equal(flora?.label, "Crown Braid & Cascading Waves");
+  assert.equal(flora.mesh, "Flora_01");
   for (const { url, sha256, size } of hair) {
     assert.deepEqual(release.assets[url], { sha256, size });
   }

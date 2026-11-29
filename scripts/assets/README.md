@@ -1,10 +1,47 @@
-# Automatic private asset uploads (Windows)
+# Publishing private staging assets
 
 Avensky keeps code, asset paths and SHA-256 release metadata in public GitHub. **Commercial GLBs, FBXs, source textures and raw license-controlled exports remain private**. Never commit vendor-owned bytes or put them into GitHub Actions artifacts.
 
 The uploader replaces collection-specific upload scripts and supports both list-based URL/hash/size manifests (the fitted hair pack) and URL-to-hash/size mappings (existing fitted garments). New hairstyles, dresses, accessories, character donors, and textures can use the same uploader after their metadata is approved.
 
 It checks each export's hash and exact byte count, rejects incomplete GLBs and unsafe paths, and uploads only to immutable private S3 keys under `staging/objects/` using AWS profile `avensky-lightsail`. Existing keys are not overwritten. **Staging deploys no longer require an independent approval/verification ceremony per release**; a missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private, and follow the original creator's terms for the permitted scope of evaluation.
+
+## Publish from the connected staging server
+
+**Where the connection lives.** The staging game streams released models from the private Lightsail bucket. Its HTTP gateway accepts GET and HEAD. GitHub's deployment key runs a restricted site/game receiver. For model uploads, use an authorized operator shell on the connected host or the existing authoring publisher. The shell's AWS identity needs permission to put the one new object. A working garage proves that reads work. It does not establish which identity can write.
+
+1. From an authorized workstation, use the team's configured SSH alias to copy the fitted export and its small release manifest into a private directory owned by the operator, outside the served site. The Flora delivery package contains a single-model staging manifest and a copy of this uploader. A fresh agent needs the operator session or an attached private export folder. Record the approved host alias and role in the team's private infrastructure notes. Keep credentials out of Git, CI logs and chat.
+2. On that host, use the existing AWS CLI identity. `aws sts get-caller-identity` identifies the principal locally when STS is available. The following commands run from the extracted package. The first validates the GLB header, length and digest. The second conditionally creates exactly the listed object under `staging/objects/<sha256>`. For a named publisher profile, replace `--server-identity` with `--profile avensky-lightsail`.
+
+```sh
+python3 staging_upload.py --source models --manifest catalog.json --server-identity
+python3 staging_upload.py --source models --manifest catalog.json --server-identity --upload
+```
+
+3. Verify the remote length and checksum. The uploader supplies an S3 SHA-256 checksum. S3 returns the digest in base64. Compare both values with the manifest. If the server returns an existing-object precondition, use the same verification. For a legacy object with no stored checksum, download it to a private temporary file with the reader identity and hash those bytes.
+
+```sh
+digest=$(python3 -c 'import json; print(json.load(open("catalog.json"))[0]["sha256"])')
+python3 -c 'import base64,json; e=json.load(open("catalog.json"))[0]; print(e["size"],base64.b64encode(bytes.fromhex(e["sha256"])).decode())'
+aws s3api head-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" --checksum-mode ENABLED --query '[ContentLength,ChecksumSHA256]'
+```
+
+4. Add the matching row to the registered catalog and merge the focused PR. Staging can install these release coordinates before the upload succeeds. Record a pending upload in the release notes so another agent can finish it. Once the bytes and website are both published, open the style while signed in. Inspect its request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash in the signed-in browser, paste that request's same-origin URL into the following snippet. Keep session cookies on the host.
+
+```js
+const res = await fetch(prompt("Paste the staging model URL"));
+if (!res.ok) throw Error(String(res.status));
+const bytes = await res.arrayBuffer();
+const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+console.log(bytes.byteLength, Array.from(hash, n => n.toString(16).padStart(2, "0")).join(""));
+```
+
+| Observation | Next step |
+| --- | --- |
+| An agent has GitHub and can open sign-in, but has no server shell or publisher profile | Transfer the private package through the authorized operator session. Reuse the configured host or the Windows publisher below. |
+| The server can stream a model, but an upload returns AccessDenied | Verify the principal selected by the operator session and its scoped object-write grant. Keep the player-facing gateway read-only. |
+| The browser returns 401 | Sign in normally, then repeat the same-origin model request. |
+| A new model is missing after deploy | Compare the release's logical path, digest and size with the durable object and staging request. Check deployment and object publication separately. |
 
 ## One-time dry run and upload
 

@@ -84,7 +84,8 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       const parts = [cut];
       if (model.hat?.visible) parts.push(model.hat);
       // The stock cut is open beneath its bonnet. Profile shows its fringe and braid together.
-      const view = selectedHair?.editableGroom ? "back" : model.hat?.visible ? "profile" : "front";
+      const view = selectedHair?.id === "Mia_01" ? "straightOn"
+        : selectedHair?.editableGroom ? "back" : model.hat?.visible ? "profile" : "front";
       return await renderPortraitImage(root, frameHairThumbnail(root, parts, view), HAIRSTYLE_SIZE, "hair");
     }
     const layeredOutfit = look.corset || look.wardrobe || look.bra !== undefined ||

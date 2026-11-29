@@ -85,3 +85,9 @@ records its release ID in the bundle. Keep the Blender source and fitted GLBs
 in the private asset pipeline. A change to thumbnail framing or runtime fitting
 can reuse the released models. For a replacement GLB, follow the asset release
 and staging procedures. [Private assets](CLOUD_ASSETS.md) · [Staging deployment](STAGING_AUTODEPLOY.md)
+
+## Mia's rear tip and portrait
+
+The original Mia Blender file assigns the same hair shader to all nine rear ponytail sections. Its active Mocha Black Tea length ramp brightens toward its end. The runtime fit shortened the rear lengths and clamped their depth at 28 mm, allowing several outer locks to lie on one plane. Their lighting normals still described the earlier shape. The revised fit keeps a small separation between the outer locks and rotates their authored normals and tangents with the fitted surface. It preserves the color channels and the original shortening. Compare the marked region just below shoulder height with bare shoulders and on a collarless shirt in the staging garage.
+
+Braided Ponytail uses a straight-on catalog portrait so both face braids are visible. The change invalidates Mia's cached rear portrait. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
