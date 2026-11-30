@@ -7,7 +7,7 @@ const defaultLayer = {
   footwear: 'overwear',
 };
 
-const accessoryCategories = new Set(['headwear', 'bows', 'accessories', 'props']);
+const accessoryCategories = new Set(['headwear', 'bows', 'glasses', 'harnesses', 'belts', 'bracers', 'props']);
 
 export async function openApparelCategory(category, { back, click, showSection }, layer = defaultLayer[category], collection) {
   const accessories = accessoryCategories.has(category);
@@ -19,6 +19,7 @@ export async function openApparelCategory(category, { back, click, showSection }
       await back();
     }
     await click(`[data-category="${category}"]`);
+    if (collection) await click(`[data-collection="${collection}"]`);
     assert.equal(document.querySelector('.dressing-catalog')?.hidden, false);
     return;
   }

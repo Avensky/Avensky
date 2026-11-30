@@ -545,7 +545,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(preview.getState().camera, 'Hair');
     assert.equal(find('[data-character-viewport]'), wardrobeStage, 'drilling through Body keeps the same live preview stage');
     await click('#character-editor-tab-appearance');
-    await browseWardrobe('accessories');
+    await browseWardrobe('glasses');
     await click('[data-wardrobe-item="glasses:aviator"]');
     assert.equal(drafts.at(-1).appearance.eye_color, 'obsidian');
     assert.equal(drafts.at(-1).appearance.brow_color, 'copper');
@@ -1326,7 +1326,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
         assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Accessories']);
         assert.deepEqual([...document.querySelectorAll('[aria-label="Accessory categories"] [data-category]')]
-          .map(tile => tile.getAttribute('aria-label')), ['Headwear', 'Bows', 'Glasses & gear', 'Handheld props']);
+          .map(tile => tile.getAttribute('aria-label')), ['Headwear', 'Bows', 'Glasses', 'Harnesses', 'Belts', 'Bracers', 'Handheld props']);
         assert.equal(document.querySelector('[data-apparel-entry]'), null);
         const props = document.querySelector('[data-category="props"]');
         await act(async () => props.click());
