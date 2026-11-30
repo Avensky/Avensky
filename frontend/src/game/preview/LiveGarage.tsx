@@ -116,7 +116,10 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
         lightingKey = key;
         applyGarageLighting(display.root, isUITheme(garageTheme) ? garageTheme : DEFAULT_GARAGE_THEME,
           highContrast === "true", Number(garageBrightness ?? 1) * .64);
-        display.fixtures.updateEmission({ rack: Number(garageRack ?? 1), work: Number(garageWork ?? 1), ceiling: Number(garageCeiling ?? 1), glow: Number(garageGlow ?? .5) });
+        display.fixtures.updateEmission({
+          rack: Number(garageRack ?? 1), work: Number(garageWork ?? 1), ceiling: Number(garageCeiling ?? 1),
+          glow: Number(garageGlow ?? .5), warmth: highContrast === "true" ? 0 : 1,
+        });
         const next = garageEnvironment === "false" ? undefined : display.fixtures.capture(gl);
         world.environment = next?.texture ?? null;
         probe?.dispose();

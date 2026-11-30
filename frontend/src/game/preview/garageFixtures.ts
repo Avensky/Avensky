@@ -17,6 +17,8 @@ export function collectGarageFixtures(room: Object3D) {
   const reflectors = new Scene();
   reflectors.background = new Color(0);
   const surfaces = new Map<MeshStandardMaterial, MeshBasicMaterial>();
+  const taskLights = new Map<MeshStandardMaterial, { color: Color; mix: number }>();
+  const warmWhite = new Color("#ffe4c2");
   const lamps: { light: SpotLight | PointLight; face: MeshStandardMaterial; output: number }[] = [];
   const bulbLevels = new Map<MeshStandardMaterial, { intensity: number; bank: string }>();
   const halos: { face: MeshStandardMaterial; mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial> }[] = [];
@@ -54,6 +56,11 @@ export function collectGarageFixtures(room: Object3D) {
     const sign = slot === "LIGHT" && (node.name === "Cube024" || node.userData.name === "Cube.024");
     if (!ceiling && !workLamp && !rack && !sign) return;
     const bank = ceiling ? "ceiling" : workLamp ? "work" : rack ? "rack" : "sign";
+    // Keep the sign and decorative accents themed. The work lights cast a
+    // warmer fill, including in their contribution to the reflection probe.
+    if (!sign && !taskLights.has(face)) {
+      taskLights.set(face, { color: new Color(), mix: ceiling ? .55 : workLamp ? .7 : .25 });
+    }
     if (!sign && !bulbLevels.has(face)) bulbLevels.set(face, { intensity: face.emissiveIntensity, bank });
     const name = ceiling ? "garage-ceiling-" + owner : workLamp ? "garage-work-light-3x4" : rack ? "garage-neon-rack" : "garage-sign";
     const bulbs = ceiling ? [new Box3().setFromObject(node, true)] : emitterBounds(node);
@@ -88,8 +95,8 @@ export function collectGarageFixtures(room: Object3D) {
       light.distance = sign ? 1.6 : ceiling ? 16 : 5;
       if (light instanceof SpotLight) {
         light.target.position.set(light.position.x, 0, light.position.z);
-        light.angle = .92;
-        light.penumbra = .7;
+        light.angle = 1.02;
+        light.penumbra = .86;
         lights.add(light.target);
       }
       lamps.push({ light, face, output: ceiling ? 7 : sign ? .16 : rack ? .13 : .2 });
@@ -108,8 +115,10 @@ export function collectGarageFixtures(room: Object3D) {
     updateEmission(levels: Record<string, number> = {}) {
       for (const [face, { intensity, bank }] of bulbLevels)
         face.emissiveIntensity = (face.userData.garageAccent ? Number(face.userData.garageThemedIntensity ?? face.emissiveIntensity) : intensity) * (levels[bank] ?? 1);
+      for (const [face, { color, mix }] of taskLights)
+        color.copy(face.emissive).lerp(warmWhite, mix * (levels.warmth ?? 1));
       for (const { light, face, output } of lamps) {
-        light.color.copy(face.emissive);
+        light.color.copy(taskLights.get(face)?.color ?? face.emissive);
         light.intensity = output * face.emissiveIntensity;
       }
       for (const { face, mesh } of halos) {
@@ -118,7 +127,8 @@ export function collectGarageFixtures(room: Object3D) {
         material.opacity = Math.min(.28, face.emissiveIntensity * .025) * (levels.glow ?? .5) * 2;
         mesh.visible = material.opacity > 0;
       }
-      for (const [face, mirror] of surfaces) mirror.color.copy(face.emissive).multiplyScalar(face.emissiveIntensity);
+      for (const [face, mirror] of surfaces)
+        mirror.color.copy(taskLights.get(face)?.color ?? face.emissive).multiplyScalar(face.emissiveIntensity);
     },
     capture(renderer: WebGLRenderer) {
       const pmrem = new PMREMGenerator(renderer);
