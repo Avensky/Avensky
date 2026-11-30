@@ -319,6 +319,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       || next.bra !== choice.bra || !samePieces(next.garments, choice.garments)
       || (next.removedClothing?.length ?? 0) !== (choice.removedClothing?.length ?? 0)
       || next.removedClothing?.some(piece => !choice.removedClothing?.includes(piece))
+      || (next.appearance?.bra_style ?? "classic") !== (choice.appearance?.bra_style ?? "classic")
       || (next.appearance?.briefs_style ?? "briefs") !== (choice.appearance?.briefs_style ?? "briefs")
       || UNDERWEAR_PIECES.some(piece => {
         const key = clothingColorKey(next, piece);
@@ -675,7 +676,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         onColors={saveClothingColors} />}
       {(tab === "body" || browsingHair) && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onBackToApparel={browsingHair ? () => { returnToHairTile.current = true; setWardrobeHair(false); } : undefined}
-        onPreviewHair={next => previewItem("hairstyle", next)} itemActions={itemActions}
+        onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
       {tab === "details" && <CharacterDetails name={characterName} gender={choice.identity ?? character.gender}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}

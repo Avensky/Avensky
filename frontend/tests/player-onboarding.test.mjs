@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createServer } from "vite";
 
-test("the creator preserves an eight-step appearance through registration, name retry and roster selection", async () => {
+test("the creator preserves an eight-step appearance through registration, name retry and roster selection", async t => {
   const dom = new JSDOM('<div id="root"></div>', { url:"http://localhost/", pretendToBeVisual:true, runScripts:"outside-only" });
   const previous = new Map();
   for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLButtonElement", "FormData", "Event", "CustomEvent", "localStorage", "sessionStorage"]) {
@@ -15,7 +15,7 @@ test("the creator preserves an eight-step appearance through registration, name 
   previous.set("IS_REACT_ACT_ENVIRONMENT",Object.getOwnPropertyDescriptor(globalThis,"IS_REACT_ACT_ENVIRONMENT"));
   Object.defineProperty(globalThis,"IS_REACT_ACT_ENVIRONMENT",{ configurable:true, value:true });
   const vite=await createServer({mode:process.env.VITE_DEPLOY_ENV || "development",
-    define:{__FITTED_HAIR_IDS__: JSON.stringify(["hair-01"])},
+    define:{__FITTED_HAIR_IDS__: JSON.stringify(["hair-01", "Flora_01"])},
     server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   const { createRoot }=await import("react-dom/client");
   const root=createRoot(document.getElementById("root"));
@@ -33,7 +33,7 @@ test("the creator preserves an eight-step appearance through registration, name 
         assert.match(voiceAuditionUrl(profile.id, line), new RegExp(`${profile.id}-.*\\.mp3`));
       }
     }
-    const { isEquippableOutfit } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { isEquippableOutfit, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const { listenForMenuInput, reportMenuDevice }=await vite.ssrLoadModule("/src/controls/activeMenuDevice.ts");
     const { useTextKeyboardStore: keyboard }=await vite.ssrLoadModule("/src/store/text/keyboardStore.ts");
     const client=await vite.ssrLoadModule("/src/net/socialClient.ts");
@@ -100,11 +100,18 @@ test("the creator preserves an eight-step appearance through registration, name 
     const steps = () => [...document.querySelectorAll('[aria-label="Character creation steps"] [role="tab"]')];
     const stepName = tab => (tab.getAttribute("aria-label") ?? tab.textContent).trim();
     const activeStep = () => stepName(steps().find(tab => tab.getAttribute("aria-selected") === "true"));
+    const assertCreatorHeading = name => {
+      const headings = [...document.querySelectorAll(".creator-controls [role=tabpanel] h1")];
+      assert.equal(headings.length, 1);
+      assert(headings[0].classList.contains("creator-panel-title"));
+      assert.equal(headings[0].textContent, name);
+    };
     const jumpTo = async name => {
       const tab = steps().find(item => stepName(item) === name);
       assert.ok(tab, name);
       await act(async () => tab.click());
       assert.equal(activeStep(), name);
+      assertCreatorHeading(name === "Personality" ? "Character build" : name);
     };
     const next = () => document.querySelector("[data-creator-continue]");
     const secondaryTabs = () => [...document.querySelectorAll(".creator-color-channels [role=tab]")];
@@ -134,10 +141,49 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).creatorEmotes, "basic");
     await jumpTo("Hairstyle");
     assertPreviewCaption("Natural");
+    const featuredHair = () => document.querySelector("[data-hairstyle-portrait]").dataset.hairstylePortrait;
+    assert.equal(featuredHair(), "natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
     await select("Side-swept short");
-    assertPreviewCaption("Side-swept short");
+    assertCreatorHeading("Side-swept short");
+    assert.equal(featuredHair(), "hair-01");
     assert.equal(previews.at(-1).choice.appearance.hair, "hair-01");
+    assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
+    assert.equal(document.activeElement, button("Back to hairstyle gallery"));
+    await pressKey("Escape", "Escape");
+    assertPreviewCaption("Side-swept short");
+    assert.equal(document.activeElement, button("Side-swept short"));
+
+    const flora = installedHairStyles("mara-vega").find(style => style.id === "Flora_01");
+    const fetchOther = globalThis.fetch;
+    const probe = t.mock.method(globalThis, "fetch", (url, init) =>
+      init?.method === "HEAD" && String(url).includes("crown-braid-cascading-waves.glb")
+        ? Promise.resolve(new Response(null, { headers: {
+          "content-length": String(flora.size), "content-type": "model/gltf-binary",
+        } }))
+        : fetchOther(url, init));
+    await act(async () => button(flora.label).focus());
+    assert.equal(activeStep(), "Hairstyle");
+    assert.ok(document.querySelector('[aria-label="Hairstyles"]'), "focus previews a cut without opening details");
+    await act(async () => panelAction("activate"));
+    assertCreatorHeading(flora.label);
+    assert.equal(featuredHair(), flora.id);
+    const portrait = () => document.querySelector("[data-hairstyle-portrait] img").getAttribute("src");
+    const braidOn = portrait();
+    await act(async () => panelAction("right"));
+    assert.equal(document.activeElement, button("Crown braid"));
+    await act(async () => panelAction("activate"));
+    assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
+    assert.equal(button("Crown braid").getAttribute("aria-pressed"), "false");
+    assert.notEqual(portrait(), braidOn, "the large preview reflects removal");
+    await act(async () => panelAction("right"));
+    assert.equal(document.activeElement, next());
+    await act(async () => panelAction("activate"));
+    assert.equal(activeStep(), "Hair color");
+    assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
+    probe.mock.restore();
+    await jumpTo("Hairstyle");
+    await select("Side-swept short");
     await jumpTo("Hair color");
     assert.equal(activeChannel(), "Base");
     await jumpTo("Hairstyle");
@@ -241,6 +287,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).choice.appearance.personality, "stoic");
     await act(async () => panelAction("back"));
     await select("Voice");
+    assertCreatorHeading("Voice");
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
@@ -722,7 +769,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     const replacements = [];
     await act(async () => root.render(createElement(CreatorHairstyles, {
       choice: { ...savedCrop, id: "mara-vega", outfit: "dockwear" }, onChoice: item => replacements.push(item),
-      onContinue() {}, busy: false,
+      busy: false,
     })));
     assert.equal(button("Close crop"), undefined);
     await act(async () => button("Natural").focus());

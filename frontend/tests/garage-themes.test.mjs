@@ -100,6 +100,13 @@ test("the work lamp and neon use their real transformed faces and distinct light
   applyGarageLighting(display.root, "forest", false);
   fixtures.updateEmission();
   assert.ok(rack.intensity > 0 && rack.color.g > rack.color.r);
+  const workBank = display.root.children.find(node => node.userData.name === "Cube.001");
+  const authoredColor = workBank.children[0].material.emissive;
+  assert.ok(lamp.color.r / lamp.color.b > authoredColor.r / authoredColor.b, "work light adds a warmer cast");
+  const intensity = lamp.intensity;
+  fixtures.updateEmission({ warmth: 0 });
+  assert.equal(lamp.color.getHex(), authoredColor.getHex(), "high contrast keeps the fixture palette");
+  assert.equal(lamp.intensity, intensity);
   assert.equal(face.emissive.getHex(), 0);
   fixtures.dispose(); display.dispose(); geometry.dispose(); face.dispose();
 });

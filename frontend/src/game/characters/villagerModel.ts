@@ -16,6 +16,7 @@ import { prepareNeckBows } from "./neckBowFit";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
+import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -132,7 +133,10 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
         hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, !female, waves && fittedPart, fittedPart ? ponySway?.touchPoint : undefined));
       }
       // Fitted primitives can share a source material but export different groom channels.
-      if (fittedPart) hairMaterials.push(copy);
+      if (fittedPart) {
+        softenHairStrandLighting(fittedHair.name, object.geometry, copy);
+        hairMaterials.push(copy);
+      }
       else palette.set(material, copy);
       return copy;
     };

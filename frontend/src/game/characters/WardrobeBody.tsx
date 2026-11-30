@@ -34,9 +34,9 @@ function BodyTile({ feature, channel, title, tint, option, applied, note, ...but
   </GameButton>;
 }
 
-export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, itemActions, onBackToApparel }: {
+export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, pendingHair, itemActions, onBackToApparel }: {
   choice: CharacterChoice; baseChoice: CharacterChoice; onChange: (change: Partial<CharacterAppearance>) => void;
-  onBackToApparel?: () => void; onPreviewHair: (next: CharacterChoice) => void; itemActions: ItemActions;
+  onBackToApparel?: () => void; onPreviewHair: (next: CharacterChoice) => void; pendingHair: boolean; itemActions: ItemActions;
   disabled: boolean; tattoosAvailable: boolean; navigation?: Ref<WardrobeNavigation>;
 }) {
   const [section, setSection] = useState<BodySection | null>(onBackToApparel ? "hairstyle" : null);
@@ -96,7 +96,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     focusTarget.current = null;
     const element = panel.current?.querySelector<HTMLElement>(target) ?? panel.current?.querySelector<HTMLElement>("[data-creator-option]");
     element?.focus({ preventScroll: true });
-  }, [section, groomLayer, channel, hairDetail]);
+  }, [section, groomLayer, channel, hairDetail, pendingHair]);
 
   function clearPiece() {
     if (!piece) return;
@@ -199,8 +199,16 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
           }} />}
         </> }} />}
     </div>}
-    {hairDetail && <ItemPreviewActions
-      onEquip={hairDetail === appearance.hair && itemActions.onEquip ? () => { itemActions.onEquip?.(); back(); } : undefined}
-      onDiscard={() => { itemActions.onDiscard(); back(); }} />}
+    {section === "hairstyle" && (hairDetail || pendingHair) && <ItemPreviewActions
+      onEquip={(!hairDetail || hairDetail === appearance.hair) && itemActions.onEquip ? () => {
+        itemActions.onEquip?.();
+        if (hairDetail) back();
+        else focusTarget.current = selectedOption;
+      } : undefined}
+      onDiscard={() => {
+        itemActions.onDiscard();
+        if (hairDetail) back();
+        else if (pendingHair) focusTarget.current = selectedOption;
+      }} />}
   </section>;
 }
