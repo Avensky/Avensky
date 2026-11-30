@@ -40,23 +40,28 @@ export function PersonalityPoints({ build, pool, onChange, level = 1, busy = fal
   // sending the player to a different section or leaving focus on a disabled button.
   useLayoutEffect(() => {
     const active = document.activeElement;
-    if (active instanceof HTMLElement && rows.current?.contains(active) && active.getAttribute("aria-disabled") === "true" && !busy) {
+    if (!(active instanceof HTMLElement) || active.getAttribute("aria-disabled") !== "true" || busy) return;
+    if (rows.current?.contains(active)) {
       active.closest("[data-point-row]")?.querySelector<HTMLElement>("[data-point-preview]")?.focus({ preventScroll: true });
+    } else if (active.matches("[data-workshop-rank-control]") && active.closest(".personality-points")?.contains(rows.current)) {
+      rows.current?.querySelector<HTMLElement>('[data-point-preview][aria-pressed="true"]')?.focus({ preventScroll: true });
     }
   }, [build, busy]);
 
-  return <section className="personality-points" data-creator-points={creator || undefined} aria-label={config.label}>
+  return <section className="personality-points" data-creator-points={creator || undefined} data-workshop-points={!creator || undefined} aria-label={config.label}>
     <div className="personality-points-summary menu-panel-frame">
-      <span className="personality-budget"><strong>{left}</strong><span> / {budget(pool, level)} points available</span></span>
-      <span className="personality-budget-meta">LVL {level} · +{config.perTen} / 10 levels</span>
+      <span className="personality-budget"><strong>{left}</strong>
+        {creator ? <span> / {budget(pool, level)} points available</span> : <span> points left</span>}
+      </span>
+      {creator && <span className="personality-budget-meta">LVL {level} · +{config.perTen} / 10 levels</span>}
     </div>
     <div className="personality-points-body">
-      <div ref={rows} className="personality-point-rows" role="group" aria-label={config.label + " allocation"}>
+      <div ref={rows} className="personality-point-rows" role="group" aria-label={config.label + " allocation"} data-controller-row={!creator || undefined} data-controller-columns={!creator ? "2" : undefined}>
         {config.items.map(item => {
           const value = build[pool][item.id];
           const active = selected.id === item.id;
           return <div key={item.id} className="personality-point-row" data-point-row={item.id}
-            data-active={active || undefined} data-controller-row data-controller-columns="3">
+            data-active={active || undefined} data-controller-row={creator || undefined} data-controller-columns={creator ? "3" : undefined}>
             <GameButton variant="custom" className="personality-point-preview"
               data-point-preview data-creator-option={creator ? "preview-" + item.id : undefined}
               aria-label={`Preview ${item.label}, rank ${value} of ${config.cap}`}
@@ -70,36 +75,48 @@ export function PersonalityPoints({ build, pool, onChange, level = 1, busy = fal
               </span>
               <span className="personality-point-number" aria-hidden="true">{value}/{config.cap}</span>
             </GameButton>
-            <GameButton variant="custom" className="personality-point-control chamfered-frame" pressFeedback
-              data-creator-option={creator ? "minus-" + item.id : undefined}
-              aria-label={"Decrease " + item.label} disabled={busy || value <= config.base}
-              onFocus={() => setFocused(item.id)} onPress={() => change(item.id, -1)}>−</GameButton>
-            <GameButton variant="custom" className="personality-point-control chamfered-frame" pressFeedback
-              data-creator-option={creator ? "plus-" + item.id : undefined}
-              aria-label={"Increase " + item.label} disabled={busy || left <= 0 || value >= config.cap}
-              onFocus={() => setFocused(item.id)} onPress={() => change(item.id, 1)}>+</GameButton>
+            {creator && <>
+              <GameButton variant="custom" className="personality-point-control chamfered-frame" pressFeedback
+                data-creator-option={"minus-" + item.id}
+                aria-label={"Decrease " + item.label} disabled={busy || value <= config.base}
+                onFocus={() => setFocused(item.id)} onPress={() => change(item.id, -1)}>−</GameButton>
+              <GameButton variant="custom" className="personality-point-control chamfered-frame" pressFeedback
+                data-creator-option={"plus-" + item.id}
+                aria-label={"Increase " + item.label} disabled={busy || left <= 0 || value >= config.cap}
+                onFocus={() => setFocused(item.id)} onPress={() => change(item.id, 1)}>+</GameButton>
+            </>}
           </div>;
         })}
       </div>
-      <aside className="personality-unlock menu-panel-frame" aria-label="Dialogue preview" aria-live="polite" aria-atomic="true">
-        <header>
+      <div className="personality-unlock menu-panel-frame">
+        {creator ? <header>
           <strong><MenuIcon name={rowIcons[selected.id] ?? "profile"} />{selected.label}</strong>
           <small>Rank {rank}/{config.cap}</small>
-        </header>
-        <p className="personality-unlock-description">{selected.description}</p>
-        <div className="personality-unlock-status">
-          <small>{preview.available}/{preview.total} unlocked</small>
-          <small>{preview.next ? "Next rank " + preview.next.minimum : preview.total ? "All tiers unlocked" : "No authored lines yet"}</small>
-        </div>
-        {sample && <div className="personality-unlock-sample" data-locked={!preview.current || undefined}>
-          <small>{preview.current ? "Unlocked dialogue" : "Locked preview · rank " + sample.minimum}</small>
-          <p className="personality-unlock-quote">“{sample.text}”</p>
+        </header> : <div className="personality-rank-editor" data-controller-row data-controller-columns="2">
+          <strong>{selected.label}</strong>
+          <GameButton variant="custom" className="personality-point-control chamfered-frame" data-workshop-rank-control
+            aria-label={"Decrease " + selected.label} disabled={busy || rank <= config.base}
+            onPress={() => change(selected.id, -1)}>−</GameButton>
+          <GameButton variant="custom" className="personality-point-control chamfered-frame" data-workshop-rank-control
+            aria-label={"Increase " + selected.label} disabled={busy || left <= 0 || rank >= config.cap}
+            onPress={() => change(selected.id, 1)}>+</GameButton>
         </div>}
-        <div className="personality-unlock-footer">
-          <small>{preview.totalAvailable} rank lines unlocked across build</small>
-          <small>{creator ? "Dialogue only · saved on create, on this device" : "Dialogue only · saved on this device"}</small>
-        </div>
-      </aside>
+        <aside className="personality-unlock-info" aria-label="Dialogue preview" aria-live="polite" aria-atomic="true">
+          <p className="personality-unlock-description">{selected.description}</p>
+          <div className="personality-unlock-status">
+            {(creator || preview.total > 0) && <small>{preview.available}/{preview.total} unlocked</small>}
+            <small>{preview.next ? "Next rank " + preview.next.minimum : preview.total ? "All tiers unlocked" : "No dialogue unlocks"}</small>
+          </div>
+          {sample && <div className="personality-unlock-sample" data-locked={!preview.current || undefined}>
+            {creator && <small>{preview.current ? "Unlocked dialogue" : "Locked preview · rank " + sample.minimum}</small>}
+            <p className="personality-unlock-quote">“{sample.text}”</p>
+          </div>}
+          {creator && <div className="personality-unlock-footer">
+            <small>{preview.totalAvailable} rank lines unlocked across build</small>
+            <small>Dialogue only · saved on create, on this device</small>
+          </div>}
+        </aside>
+      </div>
     </div>
   </section>;
 }

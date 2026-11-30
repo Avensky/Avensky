@@ -199,7 +199,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
       button.click();
     });
   };
-  const open=(category, collection)=>openApparelCategory(category,{back,click},undefined,collection);
+  const open=(category, collection)=>openApparelCategory(category,{back,click,showSection: section => showTab(section === "apparel" ? "appearance" : section)},undefined,collection);
   const layer=async(label)=>act(async()=>{const button=[...document.querySelectorAll('.dressing-layer-options button')].find(e=>e.textContent===label);assert(button,label);button.click();});
   await open('outfits', 'Dresses');
   assert.equal(document.querySelectorAll('[data-wardrobe-item^="gothic-"]').length,0,'separate corsets do not occupy whole-outfit tiles');
@@ -385,12 +385,10 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).prop, undefined, 'Back abandons the bag preview');
   await click('.dressing-catalog [data-wardrobe-back]');
   assert.equal(document.activeElement.dataset.category, 'props');
-  await click('.dressing-categories [data-wardrobe-back]');
-  assert.equal(document.activeElement.dataset.apparelEntry, 'overwear');
   await open('tops');
   await click('[data-wardrobe-item=top-02]');
-  while (!document.querySelector('[data-wardrobe-hairstyles]')) await back();
-  await click('[data-wardrobe-hairstyles]');
+  await showTab('body');
+  await click('[data-body-section=hairstyle]');
   await click('[data-creator-option=hair-01]');
   assert.equal(previews.at(-1).appearance.hair, 'hair-01');
   assert.equal(camera.getState().camera, 'Hair');
@@ -410,8 +408,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).garments.top, 'top-02', 'the apparel trial remains available');
   await confirmItem();
   await click('[data-body-back]');
-  assert.ok(document.activeElement.hasAttribute('data-wardrobe-hairstyles'));
-  await showTab('body');
+  assert.equal(document.activeElement.dataset.bodySection, 'hairstyle');
   await click('[data-body-section=hairstyle]');
   await click('[data-creator-option=natural]');
   await back();

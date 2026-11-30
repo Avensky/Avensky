@@ -15,6 +15,7 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
 import { CHARACTERS, DEFAULT_CHARACTER, type CharacterAppearance, characterAppearance, characterLook, isEquippableOutfit, type CharacterChoice } from "./characterCatalog";
 import { CharacterDetails } from "./CharacterDetails";
+import { BUILD_SECTIONS, type CreatorBuildSection } from "./CharacterBuildTiles";
 import { CharacterPortrait } from "./CharacterPortrait";
 import { CHARACTER_CAMERAS, useCharacterPreviewStore } from "./characterPreviewStore";
 import { EMOTE_GROUPS } from "./garageEmotes";
@@ -41,9 +42,20 @@ import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { EmoteCreator } from "./EmoteCreator";
 import { CREATED_EMOTE_ID, readCreatedEmotes } from "./emoteAuthoring";
 
-export const WARDROBE_TABS = [{ id: "appearance", label: "Apparel" }] as const;
-export const GROWTH_TABS = [{ id: "details", label: "Self growth" }, { id: "body", label: "Body" }, { id: "emotes", label: "Emotes" }] as const;
-export const CHARACTER_TABS = [...GROWTH_TABS, ...WARDROBE_TABS] as const;
+export const WARDROBE_TABS = [
+  { id: "appearance", label: "Apparel" }, { id: "body", label: "Body" }, { id: "accessories", label: "Accessories" },
+] as const;
+export const GROWTH_TABS = [
+  { id: "attributes", label: "Stats" }, { id: "traits", label: "Traits" },
+  { id: "specialties", label: "Interests" }, { id: "style", label: "Style" },
+  { id: "talents", label: "Talents" }, { id: "voice", label: "Voice" },
+  { id: "body", label: "Body" }, { id: "emotes", label: "Emotes" },
+] as const;
+
+function isBuildTab(tab: CharacterTab): tab is CreatorBuildSection {
+  return tab === "voice" || BUILD_SECTIONS.some(section => section === tab);
+}
+export const CHARACTER_TABS = [...GROWTH_TABS, ...WARDROBE_TABS.filter(tab => tab.id !== "body")] as const;
 export type CharacterTab = typeof CHARACTER_TABS[number]["id"];
 
 const PREVIEW_CAST = CHARACTERS.map(item => ({ gender: item.gender, choice: { id: item.id, outfit: item.outfits[0].id } }));
@@ -81,19 +93,19 @@ function playEmote(item: PreviewEmote) {
   }));
 }
 
-export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNavigation, onOpenEmotes }: {
+export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNavigation }: {
   onPreview?: (choice: CharacterChoice | null) => void;
   onReady: (ready: boolean) => void;
   tab: CharacterTab;
   beforeClose: Ref<() => Promise<boolean>>;
   wardrobeNavigation?: Ref<WardrobeNavigation>;
-  onOpenEmotes?: () => void;
 }) {
   const page = useRef<HTMLDivElement>(null);
   const owner = useSocialStore(state => state.view?.profile.id ?? state.profileOwner);
   const slotId = useSocialStore(selectCharacterSlot);
   const connectedOwner = useSocialStore(state => state.view?.profile.id);
   const characterName = useSocialStore(selectActiveCharacterName);
+  const voice = useSocialStore(state => state.view?.profile.characters?.find(slot => slot.id === slotId)?.voice_profile);
   const bodyTattoosAvailable = useSocialStore(state => state.bodyTattoosAvailable);
   const saved = useSocialStore(selectEquippedCharacter);
   const deviceCharacter = useSocialStore(canUseDeviceCharacter);
@@ -130,20 +142,11 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const [loadedOutfit, setLoadedOutfit] = useState(false);
   const activeTrial = trial?.id === choice.id ? trial : undefined;
   const wardrobeChoice = activeTrial ?? choice;
-  const [wardrobeHair, setWardrobeHair] = useState(false);
-  const returnToHairTile = useRef(false);
-  const browsingHair = tab === "appearance" && wardrobeHair;
   const [itemPreview, setItemPreview] = useState<{ slot: PreviewSlot; source: CharacterChoice }>();
-  const item = itemPreview?.source.id === choice.id && (itemPreview.slot === "prop" ? tab === "appearance" && !browsingHair : tab === "body" || browsingHair)
-    ? itemPreview : undefined;
+  const itemTab = itemPreview?.slot === "prop" ? "accessories" : "body";
+  const item = itemPreview?.source.id === choice.id && tab === itemTab ? itemPreview : undefined;
   const previewChoice = useMemo(() => item ? applyWardrobeItem(wardrobeChoice, item.source, item.slot) : wardrobeChoice, [item, wardrobeChoice]);
-  useLayoutEffect(() => { setItemPreview(undefined); setWardrobeHair(false); }, [tab, choice.id]);
-  useLayoutEffect(() => {
-    if (!wardrobeHair && returnToHairTile.current) {
-      returnToHairTile.current = false;
-      page.current?.querySelector<HTMLElement>("[data-wardrobe-hairstyles]")?.focus();
-    }
-  }, [wardrobeHair]);
+  useLayoutEffect(() => { setItemPreview(undefined); }, [tab, choice.id]);
   const [locked, setLocked] = useState(Boolean(initialChoice));
   const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "local" | "error">("idle");
   const notify = useScreenNotice();
@@ -619,10 +622,10 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       useCharacterPreviewStore.setState({ emote: null, loopEmote: false, automaticEmotes: false, playbackPaused: false, cockpitError: null })
     }>Stop</button>
   </div>;
-  const fitting = tab === "appearance" && !browsingHair;
+  const fitting = tab === "appearance" || tab === "accessories";
   const rotationDisabled = characterTurnLocked(insideCar, emote?.id);
   const vehiclePreview = tab === "emotes" && Boolean(cockpitVehicle);
-  const cameraViews = tab === "body" || browsingHair ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
+  const cameraViews = tab === "body" ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
   const changeCamera = (view: typeof camera) => useCharacterPreviewStore.setState(s => ({ camera: view, zoom: 1, focusRevision: s.focusRevision + 1 }));
   const cameraSelect = insideCar
     ? <FittingCameraSelect views={COCKPIT_CAMERAS} driver view={camera === "Whole car" ? "Whole car" : "Full body"}
@@ -664,23 +667,22 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   );
 
   return (
-    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : browsingHair ? "body" : tab}`}
+    <div ref={page} className={`character-page character-page--editor character-page--${fitting ? "dressing" : isBuildTab(tab) ? "details" : tab}`}
       role="tabpanel" id="character-editor-panel" aria-labelledby={"character-editor-tab-" + tab}
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
         aria-label={`Preview of ${characterName ?? "Your character"}`} />
-      {fitting && <DressingRoom navigation={wardrobeNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
+      {fitting && <DressingRoom key={"catalog-" + tab} accessories={tab === "accessories"} navigation={wardrobeNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
-        onOpenHairstyles={() => setWardrobeHair(true)} onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
+        onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
         onColors={saveClothingColors} />}
-      {(tab === "body" || browsingHair) && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
-        onBackToApparel={browsingHair ? () => { returnToHairTile.current = true; setWardrobeHair(false); } : undefined}
+      {tab === "body" && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
-      {tab === "details" && <CharacterDetails name={characterName} gender={choice.identity ?? character.gender}
+      {isBuildTab(tab) && <CharacterDetails section={tab} name={characterName} gender={choice.identity ?? character.gender} voice={voice ?? undefined}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
-        onPreview={playEmote} progressionDisabled={!editingAllowed} navigation={wardrobeNavigation} onEmotes={onOpenEmotes} />}
+        onPreview={playEmote} progressionDisabled={!editingAllowed} />}
       {tab === "emotes" && <div className="character-emote-inspector">
         <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--left" aria-label="Emote filters">
           {emoteBrowser}
@@ -688,7 +690,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         {emoteResultsPanel}
         {playback}
       </div>}
-      {(browsingHair || tab === "body" || tab === "details" || tab === "emotes") && angles}
+      {!fitting && angles}
       {framing}{rotation}
       {status === "error" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-controls--bottom" aria-label="Recover unsaved changes">
         <div className="character-equip" data-controller-row>

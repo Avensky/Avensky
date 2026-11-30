@@ -48,7 +48,7 @@ Display character names with an initial capital for each part, as in **Vesper Ve
 
 ## From character creation to garage customization
 
-The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Self growth → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe is reserved for apparel and outfits. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
 
 Apply the same pattern when adding a garage option.
 
@@ -60,7 +60,7 @@ Apply the same pattern when adding a garage option.
 
 Light the Wardrobe actor with the same garage fixtures, indirect light and exposure as the character in the Garage. Compare the same face, hair and fabric on both sides of the handoff. Check a dark dye and a pale dye under a high collar while the head turns. The strands should retain their color and show movement in the loose lengths.
 
-On desktop, center the rotation and playback row below the angle and zoom rails in the live character stage. Each inner Apparel heading has a Back arrow that follows the same one-layer return as controller Back. Selecting a handheld prop or a hairstyle opens an item preview. Equip item saves that choice independently of pending garments. Discard preview or Back restores the previous look. The wardrobe gallery and Character → Body share the hairstyle details.
+On desktop, center the rotation and playback row below the angle and zoom rails in the live character stage. Each inner Apparel heading has a Back arrow that follows the same one-layer return as controller Back. Selecting a handheld prop or a hairstyle opens an item preview. Equip item saves that choice independently of pending garments. Discard preview or Back restores the previous look. Wardrobe → Body and Character → Body share the hairstyle details.
 
 Anchor the hair heading, active value and actions while browsing styles or swatches. Give vertical scrolling to the collection that overflows. Keep Back and the Wardrobe tabs in the left header. Omit the right header throughout Wardrobe. On landscape phones, dock the rotation and playback controls at the bottom safe edge of the live preview, centered between the angle and zoom rails. Give the right inspector the full available height. Clear each side’s physical safe area once and use a small gutter on the free side. When a hardware footer is visible, place the controls directly above it. On desktop and in phone portrait, keep the turn row directly above the active inspector. Keep the surrounding scene open to camera drags.
 
@@ -76,7 +76,7 @@ Show brief save and action feedback in the shared notice area just below the top
 
 | Garage station | Path through the live preview |
 | --- | --- |
-| Wardrobe | Open Apparel at the mirror. Body opens illustrated tiles for Hairstyle, Hair color, Eyes, Makeup, Skin tone, Eyebrow tint and Tattoo. Frame the Tattoo tile around the twin upper-arm bands and leave the shirt sleeve visible. Give image tiles a prominent cut at the top left and smaller cuts on the other corners. Hair color and Makeup open an illustrated channel picker, then the shade or shape choices. Back retraces each level and restores focus to the tile that opened it. In Apparel, keep the player’s outfit visible while the inspector drills from layer to category to garment. |
+| Wardrobe | Open Apparel at the mirror. Accessories has its own tiles for headwear, bows, glasses and gear, and handheld props. Body opens illustrated tiles for Hairstyle, Hair color, Eyebrow color, Eye color, Tattoos, Skin tone and Makeup. Frame the Tattoo tile around the twin upper-arm bands and leave the shirt sleeve visible. Give image tiles a prominent cut at the top left and smaller cuts on the other corners. Hair color and Makeup open an illustrated channel picker, then the shade or shape choices. Back retraces each level and restores focus to the tile that opened it. In Apparel, keep the player’s outfit visible while the inspector drills from layer to category to garment. |
 | Vehicle | Open Vehicles with the main car in view, or the first available vehicle on a fresh profile. A tile previews that vehicle. Customize opens Appearance, with Paint, Body, Lights and Portrait in the secondary row. Performance and Abilities are primary tabs. Back from Customize returns to the chooser. An explicit Set main hold changes the account's main vehicle. |
 
 Apparel starts with Outfits and the garment layers available to the rig. On Vesper, Outfits opens Dresses, Sleepwear, Gowns, Travelwear, Sport and Saved outfits directly. Outer → Skirts opens the Classic and Gothic galleries. Each skirt gallery starts with a split action row. Remove skirt previews the removal, and Remove preview restores the equipped look. Keep garment tiles to a name, image, dye and selection mark. Record fit status in the wardrobe catalog README. The layer map assigns individual pieces to Underwear, Inner, Middle, Outer and Overwear. For example, a petticoat belongs under Inner, a corset under Middle and a skirt under Outer. The shared header Back retraces each step and returns focus to its tile. Show the current decision once, with room for the pictures.
@@ -156,16 +156,10 @@ Introduce assets at the first screen that can use them. Sign-in needs the room i
 - Check desktop, phone landscape, and phone portrait, including an installed Home Screen launch. Look for obscured corners, a bottom strip, clipped hair, duplicate borders, or a notice that moves a form.
 - Switch camera tabs rapidly, interrupt a move with a drag, and repeat with reduced motion. Verify the actor and camera stay continuous. Record which checks used actual hardware and which used browser emulation.
 
-## Character growth layers
+## Character growth
 
-Keep the live character on the left and the build navigation on the right.
-Use five illustrated landing tiles: Attributes, Personality, Interests, Style,
-and Talents & Skills. Activation replaces the landing with one child inspector;
-Back returns one layer and restores the originating tile. Do not stack all
-allocators below a tile grid. The creator retains its name and submit action.
-Character opens Self growth, Body, and Emotes; Wardrobe contains Apparel only.
-Profile opens account administration, not character editing. Talents are
-derived from actual acquired ranks; emote browsing is available from growth.
-Do not advertise unimplemented skill rewards or bonuses. In the main garage
+The Character station puts Stats, Traits, Interests, Style, Talents, Voice, Body and Emotes in the top-left header. Keep the branded Back control pinned and let the tab strip scroll on narrow screens. The active tab owns the inspector. Stats, Traits and Interests share a compact rank grid and one pair of rank controls. Talents shows actual dialogue unlock ranks grouped by track. Voice auditions samples and identifies the saved voice.
+
+Character creation keeps its illustrated build tiles, name and submit action. Wardrobe opens Apparel and keeps Body and Accessories in the header. Profile opens account administration. Do not advertise unimplemented skill rewards or bonuses. In the main garage
 a deliberate repeated tap on the actor may elicit a local playful reaction;
 dragging, hovering, cancelled gestures and UI clicks must not count.

@@ -519,3 +519,10 @@
     }
   }
 }
+
+.character-page--details .character-details { overscroll-behavior: contain; }
+.character-page--details .character-details > * { flex: 0 0 auto; }
+.character-details .character-traits { font-size: .9em; }
+.character-workshop-tabs .angled-header-tab {
+  padding-inline: calc(var(--angled-tab-cut) / 2 + 5px);
+}

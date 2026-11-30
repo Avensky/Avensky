@@ -296,3 +296,98 @@
  .build-tile-copy strong {font-size:calc(.84rem * var(--menu-text-scale,1))}
  .build-tile-copy small {font-size:calc(.68rem * var(--menu-text-scale,1))}
 }
+
+/* A workshop tree shows one branch per skill and the ranks that unlock dialogue. */
+.character-talent-tree { display: grid; gap: 8px; min-width: 0; }
+.character-talent-toolbar { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; }
+.character-talent-toolbar .personality-build-tabs { flex: 1 0 min(100%, 11rem); }
+.character-talent-count { color: var(--app-muted); font-size: calc(.75rem * var(--menu-text-scale, 1)); }
+.character-talent-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.character-talent-branch {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  background: var(--garage-menu-row, var(--app-panel));
+  box-shadow: inset 0 0 0 1px var(--app-line);
+  overflow-wrap: anywhere;
+  font-size: calc(.78rem * var(--menu-text-scale, 1));
+}
+.character-talent-branch ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.character-talent-branch ol li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 1.4rem;
+  min-height: 1.4rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-line);
+  border-radius: 3px;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+.character-talent-branch ol li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 100%;
+  top: 50%;
+  width: 9px;
+  border-top: 1px solid var(--app-line);
+}
+.character-talent-branch ol li[data-unlocked] {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-background);
+  font-weight: 750;
+}
+
+.personality-unlock-info { display: grid; gap: 4px; }
+[data-workshop-points] .personality-point-rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: none;
+  overflow: visible;
+}
+[data-workshop-points] .personality-point-row {
+  grid-template-columns: minmax(0, 1fr);
+  clip-path: none;
+}
+[data-workshop-points] .personality-point-preview {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 2px 4px;
+  padding: 4px 6px;
+}
+[data-workshop-points] .personality-point-name .menu-icon { display: none; }
+[data-workshop-points] .personality-point-marks { display: flex; grid-row: 2; grid-column: 1 / -1; }
+[data-workshop-points] .personality-point-marks i { height: 5px; }
+[data-workshop-points] .personality-point-number { grid-row: 1; grid-column: 2; }
+[data-workshop-points] .personality-unlock { max-height: none; overflow: visible; padding: 4px 6px; }
+.personality-rank-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 3px;
+  align-items: center;
+}
+.personality-rank-editor strong { color: var(--point-accent); overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 500px) {
+  @container point-inspector (min-width: 19rem) {
+    [data-workshop-points] .personality-points-body {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+  }
+}

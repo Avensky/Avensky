@@ -60,6 +60,69 @@ function bodyEditor(click) {
   return { open, active, pick };
 }
 
+test("Character station opens each growth tab and keeps rank edits when switching views", async () => {
+  const { close } = characterTestDom();
+  let vite, root;
+  try {
+    vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+    const load = path => vite.ssrLoadModule("/src/" + path);
+    const { HeroWorkshop } = await load("game/heroes/HeroWorkshop.tsx");
+    const { DEFAULT_CHARACTER } = await load("game/characters/characterCatalog.ts");
+    const { useUIStore: ui } = await load("store/menus/uiStore.ts");
+    const { useSocialStore: social } = await load("store/social/socialStore.ts");
+    const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
+    const { routeMenuAction } = await load("controls/inputRouting.ts");
+    prefs.setState({ menuHeaderStyle: "angled" });
+    social.setState({ view: { profile: {
+      id: "growth-driver", active_character_id: "growth-slot", name: "Mara",
+      characters: [{ id: "growth-slot", name: "Mara", style: "street", level: 1, voice_profile: "warm" }],
+      progression: { character: DEFAULT_CHARACTER },
+    } } });
+    ui.getState().setScreen("heroes", "character");
+    const { createRoot } = await import("react-dom/client");
+    root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(h(HeroWorkshop)));
+    const select = id => act(async () => document.querySelector("#character-editor-tab-" + id).click());
+    const panel = () => document.querySelector("#character-editor-panel");
+    const rank = id => panel().querySelector('[data-point-row="' + id + '"] [data-point-preview]');
+    const tablist = document.querySelector('.angled-header-left [aria-label="Character sections"]');
+    assert.deepEqual([...tablist.querySelectorAll('[role="tab"]')].map(tab => tab.textContent),
+      ["Stats", "Traits", "Interests", "Style", "Talents", "Voice", "Body", "Emotes"]);
+    assert.equal(panel().getAttribute("aria-labelledby"), "character-editor-tab-attributes");
+    assert.equal(panel().querySelector("[data-build-tile]"), null);
+    assert.equal(panel().querySelectorAll("[data-workshop-rank-control]").length, 2);
+    await act(async () => rank("dexterity").click());
+    const before = rank("dexterity").getAttribute("aria-label");
+    await act(async () => panel().querySelector('[aria-label="Increase Dexterity"]').click());
+    const after = rank("dexterity").getAttribute("aria-label");
+    assert.notEqual(after, before);
+    await act(async () => routeMenuAction("next_tab"));
+    assert.equal(panel().getAttribute("aria-labelledby"), "character-editor-tab-traits");
+    await select("specialties");
+    assert.ok(rank("automotive"));
+    await select("style");
+    assert.ok(panel().querySelector(".character-traits"));
+    assert.equal(panel().querySelector("[data-workshop-rank-control]"), null);
+    await select("talents");
+    const tree = panel().querySelector(".character-talent-tree");
+    assert.ok(tree.querySelector(".character-talent-branch ol li"));
+    const stats = tree.querySelector(".character-talent-branches").textContent;
+    await act(async () => [...tree.querySelectorAll("[aria-pressed]")].find(button => button.textContent.trim() === "Interests").click());
+    assert.notEqual(tree.querySelector(".character-talent-branches").textContent, stats);
+    await select("voice");
+    assert.match(panel().textContent, /Saved voice: Warm/);
+    await act(async () => panel().querySelector('[data-creator-option="voice-bright"]').click());
+    assert.equal(panel().querySelector('[data-creator-option="voice-bright"]').getAttribute("aria-pressed"), "true");
+    assert.match(panel().textContent, /Saved voice: Warm/);
+    await select("attributes");
+    assert.equal(rank("dexterity").getAttribute("aria-label"), after);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await vite?.close();
+    close();
+  }
+});
+
 test('Heroes opens the character picker, saves one profile choice, and opens Garage from a vehicle', async t => {
   const { close } = characterTestDom();
   let vite, root;
@@ -123,6 +186,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     };
     const browseWardrobe = (category, collection) => openApparelCategory(category, {
       back: () => click('[data-header-back]'), click,
+      showSection: section => click('#character-editor-tab-' + (section === 'apparel' ? 'appearance' : section)),
     }, undefined, collection);
     const select = (label, value) => act(async () => {
       const input = find(`select[aria-label="${label}"]`);
@@ -328,7 +392,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(document.activeElement, identityControl);
     await act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'KeyE', bubbles: true, cancelable: true })));
     assert.equal(document.activeElement, find('#character-editor-tab-appearance'));
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     assert.deepEqual(cameraViewNames(), ['Full body', 'Face', 'Hands']);
     const detailTraits = () => [...document.querySelectorAll('.character-details dd')].map(node => node.textContent);
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
@@ -463,7 +527,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     const bodyCards = [...document.querySelectorAll('.wardrobe-body-category[data-body-section]')];
     assert.deepEqual(bodyCards.map(card => card.getAttribute('aria-label')),
-      ['Hairstyle', 'Hair color', 'Eyes', 'Makeup', 'Skin tone', 'Eyebrow tint', 'Tattoo']);
+      ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eye color', 'Tattoos', 'Skin tone', 'Makeup']);
     const previews = bodyCards.map(card => card.querySelector('[data-body-preview="' + card.dataset.bodySection + '"]'));
     assert.ok(previews.every(picture => picture?.querySelector('image')?.getAttribute('href')));
     const overview = previews.filter(picture => picture.dataset.bodyPreview !== 'tattoo');
@@ -595,7 +659,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     assert(find('[data-body-section=eyes]'));
     assert(find('[data-body-section=skin]'));
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
     await click('#character-editor-tab-emotes');
     await openEmotes();
@@ -726,7 +790,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     assert.equal(await body.active('eyes'), 'obsidian');
     assert.equal(await body.active('skin'), 'deep');
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
     await click('#character-editor-tab-body');
     await body.pick('hair', 'red');
@@ -735,7 +799,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await acknowledge(requests[3], requests[3].character, false);
     await move('back');
     await click('[data-open-character]');
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
 
     // A roster selection replaces the active character while wardrobe remains read-only.
@@ -850,7 +914,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(requests[4].character.garments, undefined, 'equipping another complete outfit discards the previous trial');
     assert.equal(requests[4].character.appearance.hair, 'hair-01');
     await acknowledge(requests[4], requests[4].character);
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     await switchCareer(serverProgression.character_presets['jules-okafor']);
     assert.equal(drafts.at(-1).outfit, 'race-crew');
     assert.equal(drafts.at(-1).appearance.eye_color, 'obsidian');
@@ -868,7 +932,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(social.getState().view.profile.progression.character_presets['mara-vega'].outfit, 'medieval-05');
 
     assert.equal(find('.menu-frame-header .menu-header-actions'), null, 'the Wardrobe editor leaves the right corner open');
-    await click('#character-editor-tab-details');
+    await click('#character-editor-tab-style');
     await click('.menu-frame-header [data-header-back]');
     const customization = find('[aria-label="Customization"]');
     assert(customization.querySelector('[data-open-character]'));
@@ -1097,7 +1161,7 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(document.activeElement.dataset.apparelEntry, 'outfits');
 
     // Details can change angle without opening an inspector for a worn garment.
-    await act(async () => find('#character-editor-tab-details').click());
+    await act(async () => find('#character-editor-tab-style').click());
     const heldFocus = find('[aria-label="Pause pose"]');
     await focus(heldFocus);
     const face = find('[data-camera-choice=Face]');
@@ -1184,7 +1248,7 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
     assert.equal(activeGroup(), 'rotation');
     await act(async () => previous.click());
     assert.equal(activeGroup(), 'angles');
-    assert.equal(document.querySelector('#character-editor-tab-details').getAttribute('aria-selected'), 'true');
+    assert.equal(document.querySelector('#character-editor-tab-style').getAttribute('aria-selected'), 'true');
     await act(async () => t.mock.timers.tick(SCREEN_NOTICE_MS * 2));
     assert.equal(document.querySelector('.screen-notice'), null, 'timed entry feedback has expired');
     assert.equal(footer(), hints, 'keyboard hints stay visible after inactivity');
@@ -1260,6 +1324,16 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
         assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
         assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
+        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Accessories']);
+        assert.deepEqual([...document.querySelectorAll('[aria-label="Accessory categories"] [data-category]')]
+          .map(tile => tile.getAttribute('aria-label')), ['Headwear', 'Bows', 'Glasses & gear', 'Handheld props']);
+        assert.equal(document.querySelector('[data-apparel-entry]'), null);
+        const props = document.querySelector('[data-category="props"]');
+        await act(async () => props.click());
+        assert.ok(document.querySelector('[data-wardrobe-item="shop-bag"]'));
+        await controller('back');
+        assert.equal(document.activeElement.dataset.category, 'props');
+        tabs.at(-1).focus();
       } else {
         assert.equal(rightActions.length, 2, 'Vehicle keeps both customization shortcuts');
         assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');
@@ -1276,6 +1350,17 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       assert.ok(contentStart.closest('.hero-workshop-body, .hero-workshop-actions'), 'WASD enters the options');
       await key('KeyW');
       assert.equal(document.activeElement, contentStart, 'up at the first content row stays in the body');
+      if (entry === 'wardrobe') {
+        const bodyTiles = [...document.querySelectorAll('[data-body-section]')];
+        assert.deepEqual(bodyTiles.map(tile => tile.getAttribute('aria-label')),
+          ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eye color', 'Tattoos', 'Skin tone', 'Makeup']);
+        const hairColor = document.querySelector('[data-body-section="hair"]');
+        await act(async () => hairColor.click());
+        assert.equal(preview.getState().camera, 'Hair');
+        assert.ok(document.querySelector('[data-creator-channel="base"]'));
+        await controller('back');
+        assert.equal(document.activeElement.dataset.bodySection, 'hair');
+      }
       await act(async () => originalTab.click());
       if (entry === 'wardrobe') {
         assert.equal(document.querySelector('.screen-notice small'), null, 'switching wardrobe tabs leaves the entry notice dismissed');
@@ -1355,6 +1440,8 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         }
         await act(async () => routeMenuAction('back'));
         assert.equal(document.activeElement.dataset.category, 'outfits');
+        await controller('back');
+        assert.equal(document.activeElement.dataset.apparelEntry, 'outfits');
       } else {
         const chosen = () => document.querySelector('[data-hero][aria-pressed=true]')?.dataset.hero;
         assert.equal(chosen(), 'brz');

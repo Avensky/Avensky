@@ -30,12 +30,16 @@ test("strand lighting keeps Flora's baked normals and skips ribbons and cutout c
   assert.match(jasmine.shader.vertexShader, /crownSection = .*step\(1\.5, _avensky_groom\.z\)/);
   assert.match(amber.shader.vertexShader, /crownSection = .*step\(3\.5, _avensky_groom\.z\)/);
   assert.match(camille.shader.vertexShader, /smoothstep\(1\.47, 1\.59, position\.y\)/);
+  assert.match(camille.shader.vertexShader, /mix\(lockNormal, position - bunCenter, bun\)/);
+  assert.match(camille.shader.vertexShader, /mix\(0\.70, 0\.87, sideLength\)/);
+  assert.doesNotMatch(amber.shader.vertexShader, /bunCenter/);
   assert.match(elara.shader.vertexShader, /smoothstep\(1\.45, 1\.6, position\.y\)/);
   assert.match(iris.shader.vertexShader, /crownSection = .*step\(6\.5, _avensky_groom\.z\)/);
   assert.match(jasmine.shader.vertexShader, /mix\(lockBlend, 0\.92, crownSection \* crownHeight\)/);
   assert.equal(new Set([jasmine, amber, camille, elara, iris].map(({ material }) => material.customProgramCacheKey())).size, 5);
   const bob = prepare("Bridget_01");
-  assert.match(bob.shader.vertexShader, /mix\(lockBlend, 0\.94, bobTip\)/);
+  assert.match(bob.shader.vertexShader, /smoothstep\(0\.72, 0\.98, _avensky_groom\.x\)/);
+  assert.match(bob.shader.vertexShader, /mix\(lockBlend, 0\.87, bobTip\)/);
   assert.match(bob.shader.fragmentShader, /mix\(roughnessFactor, 0\.92, bobTipRoughness\)/);
   assert.doesNotMatch(amber.shader.fragmentShader, /bobTipRoughness/);
   assert.notEqual(bob.material.customProgramCacheKey(), prepare("Hazel_01").material.customProgramCacheKey());
