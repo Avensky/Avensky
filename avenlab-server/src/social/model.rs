@@ -78,6 +78,28 @@ pub enum CharacterVoiceProfile {
     Clear,
     Bright,
     Quick,
+    Steady,
+    Velvet,
+    Poised,
+}
+
+impl CharacterVoiceProfile {
+    pub fn matches_character(self, rig: &str) -> bool {
+        match self {
+            Self::Grounded | Self::Dry | Self::Quick | Self::Steady => rig == "jules-okafor",
+            Self::Clear | Self::Bright | Self::Velvet | Self::Poised => rig == "mara-vega",
+            Self::Warm => false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterVoicePace {
+    #[default]
+    Natural,
+    Relaxed,
+    Brisk,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -86,6 +108,8 @@ pub struct SavedCharacter {
     pub style: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_profile: Option<CharacterVoiceProfile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_pace: Option<CharacterVoicePace>,
     /// The selected slot uses the profile's existing progression lane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inactive: Option<crate::alpha::progression::Progression>,
@@ -119,7 +143,8 @@ impl Profile {
                 let progression = slot.inactive.as_ref().unwrap_or(&self.progression);
                 serde_json::json!({
                     "id": id, "name": slot.name, "style": slot.style, "level": progression.level,
-                    "appearance": progression.equipped_character(), "voice_profile": slot.voice_profile
+                    "appearance": progression.equipped_character(), "voice_profile": slot.voice_profile,
+                    "voice_pace": slot.voice_pace.unwrap_or_default()
                 })
             }).collect();
             view["active_character_id"] = serde_json::json!(self.active_character);

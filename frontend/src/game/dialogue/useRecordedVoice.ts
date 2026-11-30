@@ -31,7 +31,7 @@ export function useRecordedVoice() {
     };
   }, [release, stop]);
 
-  function toggle(url: string | undefined) {
+  function toggle(url: string | undefined, rate = 1) {
     if (active.current) {
       stop();
       return;
@@ -39,6 +39,9 @@ export function useRecordedVoice() {
     if (!url || document.hidden) return;
 
     const audio = new Audio(url);
+    audio.preservesPitch = true;
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
     active.current = audio;
     const finish = (error = "") => {
       if (active.current !== audio) return;
