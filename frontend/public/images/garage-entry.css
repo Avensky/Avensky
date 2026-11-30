@@ -122,34 +122,45 @@ html[data-high-contrast="true"] {
   .garage-entry-body { align-items:end; justify-items:center; padding:1rem 1rem max(2rem,env(safe-area-inset-bottom)); }
   .garage-entry-card { width:min(100%,390px); }
 }
-/* The fixed header and independent notices leave the whole viewport for sign-in. */
+/* Keep the emblem and form together through the garage handoff. The emblem
+   occupies its own half without intercepting a drag on the room. */
 .garage-entry-body:has(.garage-credentials) {
+  --login-emblem-size: clamp(88px, 12vw, 160px);
   min-height: var(--welcome-height, 100dvh);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  padding-block: max(1rem, env(safe-area-inset-bottom, 0px));
+  padding: max(1rem, env(safe-area-inset-top)) 0 max(1rem, env(safe-area-inset-bottom));
 }
-/* The emblem belongs to the sign-in controls, including their outgoing fade.
-   Leave the surrounding garage available for dragging. */
-.garage-entry-body {
-  --login-emblem-size: clamp(44px, 6vw, 80px);
-  --login-emblem-gap: clamp(6px, 1vw, 16px);
-}
-.garage-entry-card:has(.garage-credentials)::after {
-  content: ""; position: absolute; pointer-events: none;
-  inset-inline-end: calc(100% + var(--login-emblem-gap)); top: 50%;
-  width: var(--login-emblem-size); aspect-ratio: 1; transform: translateY(-50%);
+.garage-entry-body:has(.garage-credentials)::before {
+  content: "";
+  grid-area: 1 / 1;
+  place-self: center;
+  width: var(--login-emblem-size);
+  aspect-ratio: 1;
   background: var(--garage-entry-emblem) center / contain no-repeat;
+  pointer-events: none;
+}
+.garage-entry-body:has(.garage-credentials) > .garage-entry-card {
+  grid-area: 1 / 2;
+  margin-inline-end: max(3vw, env(safe-area-inset-right));
+  max-width: calc(100% - max(3vw, env(safe-area-inset-right)));
+}
+@media (orientation: portrait) {
+  .garage-entry-body:has(.garage-credentials) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(min-content, 1fr);
+    padding-block: 0;
+    justify-items: center;
+  }
+  .garage-entry-body:has(.garage-credentials) > .garage-entry-card {
+    grid-area: 2 / 1;
+    width: min(390px, 100%);
+    max-width: calc(100% - max(1rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right)));
+    margin: max(1rem, env(safe-area-inset-bottom)) 0;
+  }
 }
 @media (max-width: 600px) and (orientation: portrait) {
-  .garage-entry-body {
-    --login-emblem-size: clamp(28px, 8vw, 40px);
-    --login-emblem-gap: 2px;
-  }
-  .garage-entry-body > .garage-entry-card:has(.garage-credentials) {
-    --login-emblem-rail: calc(var(--login-emblem-size) + var(--login-emblem-gap));
-    margin-inline-start: var(--login-emblem-rail);
-    width: min(calc(100% - var(--login-emblem-rail)), 390px);
-  }
+  .garage-entry-body:has(.garage-credentials) { --login-emblem-size: clamp(56px, 16vw, 80px); }
 }
 .garage-entry-card h1 { font-size:1.35rem; margin:0 0 .8rem; line-height:1.15; }
 .garage-entry-card form:not(.garage-credentials),
@@ -333,12 +344,19 @@ body.garage-entry .garage-entry-card:not(.garage-entry-account)::before { conten
 .garage-entry .garage-field input { font-size:max(16px,1rem); }
 @media (max-width:600px) and (orientation:portrait) {
   .garage-notices { top:calc(var(--menu-angled-header-height) + env(safe-area-inset-top) + 1rem); left:1rem; width:calc(100% - 2rem); max-height:25svh; }
-  /* Messages use the space above the centered form, even when they wrap. */
-  .garage-entry-body:has(.garage-credentials) { grid-template-rows: minmax(0,1fr) auto minmax(0,1fr); }
-  .garage-entry-body:has(.garage-credentials) > .garage-entry-card { grid-area: 2 / 1; }
+}
+
+/* Notices can scroll below the emblem without displacing the credentials. */
+.garage-entry-body:has(.garage-credentials) > .garage-notices {
+  top: calc(50% + var(--login-emblem-size) / 2 + .5rem);
+  max-height: max(2rem, calc(50% - var(--login-emblem-size) / 2 - 1.5rem - env(safe-area-inset-bottom)));
+}
+@media (orientation: portrait) {
   .garage-entry-body:has(.garage-credentials) > .garage-notices {
-    grid-area: 1 / 1; inset: auto 0 .5rem; width: 100%;
-    max-height: max(1.5rem, calc(100% - var(--menu-angled-header-height) - env(safe-area-inset-top)));
+    grid-area: 1 / 1 / 2 / 2;
+    inset: auto max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    width: auto;
+    max-height: max(2rem, calc(50% - var(--login-emblem-size) / 2 - .5rem));
   }
 }
 
