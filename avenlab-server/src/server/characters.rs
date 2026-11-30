@@ -55,6 +55,24 @@ fn delete_character(profile: &mut Profile, slot_id: &str, confirmation: &str) ->
     Ok(())
 }
 
+fn equip_voice(profile: &mut Profile, requested: &str, value: &Value) -> Result<(), String> {
+    if profile.active_character.as_deref() != Some(requested) {
+        return Err("Select the character whose voice you want to equip.".into());
+    }
+    let voice: CharacterVoiceProfile = serde_json::from_value(value["voice_profile"].clone())
+        .map_err(|_| "Choose an available character voice.")?;
+    let pace: CharacterVoicePace = serde_json::from_value(value["voice_pace"].clone())
+        .map_err(|_| "Choose an available voice pace.")?;
+    let choice = profile.progression.equipped_character().ok_or("Your active character is unavailable.")?;
+    if !voice.matches_character(&choice.id) {
+        return Err("Choose a voice for the selected character body.".into());
+    }
+    let slot = profile.characters.get_mut(requested).ok_or("Your active character is unavailable.")?;
+    slot.voice_profile = Some(voice);
+    slot.voice_pace = Some(pace);
+    Ok(())
+}
+
 impl Server {
     pub(super) async fn handle_character_slots(&self, player: &str, value: &Value) -> Result<Value, String> {
         if !self.player_accounts_enabled() { return Err("Saved characters are unavailable on this server.".into()); }
@@ -147,6 +165,8 @@ impl Server {
             profile.characters.insert(slot_id.clone(), slot);
             profile.active_character = Some(slot_id);
             profile.next_character_id = None;
+        } else if action == "character_voice_equip" {
+            equip_voice(profile, requested, value)?;
         } else if action == "character_delete" {
             delete_character(profile, requested, text("confirmation_name"))?;
         } else {
@@ -162,5 +182,35 @@ impl Server {
         drop(data);
         self.commit(previous).await?;
         Ok(response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staging_character_voice_equip_saves_only_the_active_character_voice() {
+        let mut data = SocialData::default();
+        let (owner, _) = data.authenticate(None, "Voice Test").unwrap();
+        let profile = data.profiles.get_mut(&owner).unwrap();
+        let choice = style_choice("street", "female").unwrap();
+        profile.progression.character = Some(choice.clone());
+        profile.active_character = Some(owner.clone());
+        profile.characters.insert(owner.clone(), SavedCharacter {
+            name: "Voice Test".into(), style: "street".into(), voice_profile: None, voice_pace: None, inactive: None,
+        });
+        let request = |voice: &str, pace: &str| json!({ "voice_profile": voice, "voice_pace": pace });
+        assert!(equip_voice(profile, "another-slot", &request("bright", "brisk")).is_err());
+        assert!(equip_voice(profile, &owner, &request("grounded", "brisk")).is_err());
+        assert!(equip_voice(profile, &owner, &request("bright", "unknown")).is_err());
+        equip_voice(profile, &owner, &request("bright", "brisk")).unwrap();
+        assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
+        let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
+        database::save(&path, &data).unwrap();
+        let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
+        assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(CharacterVoiceProfile::Bright));
+        assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
+        std::fs::remove_file(path).unwrap();
     }
 }

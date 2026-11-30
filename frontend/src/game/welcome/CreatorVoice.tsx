@@ -7,7 +7,7 @@ import { useRecordedVoice } from "../dialogue/useRecordedVoice";
 import { voiceAuditionSamples, voiceAuditionUrl } from "../dialogue/voiceAudition";
 import "./creatorVoice.css";
 
-export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, onPace, auditionOnly = false, saved }: {
+export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, onPace, existingCharacter = false, saved, onEquip, equipFeedback }: {
   body: CharacterBody;
   pace: VoicePace;
   onPace: (pace: VoicePace) => void;
@@ -15,7 +15,9 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
   suggested: CharacterVoiceId;
   busy: boolean;
   onSelect: (voice: CharacterVoiceId) => void;
-  auditionOnly?: boolean;
+  existingCharacter?: boolean;
+  onEquip?: () => void;
+  equipFeedback?: string;
   saved?: CharacterVoiceId;
 }) {
   const [sampleIndex, setSampleIndex] = useState(0);
@@ -29,18 +31,18 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
   }, [busy, stop]);
   useEffect(() => { stop(); }, [body, selected, stop]);
 
-  return <section className="creator-voice" data-voice-audition={auditionOnly || undefined} aria-label="Character voice">
-    {auditionOnly ? <p className="creator-voice-help">
-      {saved ? <>Saved voice: <strong>{CHARACTER_VOICES.find(option => option.id === saved)?.label}</strong></> : "No saved voice"} · Preview only
+  return <section className="creator-voice" data-voice-audition={existingCharacter || undefined} aria-label="Character voice">
+    {existingCharacter ? <p className="creator-voice-help">
+      {saved && <>Equipped voice <strong>{CHARACTER_VOICES.find(option => option.id === saved)?.label}</strong></>}
     </p> : <p className="creator-voice-help">Choose a voice for this character. It is saved when you create them.</p>}
-    <div className="creator-voice-options" role="group" aria-label={auditionOnly ? "Audition voices" : "Voice profiles"} data-controller-row={auditionOnly || undefined} data-controller-columns={auditionOnly ? "2" : undefined}>
+    <div className="creator-voice-options" role="group" aria-label={existingCharacter ? "Audition voices" : "Voice profiles"} data-controller-row={existingCharacter || undefined} data-controller-columns={existingCharacter ? "2" : undefined}>
       {voicesForBody(body).map((option) =>
         <GameButton key={option.id} variant="custom" pressFeedback
           className="chamfered-frame creator-voice-option" data-creator-option={`voice-${option.id}`}
           aria-pressed={selected === option.id} disabled={busy}
           onPress={() => { if (option.id !== selected) stop(); onSelect(option.id); }}>
           <span className="creator-voice-option-heading"><strong>{option.label}</strong>
-            {!auditionOnly && option.id === suggested && <small>Suggested</small>}</span>
+            {!existingCharacter && option.id === suggested && <small>Suggested</small>}</span>
           <span>{option.pitchLabel} pitch · {option.delivery}</span>
         </GameButton>
       )}
@@ -55,7 +57,7 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
         onPress={() => { stop(); onPace(nextVoicePace(pace)); }}>
         <span>Pace</span><strong>{pacing.label}</strong>
       </GameButton>
-      <div className="creator-voice-actions" data-controller-row={auditionOnly || undefined}>
+      <div className="creator-voice-actions" data-controller-row={existingCharacter || undefined}>
         <GameButton variant="custom" className="chamfered-frame creator-voice-action"
           data-creator-option="voice-play" disabled={busy || (!playing && !url)}
           onPress={() => toggle(url, pacing.rate)}>
@@ -67,7 +69,9 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
           Next line
         </GameButton>
       </div>
-      <small role="status">{message || (!url ? "Preview unavailable for this line." : "")}</small>
+      {onEquip && <GameButton variant="custom" className="chamfered-frame creator-voice-action"
+        aria-label="Equip voice" disabled={busy} onPress={() => { stop(); onEquip(); }}>Equip voice</GameButton>}
+      <small role="status">{message || equipFeedback || (!url ? "Preview unavailable for this line." : "")}</small>
     </div>
   </section>;
 }

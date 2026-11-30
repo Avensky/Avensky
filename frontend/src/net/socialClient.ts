@@ -1,3 +1,4 @@
+import type { CharacterVoiceId, VoicePace } from "../game/dialogue/characterVoices";
 import { returnToStagingSignIn } from "./stagingAccount";
 import { stagingAccountPortal } from "../game/welcome/config";
 import { usePresenceStore } from "../store/chat/presenceStore";
@@ -149,6 +150,29 @@ export async function deleteRosterCharacter(owner: string, characterId: string, 
   if (current.characters.some(character => character.id === characterId))
     throw new Error("The current roster still contains this character. Check the name and try again.");
   return current;
+}
+
+export async function equipRosterVoice(owner: string, characterId: string, voice: CharacterVoiceId, pace: VoicePace) {
+  const generation = connectionGeneration;
+  const profile = useSocialStore.getState().view?.profile;
+  if (profile?.id !== owner || profile.active_character_id !== characterId)
+    throw new Error("Select the character whose voice you want to equip.");
+
+  const result = await requestSocial("character_voice_equip", { character_id: characterId, voice_profile: voice, voice_pace: pace });
+  const state = useSocialStore.getState();
+  if (generation !== connectionGeneration || state.view?.profile.id !== owner || state.view.profile.active_character_id !== characterId)
+    throw new Error("Your active character changed. Open their Voice tab and try again.");
+
+  const saved = result.profile as PlayerProfile | undefined;
+  const slot = saved?.characters?.find(character => character.id === characterId);
+  if (saved?.id !== owner || saved.active_character_id !== characterId || !saved.progression ||
+      slot?.voice_profile !== voice || slot.voice_pace !== pace)
+    throw new Error("The server did not confirm the equipped voice. Try again.");
+
+  state.acknowledgeCharacter(saved);
+  const current = useSocialStore.getState().view?.profile.characters?.find(character => character.id === characterId);
+  if (current?.voice_profile !== voice || current.voice_pace !== pace)
+    throw new Error("The equipped voice changed. Check the current selection and try again.");
 }
 
 type AccountCredentials = { login: string; password: string };

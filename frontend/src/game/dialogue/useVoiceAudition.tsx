@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
 import type { CharacterBody } from "../characters/characterStyles";
 import { ROOK_ID } from "../characters/characterCatalog";
-import { selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
-import { VOICE_PACES, nextVoicePace, voicesForBody, type VoicePace } from "./characterVoices";
+import { selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
+import { VOICE_PACES, equippedCharacterVoice, nextVoicePace, voicesForBody, type CharacterVoiceId, type VoicePace } from "./characterVoices";
 import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
@@ -16,18 +16,21 @@ function AuditionStatus({ message, stop }: { message: string; stop: () => void }
 
 export function useVoiceAudition() {
   const character = useSocialStore(selectEquippedCharacter);
+  const savedVoice = useSocialStore(s => s.view?.profile.characters?.find(slot => slot.id === selectCharacterSlot(s))?.voice_profile);
   const [auditionBody, setAuditionBody] = useState<CharacterBody>();
   const body = auditionBody ?? (character?.id === ROOK_ID ? "male" : "female");
-  const [voiceIndex, setVoiceIndex] = useState(0);
+  const [choices, setChoices] = useState<Partial<Record<CharacterBody, CharacterVoiceId>>>({});
   const [pace, setPace] = useState<VoicePace>("natural");
   const [sampleIndex, setSampleIndex] = useState(0);
   const { playing, message, stop, toggle } = useRecordedVoice();
 
   const voices = voicesForBody(body);
-  const voice = voices[voiceIndex];
+  const equipped = equippedCharacterVoice(body, character?.appearance?.personality, savedVoice);
+  const voice = voices.find(option => option.id === (choices[body] ?? equipped)) ?? voices[0];
   const pacing = VOICE_PACES.find(option => option.id === pace) ?? VOICE_PACES[0];
   const sample = samples[sampleIndex];
   const url = voiceAuditionUrl(voice.id, sample);
+  useEffect(() => stop, [url, pacing.rate, stop]);
 
   const rows: MenuRow[] = [
     {
@@ -38,19 +41,19 @@ export function useVoiceAudition() {
       action: () => {
         stop();
         setAuditionBody(body === "male" ? "female" : "male");
-        setVoiceIndex(0);
       },
     },
     {
       id: "dialogue-voice",
       label: "Audition voice",
-      description: "Compare the voices available in character creation.",
+      description: "Preview a voice here. Equip it under Character → Voice.",
       value: voice.label,
       adjustable: true,
       action: (direction) => {
         stop();
-        const count = voices.length;
-        setVoiceIndex((index) => (index + direction + count) % count);
+        const index = voices.indexOf(voice);
+        const next = voices[(index + direction + voices.length) % voices.length];
+        setChoices(previous => ({ ...previous, [body]: next.id }));
       },
     },
     {
