@@ -8,6 +8,7 @@ on:
       - "frontend/tests/session-recovery.test.mjs"
       - "frontend/tests/staging-session-close.test.mjs"
       - "frontend/tests/garage-session-navigation.test.mjs"
+      - "frontend/tests/garage-drive-admission.test.mjs"
       - "deploy/staging-access/*.mjs"
       - "frontend/.env*"
       - "frontend/src/navigation/lanes/**"

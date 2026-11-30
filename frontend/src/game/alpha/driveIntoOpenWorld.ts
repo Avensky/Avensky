@@ -12,7 +12,7 @@ import { deploySelectedHero } from "./sessionActions";
 
 /** Keep the garage visible until the Harbor confirms the car the player just drove through the door. */
 type GarageCinematic = { signal: AbortSignal; outside: Promise<void>; commit: () => void };
-export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic) {
+export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic, onManualSpawn?: () => void) {
   if (!HEROES.some(hero => hero.id === heroId)) throw Error("Choose an available garage vehicle.");
   const player = useSocialStore.getState().view?.profile;
   const current = () => {
@@ -45,7 +45,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     entered = await deploySelectedHero({
       worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
-      driverView: !!cinematic && !reduced,
+      driverView: !!cinematic && !reduced, onSpawnReady: onManualSpawn,
     }) === true;
   } finally {
     lease?.finish(entered);

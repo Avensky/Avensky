@@ -17,6 +17,17 @@ export function GarageDriveOverlay() {
   const joining = useGarageParking(state => state.joining), error = useGarageParking(state => state.error);
   const { heroId, name, loaner } = useGarageParkingVehicle();
   const device = useMenuInputDevice();
+  // Give the controls their first paint, then fetch the gameplay module while
+  // the player steers. Admission and spawning still wait for the rear bumper.
+  useEffect(() => {
+    const warm = () => { void import("../modes/WorldContents").catch(() => {}); };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 250);
+    return () => window.clearTimeout(timer);
+  }, []);
   const held = useRef(new Map<number, Pedal>());
   // The motion wrapper remains mounted while parked. Only the driving HUD owns input.
   useEffect(() => {
@@ -66,7 +77,8 @@ export function GarageDriveOverlay() {
       document.removeEventListener("visibilitychange", visibility);
       unbind();
       clear();
-      if (useGarageParking.getState().driving) useGarageParking.getState().leave();
+      const parking = useGarageParking.getState();
+      if (parking.driving && !parking.committingDeparture) parking.leave();
     };
   }, [heroId]);
   const touch = (event: PointerEvent<HTMLDivElement>, pedal?: Pedal) => {

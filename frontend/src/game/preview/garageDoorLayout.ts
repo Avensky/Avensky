@@ -20,6 +20,14 @@ const wallLeft = -6.64, wallRight = 8.50, roofHeight = 4.98;
 // Include the lamp, panic hardware, and backs of the framed shutters in the culling bounds.
 export const garageDoorWallBounds = { min: [wallLeft, -.02, wallZ - .53], max: [wallRight, roofHeight + .02, wallZ + .21] } as const;
 type WallPanel = { center: [number, number, number]; size: [number, number, number] };
+// BASE_Full contains the counter wall and rack wall. Its open +X edge
+// meets the shutter wall at this return. Keep the opening widths intact.
+const rearZ = -6.18;
+const endZ = wallZ + .155;
+export const garageSideReturn: WallPanel = {
+  center: [wallRight + .08, roofHeight / 2, (rearZ + endZ) / 2],
+  size: [.16, roofHeight, endZ - rearZ],
+};
 export const garageDoorWallPanels: WallPanel[] = [];
 function closeWall(left: number, right: number, base: number) {
   garageDoorWallPanels.push({

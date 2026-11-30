@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Box3, Frustum, Group, InstancedMesh, Matrix4, Vector3, type Material } from "three";
 import { GarageBayDoors } from "./GarageBayDoors";
 import { GaragePersonnelDoors } from "./GaragePersonnelDoors";
-import { GARAGE_BAY_DOORS, GARAGE_PERSONNEL_DOORS, garageDoorWallBounds, garageDoorWallPanels } from "./garageDoorLayout";
+import { GARAGE_BAY_DOORS, GARAGE_PERSONNEL_DOORS, garageDoorWallBounds, garageDoorWallPanels, garageSideReturn } from "./garageDoorLayout";
 
 const bounds = new Box3(new Vector3(...garageDoorWallBounds.min), new Vector3(...garageDoorWallBounds.max));
 
@@ -38,12 +38,18 @@ export function GarageDoorWall({ surface, detailed, cullOutsideShot = false }: {
     wall.computeBoundingSphere();
     invalidate();
   }, [invalidate]);
-  return <group ref={group} name="garage-door-wall">
-    <instancedMesh ref={infill} name="garage-bay-wall-infill" args={[undefined, undefined, garageDoorWallPanels.length]} material={surface}>
-      <boxGeometry />
+  return <>
+    <mesh name="garage-side-return" position={garageSideReturn.center} material={surface}>
+      <boxGeometry args={garageSideReturn.size} />
       {!surface && <meshStandardMaterial color="#4e4840" roughness={.78} />}
-    </instancedMesh>
-    <GarageBayDoors bays={GARAGE_BAY_DOORS} detailed={detailed} />
-    <GaragePersonnelDoors placements={GARAGE_PERSONNEL_DOORS} />
-  </group>;
+    </mesh>
+    <group ref={group} name="garage-door-wall">
+      <instancedMesh ref={infill} name="garage-bay-wall-infill" args={[undefined, undefined, garageDoorWallPanels.length]} material={surface}>
+        <boxGeometry />
+        {!surface && <meshStandardMaterial color="#4e4840" roughness={.78} />}
+      </instancedMesh>
+      <GarageBayDoors bays={GARAGE_BAY_DOORS} detailed={detailed} />
+      <GaragePersonnelDoors placements={GARAGE_PERSONNEL_DOORS} />
+    </group>
+  </>;
 }
