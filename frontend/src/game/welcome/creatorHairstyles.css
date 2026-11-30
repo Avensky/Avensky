@@ -7,7 +7,16 @@
 .hairstyle-browser { grid-template-rows: minmax(0, 1fr); }
 .creator-hairstyle-browser:has(.hairstyle-detail-picture) {
   grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
-  align-items: start;
+}
+.creator-hairstyle-browser:has(.hairstyle-detail-picture) .creator-hairstyle-choices {
+  /* The square preview sets the row height. The choices scroll inside it. */
+  contain: size;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.creator-hairstyle-browser:has(.hairstyle-detail-picture) .creator-hairstyle-choices:has(.creator-preview-caption) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: .2rem;
 }
 .hairstyle-detail-picture {
   --frame-line-color: var(--garage-menu-line, var(--app-line));
@@ -76,13 +85,45 @@
 .hairstyle-file:focus-within { outline: 2px solid var(--garage-menu-accent); }
 .hairstyle-settings { display: flex; flex: none; align-items: center; gap: 4px; }
 .hairstyle-settings > [role=button] { flex: 1; min-width: 0; min-height: 44px; }
+.hairstyle-settings > .hairstyle-toggle {
+  display: inline-grid;
+  place-items: center start;
+  flex: 0 1 auto;
+  padding: 0;
+  background: transparent;
+  color: var(--garage-menu-ink, var(--app-text));
+}
+.hairstyle-toggle-face {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .22rem .5rem;
+  background: var(--garage-menu-row, var(--app-panel));
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+  --frame-top-cut: 5px;
+  --frame-bottom-cut: 5px;
+  font-size: calc(.8rem * var(--menu-text-scale, 1));
+  font-weight: 680;
+}
+.hairstyle-toggle:is([aria-pressed="true"], :focus-visible) > .hairstyle-toggle-face {
+  --frame-line-color: var(--garage-menu-accent, var(--app-accent));
+  color: var(--garage-menu-accent, var(--app-accent));
+}
+.hairstyle-toggle-mark {
+  display: grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  border: 1px solid currentColor;
+  line-height: 1;
+}
 .wardrobe-pack-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
 .wardrobe-pack-picker .hairstyle-file { flex: 0 1 auto; }
 
 .creator-hairstyle-browser .creator-hairstyles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
 }
-.creator-hairstyle-browser:has(.hairstyle-detail-picture) .creator-hairstyles { max-height: min(31dvh, 16rem); }
+.creator-hairstyle-browser:has(.hairstyle-detail-picture) .creator-hairstyles { max-height: none; }
 @media (orientation: portrait) and (max-width: 520px) {
   .creator-hairstyle-browser:has(.hairstyle-detail-picture) { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr); }
 }

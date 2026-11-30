@@ -133,6 +133,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     const assertHairstyleCaption = label => {
       const caption = document.querySelector(".creator-footer--hairstyle .creator-hairstyle-caption");
       assert.equal(caption.textContent.trim(), label);
+      assert.ok(caption.firstElementChild.matches(".creator-panel-title"), "the preview name uses the themed creator title");
       assert.equal(caption.nextElementSibling, next(), "the name sits directly above Continue");
       assert.equal(document.querySelector(".creator-panel").textContent.includes(label), false, "the visible name only appears in the footer");
     };
@@ -187,6 +188,10 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
     assert.equal(button("Crown braid").getAttribute("aria-pressed"), "false");
     assert.notEqual(portrait(), braidOn, "the large preview reflects removal");
+    await act(async () => panelAction("activate"));
+    assert.equal(button("Crown braid").getAttribute("aria-pressed"), "true");
+    assert.equal(portrait(), braidOn, "the same toggle puts the braid back on");
+    await act(async () => panelAction("activate"));
     await act(async () => panelAction("right"));
     assert.equal(document.activeElement, next());
     await act(async () => panelAction("activate"));

@@ -17,6 +17,7 @@ import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
 import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
+import { prepareSpaceBunsHairline } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -175,6 +176,9 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   }
   const neckBows = female ? prepareNeckBows(root, fullBody?.geometry ?? actorBody?.geometry) : undefined;
   const applyFaceColors = prepareVillagerFaceColors(materials.values(), female);
+  const face = fittedHair?.name === "Space_Buns" ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
+  const spaceBunsHairline = face ? prepareSpaceBunsHairline(face) : undefined;
+  if (face && spaceBunsHairline) hairDyes.set(face, spaceBunsHairline.setPalette);
   const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
   for (const side of ["l", "r"] as const) {
     const joints = driverArm(root, side);
@@ -216,7 +220,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
   return {
-    root, materials, pieceMaterials, crop, scalpCap, hairDyes, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
+    root, materials, pieceMaterials, crop, scalpCap, hairDyes, spaceBunsHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, neckBows, bundledWaist, applyTattoo, fittedHair, ponySway,
     fitHair() {
       if (mia && actorBody && !releaseMiaFit) {
@@ -320,6 +324,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   // The bundled bonnet belongs to the stock braid. Fitted hairstyles cover the scalp themselves.
   if (model.hat) model.hat.visible = !model.fittedHair;
   if (model.fittedHair) model.fittedHair.visible = !cropped && !tucksHair;
+  model.spaceBunsHairline?.setVisible(Boolean(model.fittedHair?.visible));
   const palette = appearanceHairPalette(look.appearance);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);

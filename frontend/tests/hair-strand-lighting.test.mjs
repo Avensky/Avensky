@@ -2,6 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, MeshStandardMaterial } from "three";
 import { softenHairStrandLighting } from "../src/game/characters/fittedWardrobe/hairStrandLighting.ts";
+import { prepareSpaceBunsHairline } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
+
+test("Space Buns tints the real scalp at the fringe join without replacing face shading", () => {
+  const face = new MeshStandardMaterial({ name: "MAT_SkinFace" });
+  face.onBeforeCompile = shader => { shader.fragmentShader = "// face cosmetics\n" + shader.fragmentShader; };
+  const coverage = prepareSpaceBunsHairline(face);
+  const shader = { vertexShader: "#include <begin_vertex>", fragmentShader: "#include <color_fragment>", uniforms: {} };
+  face.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /vSpaceBunsBind = position/);
+  assert.match(shader.fragmentShader, /face cosmetics/);
+  assert.match(shader.fragmentShader, /join \* spaceBunsScalpVisible/);
+  assert.equal(shader.uniforms.spaceBunsScalpVisible.value, 0);
+  coverage.setVisible(true);
+  assert.equal(shader.uniforms.spaceBunsScalpVisible.value, 1);
+  const original = shader.uniforms.spaceBunsScalpTint.value.getHexString();
+  coverage.setPalette({ roots: "#101010", base: "#303030" });
+  assert.notEqual(shader.uniforms.spaceBunsScalpTint.value.getHexString(), original);
+  coverage.setPalette({}, true);
+  assert.equal(shader.uniforms.spaceBunsScalpTint.value.getHexString(), original);
+});
 
 test("strand lighting keeps Flora's baked normals and skips ribbons and cutout cards", () => {
   const geometry = new BufferGeometry();
