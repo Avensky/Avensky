@@ -1,16 +1,37 @@
 import type { PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
+import type { CharacterBody } from "../characters/characterStyles";
 import type { CharacterPersonality } from "../characters/characterPersonality";
 
 export const CHARACTER_VOICES = [
-  { id: "grounded", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
-  { id: "dry", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
-  { id: "warm", label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
-  { id: "clear", label: "Clear", pitchLabel: "Mid", delivery: "Conversational" },
-  { id: "bright", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
-  { id: "quick", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
+  { id: "grounded", body: "male", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
+  { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
+  { id: "quick", body: "male", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
+  { id: "steady", body: "male", label: "Steady", pitchLabel: "Low", delivery: "Collected" },
+  { id: "clear", body: "female", label: "Clear", pitchLabel: "Low", delivery: "Conversational" },
+  { id: "bright", body: "female", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
+  { id: "velvet", body: "female", label: "Velvet", pitchLabel: "Mid", delivery: "Smooth" },
+  { id: "poised", body: "female", label: "Poised", pitchLabel: "High", delivery: "Composed" },
+  // Preserve the audio and label for previously saved characters.
+  { id: "warm", body: null, label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
 ] as const;
 
 export type CharacterVoiceId = typeof CHARACTER_VOICES[number]["id"];
+
+export const VOICE_PACES = [
+  { id: "natural", label: "Natural", rate: 1 },
+  { id: "relaxed", label: "Relaxed", rate: 0.9 },
+  { id: "brisk", label: "Brisk", rate: 1.1 },
+] as const;
+export type VoicePace = typeof VOICE_PACES[number]["id"];
+
+export function nextVoicePace(pace: VoicePace, direction = 1): VoicePace {
+  const index = VOICE_PACES.findIndex(option => option.id === pace);
+  return VOICE_PACES[(index + direction + VOICE_PACES.length) % VOICE_PACES.length].id;
+}
+
+export function voicesForBody(body: CharacterBody) {
+  return CHARACTER_VOICES.filter(voice => voice.body === body);
+}
 
 const styleVoices: Record<CharacterPersonality, CharacterVoiceId> = {
   neutral: "clear",
@@ -38,9 +59,15 @@ const traitVoices: Record<string, CharacterVoiceId> = {
   dreamer: "warm",
 };
 
-export function suggestCharacterVoice(attitude: CharacterPersonality | undefined, traits: PointBuild["traits"]): CharacterVoiceId {
+const alternateVoices: Record<CharacterBody, Partial<Record<CharacterVoiceId, CharacterVoiceId>>> = {
+  male: { clear: "steady", bright: "quick", warm: "steady" },
+  female: { grounded: "velvet", dry: "clear", quick: "poised", warm: "velvet" },
+};
+
+export function suggestCharacterVoice(body: CharacterBody, attitude: CharacterPersonality | undefined, traits: PointBuild["traits"]): CharacterVoiceId {
   const styleVoice = styleVoices[attitude ?? "neutral"];
   const strongest = Math.max(2, ...Object.keys(traitVoices).map((trait) => traits[trait] ?? 0));
   const matches = Object.keys(traitVoices).filter((trait) => strongest >= 3 && traits[trait] === strongest);
-  return matches.length === 1 ? traitVoices[matches[0]] : styleVoice;
+  const preferred = matches.length === 1 ? traitVoices[matches[0]] : styleVoice;
+  return alternateVoices[body][preferred] ?? preferred;
 }

@@ -119,8 +119,20 @@ impl Server {
             } else {
                 None
             };
+            let voice_pace = if action == "character_create_styled" {
+                value.get("voice_pace")
+                    .map(|pace| serde_json::from_value::<CharacterVoicePace>(pace.clone()))
+                    .transpose()
+                    .map_err(|_| "Choose an available voice pace.")?
+            } else {
+                None
+            };
+            // Clients with the pace control submit a voice from their rig's current list.
+            if voice_pace.is_some() && !voice_profile.is_some_and(|voice| voice.matches_character(&choice.id)) {
+                return Err("Choose a voice for the selected character body.".into());
+            }
             let slot_id = if first { profile.career_id().to_owned() } else { id() };
-            Some((slot_id, SavedCharacter { name, style, voice_profile, inactive: None }, choice))
+            Some((slot_id, SavedCharacter { name, style, voice_profile, voice_pace, inactive: None }, choice))
         } else {
             None
         };

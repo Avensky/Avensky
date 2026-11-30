@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import { useUIStore } from "../../store/menus/uiStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
+import { ROOK_ID } from "../characters/characterCatalog";
 import { useLocalCharacter } from "../characters/deviceCharacter";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
@@ -30,7 +31,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const local = useLocalCharacter(localAllowed && (screen === "main" || screen === "heroes"));
   const choice = saved ?? local;
   const speakerId = dialogueActorKey(owner, slot, choice?.id);
-  const voice = savedVoice ?? suggestCharacterVoice(choice?.appearance?.personality, {});
+  const voice = savedVoice ?? suggestCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, {});
   const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
   const context = blocked || parking || (!subtitles && !ambient) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
   const routeKey = JSON.stringify([speakerId, route]);

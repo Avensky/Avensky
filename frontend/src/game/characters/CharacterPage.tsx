@@ -13,7 +13,7 @@ import { requestSocial } from "../../net/socialClient";
 import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";
-import { CHARACTERS, DEFAULT_CHARACTER, type CharacterAppearance, characterAppearance, characterLook, isEquippableOutfit, type CharacterChoice } from "./characterCatalog";
+import { CHARACTERS, DEFAULT_CHARACTER, ROOK_ID, type CharacterAppearance, characterAppearance, characterLook, isEquippableOutfit, type CharacterChoice } from "./characterCatalog";
 import { CharacterDetails } from "./CharacterDetails";
 import { BUILD_SECTIONS, type CreatorBuildSection } from "./CharacterBuildTiles";
 import { CharacterPortrait } from "./CharacterPortrait";
@@ -105,7 +105,8 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const slotId = useSocialStore(selectCharacterSlot);
   const connectedOwner = useSocialStore(state => state.view?.profile.id);
   const characterName = useSocialStore(selectActiveCharacterName);
-  const voice = useSocialStore(state => state.view?.profile.characters?.find(slot => slot.id === slotId)?.voice_profile);
+  const voiceSlot = useSocialStore(state => state.view?.profile.characters?.find(slot => slot.id === slotId));
+  const voice = voiceSlot?.voice_profile;
   const bodyTattoosAvailable = useSocialStore(state => state.bodyTattoosAvailable);
   const saved = useSocialStore(selectEquippedCharacter);
   const deviceCharacter = useSocialStore(canUseDeviceCharacter);
@@ -680,7 +681,8 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       {tab === "body" && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
-      {isBuildTab(tab) && <CharacterDetails section={tab} name={characterName} gender={choice.identity ?? character.gender} voice={voice ?? undefined}
+      {isBuildTab(tab) && <CharacterDetails section={tab} name={characterName} gender={choice.identity ?? character.gender} body={choice.id === ROOK_ID ? "male" : "female"}
+        voice={voice ?? undefined} voicePace={voiceSlot?.voice_pace ?? undefined}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
         onPreview={playEmote} progressionDisabled={!editingAllowed} />}
       {tab === "emotes" && <div className="character-emote-inspector">

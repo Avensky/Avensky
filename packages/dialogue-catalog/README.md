@@ -38,13 +38,15 @@ leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
-higher has the highest rank. All six profiles are available with any body.
-An explicit selection survives later style changes. Creating the character
-saves its stable profile ID once in the server-owned slot, independently of
-the wardrobe. Older slots use a voice
-suggested by their starter personality for ambient playback.
+higher has the highest rank. The creator shows four female or four male voices
+based on the current body and remembers each body's draft selection. Players
+can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
+speed while preserving pitch. Audio settings can switch between the two lists.
+Older slots retain their voice ID and default to Natural. The older Warm
+profile remains available to saved characters. Garage idles use the original
+pace of the recorded take.
 
-The first audition lineup uses six voices selected from the comparison reel.
+The first audition lineup uses voices from the comparison reel alongside three additional Pocket voices.
 Clips were synthesized offline from original Avensky lines with
 [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and
 [kokoro-onnx 0.4.9](https://github.com/thewh1teagle/kokoro-onnx) (MIT).
@@ -66,12 +68,15 @@ Each take was synthesized and mastered to a −19 LUFS target with a −2 dBTP c
 | Clear | Pocket Alba, casual voice performed by Alba MacKenna (CC BY 4.0) |
 | Bright | Pocket Eve, CSTR VCTK Corpus speaker p361 (CC BY 4.0) |
 | Quick | Pocket Marius, Kyutai Unmute Voice Donation (CC0) |
+| Steady | Pocket Charles, CSTR VCTK Corpus speaker p254 (CC BY 4.0) |
+| Velvet | Pocket Vera, CSTR VCTK Corpus speaker p229 (CC BY 4.0) |
+| Poised | Pocket Azelma, CSTR VCTK Corpus speaker p303 (CC BY 4.0) |
 
 See [Kyutai's stock voice credits](https://huggingface.co/kyutai/tts-voices)
 and the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
 The audition exports contain synthesized Avensky dialogue.
 
-The three recorded solo idles use the same six voice profiles and mastering,
+The three recorded solo idles use the same voice profiles and mastering,
 with leading silence trimmed to match the garage gestures. They are available
 in the Audio audition picker as well.
 

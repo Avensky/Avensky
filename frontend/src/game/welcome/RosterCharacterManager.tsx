@@ -9,7 +9,7 @@ import { deleteRosterCharacter } from "../../net/socialClient";
 import type { CharacterSlot } from "../../store/social/socialStore";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { formatCharacterName } from "../characters/characterName";
-import { CHARACTER_VOICES } from "../dialogue/characterVoices";
+import { CHARACTER_VOICES, VOICE_PACES } from "../dialogue/characterVoices";
 import { styleName } from "../characters/characterStyles";
 import { navigateFormRows } from "../social/formRows";
 
@@ -37,6 +37,7 @@ export function RosterCharacterManager({ owner, slot, connected, onClose, onDele
   const fieldId = id + "-name";
   const displayName = formatCharacterName(slot.name);
   const voice = CHARACTER_VOICES.find(item => item.id === slot.voice_profile);
+  const voicePace = VOICE_PACES.find(item => item.id === slot.voice_pace) ?? VOICE_PACES[0];
   const canDelete = confirming && connected && !submitting && typedName === slot.name;
 
   function back() {
@@ -115,7 +116,7 @@ export function RosterCharacterManager({ owner, slot, connected, onClose, onDele
         <h2 id={id}>{confirming ? "Delete character?" : displayName}</h2>
         {confirming
           ? <p id={id + "-warning"}>Permanently removes <strong>{displayName}</strong> and their progress from this server.</p>
-          : <p>{styleName(slot.style)} · Level {slot.level}{voice && <> · Voice {voice.label}</>}</p>}
+          : <p>{styleName(slot.style)} · Level {slot.level}{voice && <> · Voice {voice.label} · {voicePace.label}</>}</p>}
       </div>
       {confirming ? <>
         <div className="roster-confirm-field chamfered-frame" data-controller-row>

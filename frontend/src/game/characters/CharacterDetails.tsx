@@ -3,23 +3,28 @@ import { GameButton } from "../../components/GameButton";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import { CHARACTER_IDENTITIES } from "./characterCatalog";
 import { characterPersonality, type CharacterPersonality } from "./characterPersonality";
-import { CHARACTER_STYLES } from "./characterStyles";
+import { CHARACTER_STYLES, type CharacterBody } from "./characterStyles";
 import { CharacterProgression } from "./CharacterProgression";
 import type { CreatorBuildSection } from "./CharacterBuildTiles";
 import { CreatorVoice } from "../welcome/CreatorVoice";
-import type { CharacterVoiceId } from "../dialogue/characterVoices";
+import { suggestCharacterVoice, voicesForBody, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { findGaragePreviewEmote } from "./garageEmotes";
 import type { PreviewEmote } from "./CharacterEmoteList";
 
-function CharacterVoicePreview({ voice }: { voice?: CharacterVoiceId }) {
-  const [selected, setSelected] = useState<CharacterVoiceId>(voice ?? "clear");
-  return <CreatorVoice selected={selected} suggested={voice ?? "clear"} busy={false} onSelect={setSelected}
-    auditionOnly saved={voice} />;
+function CharacterVoicePreview({ body, voice, savedPace }: { body: CharacterBody; voice?: CharacterVoiceId; savedPace?: VoicePace }) {
+  const [selected, setSelected] = useState<CharacterVoiceId>(
+    () => voice && voicesForBody(body).some(option => option.id === voice) ? voice : suggestCharacterVoice(body, undefined, {}),
+  );
+  const [pace, setPace] = useState<VoicePace>(savedPace ?? "natural");
+  return <CreatorVoice body={body} selected={selected} suggested={selected} busy={false} onSelect={setSelected}
+    pace={pace} onPace={setPace} auditionOnly saved={voice} />;
 }
 
-export function CharacterDetails({ section, name, gender, voice, personality, bag, selectedId, disabled, onPreview, progressionDisabled = disabled }: {
+export function CharacterDetails({ section, name, gender, body, voice, voicePace, personality, bag, selectedId, disabled, onPreview, progressionDisabled = disabled }: {
   section: CreatorBuildSection;
   voice?: CharacterVoiceId;
+  voicePace?: VoicePace;
+  body: CharacterBody;
   name?: string;
   gender: string;
   personality?: CharacterPersonality;
@@ -47,7 +52,7 @@ export function CharacterDetails({ section, name, gender, voice, personality, ba
   </>;
   return <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-details" aria-label="Character growth">
     {styleContent}
-    {section === "voice" && <CharacterVoicePreview key={voice ?? "default"} voice={voice} />}
+    {section === "voice" && <CharacterVoicePreview key={JSON.stringify([body, voice, voicePace])} body={body} voice={voice} savedPace={voicePace} />}
     {section !== "style" && section !== "voice" && <CharacterProgression disabled={progressionDisabled} section={section} />}
   </section>;
 }
