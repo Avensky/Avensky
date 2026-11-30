@@ -25,6 +25,14 @@ test("the creator preserves an eight-step appearance through registration, name 
     const { useSelectionStore: vehicles } = await vite.ssrLoadModule("/src/store/selection/selectionStore.ts");
     const { useSocialStore: social, selectEquippedCharacter } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { CHARACTER_STYLES, styleLook } = await vite.ssrLoadModule("/src/game/characters/characterStyles.ts");
+    const { CHARACTER_VOICES } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
+    const { voiceAuditionSamples, voiceAuditionUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    assert.equal(voiceAuditionSamples.length, 4);
+    for (const profile of CHARACTER_VOICES) {
+      for (const line of voiceAuditionSamples) {
+        assert.match(voiceAuditionUrl(profile.id, line), new RegExp(`${profile.id}-.*\\.mp3`));
+      }
+    }
     const { isEquippableOutfit, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const { listenForMenuInput, reportMenuDevice }=await vite.ssrLoadModule("/src/controls/activeMenuDevice.ts");
     const { useTextKeyboardStore: keyboard }=await vite.ssrLoadModule("/src/store/text/keyboardStore.ts");

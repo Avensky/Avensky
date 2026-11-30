@@ -1,3 +1,4 @@
+import type { CharacterVoiceId } from "./characterVoices";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 
 export const voiceAuditionSamples = [
@@ -8,39 +9,11 @@ export const voiceAuditionSamples = [
 ].flatMap(({ entryId, label }) => {
   const entry = catalog.entries.find((candidate) => candidate.id === entryId);
   const line = entry?.lines[0];
-  return entry && line ? [{ label, text: line.text }] : [];
+  return entry && line ? [{ entryId, label, text: line.text }] : [];
 });
 
-export function localEnglishVoices(engine: SpeechSynthesis) {
-  return engine.getVoices().filter((voice) => voice.localService && /^en(?:-|$)/i.test(voice.lang));
-}
+const takes = import.meta.glob<string>("./takes/*.mp3", { eager: true, query: "?url", import: "default" });
 
-export function startVoiceAudition(
-  engine: SpeechSynthesis,
-  utterance: SpeechSynthesisUtterance,
-  voice: SpeechSynthesisVoice,
-  finish: (played: boolean) => void,
-) {
-  if (!voice.localService || engine.speaking || engine.pending || engine.paused) return null;
-
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
-  let active = true;
-  const end = (played: boolean) => {
-    if (!active) return;
-    active = false;
-    finish(played);
-  };
-  utterance.onend = () => end(true);
-  utterance.onerror = () => end(false);
-  try {
-    engine.speak(utterance);
-  } catch {
-    end(false);
-  }
-  return () => {
-    if (!active) return;
-    active = false;
-    engine.cancel();
-  };
+export function voiceAuditionUrl(voice: CharacterVoiceId, sample: typeof voiceAuditionSamples[number] | undefined) {
+  return sample ? takes[`./takes/${voice}-${sample.entryId}.mp3`] : undefined;
 }

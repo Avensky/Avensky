@@ -2,12 +2,12 @@ import type { PointBuild } from "../../../../packages/dialogue-catalog/progressi
 import type { CharacterPersonality } from "../characters/characterPersonality";
 
 export const CHARACTER_VOICES = [
-  { id: "grounded", label: "Grounded", pitchLabel: "Low", delivery: "Steady", pitch: 0.76, rate: 0.91 },
-  { id: "dry", label: "Dry", pitchLabel: "Low", delivery: "Measured", pitch: 0.84, rate: 0.98 },
-  { id: "warm", label: "Warm", pitchLabel: "Mid", delivery: "Relaxed", pitch: 1, rate: 0.93 },
-  { id: "clear", label: "Clear", pitchLabel: "Mid", delivery: "Direct", pitch: 1.05, rate: 1.03 },
-  { id: "bright", label: "Bright", pitchLabel: "High", delivery: "Lively", pitch: 1.24, rate: 1.03 },
-  { id: "quick", label: "Quick", pitchLabel: "High", delivery: "Fast", pitch: 1.16, rate: 1.12 },
+  { id: "grounded", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
+  { id: "dry", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
+  { id: "warm", label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
+  { id: "clear", label: "Clear", pitchLabel: "Mid", delivery: "Conversational" },
+  { id: "bright", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
+  { id: "quick", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
 ] as const;
 
 export type CharacterVoiceId = typeof CHARACTER_VOICES[number]["id"];
