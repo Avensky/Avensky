@@ -175,13 +175,16 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
     {detailId && options && (missing || selectedStyle?.id === detailId) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
       {options.map(([key, label]) => {
         const enabled = groom[key] !== false;
-        return <GameButton key={key} variant="menu" selected={enabled} aria-pressed={enabled}
+        return <GameButton key={key} variant="custom" className="hairstyle-toggle" selected={enabled} aria-label={label} aria-pressed={enabled}
           data-creator-option={catalog ? undefined : `groom-${key}`} disabled={busy}
           onPress={() => {
             const change = { hair_groom: { ...groom, [key]: !enabled } };
             if (missing) { setFileGroom(change.hair_groom); return; }
             onChoice({ ...choice, appearance: { ...appearance, ...change } }, change);
-          }}>{label}</GameButton>;
+          }}><span className="hairstyle-toggle-face chamfered-frame">
+            <span className="hairstyle-toggle-mark" aria-hidden="true">{enabled ? "✓" : ""}</span>
+            {label}
+          </span></GameButton>;
       })}
       {showingWaves && !missing && scope === "catalog" && <GameButton variant="menu" disabled={busy} onPress={() =>
         useCharacterPreviewStore.setState({ emote: { id: "twirl-a-lock" }, playbackPaused: false })}>Twirl a lock</GameButton>}

@@ -313,7 +313,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     <footer className={step === "hairstyle" ? "creator-footer creator-footer--hairstyle" : "creator-footer"}>
       {step === "hairstyle" && <div className="creator-hairstyle-caption" aria-live="polite">
         {inspectedHair ? <h1 className="creator-panel-title">{inspectedHair.label}</h1>
-          : hairstylePreviewLabel(choice.id, characterAppearance(choice).hair)}
+          : <span className="creator-panel-title">{hairstylePreviewLabel(choice.id, characterAppearance(choice).hair)}</span>}
       </div>}
       <GameButton ref={footerAction} variant="custom" className="creator-continue" data-creator-continue
         disabled={busy || hairPending || (final && !canSubmit)} onPress={advance}>
