@@ -11,7 +11,7 @@ test("strand lighting keeps Flora's baked normals and skips ribbons and cutout c
     const material = new MeshStandardMaterial({ name, side: DoubleSide, alphaTest });
     material.onBeforeCompile = shader => { shader.vertexShader += "\n// existing dye"; };
     softenHairStrandLighting(cut, geometry, material);
-    const shader = { vertexShader: "#include <beginnormal_vertex>" };
+    const shader = { vertexShader: "#include <beginnormal_vertex>", fragmentShader: "#include <roughnessmap_fragment>" };
     material.onBeforeCompile(shader);
     assert.match(shader.vertexShader, /existing dye/);
     return { material, shader };
@@ -22,6 +22,23 @@ test("strand lighting keeps Flora's baked normals and skips ribbons and cutout c
     assert.equal(material.side, FrontSide);
     assert.match(shader.vertexShader, /lockBlend = 0\.70/);
   }
+  const jasmine = prepare("Jasmine_01");
+  const amber = prepare("Amber_01");
+  const camille = prepare("Camille_01");
+  const elara = prepare("Elara_01");
+  const iris = prepare("Iris_01");
+  assert.match(jasmine.shader.vertexShader, /crownSection = .*step\(1\.5, _avensky_groom\.z\)/);
+  assert.match(amber.shader.vertexShader, /crownSection = .*step\(3\.5, _avensky_groom\.z\)/);
+  assert.match(camille.shader.vertexShader, /smoothstep\(1\.47, 1\.59, position\.y\)/);
+  assert.match(elara.shader.vertexShader, /smoothstep\(1\.45, 1\.6, position\.y\)/);
+  assert.match(iris.shader.vertexShader, /crownSection = .*step\(6\.5, _avensky_groom\.z\)/);
+  assert.match(jasmine.shader.vertexShader, /mix\(lockBlend, 0\.92, crownSection \* crownHeight\)/);
+  assert.equal(new Set([jasmine, amber, camille, elara, iris].map(({ material }) => material.customProgramCacheKey())).size, 5);
+  const bob = prepare("Bridget_01");
+  assert.match(bob.shader.vertexShader, /mix\(lockBlend, 0\.94, bobTip\)/);
+  assert.match(bob.shader.fragmentShader, /mix\(roughnessFactor, 0\.92, bobTipRoughness\)/);
+  assert.doesNotMatch(amber.shader.fragmentShader, /bobTipRoughness/);
+  assert.notEqual(bob.material.customProgramCacheKey(), prepare("Hazel_01").material.customProgramCacheKey());
   const mia = prepare("Mia_01", "Ponytail");
   assert.equal(mia.material.side, DoubleSide);
   assert.match(mia.shader.vertexShader, /lockBlend = 0\.38/);

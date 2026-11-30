@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
-  CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, availableHairStyles, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
+  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
 } from "../characters/characterCatalog";
 import femaleBraid from "../characters/previews/hairstyle-female.webp?no-inline";
 import maleCut from "../characters/previews/hairstyle-male.webp?no-inline";
@@ -45,8 +45,8 @@ const removablePieces: Partial<Record<string, readonly [RemovableHairPiece, stri
   Flora_01: [["crown_braid", "Crown braid"]],
 };
 
-export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = "roster", detailId, onInspect }: {
-  detailId?: string; onInspect?: (id: string) => void;
+export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = "roster", detailId, onInspect, captionInFooter = false }: {
+  detailId?: string; onInspect?: (id: string) => void; captionInFooter?: boolean;
   choice: CharacterChoice; baseChoice?: CharacterChoice;
   onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; scope?: "roster" | "catalog";
 }) {
@@ -60,7 +60,6 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
   }, [choice.id, styles]);
 
   const selectedStyle = styles.find(style => style.id === appearance.hair);
-  const previewLabel = selectedStyle?.label ?? CHARACTER_APPEARANCE_OPTIONS.hair.find(style => style.id === appearance.hair)?.label ?? "Saved hairstyle";
   const firstFocus = useRef(true);
   const lastDetail = useRef(detailId);
   const skipFocusPreview = useRef(false);
@@ -166,7 +165,9 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
             </CreatorOption>;
           })}
         </div>
-        <span className="creator-preview-caption" role="status">{message || previewLabel}</span>
+        {(message || !captionInFooter) && <span className="creator-preview-caption" role="status">
+          {message || hairstylePreviewLabel(choice.id, appearance.hair)}
+        </span>}
       </div>
     </div>}
     {detailId && message && <span className="creator-preview-caption" role="status">{message}</span>}

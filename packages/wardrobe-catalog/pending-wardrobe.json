@@ -1,0 +1,22 @@
+{
+  "/models/characters/female/wardrobe/alpha/high-ponytail-with-full-fringe.glb": {
+    "sha256": "8f13e2f9f9e05809379c248e9cbadf2238357bdd3704652c6f017b12959c5129",
+    "size": 7358032
+  },
+  "/models/characters/female/wardrobe/alpha/sleek-side-part-bob.glb": {
+    "sha256": "f900c45497bf23da4b73d9c3f5a3684e269073b305d7ca0951dee4e44379655f",
+    "size": 3696324
+  },
+  "/models/characters/female/wardrobe/alpha/face-framing-low-buns.glb": {
+    "sha256": "321e852531dd513312cce55bc0a79e1de661ddb0cbae36832b174eb1904662c2",
+    "size": 3563364
+  },
+  "/models/characters/female/wardrobe/alpha/feathered-curtain-layers.glb": {
+    "sha256": "58966d53f922b2b5c258aa1a3395a84de3fefea9b558b643fd7968b95f06f5d8",
+    "size": 5210032
+  },
+  "/models/characters/female/wardrobe/alpha/braided-high-ponytail.glb": {
+    "sha256": "cc4748313ed333d248707d3e8a6fdd4b7ddcb546213e4ae3202b1249c0615ae0",
+    "size": 5883764
+  }
+}

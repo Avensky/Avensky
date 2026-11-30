@@ -7,6 +7,16 @@ const nativeCuts = new Set([
   "Sophie_01", "Yuki_01",
 ]);
 
+// [blend at the crown, first groom section excluded, start and end heights]
+const crownProfiles: Readonly<Record<string, readonly [number, number, number, number]>> = {
+  Amber_01: [.92, 4, 1.53, 1.635],
+  Camille_01: [.92, 4, 1.47, 1.59],
+  Elara_01: [.91, 7, 1.45, 1.60],
+  Iris_01: [.90, 7, 1.55, 1.64],
+  Jasmine_01: [.92, 2, 1.53, 1.635],
+};
+const defaultCrown = [.82, 4, 1.57, 1.65] as const;
+
 export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, material: MeshStandardMaterial) {
   const native = nativeCuts.has(cut) && material.name === "Wave strands";
   const mia = cut === "Mia_01" && !material.transparent && material.alphaTest === 0;
@@ -16,9 +26,14 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
   // Flora already has this blend baked into its normals. Match its lock envelope
   // in glTF coordinates before skinning. Keep Mia's authored two-sided material.
   if (native) material.side = FrontSide;
+  const bob = native && cut === "Bridget_01";
+  const [strength, sectionLimit, start, end] = crownProfiles[cut] ?? defaultCrown;
+  if (bob) material.roughness = Math.max(material.roughness, .67);
   const prepare = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => cacheKey + (native ? "|native-strand-light" : "|mia-strand-light");
+  material.customProgramCacheKey = () => cacheKey + (native
+    ? `|native-strand-light:${strength},${sectionLimit},${start},${end},${Number(bob)}`
+    : "|mia-strand-light");
   material.onBeforeCompile = function (shader, renderer) {
     prepare.call(this, shader, renderer);
     shader.vertexShader = shader.vertexShader.replace("#include <beginnormal_vertex>", `
@@ -30,8 +45,28 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
       if (lockLength > 0.00001) {
         float lockBlend = ${native ? "0.70" : "0.38"};
         if (_avensky_groom.z < 0.5) lockBlend *= 0.48;
+        ${native ? `
+          // The numbered sections outside this range leave the length,
+          // ponytail, or buns in their existing lighting envelope.
+          float crownSection = 1.0 - step(${sectionLimit - .5}, _avensky_groom.z);
+          float crownHeight = smoothstep(${start}, ${end}, position.y);
+          lockBlend = mix(lockBlend, ${strength}, crownSection * crownHeight);
+        ` : ""}
+        ${bob ? `
+          // Ignore short flyaways when smoothing the free ends of the bob.
+          float bobTip = smoothstep(0.55, 0.95, _avensky_groom.x) * step(0.5, _avensky_groom.z);
+          lockBlend = mix(lockBlend, 0.94, bobTip);
+        ` : ""}
         objectNormal = normalize(mix(objectNormal, lockNormal / lockLength, lockBlend));
       }
     `);
+    if (bob) {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+        #include <roughnessmap_fragment>
+        // Broad highlights are less prone to flickering across subpixel fibers.
+        float bobTipRoughness = smoothstep(0.55, 0.95, vAvenskyGroom.x) * step(0.5, vAvenskyGroom.z);
+        roughnessFactor = mix(roughnessFactor, 0.92, bobTipRoughness);
+      `);
+    }
   };
 }

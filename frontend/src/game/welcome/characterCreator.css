@@ -8,6 +8,8 @@
   --creator-top: calc(env(safe-area-inset-top, 0px) + var(--menu-angled-header-height));
   --creator-bottom: max(5px, env(safe-area-inset-bottom));
   --creator-footer-height: 50px;
+  --creator-inspector-width: min(41%, 32rem);
+  --creator-inspector-min-width: min(260px, 43vw);
   position: absolute; inset: 0;
   display: grid; align-items: center; justify-items: end;
   padding: calc(var(--creator-top) + 8px) var(--creator-right) calc(var(--creator-bottom) + var(--creator-footer-height)) var(--creator-left);
@@ -32,7 +34,7 @@
   content: ""; position: absolute; inset: auto 4px 5px; height: 2px; background: var(--garage-menu-accent);
 }
 .creator-panel {
-  width: min(41%,32rem); min-width: min(260px, 43vw); max-height: 100%; min-height: 0;
+  width: var(--creator-inspector-width, min(41%, 32rem)); min-width: var(--creator-inspector-min-width, min(260px, 43vw)); max-height: 100%; min-height: 0;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   display: grid; gap: clamp(7px,1.5vh,14px); align-content: start;
   text-shadow: 0 1px 4px #000; pointer-events: none;
@@ -132,6 +134,31 @@
   position: absolute; right: var(--creator-right); bottom: var(--creator-bottom); z-index: 2;
   pointer-events: auto;
 }
+/* The hairstyle caption shares the inspector width and reserves its own space
+   above Continue, even when the name wraps or the choices scroll. */
+.welcome-creator:has(.creator-footer--hairstyle) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-bottom: var(--creator-bottom);
+}
+.creator-footer--hairstyle {
+  position: static;
+  width: var(--creator-inspector-width);
+  min-width: var(--creator-inspector-min-width);
+  display: grid;
+  justify-items: end;
+  gap: .2rem;
+}
+.creator-hairstyle-caption {
+  justify-self: stretch;
+  min-width: 0;
+  padding: .32rem 0;
+  font-size: calc(.92rem * var(--menu-text-scale, 1));
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+.creator-hairstyle-caption > .creator-panel-title { min-height: 0; }
 .creator-footer .creator-continue { gap: 7px; padding-inline: 8px; font-weight: 680; font-size: clamp(.95rem,1.55vw,1.3rem); }
 .creator-continue .keyboard-key { font-style: normal; }
 .welcome-layout[data-step="create"] .welcome-notices {
@@ -141,14 +168,15 @@
 .welcome-layout[data-step="create"] .welcome-notices:empty { display: none; }
 @media (orientation:portrait) {
   .welcome-screen .welcome-layout[data-step="create"] { padding: 0; }
-  .welcome-creator { align-items: end; justify-items: stretch; }
-  .creator-panel { width: 100%; min-width: 0; max-height: calc(100% - 44px); }
+  .welcome-creator { --creator-inspector-width: 100%; --creator-inspector-min-width: 0px; align-items: end; justify-items: stretch; }
+  .creator-panel { max-height: calc(100% - 44px); }
+  .creator-panel[data-creator-step="hairstyle"] { max-height: 100%; }
   .creator-portraits .creator-option { flex-basis: clamp(68px,22vw,105px); }
   .creator-name:focus-within { position: relative; z-index: 2; }
 }
 @media (orientation:landscape) and (max-height:480px) {
-  .welcome-creator { --creator-footer-height: 45px; --creator-edge: 12px; }
-  .creator-panel { width: 43%; gap: 4px; }
+  .welcome-creator { --creator-footer-height: 45px; --creator-edge: 12px; --creator-inspector-width: 43%; }
+  .creator-panel { gap: 4px; }
   .creator-panel[data-creator-step="personality"] { width: min(54%, 32rem); }
   .creator-personalities { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }

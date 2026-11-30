@@ -355,7 +355,7 @@ def simplify(points, lengths, tolerance):
     return sorted(keep)
 
 
-def tube(points, along, step, radius, shells, drape=None, support=None):
+def tube(points, along, step, radius, shells, drape=None, support=None, taper_power=3):
     length = along[-1]
     if length < 0.0003:
         return
@@ -394,7 +394,7 @@ def tube(points, along, step, radius, shells, drape=None, support=None):
     width = (
         radius
         * (0.90 + 0.10 * np.sin(t * np.pi))
-        * (1 - 0.96 * t**3)
+        * (1 - 0.96 * t**taper_power)
         * np.minimum(1, 0.55 + 4 * t)
     )
     angles = np.arange(3) * (2 * np.pi / 3)
@@ -617,6 +617,8 @@ def make_lod(
     offset = 0
     section_counts = {}
     support = recipe.get("shoulder_contact", {})
+    section_width = recipe.get("width_scale", {})
+    taper_power = recipe.get("taper_power", 3)
     for key, (section, world, starts, _) in parts.items():
         # Fixed seed per section keeps repeat exports stable. Include the small
         # crown braid on every LOD and preserve its tightly wound turns.
@@ -651,10 +653,11 @@ def make_lod(
                 p,
                 along,
                 step * recipe["step_scale"].get(key, 1),
-                width,
+                width * section_width.get(key, 1),
                 shells,
                 recipe.get("front_drape", {}).get(key),
                 support if key in support.get("sections", []) else None,
+                taper_power=taper_power,
             )
             if result is None:
                 continue
@@ -795,6 +798,11 @@ def main():
         help="Decoded wardrobe body GLB for fitted shoulder contact",
     )
     ap.add_argument("--top", type=Path, help="Fitted garment GLB for shoulder contact")
+    ap.add_argument(
+        "--tier",
+        choices=("hero", "phone", "distant"),
+        help="Export one LOD instead of all three",
+    )
     args = ap.parse_args(
         sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else None
     )
@@ -840,7 +848,7 @@ def main():
                 args.out,
                 scalp_skin,
             )
-            for lod in recipe["lods"]
+            for lod in ([args.tier] if args.tier else recipe["lods"])
         ],
     }
     (args.out / "fit.json").write_text(json.dumps(report, indent=2) + "\n")

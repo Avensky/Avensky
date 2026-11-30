@@ -9,7 +9,7 @@ import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { GarageBrandTab } from "./GarageBrandTab";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
-import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairStyles, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
+import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairStyles, hairstylePreviewLabel, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
@@ -237,7 +237,6 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
           data-creator-hair-back disabled={busy} aria-label="Back to hairstyle gallery" onPress={back}>
           <MenuIcon name="back" /><span>Hairstyles</span>
         </GameButton>
-        <h1 className="creator-panel-title">{inspectedHair.label}</h1>
       </div> : !(final && buildSection) && <h1 className="creator-panel-title">{final ? "Character build" : labels[step]}</h1>}
       {final && buildSection && <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} />}
       {(step === "gender" || step === "looks") && <div key={step} className="creator-options creator-portraits" role="group"
@@ -265,7 +264,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
         })}
       </div>}
       {step === "hairstyle" && <CreatorHairstyles choice={choice} onChoice={onChoice} busy={busy}
-        detailId={inspectedHair ? inspectedHair.id : undefined} onInspect={setHairDetail} />}
+        detailId={inspectedHair ? inspectedHair.id : undefined} onInspect={setHairDetail} captionInFooter />}
       {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
@@ -311,7 +310,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
         </div>
       </>}
     </div>
-    <footer className="creator-footer">
+    <footer className={step === "hairstyle" ? "creator-footer creator-footer--hairstyle" : "creator-footer"}>
+      {step === "hairstyle" && <div className="creator-hairstyle-caption" aria-live="polite">
+        {inspectedHair ? <h1 className="creator-panel-title">{inspectedHair.label}</h1>
+          : hairstylePreviewLabel(choice.id, characterAppearance(choice).hair)}
+      </div>}
       <GameButton ref={footerAction} variant="custom" className="creator-continue" data-creator-continue
         disabled={busy || hairPending || (final && !canSubmit)} onPress={advance}>
         <ControlGlyph controller="A" /><span>{final ? submitLabel : "Continue"}</span>
