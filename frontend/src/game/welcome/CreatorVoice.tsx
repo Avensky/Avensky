@@ -53,7 +53,7 @@ export function CreatorVoice({ selected, suggested, busy, onSelect }: {
           Next line
         </GameButton>
       </div>
-      <small role="status">{message || (!voice ? "Preview requires an English voice on this device." : "Preview uses a voice from this device.")}</small>
+      <small role="status">{message || (!voice ? "English device voice required." : "On-device voice preview.")}</small>
     </div>
   </section>;
 }

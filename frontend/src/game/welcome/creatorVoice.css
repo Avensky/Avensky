@@ -40,6 +40,8 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .creator-voice { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
   .creator-voice-help { grid-column: 1 / -1; }
+  .creator-voice .creator-voice-option { padding: 4px 6px; line-height: 1.12; font-size: .88em; }
+  .creator-voice-option > span:last-child { font-size: .72em; }
   .creator-voice-actions { grid-template-columns: 1fr; gap: 4px; }
   .creator-voice-preview { padding: 5px; gap: 4px; }
 }
