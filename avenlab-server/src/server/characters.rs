@@ -111,7 +111,16 @@ impl Server {
             } else {
                 starter
             };
-            Some((if first { profile.career_id().to_owned() } else { id() }, SavedCharacter { name, style, inactive: None }, choice))
+            let voice_profile = if action == "character_create_styled" {
+                value.get("voice_profile")
+                    .map(|voice| serde_json::from_value::<CharacterVoiceProfile>(voice.clone()))
+                    .transpose()
+                    .map_err(|_| "Choose an available character voice.")?
+            } else {
+                None
+            };
+            let slot_id = if first { profile.career_id().to_owned() } else { id() };
+            Some((slot_id, SavedCharacter { name, style, voice_profile, inactive: None }, choice))
         } else {
             None
         };

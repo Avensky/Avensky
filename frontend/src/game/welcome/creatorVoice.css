@@ -1,0 +1,47 @@
+.creator-voice {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.creator-voice-help { margin: 0; font-size: .8em; }
+.creator-voice-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.creator-voice .creator-voice-option, .creator-voice .creator-voice-action {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 9px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  text-align: left;
+  color: var(--garage-menu-ink, var(--app-text));
+  background: var(--garage-menu-row, var(--app-panel));
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+}
+.creator-voice .creator-voice-option[aria-pressed="true"],
+.creator-voice .creator-voice-option:focus-visible,
+.creator-voice .creator-voice-action:focus-visible {
+  background: var(--app-raised);
+  --frame-line-color: var(--garage-menu-accent, var(--app-accent));
+  --frame-line-width: 2px;
+}
+.creator-voice-option-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 7px; }
+.creator-voice-option-heading small { color: var(--garage-menu-accent, var(--app-accent)); }
+.creator-voice-option > span:last-child, .creator-voice-preview small { font-size: .76em; color: var(--app-muted); }
+.creator-voice-preview { display: grid; gap: 6px; padding: 8px; }
+.creator-voice-sample { display: grid; gap: 2px; font-size: .84em; }
+.creator-voice-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.creator-voice .creator-voice-action { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: .84em; }
+.creator-voice-action svg { width: 1em; height: 1em; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .creator-voice { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  .creator-voice-help { grid-column: 1 / -1; }
+  .creator-voice .creator-voice-option { padding: 4px 6px; line-height: 1.12; font-size: .88em; }
+  .creator-voice-option > span:last-child { font-size: .72em; }
+  .creator-voice-actions { grid-template-columns: 1fr; gap: 4px; }
+  .creator-voice-preview { padding: 5px; gap: 4px; }
+}

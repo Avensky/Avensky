@@ -17,7 +17,9 @@ import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
 import { PersonalityPoints } from "./PersonalityPoints";
 import { type PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
-import { BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, CharacterTalents, type BuildSection } from "../characters/CharacterBuildTiles";
+import { CreatorVoice } from "./CreatorVoice";
+import { CHARACTER_VOICES, type CharacterVoiceId } from "../dialogue/characterVoices";
+import { CREATOR_BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, CharacterTalents, type CreatorBuildSection } from "../characters/CharacterBuildTiles";
 import "./characterCreator.css";
 
 export const CREATOR_STEPS = ["gender", "looks", "skin", "hairstyle", "hair", "eyes", "makeup", "personality"] as const;
@@ -43,11 +45,12 @@ type Props = {
   name: string; nameIssue?: string; onName: (value: string) => void;
   busy: boolean; canSubmit: boolean; submitLabel: string; onBack: () => void; onSubmit: () => void;
   original?: CharacterChoice;
+  voice: CharacterVoiceId; suggestedVoice: CharacterVoiceId; onVoice: (id: CharacterVoiceId) => void;
   build: PointBuild; onBuild: (build: PointBuild) => void;
 };
 
 export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, onBody, style, onStyle, onPreviewStyle,
-  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild }: Props) {
+  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild, voice, suggestedVoice, onVoice }: Props) {
   const index = CREATOR_STEPS.indexOf(step);
   const final = step === "personality";
   const panel = useRef<HTMLDivElement>(null);
@@ -56,10 +59,10 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const footerAction = useRef<HTMLDivElement>(null);
   const nameRow = useRef<HTMLSpanElement>(null);
   const [editingName, setEditingName] = useState(false);
-  const [buildSection, setBuildSection] = useState<BuildSection | null>(null);
-  const returnTile = useRef<BuildSection | null>(null);
+  const [buildSection, setBuildSection] = useState<CreatorBuildSection | null>(null);
+  const returnTile = useRef<CreatorBuildSection | null>(null);
   const focusBuildChild = useRef(false);
-  function chooseBuildSection(section: BuildSection) {
+  function chooseBuildSection(section: CreatorBuildSection) {
     onPreviewStyle();
     returnTile.current = section;
     focusBuildChild.current = true;
@@ -122,8 +125,9 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     if (final && (action === "previous_option" || action === "next_option")) {
       if (!buildSection) {
         const offset = action === "previous_option" ? -1 : 1;
-        const current = BUILD_SECTIONS.findIndex(section => active instanceof HTMLElement && active.dataset.buildTile === section);
-        const next = BUILD_SECTIONS[(current < 0 ? (offset > 0 ? 0 : BUILD_SECTIONS.length-1) : (current+offset+BUILD_SECTIONS.length)%BUILD_SECTIONS.length)];
+        const current = CREATOR_BUILD_SECTIONS.findIndex(section => active instanceof HTMLElement && active.dataset.buildTile === section);
+        const count = CREATOR_BUILD_SECTIONS.length;
+        const next = CREATOR_BUILD_SECTIONS[current < 0 ? (offset > 0 ? 0 : count - 1) : (current + offset + count) % count];
         panel.current?.querySelector<HTMLElement>('[data-build-tile="'+next+'"]')?.focus({preventScroll:true});
       }
       return;
@@ -240,8 +244,9 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
         {buildSection ? <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} /> : <div className="character-build-heading"><strong>Character build</strong></div>}
-        {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator onOpen={chooseBuildSection}/>}
-        {buildSection && buildSection !== "style" && buildSection !== "talents" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
+        {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator voiceLabel={CHARACTER_VOICES.find(item => item.id === voice)?.label ?? "Choose voice"} onOpen={chooseBuildSection}/>}
+        {buildSection && buildSection !== "style" && buildSection !== "talents" && buildSection !== "voice" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
+        {buildSection === "voice" && <CreatorVoice selected={voice} suggested={suggestedVoice} busy={busy} onSelect={onVoice} />}
         {buildSection === "talents" && <CharacterTalents build={build} creator/>}
         {buildSection === "style" && <div className="creator-options creator-personalities" role="group" aria-label="Starter style and signature emotes"
           onMouseLeave={() => onPreviewStyle()} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onPreviewStyle(); }}>

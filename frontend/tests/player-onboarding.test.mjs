@@ -212,7 +212,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     await select("Cat eye");
     assertPreviewCaption("Cat eye");
     await jumpTo("Personality");
-    assert.deepEqual([...document.querySelectorAll("[data-build-tile]")].map(tile=>tile.getAttribute("data-build-tile")), ["attributes","traits","specialties","style","talents"]);
+    assert.deepEqual([...document.querySelectorAll("[data-build-tile]")].map(tile=>tile.getAttribute("data-build-tile")), ["attributes","traits","specialties","style","talents","voice"]);
     assert.equal(button("Neutral"), undefined, "style choices are hidden on the landing layer");
     await select("Attributes");
     assert.equal(document.querySelector("[data-build-tile]"), null, "only one child is visible");
@@ -231,6 +231,24 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).creatorFrame, "outfit");
     assert.equal(previews.at(-1).creatorEmotes, "personality");
     assert.equal(previews.at(-1).choice.appearance.personality, "stoic");
+    await act(async () => panelAction("back"));
+    await select("Voice");
+    const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
+    assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
+    const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
+    assert.equal(availableVoices.length, 6);
+    await act(async () => voiceOption("bright").click());
+    assert.equal(voiceOption("bright").getAttribute("aria-pressed"), "true", "a male rig can select a high voice");
+    await act(async () => panelAction("back"));
+    assert.equal(document.activeElement, button("Voice"));
+    await select("Style");
+    await select("Mechanic");
+    await act(async () => panelAction("back"));
+    await select("Voice");
+    assert.equal(voiceOption("bright").getAttribute("aria-pressed"), "true", "style changes preserve the explicit voice");
+    await act(async () => panelAction("back"));
+    await select("Style");
+    await select("Stoic");
     assert.doesNotMatch(document.querySelector('[role="tabpanel"]').textContent, /Starter hair|First wardrobe/);
     assert.equal(previews.at(-1).choice.appearance.hair, hair.hair);
     assert.deepEqual(previews.at(-1).choice.appearance.hair_palette, hair.hair_palette);
@@ -296,6 +314,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(create.name,"Track Fox");
     assert.equal(create.style,"night-shift");
     assert.equal(create.body,"male");
+    assert.equal(create.voice_profile,"bright");
     assert.equal(create.vehicle,undefined);
     assert.equal(ui.getState().screen,"welcome");
     await act(async()=>reply(create,{},false,"That character name is already in use on this server."));
@@ -308,9 +327,10 @@ test("the creator preserves an eight-step appearance through registration, name 
     await select("Create character");
     assert.deepEqual(sent.at(-1).character, fox, "retry preserves the whole draft");
     assert.equal(sent.at(-1).name,"Track Fox II");
+    assert.equal(sent.at(-1).voice_profile,"bright");
     assert.equal(sent.filter(request=>request.action==="account_register").length,1);
     const saved={...view.profile,name:"Track Fox II",active_character_id:"registered-player",
-      characters:[{id:"registered-player",name:"Track Fox II",style:"night-shift",level:1,appearance:fox}],
+      characters:[{id:"registered-player",name:"Track Fox II",style:"night-shift",level:1,appearance:fox,voice_profile:"bright"}],
       progression:{character:fox,cosmetics_revision:1}};
     await act(async()=>reply(sent.at(-1),{profile:saved}));
     assert.equal(ui.getState().screen,"welcome","creating a character returns to the roster for explicit entry");
