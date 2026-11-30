@@ -4,7 +4,7 @@ import {MenuTabButton} from "../../components/menus/MenuTabButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
-import { useSocialStore } from "../../store/social/socialStore";
+import { selectActiveCharacterName, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import {
   useTextKeyboardStore,
@@ -17,6 +17,7 @@ import {useAngledMenuHeader} from "../../components/menus/useAngledMenuHeader";
 import {ControllerAction} from "../../components/controller";
 import {isTypingTarget} from "../../controls/inputRouting";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
+import { ContactsPage } from "./ContactsPage";
 import { CharacterRosterEditor } from "./CharacterRosterEditor";
 import { MainMenuProfile } from "../menus/MainMenuProfile";
 import { WorldsPage } from "./WorldsPage";
@@ -25,7 +26,7 @@ import { InvitationsPage } from "./InvitationsPage";
 import { useFormNavigation } from "./useFormNavigation";
 import "./social.css";
 
-const TABS = ["WORLDS", "TEAMMATES", "GROUPS", "INVITES", "PROFILE"] as const;
+const TABS = ["WORLDS", "TEAMMATES", "GROUPS", "INVITES", "CONTACTS", "PROFILE"] as const;
 
 function ProfilePage({
   name,
@@ -164,6 +165,8 @@ export function SocialPanel() {
     alpha.chooseMode(practice ? "sandbox" : alpha.lastMatchMode);
     useUIStore.getState().setScreen("mode_select");
   };
+  const speaker = useSocialStore(selectActiveCharacterName);
+  const personality = useSocialStore(s => selectEquippedCharacter(s)?.appearance?.personality);
   const view = useSocialStore((s) => s.view),
     available = useSocialStore((s) => s.available),
     connectionMessage = useSocialStore((s) => s.message);
@@ -285,11 +288,15 @@ export function SocialPanel() {
             {view && tab === "INVITES" && (
               <InvitationsPage view={view} command={command} />
             )}
+            {tab === "CONTACTS" && (view?.profile.active_character_id ?
+              <ContactsPage key={JSON.stringify([view.profile.id, view.profile.active_character_id])}
+                owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
+              : <p className="social-hint">Select a character to talk to harbor contacts.</p>)}
             {menuWorlds && tab === "PROFILE" && <MainMenuProfile />}
             {view?.permissions?.edit_characters && tab === "PROFILE" && (
               <CharacterRosterEditor key={view.profile.id} overrides={view.roster ?? []} command={command} />
             )}
-            {(!view || tab === "PROFILE") && (
+            {((!view && tab !== "CONTACTS") || tab === "PROFILE") && (
               <ProfilePage
                 key={view?.profile.active_character_id ?? view?.profile.id ?? "unavailable"}
                 name={view?.profile.name ?? "DRIVER"}
