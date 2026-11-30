@@ -1,6 +1,35 @@
 import { Color, type MeshStandardMaterial } from "three";
 import type { HairPalette } from "./hairColors";
 
+const frontCards = new Set([
+  "Space Buns · Main cards",
+  "Space Buns · Fringe cards",
+  "Space Buns · Scalp roots",
+  "Space Buns · Hairline wisps",
+  "Space Buns · Root strands",
+]);
+
+export function shapeSpaceBunsFringe(material: MeshStandardMaterial) {
+  if (!frontCards.has(material.name)) return;
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "|space-buns-fringe";
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      // Sweep the front cards forward and down before skinning. Ease out at
+      // the crown, temples and brows so the rest of each lock keeps its shape.
+      float fringe = smoothstep(0.047, 0.079, position.z)
+                   * (1.0 - smoothstep(0.046, 0.079, abs(position.x)))
+                   * smoothstep(1.536, 1.584, position.y)
+                   * (1.0 - smoothstep(1.602, 1.625, position.y));
+      transformed += vec3(0.0, -0.030, 0.014) * fringe;
+    `);
+  };
+  material.needsUpdate = true;
+}
+
 export function prepareSpaceBunsHairline(material: MeshStandardMaterial) {
   const tint = { value: new Color("#867568") };
   const base = new Color();

@@ -50,6 +50,11 @@
       ]
     ]
   },
+  "strand_tips": {
+    "taper_power": 5,
+    "tip_radius_fraction": 0.40,
+    "braid_tip_radius_fraction": 0.26
+  },
   "torso_blend_z_m": [
     1.55,
     1.435

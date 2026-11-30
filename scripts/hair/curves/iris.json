@@ -87,6 +87,7 @@
     }
   },
   "wearer_profile": "vesper-top-05",
+  "preserve_strand_tips": ["tie"],
   "underlayer": {
     "sweep_rad": -0.24,
     "root_sweep_rad": 0.44,

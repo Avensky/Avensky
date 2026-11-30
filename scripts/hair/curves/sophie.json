@@ -67,6 +67,12 @@
   "shoulder_contact": {
     "body_clearance_m": 0.0055
   },
+  "rear_fall": {
+    "sections": ["5.under", "6.back"],
+    "fade_z_m": [1.55, 0.13],
+    "depth_m": 0.105,
+    "strength": 0.86
+  },
   "torso_blend_z_m": [
     1.555,
     1.475
