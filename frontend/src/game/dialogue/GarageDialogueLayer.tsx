@@ -8,7 +8,7 @@ import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, type GarageDialogueContext } from "./garageDialogueRuntime";
 import { suggestCharacterVoice } from "./characterVoices";
-import { useGarageIdleAudio } from "./useGarageIdleAudio";
+import { useGarageDialogueAudio } from "./useGarageDialogueAudio";
 import "./dialogueSubtitle.css";
 
 export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean }) {
@@ -17,6 +17,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const parking = useGarageParking(s => Boolean(s.driving || s.departurePhase));
   const editing = useGarageEditor(s => Boolean(s.page));
   const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
+  const voices = usePreferencesStore(s => s.characterVoices);
   const ambient = usePreferencesStore(s => s.ambientDialogue);
   const reduced = usePreferencesStore(s => s.reducedMotion);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
@@ -33,7 +34,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const speakerId = dialogueActorKey(owner, slot, choice?.id);
   const voice = savedVoice ?? suggestCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, {});
   const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
-  const context = blocked || parking || (!subtitles && !ambient) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
+  const context = blocked || parking || (!subtitles && !voices) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
   const routeKey = JSON.stringify([speakerId, route]);
   const announced = useRef<string | null>(null);
   useLayoutEffect(() => { if (announced.current !== routeKey) announced.current = null; }, [routeKey]);
@@ -45,7 +46,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     // Avoid playing a route greeting on a reversible focus/hover or StrictMode
     // effect rehearsal. This runs only after the visible route has committed.
     const enter = window.setTimeout(() => {
-      if (announced.current === routeKey || document.hidden || !usePreferencesStore.getState().dialogueSubtitles) return;
+      if (announced.current === routeKey || document.hidden) return;
       announced.current = routeKey;
       if (context === "garage") emitGarageDialogue("garage.enter", { transitionComplete: true });
       else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
@@ -80,7 +81,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
       if (document.hidden) return;
       timer = window.setTimeout(() => {
         if (!dialogueDirector.getSnapshot())
-          emitGarageDialogue("idle.solo", { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true, recordedIdle: still() });
+          emitGarageDialogue("idle.solo", { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true });
         schedule(95000);
       }, delay);
     }
@@ -99,8 +100,9 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   }, [context, ambient, reduced, speakerId]);
 
   const line = context && snapshot?.speakerId === speakerId && (ambient || snapshot.triggerId !== "idle.solo") ? snapshot : null;
-  useGarageIdleAudio(ambient, context === "garage", voice, line);
+  const waitingForAudio = useGarageDialogueAudio(voices, context ? routeKey : null, voice, line);
   return <div className="dialogue-subtitle-region" data-dialogue-context={context ?? undefined} role="status" aria-live="polite" aria-atomic="true">
+    {waitingForAudio && <span className="dialogue-audio-hint menu-panel-frame">Tap or press a key to hear your character</span>}
     {subtitles && line && <div className="dialogue-subtitle menu-panel-frame">
       <span className="dialogue-subtitle-speaker">{name ?? "Character"}</span>
       <span className="dialogue-subtitle-text">{line.subtitle}</span>

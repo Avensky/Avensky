@@ -23,8 +23,16 @@ export const garageIdleVoiceSamples = resolveSamples([
   { entryId: "idle.solo.004", label: "Idle · Go for a drive" },
 ]);
 
+export const workshopVoiceSamples = resolveSamples([
+  { entryId: "garage.hero.001", label: "Workshop greeting" },
+]);
+
 const takes = import.meta.glob<string>("./takes/*.mp3", { eager: true, query: "?url", import: "default" });
 
+export function recordedVoiceUrl(voice: CharacterVoiceId, entryId: string) {
+  return takes[`./takes/${voice}-${entryId}.mp3`];
+}
+
 export function voiceAuditionUrl(voice: CharacterVoiceId, sample: VoiceSample | undefined) {
-  return sample ? takes[`./takes/${voice}-${sample.entryId}.mp3`] : undefined;
+  return sample ? recordedVoiceUrl(voice, sample.entryId) : undefined;
 }

@@ -52,3 +52,12 @@ html[data-high-contrast="true"] .dialogue-subtitle {
   .dialogue-subtitle-region { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 44px); }
   .dialogue-subtitle { padding: .3rem .7rem; }
 }
+
+.dialogue-audio-hint {
+  --menu-panel-cut: 6px;
+  --menu-panel-fill: var(--app-panel);
+  margin-bottom: .25rem;
+  padding: .3rem .65rem;
+  color: var(--app-text);
+  font-size: .75rem;
+}

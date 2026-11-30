@@ -86,8 +86,12 @@ In the private garage main menu, after 12 seconds without menu activity,
 the next eligible gesture can start its matched line. The director retains
 the 90-second idle cooldown and keeps higher-priority captions ahead of idle
 speech. Reduced motion uses a recorded line without moving the actor.
-Enable **Ambient character chatter** in Audio. Subtitles are a separate
-setting. The browser needs a tap, click, or key press to enable playback.
+**Character voices** in Audio enables recorded garage and workshop greetings, repeated-tap
+reactions, idle lines, and committed wardrobe-item and vehicle-selection reactions.
+**Ambient character chatter** controls spontaneous idle lines. Subtitles are a
+separate setting. The browser needs a tap, click, or key press to enable playback.
+A visible recorded line can start when browser audio becomes ready, and a
+recording already playing can finish after its caption expires.
 
 | Gesture | Line |
 | --- | --- |
