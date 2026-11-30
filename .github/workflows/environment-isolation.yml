@@ -43,6 +43,12 @@ jobs:
         run: npm --prefix frontend ci
       - name: Type-check frontend integration
         run: npm --prefix frontend run typecheck
+      - name: Verify the garage handoff to the installed Harbor
+        run: |
+          node scripts/build-harbor-gate.mjs --check
+          node scripts/sync-world-builder-map.mjs
+          cd frontend
+          node --test --test-concurrency=1 tests/garage-drive-admission.test.mjs tests/garage-departure-route.test.mjs
       - name: Verify game recovery after reconnect and fresh sign-in
         run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
         working-directory: frontend

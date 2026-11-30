@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { BoxGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4 } from "three";
+import { BoxGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Vector3 } from "three";
 import { worldSkyLighting } from "../../world/worldSkyLighting";
 import preview from "./harborGatePreview.json";
 import { gateApproachBoxes, type ApproachBox } from "./harborGateApproach";
@@ -36,9 +36,9 @@ export function GarageExitApron({ driving }: { driving: boolean }) {
   useLayoutEffect(() => {
     const batch = mesh.current;
     if (!batch) return;
-    const matrix = new Matrix4(), tint = new Color();
-    yard.forEach(([x,y,z,w,h,d,color], i) => {
-      batch.setMatrixAt(i, matrix.makeScale(w,h,d).setPosition(x,y,z));
+    const matrix = new Matrix4(), tint = new Color(), size = new Vector3();
+    yard.forEach(([x,y,z,w,h,d,color,yaw], i) => {
+      batch.setMatrixAt(i, matrix.makeRotationY(yaw).scale(size.set(w,h,d)).setPosition(x,y,z));
       batch.setColorAt(i, tint.set(color));
     });
     batch.instanceMatrix.needsUpdate = true;
