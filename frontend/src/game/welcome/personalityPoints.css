@@ -273,7 +273,7 @@
 .character-build-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;pointer-events:auto}
 .character-build-tile {position:relative;display:grid!important;align-items:end;isolation:isolate;min-height:clamp(70px,14vh,116px);min-width:0;padding:8px!important;overflow:hidden;color:var(--garage-menu-ink,var(--app-text));background:var(--garage-menu-row,var(--app-panel));border:0!important;border-radius:0!important;--frame-line-color:var(--garage-menu-line,var(--app-line));text-align:left}
 .character-build-tile:focus-visible,.character-build-tile[data-pressing] {--frame-line-color:var(--garage-menu-accent,var(--app-accent));--frame-line-width:2px;background:var(--app-raised)}
-.character-build-tile:last-child {grid-column:1/-1}
+.character-build-tiles:not([data-creator-build]) .character-build-tile:last-child {grid-column:1/-1}
 .build-tile-art {position:absolute;right:0;top:0;height:100%;width:65%;color:var(--garage-menu-accent,var(--app-accent));opacity:.7;z-index:-2;pointer-events:none}
 .character-build-tile:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--app-panel) 5%,color-mix(in srgb,var(--app-panel) 75%,transparent) 45%,transparent 100%);pointer-events:none}
 .build-tile-copy {display:grid;gap:3px;min-width:0;text-shadow:0 1px 2px var(--app-panel)}

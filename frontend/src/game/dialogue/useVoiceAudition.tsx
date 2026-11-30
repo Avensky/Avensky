@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
-import { localEnglishVoices, startVoiceAudition, voiceAuditionSamples } from "./voiceAudition";
+import { voiceAuditionSamples } from "./voiceAudition";
+import { useDeviceSpeech } from "./useDeviceSpeech";
 
 function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
   useEffect(() => stop, [stop]);
@@ -8,60 +9,12 @@ function AuditionStatus({ message, stop }: { message: string; stop: () => void }
 }
 
 export function useVoiceAudition() {
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceId, setVoiceId] = useState<string>();
   const [sampleIndex, setSampleIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [message, setMessage] = useState("");
-  const cancel = useRef<(() => void) | null>(null);
-
-  const stop = useCallback(() => {
-    cancel.current?.();
-    cancel.current = null;
-    setPlaying(false);
-    setMessage("");
-  }, []);
-
-  const engine = typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : undefined;
-  useEffect(() => {
-    if (!engine) return;
-    const refresh = () => setVoices(localEnglishVoices(engine));
-    const onVisibilityChange = () => {
-      if (document.hidden) stop();
-      else refresh();
-    };
-    refresh();
-    engine.addEventListener("voiceschanged", refresh);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      engine.removeEventListener("voiceschanged", refresh);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [engine, stop]);
+  const { voices, playing, message, stop, toggle } = useDeviceSpeech();
 
   const voice = voices.find((item) => item.voiceURI === voiceId) ?? voices.find((item) => item.default) ?? voices[0];
   const sample = voiceAuditionSamples[sampleIndex];
-
-  function play() {
-    if (playing) {
-      stop();
-      return;
-    }
-    if (!engine || !voice || !sample || document.hidden) return;
-
-    setMessage("");
-    setPlaying(true);
-    const utterance = new SpeechSynthesisUtterance(sample.text);
-    cancel.current = startVoiceAudition(engine, utterance, voice, (played) => {
-      cancel.current = null;
-      setPlaying(false);
-      if (!played) setMessage("The device could not play this voice.");
-    });
-    if (!cancel.current) {
-      setPlaying(false);
-      setMessage("Device speech is busy. Try again in a moment.");
-    }
-  }
 
   const rows: MenuRow[] = [
     {
@@ -95,7 +48,7 @@ export function useVoiceAudition() {
       label: playing ? "Stop voice preview" : "Play voice preview",
       description: message || (voice ? undefined : "An English device voice is required."),
       disabled: !playing && (!voice || !sample),
-      action: play,
+      action: () => { if (voice && sample) toggle(sample.text, voice); else stop(); },
     },
   ];
 

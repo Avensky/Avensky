@@ -1,3 +1,4 @@
+import type { CharacterVoiceId } from "../../game/dialogue/characterVoices";
 import type { AlphaView, Progression, GameMode } from "../alpha/alphaStore";
 import type { VehicleDriver } from "../../game/characters/driverRoster";
 import type { CharacterChoice } from "../../game/characters/characterCatalog";
@@ -55,7 +56,7 @@ export type WorldInvitation = {
   locked: boolean;
   expires: number;
 };
-export type CharacterSlot = { id: string; name: string; style: string; level: number; appearance?: CharacterChoice | null };
+export type CharacterSlot = { id: string; name: string; style: string; level: number; voice_profile?: CharacterVoiceId | null; appearance?: CharacterChoice | null };
 export type PlayerProfile = {
   id: string; name: string; account_display_name?: string; progression?: Progression;
   active_character_id?: string | null; characters?: CharacterSlot[];

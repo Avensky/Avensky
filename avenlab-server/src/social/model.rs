@@ -69,10 +69,23 @@ pub struct Profile {
     pub characters: BTreeMap<String, SavedCharacter>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterVoiceProfile {
+    Grounded,
+    Dry,
+    Warm,
+    Clear,
+    Bright,
+    Quick,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SavedCharacter {
     pub name: String,
     pub style: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_profile: Option<CharacterVoiceProfile>,
     /// The selected slot uses the profile's existing progression lane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inactive: Option<crate::alpha::progression::Progression>,
@@ -106,7 +119,7 @@ impl Profile {
                 let progression = slot.inactive.as_ref().unwrap_or(&self.progression);
                 serde_json::json!({
                     "id": id, "name": slot.name, "style": slot.style, "level": progression.level,
-                    "appearance": progression.equipped_character()
+                    "appearance": progression.equipped_character(), "voice_profile": slot.voice_profile
                 })
             }).collect();
             view["active_character_id"] = serde_json::json!(self.active_character);

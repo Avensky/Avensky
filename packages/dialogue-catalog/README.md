@@ -36,6 +36,15 @@ on-device. Voice availability and sound vary by device. Changing the sample or
 voice, leaving Audio settings, or hiding the page stops the preview. Auditions
 are temporary, use only catalog text, and leave in-game dialogue on subtitles.
 
+New characters choose a voice under **Character build → Voice**. Starter
+style supplies the suggestion unless a single personality trait at rank 3 or
+higher has the highest rank. All six profiles are available with any body.
+An explicit selection survives later style changes. Creating the character
+saves its stable profile ID once in the server-owned slot, independently of
+the wardrobe and browser voice. Older slots can still load without a voice.
+The creator auditions pitch and pacing through the same device speech engine;
+live gameplay still displays subtitles while recorded voices are in review.
+
 For recorded voice packs, keep the same audition lines across candidates.
 Record model and voice versions, license and review for each take before adding
 playable asset IDs to the catalog.

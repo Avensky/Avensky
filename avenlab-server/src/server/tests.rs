@@ -155,7 +155,7 @@ async fn creator_saves_the_preview_and_slot_together_and_restores_them_after_res
             "headwear":"none", "color":"#2c5066", "accent":"#a0e2d4", "personality":"racer"}
     });
     let create = |character: &Value| json!({"action":"character_create_styled","name":"Street Runner",
-        "style":"street","body":"female","character":character});
+        "style":"street","body":"female","character":character,"voice_profile":"grounded"});
     for (field, value) in [("makeup", "unlisted"), ("personality", "friendly"), ("face_shape", "unlisted")] {
         let mut invalid = preview.clone();
         invalid["appearance"][field] = json!(value);
@@ -164,16 +164,21 @@ async fn creator_saves_the_preview_and_slot_together_and_restores_them_after_res
     let mut wrong_rig = preview.clone();
     wrong_rig["id"] = json!("jules-okafor");
     assert!(s.handle(&player, create(&wrong_rig)).await.is_err());
+    let mut wrong_voice = create(&preview);
+    wrong_voice["voice_profile"] = json!("device-voice-uri");
+    assert!(s.handle(&player, wrong_voice).await.is_err());
     assert!(s.data.lock().await.profiles[owner].characters.is_empty());
 
     let response = s.handle(&player, create(&preview)).await.unwrap();
     assert_eq!(response["profile"]["active_character_id"], owner);
     assert_eq!(response["profile"]["progression"]["character"], preview);
+    assert_eq!(response["profile"]["characters"][0]["voice_profile"], "grounded");
     assert!(s.handle(&player, create(&preview)).await.is_err());
     let restored = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     let saved = &restored.profiles[owner];
     assert_eq!(saved.characters.len(), 1);
     assert_eq!(saved.characters[owner].style, "street");
+    assert_eq!(saved.characters[owner].voice_profile, Some(CharacterVoiceProfile::Grounded));
     assert_eq!(saved.player_view(true)["progression"]["character"], preview);
     cleanup(s).await;
 }
