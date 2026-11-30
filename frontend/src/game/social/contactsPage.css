@@ -1,0 +1,60 @@
+.contacts-page {
+  width: min(100%, 66rem);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+  gap: .65rem;
+}
+.contacts-page-list, .contact-actions {
+  display: grid;
+  gap: .35rem;
+}
+.contacts-page .contact-tile {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: .12rem;
+  padding: .5rem .65rem;
+}
+.contact-tile small { color: var(--app-muted); font-size: .72em; text-align: left; }
+.contact-conversation {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  padding: clamp(.65rem, 2vw, 1rem);
+}
+.contact-conversation-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+.contact-conversation-heading h2 { margin: 0; color: var(--app-accent); font-style: italic; font-size: 1.15rem; }
+.contact-conversation-heading p, .contact-notice { margin: 0; color: var(--app-muted); font-size: .8rem; }
+.contact-exchange { display: grid; gap: .32rem; min-height: 4.6rem; }
+.contact-exchange p { margin: 0; padding: .4rem .65rem; border-inline-start: 2px solid var(--app-line); background: var(--app-raised); }
+.contact-exchange p:last-child { border-color: var(--app-accent); }
+.contact-exchange p strong { display: block; color: var(--app-accent); font-size: .8em; }
+.contact-actions { grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); }
+.contacts-page button, .contacts-page [role="button"] { min-height: 44px; }
+.contact-thoughts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.contact-thought {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  color: var(--app-text);
+  background: var(--app-raised);
+  border: 1px solid var(--app-line);
+  border-radius: 1rem;
+  padding: .2rem .52rem;
+  font-size: .76rem;
+  animation: contact-thought-pop .24s ease-out both;
+}
+.contact-thought .menu-icon { width: 1rem; height: 1rem; color: var(--app-accent); }
+@keyframes contact-thought-pop {
+  from { opacity: 0; transform: translateY(4px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 560px) {
+  .contacts-page { grid-template-columns: minmax(0, 1fr); }
+  .contacts-page-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-thought { animation: none; }
+}
