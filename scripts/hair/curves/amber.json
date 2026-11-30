@@ -62,10 +62,10 @@
   },
   "stride_scale": {
     "head2side": 0.6,
-    "head2top": 0.76,
+    "head2top": 0.68,
     "head3back": 0.82,
     "baby_hair": 0.62,
-    "bangs": 0.82
+    "bangs": 0.74
   },
   "shoulder_contact": {
     "sections": [
@@ -79,5 +79,9 @@
     "root_sweep_rad": 0.43,
     "hairline_strands": 490
   },
-  "wearer_profile": "vesper-top-05"
+  "wearer_profile": "vesper-top-05",
+  "width_scale": {
+    "head2top": 1.08,
+    "bangs": 1.12
+  }
 }

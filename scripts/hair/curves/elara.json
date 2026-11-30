@@ -61,5 +61,11 @@
   "torso_blend_z_m": [
     1.555,
     1.475
-  ]
+  ],
+  "width_scale": {
+    "bangs": 1.09,
+    "temple": 1.1,
+    "middle top side": 1.12,
+    "back under": 1.08
+  }
 }

@@ -69,6 +69,12 @@ export function availableHairStyles(characterId: string) {
   return [...selectableStockHair, ...installedHairStyles(characterId)];
 }
 
+export function hairstylePreviewLabel(characterId: string, hair: string) {
+  return availableHairStyles(characterId).find(style => style.id === hair)?.label
+    ?? CHARACTER_APPEARANCE_OPTIONS.hair.find(style => style.id === hair)?.label
+    ?? "Saved hairstyle";
+}
+
 export function isEquippableOutfit(choice: CharacterChoice) {
   if (choice.id !== VILLAGER_ID && (choice.garments || choice.wardrobeTrial || choice.wardrobeEase ||
     choice.removedClothing?.length || choice.bra !== undefined)) return false;

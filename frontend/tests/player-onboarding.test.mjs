@@ -123,7 +123,18 @@ test("the creator preserves an eight-step appearance through registration, name 
         assert.ok(!tile.textContent.includes(tile.getAttribute("aria-label")), "no label inside the tile");
         assert.equal(tile.title, "", "hovering an unpreviewed tile cannot show its name");
       }
-      assert.equal(group.nextElementSibling?.textContent, label, "the preview name is under the options");
+      if (activeStep() === "Hairstyle") {
+        assert.equal(group.nextElementSibling, null, "the name stays outside the scrolling hairstyle list");
+        assertHairstyleCaption(label);
+      } else {
+        assert.equal(group.nextElementSibling?.textContent, label, "the preview name is under the options");
+      }
+    };
+    const assertHairstyleCaption = label => {
+      const caption = document.querySelector(".creator-footer--hairstyle .creator-hairstyle-caption");
+      assert.equal(caption.textContent.trim(), label);
+      assert.equal(caption.nextElementSibling, next(), "the name sits directly above Continue");
+      assert.equal(document.querySelector(".creator-panel").textContent.includes(label), false, "the visible name only appears in the footer");
     };
     const select = async name => {
       const item = ["Continue", "Create character"].includes(name) ? next() : button(name) ?? secondaryTabs().find(tab => tab.textContent === name);
@@ -145,7 +156,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(featuredHair(), "natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
     await select("Side-swept short");
-    assertCreatorHeading("Side-swept short");
+    assertHairstyleCaption("Side-swept short");
     assert.equal(featuredHair(), "hair-01");
     assert.equal(previews.at(-1).choice.appearance.hair, "hair-01");
     assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
@@ -166,7 +177,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(activeStep(), "Hairstyle");
     assert.ok(document.querySelector('[aria-label="Hairstyles"]'), "focus previews a cut without opening details");
     await act(async () => panelAction("activate"));
-    assertCreatorHeading(flora.label);
+    assertHairstyleCaption(flora.label);
     assert.equal(featuredHair(), flora.id);
     const portrait = () => document.querySelector("[data-hairstyle-portrait] img").getAttribute("src");
     const braidOn = portrait();
