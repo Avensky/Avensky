@@ -163,7 +163,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} /></Suspense>
         </AssetBoundary>}
         <GarageParkingMotion parkingKey={parkingKey} />
-        <GarageExitApron driving={rolling} />
+        <GarageExitApron />
         {!driving && !departure && !editorFrame && <GarageMenuMarkers />}
       </>}
     </> });

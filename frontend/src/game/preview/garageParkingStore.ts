@@ -91,7 +91,10 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     if (!get().committingDeparture) get().completeDeparture();
   },
   completeDeparture() {
-    if (!cinematic) return;
+    if (!cinematic) {
+      if (get().committingDeparture) get().leave();
+      return;
+    }
     cinematic.abort.abort();
     cinematic.exit();
     cinematic = undefined;
@@ -110,7 +113,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   leave() {
     ++attempt;
     clearParkingInput();
-    set({ driving: false, joining: false, error: "" });
+    set({ driving: false, joining: false, committingDeparture: false, error: "" });
     invalidate?.();
   },
   clearError() { set({ error: "" }); },
@@ -122,7 +125,8 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     clearParkingInput();
     try {
       const { driveIntoOpenWorld } = await import("../alpha/driveIntoOpenWorld");
-      if (current()) await driveIntoOpenWorld(heroId, current);
+      if (current()) await driveIntoOpenWorld(heroId, current, undefined,
+        () => set({ committingDeparture: true }));
     } catch (error) {
       if (current()) set({ error: error instanceof Error ? error.message : "Could not enter the shared world." });
     } finally {

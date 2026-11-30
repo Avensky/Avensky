@@ -235,7 +235,7 @@ function LiveGarage({ host }: { host: HTMLElement }) {
   const hold = useSyncExternalStore(subscribe, () => Boolean(runtime.holdFrame));
   const coarse = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches, []);
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
-  const onCreated = (state: RootState) => { state.gl.setClearColor("#080808", 1); };
+  const onCreated = (state: RootState) => { state.gl.setClearColor("#080808", 1); state.gl.localClippingEnabled = true; };
   return <GarageFailure host={host}>
     <Canvas className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
       dpr={view?.dpr ?? (coarse ? 1 : [1, 1.5])} shadows={view?.shadows ?? false}

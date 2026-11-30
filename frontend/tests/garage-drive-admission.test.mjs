@@ -118,6 +118,25 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(loadouts.getState().defaultHero, "louisiana");
   });
 
+  await t.test("manual Drive retains the chase shot until the first world frame", async t => {
+    const { nextRequest, socket } = start(t);
+    parking.getState().start();
+    assert.equal(socket.sent.length, 0);
+    const finished = parking.getState().depart("brz");
+    const join = await nextRequest();
+    receiveSocialResult({ request_id: join.request_id, ok: true, data: admission });
+    await nextRequest();
+    assert.equal(parking.getState().committingDeparture, false);
+    socket.receive(validSpawn("brz"));
+    await finished;
+    assert.equal(ui.getState().screen, "sandbox");
+    assert.equal(game.getState().camera, "DEFAULT");
+    assert.equal(parking.getState().committingDeparture, true);
+    parking.getState().completeDeparture();
+    assert.equal(parking.getState().committingDeparture, false);
+    assert.equal(parking.getState().driving, false);
+  });
+
   await t.test("Enter World warms only the admitted room during boarding, waits for the rear bumper and retains the shot until gameplay paints", async t => {
     const { nextRequest, socket, transitions } = start(t);
     ui.getState().setActiveMenuIndex(0);
