@@ -34,8 +34,8 @@ function BodyTile({ feature, channel, title, tint, option, applied, note, ...but
   </GameButton>;
 }
 
-export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, itemActions, onBackToApparel }: {
-  choice: CharacterChoice; onChange: (change: Partial<CharacterAppearance>) => void;
+export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, itemActions, onBackToApparel }: {
+  choice: CharacterChoice; baseChoice: CharacterChoice; onChange: (change: Partial<CharacterAppearance>) => void;
   onBackToApparel?: () => void; onPreviewHair: (next: CharacterChoice) => void; itemActions: ItemActions;
   disabled: boolean; tattoosAvailable: boolean; navigation?: Ref<WardrobeNavigation>;
 }) {
@@ -67,7 +67,6 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
     if (hairDetail) {
       focusTarget.current = `[data-creator-option="${hairDetail}"]`;
       setHairDetail(undefined);
-      itemActions.onDiscard();
     } else if (channel) {
       focusTarget.current = '[data-creator-channel="' + channel + '"]';
       setChannel(null);
@@ -78,8 +77,10 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
       focusTarget.current = "[data-body-groom]";
       setGroomLayer(null);
     } else if (onBackToApparel) {
+      itemActions.onDiscard();
       onBackToApparel();
     } else if (section) {
+      if (section === "hairstyle") itemActions.onDiscard();
       focusTarget.current = '[data-body-section="' + section + '"]';
       setSection(null);
     } else return false;
@@ -177,7 +178,7 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
           focusTarget.current = "[data-hair-piece]"; setGroomLayer("sections");
         }}>Hair sections</GameButton>)}
     </div> : <div className="creator-panel wardrobe-body-options" key={piece ?? section}>
-      {section === "hairstyle" && <CreatorHairstyles scope="catalog" choice={choice} onChoice={onPreviewHair} busy={disabled}
+      {section === "hairstyle" && <CreatorHairstyles scope="catalog" choice={choice} baseChoice={baseChoice} onChoice={onPreviewHair} busy={disabled}
         detailId={hairDetail} onInspect={id => {
           focusTarget.current = "[data-body-title]";
           setHairDetail(id);
@@ -198,6 +199,8 @@ export function WardrobeBody({ choice, onChange, disabled, tattoosAvailable, nav
           }} />}
         </> }} />}
     </div>}
-    {hairDetail && <ItemPreviewActions onEquip={itemActions.onEquip && (() => { itemActions.onEquip?.(); back(); })} onDiscard={back} />}
+    {hairDetail && <ItemPreviewActions
+      onEquip={hairDetail === appearance.hair && itemActions.onEquip ? () => { itemActions.onEquip?.(); back(); } : undefined}
+      onDiscard={() => { itemActions.onDiscard(); back(); }} />}
   </section>;
 }

@@ -3,6 +3,7 @@ import { useGarageParking } from "../preview/garageParkingStore";
 import { RosterRigHandoff } from "./RosterRigHandoff";
 import { measureFittingBody } from "./fullBodyFraming";
 import { CharacterTurntable } from "./CharacterTurntable";
+import { HairstylePreviewTurn } from "./HairstylePreviewTurn";
 import { usesFittedAnimation } from "./animationFit";
 import { clothingColors } from "./clothingPieces";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -35,7 +36,7 @@ import type { WardrobeRemoval } from "./wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobeAssetTier, type WardrobePreview } from "./wardrobePreviewAssets";
 
 const DRIVER_TILT: [number, number, number] = [-.095, -.16, -.045];
-type WardrobeAssetListener = (url: string, scene: Object3D | null) => void;
+type WardrobeAssetListener = (url: string, scene: Object3D | null | undefined) => void;
 type VillagerPlayback = {
   bag: boolean; previewPacks?: boolean; leanFit?: GarageLeanFit; mirrorFit?: MirrorCheckFit;
   victory?: VictoryPlayback; cockpit?: GarageCockpit; paused: boolean; upright: boolean; rosterPreview?: boolean;
@@ -54,11 +55,14 @@ function MissingWardrobeAsset({ url, onReady }: { url: string; onReady: Wardrobe
   return null;
 }
 
-function MissingRosterHair({ url }: { url: string }) {
+function MissingRosterHair({ url, onReady }: { url: string; onReady: WardrobeAssetListener }) {
   // A failed optional attachment keeps the natural hair. On leaving this
   // selection discard the rejected loader promise so returning can retry.
-  useEffect(() => () => useAssetGLTF.clear(url), [url]);
-  return null;
+  useEffect(() => () => {
+    useAssetGLTF.clear(url);
+    onReady(url, undefined);
+  }, [url, onReady]);
+  return <MissingWardrobeAsset url={url} onReady={onReady} />;
 }
 
 function MissingCharacterModel({ cockpit, onSettled }: { cockpit?: GarageCockpit; onSettled?: VillagerPlayback["onSettled"] }) {
@@ -101,7 +105,7 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
     <ReadyVillager preview={shown} {...playback} coverage={coverage} />
   </AssetBoundary>;
   return <>
-    {optionalHairUrl && <AssetBoundary key={optionalHairUrl} fallback={<MissingRosterHair url={optionalHairUrl} />}>
+    {optionalHairUrl && <AssetBoundary key={optionalHairUrl} fallback={<MissingRosterHair url={optionalHairUrl} onReady={onReady} />}>
       <Suspense fallback={null}><WardrobeAsset url={optionalHairUrl} onReady={onReady} /></Suspense>
     </AssetBoundary>}
     {pendingUrls.map(asset => <AssetBoundary key={asset} fallback={<MissingWardrobeAsset url={asset} onReady={onReady} />}>
@@ -143,14 +147,18 @@ function ReadyVillager({ preview, bag, previewPacks, leanFit, mirrorFit, victory
   }, [scene, look.female, removedClothing, femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet, garageSubject, coverage]);
   const model = useCommittedResource(createModel);
   useLayoutEffect(() => { if (model) onSettled?.(true, look.character.id); }, [model, onSettled, look.character.id]);
-  return model ? <>
-    <DressContactMotion root={model.root} source={garmentBody} active={Boolean(previewPacks)} />
-    <WedgeSandalMotion root={model.root} active={Boolean(previewPacks)} />
-    {model.fittedHair && look.appearance.hair === "Space_Buns" && <SpaceBunsMotion root={model.root} hair={model.fittedHair} />}
-    {model.ponySway && <PonyMotion sway={model.ponySway} paused={paused} />}
-    <PreparedVillager model={model} look={look} bag={bag} previewPacks={previewPacks}
-      leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} upright={upright} rosterPreview={rosterPreview} creatorEmotes={creatorEmotes} />
-  </> : null;
+  return <>
+    {(previewPacks || creatorEmotes) && <HairstylePreviewTurn root={model?.root} hair={look.appearance.hair}
+      creator={Boolean(creatorEmotes)} paused={paused} />}
+    {model && <>
+      <DressContactMotion root={model.root} source={garmentBody} active={Boolean(previewPacks)} />
+      <WedgeSandalMotion root={model.root} active={Boolean(previewPacks)} />
+      {model.fittedHair && look.appearance.hair === "Space_Buns" && <SpaceBunsMotion root={model.root} hair={model.fittedHair} />}
+      {model.ponySway && <PonyMotion sway={model.ponySway} paused={paused} />}
+      <PreparedVillager model={model} look={look} bag={bag} previewPacks={previewPacks}
+        leanFit={leanFit} mirrorFit={mirrorFit} victory={victory} cockpit={cockpit} paused={paused} upright={upright} rosterPreview={rosterPreview} creatorEmotes={creatorEmotes} />
+    </>}
+  </>;
 }
 
 // A reduced-motion selection shows the same stance without advancing the mixer.
