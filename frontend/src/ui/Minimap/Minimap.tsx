@@ -124,10 +124,17 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const layout=map?.authored_layout;
   const closed=useMotionView(s=>layout?destroyedAssetKey(s.snapshot?.asset_health):"");
   const lanes=useMemo(()=>layout && layout.repeat===false ? buildDrivingMap(layout.objects,new Set(closed.split("|"))) : null,[layout,closed]);
-  const directed=useMemo(()=>lanes?.lanes.some(l=>l.mode==="road")?lanes:null,[lanes]);
+  // A blocked authored network still owns routing. Falling back to nearby
+  // collider boxes here would draw a route straight through a closure.
+  const directed=lanes && (gate || lanes.junctions.length>0)?lanes:null;
+  const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
   const circuit=useMemo(()=>gate && directed && layout ? bindCircuit(directed,layout.objects,quayCircuit):null,[gate,directed,layout]);
   const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
-  const networkLines=useMemo(()=>lanes?.lanes.map(l=>`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`).join(""),[lanes]);
+  const networkLines=useMemo(()=>{
+    const paths={road:[] as string[],trolley:[] as string[]};
+    for(const l of lanes?.lanes??[]) paths[l.mode].push(`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`);
+    return {road:paths.road.join(""),trolley:paths.trolley.join("")};
+  },[lanes]);
   const bridgeId=useMemo(()=>harbor?.objects.find(o=>o.piece==="canal-breakable")?.id,[harbor]);
   const collapsed=useMotionView(s=>!!bridgeId && s.snapshot?.asset_health?.[bridgeId]===0);
   const boxes = useMemo(() => harbor ? harborRoads(harbor,collapsed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,collapsed]);
@@ -135,7 +142,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
-  const hasRoads=Boolean(directed || graph.roads.length);
+  const hasRoads=directed ? openRoads : graph.roads.length>0;
   const navigating = destination !== null && !directed;
   const driver=useMemo(()=>directed && destination && x!==null && z!==null ?
     locateLane(directed,{x,z,y:height??undefined},yaw===null?undefined:yaw*Math.PI/180):null,[directed,destination,x,z,height,yaw]);
@@ -241,7 +248,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           <RoadLayer roads={visibleRoads} />
           {harbor && !gate && <HarborChart layout={harbor} range={range}/>}
           {showBuildings && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={range} />}
-          {networkLines && <path d={networkLines} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
+          {networkLines.road && <path d={networkLines.road} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
+          {networkLines.trolley && <path d={networkLines.trolley} fill="none" stroke="#6bd9ba" strokeWidth="1.5" pointerEvents="none"/>}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
             <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>Harbor starting grid</title></circle></g>}
           {route && (
