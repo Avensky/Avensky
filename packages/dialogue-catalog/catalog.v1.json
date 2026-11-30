@@ -7020,7 +7020,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "idle.weight_shift"
         }
       ]
     },
@@ -7082,7 +7082,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "idle.quiet_stance"
         }
       ]
     },
@@ -7113,7 +7113,7 @@
             "status": "pending",
             "assetId": null
           },
-          "emoteCue": null
+          "emoteCue": "idle.admire_car"
         }
       ]
     },

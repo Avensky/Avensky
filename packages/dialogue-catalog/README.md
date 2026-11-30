@@ -41,8 +41,8 @@ style supplies the suggestion unless a single personality trait at rank 3 or
 higher has the highest rank. All six profiles are available with any body.
 An explicit selection survives later style changes. Creating the character
 saves its stable profile ID once in the server-owned slot, independently of
-the wardrobe. Older slots can still load without a voice. The fixed takes
-are for audition review. Gameplay dialogue continues to use subtitles.
+the wardrobe. Older slots use a voice
+suggested by their starter personality for ambient playback.
 
 The first audition lineup uses six voices selected from the comparison reel.
 Clips were synthesized offline from original Avensky lines with
@@ -71,8 +71,24 @@ See [Kyutai's stock voice credits](https://huggingface.co/kyutai/tts-voices)
 and the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
 The audition exports contain synthesized Avensky dialogue.
 
-Keep these audition lines for comparisons. Approve recorded takes before
-adding playable asset IDs to the gameplay catalog.
+The three recorded solo idles use the same six voice profiles and mastering,
+with leading silence trimmed to match the garage gestures. They are available
+in the Audio audition picker as well.
+
+## Voiced garage idles
+
+In the private garage main menu, after 12 seconds without menu activity,
+the next eligible gesture can start its matched line. The director retains
+the 90-second idle cooldown and keeps higher-priority captions ahead of idle
+speech. Reduced motion uses a recorded line without moving the actor.
+Enable **Ambient character chatter** in Audio. Subtitles are a separate
+setting. The browser needs a tap, click, or key press to enable playback.
+
+| Gesture | Line |
+| --- | --- |
+| Comfortable weight shift | What to do, what to do... |
+| Quiet thank you | It's surprisingly quiet today. |
+| Admire the car | Maybe I'll go for a drive. |
 
 ## Director and local UI
 

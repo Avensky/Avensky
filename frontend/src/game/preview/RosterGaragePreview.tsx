@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "r
 import { useFrame, useThree } from "@react-three/fiber";
 import { Box3, Group, Mesh, Raycaster, Vector2, Vector3, type Intersection } from "three";
 import type { CharacterChoice } from "../characters/characterCatalog";
-import { notifyCharacterPoke } from "../dialogue/garageDialogueRuntime";
+import { GarageIdleAnimation, notifyCharacterPoke, notifyGarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import type { CreatorEmoteMode } from "../characters/garageEmotes";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { getGarageMotion, setGaragePreview, type GarageEntryShot } from "./LiveGarage";
@@ -114,8 +114,10 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
   return <group name="roster-character-pivot" ref={pivot} userData={{ actorAsset }} rotation-y={ROSTER_HEADING}>
     <PreviewContactShadow footprint={[.52, .46]} />
     <AssetBoundary resetKey={choice.id} fallback={<UnavailableRosterActor settled={settled} />}>
-      <Suspense fallback={null}><GarageDriver choice={choice} upright rosterPreview creatorEmotes={creatorEmotes}
-        onSettled={settled} /></Suspense>
+      <GarageIdleAnimation.Provider value={mode === "main" ? notifyGarageIdleAnimation : null}>
+        <Suspense fallback={null}><GarageDriver choice={choice} upright rosterPreview creatorEmotes={creatorEmotes}
+          onSettled={settled} /></Suspense>
+      </GarageIdleAnimation.Provider>
     </AssetBoundary>
   </group>;
 }

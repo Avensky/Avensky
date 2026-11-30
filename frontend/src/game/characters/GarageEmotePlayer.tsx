@@ -1,3 +1,4 @@
+import { GarageIdleAnimation } from "../dialogue/garageDialogueRuntime";
 import { MIRROR_MAKEUP_EMOTES, makeupPreviewEmote, type MirrorCheckFit } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -83,6 +84,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
   const heldProp = useRef<Group>(null);
   const chairSeat = useRef<Group>(null);
   const panel = useContext(GaragePanelTarget);
+  const onGarageIdleAnimation = useContext(GarageIdleAnimation);
   const panelPlayback = useRef<{
     opening: NonNullable<ReturnType<typeof preparePanelOpening>>;
     approach?: ReturnType<typeof prepareBrzApproach>;
@@ -256,7 +258,7 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
       rosterFrameAt.current = now;
       const roster = current.roster;
       if (!roster) return;
-      roster.select(rosterEmote);
+      if (roster.select(rosterEmote)) onGarageIdleAnimation?.(rosterEmote.id);
       const active = roster.active;
       if (!active) return;
       if (hold) step = Math.max(step, hold.until - active.time);

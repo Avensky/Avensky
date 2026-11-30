@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
 import { CHARACTER_VOICES } from "./characterVoices";
-import { voiceAuditionSamples, voiceAuditionUrl } from "./voiceAudition";
+import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
+
+const samples = [...voiceAuditionSamples, ...garageIdleVoiceSamples];
 
 function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
   useEffect(() => stop, [stop]);
@@ -15,7 +17,7 @@ export function useVoiceAudition() {
   const { playing, message, stop, toggle } = useRecordedVoice();
 
   const voice = CHARACTER_VOICES[voiceIndex];
-  const sample = voiceAuditionSamples[sampleIndex];
+  const sample = samples[sampleIndex];
   const url = voiceAuditionUrl(voice.id, sample);
 
   const rows: MenuRow[] = [
@@ -36,11 +38,11 @@ export function useVoiceAudition() {
       label: "Audition line",
       description: sample?.text,
       value: sample?.label,
-      disabled: voiceAuditionSamples.length < 2,
+      disabled: samples.length < 2,
       adjustable: true,
       action: (direction) => {
         stop();
-        const count = voiceAuditionSamples.length;
+        const count = samples.length;
         setSampleIndex((index) => (index + direction + count) % count);
       },
     },
