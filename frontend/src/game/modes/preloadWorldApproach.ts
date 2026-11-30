@@ -9,7 +9,7 @@ import { HARBOR_FACADES } from "../../world/props/HarborStructures";
  * used by RoadModel and HarborBuildingLods. More distant detail still streams. */
 export function preloadWorldApproach(map: MapSnapshot) {
   const { cityQuality, environmentMode } = useRenderSettingsStore.getState();
-  if (environmentMode !== "glb" && environmentMode !== "hybrid") return;
+  if (environmentMode !== "glb" && environmentMode !== "hybrid" && !(map.map_id === "harbor_gate" && environmentMode === "collider")) return;
   const detail = useEditorPreferences.getState().detail;
   const urls = new Set<string>();
   for (const item of map.authored_layout?.objects ?? []) {

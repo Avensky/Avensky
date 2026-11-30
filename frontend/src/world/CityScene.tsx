@@ -29,7 +29,7 @@ export function CityScene() {
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
       {map?.chunks.map((chunk) => {
         const key = chunkKey(chunk.x, chunk.z);
-        const mode = settings.chunkOverrides[key] ?? settings.environmentMode;
+        const mode = settings.chunkOverrides[key] ?? (settings.harborArrival && map.map_id === "harbor_gate" && settings.environmentMode === "collider" ? "glb" : settings.environmentMode);
         const boxes =
           map.collider_chunks?.find((c) => c.x === chunk.x && c.z === chunk.z)
             ?.boxes ?? [];

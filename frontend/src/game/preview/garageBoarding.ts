@@ -1,4 +1,5 @@
-import { MathUtils, Vector3, type PerspectiveCamera } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { GARAGE_ENTRY_BAY } from "./garageDoorLayout";
 import { GARAGE_STATIONS } from "./garageStations";
 import type { GarageEntryShot } from "./LiveGarage";
 import { garageParkingPose } from "./garageParkingCamera";
@@ -45,4 +46,31 @@ export function boardingCamera(model: VehicleModelId, fixed = false): GarageEntr
   return { subject: "ready", frame(camera,w,h) {
     tall = h > w; camera.fov = tall ? 70 : 55; camera.clearViewOffset(); camera.updateProjectionMatrix(); orbit(camera);
   }, orbit };
+}
+
+/** At the shutter, ease from the chase shot to the seated driver's forward view. */
+export function departureCamera(model: VehicleModelId, chase: GarageEntryShot): GarageEntryShot {
+  const up = new Vector3(0, 1, 0), eye = new Vector3(), target = new Vector3();
+  const view = new Matrix4(), rotation = new Quaternion();
+  const station = GARAGE_STATIONS[model];
+  const seat = station?.kind === "wheel" ? station : parkedDriverStation(model, boardingCar);
+
+  function blend(camera: PerspectiveCamera) {
+    const car = garageParkingPose;
+    const threshold = GARAGE_ENTRY_BAY.position[2];
+    const t = MathUtils.smoothstep(car.z, threshold - 4, threshold + 1);
+    if (t === 0) return;
+    eye.set(seat.seat[0], boardingCar.height - .205, seat.seat[2] + .32).applyAxisAngle(up, car.yaw);
+    eye.x += car.x;
+    eye.z += car.z;
+    target.set(Math.sin(car.yaw), -.035, Math.cos(car.yaw)).add(eye);
+    rotation.setFromRotationMatrix(view.lookAt(eye, target, up));
+    camera.position.lerp(eye, t);
+    camera.quaternion.slerp(rotation, t);
+  }
+  return {
+    subject: "ready",
+    frame(camera, w, h) { chase.frame(camera, w, h); blend(camera); },
+    orbit(camera, x, y) { chase.orbit(camera, x, y); blend(camera); },
+  };
 }

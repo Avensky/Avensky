@@ -1,7 +1,6 @@
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
-import {garageVisual, usesGarage} from "../../world/props/harborGarage";
 import { kitAsset } from "../mapKit/catalog";
 import { KitInstances, KitMesh } from "../mapKit/KitMesh";
 import { CARRIER,LIFT } from "../generation/harborPieces";
@@ -128,7 +127,6 @@ export const LayoutInstances = memo(function LayoutInstances({
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]);
   const detailed=!wireframe && !collisionOnly;
   const buildings=useMemo(()=>detailed?objects.filter(o=>o.id!==exclude && o.piece==="coastal-building"):[],[objects,exclude,detailed]);
-  const visualModels=useMemo(()=>detailed?objects.map(o=>usesGarage(o.piece)?garageVisual(o):o):objects,[objects,detailed]);
   const propFallback = useMemo(() => props.flatMap(item => item.parts.map(part => ({item,part}))), [props]);
   const items = useMemo(
     () =>
@@ -136,7 +134,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         .filter(
           (o) =>
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && o.piece==='excavated-waterfall'))) &&
-            (collisionOnly || wireframe || (o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road" && !usesGarage(o.piece))) &&
+            (collisionOnly || wireframe || (o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -231,7 +229,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         onSelect={onSelect}
       />
       <ModelInstances
-        objects={visualModels}
+        objects={objects}
         exclude={exclude}
         collisionOnly={collisionOnly}
         wireframe={wireframe}
@@ -326,7 +324,6 @@ export function PieceModel({
         />
       )}
       {item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :
-       usesGarage(item.piece) && !wireframe && !collisionOnly ? <ModelMesh item={garageVisual(item)} ghost={ghost}/> :
        item.piece==="coastal-building" && !wireframe && !collisionOnly && !ghost ?
        <HarborBuildings items={[{...item,position:[0,0,0],size:[1,1,1],yaw:0}]} fallback={parts}/> :
        item.piece===CARRIER && !collisionOnly && !wireframe && !ghost ? <BigEDocked fallback={<>{parts}</>}/> : item.piece===DESTROYER && !collisionOnly && !wireframe && !ghost ? <ArleighBurke fallback={<>{parts}</>}/> : item.piece===HAWAII_DOCKED && !collisionOnly && !wireframe && !ghost ? <HawaiiDocked fallback={<>{parts}</>}/> : item.piece===LOUISIANA_DOCKED && !collisionOnly && !wireframe && !ghost ? <LouisianaDocked fallback={<>{parts}</>}/> : streetProp(item.piece) && !collisionOnly && !wireframe && !ghost ?

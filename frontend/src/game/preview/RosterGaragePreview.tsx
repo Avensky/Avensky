@@ -13,7 +13,7 @@ import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { garageRoomEditorCamera } from "./garageRoomEditorCamera";
 import { garageStationAnchor } from "./garageMenuLandmarks";
 import { garageMenuCamera } from "./garageMenuCamera";
-import { boardingCamera } from "./garageBoarding";
+import { boardingCamera, departureCamera } from "./garageBoarding";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { GarageParkingMotion } from "./GarageParkingMotion";
 import { garageParkingCamera, garageParkingPose } from "./garageParkingCamera";
@@ -131,7 +131,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
   const { model } = useGarageParkingVehicle();
   const reduced = Boolean(departure && (document.documentElement.dataset.reduceMotion === "true" ||
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
-  const departureView = reduced ? "still" : rolling ? "chase" : boarding ? "door" : undefined;
+  const departureView = reduced ? "still" : rolling ? (departure ? "driver" : "chase") : boarding ? "door" : undefined;
   const parkingKey = useSocialStore(s => {
     const profile = s.view?.profile;
     return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
@@ -147,6 +147,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
   // the existing shot and in-flight interpolation.
   const creatorRig = mode === "create" ? choice?.id : undefined;
   const shot = useMemo(() => {
+    if (departureView === "driver") return departureCamera(model, garageParkingCamera());
     if (departureView === "chase") return garageParkingCamera();
     if (departureView) return boardingCamera(model, departureView === "still");
     if (editorFrame) return garageRoomEditorCamera(editorFrame);

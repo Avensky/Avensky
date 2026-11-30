@@ -19,10 +19,10 @@ const garageLighting = ShaderChunk.lights_fragment_begin.replace(pointLights, `
 // subject a soft bounce from those same fixtures without lifting the room or creating lights.
 const subjectLighting = `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
-    iblIrradiance *= 224.0;
+    iblIrradiance *= 184.0;
   #endif
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-    radiance *= 24.0;
+    radiance *= 20.0;
   #endif`;
 const prepared = new WeakSet<MeshStandardMaterial>();
 

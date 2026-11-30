@@ -14,8 +14,8 @@ const INPUT_TICKS: u64 = 18;
 pub fn available(world: &crate::social::model::World) -> bool {
     world.mode.is_none() && world.listed && world.password_hash.is_none()
         && std::env::var("AVENLAB_ENV").as_deref() == Ok("staging")
-        && std::env::var("AVENLAB_HUB_WORLD_ID").ok()
-            .is_none_or(|value| value.parse::<usize>().ok() == Some(world.id))
+        && (world.is_garage_hub() || std::env::var("AVENLAB_HUB_WORLD_ID").ok()
+            .is_none_or(|value| value.parse::<usize>().ok() == Some(world.id)))
 }
 
 #[derive(Deserialize, Default)]
