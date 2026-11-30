@@ -399,6 +399,11 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   assert.equal(previews.at(-1).appearance.hair, 'natural');
   assert.equal(document.activeElement.dataset.creatorOption, 'hair-01');
   await click('[data-creator-option=hair-01]');
+  assert.equal(document.querySelector('[data-hairstyle-portrait]').dataset.hairstylePortrait, 'hair-01');
+  await back();
+  assert.equal(previews.at(-1).appearance.hair, 'hair-01', 'the browsed cut stays visible in the list');
+  assert.equal(document.querySelector('[data-equip-item]').textContent, 'Equip');
+  assert.equal(document.querySelector('[data-discard-item-preview]').textContent, 'Discard');
   await click('[data-equip-item]');
   assert.equal(requests.at(-1).character.appearance.hair, 'hair-01');
   assert.notEqual(requests.at(-1).character.garments?.top, 'top-02', 'only the inspected style enters the save');
@@ -410,7 +415,9 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   await click('[data-body-section=hairstyle]');
   await click('[data-creator-option=natural]');
   await back();
-  assert.equal(previews.at(-1).appearance.hair, 'hair-01');
+  assert.equal(previews.at(-1).appearance.hair, 'natural', 'Back to the gallery keeps the pending cut');
+  await click('[data-discard-item-preview]');
+  assert.equal(previews.at(-1).appearance.hair, 'hair-01', 'discarding from the gallery restores the equipped cut');
   assert.equal(requests.length, 3, 'discard and Back never enqueue a save');
 
  }finally{

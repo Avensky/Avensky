@@ -9,7 +9,7 @@ export const BUILD_SECTIONS = ["attributes", "traits", "specialties", "style", "
 export const CREATOR_BUILD_SECTIONS = [...BUILD_SECTIONS, "voice"] as const;
 export type CreatorBuildSection = typeof CREATOR_BUILD_SECTIONS[number];
 export type BuildSection = typeof BUILD_SECTIONS[number];
-export const BUILD_LABELS: Record<CreatorBuildSection,string> = {attributes:"Attributes",traits:"Personality",specialties:"Interests",style:"Style",talents:"Talents & skills",voice:"Voice"};
+const BUILD_LABELS: Record<CreatorBuildSection,string> = {attributes:"Attributes",traits:"Personality",specialties:"Interests",style:"Style",talents:"Talents & skills",voice:"Voice"};
 const icons: Record<CreatorBuildSection,MenuIconName> = {attributes:"dps",traits:"social",specialties:"explore",style:"appearance",talents:"career",voice:"audio"};
 const entries = rankDialogueEntries(catalog);
 
@@ -53,7 +53,7 @@ export function CharacterBuildBack({section,creator=false,busy=false,onBack}:{se
   return <div className="character-build-heading" data-controller-row>
     <GameButton variant="custom" className="chamfered-frame build-layer-back" data-creator-option={creator?"build-parent":undefined} data-build-back
       aria-label="Back to character build" disabled={busy} onPress={onBack}><MenuIcon name="back"/><span>Character</span></GameButton>
-    <strong>{BUILD_LABELS[section]}</strong>
+    {creator ? <h1 className="creator-panel-title">{BUILD_LABELS[section]}</h1> : <strong>{BUILD_LABELS[section]}</strong>}
   </div>;
 }
 export function CharacterTalents({build,level=1,creator=false,onEmotes}:{build:PointBuild;level?:number;creator?:boolean;onEmotes?:()=>void}) {
