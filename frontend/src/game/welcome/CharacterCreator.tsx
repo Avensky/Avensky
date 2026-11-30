@@ -18,7 +18,7 @@ import { CreatorOption } from "./CreatorOption";
 import { PersonalityPoints } from "./PersonalityPoints";
 import { type PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
 import { CreatorVoice } from "./CreatorVoice";
-import { CHARACTER_VOICES, type CharacterVoiceId } from "../dialogue/characterVoices";
+import { CHARACTER_VOICES, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { CREATOR_BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, CharacterTalents, type CreatorBuildSection } from "../characters/CharacterBuildTiles";
 import "./characterCreator.css";
 
@@ -45,12 +45,13 @@ type Props = {
   name: string; nameIssue?: string; onName: (value: string) => void;
   busy: boolean; canSubmit: boolean; submitLabel: string; onBack: () => void; onSubmit: () => void;
   original?: CharacterChoice;
-  voice: CharacterVoiceId; suggestedVoice: CharacterVoiceId; onVoice: (id: CharacterVoiceId) => void;
+  voiceBody: CharacterBody; voice: CharacterVoiceId; suggestedVoice: CharacterVoiceId; onVoice: (id: CharacterVoiceId) => void;
+  voicePace: VoicePace; onVoicePace: (pace: VoicePace) => void;
   build: PointBuild; onBuild: (build: PointBuild) => void;
 };
 
 export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, onBody, style, onStyle, onPreviewStyle,
-  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild, voice, suggestedVoice, onVoice }: Props) {
+  name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild, voiceBody, voice, suggestedVoice, onVoice, voicePace, onVoicePace }: Props) {
   const index = CREATOR_STEPS.indexOf(step);
   const final = step === "personality";
   const panel = useRef<HTMLDivElement>(null);
@@ -270,7 +271,8 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       {final && <>
         {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator voiceLabel={CHARACTER_VOICES.find(item => item.id === voice)?.label ?? "Choose voice"} onOpen={chooseBuildSection}/>}
         {buildSection && buildSection !== "style" && buildSection !== "talents" && buildSection !== "voice" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
-        {buildSection === "voice" && <CreatorVoice selected={voice} suggested={suggestedVoice} busy={busy} onSelect={onVoice} />}
+        {buildSection === "voice" && <CreatorVoice body={voiceBody} selected={voice} suggested={suggestedVoice} pace={voicePace} busy={busy}
+          onSelect={onVoice} onPace={onVoicePace} />}
         {buildSection === "talents" && <CharacterTalents build={build} creator/>}
         {buildSection === "style" && <div className="creator-options creator-personalities" role="group" aria-label="Starter style and signature emotes"
           onMouseLeave={() => onPreviewStyle()} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onPreviewStyle(); }}>

@@ -25,9 +25,13 @@ test("the creator preserves an eight-step appearance through registration, name 
     const { useSelectionStore: vehicles } = await vite.ssrLoadModule("/src/store/selection/selectionStore.ts");
     const { useSocialStore: social, selectEquippedCharacter } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { CHARACTER_STYLES, styleLook } = await vite.ssrLoadModule("/src/game/characters/characterStyles.ts");
-    const { CHARACTER_VOICES } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
+    const { CHARACTER_VOICES, voicesForBody, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
     const { voiceAuditionSamples, voiceAuditionUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
+    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady"]);
+    assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised"]);
+    const suggested = suggestCharacterVoice("female", "stoic", {});
+    assert.equal(suggested, "velvet");
     for (const profile of CHARACTER_VOICES) {
       for (const line of voiceAuditionSamples) {
         assert.match(voiceAuditionUrl(profile.id, line), new RegExp(`${profile.id}-.*\\.mp3`));
@@ -302,16 +306,19 @@ test("the creator preserves an eight-step appearance through registration, name 
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
-    assert.equal(availableVoices.length, 6);
-    await act(async () => voiceOption("bright").click());
-    assert.equal(voiceOption("bright").getAttribute("aria-pressed"), "true", "a male rig can select a high voice");
+    assert.equal(availableVoices.length, 4);
+    assert.equal(voiceOption("bright"), null, "the female voices are hidden on the male rig");
+    await act(async () => voiceOption("quick").click());
+    assert.equal(voiceOption("quick").getAttribute("aria-pressed"), "true", "the male list retains a high voice");
+    await select("Voice pace, Natural");
+    assert.ok(button("Voice pace, Relaxed"));
     await act(async () => panelAction("back"));
     assert.equal(document.activeElement, button("Voice"));
     await select("Style");
     await select("Mechanic");
     await act(async () => panelAction("back"));
     await select("Voice");
-    assert.equal(voiceOption("bright").getAttribute("aria-pressed"), "true", "style changes preserve the explicit voice");
+    assert.equal(voiceOption("quick").getAttribute("aria-pressed"), "true", "style changes preserve the explicit voice");
     await act(async () => panelAction("back"));
     await select("Style");
     await select("Stoic");
@@ -380,7 +387,8 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(create.name,"Track Fox");
     assert.equal(create.style,"night-shift");
     assert.equal(create.body,"male");
-    assert.equal(create.voice_profile,"bright");
+    assert.equal(create.voice_profile,"quick");
+    assert.equal(create.voice_pace,"relaxed");
     assert.equal(create.vehicle,undefined);
     assert.equal(ui.getState().screen,"welcome");
     await act(async()=>reply(create,{},false,"That character name is already in use on this server."));
@@ -393,10 +401,11 @@ test("the creator preserves an eight-step appearance through registration, name 
     await select("Create character");
     assert.deepEqual(sent.at(-1).character, fox, "retry preserves the whole draft");
     assert.equal(sent.at(-1).name,"Track Fox II");
-    assert.equal(sent.at(-1).voice_profile,"bright");
+    assert.equal(sent.at(-1).voice_profile,"quick");
+    assert.equal(sent.at(-1).voice_pace,"relaxed");
     assert.equal(sent.filter(request=>request.action==="account_register").length,1);
     const saved={...view.profile,name:"Track Fox II",active_character_id:"registered-player",
-      characters:[{id:"registered-player",name:"Track Fox II",style:"night-shift",level:1,appearance:fox,voice_profile:"bright"}],
+      characters:[{id:"registered-player",name:"Track Fox II",style:"night-shift",level:1,appearance:fox,voice_profile:"quick",voice_pace:"relaxed"}],
       progression:{character:fox,cosmetics_revision:1}};
     await act(async()=>reply(sent.at(-1),{profile:saved}));
     assert.equal(ui.getState().screen,"welcome","creating a character returns to the roster for explicit entry");

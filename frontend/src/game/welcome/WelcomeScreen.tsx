@@ -12,7 +12,7 @@ import { CHARACTERS, characterAppearance, characterLook, ROOK_ID, type Character
 import { CHARACTER_STYLES, applyCreatorWardrobe, creatorChoice, type CharacterBody } from "../characters/characterStyles";
 import { CharacterCreator, CREATOR_STEPS } from "./CharacterCreator";
 import { emptyBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
-import { suggestCharacterVoice, type CharacterVoiceId } from "../dialogue/characterVoices";
+import { suggestCharacterVoice, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { savePointBuild } from "../characters/pointBuildStorage";
 import { CharacterRoster } from "./CharacterRoster";
 import { RosterCharacterManager } from "./RosterCharacterManager";
@@ -32,7 +32,7 @@ import "./welcomeScreen.css";
 
 type Step = "welcome" | "create" | "register" | "characters";
 type PendingAction = { kind: "submit" } | { kind: "logout"; player: PlayerProfile };
-type Draft = { name: string; body: CharacterBody; style: string; character: CharacterChoice; voice_profile: CharacterVoiceId };
+type Draft = { name: string; body: CharacterBody; style: string; character: CharacterChoice; voice_profile: CharacterVoiceId; voice_pace: VoicePace };
 const starterStyle = CHARACTER_STYLES[0].id;
 
 function initialDraft(original?: CharacterChoice) {
@@ -83,7 +83,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const [name, setName] = useState("");
   const [creation, setCreation] = useState(() => initialDraft());
   const [dialogueBuild, setDialogueBuild] = useState(emptyBuild);
-  const [selectedVoice, setSelectedVoice] = useState<CharacterVoiceId>();
+  const [selectedVoice, setSelectedVoice] = useState<Partial<Record<CharacterBody, CharacterVoiceId>>>({});
+  const [voicePace, setVoicePace] = useState<VoicePace>("natural");
   const [creatorStep, setCreatorStep] = useState<typeof CREATOR_STEPS[number]>("gender");
   const [previewStyle, setPreviewStyle] = useState<string>();
   const [preview, setPreview] = useState<{ owner: string; slotId: string }>();
@@ -141,10 +142,10 @@ export function WelcomeScreen({ onGarageCharacter }: {
     return creatorChoice(previewStyle, body, creation.choice);
   }, [creatorStep, previewStyle, creation, originalLook, body, facePreview]);
   const previewChoice = screen === "create" ? draftLook : player && selectedSlot ? savedCharacterAppearance(player, selectedSlot) : undefined;
-  const suggestedVoice = suggestCharacterVoice(creation.choice.appearance?.personality, dialogueBuild.traits);
-  const voice = selectedVoice ?? suggestedVoice;
+  const suggestedVoice = suggestCharacterVoice(body, creation.choice.appearance?.personality, dialogueBuild.traits);
+  const voice = selectedVoice[body] ?? suggestedVoice;
   const draft: Draft | null = name.trim().length >= 2
-    ? { name: name.trim(), body, style: creation.style, character: creation.choice, voice_profile: voice } : null;
+    ? { name: name.trim(), body, style: creation.style, character: creation.choice, voice_profile: voice, voice_pace: voicePace } : null;
   const working = pendingAction !== null;
   const busy = working || restoring;
   const sessionPending = !localLogin && screen === "welcome" && Boolean(entryIssue || !connected || restoring || stagingSignIn || stagingAccountPortal);
@@ -428,7 +429,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
     const activeSlot = savedProfile?.characters?.find(slot => slot.id === savedProfile.active_character_id);
     if (savedProfile?.id !== owner || !activeSlot || !characterLook(savedProfile.progression?.character))
       throw new Error("The server did not confirm your character.");
-    if ("style" in fields && (activeSlot.voice_profile !== fields.voice_profile || activeSlot.style !== fields.style || activeSlot.name !== fields.name.replace(/ +/g, " ")))
+    if ("style" in fields && (activeSlot.voice_profile !== fields.voice_profile || activeSlot.voice_pace !== fields.voice_pace || activeSlot.style !== fields.style || activeSlot.name !== fields.name.replace(/ +/g, " ")))
       throw new Error("The server did not confirm the new character.");
     if ("character_id" in fields && activeSlot.id !== fields.character_id)
       throw new Error("The server did not confirm the selected character.");
@@ -473,7 +474,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
   function beginCreation(adopting?: CharacterChoice) {
     setCreation(initialDraft(adopting));
     setDialogueBuild(emptyBuild());
-    setSelectedVoice(undefined);
+    setSelectedVoice({});
+    setVoicePace("natural");
     changeCreatorStep("gender");
     setName("");
     clearFeedback();
@@ -548,7 +550,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
           name={name} nameIssue={nameIssue} onName={changeName} busy={busy} canSubmit={Boolean(draft && connected && accounts && (player || newPlayer))}
           onBack={() => back(true)} onSubmit={createDraft}
           submitLabel={player ? "Create character" : "Continue"} original={originalLook} build={dialogueBuild} onBuild={setDialogueBuild}
-          voice={voice} suggestedVoice={suggestedVoice} onVoice={setSelectedVoice} />
+          voiceBody={body} voice={voice} suggestedVoice={suggestedVoice} voicePace={voicePace} onVoicePace={setVoicePace}
+          onVoice={id => setSelectedVoice(previous => ({ ...previous, [body]: id }))} />
         : screen === "characters" && player && managedSlot ? <RosterCharacterManager key={`${player.id}/${managedSlot.id}`}
             owner={player.id} slot={managedSlot} connected={connected && !busy} onClose={() => setManagement(undefined)}
             onDeleted={() => {
