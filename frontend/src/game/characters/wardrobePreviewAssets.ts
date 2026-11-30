@@ -147,7 +147,7 @@ export function resolveWardrobePreview({
   const hairUrl = style && (hairFileUrl ?? style.url);
   const hairScene = hairUrl ? sourceFor(hairUrl) : undefined;
   const pendingHair = hairScene === undefined ? hairUrl : undefined;
-  const optionalHairUrl = allowStockHair ? pendingHair : undefined;
+  const optionalHairUrl = allowStockHair && hairUrl && (pendingHair || sources[hairUrl] === null) ? hairUrl : undefined;
   if (pendingHair && !allowStockHair) pendingUrls.push(pendingHair);
   const hairMesh = style && hairScene ? hairScene.getObjectByName(style.mesh) : undefined;
   const hairSource = fitsHairRig(hairMesh ?? undefined, skeleton) ? hairMesh : undefined;
@@ -156,7 +156,13 @@ export function resolveWardrobePreview({
     || (needsBody && !garmentBody && (!skeleton || (needsSeparateBody && sourceFor(bodyUrl) !== undefined)));
 
   // Keep the last complete preview while a new selection is pending or unavailable.
-  if (!scene || pendingUrls.length || (unavailable && previous)) return { scene, pendingUrls, optionalHairUrl, unavailable, preview: previous };
+  // The roster can show stock hair on entry, but a cut change on an existing
+  // actor should swap directly to the fitted cut once its model has loaded.
+  const changingRosterHair = allowStockHair && pendingHair && previous?.look.character.id === look.character.id
+    && previous.look.appearance.hair !== look.appearance.hair;
+  if (!scene || pendingUrls.length || changingRosterHair || (unavailable && previous)) {
+    return { scene, pendingUrls, optionalHairUrl, unavailable, preview: previous };
+  }
 
   const corsetScene = !needsBody || garmentBody ? loadedCorset ?? undefined : undefined;
   const corsetSet = corsetScene ? corset?.set : undefined;

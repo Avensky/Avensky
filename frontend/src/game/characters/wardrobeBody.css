@@ -113,7 +113,7 @@
   .wardrobe-body-picture { aspect-ratio: 1.2; }
 }
 @media (orientation: portrait) and (max-width: 760px) {
-  .character-page--editor.character-page--body:has(.creator-hairstyles) {
+  .character-page--editor.character-page--body:has(.creator-hairstyles, .hairstyle-detail) {
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 42%) auto;
   }
   .wardrobe-body-grid:has(.wardrobe-body-category), .character-body-style .creator-panel .creator-color-options {
@@ -133,7 +133,7 @@
 }
 
 .character-body-style .hairstyle-detail {
-  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
 }
 .hairstyle-detail-picture { flex: none; width: min(45%, 9rem); align-self: center; }
 .hairstyle-detail-picture .profile-portrait-frame,

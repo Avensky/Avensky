@@ -673,7 +673,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
         onOpenHairstyles={() => setWardrobeHair(true)} onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
         onColors={saveClothingColors} />}
-      {(tab === "body" || browsingHair) && <WardrobeBody choice={previewChoice} onChange={editBodyAppearance}
+      {(tab === "body" || browsingHair) && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onBackToApparel={browsingHair ? () => { returnToHairTile.current = true; setWardrobeHair(false); } : undefined}
         onPreviewHair={next => previewItem("hairstyle", next)} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}

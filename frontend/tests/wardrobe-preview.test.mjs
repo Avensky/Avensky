@@ -113,7 +113,7 @@ function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
       name: "wardrobe-preview-test",
       enforce: "pre",
       transform(source, id) {
-        if (/\/(?:DressContactMotion|WedgeSandalMotion)\.tsx$/.test(id)) {
+        if (/\/(?:DressContactMotion|WedgeSandalMotion|HairstylePreviewTurn)\.tsx$/.test(id)) {
           return source.replace('from "@react-three/fiber"', 'from "virtual:wardrobe-preview"');
         }
         if (id.endsWith("/GarageDriver.tsx")) return source
@@ -265,17 +265,21 @@ test("the wardrobe resolver requests donors and authored tiers in order", async 
       assert.equal(fallback.preview.hairSource, undefined);
     }
 
-    // Fitted hair is optional for the live roster, creator and menu. Its GLB can arrive
-    // after the stock actor or fail without freezing the outfit/color preview.
+    // An already visible cut stays in place while the roster loads its replacement.
+    // On entry or after a failed download the stock actor can still appear.
     const draftLook = characterLook({ ...DEFAULT_CHARACTER, appearance: {
       ...hairLook.appearance, skin: "deep", hair_color: "copper", makeup: "berry"
     } });
-    const rosterHair = sources => resolveWardrobePreview({ ...defaultRequest, allowStockHair: true,
-      look: draftLook, sources: { village, ...sources }, previous });
+    const rosterHair = (sources, shown = previous) => resolveWardrobePreview({ ...defaultRequest, allowStockHair: true,
+      look: draftLook, sources: { village, ...sources }, previous: shown });
     const pendingHair = rosterHair({});
     assert.deepEqual(pendingHair.pendingUrls, []);
     assert.equal(pendingHair.optionalHairUrl, hairUrl);
-    for (const result of [pendingHair, rosterHair({ [hairUrl]: null }), rosterHair({ [hairUrl]: incompatible })]) {
+    assert.equal(pendingHair.preview, previous);
+    assert.equal(rosterHair({ [hairUrl]: null }).optionalHairUrl, hairUrl);
+    const firstEntry = resolveWardrobePreview({ ...defaultRequest, allowStockHair: true,
+      look: draftLook, sources: { village } });
+    for (const result of [firstEntry, rosterHair({ [hairUrl]: null }), rosterHair({ [hairUrl]: incompatible })]) {
       assert.equal(result.unavailable, false);
       assert.equal(result.preview.look, draftLook);
       assert.equal(result.preview.scene, village);

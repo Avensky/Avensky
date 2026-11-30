@@ -38,9 +38,16 @@ const cutPhotos: Record<string, string> = {
   Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
 };
 
-export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = "roster", detailId, onInspect }: {
+// List pieces whose removal leaves a finished hairstyle. Other groom controls
+// (including saved fringe variants) keep their existing data and rendering.
+type RemovableHairPiece = keyof Pick<HairGroom, "bangs" | "crown_braid">;
+const removablePieces: Partial<Record<string, readonly [RemovableHairPiece, string][]>> = {
+  Flora_01: [["crown_braid", "Crown braid"]],
+};
+
+export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContinue, scope = "roster", detailId, onInspect }: {
   detailId?: string; onInspect?: (id: string) => void;
-  choice: CharacterChoice;
+  choice: CharacterChoice; baseChoice?: CharacterChoice;
   onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; onContinue?: () => void; scope?: "roster" | "catalog";
 }) {
   const appearance = characterAppearance(choice);
@@ -60,7 +67,9 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
   const [missing, setMissing] = useState<HairExport>();
   const [message, setMessage] = useState("");
   const [fileGroom, setFileGroom] = useState<HairGroom>();
-  const showingWaves = (detailId ?? missing?.id ?? selectedStyle?.id) === "Flora_01";
+  const inspectedStyle = detailId ?? missing?.id ?? selectedStyle?.id;
+  const showingWaves = inspectedStyle === "Flora_01";
+  const options = inspectedStyle ? removablePieces[inspectedStyle] : undefined;
   const catalog = scope === "catalog";
   useLayoutEffect(() => {
     if (catalog && !detailId) {
@@ -69,15 +78,18 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       setMessage("");
     }
   }, [catalog, detailId]);
-  const waveGroom = (missing ? fileGroom : appearance.hair_groom) ?? DEFAULT_HAIR_GROOM;
-  const wavePhoto = waveGroom.bangs === false
-    ? waveGroom.crown_braid === false ? plainWaves : braidedWaves
-    : waveGroom.crown_braid === false ? wavesWithBangs : floraPhoto;
+  const baseAppearance = characterAppearance(baseChoice ?? choice);
+  const groomFor = (id: string) => id === appearance.hair ? appearance.hair_groom
+    : id === baseAppearance.hair ? baseAppearance.hair_groom : undefined;
+  const groom = (missing ? fileGroom : inspectedStyle ? groomFor(inspectedStyle) : undefined) ?? DEFAULT_HAIR_GROOM;
+  const wavePhoto = groom.bangs === false
+    ? groom.crown_braid === false ? plainWaves : braidedWaves
+    : groom.crown_braid === false ? wavesWithBangs : floraPhoto;
   useEffect(() => () => { attempt.current?.abort(); }, [choice.id]);
 
   function selectHair(id: string, groom?: HairGroom) {
     if (id === appearance.hair && !groom) return;
-    const change = { hair: id, hair_groom: groom };
+    const change = { hair: id, hair_groom: groom ?? groomFor(id) };
     onChoice({ ...choice, appearance: { ...appearance, ...change } }, change);
   }
   async function pickHair(id: string) {
@@ -92,7 +104,7 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       const available = await restoreHairFile(style) || await sharedHairAvailable(style, assetUrl(style.url), check.signal);
       if (check.signal.aborted) return;
       if (!available) {
-        setFileGroom(id === appearance.hair ? appearance.hair_groom : undefined);
+        setFileGroom(groomFor(id));
         setMissing(style);
         setMessage(style.label + " is awaiting its staging model.");
         return;
@@ -110,7 +122,7 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       ready.current.add(style.id);
       setMissing(undefined);
       setMessage("");
-      selectHair(style.id, style.id === "Flora_01" ? fileGroom : undefined);
+      selectHair(style.id, fileGroom);
     } catch (error) {
       if (!check?.signal.aborted) setMessage(error instanceof Error ? error.message : "The fitted file could not be opened.");
     }
@@ -144,24 +156,24 @@ export function CreatorHairstyles({ choice, onChoice, busy, onContinue, scope = 
       })}
     </div>}
     {(message || !detailId) && <span className="creator-preview-caption" role="status">{message || previewLabel}</span>}
-    {showingWaves && (!catalog || (detailId && (missing || selectedStyle?.id === detailId))) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Wave styling">
-      {([["bangs", "Bangs"], ["crown_braid", "Crown braid"]] as const).map(([key, label]) => {
-        const enabled = waveGroom[key] !== false;
+    {options && (!catalog || (detailId && (missing || selectedStyle?.id === detailId))) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
+      {options.map(([key, label]) => {
+        const enabled = groom[key] !== false;
         return <GameButton key={key} variant="menu" selected={enabled} aria-pressed={enabled} disabled={busy}
           onPress={() => {
-            const change = { hair_groom: { ...waveGroom, [key]: !enabled } };
+            const change = { hair_groom: { ...groom, [key]: !enabled } };
             if (missing) { setFileGroom(change.hair_groom); return; }
             onChoice({ ...choice, appearance: { ...appearance, ...change } }, change);
           }}>{label}</GameButton>;
       })}
-      {!missing && scope === "catalog" && <GameButton variant="menu" disabled={busy} onPress={() =>
+      {showingWaves && !missing && scope === "catalog" && <GameButton variant="menu" disabled={busy} onPress={() =>
         useCharacterPreviewStore.setState({ emote: { id: "twirl-a-lock" }, playbackPaused: false })}>Twirl a lock</GameButton>}
     </div>}
     {missing && <WardrobePackPicker key={missing.id} onReady={async () => {
       const check = attempt.current;
       if (await restoreHairFile(missing) && !check?.signal.aborted) {
         ready.current.add(missing.id);
-        selectHair(missing.id, missing.id === "Flora_01" ? fileGroom : undefined);
+        selectHair(missing.id, fileGroom);
         setMissing(undefined);
         setMessage("");
       }
