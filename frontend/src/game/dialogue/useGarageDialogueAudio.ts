@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DialogueSnapshot } from "../../../../packages/dialogue-catalog/director.mjs";
+import { peekVehicleAudio, unlockVehicleAudio } from "../../audio/sharedAudio";
+import type { CharacterVoiceId } from "./characterVoices";
+import { garageIdleVoiceSamples, recordedVoiceUrl } from "./voiceAudition";
+
+function loadTakes() {
+  const cache = new Map<string, Promise<AudioBuffer | null>>();
+  return (context: AudioContext, url: string) => {
+    const existing = cache.get(url);
+    if (existing) return existing;
+    const next = fetch(url)
+      .then(response => {
+        if (!response.ok) throw new Error("Dialogue take unavailable");
+        return response.arrayBuffer();
+      })
+      .then(bytes => context.decodeAudioData(bytes))
+      .catch(() => {
+        if (cache.get(url) === next) cache.delete(url);
+        return null;
+      });
+    cache.set(url, next);
+    return next;
+  };
+}
+
+export function useGarageDialogueAudio(enabled: boolean, scene: string | null, voice: CharacterVoiceId, line: DialogueSnapshot | null) {
+  const clip = useMemo(() => loadTakes(), [voice]);
+  const [readyContext, setReadyContext] = useState<AudioContext | null>(null);
+  const playing = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let observed: AudioContext | undefined;
+    const update = () => setReadyContext(observed?.state === "running" ? observed : null);
+    function watch(context: AudioContext | undefined) {
+      if (observed !== context) {
+        observed?.removeEventListener("statechange", update);
+        observed = context;
+        observed?.addEventListener("statechange", update);
+      }
+      update();
+    }
+    const unlock = (event: Event) => {
+      if (event.isTrusted && !document.hidden) watch(unlockVehicleAudio()?.context);
+    };
+    watch(peekVehicleAudio()?.context);
+    const events = ["pointerdown", "pointerup", "click", "keydown"] as const;
+    for (const event of events) window.addEventListener(event, unlock, true);
+    return () => {
+      observed?.removeEventListener("statechange", update);
+      for (const event of events) window.removeEventListener(event, unlock, true);
+    };
+  }, [enabled]);
+
+  useEffect(() => {
+    const stop = () => { playing.current?.(); };
+    const visibility = () => { if (document.hidden) stop(); };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      stop();
+    };
+  }, [enabled, scene, voice, readyContext]);
+
+  useEffect(() => {
+    if (!enabled || !scene || !readyContext) return;
+    for (const entryId of ["garage.enter.001", ...garageIdleVoiceSamples.map(sample => sample.entryId)]) {
+      const url = recordedVoiceUrl(voice, entryId);
+      if (url) void clip(readyContext, url);
+    }
+  }, [enabled, scene, voice, readyContext, clip]);
+
+  const url = line ? recordedVoiceUrl(voice, line.entryId) : undefined;
+  useEffect(() => {
+    if (!enabled || !scene || !line) return;
+    playing.current?.();
+    if (!url || !readyContext || document.hidden) return;
+
+    let cancelled = false;
+    void clip(readyContext, url).then(buffer => {
+      if (!buffer || cancelled || document.hidden || readyContext.state !== "running" ||
+          performance.now() >= line.expiresAt) return;
+      const source = readyContext.createBufferSource();
+      const gain = readyContext.createGain();
+      source.buffer = buffer;
+      gain.gain.value = .8;
+      source.connect(gain).connect(readyContext.destination);
+      const release = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (playing.current === stop) playing.current = null;
+      };
+      const stop = () => {
+        source.onended = null;
+        source.stop();
+        release();
+      };
+      source.onended = release;
+      source.start();
+      playing.current = stop;
+    }).catch(() => {});
+    // An expired caption cancels pending decoding, but lets a take already
+    // playing finish. A new line, route exit, mute, or hidden tab stops it.
+    return () => { cancelled = true; };
+  }, [enabled, scene, line, url, readyContext, clip]);
+
+  return Boolean(enabled && scene && url && !readyContext && typeof window !== "undefined" && window.AudioContext);
+}

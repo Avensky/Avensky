@@ -4,10 +4,10 @@ import type { CharacterBody } from "../characters/characterStyles";
 import { ROOK_ID } from "../characters/characterCatalog";
 import { selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { VOICE_PACES, nextVoicePace, voicesForBody, type VoicePace } from "./characterVoices";
-import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl } from "./voiceAudition";
+import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
-const samples = [...voiceAuditionSamples, ...garageIdleVoiceSamples];
+const samples = [...voiceAuditionSamples, ...garageIdleVoiceSamples, ...workshopVoiceSamples];
 
 function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
   useEffect(() => stop, [stop]);

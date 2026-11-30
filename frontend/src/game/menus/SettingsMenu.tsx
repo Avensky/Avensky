@@ -423,6 +423,7 @@ export function SettingsMenu() {
             description:
               "Procedural vehicle audio includes tire squeal, engines, tracks, turbo and nitrous. Nearby sounds use distance and stereo position; tunnel echo uses authored volumes. Radio keeps its own mixer.",
             rows: [
+              {id:'dialogue-voices',label:'Character voices',description:'Play recorded character dialogue in the garage and workshop.',value:prefs.characterVoices?'On':'Off',action:()=>prefs.update({characterVoices:!prefs.characterVoices})},
               {id:'dialogue-subtitles',label:'Character dialogue subtitles',description:'Show captions for in-game character dialogue.',value:prefs.dialogueSubtitles?'On':'Off',action:()=>prefs.update({dialogueSubtitles:!prefs.dialogueSubtitles})},
               {id:'dialogue-ambient',label:'Ambient character chatter',description:'Allow spontaneous idle comments in the garage; committed actions still have reactions.',value:prefs.ambientDialogue?'On':'Off',action:()=>prefs.update({ambientDialogue:!prefs.ambientDialogue})},
               ...voiceAudition.rows,

@@ -26,14 +26,14 @@ test("the creator preserves an eight-step appearance through registration, name 
     const { useSocialStore: social, selectEquippedCharacter } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { CHARACTER_STYLES, styleLook } = await vite.ssrLoadModule("/src/game/characters/characterStyles.ts");
     const { CHARACTER_VOICES, voicesForBody, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
-    const { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    const { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
     assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady"]);
     assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
     for (const profile of CHARACTER_VOICES) {
-      for (const line of [...voiceAuditionSamples, ...garageIdleVoiceSamples]) {
+      for (const line of [...voiceAuditionSamples, ...garageIdleVoiceSamples, ...workshopVoiceSamples]) {
         assert.match(voiceAuditionUrl(profile.id, line), new RegExp(`${profile.id}-.*\\.mp3`));
       }
     }

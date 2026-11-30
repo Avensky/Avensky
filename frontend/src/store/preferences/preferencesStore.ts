@@ -43,6 +43,7 @@ export type Preferences = {
   healthBars: HealthBarMode;
   notificationChannels:Record<NoticeChannel,boolean>;
   dialogueSubtitles: boolean;
+  characterVoices: boolean;
   ambientDialogue: boolean;
   theme: UITheme;
   menuHeaderStyle: MenuHeaderStyle;
@@ -98,6 +99,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   healthBars: "all",
   notificationChannels:DEFAULT_NOTICE_CHANNELS,
   dialogueSubtitles: true,
+  characterVoices: true,
   ambientDialogue: true,
   theme: DEFAULT_GARAGE_THEME,
   menuHeaderStyle: "angled",
@@ -180,6 +182,7 @@ export function sanitizePreferences(value: unknown): Preferences {
     healthBars: sanitizeHealthBarMode(data.healthBars),
     notificationChannels:sanitizeNoticeChannels(data.notificationChannels),
     dialogueSubtitles: data.dialogueSubtitles !== false,
+    characterVoices: data.characterVoices !== false,
     ambientDialogue: data.ambientDialogue !== false,
     radioHudStyle:
       data.radioHudStyle === "streamlined" || data.radioHudStyle === "classic"
