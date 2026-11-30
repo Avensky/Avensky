@@ -5,7 +5,9 @@ import { canUseDeviceCharacter, selectActiveCharacterName, selectCharacterSlot, 
 import { useLocalCharacter } from "../characters/deviceCharacter";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
-import { activateGarageDialogue, dialogueActorKey, dialogueDirector, emitGarageDialogue, type GarageDialogueContext } from "./garageDialogueRuntime";
+import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, type GarageDialogueContext } from "./garageDialogueRuntime";
+import { suggestCharacterVoice } from "./characterVoices";
+import { useGarageIdleAudio } from "./useGarageIdleAudio";
 import "./dialogueSubtitle.css";
 
 export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean }) {
@@ -15,15 +17,22 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const editing = useGarageEditor(s => Boolean(s.page));
   const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
   const ambient = usePreferencesStore(s => s.ambientDialogue);
+  const reduced = usePreferencesStore(s => s.reducedMotion);
   const owner = useSocialStore(s => s.view?.profile.id ?? s.profileOwner);
   const slot = useSocialStore(selectCharacterSlot);
   const name = useSocialStore(selectActiveCharacterName);
-  const savedRig = useSocialStore(s => selectEquippedCharacter(s)?.id);
+  const saved = useSocialStore(selectEquippedCharacter);
+  const savedVoice = useSocialStore(s => {
+    const profile = s.view?.profile;
+    return profile?.characters?.find(character => character.id === profile.active_character_id)?.voice_profile;
+  });
   const localAllowed = useSocialStore(canUseDeviceCharacter);
   const local = useLocalCharacter(localAllowed && (screen === "main" || screen === "heroes"));
-  const speakerId = dialogueActorKey(owner, slot, savedRig ?? local?.id);
+  const choice = saved ?? local;
+  const speakerId = dialogueActorKey(owner, slot, choice?.id);
+  const voice = savedVoice ?? suggestCharacterVoice(choice?.appearance?.personality, {});
   const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
-  const context = blocked || parking || !subtitles || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
+  const context = blocked || parking || (!subtitles && !ambient) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
   const routeKey = JSON.stringify([speakerId, route]);
   const announced = useRef<string | null>(null);
   useLayoutEffect(() => { if (announced.current !== routeKey) announced.current = null; }, [routeKey]);
@@ -35,7 +44,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     // Avoid playing a route greeting on a reversible focus/hover or StrictMode
     // effect rehearsal. This runs only after the visible route has committed.
     const enter = window.setTimeout(() => {
-      if (announced.current === routeKey || document.hidden) return;
+      if (announced.current === routeKey || document.hidden || !usePreferencesStore.getState().dialogueSubtitles) return;
       announced.current = routeKey;
       if (context === "garage") emitGarageDialogue("garage.enter", { transitionComplete: true });
       else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
@@ -62,31 +71,36 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
 
   useEffect(() => {
     if (context !== "garage" || !ambient) return;
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const still = () => reduced || motion?.matches === true;
     let timer = 0;
-    function schedule(delay = 45000) {
+    function schedule(delay = still() ? 12000 : 45000) {
       window.clearTimeout(timer);
       if (document.hidden) return;
       timer = window.setTimeout(() => {
         if (!dialogueDirector.getSnapshot())
-          emitGarageDialogue("idle.solo", { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true });
+          emitGarageDialogue("idle.solo", { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true, recordedIdle: still() });
         schedule(95000);
       }, delay);
     }
-    const activity = () => schedule();
+    const activity = () => { deferGarageIdle(); schedule(); };
     schedule();
-    const events = ["pointerdown", "keydown", "focusin", "wheel"] as const;
+    const events = ["pointerdown", "keydown", "focusin", "wheel", "avenlab:main-menu-action"] as const;
     for (const event of events) window.addEventListener(event, activity, { passive: true });
     document.addEventListener("visibilitychange", activity);
+    motion?.addEventListener("change", activity);
     return () => {
       window.clearTimeout(timer);
       for (const event of events) window.removeEventListener(event, activity);
       document.removeEventListener("visibilitychange", activity);
+      motion?.removeEventListener("change", activity);
     };
-  }, [context, ambient, speakerId]);
+  }, [context, ambient, reduced, speakerId]);
 
-  const line = context && snapshot?.speakerId === speakerId ? snapshot : null;
+  const line = context && snapshot?.speakerId === speakerId && (ambient || snapshot.triggerId !== "idle.solo") ? snapshot : null;
+  useGarageIdleAudio(ambient, context === "garage", voice, line);
   return <div className="dialogue-subtitle-region" data-dialogue-context={context ?? undefined} role="status" aria-live="polite" aria-atomic="true">
-    {line && <div className="dialogue-subtitle menu-panel-frame">
+    {subtitles && line && <div className="dialogue-subtitle menu-panel-frame">
       <span className="dialogue-subtitle-speaker">{name ?? "Character"}</span>
       <span className="dialogue-subtitle-text">{line.subtitle}</span>
     </div>}

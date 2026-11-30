@@ -25,7 +25,7 @@ export class RosterEmotePlayback {
   get blending() { return this.elapsed < EMOTE_FADE_SECONDS; }
 
   select(emote: Emote) {
-    if (this.requested === emote) return;
+    if (this.requested === emote) return false;
     this.requested = emote;
     if (this.active) this.outgoing.set(this.active, this.active.getEffectiveWeight());
     for (const action of this.outgoing.keys()) {
@@ -54,6 +54,7 @@ export class RosterEmotePlayback {
     if (!this.outgoing.delete(next)) next.reset().setEffectiveWeight(0).play();
     this.elapsed = 0;
     this.active = next;
+    return true;
   }
 
   /** Returns true once when the chosen gesture has settled back to rest. */

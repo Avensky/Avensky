@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 import { createDialogueDirector, type DialogueActor, type DialogueScene } from "../../../../packages/dialogue-catalog/director.mjs";
 import { createPokeTracker } from "../../../../packages/dialogue-catalog/poke.mjs";
@@ -10,11 +11,29 @@ import { readPointBuild } from "../characters/pointBuildStorage";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 
-export const dialogueDirector = createDialogueDirector(catalog);
+// The garage actor reports real animation starts. Other dialogue events keep
+// the catalog's ordinary weighted selection and rank requirements.
+const idleEntriesByEmote = new Map([
+  ["002", "idle.solo.001"],
+  ["035", "idle.solo.003"],
+  ["005", "idle.solo.004"],
+]);
+
+const recordedIdleEntries = new Set(idleEntriesByEmote.values());
+
+export const GarageIdleAnimation = createContext<((emote: string) => void) | null>(null);
+export const dialogueDirector = createDialogueDirector(catalog, {
+  acceptEntry: (event, entryId) => {
+    if (event.triggerId !== "idle.solo") return true;
+    if (typeof event.fields.idleEmote === "string") return idleEntriesByEmote.get(event.fields.idleEmote) === entryId;
+    return event.fields.recordedIdle !== true || recordedIdleEntries.has(entryId);
+  },
+});
 export type GarageDialogueContext = "garage" | "heroes" | "world_editor";
 type Fields = Record<string, string | number | boolean>;
 let current: DialogueScene | null = null;
 let sequence = 0;
+let idleReadyAt = Infinity;
 const pokeTracker = createPokeTracker();
 
 // Preserve the existing saved personality enum. These provisional mappings affect
@@ -36,7 +55,7 @@ function readActor(): DialogueActor | null {
   const profile=state.view?.profile;
   const slot=profile?.characters?.find(item=>item.id===profile?.active_character_id);
   const build=profile&&slot ? readPointBuild(profile.id,slot.id,slot.level) : null;
-  return { id, consents: usePreferencesStore.getState().dialogueSubtitles,
+  return { id, consents: true,
     traits: legacyTraits[choice?.appearance?.personality ?? "neutral"] ?? {}, ...(build??{}) };
 }
 function liveContext(): GarageDialogueContext | null {
@@ -50,6 +69,7 @@ export function activateGarageDialogue(speakerId: string, context: GarageDialogu
   const scene = { key: "garage:" + (++sequence), context, speakerId };
   current = scene;
   pokeTracker.reset();
+  deferGarageIdle();
   dialogueDirector.setScene(scene);
   return () => {
     if (current !== scene) return;
@@ -61,18 +81,33 @@ export function activateGarageDialogue(speakerId: string, context: GarageDialogu
 // Only local, self-scoped, catalog-defined events may enter this adapter. It
 // never accepts arbitrary subtitle text, server messages, pings or enemy data.
 export function emitGarageDialogue(triggerId: string, fields: Fields) {
+  const prefs = usePreferencesStore.getState();
+  if (triggerId === "idle.solo" ? !prefs.ambientDialogue : !prefs.dialogueSubtitles) return;
   const actor = readActor();
-  if (!actor?.consents || !current || current.speakerId !== actor.id ||
+  if (!actor || !current || current.speakerId !== actor.id ||
       current.context !== liveContext() || document.hidden) return;
   const trigger = catalog.triggers.find(t => t.id === triggerId);
   if (!trigger || trigger.scope !== "self" || trigger.source === "server_validated") return;
   const now = performance.now();
-  dialogueDirector.submit({ id: "local:" + (++sequence), sceneKey: current.key, context: current.context,
+  return dialogueDirector.submit({ id: "local:" + (++sequence), sceneKey: current.key, context: current.context,
     triggerId, event: trigger.event, source: trigger.source, occurredAt: now, fields, actors: { self: actor } }, now);
 }
+export function deferGarageIdle() {
+  idleReadyAt = performance.now() + 12000;
+}
+
+export function notifyGarageIdleAnimation(emote: string) {
+  if (!idleEntriesByEmote.has(emote) || current?.context !== "garage" ||
+      performance.now() < idleReadyAt || dialogueDirector.getSnapshot()) return;
+  const result = emitGarageDialogue("idle.solo", {
+    combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true, idleEmote: emote,
+  });
+  if (result === "started") idleReadyAt = performance.now() + 90000;
+}
+
 // Only an active, visible local garage scene can accumulate a poke burst.
 export function notifyCharacterPoke() {
-  if (!current || current.context !== "garage" || liveContext() !== "garage" || document.hidden || !readActor()?.consents) { pokeTracker.reset(); return; }
+  if (!current || current.context !== "garage" || liveContext() !== "garage" || document.hidden || !usePreferencesStore.getState().dialogueSubtitles) { pokeTracker.reset(); return; }
   if (pokeTracker.record(current.key,performance.now())) emitGarageDialogue("garage.poke",{deliberateTap:true,burstCount:3});
 }
 const committed = { committed: true, changed: true, selectionSettled: true } as const;

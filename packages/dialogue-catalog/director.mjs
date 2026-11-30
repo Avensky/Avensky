@@ -140,6 +140,7 @@ export function createDialogueDirector(catalog, options = {}) {
     // priority line. Equal priorities never interrupt; no delayed stale queue.
     if (active && !active.trigger.interruptible && trigger.priority < 100) return "busy";
     const items = (groups.get(trigger.id) ?? []).filter(e => eligible(e,event,trigger) &&
+      (!options.acceptEntry || options.acceptEntry(event, e.id)) &&
       (!e.conversation || now-(cooldown.get("conversation:"+e.id) ?? -Infinity) >= (trigger.conversationCooldownSeconds ?? 0)*1000));
     if (!items.length) return "no_candidate";
     const entry = choose(items,event);
