@@ -16,8 +16,8 @@ import { DEFAULT_HAIR_GROOM, HAIR_PIECES, type HairPiece } from "./fittedWardrob
 import "./wardrobeBody.css";
 
 const sections = {
-  hairstyle: "Hairstyle", hair: "Hair color", eyes: "Eyes", makeup: "Makeup",
-  skin: "Skin tone", brows: "Eyebrow tint", tattoo: "Tattoo",
+  hairstyle: "Hairstyle", hair: "Hair color", brows: "Eyebrow color", eyes: "Eye color",
+  tattoo: "Tattoos", skin: "Skin tone", makeup: "Makeup",
 };
 type BodySection = keyof typeof sections;
 const selectedOption = '[data-creator-option][aria-pressed="true"]';
@@ -34,18 +34,18 @@ function BodyTile({ feature, channel, title, tint, option, applied, note, ...but
   </GameButton>;
 }
 
-export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, pendingHair, itemActions, onBackToApparel }: {
+export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, pendingHair, itemActions }: {
   choice: CharacterChoice; baseChoice: CharacterChoice; onChange: (change: Partial<CharacterAppearance>) => void;
-  onBackToApparel?: () => void; onPreviewHair: (next: CharacterChoice) => void; pendingHair: boolean; itemActions: ItemActions;
+  onPreviewHair: (next: CharacterChoice) => void; pendingHair: boolean; itemActions: ItemActions;
   disabled: boolean; tattoosAvailable: boolean; navigation?: Ref<WardrobeNavigation>;
 }) {
-  const [section, setSection] = useState<BodySection | null>(onBackToApparel ? "hairstyle" : null);
+  const [section, setSection] = useState<BodySection | null>(null);
   const [hairDetail, setHairDetail] = useState<string>();
   const [channel, setChannel] = useState<ColorChannel | null>(null);
   const [groomLayer, setGroomLayer] = useState<"sections" | HairPiece | null>(null);
   const piece = groomLayer && groomLayer !== "sections" ? groomLayer : null;
   const panel = useRef<HTMLElement>(null);
-  const focusTarget = useRef<string>(onBackToApparel ? selectedOption : null);
+  const focusTarget = useRef<string>(null);
   const appearance = characterAppearance(choice);
   const groom = appearance.hair_groom ?? DEFAULT_HAIR_GROOM;
   const look = characterLook(choice);
@@ -57,7 +57,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   const sectionTitle = section ? sections[section] : "Body";
   const pieceTitle = piece && HAIR_PIECES.find(([id]) => id === piece)![1];
   const title = hairDetail ? availableHairStyles(choice.id).find(style => style.id === hairDetail)?.label : channel ? colorChannelLabels[channel] : pieceTitle || (groomLayer ? "Hair sections" : sectionTitle);
-  const parentTitle = hairDetail ? sections.hairstyle : channel ? pieceTitle || sectionTitle : piece ? "Hair sections" : groomLayer ? "Hair color" : onBackToApparel ? "Apparel" : "Body";
+  const parentTitle = hairDetail ? sections.hairstyle : channel ? pieceTitle || sectionTitle : piece ? "Hair sections" : groomLayer ? "Hair color" : "Body";
 
   function openSection(id: BodySection) {
     focusTarget.current = id === "hair" || id === "makeup" ? "[data-creator-channel]" : selectedOption;
@@ -76,9 +76,6 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     } else if (groomLayer) {
       focusTarget.current = "[data-body-groom]";
       setGroomLayer(null);
-    } else if (onBackToApparel) {
-      itemActions.onDiscard();
-      onBackToApparel();
     } else if (section) {
       if (section === "hairstyle") itemActions.onDiscard();
       focusTarget.current = '[data-body-section="' + section + '"]';

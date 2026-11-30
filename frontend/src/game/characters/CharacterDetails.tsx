@@ -1,15 +1,25 @@
-import { useMemo, type Ref } from "react";
+import { useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import { CHARACTER_IDENTITIES } from "./characterCatalog";
 import { characterPersonality, type CharacterPersonality } from "./characterPersonality";
 import { CHARACTER_STYLES } from "./characterStyles";
 import { CharacterProgression } from "./CharacterProgression";
-import type { WardrobeNavigation } from "./DressingRoom";
+import type { CreatorBuildSection } from "./CharacterBuildTiles";
+import { CreatorVoice } from "../welcome/CreatorVoice";
+import type { CharacterVoiceId } from "../dialogue/characterVoices";
 import { findGaragePreviewEmote } from "./garageEmotes";
 import type { PreviewEmote } from "./CharacterEmoteList";
 
-export function CharacterDetails({ name, gender, personality, bag, selectedId, disabled, onPreview, navigation, onEmotes, progressionDisabled = disabled }: {
+function CharacterVoicePreview({ voice }: { voice?: CharacterVoiceId }) {
+  const [selected, setSelected] = useState<CharacterVoiceId>(voice ?? "clear");
+  return <CreatorVoice selected={selected} suggested={voice ?? "clear"} busy={false} onSelect={setSelected}
+    auditionOnly saved={voice} />;
+}
+
+export function CharacterDetails({ section, name, gender, voice, personality, bag, selectedId, disabled, onPreview, progressionDisabled = disabled }: {
+  section: CreatorBuildSection;
+  voice?: CharacterVoiceId;
   name?: string;
   gender: string;
   personality?: CharacterPersonality;
@@ -17,12 +27,12 @@ export function CharacterDetails({ name, gender, personality, bag, selectedId, d
   selectedId?: string;
   disabled: boolean; progressionDisabled?:boolean;
   onPreview: (emote: PreviewEmote) => void;
-  navigation?: Ref<WardrobeNavigation>; onEmotes?:()=>void;
 }) {
   const traits = characterPersonality(personality);
   const style = CHARACTER_STYLES.find(item => item.attitude === traits.id);
-  const emotes = useMemo(() => traits.emotes.flatMap(id => findGaragePreviewEmote(id, bag) ?? []), [traits, bag]);
-  const styleContent = <>
+  const emotes = section === "style" ? traits.emotes.flatMap(id => findGaragePreviewEmote(id, bag) ?? []) : [];
+  const styleContent = section === "style" && <>
+    <header className="character-description"><h2>{name ?? "Your character"}</h2></header>
     <dl className="character-traits">
       <dt>Gender</dt><dd>{CHARACTER_IDENTITIES.find(item => item.id === gender)?.label ?? gender}</dd>
       <dt>Personality</dt><dd>{traits.label}</dd>
@@ -36,7 +46,8 @@ export function CharacterDetails({ name, gender, personality, bag, selectedId, d
     </div>
   </>;
   return <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-details" aria-label="Character growth">
-    <header className="character-description"><h2>{name ?? "Your character"}</h2></header>
-    <CharacterProgression disabled={progressionDisabled} styleContent={styleContent} navigation={navigation} onEmotes={onEmotes}/>
+    {styleContent}
+    {section === "voice" && <CharacterVoicePreview key={voice ?? "default"} voice={voice} />}
+    {section !== "style" && section !== "voice" && <CharacterProgression disabled={progressionDisabled} section={section} />}
   </section>;
 }

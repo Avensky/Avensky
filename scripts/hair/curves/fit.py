@@ -355,7 +355,10 @@ def simplify(points, lengths, tolerance):
     return sorted(keep)
 
 
-def tube(points, along, step, radius, shells, drape=None, support=None, taper_power=3):
+def tube(
+    points, along, step, radius, shells, drape=None, support=None,
+    taper_power=3, tip_radius_fraction=0.04,
+):
     length = along[-1]
     if length < 0.0003:
         return
@@ -394,7 +397,7 @@ def tube(points, along, step, radius, shells, drape=None, support=None, taper_po
     width = (
         radius
         * (0.90 + 0.10 * np.sin(t * np.pi))
-        * (1 - 0.96 * t**taper_power)
+        * (1 - (1 - tip_radius_fraction) * t**taper_power)
         * np.minimum(1, 0.55 + 4 * t)
     )
     angles = np.arange(3) * (2 * np.pi / 3)
@@ -473,15 +476,19 @@ def group_gltf_parts(path, label, names, accessories):
     )
 
 
-def tube_faces(count, offset):
+def tube_faces(count, offset, cap_tip=False):
     rings = offset + np.arange(0, count - 3, 3)[:, None]
     sides = np.arange(3)
     a = rings + sides
     b = rings + (sides + 1) % 3
-    return (
+    walls = (
         np.stack((a, b, b + 3), axis=-1).reshape(-1, 3),
         np.stack((a, b + 3, a + 3), axis=-1).reshape(-1, 3),
     )
+    if cap_tip:
+        # Close the cut end in the direction of the transported tangent.
+        return (*walls, np.arange(offset + count - 3, offset + count)[None, :])
+    return walls
 
 
 def skin_ray(skin, center, azimuth, polar):
@@ -619,6 +626,8 @@ def make_lod(
     support = recipe.get("shoulder_contact", {})
     section_width = recipe.get("width_scale", {})
     taper_power = recipe.get("taper_power", 3)
+    tip_radius_fraction = recipe.get("tip_radius_fraction", 0.04)
+    cap_tip = "tip_radius_fraction" in recipe
     for key, (section, world, starts, _) in parts.items():
         # Fixed seed per section keeps repeat exports stable. Include the small
         # crown braid on every LOD and preserve its tightly wound turns.
@@ -658,6 +667,7 @@ def make_lod(
                 recipe.get("front_drape", {}).get(key),
                 support if key in support.get("sections", []) else None,
                 taper_power=taper_power,
+                tip_radius_fraction=tip_radius_fraction,
             )
             if result is None:
                 continue
@@ -673,7 +683,7 @@ def make_lod(
             pigment = vertex_colors(color, t, variation)
             pigment[:, :3] *= recipe.get("pigment_scale", {}).get(key, 1)
             colors.append(np.clip(pigment, 0, 1))
-            faces.extend(tube_faces(len(t), offset))
+            faces.extend(tube_faces(len(t), offset, cap_tip=cap_tip))
             offset += len(vertices)
     if "underlayer" in recipe:
         base, base_faces, base_tags, base_colors = scalp_underlayer(

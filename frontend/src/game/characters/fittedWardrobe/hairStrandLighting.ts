@@ -27,12 +27,14 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
   // in glTF coordinates before skinning. Keep Mia's authored two-sided material.
   if (native) material.side = FrontSide;
   const bob = native && cut === "Bridget_01";
+  const lowBuns = native && cut === "Camille_01";
   const [strength, sectionLimit, start, end] = crownProfiles[cut] ?? defaultCrown;
   if (bob) material.roughness = Math.max(material.roughness, .67);
+  if (lowBuns) material.roughness = Math.max(material.roughness, .64);
   const prepare = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
   material.customProgramCacheKey = () => cacheKey + (native
-    ? `|native-strand-light:${strength},${sectionLimit},${start},${end},${Number(bob)}`
+    ? `|native-strand-light:${strength},${sectionLimit},${start},${end},${Number(bob)},${Number(lowBuns)}`
     : "|mia-strand-light");
   material.onBeforeCompile = function (shader, renderer) {
     prepare.call(this, shader, renderer);
@@ -41,6 +43,12 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
       vec3 lockNormal = position - vec3(0.0, 1.56, 0.006);
       lockNormal.y = max(0.0, lockNormal.y) * 0.92;
       lockNormal.z *= 0.78;
+      ${lowBuns ? `
+        // Use each bun's own envelope, centered on its authored bind bounds.
+        float bun = step(6.5, _avensky_groom.z) * (1.0 - step(7.5, _avensky_groom.z));
+        vec3 bunCenter = vec3(mix(-0.086, 0.088, step(0.0, position.x)), 1.522, -0.058);
+        lockNormal = mix(lockNormal, position - bunCenter, bun);
+      ` : ""}
       float lockLength = length(lockNormal);
       if (lockLength > 0.00001) {
         float lockBlend = ${native ? "0.70" : "0.38"};
@@ -53,9 +61,14 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
           lockBlend = mix(lockBlend, ${strength}, crownSection * crownHeight);
         ` : ""}
         ${bob ? `
-          // Ignore short flyaways when smoothing the free ends of the bob.
-          float bobTip = smoothstep(0.55, 0.95, _avensky_groom.x) * step(0.5, _avensky_groom.z);
-          lockBlend = mix(lockBlend, 0.94, bobTip);
+          // Keep relief in the main lengths while smoothing the cut ends.
+          float bobTip = smoothstep(0.72, 0.98, _avensky_groom.x);
+          lockBlend = mix(lockBlend, 0.87, bobTip);
+        ` : ""}
+        ${lowBuns ? `
+          float sideLength = step(0.5, _avensky_groom.z) * (1.0 - step(3.5, _avensky_groom.z));
+          lockBlend = max(lockBlend, mix(0.70, 0.87, sideLength));
+          lockBlend = mix(lockBlend, 0.82, bun);
         ` : ""}
         objectNormal = normalize(mix(objectNormal, lockNormal / lockLength, lockBlend));
       }
@@ -64,7 +77,7 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
       shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
         #include <roughnessmap_fragment>
         // Broad highlights are less prone to flickering across subpixel fibers.
-        float bobTipRoughness = smoothstep(0.55, 0.95, vAvenskyGroom.x) * step(0.5, vAvenskyGroom.z);
+        float bobTipRoughness = smoothstep(0.55, 0.95, vAvenskyGroom.x);
         roughnessFactor = mix(roughnessFactor, 0.92, bobTipRoughness);
       `);
     }

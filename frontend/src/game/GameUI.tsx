@@ -62,7 +62,7 @@ const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ d
 
 function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | "character" | null; onDialogueReady: (ready: boolean) => void }) {
   const Workshop = loadedGarageWorkshop() ?? LazyWorkshop;
-  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "details" : null);
+  const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "attributes" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);
   const camera = useCharacterPreviewStore(s => s.camera);
@@ -73,7 +73,7 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
     <FullCanvas preview roomReady={roomReady}>
       <VehiclePreview previewScreen="heroes" heroLayout awaitingHero onRoomReadyChange={setRoomReady}
-        characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance"}
+        characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance" || tab === "accessories"}
         characterOnly={tab !== null && !characterEmoteNeedsGarage(tab, camera, emote, insideCar)} />
     </FullCanvas>
   </>;

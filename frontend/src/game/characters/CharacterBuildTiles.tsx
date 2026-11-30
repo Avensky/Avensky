@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
-import { POINT_POOLS, pointsLeft, budget, type PointBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
+import { POINT_POOLS, pointsLeft, budget, type PointBuild, type PointPool } from "../../../../packages/dialogue-catalog/progression.mjs";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 import { rankDialogueEntries, rankRequirementsMet } from "../../../../packages/dialogue-catalog/rankDialogue.mjs";
 import "../welcome/personalityPoints.css";
@@ -56,8 +57,46 @@ export function CharacterBuildBack({section,creator=false,busy=false,onBack}:{se
     {creator ? <h1 className="creator-panel-title">{BUILD_LABELS[section]}</h1> : <strong>{BUILD_LABELS[section]}</strong>}
   </div>;
 }
-export function CharacterTalents({build,level=1,creator=false,onEmotes}:{build:PointBuild;level?:number;creator?:boolean;onEmotes?:()=>void}) {
-  const acquired=entries.filter(item=>rankRequirementsMet([item.requirement],{self:build}));
+const TALENT_TRACKS = [
+  { id: "attributes", label: "Stats" }, { id: "traits", label: "Traits" }, { id: "specialties", label: "Interests" },
+] as const;
+
+export function CharacterTalents({ build, level = 1, creator = false }: {
+  build: PointBuild; level?: number; creator?: boolean;
+}) {
+  const [track, setTrack] = useState<PointPool>("attributes");
+  const acquired = entries.filter(item => rankRequirementsMet([item.requirement], { self: build }));
+  if (!creator) {
+    const milestones = entries.filter(entry => entry.pool === track);
+    const unlocked = acquired.filter(entry => entry.pool === track);
+    return <section className="character-talent-tree" aria-label="Dialogue talent trees">
+      <div className="character-talent-toolbar">
+        <div className="personality-build-tabs" role="group" aria-label="Talent tracks" data-controller-row data-controller-columns="3">
+          {TALENT_TRACKS.map(({ id, label }) => <GameButton key={id} variant="custom"
+            className="personality-build-tab chamfered-frame" aria-pressed={track === id} onPress={() => setTrack(id)}>
+            {label}
+          </GameButton>)}
+        </div>
+        <span className="character-talent-count">{unlocked.length}/{milestones.length} unlocked</span>
+      </div>
+      <ul className="character-talent-branches">
+        {POINT_POOLS[track].items.map(item => {
+          const ranks = [...new Set(milestones.filter(entry => entry.id === item.id).map(entry => entry.minimum))].sort((a, b) => a - b);
+          if (!ranks.length) return null;
+          return <li key={item.id} className="character-talent-branch">
+            <strong>{item.label}</strong>
+            <ol aria-label={item.label + " dialogue ranks"}>
+              {ranks.map(rank => {
+                const reached = build[track][item.id] >= rank;
+                return <li key={rank} data-unlocked={reached || undefined}
+                  aria-label={`Rank ${rank}, ${reached ? "unlocked" : "locked"}`}>{rank}</li>;
+              })}
+            </ol>
+          </li>;
+        })}
+      </ul>
+    </section>;
+  }
   return <section className="character-talents" aria-label="Talents and skills">
     <div className="personality-points-summary menu-panel-frame"><span><strong>{acquired.length} / {entries.length}</strong> dialogue talents acquired</span><small>Level {level}</small></div>
     <div className="character-talent-list">
@@ -71,7 +110,6 @@ export function CharacterTalents({build,level=1,creator=false,onEmotes}:{build:P
         })}
       </section>)}
     </div>
-    {onEmotes && <GameButton variant="custom" className="chamfered-frame build-layer-back" data-controller-row data-creator-option={creator?"talent-emotes":undefined} onPress={onEmotes}><MenuIcon name="play"/>Signature & other emotes</GameButton>}
     <small>Rank-based dialogue unlocks only. Skill training and additional rewards are planned.</small>
   </section>;
 }

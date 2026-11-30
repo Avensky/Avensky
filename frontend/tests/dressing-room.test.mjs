@@ -198,10 +198,13 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     const { wornClothing } = await vite.ssrLoadModule('/src/game/characters/clothingPieces.ts');
     const changes = [], trials = [];
     const navigation = { current: null };
+    let selectSection;
     function Harness({ initial }) {
       const [choice, setChoice] = useState(initial);
+      const [section, setSection] = useState('apparel');
+      selectSection = setSection;
       return h(DressingRoom, {
-        navigation, choice, equippedChoice: initial, onDiscardPreview: choice !== initial ? () => setChoice(initial) : undefined,
+        key: section, accessories: section === 'accessories', navigation, choice, equippedChoice: initial, onDiscardPreview: choice !== initial ? () => setChoice(initial) : undefined,
         onChange: next => { changes.push(next); setChoice(next); },
         onTryOn: next => { trials.push(next); setChoice(next); },
       });
@@ -216,7 +219,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
         button.click();
       });
     };
-    const open = (category, layer, collection) => openApparelCategory(category, { back, click }, layer, collection);
+    const open = (category, layer, collection) => openApparelCategory(category, { back, click, showSection: section => act(async () => selectSection(section)) }, layer, collection);
     root = createRoot(find('#root'));
     preview.setState({ camera: 'Hands', zoom: 1.2 });
     await act(async () => root.render(h(Harness, { initial: DEFAULT_CHARACTER })));
@@ -247,6 +250,9 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert.equal(find('[data-inspected]').dataset.wardrobeItem, 'dockwear', 'reselecting the active camera reveals the worn outfit');
     await click('[data-camera-choice="Face"]');
     assert.equal(preview.getState().camera, 'Face');
+    assert.equal(find('.dressing-details').hidden, true, 'Apparel can frame the face without opening an accessory');
+    await act(async () => selectSection('accessories'));
+    await click('[data-camera-choice="Face"]');
     assert.equal(find('[data-inspected]').dataset.wardrobeItem, 'village-bonnet');
     await click('[data-camera-choice="Hands"]');
     assert.equal(preview.getState().camera, 'Hands');
@@ -407,9 +413,11 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     }
     assert.deepEqual(trials.at(-1).garments, { top: 'top-01', skirt: 'gothic-skirt-04', socks: 'socks-01', bow: 'bowtie-14' });
     const trialCount = trials.length;
+    await act(async () => selectSection('apparel'));
     await click('[data-wearable-quick-select=shirt]');
     assert(find('[data-wardrobe-item=top-01]'), 'camera shortcuts reveal a worn development item in its catalog');
     assert.equal(find('[data-inspected]').dataset.wardrobeItem, 'top-01', 'the shortcut opens the exact fitted top');
+    await act(async () => selectSection('accessories'));
     await click('[data-wearable-quick-select=bow]');
     assert.equal(find('[data-inspected]').dataset.wardrobeItem, 'bowtie-14');
     assert.equal(trials.length, trialCount, 'inspecting a worn item does not re-equip it');
