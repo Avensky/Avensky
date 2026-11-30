@@ -357,7 +357,7 @@ def simplify(points, lengths, tolerance):
 
 def tube(
     points, along, step, radius, shells, drape=None, support=None,
-    taper_power=3, tip_radius_fraction=0.04,
+    taper_power=3, tip_radius_fraction=0.04, rear_fall=None,
 ):
     length = along[-1]
     if length < 0.0003:
@@ -375,6 +375,14 @@ def tube(
         end = np.clip((p[:, 2] - low) / release, 0, 1)
         weight = (start**2 * (3 - 2 * start)) * (end**2 * (3 - 2 * end))
         p[:, :2] += weight[:, None] * np.asarray(drape["offset_xy_m"])
+    if rear_fall:
+        top, fade = rear_fall["fade_z_m"]
+        weight = np.clip((top - p[:, 2]) / fade, 0, 1)
+        excess = np.maximum(p[:, 1] - rear_fall["depth_m"], 0)
+        # Curve the loose locks toward the back before testing body clearance.
+        # The rounded start keeps individual curls as they enter the rear silhouette.
+        bend = excess**2 / (excess + 0.018)
+        p[:, 1] -= rear_fall["strength"] * bend * weight**2 * (3 - 2 * weight)
     if support and support.get("downward_tail"):
         drape_loose_lock(p, shells, radius, support)
     elif support:
@@ -625,10 +633,14 @@ def make_lod(
     section_counts = {}
     support = recipe.get("shoulder_contact", {})
     section_width = recipe.get("width_scale", {})
-    taper_power = recipe.get("taper_power", 3)
-    tip_radius_fraction = recipe.get("tip_radius_fraction", 0.04)
-    cap_tip = "tip_radius_fraction" in recipe
+    strand_tips = recipe.get("strand_tips", {})
+    rear_fall = recipe.get("rear_fall", {})
     for key, (section, world, starts, _) in parts.items():
+        tips = strand_tips if key not in recipe.get("preserve_strand_tips", []) else {}
+        tip_default = "braid_tip_radius_fraction" if section == 4 else "tip_radius_fraction"
+        tip_radius_fraction = recipe.get("tip_radius_fraction", tips.get(tip_default, 0.04))
+        taper_power = recipe.get("taper_power", tips.get("taper_power", 3))
+        cap_tip = bool(tips) or "tip_radius_fraction" in recipe
         # Fixed seed per section keeps repeat exports stable. Include the small
         # crown braid on every LOD and preserve its tightly wound turns.
         rng = np.random.default_rng(
@@ -668,6 +680,7 @@ def make_lod(
                 support if key in support.get("sections", []) else None,
                 taper_power=taper_power,
                 tip_radius_fraction=tip_radius_fraction,
+                rear_fall=rear_fall if key in rear_fall.get("sections", []) else None,
             )
             if result is None:
                 continue
@@ -829,6 +842,7 @@ def main():
             **recipe.get("shoulder_contact", {}),
         }
         recipe.setdefault("torso_blend_z_m", profile["torso_blend_z_m"])
+        recipe.setdefault("strand_tips", profile.get("strand_tips", {}))
     expected = tuple(recipe.get("blender_version", [4, 5]))
     if bpy.app.version[:2] != expected:
         raise ValueError(f"Use Blender {expected[0]}.{expected[1]} for this groom")

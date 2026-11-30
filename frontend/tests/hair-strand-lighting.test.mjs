@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, MeshStandardMaterial } from "three";
 import { softenHairStrandLighting } from "../src/game/characters/fittedWardrobe/hairStrandLighting.ts";
-import { prepareSpaceBunsHairline } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
+import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
 
 test("Space Buns tints the real scalp at the fringe join without replacing face shading", () => {
   const face = new MeshStandardMaterial({ name: "MAT_SkinFace" });
@@ -23,7 +23,19 @@ test("Space Buns tints the real scalp at the fringe join without replacing face 
   assert.equal(shader.uniforms.spaceBunsScalpTint.value.getHexString(), original);
 });
 
-test("strand lighting keeps Flora's baked normals and skips ribbons and cutout cards", () => {
+test("Space Buns sweeps its forehead cards forward before skinning", () => {
+  for (const name of ["Fringe cards", "Hairline wisps", "Scalp roots", "Bun cards", "Back cards"]) {
+    const material = new MeshStandardMaterial({ name: `Space Buns · ${name}` });
+    const shader = { vertexShader: "#include <begin_vertex>\n#include <skinning_vertex>" };
+    shapeSpaceBunsFringe(material);
+    material.onBeforeCompile(shader);
+    const sweep = shader.vertexShader.indexOf("transformed += vec3(0.0, -0.030, 0.014) * fringe;");
+    if (name === "Bun cards" || name === "Back cards") assert.equal(sweep, -1);
+    else assert.ok(sweep > 0 && sweep < shader.vertexShader.indexOf("#include <skinning_vertex>"));
+  }
+});
+
+test("strand lighting keeps Flora's baked normals and limits the finish to groom fibers", () => {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute([0, 1.6, 0], 3));
   geometry.setAttribute("_avensky_groom", new Float32BufferAttribute([.2, .4, 2], 3));
@@ -47,6 +59,7 @@ test("strand lighting keeps Flora's baked normals and skips ribbons and cutout c
   const camille = prepare("Camille_01");
   const elara = prepare("Elara_01");
   const iris = prepare("Iris_01");
+  const luna = prepare("Luna_01");
   assert.match(jasmine.shader.vertexShader, /crownSection = .*step\(1\.5, _avensky_groom\.z\)/);
   assert.match(amber.shader.vertexShader, /crownSection = .*step\(3\.5, _avensky_groom\.z\)/);
   assert.match(camille.shader.vertexShader, /smoothstep\(1\.47, 1\.59, position\.y\)/);
@@ -56,12 +69,16 @@ test("strand lighting keeps Flora's baked normals and skips ribbons and cutout c
   assert.match(elara.shader.vertexShader, /smoothstep\(1\.45, 1\.6, position\.y\)/);
   assert.match(iris.shader.vertexShader, /crownSection = .*step\(6\.5, _avensky_groom\.z\)/);
   assert.match(jasmine.shader.vertexShader, /mix\(lockBlend, 0\.92, crownSection \* crownHeight\)/);
+  assert.match(luna.shader.vertexShader, /lockBlend \*= 0\.93/);
+  assert.match(amber.shader.vertexShader, /lengthFinish \* mix\(0\.88, 0\.76, braid\)/);
   assert.equal(new Set([jasmine, amber, camille, elara, iris].map(({ material }) => material.customProgramCacheKey())).size, 5);
   const bob = prepare("Bridget_01");
   assert.match(bob.shader.vertexShader, /smoothstep\(0\.72, 0\.98, _avensky_groom\.x\)/);
   assert.match(bob.shader.vertexShader, /mix\(lockBlend, 0\.87, bobTip\)/);
-  assert.match(bob.shader.fragmentShader, /mix\(roughnessFactor, 0\.92, bobTipRoughness\)/);
-  assert.doesNotMatch(amber.shader.fragmentShader, /bobTipRoughness/);
+  assert.match(bob.shader.fragmentShader, /smoothstep\(0\.55, 0\.95, vAvenskyGroom\.x\)/);
+  assert.match(amber.shader.fragmentShader, /mix\(roughnessFactor, 0\.92, tipRoughness\)/);
+  const flora = prepare("Flora_01");
+  assert.match(flora.shader.fragmentShader, /tipRoughness \*= step\(0\.5, vAvenskyGroom\.z\)/);
   assert.notEqual(bob.material.customProgramCacheKey(), prepare("Hazel_01").material.customProgramCacheKey());
   const mia = prepare("Mia_01", "Ponytail");
   assert.equal(mia.material.side, DoubleSide);

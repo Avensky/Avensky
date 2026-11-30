@@ -17,7 +17,7 @@ import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
 import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
-import { prepareSpaceBunsHairline } from "./fittedWardrobe/spaceBunsHairline";
+import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -136,6 +136,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
+        if (fittedHair.name === "Space_Buns") shapeSpaceBunsFringe(copy);
         hairMaterials.push(copy);
       }
       else palette.set(material, copy);

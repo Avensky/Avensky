@@ -83,5 +83,6 @@
     "2.Braid": 1.24
   },
   "wearer_profile": "vesper-top-05",
+  "preserve_strand_tips": ["2.Braid"],
   "lock_normal_blend": 0.7
 }
