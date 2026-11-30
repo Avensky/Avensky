@@ -4,6 +4,7 @@ import { RosterRigHandoff } from "./RosterRigHandoff";
 import { measureFittingBody } from "./fullBodyFraming";
 import { CharacterTurntable } from "./CharacterTurntable";
 import { HairstylePreviewTurn } from "./HairstylePreviewTurn";
+import { useHairstylePreviewTurn } from "./useHairstylePreviewTurn";
 import { usesFittedAnimation } from "./animationFit";
 import { clothingColors } from "./clothingPieces";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -102,7 +103,7 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   const status = scene === null ? "Character model unavailable"
     : pendingUrls.length ? "Loading garments" : unavailable ? "Garment unavailable" : undefined;
   const renderActor = (shown: WardrobePreview, coverage?: { value: number }) => <AssetBoundary key={shown.scene.uuid} fallback={fallback}>
-    <ReadyVillager preview={shown} {...playback} coverage={coverage} />
+    <ReadyVillager preview={shown} requestedHair={look.appearance.hair} {...playback} coverage={coverage} />
   </AssetBoundary>;
   return <>
     {optionalHairUrl && <AssetBoundary key={optionalHairUrl} fallback={<MissingRosterHair url={optionalHairUrl} onReady={onReady} />}>
@@ -127,8 +128,11 @@ function HighCollarMotion({ update }: { update: () => void }) {
   return null;
 }
 
-function ReadyVillager({ preview, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview }) {
-  const { look, scene, garments, garmentBody, corsetScene, corsetSet, hairSource } = preview;
+function ReadyVillager({ preview, requestedHair, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview; requestedHair: string }) {
+  const creator = Boolean(creatorEmotes);
+  const animateHair = Boolean((previewPacks || creator) && !victory);
+  const { shown, turn: hairTurn } = useHairstylePreviewTurn(preview, requestedHair, animateHair, creator, paused);
+  const { look, scene, garments, garmentBody, corsetScene, corsetSet, hairSource } = shown;
   const femaleWithBag = look.female && bag;
   const wetEyes = !victory;
   const fitted = usesFittedAnimation(look);
@@ -148,9 +152,8 @@ function ReadyVillager({ preview, bag, previewPacks, leanFit, mirrorFit, victory
   const model = useCommittedResource(createModel);
   useLayoutEffect(() => { if (model) onSettled?.(true, look.character.id); }, [model, onSettled, look.character.id]);
   return <>
-    {(previewPacks || creatorEmotes) && <HairstylePreviewTurn root={model?.root} hair={look.appearance.hair}
-      creator={Boolean(creatorEmotes)} paused={paused} />}
     {model && <>
+      {animateHair && <HairstylePreviewTurn root={model.root} turn={hairTurn} />}
       <DressContactMotion root={model.root} source={garmentBody} active={Boolean(previewPacks)} />
       <WedgeSandalMotion root={model.root} active={Boolean(previewPacks)} />
       {model.fittedHair && look.appearance.hair === "Space_Buns" && <SpaceBunsMotion root={model.root} hair={model.fittedHair} />}

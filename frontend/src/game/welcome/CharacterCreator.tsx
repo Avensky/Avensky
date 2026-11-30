@@ -9,7 +9,7 @@ import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { GarageBrandTab } from "./GarageBrandTab";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
-import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
+import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairStyles, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
@@ -60,6 +60,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   const nameRow = useRef<HTMLSpanElement>(null);
   const [editingName, setEditingName] = useState(false);
   const [buildSection, setBuildSection] = useState<CreatorBuildSection | null>(null);
+  const [hairDetail, setHairDetail] = useState<string>();
+  const returnHairTile = useRef<string | undefined>(undefined);
+  const inspectedHair = step === "hairstyle" && hairDetail
+    ? availableHairStyles(choice.id).find(style => style.id === hairDetail) : undefined;
+  const hairPending = Boolean(inspectedHair && characterAppearance(choice).hair !== inspectedHair.id);
   const returnTile = useRef<CreatorBuildSection | null>(null);
   const focusBuildChild = useRef(false);
   function chooseBuildSection(section: CreatorBuildSection) {
@@ -73,7 +78,10 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     setBuildSection(null);
   }
   function back() {
-    if (final && buildSection) closeBuildSection();
+    if (inspectedHair) {
+      returnHairTile.current = inspectedHair.id;
+      setHairDetail(undefined);
+    } else if (final && buildSection) closeBuildSection();
     else onBack();
   }
   const scope = useId();
@@ -86,17 +94,22 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       return;
     }
     setEditingName(false);
+    if (step === "hairstyle") {
+      setHairDetail(undefined);
+      returnHairTile.current = undefined;
+    }
     if (final) closeBuildSection();
     onStep(next);
   }
   function advance() {
-    if (busy) return;
+    if (busy || hairPending) return;
     if (!final) go(CREATOR_STEPS[index + 1]);
     else if (canSubmit) onSubmit();
   }
 
   function selectedOption() {
-    return panel.current?.querySelector<HTMLElement>('.creator-color-options [aria-pressed="true"]') ??
+    return panel.current?.querySelector<HTMLElement>("[data-creator-hair-back]") ??
+      panel.current?.querySelector<HTMLElement>('.creator-color-options [aria-pressed="true"]') ??
       panel.current?.querySelector<HTMLElement>('[data-creator-option][aria-pressed="true"]') ??
       panel.current?.querySelector<HTMLElement>("[data-creator-option]") ?? null;
   }
@@ -140,7 +153,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       else go(next);
     } else if (action === "left" || action === "right" || action === "up" || action === "down") {
       const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-creator-option]:not([aria-disabled="true"]), [data-creator-name-nav]') ?? []);
-      if (final && footerAction.current && canSubmit) controls.push(footerAction.current);
+      if (footerAction.current && ((final && canSubmit) || (inspectedHair && !hairPending))) controls.push(footerAction.current);
       const current = active instanceof HTMLElement && controls.includes(active) ? active : selectedOption();
       const next = active === backButton.current ? current : current && nextCreatorControl(controls, current, action);
       next?.focus({ preventScroll: true });
@@ -163,14 +176,19 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     if (panel.current) return bindWelcomeMenuPanel(panel.current);
   }, []);
   useLayoutEffect(() => {
-    if (final && buildSection && focusBuildChild.current) {
+    if (inspectedHair) {
+      panel.current?.querySelector<HTMLElement>("[data-creator-hair-back]")?.focus({ preventScroll: true });
+    } else if (step === "hairstyle" && returnHairTile.current) {
+      panel.current?.querySelector<HTMLElement>(`[data-creator-option="${returnHairTile.current}"]`)?.focus({ preventScroll: true });
+      returnHairTile.current = undefined;
+    } else if (final && buildSection && focusBuildChild.current) {
       focusBuildChild.current = false;
       panel.current?.querySelector<HTMLElement>('[data-build-back]')?.focus({preventScroll:true});
     } else if (final && !buildSection && returnTile.current) {
       panel.current?.querySelector<HTMLElement>('[data-build-tile="'+returnTile.current+'"]')?.focus({preventScroll:true});
       returnTile.current = null;
     } else if (!panel.current?.contains(document.activeElement)) selectedOption()?.focus({ preventScroll: true });
-  }, [step, buildSection, final]);
+  }, [step, buildSection, final, inspectedHair]);
   function keyboard(event: KeyboardEvent) {
     if (event.defaultPrevented || event.target === field.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const key = event.key.toLowerCase();
@@ -193,7 +211,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   return <div className="creator-controls" onKeyDown={keyboard}>
     <header className="garage-entry-header angled-tab-header creator-header">
       <AngledHeaderLeft leading={<GarageBrandTab ref={backButton} className="creator-back"
-        aria-label={final && buildSection ? "Back to character build" : "Back to character selection"} disabled={busy} onPress={back} />}>
+        aria-label={inspectedHair ? "Back to hairstyles" : final && buildSection ? "Back to character build" : "Back to character selection"} disabled={busy} onPress={back} />}>
         <nav className="angled-header-tabs" role="tablist" aria-label="Character creation steps">
           {CREATOR_STEPS.map(key => <AngledGameTab key={key} id={scope + key} aria-label={labels[key]}
             aria-controls={scope + "-panel"} selected={step === key} disabled={busy} onPress={() => go(key)}>
@@ -214,7 +232,14 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       onFocusCapture={event => {
         if (event.target.matches("[data-creator-option],[data-creator-name-nav]")) event.target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }}>
-      <h1>{final ? "Character build" : labels[step]}</h1>
+      {inspectedHair ? <div className="character-build-heading" data-controller-row>
+        <GameButton variant="custom" className="chamfered-frame build-layer-back" data-creator-option="hairstyle-back"
+          data-creator-hair-back disabled={busy} aria-label="Back to hairstyle gallery" onPress={back}>
+          <MenuIcon name="back" /><span>Hairstyles</span>
+        </GameButton>
+        <h1 className="creator-panel-title">{inspectedHair.label}</h1>
+      </div> : !(final && buildSection) && <h1 className="creator-panel-title">{final ? "Character build" : labels[step]}</h1>}
+      {final && buildSection && <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} />}
       {(step === "gender" || step === "looks") && <div key={step} className="creator-options creator-portraits" role="group"
         aria-label={labels[step]}>
         {step === "gender" ? starterFaces.map(({ character, choice: face }) => {
@@ -239,11 +264,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
           </CreatorOption>;
         })}
       </div>}
-      {step === "hairstyle" && <CreatorHairstyles choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
+      {step === "hairstyle" && <CreatorHairstyles choice={choice} onChoice={onChoice} busy={busy}
+        detailId={inspectedHair ? inspectedHair.id : undefined} onInspect={setHairDetail} />}
       {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
-        {buildSection ? <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} /> : <div className="character-build-heading"><strong>Character build</strong></div>}
         {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator voiceLabel={CHARACTER_VOICES.find(item => item.id === voice)?.label ?? "Choose voice"} onOpen={chooseBuildSection}/>}
         {buildSection && buildSection !== "style" && buildSection !== "talents" && buildSection !== "voice" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
         {buildSection === "voice" && <CreatorVoice selected={voice} suggested={suggestedVoice} busy={busy} onSelect={onVoice} />}
@@ -288,7 +313,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     </div>
     <footer className="creator-footer">
       <GameButton ref={footerAction} variant="custom" className="creator-continue" data-creator-continue
-        disabled={busy || (final && !canSubmit)} onPress={advance}>
+        disabled={busy || hairPending || (final && !canSubmit)} onPress={advance}>
         <ControlGlyph controller="A" /><span>{final ? submitLabel : "Continue"}</span>
       </GameButton>
     </footer>

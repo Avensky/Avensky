@@ -37,7 +37,11 @@
   display: grid; gap: clamp(7px,1.5vh,14px); align-content: start;
   text-shadow: 0 1px 4px #000; pointer-events: none;
 }
-.creator-panel > h1 { margin: 0; font-weight: 750; font-size: clamp(1.6rem,3.5vw,3.5rem); line-height: 1.05; }
+.creator-controls .creator-panel-title {
+  display: flex; align-items: center; min-height: 44px; margin: 0;
+  color: var(--garage-menu-accent, var(--app-accent));
+  font-size: calc(1rem * var(--menu-text-scale, 1)); font-style: italic; font-weight: 700; line-height: 1.15;
+}
 .creator-options {
   display: flex; align-items: stretch; flex-wrap: nowrap; gap: clamp(4px,.55vw,8px);
   max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain;
@@ -145,7 +149,6 @@
 @media (orientation:landscape) and (max-height:480px) {
   .welcome-creator { --creator-footer-height: 45px; --creator-edge: 12px; }
   .creator-panel { width: 43%; gap: 4px; }
-  .creator-panel > h1 { font-size: 1.4rem; }
   .creator-panel[data-creator-step="personality"] { width: min(54%, 32rem); }
   .creator-personalities { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
@@ -172,15 +175,6 @@
   gap: 6px;
   overflow: auto;
   pointer-events: auto;
-}
-.creator-panel[data-creator-step="personality"] > h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .creator-panel[data-creator-step="personality"] .creator-personalities {
   align-content: start;

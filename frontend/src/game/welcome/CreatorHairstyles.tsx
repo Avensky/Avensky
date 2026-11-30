@@ -45,10 +45,10 @@ const removablePieces: Partial<Record<string, readonly [RemovableHairPiece, stri
   Flora_01: [["crown_braid", "Crown braid"]],
 };
 
-export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContinue, scope = "roster", detailId, onInspect }: {
+export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = "roster", detailId, onInspect }: {
   detailId?: string; onInspect?: (id: string) => void;
   choice: CharacterChoice; baseChoice?: CharacterChoice;
-  onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; onContinue?: () => void; scope?: "roster" | "catalog";
+  onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; scope?: "roster" | "catalog";
 }) {
   const appearance = characterAppearance(choice);
   const styles = useMemo(() => availableHairStyles(choice.id), [choice.id]);
@@ -62,6 +62,8 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContin
   const selectedStyle = styles.find(style => style.id === appearance.hair);
   const previewLabel = selectedStyle?.label ?? CHARACTER_APPEARANCE_OPTIONS.hair.find(style => style.id === appearance.hair)?.label ?? "Saved hairstyle";
   const firstFocus = useRef(true);
+  const lastDetail = useRef(detailId);
+  const skipFocusPreview = useRef(false);
   const attempt = useRef<AbortController | null>(null);
   const ready = useRef(new Set<string>());
   const [missing, setMissing] = useState<HairExport>();
@@ -72,11 +74,13 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContin
   const options = inspectedStyle ? removablePieces[inspectedStyle] : undefined;
   const catalog = scope === "catalog";
   useLayoutEffect(() => {
-    if (catalog && !detailId) {
+    if (!detailId && lastDetail.current) {
       attempt.current?.abort();
+      skipFocusPreview.current = !catalog;
       setMissing(undefined);
       setMessage("");
     }
+    lastDetail.current = detailId;
   }, [catalog, detailId]);
   const baseAppearance = characterAppearance(baseChoice ?? choice);
   const groomFor = (id: string) => id === appearance.hair ? appearance.hair_groom
@@ -135,31 +139,43 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContin
           src={photo} width={320} height={320} loading="lazy" decoding="async" alt="" /></span>
       : <ProfilePortrait choice={portraits[index]} welcomePreview={scope} hairstylePreview />;
   }
-  const detailIndex = styles.findIndex(style => style.id === detailId);
+  const featuredId = detailId ?? (!catalog ? inspectedStyle : undefined);
+  const featuredIndex = styles.findIndex(style => style.id === featuredId);
+  const featured = featuredIndex < 0 ? null : <div className="hairstyle-detail-picture chamfered-frame" data-hairstyle-portrait={featuredId}>
+    {portrait(styles[featuredIndex], featuredIndex)}
+  </div>;
   return <div className={detailId ? "creator-preview-field hairstyle-detail" : "creator-preview-field"}>
-    {detailIndex >= 0 ? <div className="hairstyle-detail-picture">{portrait(styles[detailIndex], detailIndex)}</div> :
-    <div className="creator-options creator-hairstyles" role="group" aria-label="Hairstyles" data-controller-row data-controller-columns="auto">
-      {styles.map((style, index) => {
-        const selected = appearance.hair === style.id;
-        const pick = () => { onInspect?.(style.id); void pickHair(style.id); };
-        return <CreatorOption className="hairstyle-card" key={style.id} id={style.id} label={style.label} selected={selected}
-          hideTooltip busy={busy} onPick={pick} onFocusOption={() => {
-            // If the saved cut is retired or unavailable, entering the tab
-            // focuses its first replacement without changing the character.
-            if (scope === "roster" && (!firstFocus.current || selectedStyle)) pick();
-            firstFocus.current = false;
-          }} onConfirm={onContinue && (() => {
-            if (!("previewFromFile" in style && style.previewFromFile) || ready.current.has(style.id)) onContinue();
-          })}>
-          {portrait(style, index)}
-        </CreatorOption>;
-      })}
+    {detailId ? featured : <div className={catalog ? "hairstyle-browser" : "hairstyle-browser creator-hairstyle-browser"}>
+      {featured}
+      <div className="creator-hairstyle-choices">
+        <div className="creator-options creator-hairstyles" role="group" aria-label="Hairstyles" data-controller-row data-controller-columns="auto">
+          {styles.map((style, index) => {
+            const selected = appearance.hair === style.id;
+            const pick = () => { onInspect?.(style.id); void pickHair(style.id); };
+            return <CreatorOption className="hairstyle-card" key={style.id} id={style.id} label={style.label} selected={selected}
+              hideTooltip busy={busy} onPick={pick} onFocusOption={() => {
+                // If the saved cut is retired or unavailable, entering the tab
+                // focuses its first replacement without changing the character.
+                if (scope === "roster" && !skipFocusPreview.current && (!firstFocus.current || selectedStyle)) {
+                  void pickHair(style.id);
+                }
+                skipFocusPreview.current = false;
+                firstFocus.current = false;
+              }}>
+              {portrait(style, index)}
+            </CreatorOption>;
+          })}
+        </div>
+        <span className="creator-preview-caption" role="status">{message || previewLabel}</span>
+      </div>
     </div>}
-    {(message || !detailId) && <span className="creator-preview-caption" role="status">{message || previewLabel}</span>}
-    {options && (!catalog || (detailId && (missing || selectedStyle?.id === detailId))) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
+    {detailId && message && <span className="creator-preview-caption" role="status">{message}</span>}
+    {detailId && !catalog && !options && !message && <span className="creator-preview-caption">This cut has no styling options.</span>}
+    {detailId && options && (missing || selectedStyle?.id === detailId) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
       {options.map(([key, label]) => {
         const enabled = groom[key] !== false;
-        return <GameButton key={key} variant="menu" selected={enabled} aria-pressed={enabled} disabled={busy}
+        return <GameButton key={key} variant="menu" selected={enabled} aria-pressed={enabled}
+          data-creator-option={catalog ? undefined : `groom-${key}`} disabled={busy}
           onPress={() => {
             const change = { hair_groom: { ...groom, [key]: !enabled } };
             if (missing) { setFileGroom(change.hair_groom); return; }
@@ -179,7 +195,7 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, onContin
       }
     }} />}
     {missing && <label className="hairstyle-file">Preview from Files
-      <input type="file" aria-label={"Preview " + missing.label + " from Files"} onChange={event => {
+      <input type="file" data-creator-option={catalog ? undefined : "hairstyle-file"} aria-label={"Preview " + missing.label + " from Files"} onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
         if (file) void importPreview(missing, file);

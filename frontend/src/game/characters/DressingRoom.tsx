@@ -542,18 +542,30 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     return <section className="dressing-layer-group" aria-label={title}><h3>{title}</h3><div className="dressing-layer-options" data-controller-row data-controller-columns={columns}>{children}</div></section>;
   }
 
-  const previewActions = onDiscardPreview && (
-    <div className="dressing-preview-actions" data-controller-row>
-      {equipPreview && (
-        <button type="button" className="menu-control" data-equip-outfit title={equipPreview.hint} disabled={equipPreview.disabled} onClick={equipPreview.onEquip}>
-          Equip outfit
-        </button>
-      )}
-      {(!skirtCatalog || inspected) && <button type="button" className="menu-control" data-discard-outfit-preview onClick={() => {
-        onDiscardPreview();
-        if (inspected) closeDetails();
-      }}>Discard preview</button>}
-      {(equipPreview?.hint || !equipPreview) && <small className="dressing-note">
+  function restorePreviewFocus(control: HTMLButtonElement) {
+    if (document.activeElement !== control) return;
+    const next = inspected
+      ? detailsRef.current?.querySelector<HTMLElement>("[data-apparel-title]")
+      : catalogOpen
+        ? catalogRef.current?.querySelector<HTMLElement>("[data-apparel-title]")
+        : categoryRef.current?.querySelector<HTMLElement>("[data-apparel-entry], [data-category]");
+    next?.focus({ preventScroll: true });
+  }
+
+  const previewActions = (onDiscardPreview || skirtCatalog) && (
+    <div className="dressing-preview-actions wardrobe-item-actions" data-controller-row>
+      <button type="button" className="menu-control" data-equip-outfit title={equipPreview?.hint}
+        disabled={!equipPreview || equipPreview.disabled || Boolean(inspected?.unavailable)} onClick={event => {
+          equipPreview?.onEquip();
+          restorePreviewFocus(event.currentTarget);
+        }}>Equip</button>
+      <button type="button" className="menu-control" data-discard-outfit-preview
+        data-restore-equipped={skirtCatalog && !inspected || undefined} disabled={!onDiscardPreview} onClick={event => {
+          onDiscardPreview?.();
+          if (inspected) closeDetails();
+          else restorePreviewFocus(event.currentTarget);
+        }}>Discard</button>
+      {onDiscardPreview && (equipPreview?.hint || !equipPreview) && <small className="dressing-note">
         {equipPreview?.hint ?? "Fitting preview. Use Saved outfits to keep your custom combination."}
       </small>}
     </div>
@@ -636,8 +648,6 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
               onTryOn(setWardrobeRemoval(choice, "skirt", true));
               focusClothingPiece("skirt");
             }}>Remove skirt</button>
-          <button type="button" className="menu-control" data-restore-equipped disabled={!onDiscardPreview}
-            onClick={onDiscardPreview}>Remove preview</button>
         </div>}
         {choosingSkirts && <div className="dressing-category-grid apparel-grid" data-controller-row data-controller-columns="2">
           {["Classic skirts", "Gothic skirts"].map(group =>

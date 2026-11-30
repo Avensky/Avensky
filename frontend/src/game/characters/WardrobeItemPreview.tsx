@@ -28,7 +28,7 @@ export function WardrobeBackArrow({ parent, onBack, body }: { parent: string; on
 export type ItemActions = { onEquip?: () => void; onDiscard: () => void };
 export function ItemPreviewActions({ onEquip, onDiscard }: ItemActions) {
   return <div className="dressing-preview-actions wardrobe-item-actions" data-controller-row>
-    <button type="button" className="menu-control" data-equip-item disabled={!onEquip} onClick={onEquip}>Equip item</button>
-    <button type="button" className="menu-control" data-discard-item-preview onClick={onDiscard}>Discard preview</button>
+    <button type="button" className="menu-control" data-equip-item disabled={!onEquip} onClick={onEquip}>Equip</button>
+    <button type="button" className="menu-control" data-discard-item-preview onClick={onDiscard}>Discard</button>
   </div>;
 }
