@@ -113,7 +113,7 @@ function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
       name: "wardrobe-preview-test",
       enforce: "pre",
       transform(source, id) {
-        if (/\/(?:DressContactMotion|WedgeSandalMotion|HairstylePreviewTurn)\.tsx$/.test(id)) {
+        if (/\/(?:DressContactMotion|WedgeSandalMotion|HairstylePreviewTurn|useHairstylePreviewTurn)\.tsx?$/.test(id)) {
           return source.replace('from "@react-three/fiber"', 'from "virtual:wardrobe-preview"');
         }
         if (id.endsWith("/GarageDriver.tsx")) return source
@@ -137,7 +137,16 @@ function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
           export const prepared = [], committed = [], appliedLooks = [], loadedGarments = [], loadedBodies = [];
           export const assetReads = [];
           export const useThree = selector => selector({ size: { width: 1200 }, invalidate });
-          export const useFrame = () => {};
+          const frames = new Map();
+          export function useFrame(callback, priority = 0) {
+            useLayoutEffect(() => {
+              frames.set(callback, priority);
+              return () => { frames.delete(callback); };
+            }, [callback, priority]);
+          }
+          export function tick(delta) {
+            for (const [callback] of [...frames].sort((a, b) => a[1] - b[1])) callback({ invalidate }, delta);
+          }
           export const CharacterTurntable = ({ children }) => children;
           export const CharacterLoadingEffect = () => createElement("span", { "data-victory-loading": true });
           export const PreviewLoadingStatus = ({ label }) => createElement("span", { role: "status" }, label);
@@ -216,13 +225,18 @@ function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
           }
           export function prepareVillager(scene, { garments, garmentBody, corsetSource }) {
             const root = new Group();
+            const head = new Bone();
+            head.name = "head";
+            root.add(head);
             root.userData.outfit = [scene.name, ...garments.map(({ item }) => item.id)].join(" ");
             loadedGarments.push(garments.map(garment => [garment.scene.name, garment.authoredFit]));
             loadedBodies.push([garmentBody?.parent?.name, corsetSource?.scene.name]);
             prepared.push(root.userData.outfit);
             return { root, dispose() {} };
           }
+          export let mountedRoot;
           export function GarageEmotePlayer({ root }) {
+            useLayoutEffect(() => { mountedRoot = root; }, [root]);
             useLayoutEffect(() => { committed.push(root.userData.outfit); }, [root]);
             return createElement("span", { "data-outfit": root.userData.outfit, "data-model": root.uuid });
           }
@@ -457,6 +471,81 @@ test("staging opens a dress with the shipped body donor on desktop and mobile", 
     }
   } finally {
     await vite.close();
+  }
+});
+
+test("hairstyle swaps happen during the head turn and skip superseded previews", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
+  const globals = { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true });
+  const renderer = createRoot(document.getElementById("root"));
+  let vite;
+  try {
+    vite = await wardrobePreviewServer();
+    const { GarageDriver } = await vite.ssrLoadModule("/src/game/characters/GarageDriver.tsx");
+    const { DEFAULT_CHARACTER, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { useCharacterPreviewStore: view } = await vite.ssrLoadModule("/src/game/characters/characterPreviewStore.ts");
+    const { usePreferencesStore: preferences } = await vite.ssrLoadModule("/src/store/preferences/preferencesStore.ts");
+    const fixture = await vite.ssrLoadModule("virtual:wardrobe-preview");
+    const hair = installedHairStyles(DEFAULT_CHARACTER.id);
+    for (const style of hair.filter(style => ["hair-11", "hair-12"].includes(style.id))) {
+      fixture.makeGarmentAvailable(style.url, { name: style.mesh });
+    }
+    const latest = hair.find(style => style.id === "hair-10");
+    const finishLoad = fixture.delayAsset(latest.url, () => fixture.makeGarmentAvailable(latest.url, { name: latest.mesh }));
+    fixture.makeVillageAvailable("village");
+    view.setState({ camera: "Hair", playbackPaused: false, emote: null, insideCar: false });
+    preferences.setState({ reducedMotion: false });
+    const choose = id => act(async () => renderer.render(createElement(GarageDriver, {
+      choice: { ...DEFAULT_CHARACTER, appearance: { ...DEFAULT_CHARACTER.appearance, hair: id } },
+      previewPacks: true, upright: true,
+    })));
+    const step = (frames, delta = 1 / 60) => act(async () => {
+      for (let frame = 0; frame < frames; frame++) fixture.tick(delta);
+    });
+    const cut = () => fixture.appliedLooks.at(-1)?.appearance.hair;
+    const head = () => fixture.mountedRoot.getObjectByName("head");
+    const atRest = () => Math.abs(head().quaternion.y) < .000001;
+
+    await choose("natural");
+    assert(atRest());
+    await choose("hair-11");
+    await step(1, 3); // First frame after sleeping in demand mode.
+    assert.equal(cut(), "natural");
+    assert(!atRest(), "the outgoing cut starts the gesture");
+
+    await choose("hair-10");
+    await step(30);
+    assert.equal(cut(), "natural", "an older ready cut cannot replace the visible hair while the latest one loads");
+    assert(atRest(), "the abandoned gesture returns to rest");
+
+    await act(async () => finishLoad());
+    await step(6);
+    assert.equal(cut(), "natural");
+    await step(3);
+    assert.equal(cut(), "hair-10");
+    await step(1);
+    assert(head().quaternion.y > .12, "the new rig picks up the head turn near its peak");
+    await step(24);
+    assert(atRest(), "the new cut settles to the base pose without accumulating rotation");
+    assert(!fixture.appliedLooks.some(look => look.appearance.hair === "hair-11"));
+
+    await choose("hair-12");
+    await step(3);
+    assert.equal(cut(), "hair-10");
+    await act(async () => preferences.setState({ reducedMotion: true }));
+    assert.equal(cut(), "hair-12", "reduced motion commits the pending cut immediately");
+    await step(1);
+    assert(atRest());
+  } finally {
+    await act(async () => renderer.unmount());
+    if (vite) await vite.close();
+    dom.window.close();
+    for (const [key, descriptor] of Object.entries(previous)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
   }
 });
 
