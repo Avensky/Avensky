@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
-import { CHARACTER_VOICES } from "./characterVoices";
+import type { CharacterBody } from "../characters/characterStyles";
+import { ROOK_ID } from "../characters/characterCatalog";
+import { selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
+import { VOICE_PACES, nextVoicePace, voicesForBody, type VoicePace } from "./characterVoices";
 import { voiceAuditionSamples, voiceAuditionUrl } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
@@ -10,15 +13,32 @@ function AuditionStatus({ message, stop }: { message: string; stop: () => void }
 }
 
 export function useVoiceAudition() {
+  const character = useSocialStore(selectEquippedCharacter);
+  const [auditionBody, setAuditionBody] = useState<CharacterBody>();
+  const body = auditionBody ?? (character?.id === ROOK_ID ? "male" : "female");
   const [voiceIndex, setVoiceIndex] = useState(0);
+  const [pace, setPace] = useState<VoicePace>("natural");
   const [sampleIndex, setSampleIndex] = useState(0);
   const { playing, message, stop, toggle } = useRecordedVoice();
 
-  const voice = CHARACTER_VOICES[voiceIndex];
+  const voices = voicesForBody(body);
+  const voice = voices[voiceIndex];
+  const pacing = VOICE_PACES.find(option => option.id === pace) ?? VOICE_PACES[0];
   const sample = voiceAuditionSamples[sampleIndex];
   const url = voiceAuditionUrl(voice.id, sample);
 
   const rows: MenuRow[] = [
+    {
+      id: "dialogue-voice-category",
+      label: "Voice category",
+      value: body === "male" ? "Male" : "Female",
+      adjustable: true,
+      action: () => {
+        stop();
+        setAuditionBody(body === "male" ? "female" : "male");
+        setVoiceIndex(0);
+      },
+    },
     {
       id: "dialogue-voice",
       label: "Audition voice",
@@ -27,7 +47,7 @@ export function useVoiceAudition() {
       adjustable: true,
       action: (direction) => {
         stop();
-        const count = CHARACTER_VOICES.length;
+        const count = voices.length;
         setVoiceIndex((index) => (index + direction + count) % count);
       },
     },
@@ -45,11 +65,18 @@ export function useVoiceAudition() {
       },
     },
     {
+      id: "dialogue-voice-pace",
+      label: "Audition pace",
+      value: pacing.label,
+      adjustable: true,
+      action: (direction) => { stop(); setPace(current => nextVoicePace(current, direction)); },
+    },
+    {
       id: "dialogue-play-sample",
       label: playing ? "Stop voice preview" : "Play voice preview",
       description: message || (url ? undefined : "Preview unavailable for this line."),
       disabled: !playing && !url,
-      action: () => toggle(url),
+      action: () => toggle(url, pacing.rate),
     },
   ];
 
