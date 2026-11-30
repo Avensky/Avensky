@@ -41,7 +41,10 @@ style supplies the suggestion unless a single personality trait at rank 3 or
 higher has the highest rank. The creator shows four female or four male voices
 based on the current body and remembers each body's draft selection. Players
 can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
-speed while preserving pitch. Audio settings can switch between the two lists.
+speed while preserving pitch. Audio settings can switch between the two lists and defaults to the equipped
+voice when it belongs to the selected category. Auditions leave the saved voice
+alone. To change a saved character's voice and pace, choose a take under
+**Character → Voice** and press **Equip voice**.
 Older slots retain their voice ID and default to Natural. The older Warm
 profile remains available to saved characters. Garage idles use the original
 pace of the recorded take.

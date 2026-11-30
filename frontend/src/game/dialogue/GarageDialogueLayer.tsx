@@ -7,7 +7,7 @@ import { useLocalCharacter } from "../characters/deviceCharacter";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, type GarageDialogueContext } from "./garageDialogueRuntime";
-import { suggestCharacterVoice } from "./characterVoices";
+import { equippedCharacterVoice } from "./characterVoices";
 import { useGarageDialogueAudio } from "./useGarageDialogueAudio";
 import "./dialogueSubtitle.css";
 
@@ -32,7 +32,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const local = useLocalCharacter(localAllowed && (screen === "main" || screen === "heroes"));
   const choice = saved ?? local;
   const speakerId = dialogueActorKey(owner, slot, choice?.id);
-  const voice = savedVoice ?? suggestCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, {});
+  const voice = equippedCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, savedVoice);
   const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
   const context = blocked || parking || (!subtitles && !voices) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
   const routeKey = JSON.stringify([speakerId, route]);

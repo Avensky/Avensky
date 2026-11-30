@@ -71,3 +71,9 @@ export function suggestCharacterVoice(body: CharacterBody, attitude: CharacterPe
   const preferred = matches.length === 1 ? traitVoices[matches[0]] : styleVoice;
   return alternateVoices[body][preferred] ?? preferred;
 }
+
+export function equippedCharacterVoice(body: CharacterBody, attitude: CharacterPersonality | undefined, saved?: CharacterVoiceId | null) {
+  // Warm predates the category picker and remains valid for saved slots.
+  if (saved === "warm" || (saved && voicesForBody(body).some(voice => voice.id === saved))) return saved;
+  return suggestCharacterVoice(body, attitude, {});
+}

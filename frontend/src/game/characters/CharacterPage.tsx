@@ -681,8 +681,8 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       {tab === "body" && <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={wardrobeNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />}
-      {isBuildTab(tab) && <CharacterDetails section={tab} name={characterName} gender={choice.identity ?? character.gender} body={choice.id === ROOK_ID ? "male" : "female"}
-        voice={voice ?? undefined} voicePace={voiceSlot?.voice_pace ?? undefined}
+      {isBuildTab(tab) && <CharacterDetails section={tab} name={characterName} gender={choice.identity ?? character.gender} body={(saved ?? choice).id === ROOK_ID ? "male" : "female"}
+        voice={voice ?? undefined} voicePace={voiceSlot?.voice_pace ?? undefined} voiceOwner={connectedOwner} voiceSlotId={slotId}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
         onPreview={playEmote} progressionDisabled={!editingAllowed} />}
       {tab === "emotes" && <div className="character-emote-inspector">

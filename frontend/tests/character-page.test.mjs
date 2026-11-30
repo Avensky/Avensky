@@ -62,6 +62,7 @@ function bodyEditor(click) {
 
 test("Character station opens each growth tab and keeps rank edits when switching views", async () => {
   const { close } = characterTestDom();
+  const originalAudio = Object.getOwnPropertyDescriptor(globalThis, "Audio");
   let vite, root;
   try {
     vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
@@ -72,11 +73,22 @@ test("Character station opens each growth tab and keeps rank edits when switchin
     const { useSocialStore: social } = await load("store/social/socialStore.ts");
     const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
     const { routeMenuAction } = await load("controls/inputRouting.ts");
+    const client = await load("net/socialClient.ts");
+    const requests = [];
+    client.setSocialConnection({ readyState: WebSocket.OPEN, send: value => requests.push(JSON.parse(value)) });
+    const previews = [];
+    Object.defineProperty(globalThis, "Audio", { configurable: true, value: class {
+      constructor(url) { this.url = url; }
+      async play() { previews.push(this.url); }
+      pause() {}
+      removeAttribute() {}
+      load() {}
+    } });
     prefs.setState({ menuHeaderStyle: "angled" });
     social.setState({ view: { profile: {
       id: "growth-driver", active_character_id: "growth-slot", name: "Mara",
       characters: [{ id: "growth-slot", name: "Mara", style: "street", level: 1, voice_profile: "warm" }],
-      progression: { character: DEFAULT_CHARACTER },
+      progression: { character: DEFAULT_CHARACTER, cosmetics_revision: 1 },
     } } });
     ui.getState().setScreen("heroes", "character");
     const { createRoot } = await import("react-dom/client");
@@ -110,13 +122,52 @@ test("Character station opens each growth tab and keeps rank edits when switchin
     await act(async () => [...tree.querySelectorAll("[aria-pressed]")].find(button => button.textContent.trim() === "Interests").click());
     assert.notEqual(tree.querySelector(".character-talent-branches").textContent, stats);
     await select("voice");
-    assert.match(panel().textContent, /Saved voice: Warm/);
+    assert.match(panel().textContent, /Equipped voice Warm/);
     await act(async () => panel().querySelector('[data-creator-option="voice-bright"]').click());
     assert.equal(panel().querySelector('[data-creator-option="voice-bright"]').getAttribute("aria-pressed"), "true");
-    assert.match(panel().textContent, /Saved voice: Warm/);
+    assert.match(panel().textContent, /Equipped voice Warm/);
+    assert.equal(panel().querySelector('[data-creator-option="voice-grounded"]'), null);
+    await act(async () => panel().querySelector('[data-creator-option="voice-play"]').click());
+    assert.match(previews.at(-1), /bright-garage\.enter\.001\.mp3$/);
+    assert.equal(requests.length, 0, "audition does not equip the voice");
+    await act(async () => panel().querySelector('[aria-label="Equip voice"]').click());
+    const request = requests.at(-1);
+    assert.equal(request.action, "character_voice_equip");
+    assert.equal(request.character_id, "growth-slot");
+    assert.equal(request.voice_profile, "bright");
+    assert.match(panel().textContent, /Equipped voice Warm/);
+    const current = social.getState().view.profile;
+    await act(async () => client.receiveSocialResult({ request_id: request.request_id, ok: true, data: {
+      profile: { ...current, characters: [{ ...current.characters[0], voice_profile: "bright", voice_pace: "natural" }],
+        progression: { ...current.progression, cosmetics_revision: 2 } },
+    } }));
+    assert.match(panel().textContent, /Equipped voice Bright/);
     await select("attributes");
     assert.equal(rank("dexterity").getAttribute("aria-label"), after);
+    const { useVoiceAudition } = await load("game/dialogue/useVoiceAudition.tsx");
+    let audition;
+    function AudioSettingsPreview() {
+      audition = useVoiceAudition();
+      return audition.status;
+    }
+    await act(async () => root.render(h(AudioSettingsPreview)));
+    const row = id => audition.rows.find(item => item.id === `dialogue-${id}`);
+    assert.equal(row("voice-category").value, "Female");
+    assert.equal(row("voice").value, "Bright");
+    await act(async () => row("play-sample").action(1));
+    assert.match(previews.at(-1), /bright-garage\.enter\.001\.mp3$/);
+    await act(async () => row("voice-category").action(1));
+    assert.equal(row("voice-category").value, "Male");
+    await act(async () => row("voice-category").action(1));
+    assert.equal(row("voice-category").value, "Female");
+    await act(async () => row("voice").action(1));
+    assert.equal(row("voice").value, "Velvet");
+    await act(async () => row("play-sample").action(1));
+    assert.match(previews.at(-1), /velvet-garage\.enter\.001\.mp3$/);
+    assert.equal(social.getState().view.profile.characters[0].voice_profile, "bright");
   } finally {
+    if (originalAudio) Object.defineProperty(globalThis, "Audio", originalAudio);
+    else delete globalThis.Audio;
     if (root) await act(async () => root.unmount());
     await vite?.close();
     close();
