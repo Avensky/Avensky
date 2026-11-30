@@ -55,6 +55,17 @@ box("crane-boom", "Quay crane boom", [23, 20.75, 78], [29, 1.1, 1.6], "#d58a4f")
 box("crane-cab", "Quay crane cab", [17, 18.2, 78], [3, 2.5, 3.2], "#66594b");
 box("crane-cable", "Container hoist", [34, 12.5, 78], [.14, 8.2, .14], "#525250", false);
 box("crane-load", "Suspended container", [34, 10, 78], [5.8, 2.5, 2.45], "#a7654b");
+// A narrow quay service loop rejoins behind the gantry. Both streets are normal
+// editable placements with the same pavement for the lane map and Rapier.
+for (const [id, x, z, width, depth] of [
+    ["west-pit-lane", -71, -248, 8, 24],
+    ["west-pit-return", -62.5, -260, 17, 8],
+]) {
+    layout.objects.push({id, name: id === "west-pit-lane" ? "Quay pit lane" : "Grid return",
+        piece: "coastal-road", position: [x, 0, z], size: [width, .08, depth],
+        yaw: 0, color: "#454c50", locked: false, solid: true,
+        parts: [{shape: "box", position: [0,.5,0], size: [1,1,1]}]});
+}
 // The authored parking rig and road cars face +Z at zero yaw. Both teams draw from the same collision-checked queue.
 layout.spawns = ["red", "blue"].flatMap(team => Array.from({ length: 10 }, (_, i) => ({
     id: "spawn-" + team + "-" + i, team, yaw: 0, position: [ox + (i % 2 === 0 ? 0 : 7), oy, oz + 13 + Math.floor(i / 2) * 8],

@@ -8,8 +8,8 @@ export type NavigationMission = {
 // Mission adapters can publish an objective without replacing the user's GPS route.
 // Today's sandbox supplies none; no match state is invented by the HUD.
 export const useNavigationStore = create<{
-  destination: Point | null;
-  setDestination: (p: Point | null) => void;
+  destination: (Point & {y?:number}) | null;
+  setDestination: (p: (Point & {y?:number}) | null) => void;
   mission: NavigationMission | null;
   setMission: (mission: NavigationMission | null) => void;
 }>((set) => ({

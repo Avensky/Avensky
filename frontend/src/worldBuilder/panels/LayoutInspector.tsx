@@ -16,6 +16,7 @@ import { useEditorPreferences } from "../state/editorPreferences";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
 import { SpawnInspector } from "./SpawnInspector";
 import { CARRIER,DESTROYER } from "../generation/harborPieces";
+import { TransportInspector } from "./TransportInspector";
 import { CoastalGenerator } from "./CoastalGenerator";
 export function LayoutInspector({
   planOnly,
@@ -60,7 +61,7 @@ export function LayoutInspector({
     })),
   );
   const [tab, setTab] = useState<
-    "selection" | "world" | "spawns" | "scene" | "snapping" | "files" | "combat"
+    "selection" | "world" | "spawns" | "scene" | "snapping" | "files" | "combat" | "lanes"
   >(() => (s.selectedSpawn ? "spawns" : "selection"));
   useEffect(
     () =>
@@ -104,6 +105,7 @@ export function LayoutInspector({
           [
             "selection",
             "spawns",
+            "lanes",
             "world",
             "scene",
             "snapping",
@@ -507,6 +509,7 @@ export function LayoutInspector({
           )}
         </>
       )}
+      {tab === "lanes" && s.doc && <TransportInspector doc={s.doc} />}
       {tab === "combat" && <CombatAuthoringPanel />}
       {tab === "spawns" && <SpawnInspector />}
       {tab === "scene" && (

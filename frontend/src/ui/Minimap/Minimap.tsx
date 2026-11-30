@@ -1,3 +1,8 @@
+import { buildDrivingMap } from "../../navigation/lanes/drivingLanes";
+import { lanePath, locateLane, routePoints } from "../../navigation/lanes/laneRoute";
+import { bindCircuit, quayCircuit } from "../../navigation/lanes/quayCircuit";
+import { linePoints } from "../../navigation/lanes/lanePilot";
+import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
 import {HarborChart,harborRoads,isHarbor} from "./HarborChart";
@@ -91,6 +96,8 @@ const MissionReadout = memo(function MissionReadout() {
   );
 });
 function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean;tacticalMap?:boolean }) {
+  const [showCircuit,setShowCircuit]=useState(false);
+  const height=useMapTelemetryStore(s=>s.y);
   const press=useRef<{id:number;x:number;y:number;maxTravel:number;time:number;session:string|null;point:{x:number;z:number};cancelled:boolean}|null>(null);
   const [cursor,setCursor]=useState({u:.5,v:.5});
   const ping=useTacticalStore(s=>s.ping),session=useTacticalStore(s=>s.session);
@@ -112,7 +119,22 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     [notice, setNotice] = useState("");
   const objective = useNavigationStore((s) => s.mission?.target);
   const modern = usePreferencesStore(s => s.hudGroups.futuristic);
-  const harbor = isHarbor(map?.map_id)?map?.authored_layout:undefined;
+  const gate=map?.map_id==="harbor_gate";
+  const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
+  const layout=map?.authored_layout;
+  const closed=useMotionView(s=>layout?destroyedAssetKey(s.snapshot?.asset_health):"");
+  const lanes=useMemo(()=>layout && layout.repeat===false ? buildDrivingMap(layout.objects,new Set(closed.split("|"))) : null,[layout,closed]);
+  // A blocked authored network still owns routing. Falling back to nearby
+  // collider boxes here would draw a route straight through a closure.
+  const directed=lanes && (gate || lanes.junctions.length>0)?lanes:null;
+  const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
+  const circuit=useMemo(()=>gate && directed && layout ? bindCircuit(directed,layout.objects,quayCircuit):null,[gate,directed,layout]);
+  const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
+  const networkLines=useMemo(()=>{
+    const paths={road:[] as string[],trolley:[] as string[]};
+    for(const l of lanes?.lanes??[]) paths[l.mode].push(`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`);
+    return {road:paths.road.join(""),trolley:paths.trolley.join("")};
+  },[lanes]);
   const bridgeId=useMemo(()=>harbor?.objects.find(o=>o.piece==="canal-breakable")?.id,[harbor]);
   const collapsed=useMotionView(s=>!!bridgeId && s.snapshot?.asset_health?.[bridgeId]===0);
   const boxes = useMemo(() => harbor ? harborRoads(harbor,collapsed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,collapsed]);
@@ -120,7 +142,14 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
-  const navigating = destination !== null;
+  const hasRoads=directed ? openRoads : graph.roads.length>0;
+  const navigating = destination !== null && !directed;
+  const driver=useMemo(()=>directed && destination && x!==null && z!==null ?
+    locateLane(directed,{x,z,y:height??undefined},yaw===null?undefined:yaw*Math.PI/180):null,[directed,destination,x,z,height,yaw]);
+  const goal=useMemo(()=>directed && destination?locateLane(directed,destination):null,[directed,destination]);
+  const from=driver?.lane, to=goal?.lane, forward=(driver?.t??0)<=(goal?.t??0);
+  const itinerary=useMemo(()=>directed && from!==undefined && to!==undefined ?
+    lanePath(directed,{lane:from,t:forward?0:1},{lane:to,t:0}):null,[directed,from,to,forward]);
   const start = useMemo(
     () => navigating && x !== null && z !== null ? nearestRoad(graph, { x, z }) : null,
     [graph, navigating, x, z],
@@ -130,10 +159,15 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     ei = end?.index ?? -1;
   const middle = useMemo(() => roadRoute(graph, si, ei), [graph, si, ei]);
   const route = useMemo(() => {
+    if(directed) {
+      if(!driver || !goal || !itinerary || driver.distance>80 || goal.distance>80) return null;
+      const points=routePoints(directed,itinerary,driver.point,goal.point);
+      return {points:linePoints(points),metres:pathDistance(points)};
+    }
     if (!start || !end || !middle || start.distance > 80 || end.distance > 80) return null;
     const points = [start.point, ...middle, end.point];
     return { points: points.map(p => `${p.x},${p.z}`).join(" "), metres: pathDistance(points) };
-  }, [start, end, middle]);
+  }, [start, end, middle, directed, driver, goal, itinerary]);
   const metres = route?.metres ?? null;
   const units =
     metres === null
@@ -179,11 +213,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     }else setNotice("");
     // The marker records the displayed map coordinate, including off-road clicks.
     // Road navigation still snaps to a known road, and never changes on an off-road miss.
-    const p=nearestRoad(graph,point);
+    const p=directed?locateLane(directed,{...point,y:height??undefined}):nearestRoad(graph,point);
     if(p&&p.distance<=80)set(p.point);
     else if(!key)setNotice("SELECT A ROAD");
   }
-  const idlePrompt = modern && circular && map && graph.roads.length > 0 && x !== null && !destination && !notice;
+  const idlePrompt = modern && circular && map && hasRoads && x !== null && !destination && !notice;
   return (
     <>
       <div className="map-viewport" data-circular={circular}>
@@ -212,8 +246,12 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           {harbor && <g fill="#41504f">{harbor.objects.filter(o=>o.piece==="coastal-land").map(o=><rect key={o.id}
              x={o.position[0]-o.size[0]/2} y={o.position[2]-o.size[2]/2} width={o.size[0]} height={o.size[2]}/>)}</g>}
           <RoadLayer roads={visibleRoads} />
-          {harbor && <HarborChart layout={harbor} range={range}/>}
+          {harbor && !gate && <HarborChart layout={harbor} range={range}/>}
           {showBuildings && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={range} />}
+          {networkLines.road && <path d={networkLines.road} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
+          {networkLines.trolley && <path d={networkLines.trolley} fill="none" stroke="#6bd9ba" strokeWidth="1.5" pointerEvents="none"/>}
+          {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
+            <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>Harbor starting grid</title></circle></g>}
           {route && (
             <polyline
               points={route.points}
@@ -265,19 +303,18 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         <span className="map-north">N</span>
         <MissionReadout />
       </div>
-      {harbor && !circular && <small className="harbor-chart-key">F · FUEL　 R · REPAIR　 DARK SECTORS · UNSURVEYED</small>}
+      {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL　 R · REPAIR　 DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
+        {gate && <button type="button" aria-label="Show Quayside Circuit" title={circuit?"Quayside Circuit":"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>setShowCircuit(!showCircuit)}>{circular?"⚑":"Circuit"}</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
         <button
           aria-label="GPS destination ahead"
-          disabled={x === null || !graph.roads.length}
+          disabled={x === null || !hasRoads}
           onClick={() => {
             const a = ((yaw ?? 0) * Math.PI) / 180,
-              p = nearestRoad(graph, {
-                x: px + Math.sin(a) * 250,
-                z: pz + Math.cos(a) * 250,
-              });
+              ahead = {x:(x??px)+Math.sin(a)*250,z:(z??pz)+Math.cos(a)*250},
+              p = directed?locateLane(directed,{...ahead,y:height??undefined}):nearestRoad(graph,ahead);
             if (p) set(p.point);
           }}
         >
@@ -303,7 +340,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {notice ||
           (!map
             ? "MAP UNAVAILABLE"
-            : !graph.roads.length
+            : !hasRoads
               ? "ROAD DATA UNAVAILABLE"
               : x === null
                 ? "GPS UNAVAILABLE"

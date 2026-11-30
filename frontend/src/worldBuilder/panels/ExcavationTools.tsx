@@ -40,6 +40,7 @@ export function ExcavationTools() {
     <h3>Road, tunnel & canal excavation</h3>
     <p>Cuts unlocked mountain colliders. Preview the physical shapes before applying. Existing roads and buildings stay editable.</p>
     <label className="le-title-label">Route type<select aria-label="Excavation route type" value={kind} onChange={e => { clear(); setKind(e.target.value as RouteKind); }}>
+      <option value="trolley">Trolley track</option><option value="trolley-tunnel">Trolley tunnel</option>
       <option value="road">Open mountain road cut</option><option value="tunnel">Hillside tunnel</option>
       <option value="underpass">Urban underpass</option><option value="canal">Open canal</option><option value="canal-tunnel">Mountain canal tunnel</option>
     </select></label>

@@ -250,6 +250,39 @@ mod tests {
     }
 
     #[test]
+    fn staging_quayside_circuit_has_tire_support_and_vehicle_clearance() {
+        let source: serde_json::Value = serde_json::from_str(include_str!("../assets/blocks/harbor_gate_colliders.json")).unwrap();
+        let layout: AuthoredLayout = serde_json::from_value(source["authored_layout"].clone()).unwrap();
+        let lanes: serde_json::Value = serde_json::from_str(include_str!("../assets/navigation/harbor_gate.json")).unwrap();
+        let points: Vec<Point<f32>> = lanes["circuits"][0]["points"].as_array().unwrap().iter()
+            .map(|p| point![p["x"].as_f64().unwrap() as f32,p["y"].as_f64().unwrap() as f32,p["z"].as_f64().unwrap() as f32]).collect();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        layout.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+        let mut queries = QueryPipeline::new();
+        queries.update(&colliders);
+        let filter = QueryFilter::default().exclude_sensors();
+        let car = Cuboid::new(vector![0.87, 0.58, 1.98]);
+        for pair in points.windows(2) {
+            let delta = pair[1] - pair[0];
+            let yaw = delta.x.atan2(delta.z);
+            let steps = (delta.norm() / 1.5).ceil().max(1.0) as usize;
+            for i in 0..steps {
+                let p = pair[0] + delta * (i as f32 / steps as f32);
+                let pose = Isometry::new(vector![p.x, p.y+0.92, p.z], Vector::y()*yaw);
+                assert!(queries.intersection_with_shape(&bodies,&colliders,&pose,&car,filter).is_none(),
+                    "obstruction on the circuit at {p:?}");
+                for side in [-0.78, 0.78] {
+                    let origin = point![p.x+side*yaw.cos(),p.y+0.7,p.z-side*yaw.sin()];
+                    let hit = queries.cast_ray_and_get_normal(&bodies,&colliders,&Ray::new(origin,-Vector::y()),1.15,false,filter);
+                    assert!(hit.is_some_and(|(_,h)| h.normal.y>0.75 && h.time_of_impact>0.34),
+                        "unsupported wheel on the circuit at {origin:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn harbor_exchange_has_drivable_bores_and_navigable_water_below_the_bridge() {
         let file: serde_json::Value = serde_json::from_str(include_str!("../assets/blocks/harbor_exchange_colliders.json")).unwrap();
         let doc: AuthoredLayout = serde_json::from_value(file["authored_layout"].clone()).unwrap();
@@ -264,6 +297,14 @@ mod tests {
             colliders.iter().filter_map(|(_, c)| c.shape().cast_ray(c.position(), &ray, length, true))
                 .min_by(f32::total_cmp)
         };
+        for x in [41., 42., 43.] {
+            assert!(hit(point![x, 3., -89.], Vector::z(), 190.).is_none(), "trolley passage");
+            for (z, ceiling) in [(-36., 9.5), (66., 4.9)] {
+                let bed = hit(point![x, 2., z], -Vector::y(), 4.).unwrap();
+                let roof = hit(point![x, 2., z], Vector::y(), 10.).unwrap();
+                assert!((bed - 1.9).abs() < 0.01 && (2. + roof - ceiling).abs() < 0.01);
+            }
+        }
         // Probe a vehicle-sized width at several roof clearances, end to end.
         for x in [-66., 62.] {
             for lateral in [-5.5, 0., 5.5] {

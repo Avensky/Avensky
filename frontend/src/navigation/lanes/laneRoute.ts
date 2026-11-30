@@ -1,0 +1,78 @@
+import { distance, interpolate, laneTurn, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
+
+export type LanePosition = {
+  lane: number;
+  t: number;
+  point: LanePoint;
+  distance: number;
+};
+
+export function locateLane(map: DrivingMap, p: {
+  x: number;
+  z: number;
+  y?: number;
+}, heading?: number, mode: Transport = "road", road?: string): LanePosition | null {
+  let best: LanePosition | null = null, score = Infinity;
+  for (const [lane, l] of map.lanes.entries()) {
+    if (l.mode !== mode || (road !== undefined && l.road !== road))
+      continue;
+    const dx = l.end.x - l.start.x, dz = l.end.z - l.start.z, length = Math.hypot(dx, dz);
+    const t = Math.max(0, Math.min(1, ((p.x - l.start.x) * dx + (p.z - l.start.z) * dz) / (length * length)));
+    const point = interpolate(l.start, l.end, t);
+    const gap = Math.hypot(p.x - point.x, p.z - point.z, p.y === undefined ? 0 : p.y - point.y);
+    const alignment = heading === undefined ? 0 : 1 - (Math.sin(heading) * dx + Math.cos(heading) * dz) / length;
+    const cost = gap + alignment * 5;
+    if (cost < score) {
+      best = { lane, t, point, distance: gap };
+      score = cost;
+    }
+  }
+  return best;
+}
+/** Dijkstra on legal exits only. A destination behind the driver on the same
+ * one-way lane requires a legal lap back to that lane. */
+
+export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t">, end: Pick<LanePosition, "lane" | "t">): number[] | null {
+  if (start.lane === end.lane && start.t <= end.t)
+    return [start.lane];
+  const cost = new Map<number, number>(), parent = new Map<number, number>(), open = new Set<number>();
+  function visit(from: number, to: number, d: number) {
+    if (d >= (cost.get(to) ?? Infinity))
+      return;
+    cost.set(to, d);
+    parent.set(to, from);
+    open.add(to);
+  }
+  const first = map.lanes[start.lane];
+  for (const n of first.next)
+    visit(-1, n, distance(first.end, map.lanes[n].start));
+  while (open.size) {
+    let current = -1, best = Infinity;
+    for (const n of open)
+      if (cost.get(n)! < best) {
+        current = n;
+        best = cost.get(n)!;
+      }
+    if (current === end.lane) {
+      const path = [];
+      for (let n = current; n !== -1; n = parent.get(n)!)
+        path.push(n);
+      return [start.lane, ...path.reverse()];
+    }
+    open.delete(current);
+    const l = map.lanes[current];
+    for (const n of l.next)
+      visit(current, n, best + l.length + distance(l.end, map.lanes[n].start));
+  }
+  return null;
+}
+
+export function routePoints(map: DrivingMap, path: number[], start: LanePoint, end: LanePoint) {
+  const points = [start];
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = map.lanes[path[i]], b = map.lanes[path[i + 1]];
+    points.push(a.end, ...laneTurn(a, b));
+  }
+  points.push(end);
+  return points.filter((p, i) => !i || distance(p, points[i - 1]) > .005);
+}

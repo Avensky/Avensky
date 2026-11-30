@@ -18,9 +18,13 @@ Harbor Gate is the free-drive edition of Harbor Canal Blue. The team arena keeps
 
 ## First race and rides from the phone
 
-The starting grid is a meeting point. The proposed first timed race follows the quay, crosses the canal bridge, and finishes back at this grid among other players. Give a first-time driver a brief, private starting countdown once the race exists. The crane should stay in sight as they cross into the shared district. Returning drivers can roll straight onto the same avenue.
+The **Quayside Circuit** starts at the amber gantry. Cross the stone causeway, turn onto the east quay, cross back over the breakable bridge and use the west pit lane to rejoin the grid. Select **Circuit** on the Harbor Gate GPS to see the lap. A closed span disconnects the course.
 
-For a ride from the phone, store a directed lane centerline and its junction connections with each road placement. Either end of a two-way street can connect to a junction. Ramps and overpasses connect only at authored junctions with compatible elevations. The minimap and the dispatcher can both read that network. The player waits at a reachable curb, boards, and rides along the route. If rerouting fails while a car is stuck, move the same trip to a clear, forward-facing main-road lane and keep its passenger and destination.
+In **World Builder → Inspector → Lanes**, choose **Run test lap** to watch a simulated driver steer the circuit. The map and the exported lane JSON follow the current draft. Road direction, socket geometry, altitude and trolley track determine which turns connect. **Apply & Test Drive** installs the authored collision shapes in the test world. To rebuild the installed lane file after editing the district, run `node scripts/build-driving-map.mjs`. Regenerate curved highway samples with `node scripts/build-highway-lanes.mjs` when the kit meshes or sockets change.
+
+Open **Harbor Exchange** for a stacked crossing. The east-bank trolley track passes under the viaduct before entering a bore through the bluff. Use the Lanes panel’s transport and elevation filters to inspect the decks. Excavation can author graded road or trolley passages, including curved cuts through editable mountains. The track bed, rails and tunnel lining remain selectable in the editor. **Neighborhood frontage** previews homes beside supported ground streets and can reserve one home plot before placing the batch. Undo restores the previous layout.
+
+The test driver uses a bicycle model. The server checks the installed circuit with a car-sized Rapier clearance sweep and two tire-support probes. Timed races, multiplayer traffic, passenger trolley service and home ownership are future work. The phone ride can use the same directed lanes to choose a reachable pickup, route a car and recover a blocked trip on a clear road segment.
 
 ## Planned next update — queue from the hub
 

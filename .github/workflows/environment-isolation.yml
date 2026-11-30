@@ -10,6 +10,16 @@ on:
       - "frontend/tests/garage-session-navigation.test.mjs"
       - "deploy/staging-access/*.mjs"
       - "frontend/.env*"
+      - "frontend/src/navigation/lanes/**"
+      - "frontend/src/worldBuilder/generation/**"
+      - "frontend/src/worldBuilder/panels/TransportInspector.tsx"
+      - "frontend/tests/driving-lanes.test.mjs"
+      - "avenlab-server/src/world/authored_layout.rs"
+      - "avenlab-server/src/assets/navigation/**"
+      - "avenlab-server/src/assets/blocks/harbor_gate_colliders.json"
+      - "avenlab-server/src/assets/blocks/harbor_exchange_colliders.json"
+      - "scripts/build-driving-map.mjs"
+      - "scripts/build-highway-lanes.mjs"
       - "avenlab-server/src/deployment_env.rs"
       - "avenlab-server/src/main.rs"
       - "avenlab-server/src/server.rs"
@@ -49,6 +59,12 @@ jobs:
           node scripts/sync-world-builder-map.mjs
           cd frontend
           node --test --test-concurrency=1 tests/garage-drive-admission.test.mjs tests/garage-departure-route.test.mjs
+      - name: Verify the editable transport maps and first circuit
+        run: |
+          node scripts/build-harbor-exchange.mjs --check
+          node scripts/build-highway-lanes.mjs --check
+          node scripts/build-driving-map.mjs --check
+          node --test frontend/tests/driving-lanes.test.mjs frontend/tests/excavation.test.mjs
       - name: Verify game recovery after reconnect and fresh sign-in
         run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
         working-directory: frontend
@@ -67,6 +83,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml account_survives_a_restart
       - name: Verify staging admission and active-session replacement
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
+      - name: Verify trolley clearance under the viaduct and through the east bluff
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
       - name: Switch devices with the sign-in portal and live game
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml

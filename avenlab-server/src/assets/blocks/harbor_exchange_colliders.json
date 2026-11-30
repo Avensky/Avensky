@@ -11788,6 +11788,517 @@
             "solid": true
           }
         ]
+      },
+      {
+        "id": "east-trolley-bluff",
+        "name": "east-trolley-bluff",
+        "piece": "mountain-trolley",
+        "position": [
+          42,
+          0,
+          66
+        ],
+        "size": [
+          18,
+          11,
+          32
+        ],
+        "yaw": 0,
+        "color": "#69736a",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              -0.375,
+              0.5,
+              0
+            ],
+            "size": [
+              0.25,
+              1,
+              1
+            ],
+            "solid": true
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.375,
+              0.5,
+              0
+            ],
+            "size": [
+              0.25,
+              1,
+              1
+            ],
+            "solid": true
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.7681818181818181,
+              -0.03125
+            ],
+            "size": [
+              0.5,
+              0.4636363636363638,
+              0.9375
+            ],
+            "solid": true
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.21875,
+              0.7681818181818181,
+              0.46875
+            ],
+            "size": [
+              0.0625,
+              0.4636363636363638,
+              0.0625
+            ],
+            "solid": true
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.21875,
+              0.7681818181818181,
+              0.46875
+            ],
+            "size": [
+              0.0625,
+              0.4636363636363638,
+              0.0625
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-10-0-floor",
+        "name": "route-10-0-floor",
+        "piece": "trolley-track",
+        "position": [
+          42,
+          -0.4,
+          -23
+        ],
+        "size": [
+          6.618802153517006,
+          0.5,
+          134.74
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-10-0-rail-left",
+        "name": "route-10-0-rail-left",
+        "piece": "trolley-rail",
+        "position": [
+          41.2825,
+          0.1,
+          -23
+        ],
+        "size": [
+          0.075,
+          0.09,
+          134.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "route-10-0-rail-right",
+        "name": "route-10-0-rail-right",
+        "piece": "trolley-rail",
+        "position": [
+          42.7175,
+          0.1,
+          -23
+        ],
+        "size": [
+          0.075,
+          0.09,
+          134.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-floor",
+        "name": "route-11-0-floor",
+        "piece": "trolley-track",
+        "position": [
+          42,
+          -0.4,
+          64.5
+        ],
+        "size": [
+          6.618802153517006,
+          0.5,
+          41.74
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-rail-left",
+        "name": "route-11-0-rail-left",
+        "piece": "trolley-rail",
+        "position": [
+          41.2825,
+          0.1,
+          64.5
+        ],
+        "size": [
+          0.075,
+          0.09,
+          41.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-rail-right",
+        "name": "route-11-0-rail-right",
+        "piece": "trolley-rail",
+        "position": [
+          42.7175,
+          0.1,
+          64.5
+        ],
+        "size": [
+          0.075,
+          0.09,
+          41.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-wall-left",
+        "name": "route-11-0-wall-left",
+        "piece": "excavated-retaining-wall",
+        "position": [
+          38.9905989232415,
+          0.1,
+          64.5
+        ],
+        "size": [
+          0.6,
+          4.8,
+          41.18
+        ],
+        "yaw": 0,
+        "color": "#929a9c",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-wall-right",
+        "name": "route-11-0-wall-right",
+        "piece": "excavated-retaining-wall",
+        "position": [
+          45.0094010767585,
+          0.1,
+          64.5
+        ],
+        "size": [
+          0.6,
+          4.8,
+          41.18
+        ],
+        "yaw": 0,
+        "color": "#929a9c",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-11-0-roof",
+        "name": "route-11-0-roof",
+        "piece": "excavated-tunnel-roof",
+        "position": [
+          42,
+          4.8999999999999995,
+          64.5
+        ],
+        "size": [
+          6.618802153517006,
+          0.6,
+          41.74
+        ],
+        "yaw": 0,
+        "color": "#787f83",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-12-0-floor",
+        "name": "route-12-0-floor",
+        "piece": "trolley-track",
+        "position": [
+          42,
+          -0.4,
+          93.5
+        ],
+        "size": [
+          6.618802153517006,
+          0.5,
+          17.74
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "route-12-0-rail-left",
+        "name": "route-12-0-rail-left",
+        "piece": "trolley-rail",
+        "position": [
+          41.2825,
+          0.1,
+          93.5
+        ],
+        "size": [
+          0.075,
+          0.09,
+          17.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "route-12-0-rail-right",
+        "name": "route-12-0-rail-right",
+        "piece": "trolley-rail",
+        "position": [
+          42.7175,
+          0.1,
+          93.5
+        ],
+        "size": [
+          0.075,
+          0.09,
+          17.04
+        ],
+        "yaw": 0,
+        "color": "#a6a9a6",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
       }
     ],
     "ground": false,
