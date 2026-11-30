@@ -1,7 +1,8 @@
 # Avensky dialogue catalog v1
 
 Status: draft catalog and client director with local garage/workshop adapters.
-No generated audio; no Rust/network dialogue adapters. Browser build and device review pending.
+Fixed audio is available for local auditions. Gameplay uses subtitles, and there are
+no Rust/network dialogue adapters.
 The versioned JSON is independent of the voice engine and the runtime.
 
 ## Authoring
@@ -30,24 +31,48 @@ The versioned JSON is independent of the voice engine and the runtime.
 ## Voice auditions
 
 Open **Settings → Audio** to choose an audition voice and line, then play or
-stop the preview. The four samples use existing garage, wardrobe, vehicle and
-playful reactions. The browser lists installed English voices it can run
-on-device. Voice availability and sound vary by device. Changing the sample or
-voice, leaving Audio settings, or hiding the page stops the preview. Auditions
-are temporary, use only catalog text, and leave in-game dialogue on subtitles.
+stop the preview. Character creation and Audio settings use the same fixed
+English takes for four existing garage, wardrobe, vehicle and playful lines.
+The clips play on demand and stop when the player changes sample or voice,
+leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
 higher has the highest rank. All six profiles are available with any body.
 An explicit selection survives later style changes. Creating the character
 saves its stable profile ID once in the server-owned slot, independently of
-the wardrobe and browser voice. Older slots can still load without a voice.
-The creator auditions pitch and pacing through the same device speech engine;
-live gameplay still displays subtitles while recorded voices are in review.
+the wardrobe. Older slots can still load without a voice. The fixed takes
+are for audition review. Gameplay dialogue continues to use subtitles.
 
-For recorded voice packs, keep the same audition lines across candidates.
-Record model and voice versions, license and review for each take before adding
-playable asset IDs to the catalog.
+The first audition lineup uses six voices selected from the comparison reel.
+Clips were synthesized offline from original Avensky lines with
+[Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and
+[kokoro-onnx 0.4.9](https://github.com/thewh1teagle/kokoro-onnx) (MIT).
+The ONNX release files were `kokoro-v1.0.int8.onnx`
+(SHA-256 `6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb`)
+and `voices-v1.0.bin`
+(SHA-256 `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d`).
+The Pocket takes use [Kyutai Pocket TTS 4.0.1](https://huggingface.co/kyutai/pocket-tts)
+(CC BY 4.0), with the stock English weights and voice embeddings pinned at
+[revision a7056f5](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/tree/a7056f505a4a8ca72d8b5fb1440071d6f1a35739)
+(model SHA-256 `4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d`).
+Each take was synthesized and mastered to a −19 LUFS target with a −2 dBTP ceiling.
+
+| Profile | Voice and source |
+| --- | --- |
+| Grounded | Kokoro, 80% `am_onyx` and 20% `am_michael` |
+| Dry | Pocket Javert, Kyutai Unmute Voice Donation (CC0) |
+| Warm | Kokoro, 78% `af_bella` and 22% `af_heart` |
+| Clear | Pocket Alba, casual voice performed by Alba MacKenna (CC BY 4.0) |
+| Bright | Pocket Eve, CSTR VCTK Corpus speaker p361 (CC BY 4.0) |
+| Quick | Pocket Marius, Kyutai Unmute Voice Donation (CC0) |
+
+See [Kyutai's stock voice credits](https://huggingface.co/kyutai/tts-voices)
+and the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
+The audition exports contain synthesized Avensky dialogue.
+
+Keep these audition lines for comparisons. Approve recorded takes before
+adding playable asset IDs to the gameplay catalog.
 
 ## Director and local UI
 
