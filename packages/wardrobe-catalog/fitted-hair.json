@@ -52,8 +52,8 @@
     "label": "Crown Braid & Cascading Waves",
     "mesh": "Flora_01",
     "url": "/models/characters/female/wardrobe/alpha/crown-braid-cascading-waves.glb",
-    "sha256": "617ec08e54638872be424864b34104268be6b7bac2533ef2600066f2f901b371",
-    "size": 6159612,
+    "sha256": "8caae996e9b8c1d590ae84a54ac2c65fedc6bceae27dea43d5b04dc666e4a4f5",
+    "size": 6176992,
     "previewFromFile": true,
     "editableGroom": true
   },
@@ -143,8 +143,8 @@
     "label": "Bow-Tied Ribbon Curls",
     "mesh": "Jasmine_01",
     "url": "/models/characters/female/wardrobe/alpha/bow-tied-ribbon-curls.glb",
-    "sha256": "08e60852c44f0eb1df934c2bd2d2a71b01448cce2b747c2f16415ca565527980",
-    "size": 7914052,
+    "sha256": "aae940645951c6b4334a7ff5daa9ed56f476685f81c194d9fb8c8961df8e25f4",
+    "size": 7940240,
     "previewFromFile": true
   },
   {
@@ -152,8 +152,8 @@
     "label": "High Ponytail with Full Fringe",
     "mesh": "Amber_01",
     "url": "/models/characters/female/wardrobe/alpha/high-ponytail-with-full-fringe.glb",
-    "sha256": "8f13e2f9f9e05809379c248e9cbadf2238357bdd3704652c6f017b12959c5129",
-    "size": 7358032,
+    "sha256": "d68f8c54d5723e19a80e0c2d20865c9f94f959eaf7bf0b7b2e916f8c64baadf8",
+    "size": 7382740,
     "previewFromFile": true
   },
   {
@@ -170,8 +170,8 @@
     "label": "Face-Framing Low Buns",
     "mesh": "Camille_01",
     "url": "/models/characters/female/wardrobe/alpha/face-framing-low-buns.glb",
-    "sha256": "321e852531dd513312cce55bc0a79e1de661ddb0cbae36832b174eb1904662c2",
-    "size": 3563364,
+    "sha256": "a6608ad003ac4a11aa69084ad2d49805757ecc3a1ce086cb2e60cf2f7f402d33",
+    "size": 3582984,
     "previewFromFile": true
   },
   {
@@ -179,8 +179,8 @@
     "label": "Feathered Curtain Layers",
     "mesh": "Elara_01",
     "url": "/models/characters/female/wardrobe/alpha/feathered-curtain-layers.glb",
-    "sha256": "58966d53f922b2b5c258aa1a3395a84de3fefea9b558b643fd7968b95f06f5d8",
-    "size": 5210032,
+    "sha256": "3bc336922ba19a43dcfd4fb39c7019d5cb92d13fd2b7bb26e26a810a145633d4",
+    "size": 5223980,
     "previewFromFile": true
   },
   {
@@ -188,8 +188,8 @@
     "label": "Center-Part Twin Plaits",
     "mesh": "Hazel_01",
     "url": "/models/characters/female/wardrobe/alpha/center-part-twin-plaits.glb",
-    "sha256": "917028638d9ab02355d1d079be224156d649d87937ae514ab6aa8cd83b9ddc4d",
-    "size": 5575848,
+    "sha256": "324f654c7c2da12e9924810e2a19c0d50863a6b2f2138be13f0ed71f4aad1055",
+    "size": 5612660,
     "previewFromFile": true
   },
   {
@@ -197,8 +197,8 @@
     "label": "Braided High Ponytail",
     "mesh": "Iris_01",
     "url": "/models/characters/female/wardrobe/alpha/braided-high-ponytail.glb",
-    "sha256": "cc4748313ed333d248707d3e8a6fdd4b7ddcb546213e4ae3202b1249c0615ae0",
-    "size": 5883764,
+    "sha256": "7674b9a42a6e16a65576c721f69c05cf042ef08ba46d11fb57bd9a8d51e0b523",
+    "size": 5893988,
     "previewFromFile": true
   },
   {
@@ -206,8 +206,8 @@
     "label": "Waist-Length Center-Part Waves",
     "mesh": "Isabelle_01",
     "url": "/models/characters/female/wardrobe/alpha/waist-length-center-part-waves.glb",
-    "sha256": "bba300b06b384b8c7f264d5c1ad14bfbe8e15b12893c571fac68129d9af2ebc8",
-    "size": 10068560,
+    "sha256": "67c1956cf9685f6e5cb54b6dfd4664d714da9ad9221a1cb75b6944fb7e293ccb",
+    "size": 10099640,
     "previewFromFile": true
   },
   {
@@ -215,8 +215,8 @@
     "label": "Curtain-Fringe Low Ponytail",
     "mesh": "Luna_01",
     "url": "/models/characters/female/wardrobe/alpha/curtain-fringe-low-ponytail.glb",
-    "sha256": "472242df44ba32376e49dc051411f0209dffe665386cb23f6d8b87f2a1241e88",
-    "size": 4451848,
+    "sha256": "e64899f1da928713a5bea5e4140f9076c9b678b53d0699cbb6e030804278862f",
+    "size": 4470200,
     "previewFromFile": true
   },
   {
@@ -224,8 +224,8 @@
     "label": "Bow Bun with Wispy Bangs",
     "mesh": "Pixie_01",
     "url": "/models/characters/female/wardrobe/alpha/bow-bun-with-wispy-bangs.glb",
-    "sha256": "4fcf92e373dd580cab092372f600833fc0a70e525c4c246f2bfa493e721e49e3",
-    "size": 3875076,
+    "sha256": "3c10c80db80bfff1a140ac19e75cbd6d308a883c1f06ba43860046467d0764d9",
+    "size": 3882024,
     "previewFromFile": true
   },
   {
@@ -233,8 +233,8 @@
     "label": "Braided Topknot with Bangs",
     "mesh": "Ruby_01",
     "url": "/models/characters/female/wardrobe/alpha/braided-topknot-with-bangs.glb",
-    "sha256": "58834bd4b6556347bf758eca3227b8ed76ce75cfbbdbffe041dcd39fd9d49313",
-    "size": 4905364,
+    "sha256": "18e0094dd24ee40c08697907445c31aa5b08bc41e3c936b7ed2df45a1b628b0d",
+    "size": 4922532,
     "previewFromFile": true
   },
   {
@@ -242,8 +242,8 @@
     "label": "Side-Swept Long Waves",
     "mesh": "Scarlett_01",
     "url": "/models/characters/female/wardrobe/alpha/side-swept-long-waves.glb",
-    "sha256": "cb34029141b8c988a31e254b0d8d74dd494e5c57e98609c794aaca47f1b63754",
-    "size": 10395876,
+    "sha256": "efb8898b45acb14a9208712f6d65346a7915887e9ce926e072893ad294fc9a60",
+    "size": 10424676,
     "previewFromFile": true
   },
   {
@@ -251,8 +251,8 @@
     "label": "Ribbon-Tied Crown Braids",
     "mesh": "Sophie_01",
     "url": "/models/characters/female/wardrobe/alpha/ribbon-tied-crown-braids.glb",
-    "sha256": "25530b38a5e129622944f46b5f25592a16b2a746ab0860b0f2c78a605fe10a72",
-    "size": 5584888,
+    "sha256": "eef99035bd735fd46904d866092b21792c52a95a424e105638f56969ea4df359",
+    "size": 5606516,
     "previewFromFile": true
   },
   {
@@ -260,8 +260,8 @@
     "label": "Flipped Collarbone Bob",
     "mesh": "Yuki_01",
     "url": "/models/characters/female/wardrobe/alpha/flipped-collarbone-bob.glb",
-    "sha256": "2088787fbae9f4369559f47a3540c23e93a35428f6b8b2f02098f2daeab6528b",
-    "size": 6699280,
+    "sha256": "98e2856e9ce2012bb41817cf743eda77544a37991e6e09ef77fa7a7e7ee7313e",
+    "size": 6728252,
     "previewFromFile": true
   }
 ]
