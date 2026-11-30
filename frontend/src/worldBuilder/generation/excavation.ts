@@ -1,6 +1,7 @@
+import { floorOverlap } from './excavationProfile.ts';
 import { parseLayout, partTransform, type LayoutObject, type LayoutPart, type V3, type WorldLayout } from '../document/layoutDocument.ts';
 
-export type RouteKind = 'road' | 'tunnel' | 'underpass' | 'canal' | 'canal-tunnel';
+export type RouteKind = 'road' | 'tunnel' | 'underpass' | 'canal' | 'canal-tunnel' | 'trolley' | 'trolley-tunnel';
 export type RouteOptions = {
   kind: RouteKind; points: V3[]; width: number; height: number; depth: number;
   shoulder?: number; resolution: number; rails: boolean; waterfall: boolean;
@@ -164,7 +165,7 @@ function carveMountain(item: LayoutObject, cuts: Cut[], resolution: number): Lay
 export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const length = validateRoute(options), { points, height, depth, kind } = options;
   const width = options.width + (kind.startsWith('canal') ? 0 : 2*(options.shoulder ?? 0));
-  const canal = kind === 'canal' || kind === 'canal-tunnel', covered = ['tunnel', 'underpass', 'canal-tunnel'].includes(kind);
+  const canal = kind === 'canal' || kind === 'canal-tunnel', covered = ['tunnel', 'underpass', 'canal-tunnel','trolley-tunnel'].includes(kind);
   if (canal && (doc.ground !== false || doc.base !== 'replace' || doc.repeat !== false))
     throw Error('Canal excavation needs a finite standalone layout with Support ground off; the global floor would block the channel');
   const y = points[0][1], floor = canal ? y - depth : y;
@@ -188,7 +189,7 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
     const yaw = Math.atan2(dx, dz) / radians, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2;
     const y = (a[1]+b[1])/2, floor = canal ? y-depth : y;
     // Overlap joins along their length; keep the passage open across the seam.
-    const extension = .18 + width * .14;
+    const extension = floorOverlap(width);
     const put = (suffix: string, piece: string, base: number, size: V3, color: string, offset = 0, solid = true) => {
       const o = colliderBox(`${prefix}-${i}-${suffix}`, piece, [x + dz / span * offset, base, z - dx / span * offset], size, color, yaw, solid);
       const rise = (b[1]-a[1]) * size[2]/span;
@@ -199,7 +200,11 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
       }
       generated.push(o); return o;
     };
-    put('floor', canal ? 'excavated-canal-bed' : 'excavated-road', floor - .5, [2 * (wallOffset + .3), .5, span + extension], canal ? '#655f52' : '#414b54');
+    const trolley = kind.startsWith('trolley');
+    put('floor', canal ? 'excavated-canal-bed' : trolley ? 'trolley-track' : 'excavated-road', floor - .5, [2 * (wallOffset + .3), .5, span + extension], canal ? '#655f52' : '#414b54');
+    if (trolley) for (const side of [-1,1]) {
+      put(side<0?'rail-left':'rail-right', 'trolley-rail', floor, [.075,.09,span+.04], '#a6a9a6', side*.7175, false);
+    }
     if (canal) put('water', 'excavated-water', y - depth, [width, depth, span + extension], '#2b7187', 0, false);
     if (covered || canal || options.rails) for (const side of [-1, 1]) {
       const wall = put(`wall-${side < 0 ? 'left' : 'right'}`, covered || canal ? 'excavated-retaining-wall' : 'highway-guardrail', floor,

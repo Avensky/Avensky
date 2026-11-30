@@ -224,7 +224,7 @@ export function updateVehicleTelemetry(now = performance.now()) {
   const instrumentPower = instrumentContinuity(session, data, network.snapshot?.received_at_ms, now);
   // Keep the key present so the primitive-diff sampler also notices expiry.
   data.instrumentPower = instrumentPower;
-  sampleMapTelemetry(data, now);
+  sampleMapTelemetry(data, now, me?.position?.[1]);
   const previous = useVehicleTelemetryStore.getState().data;
   if (
     (Object.keys(data) as (keyof VehicleTelemetry)[]).some(

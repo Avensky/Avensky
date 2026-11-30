@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.ts";
+import { locateLane, lanePath } from "../src/navigation/lanes/laneRoute.ts";
+import { bindCircuit, quayCircuit } from "../src/navigation/lanes/quayCircuit.ts";
+import { driveLane, pilotCourse, previewStep, startPilot } from "../src/navigation/lanes/lanePilot.ts";
+import { colliderBox, excavateRoute, presetPath } from "../src/worldBuilder/generation/excavation.ts";
+import { streetFrontage } from "../src/worldBuilder/generation/streetFrontage.ts";
+import { emptyLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+import { roadAsset, newRoad } from "../src/worldBuilder/roads/roadCatalog.ts";
+import { kitAsset } from "../src/worldBuilder/mapKit/catalog.ts";
+import { worldSocket } from "../src/worldBuilder/mapKit/sockets.ts";
+
+const installed = id => JSON.parse(fs.readFileSync(new URL(
+  "../../avenlab-server/src/assets/blocks/" + id + "_colliders.json", import.meta.url))).authored_layout;
+const slab = (id, top, yaw) => colliderBox(id, "road", [0, top - .2, 0], [10, .2, 80], "#555555", yaw);
+function canTurn(graph, first, second) {
+  return graph.lanes.some(l => l.road === first && l.next.some(i => graph.lanes[i].road === second));
+}
+test("roads join at grade and retain different levels after an edit", () => {
+  const street = slab("quay", 0, 0), crossing = slab("flyover", 0, 90);
+  assert(canTurn(buildDrivingMap([street, crossing]), street.id, crossing.id));
+  crossing.position[1] += 10;
+  const stacked = buildDrivingMap([street, crossing]);
+  assert(!canTurn(stacked, street.id, crossing.id));
+  for (const [y, id] of [[0, street.id], [10, crossing.id]]) {
+    assert.equal(stacked.lanes[locateLane(stacked, {x:0,z:0,y}).lane].road, id);
+  }
+});
+test("moving or removing a rotated barrier reopens only the affected lane", () => {
+  const pavement=slab("street",0,0);
+  const barrier=colliderBox("closure","barrier",[2.4,0,0],[1.8,1.1,.4],"#555555",35);
+  assert.equal(buildDrivingMap([pavement,barrier]).lanes.length,1);
+  assert.equal(buildDrivingMap([pavement,barrier],new Set([barrier.id])).lanes.length,2);
+  barrier.position[1]=6;
+  assert.equal(buildDrivingMap([pavement,barrier]).lanes.length,2);
+});
+test("native one-way asphalt rotates with the placement and obeys the editor override", () => {
+  const asset = roadAsset("road_narrow");
+  const o = colliderBox("oneway", "road-kit", [4, 2, 3], asset.size, "#555555", 90);
+  o.road = newRoad(asset);
+  for (const [flow, sign] of [["source", -1], ["one-way-reverse", 1]]) {
+    o.road.variant.flow = flow;
+    const g = buildDrivingMap([o]);
+    assert.equal(g.lanes.length, 1);
+    const lane = g.lanes[0];
+    assert.equal(Math.sign(lane.end.x - lane.start.x), sign);
+    assert.equal(lanePath(g, {lane:0,t:.8}, {lane:0,t:.2}), null);
+  }
+  o.road.variant.flow = "two-way";
+  assert.equal(buildDrivingMap([o]).lanes.length, 2);
+  o.road.collision.surface = false;
+  assert.equal(buildDrivingMap([o]).lanes.length, 0);
+});
+test("a rotated rising highway bend follows both sockets and the curved deck", () => {
+  const id = "kit-highway_43_ramp_bend89_rise20", asset = kitAsset(id);
+  const o = colliderBox("viaduct", id, [12, 20, -7], asset.size.map(n => n*1.2), "#555555", 38);
+  const graph = buildDrivingMap([o]);
+  const ends = asset.sockets.map(s => worldSocket(o,asset,s).position);
+  for (const [x,y,z] of ends) assert(graph.junctions.some(p => distance(p,{x,y,z}) < .06));
+  assert(graph.junctions.length > 4);
+  const [a,b] = ends;
+  const horizontal = Math.hypot(b[0]-a[0],b[2]-a[2]);
+  assert(graph.junctions.some(p => Math.abs((p.x-a[0])*(b[2]-a[2])-(p.z-a[2])*(b[0]-a[0]))/horizontal > 4));
+  assert(Math.abs(b[1]-a[1]) > 10);
+});
+test("trolley track stays continuous around a graded underground curve and separate from streets", () => {
+  const points = presetPath(48, 45, [0,-7,0], 0, 8);
+  const doc = excavateRoute(emptyLayout("tunnel"), {kind:"trolley-tunnel", points, width:4,
+    height:5, depth:3, resolution:2, rails:true, waterfall:false}).doc;
+  const beds = doc.objects.filter(o => o.piece === "trolley-track");
+  assert.equal(beds.length, points.length - 1);
+  assert(doc.objects.some(o => o.piece === "excavated-tunnel-roof" && o.solid));
+  assert(doc.objects.filter(o => o.piece === "trolley-rail").every(o => !o.solid));
+  const start = {lane:0,t:0}, end = {lane:(beds.length-1)*2,t:1};
+  assert.equal(lanePath(buildDrivingMap(beds), start, end).length, beds.length);
+  beds[2].position[1] += 5;
+  assert.equal(lanePath(buildDrivingMap(beds), start, end), null);
+  const exchange = buildDrivingMap(installed("harbor_exchange").objects);
+  assert(exchange.lanes.some(l => l.mode === "trolley"));
+  assert(exchange.lanes.every(l => l.next.every(i => exchange.lanes[i].mode === l.mode)));
+  const street = slab("street", -7, 90);
+  const mixed = buildDrivingMap([beds[0], street]);
+  assert(!canTurn(mixed, beds[0].id, street.id));
+});
+test("the harbor pilot steers through a complete lap and rejects a missing span", () => {
+  const doc = installed("harbor_gate"), map = buildDrivingMap(doc.objects);
+  const circuit = bindCircuit(map, doc.objects, quayCircuit);
+  assert(circuit && circuit.metres > 1000);
+  assert.deepEqual(circuit.points.at(-1), circuit.points[0]);
+  assert.equal(bindCircuit(buildDrivingMap(doc.objects,new Set(["kit-east-span"])),doc.objects,quayCircuit),null);
+  const course = pilotCourse(circuit), car = startPilot(course);
+  let metres=0, maxError=0, finished=false;
+  for (let frame=0; frame<60*180; frame++) {
+    const input=driveLane(course,car,metres);
+    metres=input.metres;
+    const lane=course.sample(metres);
+    maxError=Math.max(maxError,Math.hypot(car.x-lane.x,car.z-lane.z));
+    if (input.finished) { finished=true; break; }
+    previewStep(car,input,1/60);
+  }
+  assert(finished);
+  assert(maxError<1.2, "tracking error in metres: " + maxError);
+});
+test("frontage respects supported land, existing reservations and spawn clearances", () => {
+  const doc=installed("harbor_gate"), lots=streetFrontage(doc,true);
+  assert(lots.length>1);
+  assert.deepEqual(streetFrontage(doc,true),lots);
+  assert.equal(lots.filter(o=>o.piece==="housing-plot").length,1);
+  const next=streetFrontage({...doc,objects:[...doc.objects,...lots]},true);
+  assert(!next.some(o=>o.piece==="housing-plot" || lots.some(p=>p.id===o.id)));
+  assert.deepEqual(streetFrontage({...doc,objects:doc.objects.filter(o=>o.piece!=="coastal-land")},false),[]);
+  const occupied={...doc,spawns:[{id:"home",position:lots[0].position,yaw:0,team:"red"}]};
+  assert(!streetFrontage(occupied,true).some(o=>o.id===lots[0].id));
+});

@@ -45,5 +45,10 @@ export function harborExchange(): WorldLayout {
   }
   route('underpass', [[62, 0, -104], [62, 0, 100]], 12);
   doc.objects.push(colliderBox('lookout-deck', 'waterfall-lookout-boardwalk', [28, -.4, 106], [24, .4, 12], '#8d7960'));
+  // A separate trolley alignment passes under the viaduct and through the east bluff.
+  doc.objects.push(colliderBox('east-trolley-bluff', 'mountain-trolley', [42, 0, 66], [18, 11, 32], '#69736a'));
+  route('trolley', [[42, .1, -90], [42, .1, 44]], 4, { rails: false });
+  route('trolley-tunnel', [[42, .1, 44], [42, .1, 85]], 4, { height: 4.8 });
+  route('trolley', [[42, .1, 85], [42, .1, 102]], 4, { rails: false });
   return parseLayout(doc);
 }

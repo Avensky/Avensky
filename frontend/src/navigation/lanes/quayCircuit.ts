@@ -1,0 +1,51 @@
+import type { LayoutObject } from "../../worldBuilder/document/layoutDocument.ts";
+import { distance, type DrivingMap, type LanePoint } from "./drivingLanes.ts";
+import { locateLane, routePoints } from "./laneRoute.ts";
+
+export type LaneCircuit = {
+  name: string;
+  lanes: number[];
+  points: LanePoint[];
+  metres: number;
+};
+
+export const quayCircuit = {
+  name: "Quayside Circuit", start: "gate-signal-beam",
+  roads: ["harbor-7", "kit-link-west", "harbor-211", "kit-east-span", "kit-link-east", "harbor-110",
+    "harbor-115", "harbor-113", "harbor-116", "harbor-217", "harbor-13", "harbor-8", "harbor-7",
+    "street-west-64", "west-pit-lane", "west-pit-return", "harbor-7"],
+};
+/** Bind the author's ordered roads to today's lane IDs. A closed bridge or a
+ * disconnected street invalidates the course instead of changing its itinerary. */
+
+export function bindCircuit(map: DrivingMap, objects: readonly LayoutObject[], course: typeof quayCircuit): LaneCircuit | null {
+  const gate = objects.find(o => o.id === course.start);
+  if (!gate || course.roads.length < 2)
+    return null;
+  const [x, , z] = gate.position;
+  const start = locateLane(map, { x, z }, gate.yaw * Math.PI / 180, "road", course.roads[0]);
+  if (!start || start.distance > 6 || map.lanes[start.lane].road !== course.roads[0])
+    return null;
+  const states = [{ id: start.lane, stage: 0, parent: -1 }];
+  const seen = new Set([start.lane + ":0"]);
+  for (let i = 0; i < states.length; i++) {
+    const state = states[i];
+    if (state.id === start.lane && state.stage === course.roads.length - 1) {
+      const lanes = [];
+      for (let k = i; k !== -1; k = states[k].parent)
+        lanes.push(states[k].id);
+      lanes.reverse();
+      const points = routePoints(map, lanes, start.point, start.point);
+      return { name: course.name, lanes, points, metres: points.reduce((sum, p, j) => sum + (j ? distance(p, points[j - 1]) : 0), 0) };
+    }
+    for (const id of map.lanes[state.id].next) {
+      const road = map.lanes[id].road;
+      const stage = road === course.roads[state.stage + 1] ? state.stage + 1 : state.stage;
+      if (road !== course.roads[stage] || seen.has(id + ":" + stage))
+        continue;
+      seen.add(id + ":" + stage);
+      states.push({ id, stage, parent: i });
+    }
+  }
+  return null;
+}

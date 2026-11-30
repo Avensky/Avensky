@@ -41,3 +41,8 @@
 .le-piece-preview>footer{display:flex;align-items:center;gap:20px;padding:12px 20px;border-top:1px solid var(--le-line)}.le-piece-preview>footer>p{flex:1;font-size:11px;color:var(--le-muted)}
 .le-chunk-label{white-space:nowrap;font:9px ui-monospace,monospace;letter-spacing:1px;padding:4px 6px;background:#07121bd9;color:#a6c3df;border:1px solid #65b3df40;border-radius:3px;pointer-events:none}
 @media(max-width:760px){.le-preview-controls{gap:7px;padding:0 12px}.le-piece-preview>header,.le-piece-preview>footer{padding:12px}.le-piece-preview>footer{align-items:flex-start;gap:8px}.le-piece-preview h2{font-size:16px}.le-preview-controls>span{font-size:9px;margin:0 0 8px}.le-piece-preview>footer>p{font-size:9px;margin:0}}
+
+.le-transport svg { display: block; width: 100%; height: clamp(140px, 32vh, 310px); background: var(--le-bg); }
+.le-transport > button, .le-transport details button { min-height: 36px; }
+.le-transport details { margin-top: .7rem; }
+.le-transport details[open] > * + * { display: block; margin-top: .5rem; }
