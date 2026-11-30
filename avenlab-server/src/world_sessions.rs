@@ -522,6 +522,30 @@ mod tests {
         assert_eq!(serde_json::to_value(world.physics.map_snapshot().unwrap()).unwrap()["sky"], "foggy_day");
     }
     #[test]
+    fn staging_harbor_gate_arrivals_share_one_quay_without_stacking() {
+        let mut data = crate::social::model::SocialData::default();
+        data.ensure_garage_hub().unwrap();
+        let next = data.next_world;
+        data.ensure_garage_hub().unwrap();
+        assert_eq!(data.next_world, next);
+        let room = data.worlds.values().find(|world| world.is_garage_hub()).unwrap();
+        let mut world = WorldRuntime::new(room.id, &room.map).unwrap();
+        let mut pads = Vec::<[f32; 2]>::new();
+        for i in 0..room.max_players {
+            let id = format!("harbor-{i}");
+            let (tx, _rx) = crate::outbox::channel();
+            let (frame, _frames) = watch::channel(None);
+            let (_input, inputs) = watch::channel(None);
+            world.join(&id, tx, frame, inputs, None, room.max_players);
+            world.spawn(&id, "brz").unwrap();
+            let pos = world.physics.bodies[world.physics.vehicles[&id].body].translation();
+            assert!((-64.0..-44.0).contains(&pos.x) && (-278.0..-229.0).contains(&pos.z));
+            assert!(pads.iter().all(|p| (p[0] - pos.x).hypot(p[1] - pos.z) > 6.0));
+            pads.push([pos.x, pos.z]);
+        }
+    }
+
+    #[test]
     fn ten_city_players_can_spawn_without_waiting_for_parked_cars_to_move() {
         let mut world = WorldRuntime::new(1, "streaming_endless_city").unwrap();
         for index in 0..10 {

@@ -16,6 +16,7 @@ import type { CharacterChoice } from "./characters/characterCatalog";
 import type { CharacterTab } from "./characters/CharacterPage";
 import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
 import { characterEmoteNeedsGarage } from "./characters/characterPreviewStage";
+import { HarborArrival } from "./hub/HarborArrival";
 import { GarageWorldReveal } from "./preview/GarageWorldReveal";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
@@ -145,6 +146,8 @@ export function GameUI() {
           )}
         </FullCanvas>
       )}
+
+      {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
 
       {/* UI Overlay */}
       {screen === "sandbox" && !overlay && (

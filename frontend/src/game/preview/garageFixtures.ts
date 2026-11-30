@@ -99,7 +99,7 @@ export function collectGarageFixtures(room: Object3D) {
         light.penumbra = .86;
         lights.add(light.target);
       }
-      lamps.push({ light, face, output: ceiling ? 7 : sign ? .16 : rack ? .13 : .2 });
+      lamps.push({ light, face, output: ceiling ? 6.4 : sign ? .16 : rack ? .13 : .2 });
       lights.add(light);
       if (halo) {
         const size = bounds.getSize(new Vector3());

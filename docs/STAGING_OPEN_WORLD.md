@@ -1,6 +1,6 @@
 # Staging Open World
 
-Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car and drives through the shutter as the Harbor loads. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select the parked BRZ, and approach either side to get back in. Other players can see you on foot.
+Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in a private garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed. The crane and amber start gantry outside the door mark the same avenue you enter in the shared Harbor Gate world. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select the parked BRZ, and approach either side to get back in. Other players can see you on foot.
 
 | Input | Move | Run | Jump | Enter or exit your BRZ |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,15 @@ Drag the scene or use the controller's right stick to look around. Aim near a ca
 
 ## Scope and release
 
-The staging Rust service advertises on-foot support for listed, unlocked free-drive worlds. An optional server setting, `AVENLAB_HUB_WORLD_ID`, restricts support to one saved world. Assign a main world or point `STAGING_OPEN_WORLD_ID` at that same world for the garage’s **Enter World** station. In staging, the game can also find an eligible listed world when no ID is assigned. Race, combat, private, locked, and production worlds continue to use their existing controls.
+On staging the server provisions one listed Harbor Gate room and identifies it to the garage. The quayside has ten spaced arrival pads. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied lane leaves the departure available to retry. The first visit on each character and device shows a brief direction to the grid.
+
+Harbor Gate is the free-drive edition of Harbor Canal Blue. The team arena keeps its carrier spawns. The roads, crane, bay shell, grid and signals are editable world placements. To rebuild the installed edition and the lightweight view outside the shutter, run `node scripts/build-harbor-gate.mjs` then `node scripts/sync-world-builder-map.mjs`. The garage can use the admitted snapshot for the approach during departure. `AVENLAB_HUB_WORLD_ID` can restrict on-foot support in other listed free-drive rooms.
+
+## First race and rides from the phone
+
+The starting grid is a meeting point. The proposed first timed race follows the quay, crosses the canal bridge, and finishes back at this grid among other players. Give a first-time driver a brief, private starting countdown once the race exists. The crane should stay in sight as they cross into the shared district. Returning drivers can roll straight onto the same avenue.
+
+For a ride from the phone, store a directed lane centerline and its junction connections with each road placement. Either end of a two-way street can connect to a junction. Ramps and overpasses connect only at authored junctions with compatible elevations. The minimap and the dispatcher can both read that network. The player waits at a reachable curb, boards, and rides along the route. If rerouting fails while a car is stuck, move the same trip to a clear, forward-facing main-road lane and keep its passenger and destination.
 
 ## Planned next update — queue from the hub
 

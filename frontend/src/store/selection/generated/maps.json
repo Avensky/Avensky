@@ -30,6 +30,11 @@
     "desc": "Collision district · mountain road and canal tunnels, curved cutting, viaduct, underpass and waterfall terminus."
   },
   {
+    "id": "harbor_gate",
+    "name": "Harbor Gate",
+    "desc": "The starting quay. Drive under the signal gantry to reach the canal crossing."
+  },
+  {
     "id": "road_jump_lab",
     "name": "Road & Jump Lab",
     "desc": "Installed server environment"

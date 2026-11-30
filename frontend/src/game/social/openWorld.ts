@@ -9,6 +9,8 @@ export function parseOpenWorldId(value: string | undefined) {
 export const OPEN_WORLD_ID = parseOpenWorldId(import.meta.env?.VITE_OPEN_WORLD_ID);
 
 export function openWorldForView(view?: SocialView | null) {
+  if (view?.garage_world_id != null || (import.meta.env?.MODE === "staging" && view?.garage_world_id === null))
+    return view.garage_world_id;
   const assigned = view?.main_world_id === undefined ? OPEN_WORLD_ID : view.main_world_id;
   if (assigned != null || import.meta.env?.MODE !== "staging") return assigned;
   return view?.worlds.filter(world => world.walkable && world.listed && !world.locked && world.mode == null)

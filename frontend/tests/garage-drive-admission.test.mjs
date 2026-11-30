@@ -51,6 +51,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const { useUIStore: ui } = await load("store/menus/uiStore");
   const { useGarageParking: parking } = await load("game/preview/garageParkingStore");
   const { useWorldStore: worldState } = await load("store/world/worldStore");
+  const { useRenderSettingsStore: render } = await load("store/presentation/renderSettingsStore");
+  const { useGameStore: game } = await load("store/presentation/gameStore");
   const { warmed } = await vite.ssrLoadModule("virtual:garage-runtime");
   const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8");
   t.mock.method(globalThis, "fetch", async url => {
@@ -58,7 +60,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     return new Response(catalog);
   });
 
-  const hub = { id: 7, map: "harbor_canal_blue", listed: true, locked: false, mode: null };
+  const hub = { id: 7, map: "harbor_gate", listed: true, locked: false, mode: null };
   const admission = { world_id: hub.id, map: hub.map };
   const playerId = "local-driver";
   const staleMap = "road_precision";
@@ -68,7 +70,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     connect(socket);
     setSocialConnection(socket);
     social.setState({ view: {
-      profile: { id: "account", active_character_id: "driver" }, main_world_id: hub.id, worlds: [hub],
+      profile: { id: "account", active_character_id: "driver" }, main_world_id: 3, garage_world_id: hub.id, worlds: [{ ...hub, id: 3, map: staleMap }, hub],
       current_world_id: alreadyInHub ? hub.id : 900, alpha: { active: { world_id: 900, mode: "ctf", hero: "tank" } },
     } });
     network.setState({ connected: true, playerId, worldMap: staleMap });
@@ -148,6 +150,8 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     await nextTurn();
     assert.deepEqual(transitions, ["sandbox"]);
     assert.equal(parking.getState().committingDeparture,true);
+    assert.equal(game.getState().camera, "FIRST_PERSON");
+    assert.equal(render.getState().harborArrival, true);
     parking.getState().completeDeparture(); // first frame of the matching gameplay world
     assert.equal(parking.getState().departurePhase,null);
     const committed = await nextRequest();

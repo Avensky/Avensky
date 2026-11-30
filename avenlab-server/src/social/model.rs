@@ -209,6 +209,32 @@ pub struct SocialData {
     #[serde(default)]
     pub completed_results: BTreeSet<String>,
 }
+pub const HARBOR_GATE: &str = "harbor_gate";
+
+impl World {
+    pub fn is_garage_hub(&self) -> bool {
+        self.map == HARBOR_GATE && self.owner_id.is_none() && self.mode.is_none()
+            && self.listed && self.password_hash.is_none()
+    }
+}
+
+impl SocialData {
+    /// Room metadata is cheap. Physics starts on admission under the usual capacity limits.
+    pub fn ensure_garage_hub(&mut self) -> anyhow::Result<()> {
+        if self.worlds.values().any(World::is_garage_hub) { return Ok(()); }
+        anyhow::ensure!(self.worlds.len() < 256, "No room slot is available for Harbor Gate");
+        let room = self.next_world;
+        self.next_world += 1;
+        self.worlds.insert(room, World {
+            id: room, name: "Harbor Gate".into(), map: HARBOR_GATE.into(),
+            owner_id: None, mode: None, listed: true, password_hash: None,
+            max_players: MAX_WORLD_PLAYERS, invite_code: id(),
+            tire_thermals: crate::tire_thermals::server_default(),
+        });
+        Ok(())
+    }
+}
+
 impl Default for SocialData {
     fn default() -> Self {
         Self {

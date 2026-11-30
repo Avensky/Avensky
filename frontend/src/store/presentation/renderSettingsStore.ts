@@ -65,14 +65,15 @@ type State = RenderSettings & {
   setChunkMode: (key: string, mode: VisualMode) => void;
   setAssetGlb: (key: string, enabled: boolean) => void;
   baseline: () => void;
-  startSandbox: () => void;
+  startSandbox: (map?: string) => void;
+  harborArrival: boolean;
   cityPerformancePreset: () => void;
 };
 export const useRenderSettingsStore = create<State>()(
   persist(
     (set,get) => ({
       ...BASELINE_SETTINGS,
-      lowDetail:false, savedDetail:null, beforeBenchmark:null,
+      harborArrival:false, lowDetail:false, savedDetail:null, beforeBenchmark:null,
       restoreFullDetail: () => {
         const {savedDetail,beforeBenchmark}=get();
         if(!savedDetail)return;
@@ -86,7 +87,7 @@ export const useRenderSettingsStore = create<State>()(
         const saved=get().savedDetail;
         // Editing a quality option explicitly resumes the user's full profile.
         if(saved && detailKeys.some(key=>key in patch))get().restoreFullDetail();
-        set(patch);
+        set("environmentMode" in patch ? { ...patch, harborArrival:false } : patch);
       },
       setVehicleMode: (id, mode) =>
         set((s) => ({
@@ -111,11 +112,11 @@ export const useRenderSettingsStore = create<State>()(
           chunkOverrides:{},assetGlbs:{},vehicleOverrides:{},
         });
       },
-      startSandbox: () => {
+      startSandbox: (map) => {
         useWorldStore.getState().setMode("glb");
         useWorldStore.getState().setDebugMask(0);
         // Keep the driver's display choices; clear only session-specific overrides.
-        set({ vehicleOverrides: {}, chunkOverrides: {}, assetGlbs: {} });
+        set({ harborArrival:map === "harbor_gate", vehicleOverrides: {}, chunkOverrides: {}, assetGlbs: {} });
       },
       baseline: () => {
         const s=get();
@@ -124,7 +125,7 @@ export const useRenderSettingsStore = create<State>()(
         useWorldStore.getState().setMode("collider");
         useWorldStore.getState().setDebugMask(0);
         // A graphics comparison must not overwrite the driver's smoothing choice.
-        set({ ...BASELINE_SETTINGS, overlay:true, lowDetail:false, savedDetail:s.savedDetail??detailSettings(s), beforeBenchmark });
+        set({ ...BASELINE_SETTINGS, harborArrival:false, overlay:true, lowDetail:false, savedDetail:s.savedDetail??detailSettings(s), beforeBenchmark });
       },
     }),
     {

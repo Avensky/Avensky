@@ -71,7 +71,7 @@ export async function joinSelectedMode() {
 let spawning = false;
 /** The garage waits for the real spawn acknowledgement before exposing driving.
  * No extra socket, input loop or guessed loading timeout owns gameplay. */
-type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string };
+type GarageDeparture = { worldId: number; map: string; current: () => boolean; ticket?: string; driverView?: boolean };
 
 export async function deploySelectedHero(departure?: GarageDeparture) {
   if (spawning) throw Error("Deployment is already in progress.");
@@ -140,8 +140,8 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
       }
     });
     if (departure && !departure.current()) return;
-    useRenderSettingsStore.getState().startSandbox();
-    useGameStore.setState({ camera: "DEFAULT" });
+    useRenderSettingsStore.getState().startSandbox(map);
+    useGameStore.setState({ camera: departure?.driverView ? "FIRST_PERSON" : "DEFAULT" });
     if (selected.mode === "editor") {
       const { useBuilderStore } = await import("../../worldBuilder/state/builderStore");
       const selectedMap = useWorldCatalog.getState().maps.findIndex(item => item.id === map);

@@ -58,10 +58,6 @@ async function frameFactory(path, owner) {
   return result;
 }
 
-const garageFile = await source('src/world/props/harborGarage.ts');
-const garageVariable = findAll(garageFile, node => ts.isVariableDeclaration(node) && node.name.getText(garageFile) === 'usesGarage')[0];
-assert(garageVariable?.initializer);
-const usesGarage = compile(garageVariable.initializer.getText(garageFile), [])();
 function inventory(map, origin, seed) {
   const objects = map.authored_layout?.objects ?? [];
   return {
@@ -69,7 +65,7 @@ function inventory(map, origin, seed) {
     kitPlacements: objects.filter(item => kitAsset(item.piece)).length,
     roadPlacements: objects.filter(item => item.road).length,
     autoRoadPlacements: objects.filter(item => item.road?.lod === 'auto').length,
-    modelPlacementsAfterGarageReplacement: objects.filter(item => item.model || usesGarage(item.piece)).length,
+    modelPlacements: objects.filter(item => item.model).length,
     parkedVehiclePlacements: objects.filter(item => item.vehicle).length,
     buildingPlacements: objects.filter(item => item.piece === 'coastal-building').length,
     authoredRepeat: map.authored_layout?.repeat !== false, base: map.authored_layout?.base,
@@ -152,7 +148,7 @@ function modelWork(frames, demand) {
   const root = new Group(), camera = new PerspectiveCamera(); camera.position.set(0, 1, 0);
   const original = root.worldToLocal;
   root.worldToLocal = function (point) { scans++; return original.call(this, point); };
-  const items = harbor.filter(item => item.model || usesGarage(item.piece));
+  const items = harbor.filter(item => item.model);
   const context = { root: { current: root }, collisionOnly: false, demand, frame: { current: 0 }, point: new Vector3(),
     detail: 'auto', quality: 'balanced', items, full, Vector3: CountedVector3, setFull: next => { full = next; } };
   for (let frame = 0; frame < frames; frame++) modelFrame({ ...context, full })({ camera });

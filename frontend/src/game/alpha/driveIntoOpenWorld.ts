@@ -1,3 +1,4 @@
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { HEROES, useAlphaStore } from "../../store/alpha/alphaStore";
 import { useWorldCatalog } from "../../store/selection/worldCatalog";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -40,7 +41,12 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     useSelectionStore.setState({ mapIndex });
     useAlphaStore.getState().chooseHero(heroId);
     cinematic?.commit();
-    entered = await deploySelectedHero({ worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket }) === true;
+    const reduced = usePreferencesStore.getState().reducedMotion ||
+      (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    entered = await deploySelectedHero({
+      worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
+      driverView: !!cinematic && !reduced,
+    }) === true;
   } finally {
     lease?.finish(entered);
   }

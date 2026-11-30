@@ -53,6 +53,11 @@ impl Server {
             SocialData::load(&path)?
         };
         matches::recover_archives(&path, &mut data, use_database.then_some(database_path.as_path()))?;
+        if std::env::var("AVENLAB_ENV").as_deref() == Ok("staging") {
+            if let Err(error) = data.ensure_garage_hub() {
+                eprintln!("Garage departure unavailable: {error}");
+            }
+        }
         let managed_worlds = data
             .worlds
             .iter()

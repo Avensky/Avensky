@@ -102,7 +102,7 @@ function resumeDeployment(){
    matchId:active?.match_id ?? undefined,step:loginRecovery};
   loginRecovery = null;
   useAlphaStore.getState().restoreMode(mode, teamSize);
-  useRenderSettingsStore.getState().startSandbox();
+  useRenderSettingsStore.getState().startSandbox(net.worldMap);
   useUIStore.getState().setScreen("sandbox");
   armRecoveryTimeout(20);
  }
