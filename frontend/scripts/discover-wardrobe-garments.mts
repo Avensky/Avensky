@@ -40,8 +40,8 @@ const families = [
   ["hoods", "hoods", "Medieval hoods", "headwear", "hat", "hat", /^CLOTH_HOOD_/],
   ["socks", "socks", "Socks", "footwear", "socks", "socks", /^CLOTH_SOCKS?_/],
   ["bowties", "bowties", "Bow ties", "bows", "bow", "bow", /^(?:CLOTH_BOW(?:TIE)?_|ACC_BOW_|BOWTIE_)/],
-  ["harness", "harnesses", "Harnesses", "accessories", "harness", "harness", /^(?:CLOTH_HARNESS_|HARNESS_)/],
-  ["bracers", "bracers", "Bracers", "accessories", "bracer", "bracer", /^CLOTH_BRACER_/],
+  ["harness", "harnesses", "Harnesses", "harnesses", "harness", "harness", /^(?:CLOTH_HARNESS_|HARNESS_)/],
+  ["bracers", "bracers", "Bracers", "bracers", "bracer", "bracer", /^CLOTH_BRACER_/],
 ] as const;
 const filenamePattern = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\.(garage|mobile))?\.glb$/;
 

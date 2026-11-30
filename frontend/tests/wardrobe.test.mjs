@@ -300,7 +300,7 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   await click('[data-wardrobe-item="gothic-skirt-04"]');
   assert.equal(previews.at(-1).garments.skirt,'gothic-skirt-04');
   assert.equal(previews.at(-1).wardrobeTrial.set,'gothic-04','changing skirts keeps the selected corset');
-  await open('headwear');
+  await open('headwear', 'Bonnets');
   await click('[data-wardrobe-item="remove-bonnet-bow"]');
   assert.deepEqual(previews.at(-1).removedClothing,['bonnet-bow']);
   await click('[data-wardrobe-item="remove-hat"]');

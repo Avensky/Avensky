@@ -231,7 +231,7 @@
     "label": "Visor",
     "category": "headwear",
     "url": "/models/characters/female/wardrobe/hats/hat-01-visor.garage.glb",
-    "section": "Hats",
+    "section": "Visors",
     "slot": "hat",
     "piece": "hat",
     "mobileUrl": "/models/characters/female/wardrobe/hats/hat-01-visor.mobile.glb"
@@ -241,7 +241,7 @@
     "label": "Beanie",
     "category": "headwear",
     "url": "/models/characters/female/wardrobe/hats/hat-02-beanie.garage.glb",
-    "section": "Hats",
+    "section": "Beanies",
     "slot": "hat",
     "piece": "hat",
     "mobileUrl": "/models/characters/female/wardrobe/hats/hat-02-beanie.mobile.glb"
@@ -492,7 +492,7 @@
   {
     "id": "harness-01",
     "label": "Harness 01",
-    "category": "accessories",
+    "category": "harnesses",
     "url": "/models/characters/female/wardrobe/harness/pack7-harness-01.glb",
     "section": "Harnesses",
     "slot": "harness",
@@ -501,7 +501,7 @@
   {
     "id": "harness-02",
     "label": "Harness 02",
-    "category": "accessories",
+    "category": "harnesses",
     "url": "/models/characters/female/wardrobe/harness/pack7-harness-02.glb",
     "section": "Harnesses",
     "slot": "harness",
@@ -510,7 +510,7 @@
   {
     "id": "harness-03",
     "label": "Harness 03",
-    "category": "accessories",
+    "category": "harnesses",
     "url": "/models/characters/female/wardrobe/harness/pack7-harness-03.glb",
     "section": "Harnesses",
     "slot": "harness",
@@ -519,7 +519,7 @@
   {
     "id": "harness-04",
     "label": "Harness 04",
-    "category": "accessories",
+    "category": "harnesses",
     "url": "/models/characters/female/wardrobe/harness/pack7-harness-04.glb",
     "section": "Harnesses",
     "slot": "harness",
@@ -528,7 +528,7 @@
   {
     "id": "harness-05",
     "label": "Harness 05",
-    "category": "accessories",
+    "category": "harnesses",
     "url": "/models/characters/female/wardrobe/harness/pack7-harness-05.glb",
     "section": "Harnesses",
     "slot": "harness",
@@ -639,7 +639,7 @@
   {
     "id": "bracer-01",
     "label": "Three-buckle bracer",
-    "category": "accessories",
+    "category": "bracers",
     "url": "/models/characters/female/wardrobe/bracers/bracer-01.garage.glb",
     "section": "Bracers",
     "slot": "bracer",
