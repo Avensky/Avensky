@@ -31,6 +31,7 @@ import {
   cityPerformanceControl,
   interpolationControl,
 } from "../../components/menus/cityQualityControl";
+import { useVoiceAudition } from "../dialogue/useVoiceAudition";
 import { garageSettingsRows } from "./garageSettingsRows";
 import {useVehicleAudioSettings} from '../../audio/vehicleAudioSettings';
 import type {VehicleAudioSettings} from '../../audio/audioSettings';
@@ -68,6 +69,7 @@ export function SettingsMenu() {
   const prefs = usePreferencesStore();
   const tireEffects=useTireEffectsSettings();
   const audio = useVehicleAudioSettings();
+  const voiceAudition = useVoiceAudition();
   const initialTab = useUIStore((s) => s.settingsTab);
   const back = useUIStore((s) => s.backToParentMenu);
   const [pendingBinding, setPendingBinding] = useState<BindingAction | null>(
@@ -417,14 +419,16 @@ export function SettingsMenu() {
             id: "audio",
             label: "Audio",
             icon: "audio",
+            content: voiceAudition.status,
             description:
               "Procedural vehicle audio includes tire squeal, engines, tracks, turbo and nitrous. Nearby sounds use distance and stereo position; tunnel echo uses authored volumes. Radio keeps its own mixer.",
             rows: [
+              {id:'dialogue-subtitles',label:'Character dialogue subtitles',description:'Show captions for in-game character dialogue.',value:prefs.dialogueSubtitles?'On':'Off',action:()=>prefs.update({dialogueSubtitles:!prefs.dialogueSubtitles})},
+              {id:'dialogue-ambient',label:'Ambient character chatter',description:'Allow spontaneous idle comments in the garage; committed actions still have reactions.',value:prefs.ambientDialogue?'On':'Off',action:()=>prefs.update({ambientDialogue:!prefs.ambientDialogue})},
+              ...voiceAudition.rows,
               {id:'tire-volume',label:'Tire squeal volume',value:`${Math.round(tireEffects.volume*100)}%`,adjustable:true,action:direction=>tireEffects.setVolume(Math.round((tireEffects.volume+direction*.05)*100)/100)},
               {id:'tire-marks',label:'Skid marks',value:tireEffects.marks?'On':'Off',action:()=>tireEffects.setMarks(!tireEffects.marks)},
               {id:'vehicle-audio',label:'Vehicle sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
-              {id:'dialogue-subtitles',label:'Character dialogue subtitles',description:'Show character dialogue captions. Voice assets are not available yet.',value:prefs.dialogueSubtitles?'On':'Off',action:()=>prefs.update({dialogueSubtitles:!prefs.dialogueSubtitles})},
-              {id:'dialogue-ambient',label:'Ambient character chatter',description:'Allow spontaneous idle comments in the garage; committed actions still have reactions.',value:prefs.ambientDialogue?'On':'Off',action:()=>prefs.update({ambientDialogue:!prefs.ambientDialogue})},
               audioVolume('master','Vehicle sound master'),
               audioVolume('engines','Engine and intake'),
               audioVolume('tires','Tires and road noise'),

@@ -27,6 +27,19 @@ The versioned JSON is independent of the voice engine and the runtime.
 - Emote cues are semantic requests, not actual animation IDs. Map to verified
   existing animations; skip unsupported cues and preserve movement/control state.
 
+## Voice auditions
+
+Open **Settings → Audio** to choose an audition voice and line, then play or
+stop the preview. The four samples use existing garage, wardrobe, vehicle and
+playful reactions. The browser lists installed English voices it can run
+on-device. Voice availability and sound vary by device. Changing the sample or
+voice, leaving Audio settings, or hiding the page stops the preview. Auditions
+are temporary, use only catalog text, and leave in-game dialogue on subtitles.
+
+For recorded voice packs, keep the same audition lines across candidates.
+Record model and voice versions, license and review for each take before adding
+playable asset IDs to the catalog.
+
 ## Director and local UI
 
 The pure director in `director.mjs` consumes catalog events with injected monotonic
