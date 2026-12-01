@@ -1,0 +1,45 @@
+/* Phone-first editor navigation: keep the world visible and reveal one panel at a time. */
+.layout-editor .le-mobile-tabs { display:none; }
+.le-planner-backdrop { position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:12px;pointer-events:auto;background:#050a12c9; }
+.le-planner { display:flex;flex-direction:column;width:min(440px,100%);max-height:min(760px,calc(100dvh - 24px));overflow:hidden;background:var(--le-panel,#192531);color:var(--le-text,#dae0e7);border:1px solid var(--le-line,#536271);padding:16px;box-shadow:0 18px 50px #0008; }
+.le-planner-heading { display:flex;align-items:start;justify-content:space-between;gap:10px; }
+.le-planner-heading h2 { font-size:23px;line-height:1.2;margin:7px 0 0;font-weight:550; }
+.le-planner-kicker {font-size:10px;letter-spacing:.14em;color:var(--le-green,#4ce2b0)}
+.le-planner-intro {font-size:12px;line-height:1.5;color:var(--le-muted,#9aa2ab);margin:10px 0 14px}
+.le-planner-options {display:grid;gap:6px;overflow:auto;min-height:0;padding:2px}
+.layout-editor .le-planner-option {display:grid;grid-template-columns:42px 1fr 24px;align-items:center;gap:8px;text-align:left;min-height:62px;padding:8px 10px;background:var(--le-bg,#111c28);border:1px solid var(--le-line,#546170)}
+.layout-editor .le-planner-option[aria-pressed="true"] {border-color:var(--le-green,#4ce2b0);background:var(--le-raised,#25483f)}
+.le-planner-option strong,.le-planner-option small {display:block;text-transform:none;letter-spacing:normal}
+.le-planner-option strong {font-size:12px}
+.le-planner-option small {font-size:10px;color:var(--le-muted,#9aa2ab);margin-top:2px}
+.le-planner-symbol {font-size:25px;text-align:center;color:var(--le-green,#4ce2b0)}
+.le-planner-check {font-size:18px;color:var(--le-green,#4ce2b0)}
+.le-planner-footnote {font-size:10px;line-height:1.45;color:var(--le-muted,#9aa2ab);margin:12px 0}
+.le-planner-actions {display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+.layout-editor .le-planner-actions button {min-height:44px;font-size:11px}
+@media(max-width:760px) {
+ .layout-editor .le-mobile-tabs {position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:8px;right:8px;z-index:12;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;pointer-events:auto;background:var(--le-panel);border:1px solid var(--le-line);padding:4px}
+ .layout-editor .le-mobile-tabs button {min-height:44px;font-size:11px}
+ .layout-editor .le-mobile-tabs button[aria-pressed="true"] {border-color:var(--le-green);background:var(--le-raised)}
+ .layout-editor[data-mobile-layer] .le-body {display:block;position:relative;min-height:0}
+ .layout-editor[data-mobile-layer] .le-stage {position:absolute;inset:0}
+ .layout-editor[data-mobile-layer] .le-library,.layout-editor[data-mobile-layer] .le-inspector {position:absolute;z-index:9;left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom));top:auto;max-height:min(58%,460px);overflow:auto;border:1px solid var(--le-line);background:var(--le-panel);box-shadow:0 8px 30px #0008}
+ .layout-editor[data-mobile-layer="canvas"] .le-library,.layout-editor[data-mobile-layer="canvas"] .le-inspector {display:none}
+ .layout-editor[data-mobile-layer="library"] .le-library {display:flex;flex-direction:column}
+ .layout-editor[data-mobile-layer="library"] .le-inspector {display:none}
+ .layout-editor[data-mobile-layer="inspector"] .le-inspector {display:flex;flex-direction:column}
+ .layout-editor[data-mobile-layer="inspector"] .le-library {display:none}
+ .layout-editor[data-mobile-layer] .le-palette {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .layout-editor[data-mobile-layer] .le-palette .le-piece {min-height:86px}
+ .layout-editor[data-mobile-layer] .le-thumbnail {height:42px}
+ .layout-editor[data-mobile-layer] .le-categories.tabbed-menu-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .layout-editor[data-mobile-layer] .le-stage-bottom {bottom:calc(78px + env(safe-area-inset-bottom));max-width:calc(100% - 62px)}
+ .layout-editor[data-mobile-layer] .le-stage-help {display:none}
+ .layout-editor[data-mobile-layer] .le-footer {padding-bottom:env(safe-area-inset-bottom);height:calc(26px + env(safe-area-inset-bottom))}
+ .layout-editor .le-header-actions .le-scope-toggle {display:inline-flex}
+}
+@media(max-width:390px) {
+ .layout-editor .le-header-actions .le-library-toggle {display:none}
+ .layout-editor .le-planner {padding:10px}
+ .layout-editor .le-header-actions .le-scope-toggle {font-size:9px;padding:4px}
+}

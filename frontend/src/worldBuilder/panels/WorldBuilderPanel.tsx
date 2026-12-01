@@ -55,6 +55,7 @@ import { EditorWorldControls } from "./EditorWorldControls";
 import { LayoutInspector } from "./LayoutInspector";
 import { VehicleEditorPanel } from "../vehicleEditor/VehicleEditorPanel";
 import { LibraryTabs } from "./LibraryTabs";
+import { WorldScopePlanner, type WorldScopePlan } from "./WorldScopePlanner";
 
 const PiecePreview = lazy(() => import("./PiecePreview"));
 
@@ -132,6 +133,9 @@ function LayoutPanel({
     palette = useEditorPalette();
   const appTheme = usePreferencesStore(s => s.theme);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const [scopePlan, setScopePlan] = useState<WorldScopePlan | undefined>();
+  const [mobileLayer, setMobileLayer] = useState<"canvas" | "library" | "inspector">("canvas");
   useEffect(() => {
     if (toolsOpen) root.current?.querySelector<HTMLButtonElement>(".le-tool-drawer button")?.focus();
   }, [toolsOpen]);
@@ -371,6 +375,7 @@ function LayoutPanel({
       data-inspector={presentation === "hud" ? "hidden" : preferences.inspector}
       data-editor-theme={appTheme}
       data-library={preferences.libraryVisible ? "open" : "hidden"}
+      data-mobile-layer={mobileLayer}
       style={editorPaletteCSS(palette)}
       aria-label="World layout editor"
       onKeyDown={(e) => {
@@ -406,6 +411,7 @@ function LayoutPanel({
           </span>
         </div>
         <div className="le-header-actions">
+          <button className="le-scope-toggle" aria-label="Choose world editing scale and landscape" onClick={() => { setToolsOpen(false); setScopeOpen(true); }}>PLAN</button>
           <button className="le-library-toggle" aria-controls="world-prefab-sidebar" aria-expanded={preferences.libraryVisible} onClick={preferences.toggleLibrary}>
             {preferences.libraryVisible ? "HIDE PREFABS" : "SHOW PREFABS"}
           </button>
@@ -755,6 +761,11 @@ function LayoutPanel({
           />
         )}
       </div>
+      <nav className="le-mobile-tabs" aria-label="World editor panels">
+        <button type="button" aria-pressed={mobileLayer === "canvas"} onClick={() => setMobileLayer("canvas")}>WORLD</button>
+        <button type="button" aria-pressed={mobileLayer === "library"} onClick={() => { setMobileLayer("library"); }}>BUILD</button>
+        <button type="button" aria-pressed={mobileLayer === "inspector"} onClick={() => { preferences.setInspector("open"); setMobileLayer("inspector"); }}>EDIT</button>
+      </nav>
       <footer className="le-footer">
         <ScreenNotice message={s.status} />
         <span className="le-footer-map">
@@ -763,6 +774,15 @@ function LayoutPanel({
           {s.doc?.objects.length ?? 0} PIECES
         </span>
       </footer>
+      {scopeOpen && <WorldScopePlanner initial={scopePlan} onClose={() => setScopeOpen(false)} onContinue={(plan, tab) => {
+        setScopePlan(plan);
+        setCategory(tab);
+        setSearch("");
+        setPackFilter("all");
+        setMobileLayer("library");
+        setScopeOpen(false);
+        useLayoutStore.setState({ status: `${plan.scope} / ${plan.landscape} editing focus selected. Choose a prefab or use the world tools to shape the existing map; no terrain was generated.` });
+      }} />}
       {preview && (
         <Suspense fallback={null}>
           <PiecePreview
