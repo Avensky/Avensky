@@ -1,0 +1,115 @@
+# World design: a shared, living city
+
+## Direction and status
+
+**Ordinary play happens in a shared world.** Players remain visible while driving, working, questing, meeting NPCs, and developing NPC romances. Other players can arrive first, claim an available objective, occupy an interaction, or change a shared event. Waiting for an actual respawn or another opening is normal gameplay. Do not automatically create private objectives or move a player into an empty copy to avoid this competition.
+
+This direction supersedes earlier proposal language that placed every quest, outage, race closure, or crime encounter in a personal scene. Use a limited instance when its authored requirements genuinely cannot coexist with the public world, including an earlier story version of a place. The private Garage remains the established personal entry room.
+
+These are implementation instructions for future work, not a claim that the described systems are live. The inspected repository baseline is `f69272f79491e07dbc1e5a1006819ee79676b474` on December 1, 2026. Follow [AGENTS.md](../AGENTS.md), [the menu guide](MENU_DESIGN.md), [story progression](STORY_PROGRESSION.md), [quest authority and rewards](QUEST_PIPELINE.md), [character creation](CHARACTER_CREATION_PLAN.md), and [the world roadmap](WORLD_ROADMAP.md).
+
+## Verified foundations
+
+| Foundation | Evidence and present boundary |
+| --- | --- |
+| Garage to Harbor | [Staging Open World](STAGING_OPEN_WORLD.md) documents the shared Harbor Gate room, arrival pads, admission confirmation, parked BRZ, and visible walkers. [The menu guide](MENU_DESIGN.md#moving-through-the-garage) requires one authored garage and a confirmed destination before revealing gameplay. |
+| Common simulation | The staging guide describes vehicles and walkers using the same room simulation and static colliders. The [world module](../avenlab-server/src/world/README.md) owns validated map/collider loading and setup snapshots. This is a foundation for shared encounters, not evidence of a complete quest simulation. |
+| Editable transport | [Driving lanes](../frontend/src/navigation/lanes/drivingLanes.ts) distinguish road and trolley transport, direction, elevation, and blocked connections. The documented test driver and clearance checks do not establish live multiplayer traffic. |
+| Contacts | [Social menus](../frontend/src/game/social/README.md) document four contacts and a local relationship book. In-world interaction points and server-owned relationship records remain next steps. Preserve existing contact IDs. |
+| Persistence | [The database writer](../avenlab-server/src/social/database.rs) commits profile and social state together. Extend this boundary through explicit migrations; do not introduce another login or parallel progression database. |
+| Remaining scope | The staging guide explicitly lists timed races, multiplayer traffic, passenger trolley service, and home ownership as future work. Public NPC schedules, objective claims, respawns, and historical story instances are also proposed here. |
+
+## Make one block feel inhabited
+
+Begin with the garage approach, Inez's workshop, the race gantry, and one social stopping place. Give each NPC a stable identity, a server-owned location and activity, reachable travel segments, opening hours, and a small schedule with exceptions. A shopkeeper can open the shutters, serve visitors, inspect a car, take a break, and close. Display a useful destination or return window when an interaction is unavailable.
+
+Schedules must respect travel time, road closures, occupancy, and the actor's current interaction. An NPC should not teleport to a distant appointment while someone is speaking to them. Resolve a blocked route through a known alternative, a delayed arrival, or a visible cancellation. Use authored fallback behavior before introducing autonomous planning. Evaluate distant schedules at coarse intervals; detailed local animation is a presentation of that shared state.
+
+Use an authoritative world clock for day/night, shop hours, shifts, and night meets. Players in the same room see the same time and weather state. Define how schedules recover after restart and missed windows; a personal quest must not change the public sky or advance everyone else's day. An earlier-night story scene can use the limited historical-instance rule when its timing truly cannot coexist.
+
+Make change visible through a repaired customer's car, deliveries arriving, shelves filling, workshop shifts, recurring race participants, and a shop reopening after a community event. Personal trust can unlock a conversation or job offer without privately rebuilding the shop. Durable public business changes require an explicit shared event outcome. Do not let one player's local dialogue response silently relocate a shop for everyone.
+
+Keep people recognizable across sessions. Record which changes belong to the public city, current room, or individual career, and expose only the relevant state to each client. Larger business growth and neighborhood automation can build on this first functioning block.
+
+## Choose the smallest necessary scope
+
+| Scope | Appropriate uses | Required behavior |
+| --- | --- | --- |
+| Public room | Ordinary NPC activity, available jobs and items, shared patrols, public encounters, scheduled meets, temporary closures | Everyone in that room observes the same relevant actor positions, collision, availability, and event outcome. Joining a quest does not hide nearby players. |
+| Persistent city | A completed community project, changed business operation, published road revision | Define the owner, persistence, and propagation across compatible rooms. A transient room event must not accidentally rewrite every city's state. |
+| Career | Quest stage, relationship history, dialogue eligibility, choices, money and ownership | These records determine credit and permitted actions; they do not create contradictory physical worlds inside one room. |
+| Limited presentation override | A personal objective marker, remembered dialogue variant, nonblocking keepsake | Keep other players visible and preserve common geometry and actor state. Never hide an occupied NPC or claimed item to make it appear available. |
+| Explicit story instance | An earlier era of a location, incompatible destruction, a tightly staged scene requiring a different physical state | Declare the reason, version, participants, entrance, exit, and reward policy. Return to public play afterward. Run current server code with versioned content. |
+
+A public race may temporarily close a road for everyone in its room when its event rules announce the closure and provide supported access. A shared encounter may change patrols or interrupt a workshop. Classify the event before authoring it; do not use a client quest flag to install different barriers for adjacent players.
+
+Historical instances reproduce earlier *story content*, not obsolete executable builds or old security rules. Select compatible map and narrative data under the current runtime. Party members join only when the scene supports their story state and participation; describe assistance and reward eligibility before transferring them. Replay must not restore already-spent money or duplicate first-time rewards.
+
+## Public NPCs and personal relationships
+
+Maintain one authoritative public NPC actor per defined location or schedule assignment. Persist each relationship against the career and contact IDs, following the existing [character ownership model](../avenlab-server/src/social/model.rs) and [onboarding identity rules](PLAYER_ONBOARDING.md). The same Inez can recognize two different players differently while remaining one visible person in the workshop. Do not duplicate her beside herself, erase other visitors, or move every conversation into a private room.
+
+Reserve a conversation **turn**, not permanent ownership of the NPC. Acquire a bounded server reservation when a valid nearby player activates the interaction. Opening a menu elsewhere grants no reservation. Publish a simple busy state and expected availability; use a visible waiting policy for a service counter where appropriate. Release the turn on completion, cancellation, leaving range, or lease expiry. Repeated input cannot renew a lease indefinitely. Keep ordinary dialogue brief enough for public use.
+
+Declare interruption boundaries in the interaction definition. A player arriving earlier can take the available turn; an announced public event can interrupt an interruptible exchange. A short committed response or animation can finish before yielding. A passerby pressing Talk does not rewrite another career's relationship outcome. If an exchange ends early, save only acknowledged choices and resume from a valid boundary when the NPC is available again. The city continues while an inspector is open.
+
+Romantic outings and affectionate interactions can occur publicly. Nearby players see the participants and appropriate world gestures; relationship history, private text choices, and unbroadcast conversation content remain scoped to their audience. Public visibility does not require publishing someone's complete relationship record. NPC romance is per career by default, rather than a permanent exclusive claim over an NPC for the entire server. Apply the contact's authored preferences within that relationship history. Player-to-player romance continues to require acceptance by the people involved.
+
+Reuse the same contact IDs for Contacts and world visits. The existing device-local book is not sufficient authority for campaign gates. Migrate it deliberately before enabling durable relationship rewards or story prerequisites; do not treat an edited local value as proof of a completed public interaction.
+
+## Contested objectives and real respawns
+
+Author every objective's availability policy. Examples include a single public part to collect, a limited courier opening, a repeatable workshop task, or a cooperative public event. State whether credit goes to the first valid claimant, participating contributors, a registered party, or everyone satisfying an explicit event rule. Shared participation does not automatically entitle every observer to a reward.
+
+For a claimable objective, the server checks eligibility, location, current availability, and objective generation, then atomically records the winner. Server-accepted claim order decides close requests; do not promise identical latency. A client button press or an accepted quest is not a reservation unless the authored contract explicitly says it is. Publish the claim promptly so other players stop seeing an available target.
+
+Another player may deliberately reach the target first and interrupt someone's intended run. The losing claimant receives the actual result: already taken, next availability, or event ended. They can wait, pursue another activity, or return later. **Do not grant a consolation copy, instant respawn, automatic shared credit, private target, or automatic room transfer.** A necessary campaign step can remain pending until the next public opportunity without losing previously earned progress.
+
+Persist each repeatable object's generation and authoritative next-available state. Define whether respawn follows elapsed server time, a schedule, or completion of a shared event. Reconnecting, changing devices, reloading the page, or moving between rooms must not reset a personal claim cooldown or repeat a reward. Restart recovery must restore availability coherently; the UI reads the server's state rather than manufacturing its own timer.
+
+Fairness means explicit rules and reliable arbitration. Validate range, occupancy, generation, and stale requests; record claim and award identifiers together. Any per-career repeat limit or reservation expiry belongs to the published objective rule. Do not silently grant priority because a player lost the previous race to an item. Measure actual contention and waits, then adjust supply or schedules if needed while preserving public competition.
+
+Competition over availability does not add unsolicited PvP, permit removal of another player's earned possessions, or activate duel damage. Keep combat permissions separate from objective claims. Public quest actors can affect a room through authored event rules; passive bystanders are not automatically enrolled in a combat mission.
+
+## Room compatibility and travel
+
+All participants in one room must agree on its simulation-relevant map revision, collision, dynamic closures, and actor state. A visual quality setting may simplify rendering; it cannot open a solid wall or remove another player's vehicle from authoritative collision. A per-career story version that requires incompatible geometry belongs in an explicitly different room.
+
+Define admission compatibility using city/map identity, content revision, runtime protocol, and any narrative variant. Before a transfer, reserve destination capacity, confirm the permitted character and vehicle, and retain a recovery path. Commit the handoff once, release only reservations created by that attempt, and reveal the destination after its accepted state has drawn. Follow the existing garage handoff rather than inventing a second garage.
+
+Reconnection first attempts to restore the same valid room, participant identity, and acknowledged quest checkpoint. Expired conversation leases and lost public claims remain expired or lost. If a revision was retired, use an explicit migration or safe arrival in a compatible public room; do not silently replay a first-time grant. Do not strand a player because an expansion asset is temporarily unavailable.
+
+Record a return destination for historical scenes, competitions, and city travel. If the original room is full or gone, offer a compatible public destination and explain the change. Keep the career, owned vehicle, and meaningful location context. Queue cancellation, declined invitations, and failed admission must leave the current public presence intact. Concurrent hub matchmaking remains proposed in the staging guide and needs its own tested lifecycle.
+
+## Home-region geography and authoring
+
+The complete vanilla region includes Harbor Gate, Quayside Circuit, Harbor Exchange, Aster Ridge, and Lake Aster. Preserve the recognizable gantry, workshops, quays, and garage approach as the city grows. Ridge deliveries, the AE86 story, the FR-S lake circuit, and the GT-R/Charger rivalry belong to vanilla; their vehicle assets and handling need separate verification. Later cities expand that complete game as described in the roadmap.
+
+Build transport as connected surfaces: ground streets, curved viaducts, ramps, mountain bores, underground passages, and trolley corridors. A bridge above a road is not a junction. Specify transport mode, elevation, direction, clearance, and entry point for each mission destination. Trolley geometry and lane support do not establish passenger service; stops, boarding, schedules, capacity, and recovery need implementation.
+
+At tunnel portals, verify visible openings, road support, lining, collision, light transitions, and the route through both ends. Lake routes need supported barriers and readable shore edges. A closed span may legitimately disconnect the circuit: choose a validated alternative or suspend the event until it reopens. Do not force GPS through an absent crossing.
+
+Neighborhood generation must respect road access, sidewalks, entrances, reserved plots, transport clearance, and supported ground. Keep placed buildings editable with stable identities. Public housing exteriors and parking can remain in the shared neighborhood; access-controlled interiors are a justified separate scope. Ownership, decoration, and visitor permissions need server records. Scarce-plot or upkeep rules must preserve possessions and a usable fallback residence; playing in another city counts as activity.
+
+Use the existing [world editor ownership boundaries](../frontend/src/worldBuilder/README.md). The proposed complete publication contract is:
+
+1. Edit the source layout with stable placement and route IDs.
+2. Derive visible geometry references, collision, driving/trolley lanes, spawn and arrival points, map display data, and quest anchors from that revision.
+3. Validate direction, elevation, clearances, closures, NPC routes, objective reachability, and supported arrivals against the same artifact set.
+4. Test the candidate in an explicit editor/test room; publish compatible artifacts together, then admit live rooms to that revision.
+
+Existing entry points include [build-harbor-gate](../scripts/build-harbor-gate.mjs), [build-driving-map](../scripts/build-driving-map.mjs), [build-highway-lanes](../scripts/build-highway-lanes.mjs), and [sync-world-builder-map](../scripts/sync-world-builder-map.mjs). Regenerate measured road or placement collision when source assets change, following the world module guide. Do not hand-edit generated catalogs. Browser drafts are not installed worlds. Automatic quest-anchor validation and coordinated publication remain work to implement.
+
+## Authority, budgets, and controls
+
+Keep availability, schedules, claims, leases, collision, relationship milestones, and rewards server-owned. Use bounded event records and explicit migrations; save durable outcomes atomically with their deduplication identifiers. Shared world simulation must not depend on an observer keeping a browser tab open. See the quest pipeline for transaction and recovery contracts.
+
+Budget active NPCs, path searches, traffic, conversation turns, snapshots, and local visual detail per room. Use distance and relevance to reduce update frequency without changing an objective's availability or hiding nearby competitors. Share schedule and route data; wake detailed behavior as needed. Follow the [separate simulation, asset, and browser budgets](SCALING_ARCHITECTURE.md). Measure server tick duration, network bytes, client frame time, memory, and join latency with two players before expanding the crowd. The documented 60 Hz simulation and 15 Hz walker updates are current architecture details, not a promise of unlimited population.
+
+Reuse controller focus, Back behavior, shared buttons, safe areas, and 44 CSS-pixel touch targets from the menu guide. Show concise states such as Busy, Taken, Returning, and Join, with a clear current objective. Opening dialogue must release unintended driving inputs without pausing the room. Test keyboard, controller, phone portrait and landscape, reduced motion, and delayed network responses.
+
+## First implementation gate
+
+Prove one public block with two players before multiplying systems. Both players must see each other approach the same NPC, wait or converse, compete for one objective, observe its unavailable period, and claim its real respawn. Verify separate relationship progress, one reward per eligible claim, lease cleanup after disconnect, and unchanged public collisions across different quest stages.
+
+Then prove one justified historical scene: compatible party admission, current runtime with earlier narrative data, interruption and reconnect recovery, and return to the shared Harbor without duplicate rewards. Exercise a blocked bridge, edited tunnel, full destination, retired content revision, and two devices. Record code checks separately from browser, controller, physical-phone, and performance evidence. A design document or successful build alone does not establish these behaviors.

@@ -35,6 +35,12 @@ Development, staging, and production use different game WebSocket endpoints and 
 
 See [Scaling architecture](docs/SCALING_ARCHITECTURE.md) for the server map, asset pipelines and a first performance experiment.
 
+## World, story and character direction
+
+The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next development milestones: a living shared Harbor, the Borrowed Keys vanilla campaign, character continuity, and later city expansions. Ordinary quests and NPC relationships belong in the shared world; selected objectives can be contested and require real respawn waits. Only scenes that need a different story state or incompatible action use a limited instance.
+
+Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.
+
 ## Verification
 
 ```sh
@@ -60,3 +66,4 @@ Frontend inspiration from Domenicobrz’s R3F-in-practice. The upstream project 
 - “T-90M (With interior) [FREE]” by DerpDude. [Model](https://skfb.ly/oWGUu) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - “Panzer II (Pz.Kpfw. II)” by vmatthew. [Model](https://skfb.ly/oTOqy) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - “2024 GMC Sierra 1500 AT4X” by Ddiaz Design. The game derivative adjusts pivots and sockets, batches meshes, names paint and simplifies geometry. [Model](https://sketchfab.com/3d-models/2024-gmc-sierra-1500-at4x-41d0b29e3d2f4854a9b6349ccf918a1e) · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+

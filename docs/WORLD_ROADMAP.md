@@ -1,0 +1,90 @@
+# Avensky world and quest roadmap
+
+Direction recorded December 1, 2026. The owner wants a world that feels inhabited: players see each other working, racing, meeting people and pursuing NPC relationships. Some objectives are genuinely contested, and arriving second can mean waiting for a respawn. Use an instance only for the part of a quest that needs a different story state or incompatible scene.
+
+This is the entry point for the new world plan. It records intended behavior and a sequence for implementation. The documentation change itself adds no runtime quest authority, population system, new character model or historical world instance.
+
+## Read the right plan before editing
+
+| Document | Owns |
+| --- | --- |
+| [Story and progression](STORY_PROGRESSION.md) | Complete Borrowed Keys vanilla campaign, characters, racing references, Cash and housing proposals, and future city expansions |
+| [World design](WORLD_DESIGN.md) | Shared-world defaults, justified instances, NPC occupancy, contested objectives, world life, map goals and revision consistency |
+| [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
+| [Character creation](CHARACTER_CREATION_PLAN.md) | Preserve the current creator and careers; extend model and rig capabilities as additional assets arrive |
+| [Staging open world](STAGING_OPEN_WORLD.md) | Current Harbor entry, route authoring, source commands and remaining runtime work |
+| [Approved menus](MENU_DESIGN.md) | Existing controller, touch, camera, garage and character handoff behavior |
+
+Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these plans supersedes the earlier campaign draft's blanket personal/party isolation for dramatic actions. Shared events can alter a public room under authored rules. The campaign supplies story intent; world and quest documents define how that intent works with other players present.
+
+## Baseline and remaining work
+
+Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79676b474`. The observations below come from code and repository documentation, not a fresh physical-device or deployment test.
+
+| Area | Existing foundation | Work to prove next |
+| --- | --- | --- |
+| Character creation and career | [Onboarding](PLAYER_ONBOARDING.md) and [catalog adapter](../frontend/src/game/characters/characterCatalog.ts) describe the creator and saved character slots | Use the same career in new quest, Cash and relationship systems; expand models later |
+| Garage to Harbor | [Staging guide](STAGING_OPEN_WORLD.md) documents admission, boarding, spawn confirmation and other players on foot | Measure and preserve continuity while adding quest actors and interactions |
+| Map authoring | [World Builder](../frontend/src/worldBuilder/README.md) and the staging guide describe editable maps, directed lanes, multi-level crossings and installation | Stable quest anchors, NPC routes, event occupancy and consistent published map bundles |
+| NPC conversations | [Social menus](../frontend/src/game/social/README.md) have per-character local relationship history and stable contacts | Server-owned relationship milestones and a coherent shared NPC actor/schedule |
+| Dialogue and mission presentation | [Dialogue catalog](../packages/dialogue-catalog/README.md) and [mission radio](../frontend/src/store/missions/README.md) supply presentation contracts | Authority-confirmed world events, quest state and rewards; UI notices do not grant progress |
+| World economy | [Existing progression](../avenlab-server/src/alpha/progression.rs) supplies milestone Credits | Add proposed Cash and ownership transactions without replacing earned Credits |
+| New campaign and expansions | Authored design in this document set | Implement and validate in focused milestones; a written quest is not a playable quest |
+
+Do not mark a feature complete because its UI, catalog entry or mock scene exists. Record what the server accepts, what survives reconnecting, what another player sees, and what actual hardware has demonstrated.
+
+## Milestones in implementation order
+
+### W0 — Stable entry and content identities
+
+Preserve the usable creator, selected actor, single authored garage and Harbor admission. Identify the real server and client owners for careers, world membership, dialogue and map revisions. Define stable quest, step, NPC and anchor identities without inventing a second login, database or career identifier. Confirm the behavior with two characters and two clients before layering more story on top.
+
+Exit evidence: both players arrive in the same admitted Harbor, see each other, and keep the correct character and vehicle through departure, failed admission and reconnect. Existing main functionality is a starting point to verify, not a claim that every future milestone is already supported.
+
+### W1 — A small piece of living shared world
+
+Add one named working NPC, a short authored routine and one useful job in a small Harbor block. Place a finite shared pickup or opportunity at a reachable anchor. Two players can accept compatible work; one can reach the objective first, while the other receives accurate availability information and waits for the authored respawn or chooses other work.
+
+Use this slice to prove NPC occupancy, server arbitration, shared actor visibility, real respawns and resumable objectives. A player who loses the opportunity must not be secretly placed into a private clone or receive completion for the other player's action.
+
+Exit evidence: the competing requests produce one valid claim, the losing attempt remains recoverable, the resource returns according to policy, and no duplicate reward appears after reconnect or repeated requests. A bounded shared conversation is visible to the second player and releases correctly after cancellation or disconnection.
+
+### W2 — Borrowed Keys opening chapter
+
+Implement Q01–Q05: Nico's borrowed car, a novice race, route-aware first ownership, Inez's legitimate paid work, and a relationship introduction. Make ordinary travel, work and social beats shared. Specify the race's event membership, course occupancy, credit and retry behavior; a public event does not acquire different physics or difficulty for different entrants.
+
+Retain the 3v3-first route and its single starter grant. Prove the first car and the first Cash reward as authoritative transactions tied to the correct career. Target the earlier 45–75-minute chapter length only as a playtest hypothesis.
+
+Exit evidence: win, loss, restoration, 3v3-first, disconnect-at-reward and return-to-origin paths preserve one starter entitlement and the correct history. The shared-job slice from W1 remains part of the same world.
+
+### W3 — Shared relationships and one necessary instance
+
+Extend a named NPC's routine into a short public outing or date. Prove a single coherent NPC actor, each participant's personal history, and visible nearby players. Give authoring an explicit choice between a harmless bystander, a supported interruption and a bounded occupied turn.
+
+Then implement one genuinely incompatible historical scene using an earlier narrative version of a place. Pin its complete content/collision/navigation bundle while running current supported game code. Preserve current career progress, return safely to the shared present and handle a party with different quest histories. Keep this scene small so its admission and replay rules can be proved.
+
+Exit evidence: the player stays shared during ordinary social play, enters the special scene only at its declared boundary, and returns without resetting choices, duplicating rewards or leaving an NPC locked. A two-client test confirms different map states never share contradictory collision or objective state.
+
+### W4 — A home region worth inhabiting
+
+Develop Harbor's day/night routines, businesses and night meets, then Aster Ridge and Lake Aster. Add the AE86 delivery chain, FR-S lake circuit and GT-R/Charger event. Expand directed driving lanes, walking access, tunnels and viaducts around these actual activities. Use neighborhood generation with editable parcels and protected circulation; add housing through a verified ownership path.
+
+Exit evidence: schedules connect to reachable places, public events resolve and recover, map edits update all derived artifacts, and a measured mobile budget holds with nearby players and ambient actors. Trolley passenger service and larger autonomous city growth remain separate increments until their movement, authority and performance are proved.
+
+### W5 — Complete vanilla and continue life after it
+
+Complete the rescue, recovery, investigation, tactical choices and final acts. Select shared or instanced execution for each step using the documented criteria. Keep an attainable home, the central resolution, Nico's repayment and all promised signature routes in vanilla. Test post-story jobs, relationships and repeatable events against earlier-chapter players in the same public world.
+
+Exit evidence: the full campaign reaches an appropriate ending from supported branches without forced daily grind, inaccessible mandatory resources or erased possessions. Players can continue ordinary shared life afterward.
+
+### W6 — Another city in the same career
+
+Prototype one Vela City neighborhood with a travel handoff, one existing owned car, one local contact and one event. Keep old homes, money, relationships and origin rewards intact. Prove this small transfer before expanding the city or undertaking the Cairnfall and Sundrift concepts.
+
+## Working rules for every increment
+
+Use a focused branch and follow the existing merge and staging workflow. Keep authored story data, server authority and presentation responsibilities distinct. Extend the installed map and asset pipelines; generated world catalogs are outputs, not parallel hand-edited sources. Do not increase map breadth, NPC counts and simulation complexity in the same unmeasured change.
+
+For a runtime change, record the applicable targeted tests and current build gates, the exact revision, two-client results, and controller/phone evidence. Use a reproducible scene when measuring frame time, network traffic and server ticks. For a documentation-only change, verify changed links, proposed examples and internal consistency; do not describe unrun runtime tests as passed.
+
+Finish each milestone with an updated status and the next concrete gap. Fixes and world systems continue through the shared game updates; future cities add authored places and stories. Avoid turning every idea in this plan into an immediate alpha requirement.

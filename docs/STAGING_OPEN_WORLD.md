@@ -36,6 +36,12 @@ Players enter through **Character selection → Garage → Enter World**. From t
 
 Verify with two players in the hub. One queues, moves, cancels, and queues again while the other can still see them. Then test accepting, declining, a match that fills during the offer, and reconnecting during transfer. Confirm both players keep their own characters and progression.
 
+## Planned living world and quest flow
+
+The [world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), and [quest pipeline](QUEST_PIPELINE.md) define the next shared-world increments. Ordinary work, questing, NPC conversations and romance stay in the shared room. Authored opportunities may be contested: another player can arrive first, consume an objective or interrupt an attempt, and waiting for its real respawn can be normal. Specify claims, credit, occupancy and recovery on the server.
+
+Use a limited instance only when a quest step requires incompatible story state or scene behavior, including an earlier narrative version of the same place. Keep the active career intact and return to a compatible shared room afterward. This is planned behavior; the existing room/admission and map-authoring systems do not by themselves implement a campaign, NPC schedules, objective respawns or historical scenes. Normal objective contention also does not change the proposed duel-consent rules below.
+
 ## Proposed social and duel rules
 
 - City hubs and repair shops are sanctuaries. Players can meet friends, equip, repair, and form groups there. Incoming duel invitations stay quiet inside sanctuaries, and combat damage stays disabled across the boundary.
@@ -52,3 +58,4 @@ Publish with the game-enabled staging workflow. It builds the Rust image on Vult
 Vehicles and walkers use the same 60 Hz room simulation and static world colliders. The Rust server limits movement speed, checks ground support and clearance at exit, and verifies that the player is grounded beside their own selected BRZ for entry. It stops stale movement and keeps the walker with the vehicle during a reconnect lease. Cars keep their existing packed snapshots. While a room has walkers, a separate coalesced message carries their positions at 15 Hz so the browser can animate between updates. An empty actor update clears walkers when everyone is back in a car.
 
 The browser uses existing driver appearance data and lightweight geometry for on-foot avatars. This avoids a fresh character-model download every time a driver steps out. Staging keeps its existing admission limits across all active worlds. Start with two phones in the same room and measure frame time, WebSocket bytes per second, and server tick duration as each player exits their BRZ.
+
