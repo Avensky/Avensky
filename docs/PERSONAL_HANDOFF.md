@@ -6,6 +6,12 @@ Keep AvenLab CAN-bus research, soft-body experiments, credentials and proprietar
 source assets out of public Git. Continue with small focused changes rather than
 starting over or attempting a universal geometry optimizer.
 
+## World and quest continuation — December 1, 2026
+
+For living-world, campaign, creator or quest work, start with [the world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), [quest pipeline](QUEST_PIPELINE.md), [character creation plan](CHARACTER_CREATION_PLAN.md), and [story/progression treatment](STORY_PROGRESSION.md). They record the newer shared-world-first direction: ordinary questing and NPC romance remain visible to nearby players, some objectives have real competition and respawn waits, and only justified story steps use an instance or earlier narrative world state. This supersedes blanket personal/party isolation in the earlier campaign draft.
+
+The first concrete addition is a small shared job and named NPC interaction with two players, server-owned availability and recoverable waiting. Preserve existing creator, garage, career and map systems. New models and city expansions follow later milestones. These documents are plans; check the current implementation and [staging guide](STAGING_OPEN_WORLD.md) before reporting any new runtime capability as complete.
+
 ## First session
 
 1. Fetch main and all named branches; inspect PR status and current CI. Do not
@@ -138,3 +144,4 @@ Verify with npm run test:dialogue, npm --prefix frontend run typecheck, the
 targeted Node tests and supported staging build. Record commands, commit,
 actual test outcomes, visual/device evidence and blockers. Keep PRs focused;
 merge after checks pass and verify staging, never automatically promote live.
+
