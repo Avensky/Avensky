@@ -1,9 +1,11 @@
 name: Authorize private staging garage audio
+run-name: Garage audio upload ${{ github.sha }}
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
+      - .github/workflows/garage-audio-upload.yml
       - scripts/assets/garage-audio-recipient.pem
       - frontend/scripts/staging-garage-departure-audio.json
 permissions: {}
