@@ -405,11 +405,13 @@ impl CharacterChoice {
     fn has_valid_garments(&self) -> bool {
         let top = self.garments.as_ref().is_some_and(|garments| garments.contains_key("top"));
         let dress = self.garments.as_ref().is_some_and(|garments| garments.contains_key("dress"));
+        let pants = self.garments.as_ref().is_some_and(|garments| garments.contains_key("pants"));
         let skirt = self.garments.as_ref().is_some_and(|garments| garments.contains_key("skirt"));
         let armor = self.garments.as_ref().and_then(|garments| garments.get("top")).is_some_and(|id| {
             GARMENTS.iter().any(|garment| &garment.id == id && garment.piece == "armor")
         });
-        if (dress && (top || skirt || self.wardrobe_trial.is_some()))
+        if (dress && (top || skirt || pants || self.wardrobe_trial.is_some()))
+            || (pants && self.garments.as_ref().is_some_and(|g| g.contains_key("skirt") || g.contains_key("underskirt")))
             || (armor && self.wardrobe_trial.is_some())
         {
             return false;
@@ -627,6 +629,22 @@ mod wardrobe_tests {
         }
         updated["appearance"]["hair"] = "Mia_01".into();
         assert!(!serde_json::from_value::<CharacterChoice>(updated).unwrap().is_equippable());
+    }
+
+    #[test]
+    fn vesper_trousers_round_trip_and_replace_other_bottoms() {
+        for n in 1..=5 {
+            let mut value = json!({"id":"mara-vega","outfit":"dockwear",
+                "garments":{"pants":format!("pants-{n:02}"),"shoes":"local-wave-wedges"}});
+            let saved: CharacterChoice = serde_json::from_value(value.clone()).unwrap();
+            assert!(saved.is_equippable());
+            assert_eq!(serde_json::to_value(saved).unwrap()["garments"], value["garments"]);
+            for (slot, id) in [("skirt", "village-skirt"), ("dress", "local-tennis-dress"), ("underskirt", "village-petticoat")] {
+                value["garments"][slot] = json!(id);
+                assert!(!serde_json::from_value::<CharacterChoice>(value.clone()).unwrap().is_equippable());
+                value["garments"].as_object_mut().unwrap().remove(slot);
+            }
+        }
     }
 
     #[test]

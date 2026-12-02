@@ -309,6 +309,15 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     assert(preview.getState().focusRevision > revision, 'reopening a category restores its close-up');
 
     assert(find('[aria-label="Clear Dresses"]').disabled, 'the default outfit has nothing to reset');
+    await open('trousers', 'outer');
+    const trousers = fitted.filter(item => item.slot === 'pants');
+    assert.equal(trousers.length, 5);
+    for (const item of trousers) {
+      await click(`[data-wardrobe-item="${item.id}"]`);
+      assert.equal(trials.pop().garments.pants, item.id);
+      assertPiece('pants');
+      await back();
+    }
     const found = new Set();
     const paths = new Map();
     for (const item of imports) {

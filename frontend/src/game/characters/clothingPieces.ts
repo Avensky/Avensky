@@ -90,7 +90,7 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
     if (item.villageNode && !shown.includes(item.piece)) shown.push(item.piece);
   }
   if (female) {
-    const coveredBottom = shown.some(piece => piece === "skirt" || piece === "dress" || piece === "shorts");
+    const coveredBottom = shown.some(piece => piece === "skirt" || piece === "dress" || piece === "pants" || piece === "shorts");
     const autoBra = !corset && (removed.includes("top") || removed.includes("corset"));
     if (braFitsWith(shown, corset?.set) && (look?.bra ?? autoBra)) shown.push("bra");
     if (shown.includes("dress") || (!coveredBottom && (removed.includes("skirt") || removed.includes("village-skirt")))) shown.push("briefs");

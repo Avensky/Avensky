@@ -24,6 +24,7 @@ const CATEGORIES = [
   { id: "corsets", label: "Corsets", icon: "corsets", femaleOnly: true },
   { id: "tops", label: "Tops", icon: "tops", femaleOnly: true },
   { id: "bottoms", label: "Skirts", icon: "skirts", femaleOnly: true },
+  { id: "trousers", label: "Trousers", icon: "trousers", femaleOnly: true },
   { id: "footwear", label: "Shoes & socks", icon: "footwear" },
   { id: "headwear", label: "Headwear", icon: "headwear" },
   { id: "bows", label: "Bows", icon: "bows", femaleOnly: true },
@@ -45,6 +46,7 @@ const ICON_PATHS: Record<Icon, string> = {
   layers: "M12 4 3 8l9 4 9-4z M3 12l9 4 9-4 M3 16l9 4 9-4",
   corsets: "M5 5l3 2 4 1 4-1 3-2-2 9 1 5-6 2-6-2 1-5zm4 4 6 7m0-7-6 7",
   tops: "m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3 M8 4l4 4 4-4",
+  trousers: "M7 4h10l2 16h-5l-2-10-2 10H5z M7 7h10",
   skirts: "M8 5h8l5 15H3z M7 8h10 M10 8l-1 12 M14 8l1 12",
   footwear: "M5 4h7v8l7 3 2 3v3H3v-9h2z M3 18h18 M12 12l-2 3",
   headwear: "M6 14v-3a6 6 0 0 1 12 0v3 M3 16c4-3 14-3 18 0l-3 3H6z",
@@ -65,7 +67,7 @@ const OUTFIT_LAYERS: readonly WardrobeRemoval[] = ["dress", "top", "corset", "sk
 type ClothingLayer = typeof LAYERS[number];
 type ApparelEntry = "Outfits" | ClothingLayer;
 const GARMENT_LAYERS: Record<WardrobeGarmentSlot, ClothingLayer> = {
-  top: "Middle", skirt: "Outer", coat: "Overwear", dress: "Outer", hat: "Overwear", socks: "Inner", bow: "Overwear", harness: "Overwear", bracer: "Overwear",
+  top: "Middle", skirt: "Outer", pants: "Outer", coat: "Overwear", dress: "Outer", hat: "Overwear", socks: "Inner", bow: "Overwear", harness: "Overwear", bracer: "Overwear",
   sleeves: "Middle", belt: "Overwear", underskirt: "Inner", shoes: "Overwear",
 };
 
@@ -176,7 +178,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const upperPiece = female ? "corset" : "coat";
   const categoryFocus: Record<Category, WardrobeFocus> = {
     outfits: garments?.dress ? "Full body" : upperPiece, saved: "Full body", underwear: "Full body",
-    corsets: "corset", tops: "shirt", bottoms: "skirt", bows: "bow",
+    corsets: "corset", tops: "shirt", bottoms: "skirt", trousers: "pants", bows: "bow",
     footwear: "shoes", headwear: pieces.includes("hat") ? "hat" : "Face", glasses: pieces.includes("glasses") ? "glasses" : "Face",
     harnesses: "harness", belts: "belt", bracers: "bracer", props: pieces.includes("bag") ? "bag" : "Hands",
   };
@@ -335,7 +337,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       };
     }) : [],
     tops: [],
-    bottoms: [],
+    bottoms: [], trousers: [],
     footwear: female ? [] : [{ id: "outfit-shoes", label: "Outfit boots", section: "Shoes", icon: "footwear", selected: !removedClothing.includes("shoes"),
       preview: { kind: "outfit", choice: setWardrobeRemoval(choice, "shoes", false), piece: "shoes" },
       pieces: ["shoes"], included: true, layer: "Overwear", focus: "shoes",
@@ -357,8 +359,14 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     const category = CATEGORIES.find(category => category.id === item.category);
     if (!category) continue;
     const modelUrl = wardrobeGarmentModelUrl(item, "garage");
+    if (item.slot === "pants" && !modelUrl) continue;
     const portrait = wardrobeGarmentModelUrl(item, "portrait");
     const selected = garments?.[item.slot] === item.id;
+    const clearGarment = (next: CharacterChoice) => {
+      const cleared = setWardrobeGarment(next, item.slot);
+      if (selected && item.slot === "pants") return setWardrobeRemoval(cleared, "skirt", true);
+      return selected && (item.slot === "top" || item.slot === "skirt") ? setWardrobeRemoval(cleared, item.slot, true) : cleared;
+    };
     allItems[category.id].push({
       id: item.id, label: item.label, section: item.section, icon: category.icon,
       preview: modelUrl && portrait ? { kind: "garment", modelUrl: portrait } : undefined,
@@ -368,16 +376,13 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       description: item.description,
       choose: modelUrl ? () => onTryOn(setWardrobeGarment(choice, item.slot, item.id)) : undefined,
       remove: selected ? () => onTryOn(item.slot === "dress" || item.slot === "top" || item.slot === "skirt"
-        ? setWardrobeRemoval(choice, item.slot, true) : setWardrobeGarment(choice, item.slot)) : undefined,
-      clear: choice.garments?.[item.slot] === item.id ? next => {
-        const cleared = setWardrobeGarment(next, item.slot);
-        return selected && (item.slot === "top" || item.slot === "skirt") ? setWardrobeRemoval(cleared, item.slot, true) : cleared;
-      } : undefined,
+        ? setWardrobeRemoval(choice, item.slot, true) : clearGarment(choice)) : undefined,
+      clear: choice.garments?.[item.slot] === item.id ? clearGarment : undefined,
     });
   }
   if (female) for (const item of villageWardrobeItems) {
     const category = CATEGORIES.find(entry => entry.id === item.category)!;
-    const removal = item.id === "village-bodice" ? "corset" : item.slot;
+    const removal = item.id === "village-bodice" ? "corset" : item.slot === "pants" ? "skirt" : item.slot;
     const stock = !wardrobe && !(corset && item.slot === "top") && pieces.includes(item.piece) && !garments?.[item.slot];
     const sharedStock = (item.slot === "shoes" || item.slot === "hat") && pieces.includes(item.piece) && !garments?.[item.slot];
     const selected = garments?.[item.slot] === item.id || stock || sharedStock;

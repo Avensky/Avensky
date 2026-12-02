@@ -137,7 +137,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const removed = savedRemovals.includes("outer-skirt")
     ? [...new Set(savedRemovals.map(slot => slot === "outer-skirt" ? "skirt" : slot))] : savedRemovals;
   const usesOutfitGarment = outfitGarment?.outfit && !wardrobe && !choice?.wardrobeTrial
-    && !choice?.garments?.top && !choice?.garments?.skirt && !choice?.garments?.dress && wardrobeGarmentModelUrl(outfitGarment, "garage");
+    && !choice?.garments?.top && !choice?.garments?.skirt && !choice?.garments?.pants && !choice?.garments?.dress && wardrobeGarmentModelUrl(outfitGarment, "garage");
   const wearsOutfitGarment = usesOutfitGarment && !removed.some(slot => slot === "dress" || slot === "top" || slot === "skirt");
   const outfitRemovals: readonly WardrobeRemoval[] = !usesOutfitGarment ? NO_OUTFIT_REMOVALS
     : outfitGarment.outfit?.barefoot ? SLEEPWEAR_REMOVALS : OUTFIT_REMOVALS;

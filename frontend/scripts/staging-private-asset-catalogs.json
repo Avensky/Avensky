@@ -1,5 +1,6 @@
 [
   "frontend/scripts/staging-fitted-assets.json",
   "packages/wardrobe-catalog/fitted-hair.json",
-  "frontend/scripts/staging-garage-evaluation.json"
+  "frontend/scripts/staging-garage-evaluation.json",
+  "packages/wardrobe-catalog/trouser-exports.json"
 ]
