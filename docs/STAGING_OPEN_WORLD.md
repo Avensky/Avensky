@@ -2,6 +2,19 @@
 
 Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
 
+## Driving and getting out
+
+**Space is the normal brake; hold B for the e-brake.** On a standard controller,
+LT brakes/reverses in automatic Drive and B is the held e-brake. Use **C or F6**
+on keyboard, **View** on controller, or **Camera** on screen to cycle Chase,
+Driver and Overhead. Use **F / Y / Get out** after stopping; the same contextual
+action gets back in beside your own car. Camera and Get out remain discoverable
+when instrument groups are hidden, with the active device's hints. See the
+[full driving controls](DRIVING_CONTROLS.md) for remapping, garage controls and
+the separate latched parking lever.
+
+### On foot
+
 | Input | Move | Run | Jump | Enter or exit your road car |
 | --- | --- | --- | --- | --- |
 | Phone | Left move stick | Push the stick farther | Jump button | Get out / Get in |

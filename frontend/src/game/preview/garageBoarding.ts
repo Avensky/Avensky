@@ -48,8 +48,8 @@ export function boardingCamera(model: VehicleModelId, fixed = false): GarageEntr
   }, orbit };
 }
 
-/** At the shutter, ease from the chase shot to the seated driver's forward view. */
-export function departureCamera(model: VehicleModelId, chase: GarageEntryShot): GarageEntryShot {
+/** The manual Driver view uses the same eye as departure, without waiting for the shutter. */
+export function departureCamera(model: VehicleModelId, chase: GarageEntryShot, immediate = false): GarageEntryShot {
   const up = new Vector3(0, 1, 0), eye = new Vector3(), target = new Vector3();
   const view = new Matrix4(), rotation = new Quaternion();
   const station = GARAGE_STATIONS[model];
@@ -58,7 +58,7 @@ export function departureCamera(model: VehicleModelId, chase: GarageEntryShot): 
   function blend(camera: PerspectiveCamera) {
     const car = garageParkingPose;
     const threshold = GARAGE_ENTRY_BAY.position[2];
-    const t = MathUtils.smoothstep(car.z, threshold - 4, threshold + 1);
+    const t = immediate ? 1 : MathUtils.smoothstep(car.z, threshold - 4, threshold + 1);
     if (t === 0) return;
     eye.set(seat.seat[0], boardingCar.height - .205, seat.seat[2] + .32).applyAxisAngle(up, car.yaw);
     eye.x += car.x;

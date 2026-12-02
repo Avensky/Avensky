@@ -128,6 +128,7 @@
   align-items: center;
   gap: 7px;
 }
+.controller-guide-note { color: var(--app-muted, #a6b9d3); font: 11px/1.45 system-ui, sans-serif; margin: .7rem 0 0; }
 
 /* One clickable action surface for every A/Continue and B/Back menu action. */
 .controller-action,

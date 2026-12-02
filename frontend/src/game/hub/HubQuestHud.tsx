@@ -40,6 +40,7 @@ export function HubQuestHud({ walking }: { walking: boolean }) {
   const action = questAction(view, INEZ_ANCHOR, meetUri);
   return <>
     {!meetUri && <section className="hub-quest-readout" aria-label="Current Harbor job" data-walking={walking}>
+      {!walking && <span className="driving-quest-scroll-cue" aria-hidden="true">Scroll ↓</span>}
       <div className="hub-quest-heading"><span>HARBOR JOB</span><span title="AvenBits balance">{formatAvenBits(view.cash)}</span></div>
       <h2>{DELIVERY_TITLE}</h2>
       <p aria-live="polite">{wrongCar ? `Return to Uri's ${loan.vehicle_id.toUpperCase()} to continue this delivery.` : questObjective(view)}</p>

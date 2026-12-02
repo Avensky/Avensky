@@ -583,6 +583,32 @@
   }
 }
 .harbor-chart-key{display:block;text-align:center;font:600 10px/1.3 system-ui;color:var(--app-muted);}
+.utility-scroll-cue { display:none; }
+.hud-utilities[data-scrollable="true"] {
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  pointer-events:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--app-muted, #b5c0c7) var(--app-panel, #14191e);
+}
+.hud-utilities[data-scrollable="true"] > * { flex-shrink:0; }
+.hud-utilities[data-scrollable="true"] .utility-scroll-cue {
+  position:sticky;
+  top:0;
+  z-index:10;
+  display:block;
+  padding:3px 5px;
+  background:var(--app-panel, #14191e);
+  color:var(--app-text, #edf2f5);
+  font:600 10px/1.2 system-ui,sans-serif;
+  text-align:center;
+  pointer-events:none;
+}
+/* A vertical map swipe scrolls this constrained column. The existing GPS
+   pointercancel/travel checks reject that gesture as a destination tap. */
+.hud-utilities[data-scrollable="true"] .gps-map { touch-action:pan-y; }
 @media (forced-colors:none){
   html:not([data-high-contrast=true]) .driving-hud[data-futuristic=true] .utility-map-row :is(.map-toggle,.utility-toggle) svg{
     color:color-mix(in srgb,var(--app-accent) 27%,#d9e1e5);

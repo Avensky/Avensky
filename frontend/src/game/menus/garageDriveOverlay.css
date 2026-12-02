@@ -15,6 +15,9 @@
 .garage-drive-actions {
   top: max(10px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .garage-drive-pedals, .garage-drive-steering, .garage-drive-hints {
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -39,6 +42,10 @@
   background: var(--garage-menu-row, #25201bbf);
   touch-action: none;
 }
+.garage-drive-action { font-size: .8rem; line-height: 1.15; }
+.garage-drive-action small { display: block; margin-top: 2px; font-size: .65rem; font-weight: 400; }
+.garage-drive-pedal { flex-direction: column; gap: 1px; padding-inline: .4rem; }
+.garage-drive-pedal small { font-size: .6rem; line-height: 1; }
 .garage-drive-action:focus-visible, .garage-drive-pedal:active {
   --frame-line-color: var(--garage-menu-accent);
   background: color-mix(in srgb, var(--garage-menu-row) 82%, var(--garage-menu-accent));
@@ -46,7 +53,7 @@
 @media (hover: hover) {
   .garage-drive-action:hover { --frame-line-color: var(--garage-menu-accent); }
 }
-.garage-drive-hints { gap: 1rem; text-shadow: 0 2px 4px #000; }
+.garage-drive-hints { gap: .45rem 1rem; flex-wrap: wrap; max-width: calc(100% - 24px); text-shadow: 0 2px 4px #000; font-size: .8rem; }
 .garage-drive-hints > span { display: inline-flex; align-items: center; gap: .3rem; }
 .garage-drive-status {
   position: absolute;
@@ -54,4 +61,13 @@
   top: max(12px, env(safe-area-inset-top));
   max-width: 55%;
   text-shadow: 0 2px 4px #000;
+}
+.garage-drive-hud[data-manual-driving] .garage-drive-status {
+  top: max(66px, calc(env(safe-area-inset-top) + 56px));
+  right: max(12px, env(safe-area-inset-right));
+  max-width: none;
+}
+.garage-drive-hud[data-touch-controls="true"] .garage-drive-hints {
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 62px));
+  gap: .45rem .6rem;
 }

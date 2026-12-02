@@ -27,6 +27,7 @@ export function clearParkingInput() {
 }
 
 export type DeparturePhase = "boarding" | "rolling" | "outside";
+export type GarageParkingView = "chase" | "driver";
 type Cinematic = {
   abort: AbortController;
   exit: () => void;
@@ -44,11 +45,13 @@ type Parking = {
   cancelDeparture(): void;
   completeDeparture(): void;
   driving: boolean; joining: boolean; error: string;
+  cameraView: GarageParkingView;
+  cycleCamera(): void;
   start(): void; park(): void; leave(): void; clearError(): void; depart(heroId: string): Promise<void>;
 };
 let attempt = 0;
 export const useGarageParking = create<Parking>()((set, get) => ({
-  driving: false, joining: false, error: "",
+  driving: false, joining: false, error: "", cameraView: "chase",
   departurePhase: null, committingDeparture: false,
   async startDeparture(heroId, current) {
     if (get().driving || cinematic) return;
@@ -104,7 +107,13 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   start() {
     if (get().driving || cinematic) return;
     clearParkingInput();
-    set({ driving: true, joining: false, error: "" });
+    set({ driving: true, joining: false, error: "", cameraView: "chase" });
+    invalidate?.();
+  },
+  cycleCamera() {
+    const state = get();
+    if (!state.driving || state.joining || state.departurePhase) return;
+    set({ cameraView: state.cameraView === "chase" ? "driver" : "chase" });
     invalidate?.();
   },
   park() {
@@ -113,7 +122,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   leave() {
     ++attempt;
     clearParkingInput();
-    set({ driving: false, joining: false, committingDeparture: false, error: "" });
+    set({ driving: false, joining: false, committingDeparture: false, error: "", cameraView: "chase" });
     invalidate?.();
   },
   clearError() { set({ error: "" }); },

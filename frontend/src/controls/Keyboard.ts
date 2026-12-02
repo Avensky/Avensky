@@ -34,6 +34,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import { cockpitStatus, unpackCockpit } from "../store/input/protocol/cockpitMasks";
 import { stepManualGear } from "./drivetrainActions";
+import { cycleDrivingCamera } from "./drivingCamera";
 import {
   canDrive,
   canNavigateMenu,
@@ -165,21 +166,18 @@ export function Keyboard() {
         }
         return;
       }
-      if (
-        ui.screen === "sandbox" &&
-        ui.overlay === null &&
-        !ui.isModeLoading &&
-        ["F6", "F7"].includes(event.code)
-      ) {
+      if ((event.code === "KeyC" || event.code === "F6") &&
+          !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+          cycleDrivingCamera()) {
+        event.preventDefault();
+        return;
+      }
+      if (event.code === "F7" && ui.screen === "sandbox" &&
+          ui.overlay === null && !ui.isModeLoading) {
         event.preventDefault();
         release();
-        if (event.code === "F7") {
-          if (useGameStore.getState().editor) leaveInspection();
-          else enterInspection();
-        } else {
-          leaveInspection();
-          useGameStore.getState().cycleCamera();
-        }
+        if (useGameStore.getState().editor) leaveInspection();
+        else enterInspection();
         return;
       }
       if (
@@ -429,13 +427,13 @@ export function Keyboard() {
       release();
     };
     // A HUD button may still have focus from Tab or a restored browser focus.
-    // The driving brake owns this key; consume it before button activation.
-    const hudBrakeTarget = (event: KeyboardEvent) =>
-      event.code === usePreferencesStore.getState().bindings.brake &&
-      event.target instanceof HTMLElement &&
-      Boolean(event.target.closest(".driving-hud")) &&
-      !isTypingTarget(event.target) &&
-      canDrive();
+    // Brake (or on-foot jump) owns Space before native button activation.
+    const hudBrakeTarget = (event: KeyboardEvent) => {
+      if (!(event.target instanceof HTMLElement) || isTypingTarget(event.target) || !canDrive()) return false;
+      if (hubMode() === "foot") return event.code === "Space" && Boolean(event.target.closest(".hub-actions"));
+      return event.code === usePreferencesStore.getState().bindings.brake &&
+        Boolean(event.target.closest(".driving-hud, [data-driving-controls]"));
+    };
     const onHudBrakeDown = (event: KeyboardEvent) => {
       if (hudBrakeTarget(event)) {
         onKeyDown(event);
@@ -445,7 +443,6 @@ export function Keyboard() {
     };
     const onHudBrakeUp = (event: KeyboardEvent) => {
       if (hudBrakeTarget(event)) {
-        onKeyUp(event);
         event.preventDefault();
         event.stopPropagation();
       }
@@ -498,7 +495,9 @@ export function Keyboard() {
     window.addEventListener("keydown", blockTab, true);
     window.addEventListener("keyup", releaseTab, true);
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    // A physical release belongs to the handler that accepted its keydown,
+    // even when a focused HUD/menu descendant consumes the bubbling keyup.
+    window.addEventListener("keyup", onKeyUp, true);
     window.addEventListener("keydown", onHudBrakeDown, true);
     window.addEventListener("keyup", onHudBrakeUp, true);
     window.addEventListener("blur", onBlur);
@@ -510,7 +509,7 @@ export function Keyboard() {
       window.removeEventListener("keydown", blockTab, true);
       window.removeEventListener("keyup", releaseTab, true);
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("keydown", onHudBrakeDown, true);
       window.removeEventListener("keyup", onHudBrakeUp, true);
       window.removeEventListener("blur", onBlur);

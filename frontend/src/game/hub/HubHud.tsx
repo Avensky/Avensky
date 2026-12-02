@@ -1,7 +1,8 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
-import { isMobileBrowser } from "../../controls/inputDevice";
+import { ControlGlyph } from "../../components/controller/ControlGlyph";
+import { DrivingEssentials } from "../../ui/DrivingEssentials";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -62,12 +63,19 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
   const questPending = useHubQuestStore(s => s.pending);
   const uri = useBoundUri(), uriPending = useUriStore(s => s.pending), handedKeys = useUriStore(s => s.line?.lineId === "uri.loan.001");
   const device = useMenuInputDevice();
-  const touch = device === "touch" || isMobileBrowser();
-  if (!drivingVehicle && !walking) return null;
+  const touch = device === "touch";
   const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
   const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
   const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
   const waiting = questPending || uriPending;
+  if (!walking) return <div className="hub-controls" data-walking="false">
+    <div className="hub-driving-stack">
+      <DrivingEssentials canExit={drivingVehicle} />
+      <HubUriHud walking={false} />
+      <HubQuestHud walking={false} />
+    </div>
+    <ScreenNotice message={notice} eventId={noticeRevision} />
+  </div>;
   return <div className="hub-controls" data-walking={walking}>
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
@@ -76,8 +84,10 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
     <ScreenNotice message={notice} eventId={noticeRevision} />
     <div className="hub-actions">
       {walking && touch && <button type="button" disabled={!grounded} onClick={jumpInHub}>Jump</button>}
-      {touch ? <button type="button" disabled={!reachable || pending || waiting} onClick={interactInHub}>{waiting ? "Waiting…" : label}</button>
-        : <p>{waiting ? "Waiting…" : reachable ? `${device === "controller" ? "Y" : "F"} · ${label}` : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}</p>}
+      <button type="button" disabled={!reachable || pending || waiting} onClick={interactInHub}>
+        {!touch && <ControlGlyph controller="Y" keyboard="F" />}
+        {waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
+      </button>
     </div>
   </div>;
 }

@@ -100,7 +100,6 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top,toJSON(){return this;}});
       HTMLElement.prototype.getBoundingClientRect=function(){
         if(this.matches('.touch-pause-button'))return rect(266,8,44,44);
-        if(this.matches('.hub-controls[data-walking="false"] .hub-actions'))return rect(220,60,84,44);
         if(this.matches('.hud-utilities'))return rect(140,parseFloat(this.style.top)||8,170,100);
         return oldRect.call(this);
       };
@@ -131,8 +130,10 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
           hub.setState({world:2,actors:{},walkingVehicles:['brz']});
         });
         await flush();
-        assert.equal(document.querySelector('.hub-actions button').textContent,'Get out');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'112px','GPS also clears the separate Get Out target');
+        assert.match(document.querySelector('.driving-exit-action').textContent,/Get out/);
+        assert(document.querySelector('.driving-exit-action').closest('[data-driving-controls]'),'Get out belongs to the visible controls rail');
+        assert.equal(document.querySelector('.hub-actions'),null,'driving does not duplicate the old corner interaction');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the wide-screen controls rail leaves the pause/map corner clear');
         await act(async()=>{
           for(const type of ['pointerdown','pointerup']){
             const event=new Event(type,{bubbles:true,cancelable:true});

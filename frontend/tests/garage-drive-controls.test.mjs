@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
+import { act, createElement as h, Fragment } from "react";
+import { createRoot } from "react-dom/client";
+import { PerspectiveCamera, Vector3 } from "three";
+
+test("manual garage controls share camera and park actions without confusing brake or admission", { timeout: 15000 }, async t => {
+  const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
+  const old = new Map(), frames = new Map();
+  let serial = 0, vite, root;
+  const fixture = "virtual:garage-controls-admission", moduleId = "\0" + fixture;
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement, HTMLSelectElement: dom.window.HTMLSelectElement, Event: dom.window.Event,
+    CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: fn => { frames.set(++serial, fn); return serial; }, cancelAnimationFrame: id => frames.delete(id) })) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  document.hasFocus = () => true;
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  HTMLElement.prototype.scrollIntoView = () => {};
+  window.requestIdleCallback = () => 1; window.cancelIdleCallback = () => {};
+  const pad = { connected: true, index: 0, id: "garage-controls", axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad];
+  const poll = () => act(async () => {
+    const next = frames.entries().next().value;
+    assert(next, "controller polling remains mounted"); frames.delete(next[0]); next[1](performance.now());
+  });
+  const press = async (index, down) => { pad.buttons[index] = { pressed: down, value: Number(down) }; await poll(); };
+  const key = (code, down = true, extra = {}) => act(async () => window.dispatchEvent(new window.KeyboardEvent(down ? "keydown" : "keyup", {
+    code, key: code === "Space" ? " " : code.replace("Key", ""), bubbles: true, cancelable: true, ...extra,
+  })));
+  const button = label => document.querySelector(`[role="button"][aria-label="${label}"]`);
+  const click = label => act(async () => { assert(button(label), label); button(label).click(); });
+  const pointer = (label, type, id, extras = {}) => act(async () => {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(event, Object.fromEntries(Object.entries({ pointerId: id, pointerType: "touch", button: 0, ...extras }).map(([key, value]) => [key, { value }])));
+    button(label).dispatchEvent(event);
+  });
+  try {
+    vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error",
+      optimizeDeps: { noDiscovery: true, include: [] }, plugins: [{ name: "garage-controls-admission", enforce: "pre",
+        resolveId(id) { if (id.endsWith("/driveIntoOpenWorld") || id === fixture) return moduleId; },
+        load(id) { if (id === moduleId) return `
+          let notify; export let count = 0;
+          export const nextAttempt = () => new Promise(resolve => { notify = resolve; });
+          export const driveIntoOpenWorld = (hero, valid) => new Promise((resolve, reject) => { ++count; notify({ hero, valid, resolve, reject }); });
+        `; },
+      }] });
+    const load = path => vite.ssrLoadModule(`/src/${path}`);
+    const { GarageDriveOverlay } = await load("game/menus/GarageDriveOverlay.tsx"), { Keyboard } = await load("controls/Keyboard.ts"),
+      { GameController } = await load("controls/GameController.ts");
+    const { useGarageParking: parking, readParkingInput } = await load("game/preview/garageParkingStore.ts"),
+      { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts"),
+      { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts"), { DEFAULT_BINDINGS } = await load("store/preferences/keyBindings.ts"),
+      { useTextKeyboardStore: textKeyboard } = await load("store/text/keyboardStore.ts");
+    const admission = await vite.ssrLoadModule(fixture);
+    ui.setState({ screen: "main", overlay: null, isModeLoading: false });
+    prefs.getState().update({ inputDevice: "keyboard", bindings: DEFAULT_BINDINGS });
+    function Harness() {
+      const driving = parking(state => state.driving);
+      return h(Fragment, null, h(Keyboard), h(GameController), driving && h(GarageDriveOverlay));
+    }
+    parking.getState().start();
+    root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(h(Harness)));
+    await poll();
+
+    await t.test("configured keys are shown and both brake inputs leave the driver seated", async () => {
+      const hints = () => document.querySelector(".garage-drive-hints").textContent;
+      assert.match(hints(), /A \/ D.*W.*S.*Space \/ B/s);
+      await key("KeyW"); await key("Space");
+      assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 1 });
+      await key("Space", false); await key("KeyB");
+      assert.equal(readParkingInput().brake, 1); assert.equal(parking.getState().driving, true);
+      await key("KeyB", false); await key("KeyW", false);
+      const cameraButton = button("Camera: Chase"); cameraButton.focus();
+      await act(async () => cameraButton.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true, cancelable: true })));
+      assert.equal(readParkingInput().brake, 1); assert.equal(parking.getState().cameraView, "chase", "Space brakes even with Camera focused");
+      await act(async () => cameraButton.dispatchEvent(new window.KeyboardEvent("keyup", { code: "Space", key: " ", bubbles: true, cancelable: true })));
+      assert.equal(readParkingInput().brake, 0); cameraButton.blur();
+      await act(async () => prefs.getState().update({ bindings: { ...DEFAULT_BINDINGS,
+        forward: "Digit1", reverse: "Digit2", left: "Digit3", right: "Digit5", brake: "Digit6", handbrake: "Digit7" } }));
+      assert.match(hints(), /3 \/ 5.*1.*2.*6 \/ 7/s);
+      await key("Digit1"); await key("Digit6");
+      assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 1 });
+      await key("Digit6", false); await key("Digit1", false);
+      await act(async () => prefs.getState().update({ bindings: DEFAULT_BINDINGS }));
+    });
+
+    await t.test("C, F6 and clicking Camera keep held movement and never change the live-world camera", async () => {
+      game.setState({ camera: "BIRDS_EYE" });
+      await key("KeyW"); await key("KeyD");
+      const held = readParkingInput();
+      await key("KeyC"); assert.equal(parking.getState().cameraView, "driver");
+      await key("KeyC", true, { repeat: true }); assert.equal(parking.getState().cameraView, "driver");
+      assert.deepEqual(readParkingInput(), held);
+      await key("KeyC", false); await key("F6"); assert.equal(parking.getState().cameraView, "chase");
+      await key("F6", false); await click("Camera: Chase"); assert.equal(parking.getState().cameraView, "driver");
+      assert.deepEqual(readParkingInput(), held);
+      assert.equal(game.getState().camera, "BIRDS_EYE", "garage capture cannot reach live-world camera cycling");
+      await key("KeyF");
+      assert.equal(parking.getState().driving, false); assert.equal(parking.getState().cameraView, "chase");
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+      await key("KeyF", false); await key("KeyW", false); await key("KeyD", false);
+      await act(async () => parking.getState().start());
+      await key("Escape"); assert.equal(parking.getState().driving, false, "Esc remains a Park alias");
+      await key("Escape", false); await act(async () => parking.getState().start());
+    });
+
+    await t.test("a phone retains controller glyphs plus separate touch brake and release ownership", async () => {
+      Object.defineProperty(navigator, "userAgent", { value: "iPhone", configurable: true });
+      await act(async () => prefs.getState().update({ inputDevice: "controller" }));
+      assert(button("Park").querySelector('[data-controller-key="Y"]'));
+      assert(button("Camera: Chase").querySelector('[data-controller-key="VIEW"]'));
+      assert(button("Brake"));
+      await pointer("Accelerate", "pointerdown", 1); await pointer("Brake", "pointerdown", 2);
+      assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 1 });
+      await pointer("Brake", "pointerup", 2);
+      assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 0 });
+      await pointer("Accelerate", "lostpointercapture", 1);
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+    });
+
+    await t.test("controller View switches camera, B brakes, and Y parks without leaking to other menus", async () => {
+      await press(7, true); pad.axes[0] = .5; await poll();
+      const held = readParkingInput(); assert.equal(held.throttle, 1); assert(held.steer > 0);
+      await press(8, true); assert.equal(parking.getState().cameraView, "driver");
+      assert.deepEqual(readParkingInput(), held); await poll(); assert.equal(parking.getState().cameraView, "driver");
+      await press(8, false); await press(1, true);
+      assert.equal(readParkingInput().brake, 1); assert.equal(parking.getState().driving, true);
+      await press(1, false); assert.equal(readParkingInput().brake, 0);
+      await press(3, true); assert.equal(parking.getState().driving, false); assert.equal(parking.getState().cameraView, "chase");
+      await press(3, false); await press(7, false); pad.axes[0] = 0; await poll();
+      await act(async () => parking.getState().start());
+    });
+
+    await t.test("joining suppresses input, camera and Park; a rejected handoff still retries with Enter", async () => {
+      await key("KeyW");
+      let pending;
+      const receive = admission.nextAttempt();
+      await act(async () => { pending = parking.getState().depart("brz"); });
+      const first = await receive;
+      assert.equal(parking.getState().joining, true); assert.equal(admission.count, 1);
+      for (const code of ["KeyC", "F6", "KeyF", "Escape", "Space", "KeyB", "Enter"]) await key(code);
+      await click("Camera: Chase"); await click("Park");
+      await press(8, true); await press(3, true); await press(7, true); await press(1, true);
+      assert.equal(parking.getState().cameraView, "chase"); assert.equal(parking.getState().driving, true);
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+      assert.equal(admission.count, 1);
+      for (const index of [8, 3, 7, 1]) await press(index, false);
+      await key("KeyW", false);
+      await act(async () => { first.reject(Error("Harbor full")); await pending; });
+      assert.equal(parking.getState().error, "Harbor full"); assert(button("Retry"));
+      const receiveRetry = admission.nextAttempt();
+      await key("Enter"); const retry = await receiveRetry;
+      await key("Enter", true, { repeat: true }); assert.equal(admission.count, 2);
+      await act(async () => { retry.resolve(); await Promise.resolve(); });
+      await key("Enter", false);
+      await act(async () => parking.getState().park());
+      assert.equal(parking.getState().cameraView, "chase");
+    });
+
+    await t.test("text focus and the assisted keyboard own input without leaving a held garage pedal", async () => {
+      await act(async () => parking.getState().start());
+      await key("KeyW"); assert.equal(readParkingInput().throttle, 1);
+      const field = document.createElement("input"); document.body.append(field); field.focus();
+      assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+      await act(async () => field.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyC", key: "c", bubbles: true, cancelable: true })));
+      await press(8, true); await press(3, true); await press(7, true);
+      assert.equal(parking.getState().cameraView, "chase"); assert.equal(parking.getState().driving, true);
+      assert.equal(readParkingInput().throttle, 0);
+      for (const index of [8, 3, 7]) await press(index, false);
+      field.blur(); field.remove(); await key("KeyW", false);
+      await key("KeyW"); assert.equal(readParkingInput().throttle, 1);
+      await act(async () => textKeyboard.setState({ session: { id: "garage-test", value: "" } }));
+      assert.equal(readParkingInput().throttle, 0);
+      await key("KeyC"); await key("KeyF"); await press(8, true); await press(3, true);
+      assert.equal(parking.getState().cameraView, "chase"); assert.equal(parking.getState().driving, true);
+      await press(8, false); await press(3, false);
+      await act(async () => textKeyboard.setState({ session: null }));
+      await key("KeyW", false); await act(async () => parking.getState().park());
+    });
+  } finally {
+    if (root) await act(async () => root.unmount());
+    await vite?.close(); dom.window.close();
+    for (const [key, value] of old) if (value) Object.defineProperty(globalThis, key, value); else delete globalThis[key];
+  }
+});
+
+test("manual Driver view follows the actual car eye immediately while cinematic departure keeps its shutter blend", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+  try {
+    const { garageParkingCamera, garageParkingPose: pose } = await vite.ssrLoadModule("/src/game/preview/garageParkingCamera.ts"),
+      { departureCamera, boardingCar } = await vite.ssrLoadModule("/src/game/preview/garageBoarding.ts"),
+      { GARAGE_STATIONS } = await vite.ssrLoadModule("/src/game/preview/garageStations.ts"),
+      { GARAGE_ENTRY_BAY } = await vite.ssrLoadModule("/src/game/preview/garageDoorLayout.ts");
+    const saved = { ...pose }, savedCar = { ...boardingCar };
+    try {
+      for (const model of ["brz", "sierra"]) for (const [width, height] of [[1280, 720], [390, 844]]) {
+        Object.assign(boardingCar, model === "sierra" ? { width: 2.41, length: 5.81, height: 1.95 } : { width: 2.03, length: 4.34, height: 1.24 });
+        Object.assign(pose, { x: -3.2, z: 0, yaw: .35, speed: 1 });
+        const chase = garageParkingCamera(), cinematic = departureCamera(model, chase), manual = departureCamera(model, chase, true);
+        const outer = new PerspectiveCamera(), departing = new PerspectiveCamera(), driver = new PerspectiveCamera();
+        chase.frame(outer, width, height); cinematic.frame(departing, width, height); manual.frame(driver, width, height);
+        assert(outer.position.distanceTo(departing.position) < 1e-9, "a cinematic starts with the existing chase shot");
+        const seat = GARAGE_STATIONS[model].seat;
+        const expected = () => new Vector3(seat[0], boardingCar.height - .205, seat[2] + .32)
+          .applyAxisAngle(new Vector3(0, 1, 0), pose.yaw).add(new Vector3(pose.x, 0, pose.z));
+        assert(driver.position.distanceTo(expected()) < 1e-9, `${model} Driver view is seated before reaching the shutter`);
+        assert(driver.position.distanceTo(outer.position) > 3);
+        pose.x += .7; pose.z += 1.2; pose.yaw += .2;
+        manual.orbit(driver, 0, 0); assert(driver.position.distanceTo(expected()) < 1e-9, "Driver view follows steering and travel");
+        pose.z = GARAGE_ENTRY_BAY.position[2] + 2;
+        cinematic.orbit(departing, 0, 0); manual.orbit(driver, 0, 0);
+        assert(driver.position.distanceTo(departing.position) < 1e-9, "manual and cinematic views share the same final eye");
+        assert(Math.abs(driver.quaternion.dot(departing.quaternion)) > .999999);
+      }
+    } finally { Object.assign(pose, saved); Object.assign(boardingCar, savedCar); }
+  } finally { await vite.close(); }
+});

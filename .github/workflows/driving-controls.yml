@@ -1,0 +1,61 @@
+name: Driving controls
+
+on:
+  pull_request:
+    paths:
+      - "frontend/src/controls/**"
+      - "frontend/src/store/preferences/keyBindings.ts"
+      - "frontend/src/ui/DrivingHUD.tsx"
+      - "frontend/src/ui/DrivingEssentials.tsx"
+      - "frontend/src/ui/drivingEssentials.css"
+      - "frontend/src/ui/drivingEssentialsLayout.ts"
+      - "frontend/src/ui/hud/UtilityDock.tsx"
+      - "frontend/src/ui/hud/utilityDock.css"
+      - "frontend/src/game/hub/HubHud.tsx"
+      - "frontend/src/game/hub/hubControls.css"
+      - "frontend/src/game/menus/GarageDriveOverlay.tsx"
+      - "frontend/src/game/menus/garageDriveOverlay.css"
+      - "frontend/src/game/preview/garageParkingStore.ts"
+      - "frontend/src/game/preview/garageParkingCamera.ts"
+      - "frontend/src/game/preview/garageBoarding.ts"
+      - "frontend/src/game/preview/RosterGaragePreview.tsx"
+      - "frontend/src/components/controller/ControllerGuide.tsx"
+      - "frontend/src/performance/PerformanceOverlay.tsx"
+      - "frontend/tests/driving-essentials*.test.mjs"
+      - "frontend/tests/garage-drive-controls.test.mjs"
+      - "frontend/tests/capture-controls.test.mjs"
+      - "frontend/tests/controller-drive.test.mjs"
+      - "frontend/tests/mobile-driver-station.test.mjs"
+      - "frontend/tests/cockpit-instruments.test.mjs"
+      - "frontend/tests/independent-hud.test.mjs"
+      - "frontend/tests/tank-controls.test.mjs"
+      - "frontend/tests/tank-weapons.test.mjs"
+      - ".github/workflows/driving-controls.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  driving-input-and-hud:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm --prefix frontend ci
+      - name: Verify input ownership, visible controls and contextual actions
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/driving-essentials*.test.mjs
+          tests/garage-drive-controls.test.mjs
+          tests/capture-controls.test.mjs
+          tests/controller-drive.test.mjs
+          tests/mobile-driver-station.test.mjs
+          tests/cockpit-instruments.test.mjs
+          tests/independent-hud.test.mjs
+          tests/harbor-quest-controls.test.mjs
+          tests/uri-prologue-controls.test.mjs
+          tests/tank-controls.test.mjs
+          tests/tank-weapons.test.mjs

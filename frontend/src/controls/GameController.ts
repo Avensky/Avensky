@@ -9,6 +9,7 @@ import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
 import {controllerDrive} from "./controllerDrive";
+import { cycleDrivingCamera } from "./drivingCamera";
 import {unpackCockpit} from "../store/input/protocol/cockpitMasks";
 import {useNetworkStore} from '../store/session/networkStore';
 import {toggleTankScope,resetTurretOrientation,cycleTankWeapon,toggleTurretOrientationLock,setWeaponHeld,releaseWeaponSource} from '../combat/turretControls';
@@ -57,6 +58,7 @@ export function GameController() {
     let previousButtons: boolean[] = [];
     let padKey: string | null = null;
     let stickActive = false;
+    let liveActivityActive = false;
     const stopTrackingMenuInput = listenForMenuInput();
     let armed = false;
     let onFoot = false;
@@ -138,7 +140,14 @@ export function GameController() {
         resetMenuInput();
       if (!canDrive()) release();
     };
-    const unsubscribeGame = useGameStore.subscribe(() => release());
+    const unsubscribeGame = useGameStore.subscribe((state, previous) => {
+      // Inspection transfers control ownership; an ordinary camera or
+      // presentation preference change must keep held pedals and steering.
+      if (state.editor !== previous.editor || state.screen !== previous.screen ||
+          state.selectedVehicle !== previous.selectedVehicle || state.selectedMap !== previous.selectedMap) {
+        resetMenuInput(); release();
+      }
+    });
     const unsubscribeUI = useUIStore.subscribe(releaseIfBlocked);
     const unsubscribePerformance = usePerformanceOverlayStore.subscribe(
       (state, previous) => {
@@ -170,6 +179,7 @@ export function GameController() {
           if (activeMenuDevice.getState() === "controller") reportMenuDevice(null);
         }
         stickActive = false;
+        liveActivityActive = false;
         padKey = null;
         previousButtons = [];
         return;
@@ -204,8 +214,17 @@ export function GameController() {
       }
       if (panelPressHeld && !pressed(0)) releasePanelPress(false);
       const ui = useUIStore.getState();
-      if (ui.screen === "main" && !ui.overlay && !ui.isModeLoading && !performanceOverlayHasFocus()) {
-        const parking = useGarageParking.getState();
+      const parking = useGarageParking.getState();
+      const textOwnsPreview = isTypingTarget(document.activeElement) || Boolean(useTextKeyboardStore.getState().session);
+      const liveInput = !textOwnsPreview && (canDrive() ||
+        (ui.screen === "main" && !ui.overlay && !ui.isModeLoading &&
+          parking.driving && !parking.joining && !parking.departurePhase));
+      const analogActivity = pad.axes.some(value => Math.abs(value) >= (liveActivityActive ? .25 : .5)) ||
+        [6, 7].some(index => (pad.buttons[index]?.value ?? 0) >= (liveActivityActive ? .1 : .15));
+      if (liveInput && ((analogActivity && !liveActivityActive) || edges.some(Boolean)))
+        reportMenuDevice("controller");
+      liveActivityActive = liveInput && analogActivity;
+      if (ui.screen === "main" && !ui.overlay && !ui.isModeLoading && !performanceOverlayHasFocus() && !textOwnsPreview) {
         if (parking.departurePhase) {
           if (edges[1]) parking.cancelDeparture();
           return;
@@ -213,13 +232,14 @@ export function GameController() {
         if (parking.driving) {
           if (edges.some(Boolean)) reportMenuDevice("controller");
           if (parking.joining) return;
-          if (edges[1]) { parking.park(); return; }
+          if (edges[3]) { parking.park(); return; }
+          if (edges[8] && !pressed(4) && !pressed(5)) parking.cycleCamera();
           if (edges[0] && parking.error) {
             document.querySelector<HTMLElement>("[data-garage-retry]")?.click();
             return;
           }
           const pedals = controllerDrive(trigger(pad.buttons[7]?.value), trigger(pad.buttons[6]?.value), 0, true);
-          setParkingInput("controller", pedals.throttle, calibratedSteering(pad.axes[0], usePreferencesStore.getState()), pedals.brake);
+          setParkingInput("controller", pedals.throttle, calibratedSteering(pad.axes[0], usePreferencesStore.getState()), Math.max(pedals.brake, Number(pressed(1))));
           return;
         }
         if (edges[3] && menuArmed && !useTextKeyboardStore.getState().session) {
@@ -249,7 +269,7 @@ export function GameController() {
         releasePanelPress();release();return;
       }
       // Menu X and driving RB+View open the same chat without changing the
-      // existing engine (X) or performance (View) actions during normal driving.
+      // existing engine (X) or camera (View) actions during normal driving.
       const keyboardOpen = Boolean(useTextKeyboardStore.getState().session);
       if(!scoreboardOpen&&!keyboardOpen&&edges[8]&&pressed(4)&&pressed(5)&&canDrive()&&openTactical()){
         releasePanelPress();release();return;
@@ -328,15 +348,18 @@ export function GameController() {
       }
       if (
         edges[8] &&
+        !pressed(4) && !pressed(5) &&
         ui.screen === "sandbox" &&
         ui.overlay === null &&
         !ui.isModeLoading &&
-        (!typing || performanceOverlayHasFocus() || recorderText)
+        (performanceOverlayHasFocus() || recorderText)
       ) {
         release();
         togglePerformanceDetails();
         return;
       }
+      // Keep polling after a camera change: the same held inputs drive the car.
+      if (edges[8] && !pressed(4) && !pressed(5) && !typing) cycleDrivingCamera();
       if (typing) {
         release();
         if ((performanceOverlayHasFocus() || recorderText) && edges[1])

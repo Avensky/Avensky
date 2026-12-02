@@ -35,6 +35,7 @@ export function HubUriHud({ walking }: { walking: boolean }) {
   const action = uriAction(view);
   return <>
     {view.stage === "meet" && !talking && !visibleLine && <section className="hub-quest-readout" aria-label="Avensky Tech introduction" data-walking={walking}>
+      {!walking && <span className="driving-quest-scroll-cue" aria-hidden="true">Scroll ↓</span>}
       <div className="hub-quest-heading"><span>AVENSKY TECH</span><span>FIRST STEPS</span></div>
       <h2>{URI_TITLE}</h2>
       <p aria-live="polite">{walking ? "Meet Uri beside the three garage bays." : "Park at Avensky Tech and get out to meet Uri."}</p>

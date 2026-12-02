@@ -380,7 +380,7 @@ function Readout() {
           }
           className="menu-control perf-control"
         >
-          {panel.expanded ? "MIN" : "OPEN"} <ControlGlyph controller="VIEW" keyboard="Shift + F3" />
+          {panel.expanded ? "MIN" : "OPEN"} <ControlGlyph controller={panel.focused ? "VIEW" : undefined} keyboard="Shift + F3" />
         </button>
         <button
           type="button"
