@@ -6,7 +6,7 @@ export function prepareTennisFabric(material: MeshStandardMaterial) {
   const dyed = { value: 0 };
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => cacheKey + "|tennis-weave";
+  material.customProgramCacheKey = () => cacheKey + "|tennis-sleeve-weave";
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     shader.uniforms.tennisDyed = dyed;
@@ -18,12 +18,10 @@ export function prepareTennisFabric(material: MeshStandardMaterial) {
     shader.fragmentShader = "varying vec3 vTennisRest; varying vec3 vTennisPosed;\nuniform float tennisDyed;\n" + shader.fragmentShader.replace(
       "#include <map_fragment>", ShaderChunk.map_fragment.replace("diffuseColor *= sampledDiffuseColor;", `
         float side = abs(vTennisRest.x);
-        float skirt = smoothstep(.748, .82, vTennisRest.y) * (1.0 - smoothstep(.929, .95, vTennisRest.y))
-          * smoothstep(.022, .067, vTennisRest.z) * (1.0 - smoothstep(.112, .177, side));
         float sleeve = smoothstep(.076, .114, side) * (1.0 - smoothstep(.211, .246, side))
           * smoothstep(1.13, 1.175, vTennisRest.y) * (1.0 - smoothstep(1.32, 1.36, vTennisRest.y))
           * (1.0 - smoothstep(.072, .112, vTennisRest.z));
-        float repair = max(.88 * skirt, sleeve);
+        float repair = sleeve;
         vec2 projected = vec2(vTennisPosed.x + .63 * vTennisPosed.z, vTennisPosed.y + .31 * vTennisPosed.z);
         vec2 weaveUv = vec2(.742, .642) + .016 * abs(fract(mix(vMapUv, projected, sleeve) * 31.25) * 2.0 - 1.0);
         if (repair > 0.0) {
