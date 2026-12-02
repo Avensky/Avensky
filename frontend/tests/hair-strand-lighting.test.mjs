@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, MeshStandardMaterial } from "three";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, MeshStandardMaterial, Texture } from "three";
 import { softenHairStrandLighting } from "../src/game/characters/fittedWardrobe/hairStrandLighting.ts";
 import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
 
@@ -35,56 +35,51 @@ test("Space Buns sweeps its forehead cards forward before skinning", () => {
   }
 });
 
-test("strand lighting keeps Flora's baked normals and limits the finish to groom fibers", () => {
+function prepareStrands(cut, { name = "Wave strands", alphaTest = 0, map = null, tagged = true } = {}) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute([0, 1.6, 0], 3));
-  geometry.setAttribute("_avensky_groom", new Float32BufferAttribute([.2, .4, 2], 3));
-  function prepare(cut, name = "Wave strands", alphaTest = 0) {
-    const material = new MeshStandardMaterial({ name, side: DoubleSide, alphaTest });
-    material.onBeforeCompile = shader => { shader.vertexShader += "\n// existing dye"; };
-    softenHairStrandLighting(cut, geometry, material);
-    const shader = { vertexShader: "#include <beginnormal_vertex>", fragmentShader: "#include <roughnessmap_fragment>" };
-    material.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /existing dye/);
-    return { material, shader };
+  if (tagged) geometry.setAttribute("_avensky_groom", new Float32BufferAttribute([.2, .4, 2], 3));
+  const material = new MeshStandardMaterial({ name, side: DoubleSide, alphaTest, map });
+  material.onBeforeCompile = shader => { shader.vertexShader += "\n// existing dye"; };
+  softenHairStrandLighting(cut, geometry, material);
+  const shader = { vertexShader: "#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>", fragmentShader: "#include <roughnessmap_fragment>" };
+  material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /existing dye/);
+  return { material, shader };
+}
+
+test("every native recipe softens the full fiber and widens free lengths before skinning", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const recipes = new URL("../../scripts/hair/curves/", import.meta.url);
+  for (const file of (await readdir(recipes)).filter(file => file.endsWith(".json"))) {
+    const { mesh } = JSON.parse(await readFile(new URL(file, recipes), "utf8"));
+    const { material, shader } = prepareStrands(mesh);
+    assert.equal(material.side, FrontSide, mesh);
+    assert.ok(material.roughness >= .82, mesh);
+    assert.match(shader.vertexShader, /alongLock/, mesh);
+    const width = shader.vertexShader.indexOf("transformed += normal");
+    assert.ok(width > 0 && width < shader.vertexShader.indexOf("#include <skinning_vertex>"), mesh);
+    assert.match(shader.fragmentShader, /max\(roughnessFactor, mix\(0.82, 0.94/, mesh);
+    assert.equal(shader.vertexShader.includes("belowNape"), mesh === "Sophie_01", mesh);
   }
-  for (const cut of ["Amber_01", "Bridget_01", "Camille_01", "Elara_01", "Hazel_01", "Iris_01",
-    "Isabelle_01", "Jasmine_01", "Luna_01", "Pixie_01", "Ruby_01", "Scarlett_01", "Sophie_01", "Yuki_01"]) {
-    const { material, shader } = prepare(cut);
-    assert.equal(material.side, FrontSide);
-    assert.match(shader.vertexShader, /lockBlend = 0\.70/);
-  }
-  const jasmine = prepare("Jasmine_01");
-  const amber = prepare("Amber_01");
-  const camille = prepare("Camille_01");
-  const elara = prepare("Elara_01");
-  const iris = prepare("Iris_01");
-  const luna = prepare("Luna_01");
-  assert.match(jasmine.shader.vertexShader, /crownSection = .*step\(1\.5, _avensky_groom\.z\)/);
-  assert.match(amber.shader.vertexShader, /crownSection = .*step\(3\.5, _avensky_groom\.z\)/);
-  assert.match(camille.shader.vertexShader, /smoothstep\(1\.47, 1\.59, position\.y\)/);
-  assert.match(camille.shader.vertexShader, /mix\(lockNormal, position - bunCenter, bun\)/);
-  assert.match(camille.shader.vertexShader, /mix\(0\.70, 0\.87, sideLength\)/);
-  assert.doesNotMatch(amber.shader.vertexShader, /bunCenter/);
-  assert.match(elara.shader.vertexShader, /smoothstep\(1\.45, 1\.6, position\.y\)/);
-  assert.match(iris.shader.vertexShader, /crownSection = .*step\(6\.5, _avensky_groom\.z\)/);
-  assert.match(jasmine.shader.vertexShader, /mix\(lockBlend, 0\.92, crownSection \* crownHeight\)/);
-  assert.match(luna.shader.vertexShader, /lockBlend \*= 0\.93/);
-  assert.match(amber.shader.vertexShader, /lengthFinish \* mix\(0\.88, 0\.76, braid\)/);
-  assert.equal(new Set([jasmine, amber, camille, elara, iris].map(({ material }) => material.customProgramCacheKey())).size, 5);
-  const bob = prepare("Bridget_01");
-  assert.match(bob.shader.vertexShader, /smoothstep\(0\.72, 0\.98, _avensky_groom\.x\)/);
-  assert.match(bob.shader.vertexShader, /mix\(lockBlend, 0\.87, bobTip\)/);
-  assert.match(bob.shader.fragmentShader, /smoothstep\(0\.55, 0\.95, vAvenskyGroom\.x\)/);
-  assert.match(amber.shader.fragmentShader, /mix\(roughnessFactor, 0\.92, tipRoughness\)/);
-  const flora = prepare("Flora_01");
-  assert.match(flora.shader.fragmentShader, /tipRoughness \*= step\(0\.5, vAvenskyGroom\.z\)/);
-  assert.notEqual(bob.material.customProgramCacheKey(), prepare("Hazel_01").material.customProgramCacheKey());
-  const mia = prepare("Mia_01", "Ponytail");
-  assert.equal(mia.material.side, DoubleSide);
-  assert.match(mia.shader.vertexShader, /lockBlend = 0\.38/);
-  for (const { material, shader } of [prepare("Flora_01"), prepare("Space_Buns"), prepare("Jasmine_01", "BowAcc"), prepare("Mia_01", "Cards", .35)]) {
+  const variants = ["Amber_01", "Flora_01", "Camille_01", "Sophie_01", "Mia_01"];
+  assert.equal(new Set(variants.map(id => prepareStrands(id).material.customProgramCacheKey())).size, variants.length);
+});
+
+test("the native finish excludes accessories, legacy caps and untagged meshes", () => {
+  for (const [cut, options] of [["Sophie_01", { name: "Post circle.001" }], ["hair-01", {}],
+    ["Space_Buns", {}], ["Sophie_01", { tagged: false }], ["Mia_01", { name: "Mia ponytail tie" }]]) {
+    const { material, shader } = prepareStrands(cut, options);
     assert.equal(material.side, DoubleSide);
-    assert.doesNotMatch(shader.vertexShader, /lockBlend/);
+    assert.doesNotMatch(shader.vertexShader, /lockBlend|fiberWidth|belowNape/);
   }
+});
+
+test("Mia softens its two-sided atlas without inflating the cards", () => {
+  const mia = prepareStrands("Mia_01", { name: "AVSK_REALISM_Hair_08_espresso", alphaTest: .28, map: new Texture() });
+  assert.equal(mia.material.side, DoubleSide);
+  assert.ok(mia.material.alphaTest > .20 && mia.material.alphaTest < .28);
+  assert.equal(mia.material.normalScale.x, .55);
+  assert.match(mia.shader.fragmentShader, /max\(roughnessFactor/);
+  assert.doesNotMatch(mia.shader.vertexShader, /fiberWidth|lockNormal/);
 });
