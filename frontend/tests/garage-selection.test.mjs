@@ -9,7 +9,7 @@ import {createServer} from 'vite';
 // The real preview owns the React boundaries and camera interpolation. Only
 // replace the WebGL surface and asset loading to control exactly when a swap resolves.
 function garageTestServer() {
-  return createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',
+  return createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',
     plugins:[{name:'garage-surface',enforce:'pre',
       transform(source,id){
         if(id.endsWith('/game/preview/VehiclePreview.tsx'))
@@ -216,7 +216,7 @@ test('a delayed vehicle swap retains the camera and mounted driver until a new s
     const finish = waitForModel('mini');
     await act(async()=>useAlphaStore.setState({previewHero:'mini'}));
     stepCamera();
-    assert.equal(document.querySelector('[data-model]'),null);
+    assert.equal(document.querySelector('[data-model]'),vehicle,'the last painted car stays visible while the selected car loads');
     assert.equal(document.querySelector('[data-driver]'),driver);
     assert(camera.position.distanceTo(position)<1e-8);
     await act(async()=>finish());

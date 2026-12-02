@@ -67,6 +67,8 @@ test('the fitting room detaches the car and resumes the same garage model and re
     const scene = store.getState().scene;
     const mounted = scene.getObjectByName('selection-vehicle-glb');
     const car = mounted.children[0], reveal = mounted.parent;
+    assert.match(car.children[0].material.customProgramCacheKey(), /garage-point-lights-room$/,
+      'the production car uses the same bounded-light loop as the room');
     let disposals = 0;
     car.children[0].material.addEventListener('dispose', () => disposals++);
     const cockpitAnchor = scene.getObjectByName('garage-view-Cockpit');

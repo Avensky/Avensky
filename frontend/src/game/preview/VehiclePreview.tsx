@@ -1,7 +1,7 @@
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
 import { copyGarageView, showroomZoom, type ShowroomBounds } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MathUtils, Matrix4, Quaternion, Spherical, Vector2, Vector3, type Group, type Object3D, type PerspectiveCamera as ThreePerspectiveCamera } from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
@@ -127,6 +127,9 @@ export function VehiclePreview({
   const panelEmote = useCharacterPreviewStore(s => vehicleEmotes ? s.emote?.id : undefined);
   const fittingToCar = useCharacterPreviewStore(s => vehicleEmotes && (s.emote?.id === GARAGE_LEAN_ID || isMirrorMakeupEmote(s.emote?.id)));
   const vehicleId = awaitingHero ? selected ?? (driverStage ? favorite : undefined) : favorite;
+  // Selection and its loading status respond immediately. Keep the last painted
+  // vehicle in the same Suspense boundary while the next model is being decoded.
+  const displayedVehicleId = useDeferredValue(vehicleId);
   const lastVehicle = useRef(vehicleId);
   useLayoutEffect(() => {
     if (lastVehicle.current !== vehicleId) {
@@ -478,7 +481,7 @@ export function VehiclePreview({
     if (frameloop === "demand" && (!compact || stationary || reducedMotion) &&
       (reframing || camera.position.distanceToSquared(position) > .000001 || pivot.distanceToSquared(target) > .000001)) invalidate();
   }, -.25);
-  const unavailable = vehicleId && <MissingVehicle model={vehicleId} onSettled={vehicleMissing} cockpit={insideCar} visible={!characterOnly} />;
+  const unavailable = displayedVehicleId && <MissingVehicle model={displayedVehicleId} onSettled={vehicleMissing} cockpit={insideCar} visible={!characterOnly} />;
   return (
     <>
       <GarageEnvironment onSettled={roomSettled} showroomEffects={!wardrobeOpen} />
@@ -504,20 +507,17 @@ export function VehiclePreview({
                   cockpit={!characterOnly && (vehicleEmotes || garageOpen) ? vehicleFit?.cockpit : undefined} />
               </GaragePanelTarget.Provider>
             </group>}
-            {vehicleId && (!characterOnly || settledVehicle === vehicleId) && <AssetBoundary
-              key={vehicleId}
-              fallback={unavailable}
-            >
-              <Suspense fallback={null}>
+            {displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
+              <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
                 <StagedVehiclePreviewModel browse={workshop && !garageOpen && !vehicleEmotes} unavailable={unavailable}
-                  platform={DEFAULT_PREVIEW_PLATFORM} model={vehicleId} driver={vehicleEmotes ? driver : garageDriver} previewPacks={vehicleEmotes}
+                  platform={DEFAULT_PREVIEW_PLATFORM} model={displayedVehicleId} driver={vehicleEmotes ? driver : garageDriver} previewPacks={vehicleEmotes}
                   motion={motion} onDriverFit={reportDriverFit} onSettled={vehicleReady} allowDriver={roomReady}
                   garageOpen={garageOpen} garageCameraAnchors={workshop} reducedMotion={reducedMotion} active={!characterOnly} diagnostics={!wardrobeOpen}
                   summon={Boolean(settledVehicle && waitingForCar && !stationary && !reducedMotion)}>
                   {turntable && <VehiclePlatform turntable={turntable} selectionLighting={staging} floorCaptureRate={fittingRoom ? 12 : undefined} />}
                 </StagedVehiclePreviewModel>
-              </Suspense>
-            </AssetBoundary>}
+              </AssetBoundary>
+            </Suspense>}
           </group>
         </group>
       </PreviewTurntable>

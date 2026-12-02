@@ -38,7 +38,7 @@ import { CLOSE_DRIVER_DOOR, CLOSE_PASSENGER_DOOR, ENTER_DRIVER, ENTER_PASSENGER,
   PANEL_INTERACTIONS, SIT_IN_CHAIR, garageDoorForEmote, garagePanelForEmote } from "./garageInteractions";
 import { CLOSE_BRZ_HOOD, OPEN_BRZ_HOOD, TWEAK_BRZ_ENGINE } from "./brzHoodMotion";
 import { BRZ_GARAGE_ENABLED } from "../preview/brzCabin";
-import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
+import { useVehicleStudioStore, type VehicleStudioPart } from "../heroes/vehicleStudioStore";
 import { EmoteCreator } from "./EmoteCreator";
 import { CREATED_EMOTE_ID, readCreatedEmotes } from "./emoteAuthoring";
 
@@ -63,6 +63,7 @@ const BODY_CAMERAS = ["Full body", "Hair", "Face", "Eyes", "Makeup", "Hands"] as
 const VEHICLE_EMOTE_CAMERAS = [...CHARACTER_CAMERAS, "Whole car"] as const;
 const COCKPIT_CAMERAS = ["Full body", "Whole car"] as const;
 const EMOTE_PACKS = EMOTE_GROUPS.filter(group => group !== "Garage");
+const NO_VEHICLE_PARTS: VehicleStudioPart[] = [];
 type EmoteSection = PreviewEmoteGroup | "Pose pack" | "Interactions" | "Creator";
 
 function sameWardrobe(a: CharacterChoice["wardrobe"], b: CharacterChoice["wardrobe"]) {
@@ -115,7 +116,6 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const editingAllowed = useUIStore(canEditCharacter);
   const reducedMotion = usePreferencesStore(state => state.reducedMotion);
   const hasDriverDoor = useGarageDrive(state => state.hasDoor);
-  const availableParts = useVehicleStudioStore(state => state.availableParts);
   const hoodOpen = useVehicleStudioStore(state => state.parts.hood);
   const leftDoorOpen = useVehicleStudioStore(state => state.parts["door-left"]);
   const rightDoorOpen = useVehicleStudioStore(state => state.parts["door-right"]);
@@ -172,6 +172,9 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
     cockpitVehicle: state.cockpitVehicle, cockpitAvailable: state.cockpitAvailable, cockpitError: state.cockpitError,
     insideCar: state.insideCar, leanAvailable: state.leanAvailable, mirrorAvailable: state.mirrorAvailable, loopEmote: state.loopEmote,
   })));
+  // The prior car can remain visible while this selection loads. Its fitted
+  // panels do not grant interactions for the newly requested vehicle.
+  const availableParts = useVehicleStudioStore(state => cockpitVehicle && state.availableVehicle === cockpitVehicle ? state.availableParts : NO_VEHICLE_PARTS);
 
   useEffect(() => {
     if (!locked) return;

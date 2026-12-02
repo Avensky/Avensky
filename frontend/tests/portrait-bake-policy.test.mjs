@@ -143,8 +143,35 @@ test('live portraits stay cache-only after delayed timers and cancel menu jobs o
     assert.equal(document.querySelectorAll('canvas').length,0);
 
     await setScreen('heroes');
+    const obsolete=new AbortController();
+    const unused=new Group(),unusedGeometry=new BoxGeometry(),unusedMaterial=new MeshBasicMaterial();
+    unused.add(new Mesh(unusedGeometry,unusedMaterial));
+    let unusedDisposals=0;
+    for(const resource of [unusedGeometry,unusedMaterial])resource.addEventListener('dispose',()=>unusedDisposals++);
+    const discarded=bakeHeroPortrait('brz',appearance,undefined,obsolete.signal);
+    const discardedRejected=assert.rejects(discarded,{name:'AbortError'});
+    obsolete.abort();loader.complete(unused);await discardedRejected;
+    assert.equal(unusedDisposals,2,'leaving an edit during download releases its parsed model before GPU setup');
+    assert.equal(loader.disposals,2);
+
+    // A busy portrait can hold older menu choices in the serial queue. Closing
+    // their component releases interest in those choices before any bake starts.
+    probe.hold();
+    const busyStarted=probe.waitForCall();
+    const busy=cache.getStyledPortrait('brz',{...factory,body:'#ababab'});
+    await busyStarted;
+    const beforeObsolete=probe.calls.length;
+    for(const body of ['#101010','#202020','#303030']){
+      await render({appearance:{...factory,body}});await tick(120);
+    }
+    await render({appearance:{...factory,body:'#303030'},cacheOnly:true});
+    await act(async()=>{probe.finish();await busy;});
+    await tick(1000);
+    assert.equal(probe.calls.length,beforeObsolete,'unmounted/deferred styles do not drain into hidden renderer work');
+
+    await setScreen('heroes');
     const fresh={...factory,body:'#05a780',finish:'matte'};
-    await render({appearance:fresh,windowTone:'bronze'});
+    await render({appearance:fresh,windowTone:'bronze',cacheOnly:false});
     assert.equal(portrait().dataset.style,'loading');
     assert.equal(portrait().getAttribute('aria-busy'),'true');
     const changed=probe.waitForCall();
