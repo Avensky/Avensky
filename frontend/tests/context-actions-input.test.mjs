@@ -59,6 +59,7 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { DEFAULT_BINDINGS } = await load("store/preferences/keyBindings.ts");
     const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts"), hubControls = await load("game/hub/hubControls.ts");
+    const transitions = await load("game/hub/hubTransitionStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts"), { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { usePerformanceOverlayStore: recorder } = await load("performance/performanceOverlayStore.ts");
     const { useTacticalStore: tactical } = await load("ui/Tactical/tacticalStore.ts");
@@ -94,6 +95,11 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       await poll();
     };
     const check = async (name, action) => t.test(name, async () => { await reset(); await action(); });
+    const readyTransition = () => act(async () => {
+      assert.equal(transitions.useHubTransitionStore.getState().preparing?.actorId, "me");
+      transitions.hubTransitionAssetReady("me", "hero");
+      transitions.hubTransitionAssetReady("me", "vehicle");
+    });
     const openByKeyboard = async () => {
       await stroke("KeyC", { shiftKey: true });
       assert.equal(ui.getState().overlay, "tactical");
@@ -144,6 +150,8 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       await poll(); await poll();
       assert.equal(interactCount(), count, "holding the opener's A does not activate the new tile");
       await button(0, false); await button(0, true); await poll();
+      assert.equal(interactCount(), count, "a fresh confirm starts preparation before sending the request");
+      await readyTransition();
       assert.equal(interactCount(), count + 1);
       assert.equal(ui.getState().overlay, null);
       assert.equal(hub.getState().actors.me, undefined, "the client requests, rather than fabricates, the walking transition");
@@ -206,6 +214,8 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       assert.equal(tile("camera").getAttribute("aria-disabled"), "true");
       const count = interactCount();
       await tap(0);
+      assert.equal(interactCount(), count, "entry also waits for both owned rigs");
+      await readyTransition();
       assert.equal(interactCount(), count + 1);
       assert.equal(sent.filter(message => message.type === "hub_interact").at(-1).target, "me");
       assert(hub.getState().actors.me, "only the server can remove the public walking actor");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Group, Vector3 } from "three";
+import { Group, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 
@@ -13,7 +13,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
     const { prepareVillager } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
     for (const female of [false, true]) await t.test(female ? "Vesper" : "Rook", async () => {
       const { scene } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${female ? "female" : "male"}-rig.json`, "utf8"), "");
-      const model = prepareVillager(scene, { female });
+      const model = prepareVillager(scene, { female, fitted: !female });
       const root = model.root;
       const base = root.position.clone(), facing = root.quaternion.clone();
       const feet = ["foot_l", "foot_r"].map(name => root.getObjectByName(name));
@@ -27,7 +27,7 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
           assert.ok(Math.abs(positions.values[index] - base.x) < 1e-6);
           assert.ok(Math.abs(positions.values[index + 2] - base.z) < 1e-6, `${clip.name} has no horizontal root travel`);
         }
-        if (["idle", "walk", "run", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
+        if (["idle", "walk", "brisk", "run", "backRun", "talk"].some(name => clip.name === `hub-${name} ${name}`)) {
           for (const track of clip.tracks) {
             const size = track.getValueSize();
             for (let channel = 0; channel < size; ++channel) assert.ok(Math.abs(track.values[channel] - track.values.at(channel - size)) < 1e-6,
@@ -57,13 +57,47 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
         assert.ok(Math.max(...footZ[side]) - Math.min(...footZ[side]) > .3, "both real legs take an in-place step");
         assert.ok(Math.max(...handZ[side]) - Math.min(...handZ[side]) > .08, "the imported shoulder axes produce an arm swing");
       }
-      for (let index = 0; index < 60; ++index) motion.update(1 / 60, { speed: 5.1, grounded: true });
-      assert.ok(root.position.y < base.y - .06, "running has its own lowered stride, not just faster idle");
+      const runningHeight = [];
+      for (let index = 0; index < 90; ++index) {
+        motion.update(1 / 60, { speed: 5.15, grounded: true });
+        if (index > 30) runningHeight.push(root.position.y);
+      }
+      assert.ok(Math.max(...runningHeight) - Math.min(...runningHeight) > .08, "running has load absorption and a flight interval");
       for (let index = 0; index < 50; ++index) motion.update(1 / 60, { speed: 0, grounded: false });
       feet.forEach((joint, side) => assert.ok(local(joint).y > restFeet[side].y + .1, "airborne feet follow the retargeted tuck"));
       for (let index = 0; index < 80; ++index) motion.update(1 / 60, { speed: 0, grounded: true });
       feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002, "landing returns the shoes to their rest baseline"));
       hands.forEach((joint, side) => assert.ok(local(joint).distanceTo(restHands[side]) < .02));
+      for (const [speed, direction] of [[2.45, 1], [2.45, -1], [5.15, 1], [5.15, -1]]) {
+        outer.position.set(0, 0, 0); outer.rotation.y = 0; outer.updateMatrixWorld(true); motion.reset();
+        const standing = feet.map(joint => joint.getWorldPosition(new Vector3()));
+        const facing = feet.map(joint => joint.getWorldQuaternion(new Quaternion()).normalize());
+        let previous;
+        const velocities = [];
+        for (let frame = 0; frame < 360; ++frame) {
+          const distance = direction * speed * frame / 120;
+          outer.position.z = distance; outer.updateMatrixWorld(true);
+          motion.update(1 / 120, { speed, grounded: true, feet: [0, 0, distance], yaw: 0 });
+          const samples = feet.map((joint, side) => {
+            const position = joint.getWorldPosition(new Vector3());
+            return { position, contact: Math.abs(position.y - standing[side].y) < .004
+              && joint.getWorldQuaternion(new Quaternion()).normalize().angleTo(facing[side]) < .015 };
+          });
+          if (frame > 90 && previous) samples.forEach((sample, side) => {
+            if (sample.contact && previous[side].contact) velocities.push(Math.abs(sample.position.z - previous[side].position.z) * 120);
+          });
+          previous = samples;
+        }
+        assert.ok(velocities.length > 35, "both directions retain observable planted-foot intervals");
+        velocities.sort((a, b) => a - b);
+        const typicalSlip = velocities[Math.floor(velocities.length * .95)];
+        assert.ok(typicalSlip < .18, `grounded ${speed} m/s direction ${direction} keeps95% of planted samples below0.18 m/s slip (${typicalSlip})`);
+        motion.update(1 / 60, { speed, grounded: false });
+        const outerPosition = outer.position.clone(); motion.reset();
+        assert.ok(outer.position.equals(outerPosition), "reset does not translate the actor during a vehicle handoff");
+        feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .00001,
+          "reset immediately removes running/airborne blend before a vehicle pose captures planted feet"));
+      }
       motion.dispose(); motion.dispose(); model.dispose();
     });
     await t.test("gesture timing is bounded by confirmed starts, grounded state and walking speed", () => {

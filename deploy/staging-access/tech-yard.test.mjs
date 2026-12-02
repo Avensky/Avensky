@@ -37,7 +37,13 @@ function client(socket) {
   const wait = (predicate, milliseconds = 8000) => new Promise((resolve, reject) => {
     const waiter = { predicate, resolve, timer: setTimeout(() => {
       waiting.delete(waiter);
-      reject(Error("Timed out waiting for a Tech Yard protocol event"));
+      const frame = latest.get("hub_actors");
+      const actors = frame?.actors.map(actor => ({
+        id: actor.id, grounded: actor.grounded, phase: actor.transition?.kind ?? "walking",
+        start_tick: actor.transition?.start_tick, duration_ticks: actor.transition?.duration_ticks,
+      }));
+      reject(Error("Timed out waiting for a Tech Yard protocol event; latest hub state: "
+        + JSON.stringify({ tick: frame?.tick, actors })));
     }, milliseconds) };
     waiting.add(waiter);
   });
@@ -155,7 +161,11 @@ test("two signed-in drivers share Tech Yard arrivals, Uri's conversation and one
       const reply = await result;
       assert.equal(reply.walking, true, reply.message);
     }
-    await Promise.all(drivers.map(driver => driver.wait(packet => packet.type === "hub_actors" && packet.actors.length === 2)));
+    // Debug integration servers measured about 14 ticks/s, so the 348-tick exit
+    // needs about 25 s of wall time. Wait for authority completion, not a sleep.
+    await Promise.all(drivers.map(driver => driver.wait(packet => packet.type === "hub_actors"
+      && packet.actors.length === 2
+      && packet.actors.every(actor => !actor.transition && actor.grounded), 30_000)));
     const initial = await Promise.all(drivers.map(driver => driver.ok("uri_get")));
     for (const value of initial) assert.equal(value.uri.stage, "meet");
     const uri = initial[0].uri, mutation = { world_id: world, revision: uri.revision };

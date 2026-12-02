@@ -7,6 +7,7 @@ import { getBoundHubQuest } from "../../game/hub/hubQuestBinding";
 import { canReachQuest, INEZ_ANCHOR, questAction, SHIPMENT_ANCHOR } from "../../game/hub/hubQuestModel";
 import { useHubQuestStore } from "../../game/hub/hubQuestStore";
 import { hubEnabled, useHubStore } from "../../game/hub/hubStore";
+import { hubTransitionLocked, useHubTransitionStore } from "../../game/hub/hubTransitionStore";
 import { getBoundUri } from "../../game/hub/uriPrologueBinding";
 import { URI_ANCHOR, uriAction } from "../../game/hub/uriPrologueModel";
 import { useUriStore } from "../../game/hub/uriPrologueStore";
@@ -35,12 +36,21 @@ function worldInteraction(): ActionPresentation {
     return action("context", label, "Waiting for your connection", true);
   if (!hubEnabled || hub.world === null || hub.world !== network.room_id)
     return action("context", label, "On foot unavailable in this world", true);
+  if (hubTransitionLocked(player)) {
+    const transition = useHubTransitionStore.getState();
+    if (transition.preparing?.actorId === player)
+      return action("context", "Preparing character…", "Loading your character and car. Close Actions to reach Cancel.", true);
+    if (transition.awaiting?.actorId === player)
+      return action("context", "Waiting for the world…", "Your request was sent. Waiting for confirmation.", true);
+    return action("context", transition.transitions[player]?.kind === "enter" ? "Getting in…" : "Getting out…",
+      "Finish getting in or out before interacting.", true);
+  }
   if (mode !== "foot") {
     if (mode !== "vehicle") return action("context", label, "On foot unavailable for this vehicle", true);
     if (pending) return action("context", label, "Waiting for confirmation", true);
     const speed = network.getMe()?.speed;
     if (speed === undefined || !Number.isFinite(speed)) return action("context", label, "Waiting for your car", true);
-    if (Math.abs(speed) > 1) return action("context", label, "Stop to get out", true);
+    if (Math.abs(speed) > .25) return action("context", label, "Stop to get out", true);
     return action("context", label, "Stand beside your parked car to return");
   }
   if (pending) return action("context", "Waiting…", "Waiting for confirmation", true);
@@ -69,6 +79,7 @@ function worldInteraction(): ActionPresentation {
 }
 
 function drivingView(): ActionPresentation {
+  if (hubTransitionLocked()) return action("camera", "Camera", "Finish getting in or out to change view", true);
   if (hubMode() === "foot") return action("camera", "Camera", "Available while driving", true);
   if (useCombatStore.getState().scope) return action("camera", "Camera", "Leave scope to change view", true);
   return action("camera", "Camera", drivingCameraLabel(useGameStore.getState().camera));

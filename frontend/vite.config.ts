@@ -95,10 +95,13 @@ function assetDefines(release: StagingRelease | null) {
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, frontend, "VITE_");
   const staging = resolveDeploymentEnvironment(mode, env.VITE_DEPLOY_ENV) === "staging";
+  // Offline world fixtures need the staging feature gates with installed local
+  // assets. This opt-in is serve-only; release builds always use the manifest.
+  const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
   if (command === "build") prepareBuild(staging ? "staging" : "local");
-  const release = staging ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
+  const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
-    publicDir: staging && command === "serve" ? false : undefined,
+    publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,
     define: { ...assetDefines(release), __GARAGE_MODEL_URL__: JSON.stringify(release
       ? "/__staging-assets/" + release.id + GARAGE_MODEL_PATH : GARAGE_MODEL_PATH) },
     // The road workbench has its own virtual bundle / preview build. Scanning all

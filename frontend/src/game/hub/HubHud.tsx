@@ -5,7 +5,7 @@ import { DrivingEssentials } from "../../ui/DrivingEssentials";
 import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { interactInHub, jumpInHub, releaseHubMove, setHubMove } from "./hubControls";
+import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
 import { HubQuestHud } from "./HubQuestHud";
 import { useHubQuestStore } from "./hubQuestStore";
@@ -15,6 +15,7 @@ import { useBoundUri } from "./uriPrologueBinding";
 import { URI_ANCHOR, uriAction } from "./uriPrologueModel";
 import { useUriStore } from "./uriPrologueStore";
 import { HubUriHud } from "./HubUriHud";
+import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "./hubTransitionStore";
 import "./hubControls.css";
 
 function MoveStick() {
@@ -31,7 +32,7 @@ function MoveStick() {
     const normalized = Math.max(1, magnitude);
     setOffset([dx / normalized * radius, dy / normalized * radius]);
     const strength = magnitude < .12 ? 0 : 1 / normalized;
-    setHubMove("touch", dx * strength, -dy * strength, magnitude > .81);
+    setHubMove("touch", dx * strength, -dy * strength);
   };
   const release = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== pointer.current) return;
@@ -40,9 +41,9 @@ function MoveStick() {
     setOffset([0, 0]);
   };
   useEffect(() => () => releaseHubMove("touch"), []);
-  return <div className="hub-move-stick" role="group" aria-label="Move stick. Push farther to run."
+  return <div className="hub-move-stick" role="group" aria-label="Move stick. Up and down move forward and backward; left and right turn. Use Run to change pace."
     onPointerDown={event => {
-      if (pointer.current !== null) return;
+      if (pointer.current !== null || hubTransitionLocked()) return;
       event.preventDefault();
       pointer.current = event.pointerId;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -50,6 +51,7 @@ function MoveStick() {
     }}
     onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
     <span style={{ transform: `translate(${offset[0]}px, ${offset[1]}px)` }} />
+    <small>Move / turn</small>
   </div>;
 }
 
@@ -58,6 +60,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
+  const locked = useHubTransitionStore(() => hubTransitionLocked(player));
+  const preparing = useHubTransitionStore(s => s.preparing?.actorId === player);
+  const runMode = useHubPaceStore(s => s.runMode), runHeld = useHubPaceStore(s => s.held);
   const quest = useBoundHubQuest();
   const questPending = useHubQuestStore(s => s.pending);
   const uri = useBoundUri(), uriPending = useUriStore(s => s.pending), handedKeys = useUriStore(s => s.line?.lineId === "uri.loan.001");
@@ -70,23 +75,40 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
       <DrivingEssentials />
+      {preparing && <div className="hub-transition-preparation"><span>Preparing character…</span>
+        <button type="button" onClick={cancelHubTransitionPreparation}><ControlGlyph controller="B" keyboard="Esc" />Cancel</button>
+      </div>}
       <HubUriHud walking={false} />
       <HubQuestHud walking={false} />
     </div>
   </div>;
-  return <div className="hub-controls" data-walking={walking}>
+  return <div className="hub-controls" data-walking={walking} data-input-device={device}>
     {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
-    {walking && touch && <MoveStick />}
+    {walking && touch && !locked && <MoveStick />}
     {walking && target && <p className="hub-target" aria-live="polite">{target.label}</p>}
-    <div className="hub-actions">
-      {walking && touch && <button type="button" disabled={!grounded} onClick={jumpInHub}>Jump</button>}
-      <button type="button" disabled={!reachable || pending || waiting} onClick={interactInHub}>
-        {!touch && <ControlGlyph controller="Y" keyboard="F" />}
-        {waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
+    {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
+      <span><ControlGlyph controller="LS" keyboard="W / S" />{device === "controller" ? "Move / turn" : "Forward / back"}</span>
+      {device !== "controller" && <span><ControlGlyph keyboard="A / D" />Turn</span>}
+      <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
+    </div>}
+    <div className="hub-actions" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+      <button type="button" className="hub-run-action" disabled={locked} aria-pressed={runMode} data-running={runMode || runHeld}
+        aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
+        {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}
+        <span>Run<small>{runHeld ? "Shift held" : runMode ? "On · tap to walk" : device === "keyboard" ? "Hold or toggle" : device === "controller" ? "Press to toggle" : "Tap to run"}</small></span>
       </button>
-      <TacticalLauncher subtitle="Interact · Comms" />
+      <button type="button" className="hub-jump-action" disabled={!grounded || locked} onClick={jumpInHub}>
+        {!touch && <ControlGlyph controller="A" keyboard="Space" />}Jump
+      </button>
+      {preparing ? <button type="button" className="hub-interact-action" onClick={cancelHubTransitionPreparation}>
+        <ControlGlyph controller="B" keyboard="Esc" />Cancel preparation
+      </button> : <button type="button" className="hub-interact-action" disabled={!reachable || pending || waiting || locked} onClick={interactInHub}>
+        {!touch && <ControlGlyph controller="Y" keyboard="F" />}
+        {locked ? "Getting ready…" : waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
+      </button>}
+      <TacticalLauncher subtitle={touch ? undefined : "Interact · Comms"} />
     </div>
   </div>;
 }

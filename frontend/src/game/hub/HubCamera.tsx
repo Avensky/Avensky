@@ -3,13 +3,15 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Raycaster, Vector2, Vector3, type Group, type Object3D } from "three";
 import { useNetworkStore, type PhysicsEntitySnapshot } from "../../store/session/networkStore";
 import { canDrive } from "../../controls/inputRouting";
-import { getHubCameraYaw, setHubCameraYaw, turnHubCamera } from "./hubControls";
+import { advanceHubCameraYaw, setHubCameraLooking, setHubCameraYaw, turnHubCamera } from "./hubControls";
 import { supportsHubWalking, updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
 import { canReachHubCar, pickHubCar } from "./hubTargeting";
 import { getBoundHubQuest } from "./hubQuestBinding";
 import { nearbyQuestTarget, pickQuestTarget, questTarget } from "./hubQuestTargeting";
 import { getBoundUri } from "./uriPrologueBinding";
 import { URI_ANCHOR } from "./uriPrologueModel";
+import { HubCameraObstruction } from "./hubCameraObstruction";
+import { hubTransitionLocked, readHubTransitionFocus } from "./hubTransitionStore";
 
 function carTarget(car: PhysicsEntitySnapshot, feet: number[]): HubTarget {
   return { id: car.id, label: car.vehicle_id === "brz" ? "BRZ" : (car.vehicle_id ?? "Vehicle").toUpperCase(),
@@ -28,18 +30,23 @@ export function HubCamera({ player }: { player: string }) {
   const { gl, camera, scene } = useThree();
   const aim = useRef(new Vector3()), eye = useRef(new Vector3()), targetPosition = useRef(new Vector3());
   const lookOffset = useRef(new Vector3());
+  const obstruction = useRef<HubCameraObstruction | null>(null);
+  if (obstruction.current === null) obstruction.current = new HubCameraObstruction();
   const ray = useRef(new Raycaster()), ndc = useRef(new Vector2());
   const marker = useRef<Group>(null);
   const started = useRef(false), elapsed = useRef(0);
+  const world = useRef<number | null>(null);
+  useEffect(() => { started.current = false; }, [camera, player]);
   useEffect(() => {
     let pointer: { id: number; x: number; y: number; travel: number } | undefined;
     const down = (event: PointerEvent) => {
-      if (!canDrive() || pointer || event.button !== 0) return;
+      if (!canDrive() || hubTransitionLocked(player) || pointer || event.button !== 0) return;
       pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
+      setHubCameraLooking(true);
       gl.domElement.setPointerCapture(event.pointerId);
     };
     const move = (event: PointerEvent) => {
-      if (!pointer || event.pointerId !== pointer.id || !canDrive()) return;
+      if (!pointer || event.pointerId !== pointer.id || !canDrive() || hubTransitionLocked(player)) return;
       const dx = event.clientX - pointer.x;
       pointer.travel += Math.hypot(dx, event.clientY - pointer.y);
       if (pointer.travel > 6) turnHubCamera(-dx * .009);
@@ -48,8 +55,9 @@ export function HubCamera({ player }: { player: string }) {
     };
     const up = (event: PointerEvent) => {
       if (!pointer || pointer.id !== event.pointerId) return;
-      const tap = event.type === "pointerup" && pointer.travel < 6 && canDrive();
+      const tap = event.type === "pointerup" && pointer.travel < 6 && canDrive() && !hubTransitionLocked(player);
       pointer = undefined;
+      setHubCameraLooking(false);
       if (!tap) return;
       const actor = useHubStore.getState().actors[player];
       if (!actor) return;
@@ -82,6 +90,8 @@ export function HubCamera({ player }: { player: string }) {
     bounds.addEventListener("pointercancel", up);
     bounds.addEventListener("lostpointercapture", up);
     return () => {
+      setHubCameraLooking(false);
+      if (pointer && bounds.hasPointerCapture(pointer.id)) bounds.releasePointerCapture(pointer.id);
       bounds.removeEventListener("pointerdown", down);
       bounds.removeEventListener("pointermove", move);
       bounds.removeEventListener("pointerup", up);
@@ -91,17 +101,21 @@ export function HubCamera({ player }: { player: string }) {
   }, [camera, gl, player, scene]);
   useFrame(({ camera }, delta) => {
     const hub = useHubStore.getState(), actor = hub.actors[player];
-    if (!actor) return;
-    if (!started.current) {
+    if (!actor) { started.current = false; return; }
+    const transitionFocus = readHubTransitionFocus(player);
+    const focus = transitionFocus ?? actor.feet, focusHeight = transitionFocus ? -.2 : 1.04;
+    if (!started.current || world.current !== hub.world) {
       setHubCameraYaw(actor.yaw);
       started.current = true;
-      aim.current.fromArray(actor.feet).addScaledVector(camera.up, 1.06);
+      world.current = hub.world;
+      aim.current.fromArray(focus).addScaledVector(camera.up, focusHeight);
       eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(actor.yaw) * 4.8, 2.0, -Math.cos(actor.yaw) * 4.8));
     }
-    const yaw = getHubCameraYaw();
+    const yaw = advanceHubCameraYaw(actor.yaw, delta);
     const speed = 1 - Math.exp(-delta * 12);
-    aim.current.lerp(targetPosition.current.fromArray(actor.feet).addScaledVector(camera.up, 1.04), speed);
+    aim.current.lerp(targetPosition.current.fromArray(focus).addScaledVector(camera.up, focusHeight), speed);
     eye.current.lerp(targetPosition.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(yaw) * 4.8, 2.0, -Math.cos(yaw) * 4.8)), speed);
+    obstruction.current!.constrain(aim.current, eye.current, scene.children);
     camera.position.copy(eye.current);
     camera.lookAt(aim.current);
 

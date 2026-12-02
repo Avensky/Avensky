@@ -2,7 +2,8 @@ import { activeMenuDevice, listenForMenuInput, reportMenuDevice } from "./active
 import { createMenuDirections, menuNeutral } from "./menuDirections";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
-import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove, turnHubCamera } from "../game/hub/hubControls";
+import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, turnHubCamera } from "../game/hub/hubControls";
+import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
 import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,isDiveShieldPlayer} from '../combat/guardBoost';
@@ -62,6 +63,8 @@ export function GameController() {
     const stopTrackingMenuInput = listenForMenuInput();
     let armed = false;
     let onFoot = false;
+    let footArmed = false;
+    let footLookAt = 0;
     let menuArmed = true;
     let resetTimer: number | null = null;
     const menuDirections = createMenuDirections();
@@ -81,6 +84,8 @@ export function GameController() {
     const release = () => {
       setParkingInput("controller");
       releaseHubMove("gamepad");
+      footArmed = false;
+      footLookAt = 0;
       barragePressStarted = null;
       releaseWeaponSource("gamepad");combatIntent.gamepadRam=false;combatIntent.gamepadFire=false;
       armed = false;
@@ -149,6 +154,9 @@ export function GameController() {
       }
     });
     const unsubscribeUI = useUIStore.subscribe(releaseIfBlocked);
+    const unsubscribeHubTransition = useHubTransitionStore.subscribe(() => {
+      if (hubTransitionLocked()) release();
+    });
     const unsubscribePerformance = usePerformanceOverlayStore.subscribe(
       (state, previous) => {
         if (state.focused !== previous.focused) {
@@ -437,6 +445,10 @@ export function GameController() {
       }
       const preferences = usePreferencesStore.getState();
       const mode = hubMode();
+      if (hubTransitionLocked()) {
+        if (edges[1] && useHubTransitionStore.getState().preparing) cancelHubTransitionPreparation();
+        release(); return;
+      }
       if (mode === "foot" && edges[1] && cancelHubConversation()) return;
       if (mode && edges[3]) {
         interactInHub();
@@ -445,9 +457,19 @@ export function GameController() {
       if (mode === "foot") {
         if (!onFoot) release();
         onFoot = true;
-        setHubMove("gamepad", axis(pad.axes[0], preferences.controllerDeadzone),
-          -axis(pad.axes[1], preferences.controllerDeadzone), pressed(10));
-        turnHubCamera(-axis(pad.axes[2], preferences.controllerDeadzone) * .045);
+        const turn = axis(pad.axes[0], preferences.controllerDeadzone);
+        const advance = -axis(pad.axes[1], preferences.controllerDeadzone);
+        const look = axis(pad.axes[2], preferences.controllerDeadzone);
+        if (!footArmed) {
+          footArmed = !turn && !advance && !look && ![0, 3, 10].some(pressed);
+          releaseHubMove("gamepad");
+          return;
+        }
+        if (edges[10]) toggleHubRun();
+        setHubMove("gamepad", turn, advance);
+        const now = performance.now(), dt = footLookAt ? Math.min(.1, Math.max(0, (now - footLookAt) / 1000)) : 1 / 60;
+        footLookAt = now;
+        turnHubCamera(-look * 2.7 * dt * preferences.cameraSensitivity);
         if (edges[0]) jumpInHub();
         return;
       }
@@ -563,6 +585,7 @@ export function GameController() {
       document.removeEventListener("focusin", onFocusIn);
       unsubscribeGame();
       unsubscribeUI();
+      unsubscribeHubTransition();
       unsubscribePerformance();
       releasePanelPress();
       release();

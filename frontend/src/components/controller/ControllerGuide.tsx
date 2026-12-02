@@ -25,7 +25,7 @@ export function ControllerGuide() {
         </span>
       ))}
     </div>
-    <p className="controller-guide-note">On foot: left stick moves; press it to run. Right stick looks; A jumps; Y interacts or gets into your car; B leaves a conversation. Stop your car before getting out.</p>
+    <p className="controller-guide-note">On foot: left stick up/down moves forward/back; left/right turns. Press it to toggle Run. Right stick looks around, then returns behind you; A jumps; Y interacts or gets into your car; B leaves a conversation or cancels preparation. Stop your car before getting out.</p>
     <p className="controller-guide-note">The parking lever is separate from held B: a quick tap from released pulses the e-brake; holding increases latched parking pressure. Tap the latched lever or its metal tip to release.</p>
     </>
   );

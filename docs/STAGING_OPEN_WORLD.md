@@ -28,10 +28,17 @@ navigation mission while its completion remains in Mission Log.
 
 Use **Clear** on a popup or **Clear popups** in Actions to dismiss presentation.
 The compact mission entry has its own Clear update control. These actions keep
-quest progress, rewards and history. In-person acceptance, handover and leaving
-an NPC still use F/Y or the nearby touch controls; reading a job remotely cannot
-accept it, reserve a shipment or pay a reward. Uri's lingering keys subtitle
-yields to an active Inez conversation.
+quest progress, rewards and history. In-person acceptance and handover still
+use F/Y or the nearby touch controls. Use Escape, controller B or the visible
+Leave action to close a conversation. Reading a job remotely cannot accept it,
+reserve a shipment or pay a reward. Uri's lingering keys subtitle yields to an
+active Inez conversation.
+
+The compact Missions entry remains available. The
+[quest presentation contract](QUEST_PRESENTATION.md) defines the expanded
+reader's 50–80% viewport target and one foreground input owner. Durable text
+threads, voicemail playback, close-friend calling and nested map return paths
+remain planned; the current reader does not establish a complete phone app.
 
 ### Unarmed starter world
 
@@ -50,11 +57,39 @@ implemented yet. See [story weapon progression](STORY_PROGRESSION.md#unarmed-beg
 
 | Input | Move | Run | Jump | Enter or exit your road car |
 | --- | --- | --- | --- | --- |
-| Phone | Left move stick | Push the stick farther | Jump button | Actions → Get out; nearby Get in |
-| Keyboard | WASD or arrow keys | Hold Shift | Space | F |
-| Controller | Left stick | Press the left stick | A | Y |
+| Phone | Stick up/down moves along facing; left/right turns | Tap Run; tap again to walk | Jump button | Actions → Get out; nearby Get in |
+| Keyboard | W/S or up/down moves along facing; A/D or left/right turns | Hold Shift, or use Run | Space | F |
+| Controller | Left stick up/down moves along facing; left/right turns | Press L3 to toggle Run | A | Y |
 
-Drag the scene or use the controller's right stick to look around. Aim near a car or tap it on a phone to select it. Touch can also select scenery. Other cars and scenery can be selected without opening them. Check that Get in enables beside your own car's door and stays disabled while in the air or out of reach. The server advertises the supported four-wheel road vehicles; tanks and watercraft do not acquire walking support through a UI label.
+The camera follows behind the character and retracts at nearby solid scenery. Drag the scene or use the controller's right stick to look around; releasing the look returns the view behind the character. Forward keeps following the character's facing, including after a turn. Backward retains that facing. Analog strength varies pace within the selected walk/run mode.
+
+Aim near a car or tap it on a phone to select it. Touch can also select scenery. Other cars and scenery can be selected without opening them. Check that Get in enables beside your own car's door and stays disabled while in the air or out of reach. The server advertises the supported four-wheel road vehicles; tanks and watercraft do not acquire walking support through a UI label.
+
+### Animated vehicle handoff
+
+BRZ and Camaro use the actual equipped hero and articulated doors for getting
+out and back in. The exit opens the door, turns from the seat, plants the feet,
+stands outside, and closes the door before returning ordinary movement control.
+Entry approaches the accepted side and reverses the seated handoff. Other
+supported road cars retain their existing safe interaction until their own
+seat, sill and door contacts have been fitted.
+
+The server approves the stationary car, supported ground, body clearance,
+door swing and entry corridor. It owns the transition clock and completion;
+the car is never shifted to make an animation fit. Driving, walking and quest
+reach are locked during the handoff. A moved or obstructed car cancels safely,
+and reconnect/world departure clears the transition. Nearby clients receive
+the same phase and can join an animation already in progress.
+
+On a cold load, a bounded **Preparing** state waits for the dressed hero and
+real car rig before sending the request. **Cancel**, Escape or controller B
+can dismiss this preparation. Once the server request is sent, completion or
+rejection releases the lock. An unavailable asset times out with a retryable
+message rather than leaving a permanent input lock.
+
+The local `/previews/hub-vehicle-transitions.html` fixture exercises the real
+hero, vehicle and door components with both sides and a timeline. It supplies
+local authority examples, not a connected multiplayer session.
 
 ## Hero characters on foot
 
@@ -65,9 +100,16 @@ their own names, colors, positions and quest identities stay independent of the
 player's selected career. The visible capsule figures are replaced. The
 server's hidden movement capsule, reach checks and collision rules are unchanged.
 
-The world renderer owns its walk, run, airborne, idle and conversation poses.
+The world renderer owns its slow walk, brisk walk, run, backward run, airborne,
+idle and conversation poses. Its authored gait uses stance/swing phases,
+foot roll, knee bend, pelvis/torso counterrotation and opposite arm timing.
+Cadence follows resolved speed and a measured cycle distance. Hands are checked
+against the actual stock clothing as well as the leg envelope. These are native
+authored motions; a new captured animation library has not been imported.
 It does not mount the garage's turntable, fitting controls or automatic emote
-cycle. Confirmed Uri handoff events still drive the toss/catch gestures. Reduced
+cycle. Vehicle transitions reuse the existing pure cockpit/door choreography.
+See [Character Movement](CHARACTER_MOVEMENT.md) for the movement contract, donor
+resources, licensing boundary and animation intake plan. Confirmed Uri handoff events still drive the toss/catch gestures. Reduced
 motion suppresses those optional gestures while retaining visible locomotion.
 
 Use the portrait/mobile asset tier and existing GLTF cache. Each actor owns its
@@ -80,9 +122,11 @@ The optional held shop-bag remains outside the on-foot renderer; its saved
 selection is retained, and it still belongs to the existing garage presentation.
 
 For an isolated render check, open `/previews/hub-characters.html` on the local
-Vite development server. It mounts the actual player and NPC components with
+Vite development server using the [local fixture command](CHARACTER_MOVEMENT.md#local-visual-fixtures). It mounts the actual player and NPC components with
 body/outfit, walk/run/air, turn, gesture, reduced-motion and unmount controls.
 The preview supplies fixture state; it does not connect to a shared room.
+Use `/previews/hub-movement.html` for the real camera, input controls and HUD
+with a labeled local movement simulator.
 Inspect both stock hero rigs and NPC colors in landscape and portrait. Verify
 that motion updates keep the same prepared rig and that repeated unmounts do
 not increase the renderer's retained geometry/texture counts. This is a

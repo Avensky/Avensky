@@ -53,6 +53,7 @@ test("live driving essentials use the actual keyboard and controller routes", as
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { DEFAULT_BINDINGS, DRIVING_ACTIONS, sanitizeBindings, isBindingKey } = await load("store/preferences/keyBindings.ts");
     const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts"), hubControls = await load("game/hub/hubControls.ts");
+    const transition = await load("game/hub/hubTransitionStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts"), { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { useRenderSettingsStore: rendering } = await load("store/presentation/renderSettingsStore.ts");
     const { usePerformanceOverlayStore: recorder } = await load("performance/performanceOverlayStore.ts");
@@ -217,9 +218,17 @@ test("live driving essentials use the actual keyboard and controller routes", as
       for (const action of DRIVING_ACTIONS) assert.equal(isBindingKey(action, "KeyF"), false);
       assert.equal(isBindingKey("fire", "KeyF"), true, "legacy combat fire keeps its contextual default");
       await act(async () => { preferences.getState().update({ bindings: saved }); hub.setState({ world: 4, actors: {}, pending: null }); });
-      await stroke("KeyF"); assert.equal(sent.at(-1).type, "hub_interact"); assert.equal(input.getState().input.throttle, 0);
-      await act(async () => hub.setState({ pending: null })); await tap(3);
+      const count = () => sent.filter(row => row.type === "hub_interact").length, before = count();
+      const ready = () => act(async () => { transition.hubTransitionAssetReady("me", "hero"); transition.hubTransitionAssetReady("me", "vehicle"); });
+      await stroke("KeyF"); assert.equal(count(), before, "BRZ request waits for the visible hero and car assets");
+      await stroke("Escape"); await ready();
+      assert.equal(count(), before, "cancelling before assets are ready sends no late entry request");
+      await stroke("KeyF"); await ready();
+      assert.equal(sent.at(-1).type, "hub_interact"); assert.equal(input.getState().input.throttle, 0);
+      await act(async () => hubControls.receiveHubResult({ world_id: 4, request: sent.at(-1).request, walking: false, message: "Fixture cancelled" }));
+      await tap(3); await ready();
       assert.equal(sent.at(-1).type, "hub_interact", "controller Y uses the same entry request");
+      assert.equal(count(), before + 2, "F and Y each send exactly one prepared request");
     });
     await check("vehicle/map/inspection control transfers release held pad input and require neutral", async () => {
       for (const patch of [{ selectedVehicle: "sierra" }, { selectedMap: "other" }, { editor: true }, { screen: "game-screen" }]) {

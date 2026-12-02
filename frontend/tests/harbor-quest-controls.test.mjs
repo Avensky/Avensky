@@ -44,9 +44,11 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
     const client = await load("net/socialClient.ts"), quest = await load("game/hub/hubQuestStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts"), { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useSocialStore: social } = await load("store/social/socialStore.ts"), { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts");
+    const transition = await load("game/hub/hubTransitionStore.ts");
     const socket = transport.connectRustServer();
     client.setSocialConnection(socket);
-    network.setState({ connected: true, playerId: "me", room_id: 4 });
+    network.setState({ connected: true, playerId: "me", room_id: 4, snapshot: { received_at_ms: performance.now(),
+      entities: [{ id: "me", kind: "vehicle", room_id: 4, vehicle_id: "brz", position: [0, 1, 0], rotation: [0, 0, 0, 1], speed: 0 }] } });
     world.setState({ map: { map_id: "harbor_gate", map_revision: "harbor-r1", cell: [360, 360], layout: { kind: "fixed_grid", origin: [0, 0] }, authored_layout: { objects: [
       { id: "quest-inez", position: [0, 0, 0], yaw: 0 }, { id: "quest-inez-shipment", position: [4, 0, 0], yaw: 0 },
     ] } } });
@@ -124,7 +126,10 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       assert.equal(quest.useHubQuestStore.getState().view.revision, "harbor-r2", "equal sequence cannot replace the confirmed content revision");
       assert.match(document.querySelector(".mission-summary").textContent, /First Delivery/);
       await act(async () => hub.setState({ selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
+      const entries = sent.filter(row => row.type === "hub_interact").length;
       await key("KeyF");
+      assert.equal(sent.filter(row => row.type === "hub_interact").length, entries, "prepare the BRZ entry before sending it");
+      await act(async () => { transition.hubTransitionAssetReady("me", "hero"); transition.hubTransitionAssetReady("me", "vehicle"); });
       assert.equal(sent.at(-1).type, "hub_interact");
       assert.equal(sent.at(-1).target, "me");
     });

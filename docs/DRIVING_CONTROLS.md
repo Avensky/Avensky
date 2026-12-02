@@ -17,24 +17,30 @@ lever has its own latch.
 | Get out | F | Y | Actions → Get out |
 | Get back in / interact | F | Y | Get in / contextual action |
 | Open Actions | Shift+C | LB + RB + View | Actions |
-| Pause | Esc | Start | Pause on touch |
+| Pause | Esc | Start | Upper-right cog (Pause menu) |
 
 Driving-key hints follow the saved bindings. C is reserved for camera and F for
-contextual interaction; F still serves its established combat action outside
-the supported walking context. The camera order is **Chase → Driver → Overhead**.
-Changing view preserves held driving input. Camera shortcuts do not change the
-walking camera or operate through a menu, text field or focused inspector.
+contextual interaction; F still serves its established combat action in an
+eligible combat room outside the supported walking context. The camera order
+is **Chase → Driver → Overhead**. Changing view preserves held driving input.
+Camera shortcuts do not change the walking camera or operate through a menu,
+text field or focused inspector.
 
 LT's brake-to-reverse behavior applies to automatic Drive with RT released.
 Explicit gear selections and manual shifting keep their existing behavior.
 Holding both triggers keeps separate accelerator and service-brake inputs.
 
 Stop on clear, level ground before getting out. The hint changes to **Stop to
-get out** while the vehicle is moving faster than 1 m/s. The server still checks
+get out** while the vehicle is moving faster than 0.25 m/s. The server still checks
 speed, upright orientation, supported ground and doorway clearance. On foot,
 approach either side of your own parked car to get back in. A tank, watercraft,
 room without walking support or unconfirmed connection cannot acquire walking
 support through the button.
+
+The official shared Harbor is unarmed. Its server-owned room capability denies
+weapon fire, combat ram and combat abilities; a remembered loadout or combat
+binding cannot enable them. Ordinary steering, braking and vehicle collision
+remain available. Competitive rooms retain their separate combat policy.
 
 ### Actions and Comms
 
@@ -64,6 +70,12 @@ Individual hints and hit notices have a visible Clear control; the compact
 mission area also lets the player clear its update. New confirmed events can
 still appear afterward. A dismissed old event does not restart its popup.
 
+Open **Mission Log** with L, its compact Missions entry or Actions. It keeps
+quest details and completion receipts in the existing reader, with short
+dismissible updates in the compact mission area. An update does not force the
+reader open. Keep the compact option and the single foreground input owner
+described in [Quest presentation](QUEST_PRESENTATION.md).
+
 Navigate with arrows/D-pad, confirm with Enter/A and return one level with
 Esc/B. Closing Actions restores play; opening it does not pause the shared
 world. It uses the existing single-overlay input policy and release/rearm
@@ -73,16 +85,37 @@ guards. A new press is required to choose an action after opening the menu.
 
 | Action | Keyboard | Standard controller | Touch |
 | --- | --- | --- | --- |
-| Move | WASD / arrows | Left stick | Move stick |
-| Run | Hold Shift | Press left stick | Push move stick farther |
+| Move forward / backward | W / S or up / down arrows | Left stick up / down | Move stick up / down |
+| Turn character | A / D or left / right arrows | Left stick left / right | Move stick left / right |
+| Run | Hold Shift, or activate the Run toggle | Press left stick (L3) to toggle | Tap Run to toggle |
 | Jump | Space | A | Jump |
 | Talk, collect or enter own car | F | Y | Contextual action |
 | Look around | Drag the scene | Right stick horizontally | Drag the scene |
 
+Forward follows the character's facing. Turning while moving changes that
+heading; releasing the turn input keeps the new direction. Backward movement
+retains the facing instead of turning the character around each input frame.
+Analog stick strength controls pace within the existing walk/run speed limits.
+The Run button shows the selected mode; holding Shift temporarily runs without
+changing the toggle. The mode resets when the walking controls reset for a new
+world or vehicle transition.
+
+The camera follows behind the confirmed character facing. Dragging or the
+right stick temporarily looks around without steering movement; releasing the
+look input brings the view back behind the character. Nearby solid scene
+geometry can shorten the camera distance. Camera obstruction probes are bounded
+and exclude hidden geometry, authoring helpers and transparent markers; this is
+not a physical-phone performance measurement.
+
 Y has priority for the shared-world interaction. Outside that context, its
-existing lights / armed-vehicle action remains. B cancels an active NPC
-conversation on foot. The normal driving e-brake input is not sent to a parked
-car while walking.
+existing lights / eligible armed-vehicle action remains. Esc or controller B
+cancels an active NPC conversation on foot. The normal driving e-brake input
+is not sent to a parked car while walking. During character/vehicle preparation,
+Escape, controller B
+or the visible Cancel action cancels preparation. Once an authoritative entry
+or exit is underway, it owns movement until the server completes it. After
+pause, focus loss or that transition, release and re-engage a held controller
+stick before moving again.
 
 ### Parking lever and controller shortcuts
 
@@ -116,7 +149,8 @@ selected character or vehicle.
 
 Keep Camera and Actions outside hideable instrument groups. Use the active
 input device for glyphs, including a controller connected to a phone, and read
-remappable keys from preferences. Keep touch targets at least 44 px. Walking,
+remappable keys from preferences. Keep touch targets at least 44 px and the
+Pause cog inside the safe area, clear of the map and interactions. Walking,
 driving, garage preview, menus and text entry each own their inputs explicitly.
 
 When changing this contract, exercise the production keyboard/gamepad handlers:
@@ -136,8 +170,10 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
   activate a tile; stale sessions must not perform actions in a new room.
 - Drive in the private garage: B brakes, Y parks, View changes view, admission
   locks input, and failed admission can retry.
-- Inspect the full HUD with quest readouts in desktop, phone portrait and short
-  landscape, including a controller active on a phone and hidden instruments.
+- Inspect the compact mission entry and expanded Mission Log in desktop, phone
+  portrait and short landscape, including a controller active on a phone and
+  hidden instruments. Clear must dismiss presentation while preserving quest
+  history, confirmed progress and reward receipts across menu returns.
 
 Automated handler tests and browser viewport checks are distinct from a
 physical phone/controller playtest. Report the executed checks and their

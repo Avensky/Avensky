@@ -148,14 +148,14 @@ export function bindDoorHandle(root: Object3D, hinge: VehiclePartHinge, bounds: 
 
 /** Adds temporary presentation hinges only where the GLB has separate panel
  * meshes. This never changes or saves the source GLB or in-game vehicle. */
-export function createVehiclePartRig(root:Group,model:string):VehiclePartHinge[]{
+export function createVehiclePartRig(root:Group,model:string,parts:readonly VehicleStudioPart[]=["door-left","door-right","hood","trunk","headlights"]):VehiclePartHinge[]{
  const whole=boundsInRoot(root,[root]),size=whole.getSize(new Vector3());
  const longAxis=size.x>=size.z?"x":"z",widthAxis=longAxis==="x"?"z":"x";
  const headlightMeshes:Mesh[]=[];root.traverse(object=>{if((object as Mesh).isMesh&&/head.?lights?/i.test(object.name))headlightMeshes.push(object as Mesh);});
  const front=headlightMeshes.length?boundsInRoot(root,headlightMeshes).getCenter(new Vector3())[longAxis]:longAxis==="z" ? whole.max.z : whole.min.x;
  const frontSign=front<whole.getCenter(new Vector3())[longAxis]?-1:1;
  const hinges:VehiclePartHinge[]=[];
- for(const part of ["door-left","door-right","hood","trunk","headlights"] as const){
+ for(const part of parts){
   if(part==="headlights"&&model!=="ae86")continue;
   const objects=meshCandidates(root,part,model);if(!objects.length)continue;
   if (part === "headlights") {

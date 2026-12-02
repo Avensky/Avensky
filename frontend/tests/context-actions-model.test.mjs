@@ -28,7 +28,8 @@ test("Actions project current world authority and preserve the existing menu rou
     const model = await load("ui/Tactical/contextActions.ts"), tactical = await load("ui/Tactical/tacticalStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
-    const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts"), { useSocialStore: social } = await load("store/social/socialStore.ts");
+    const { useHubStore: hub, resetHub, receiveHubActors } = await load("game/hub/hubStore.ts"), { useSocialStore: social } = await load("store/social/socialStore.ts");
+    const transitions = await load("game/hub/hubTransitionStore.ts");
     const { useHubQuestStore: quests } = await load("game/hub/hubQuestStore.ts"), { useUriStore: uris } = await load("game/hub/uriPrologueStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts"), { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts"), { reportMenuDevice } = await load("controls/activeMenuDevice.ts");
@@ -65,6 +66,11 @@ test("Actions project current world authority and preserve the existing menu rou
     };
     const item = (session, id = "context") => model.contextualActions(session).find(row => row.id === id);
     const activate = (session, id = "context", identity = item(session, id).identity) => model.activateContextAction(id, session, identity);
+    const readyTransition = () => {
+      assert.equal(transitions.useHubTransitionStore.getState().preparing?.actorId, "me");
+      transitions.hubTransitionAssetReady("me", "hero");
+      transitions.hubTransitionAssetReady("me", "vehicle");
+    };
     const foot = (target = { id: "me", kind: "vehicle", label: "BRZ", reachable: true }, feet = [0, 0, 1], grounded = true) =>
       hub.setState({ actors: { me: { id: "me", feet, yaw: 0, speed: 0, grounded } }, selected: target, nearby: null, pending: null });
     const reply = async () => {
@@ -78,6 +84,8 @@ test("Actions project current world authority and preserve the existing menu rou
     await check("Get out closes Actions before using the existing request and never invents a walker", session => {
       const selected = item(session); assert.equal(selected.label, "Get out"); assert.equal(selected.disabled, false);
       assert.equal(activate(session), true); assert.equal(ui.getState().overlay, null);
+      assert.equal(sent.filter(row => row.type === "hub_interact").length, 0, "the request waits for character and car readiness");
+      readyTransition();
       assert.equal(sent.at(-1).type, "hub_interact"); assert.equal(sent.at(-1).world_id, 4); assert.equal(sent.at(-1).target, null);
       assert.deepEqual(hub.getState().actors, {}); assert.equal(hub.getState().pending, sent.at(-1).request);
       assert.equal(activate(session, "context", selected.identity), false, "one foreground activation cannot be replayed after closing");
@@ -85,7 +93,7 @@ test("Actions project current world authority and preserve the existing menu rou
     });
     await check("speed, capability, pending and missing transport remain disabled with an explanation", session => {
       const baseline = network.getState().getMe();
-      for (const [patch, reason] of [[{ speed: 1.01 }, /Stop/], [{ speed: NaN }, /Waiting/], [{ vehicle_id: "tank" }, /vehicle/], [{ vehicle_id: "yacht" }, /vehicle/]]) {
+      for (const [patch, reason] of [[{ speed: .26 }, /Stop/], [{ speed: 1.01 }, /Stop/], [{ speed: NaN }, /Waiting/], [{ vehicle_id: "tank" }, /vehicle/], [{ vehicle_id: "yacht" }, /vehicle/]]) {
         fresh({ entities: [{ ...baseline, ...patch }] }); assert.equal(item(session).disabled, true); assert.match(item(session).reason, reason);
         assert.equal(activate(session), false); assert.equal(ui.getState().overlay, "tactical");
       }
@@ -94,11 +102,34 @@ test("Actions project current world authority and preserve the existing menu rou
       hub.setState({ world: 4 }); socket.readyState = WebSocket.CLOSED; assert.equal(activate(session), false);
       assert.deepEqual(sent, []);
     });
+    await check("preparation, awaiting and authoritative choreography disable interaction without hiding other Actions", session => {
+      transitions.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "exit" }, () => {});
+      assert.equal(item(session).disabled, true); assert.match(item(session).reason, /Loading your character and car/);
+      assert.equal(item(session, "camera").disabled, true);
+      assert.equal(item(session, "missions").disabled, false); assert.equal(item(session, "controls").disabled, false);
+      assert.equal(activate(session), false);
+      readyTransition();
+      assert.equal(item(session).disabled, true); assert.match(item(session).reason, /request was sent/);
+      assert.equal(activate(session), false);
+      const transition = { id: 1, kind: "exit", vehicle: "brz", side: 1, start_tick: 10, duration_ticks: 348,
+        position: [0, 1, 0], rotation: [0, 0, 0, 1], stance: [1.4, 0, -.65], yaw: .3 };
+      const actor = { id: "me", feet: transition.stance, yaw: .3, speed: 0, grounded: true };
+      receiveHubActors({ world_id: 4, tick: 10, actors: [{ ...actor, transition }] }, 4);
+      hub.setState({ pending: null, selected: { id: "quest-uri", kind: "quest", label: "Uri", reachable: true } });
+      assert.equal(item(session).label, "Getting out…"); assert.equal(item(session).disabled, true);
+      assert.equal(activate(session), false, "clearing the request does not release the authoritative animation lock");
+      assert.equal(item(session, "controls").disabled, false);
+      receiveHubActors({ world_id: 4, tick: 359, actors: [actor] }, 4);
+      assert.equal(item(session).label, "Talk to Uri"); assert.equal(item(session).disabled, false);
+      assert.deepEqual(sent, [], "projecting an in-flight transition cannot send a car or quest request");
+    });
     await check("re-entry requires a grounded walker beside their own reachable car", session => {
       foot({ id: "other", kind: "vehicle", label: "Other car", reachable: true }); assert.equal(activate(session), false);
       foot({ id: "me", kind: "vehicle", label: "BRZ", reachable: false }); assert.equal(activate(session), false);
       foot(undefined, [0, 0, 1], false); assert.equal(activate(session), false);
       foot(); assert.equal(item(session).label, "Get in BRZ"); assert.equal(activate(session), true);
+      assert.equal(sent.filter(row => row.type === "hub_interact").length, 0);
+      readyTransition();
       assert.equal(sent.at(-1).target, "me"); assert(hub.getState().actors.me, "re-entry waits for server actor state");
     });
     await check("nearby Uri and Inez actions reuse their adapters and cannot locally grant keys, cargo or AvenBits", async session => {

@@ -13,6 +13,8 @@ import type { Group } from "three";
 import { useFrame } from "@react-three/fiber";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { ReactNode } from "react";
+import { HubTransitionVehicle } from "../game/hub/HubTransitionVehicle";
+import { supportsHubTransition, useHubTransitionStore } from "../game/hub/hubTransitionStore";
 
 
 import { useWorldStore } from "../store/world/worldStore";
@@ -178,22 +180,29 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const lampCars=useMemo(()=>entities.filter(e=>['glb','hybrid'].includes(overrides[e.id]??mode)),[entities,overrides,mode]);
   const occupiedCars=useMemo(()=>overlay === "vehicle_select"
     ? lampCars.filter(car=>car.id!==local) : lampCars,[lampCars,overlay,local]);
+  const transitions = useHubTransitionStore(state => state.transitions);
+  const preparing = useHubTransitionStore(state => state.preparing ?? state.awaiting);
+  const transitionCars = entities.filter(entity => supportsHubTransition(entity.vehicle_id)
+    && (transitions[entity.id] || preparing?.actorId === entity.id));
 
   const driver = lampCars.find(car=>car.id===local);
   const {regular,remote}=useMemo(()=>{
     const regular:RosterEntity[]=[],remote:RosterEntity[]=[];
     for(const entity of entities){
+      if (transitions[entity.id] && supportsHubTransition(entity.vehicle_id)) continue;
       if(entity.id!==local && (overrides[entity.id]??mode)==='glb' && vehicleAsset(entity.vehicle_id??''))remote.push(entity);
       else regular.push(entity);
     }
     return {regular,remote};
-  },[entities,local,mode,overrides]);
+  },[entities,local,mode,overrides,transitions]);
   return (
     <group name="network-vehicle-roster">
       {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/></>}
       {lampsEnabled && driver && <RoadHeadlights car={driver}/>}
       {!!remote.length && <RemoteFleet cars={remote}/>}
       {!!occupiedCars.length && <GameplayDrivers cars={occupiedCars}/>}
+      {transitionCars.map(entity => <HubTransitionVehicle key={entity.id} entity={entity}
+        model={entity.vehicle_id as "brz" | "camaro"} active={Boolean(transitions[entity.id])} />)}
       {regular.map((entity) => (
         <NetworkVehicle
           key={entity.id}

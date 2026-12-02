@@ -35,8 +35,9 @@ export const GaragePanelTarget = createContext<{
 } | undefined>(undefined);
 
 export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, inspectEngine = false, fittedReach = false,
-  clearanceOutward?: (target: Vector3) => Vector3, actionId?: string) {
-  const grip = hinge.handle;
+  clearanceOutward?: (target: Vector3) => Vector3, actionId?: string,
+  doorPose?: { grip?: Object3D; hand?: "l" | "r"; lean?: number; maxCrouch?: number }) {
+  const grip = doorPose?.grip ?? hinge.handle;
   const prop = fittedReach && hinge.part === "hood" ? hinge.hoodProp : undefined;
   const safetyCatch = fittedReach ? hinge.latchGrip : undefined;
   const closing = actionId === CLOSE_BRZ_HOOD;
@@ -46,7 +47,7 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
   const hoodIsSupported = Boolean(prop && Math.abs(hinge.angle - hinge.open) < .004);
   if (!grip || (closing && !prop) || (shuttingDoor && (!fittedReach || Math.abs(hinge.angle - hinge.closed) < .005))
     || (tweaking && (!engine || !hoodIsSupported))) return undefined;
-  const leadSide = prop || (fittedReach && hinge.part === "door-left") ? "l" : "r";
+  const leadSide = doorPose?.hand ?? (prop || (fittedReach && hinge.part === "door-left") ? "l" : "r");
   function armTarget(side: "l" | "r") {
     const arm = driverArm(root, side);
     return arm && { ...arm, digits: fittedReach ? driverHand(root, side) : undefined,
@@ -112,7 +113,7 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
         lead.weight = MathUtils.smoothstep(seconds, .08, .43) *
           (1 - MathUtils.smoothstep(seconds, shuttingDoor ? .89 : safetyCatch ? 1.42 : 1.22, shuttingDoor ? 1.12 : 1.78));
         leftToLip = MathUtils.smoothstep(seconds, .58, .74);
-        lean = fittedReach ? (shuttingDoor ? .53 : safetyCatch && seconds < .74 ? .44 : .37) * lead.weight : 0;
+        lean = fittedReach ? (shuttingDoor ? doorPose?.lean ?? .53 : safetyCatch && seconds < .74 ? .44 : .37) * lead.weight : 0;
       }
       positionDriver?.();
       grip.getWorldPosition(lead.target);
@@ -181,7 +182,7 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
           leg.foot.getWorldPosition(leg.anchor);
           leg.foot.getWorldQuaternion(leg.facing);
         }
-        root.position.y -= MathUtils.clamp(low / (scale.y || 1), 0, safetyCatch ? .46 : .36);
+        root.position.y -= MathUtils.clamp(low / (scale.y || 1), 0, doorPose?.maxCrouch ?? (safetyCatch ? .46 : .36));
         root.getWorldQuaternion(rotation);
         for (const leg of legs) {
           const side = leg.side === "l" ? 1 : -1;

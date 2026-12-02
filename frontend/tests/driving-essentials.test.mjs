@@ -29,6 +29,8 @@ test("live essentials retain Camera and route contextual interactions through Ac
     const { TacticalWheel, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
+    const transitions = await load("game/hub/hubTransitionStore.ts");
+    const { receiveHubResult } = await load("game/hub/hubControls.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useInputStore: input } = await load("store/input/inputStore.ts");
@@ -107,14 +109,36 @@ test("live essentials retain Camera and route contextual interactions through Ac
       await act(async () => hub.setState({ world: 4 }));
       assert.equal(contextAction().getAttribute("aria-disabled"), "false");
       await act(async () => contextAction().click());
+      assert.equal(ui.getState().overlay, null);
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "opening the door waits for both prepared rigs");
+      assert.equal(transitions.useHubTransitionStore.getState().preparing?.actorId, "me");
+      const cancel = document.querySelector(".hub-transition-preparation button");
+      assert(cancel, "cold preparation exposes a cancellable action in the persistent HUD");
+      await act(async () => cancel.click());
+      assert.equal(transitions.hubTransitionLocked("me"), false);
+      assert.equal(hub.getState().pending, null);
+      await act(async () => {
+        transitions.hubTransitionAssetReady("me", "hero");
+        transitions.hubTransitionAssetReady("me", "vehicle");
+      });
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "late readiness cannot revive cancelled preparation");
+      await openActions();
+      await act(async () => contextAction().click());
+      await act(async () => transitions.hubTransitionAssetReady("me", "hero"));
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "hero readiness alone does not send the request");
+      await act(async () => transitions.hubTransitionAssetReady("me", "vehicle"));
       const request = sent.filter(value => value.type === "hub_interact").at(-1);
       assert.deepEqual({ type: request.type, target: request.target, world_id: request.world_id }, { type: "hub_interact", target: null, world_id: 4 });
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count + 1);
       assert.equal(hub.getState().actors.me, undefined, "only a server actor update can make the player walk");
       assert.equal(ui.getState().overlay, null);
+      assert.equal(document.querySelector(".hub-transition-preparation"), null, "a sent request is no longer locally cancellable");
       await openActions();
       assert.equal(contextAction().getAttribute("aria-disabled"), "true");
       assert.match(contextAction().textContent, /Waiting for confirmation/);
-      await act(async () => hub.setState({ pending: null }));
+      await act(async () => receiveHubResult({ world_id: 4, request: request.request, message: "No clear ground beside your car door." }));
+      assert.equal(transitions.hubTransitionLocked("me"), false, "a rejected request releases preparation ownership");
+      assert.equal(hub.getState().pending, null);
       await closeActions();
     });
     await t.test("a controller on a phone keeps View / LT / B hints and discovers Controls inside Actions", async () => {
@@ -135,14 +159,25 @@ test("live essentials retain Camera and route contextual interactions through Ac
     await t.test("walking removes car-camera controls and retains a clickable controller interaction", async () => {
       await act(async () => hub.setState({ actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } }, selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
       assert.equal(document.querySelector(".driving-essentials"), null);
-      const action = document.querySelector(".hub-actions button");
+      const action = document.querySelector(".hub-actions .hub-interact-action");
       assert(action.querySelector('[data-controller-key="Y"]'));
       assert.match(action.textContent, /Get in BRZ/);
       assert.equal(document.querySelector(".hub-move-stick"), null);
       assert(document.querySelector(".hub-actions [data-actions-launcher]"), "walking exposes the same Actions entry point");
+      const count = sent.filter(value => value.type === "hub_interact").length;
       await act(async () => action.click());
-      assert.equal(sent.filter(value => value.type === "hub_interact").at(-1).target, "me");
-      await act(async () => hub.setState({ pending: null }));
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "re-entry also waits for the actual assets");
+      assert.equal(transitions.useHubTransitionStore.getState().preparing?.kind, "enter");
+      await act(async () => {
+        transitions.hubTransitionAssetReady("me", "hero");
+        transitions.hubTransitionAssetReady("me", "vehicle");
+      });
+      const request = sent.filter(value => value.type === "hub_interact").at(-1);
+      assert.equal(request.target, "me");
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count + 1);
+      assert(hub.getState().actors.me, "the request cannot remove the authoritative walking actor");
+      await act(async () => receiveHubResult({ world_id: 4, request: request.request, message: "Stand beside your car door." }));
+      assert.equal(hub.getState().pending, null);
     });
   } finally {
     if (root) await act(async () => root.unmount());

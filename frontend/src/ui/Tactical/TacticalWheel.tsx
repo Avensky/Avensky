@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
-import { WHEELS, commandsForWheel, activeLocalPing, type Wheel } from "../../../../packages/dialogue-catalog/tactical.mjs";
+import { WHEELS, commandsForWheel, type Wheel } from "../../../../packages/dialogue-catalog/tactical.mjs";
 import { GameButton } from "../../components/GameButton";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { MenuShortcuts } from "../../components/controller/MenuShortcuts";
@@ -12,6 +12,7 @@ import { clearScreenNotices } from "../../components/menus/ScreenNotice";
 import { useCombatStore } from "../../combat/combatStore";
 import { dismissCombatNotices } from "../../combat/combatNoticeStore";
 import { useHubStore } from "../../game/hub/hubStore";
+import { useHubTransitionStore } from "../../game/hub/hubTransitionStore";
 import { useHubQuestStore } from "../../game/hub/hubQuestStore";
 import { useUriStore } from "../../game/hub/uriPrologueStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -94,6 +95,7 @@ function useContextActions(session: string | null) {
   useMotionView(s => s.connected);
   useSocialStore(s => s.view?.profile.active_character_id ?? s.view?.profile.id);
   useHubStore(s => s);
+  useHubTransitionStore(s => s);
   useHubQuestStore(s => s);
   useUriStore(s => s);
   useGameStore(s => s.camera);
@@ -108,15 +110,17 @@ function useContextActions(session: string | null) {
 export function TacticalWheel() {
   const [page, setPage] = useState<Page>("actions"), [notice, setNotice] = useState("");
   const ping = useTacticalStore(s => s.ping), session = useTacticalStore(s => s.session);
-  const openingSession = useRef(session ?? tacticalSession()).current;
+  const [openingSession] = useState(() => session ?? tacticalSession());
   const root = useRef<HTMLElement>(null), groupFocus = useRef<Wheel | "map">("movement");
-  const mapParent = useRef<"actions" | "comms">("actions");
+  const [mapParent, setMapParent] = useState<"actions" | "comms">("actions");
   const device = useMenuInputDevice();
   const pressedActions = useRef(new Map<TacticalActionId, string>());
   const pointerOwner = useRef<{ target: Element; pointer: number } | null>(null);
   const pressOwner = useMenuPressOwner(".tactical-overlay");
   const projected = useContextActions(openingSession);
-  const hasPing = activeLocalPing(ping, openingSession, performance.now());
+  // TacticalLifecycle expires this store entry. Activation still validates the
+  // actual clock in previewTacticalCommand; render follows the live snapshot.
+  const hasPing = Boolean(ping && ping.session === openingSession);
   const isGroup = page !== "actions" && page !== "comms" && page !== "map";
   const close = () => useUIStore.getState().closeOverlay();
   const valid = () => useUIStore.getState().overlay === "tactical" && openingSession !== null &&
@@ -124,7 +128,7 @@ export function TacticalWheel() {
 
   function back() {
     setNotice("");
-    if (page === "map") setPage(mapParent.current);
+    if (page === "map") setPage(mapParent);
     else if (isGroup) setPage("comms");
     else if (page !== "actions") setPage("actions");
     else close();
@@ -132,7 +136,7 @@ export function TacticalWheel() {
   function open(next: Page) {
     if (!valid()) return;
     if (next === "map") {
-      mapParent.current = page === "comms" ? "comms" : "actions";
+      setMapParent(page === "comms" ? "comms" : "actions");
       if (page === "comms") groupFocus.current = "map";
     }
     if (next === "comms" || (next === "map" && page !== "comms")) useTacticalStore.setState({ actionFocus: next });
@@ -243,7 +247,7 @@ export function TacticalWheel() {
     <div className="tactical-panel menu-panel-frame">
       <header className="tactical-heading angled-tab-header">
         {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
-          data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent.current === "comms") ? "Back to Comms" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
+          data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent === "comms") ? "Back to Comms" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
         <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>LOCAL PREVIEW · NOT SENT</small>}</div>
         {page === "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="clear-popups" aria-label="Clear popups" onPress={clearPopups}><span>Clear popups</span></GameButton>}
