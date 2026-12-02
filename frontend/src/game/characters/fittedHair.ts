@@ -1,7 +1,7 @@
-import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type BufferGeometry, type Object3D } from "three";
+import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type Object3D } from "three";
 
-import { seatManeRoots } from "./fittedWardrobe/maneFront.ts";
 import { curlyLocksGeometry, isCurlyCut } from "./fittedWardrobe/curlyScalp.ts";
+import { manePeakGeometry } from "./fittedWardrobe/manePeak.ts";
 
 // Blender and the shipped Vesper GLB serialize the same bind pose in different joint orders.
 function hairBindings(source: Object3D, actor: Skeleton) {
@@ -25,7 +25,7 @@ export function fitsHairRig(source: Object3D | undefined, actor: Skeleton | unde
   return Boolean(source && actor && hairBindings(source, actor));
 }
 
-export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, face?: BufferGeometry) {
+export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, scalpSurface?: BufferGeometry) {
   if (!source) return;
   const bindings = hairBindings(source, actor);
   if (!bindings) return;
@@ -37,14 +37,25 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, fa
     if (isCurlyCut(source.name) && mesh.material instanceof MeshStandardMaterial && mesh.material.map?.channel === 3) {
       const locks = curlyLocksGeometry(source.name, mesh.geometry);
       if (locks) {
-        bound.geometry = face && source.name === "Curly_01" ? seatManeRoots(locks, face) : locks;
+        bound.geometry = locks;
         group.userData.curlyScalp = source.name;
-        group.userData.maneHairline = bound.geometry.userData.maneHairline;
       }
     }
     bound.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix);
     bound.frustumCulled = false;
     group.add(bound);
+    if (source.name === "Curly_01" && scalpSurface && bound.geometry !== mesh.geometry && !group.userData.manePeak) {
+      const geometry = manePeakGeometry(scalpSurface, bones.findIndex(bone => bone.name === "head"));
+      if (geometry) {
+        const peak = bound.clone(false);
+        peak.name = "Mane frontal roots";
+        peak.geometry = geometry;
+        peak.userData.manePeak = true;
+        peak.bind(bound.skeleton, mesh.bindMatrix);
+        group.add(peak);
+        group.userData.manePeak = true;
+      }
+    }
   }
   return group;
 }

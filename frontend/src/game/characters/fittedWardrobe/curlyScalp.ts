@@ -6,7 +6,8 @@ import type { HairPalette } from "./hairColors";
 // Each line gives millimetres above 1.5 m in Vesper bind space, every 10° from her forehead.
 const profiles = {
   Curly_01: { vertices: 67500, triangles: 79502, locks: 37107, lockTriangles: 48466,
-    line: [122,122,121,117,109,85,73,65,64,79,77,61,46,39,34,31,29,28,28,28,29,31,34,39,46,61,77,79,65,67,72,83,109,116,120,122] },
+    // Forehead samples from the marked frontal portrait projected on Vesper's Face4 surface.
+    line: [112,111,107,105,102,96,83,69,64,79,77,61,46,39,34,31,29,28,28,28,29,31,34,39,46,61,77,79,65,67,72,83,105,110,111,111] },
   Curly_02: { vertices: 180699, triangles: 179736, locks: 23502, lockTriangles: 30776,
     line: [118,119,116,111,99,86,71,61,66,79,77,58,40,29,23,20,19,20,22,20,19,20,23,29,40,58,77,79,66,61,71,86,99,111,116,119] },
   Curly_03: { vertices: 196498, triangles: 184960, locks: 16065, lockTriangles: 21080,
@@ -65,23 +66,13 @@ export function curlyEdgeUniform(cut: Cut) {
   return { value: profiles[cut].line.map(mm => 1.5 + 0.001 * mm) };
 }
 
-// Use the same periodic, bounded Catmull-Rom curve as curlyHairline in the face shader.
-export function curlyHairlineHeight(line: number[], angle: number) {
-  const t = ((angle / (2 * Math.PI)) % 1 + 1) % 1 * line.length;
-  const i = Math.floor(t), f = t - i;
-  const a = line[(i + line.length - 1) % line.length], b = line[i];
-  const c = line[(i + 1) % line.length], d = line[(i + 2) % line.length];
-  const height = b + .5 * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b-c) + d-a)));
-  return Math.max(Math.min(b,c), Math.min(Math.max(b,c), height));
-}
-
 // Pigment lives on the animated Face4 skin, so the roots follow the head at each expression and turn.
-export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atlas: Texture, contact?: number[]) {
+export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atlas: Texture, manePeak = false) {
   const visible = { value: 0 };
   const base = { value: new Color() }, roots = { value: new Color() };
-  const heights = contact ? { value: contact } : curlyEdgeUniform(cut);
+  const heights = curlyEdgeUniform(cut);
   const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "|curly-scalp-" + cut + (contact ? "-contact" : "");
+  material.customProgramCacheKey = () => key + "|curly-scalp-" + cut + (manePeak ? "-peak" : "");
   material.onBeforeCompile = function (shader, renderer) {
     previous.call(this, shader, renderer);
     Object.assign(shader.uniforms, { curlyBase: base, curlyRoots: roots, curlyEdge: heights, curlyVisible: visible, curlyFiberMap: { value: atlas } });
@@ -105,6 +96,12 @@ export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atla
       vec3 radial = normalize(scalp + vec3(0.,.00001,0.));
       float flow = ${cut === "Curly_02" ? "atan(radial.x, radial.y - .58 * radial.z + .04)" :
         cut === "Curly_03" ? "angle + .59 * radial.y + .28 * radial.z" : "angle + .23 * sin(2.*angle) * radial.y"};
+      ${cut === "Curly_01" ? `// Keep the front fibres in separate lanes as they travel towards the crown.
+      // Longitude alone brings every lane to one point at the top of the head.
+      float frontScalp = smoothstep(.005, .043, scalp.z);
+      float backToFront = atan(scalp.y, scalp.z + .000001);
+      float lanes = 17. * scalp.x + .10 * sin(2.4 * backToFront + 6. * scalp.x);
+      flow = mix(flow, lanes, frontScalp);` : ""}
       float phase = 228. * flow + 4. * sin(9. * flow + 14. * radial.y) + 1.4 * sin(27. * flow - 16. * radial.z);
       float fibers = .55 * curlyFiber(phase) + .29 * curlyFiber(phase * 1.81 + 2.) + .16 * curlyFiber(phase * 3.17);
       float bank = .5 + .5 * sin(31. * flow + 7. * radial.y);
@@ -126,13 +123,9 @@ export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atla
       float tips = stroke * smoothstep(strandStart,strandStart+.0018,inside);
       float bodyStart = .003 + .0016*bank + .0014*(1.-strand.a);
       float body = smoothstep(bodyStart,bodyStart+.007,inside);
-      ${cut === "Curly_01" && contact ? `
-      float front = smoothstep(.30,.64,cos(angle));
-      // The narrow feather meets the seated lock roots, even between their atlas cutouts.
-      body = mix(body, smoothstep(-.0022,.0024,inside),front);
-      tips = max(tips, front*stroke*smoothstep(-.0045,-.001,inside));
-      ` : ""}
       float coverage = curlyVisible * mix(tips,1.,body);
+      ${manePeak && cut === "Curly_01" ? `// Actual head-bound strands form the forehead edge.
+      coverage *= 1. - (1.-smoothstep(.96,1.20,abs(angle))) * (1.-smoothstep(.026,.034,inside));` : ""}
       vec3 pigment = mix(curlyRoots, curlyBase, .57 + .14 * bank);
       diffuseColor.rgb = mix(diffuseColor.rgb, pigment * (1.03 + .19*relief + .18*fibers + .09*bank), coverage);
     `).replace("#include <roughnessmap_fragment>", `

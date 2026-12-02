@@ -84,7 +84,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const bonnet = female ? prepareVillageBonnet(hat) : undefined;
   const actorBody = getWardrobeActorBody(root);
   let scalpSurface: BufferGeometry | undefined;
-  if (hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
+  if (female && hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
     if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
   });
   const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
@@ -143,7 +143,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
-        if (curlyHair) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp), fittedHair.userData.maneHairline);
+        if (curlyHair && !object.userData.manePeak) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp));
         if (fittedHair.name === "Space_Buns") {
           softenSpaceBunsCards(copy);
           shapeSpaceBunsFringe(copy);
@@ -192,7 +192,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
   const fittedHairline = face && (curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
-    ? prepareCurlyScalp(curlyScalp, face, curlAtlas, fittedHair?.userData.maneHairline)
+    ? prepareCurlyScalp(curlyScalp, face, curlAtlas, Boolean(fittedHair?.userData.manePeak))
     : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
   if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
   const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
