@@ -8,7 +8,8 @@ on:
       - 'frontend/scripts/check-wave-wedge-fit.mjs'
       - 'frontend/scripts/wedge-fit-inputs.mjs'
       - 'frontend/scripts/staging-fitted-assets.json'
-      - 'frontend/src/game/characters/fittedWardrobe/wedgeStraps.ts'
+      - 'frontend/src/game/characters/fittedWardrobe/wedge*.ts'
+      - 'frontend/scripts/wedge-strap-measurements.mjs'
 permissions: {}
 jobs:
   staging-role:
@@ -63,7 +64,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
           AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
         run: node frontend/scripts/wedge-fit-inputs.mjs read "$RUNNER_TEMP/wedge-fit"
-      - name: Measure left and right heel clearance
+      - name: Measure both toe junctions, heel arcs and strap clearance
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''

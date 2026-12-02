@@ -3,20 +3,25 @@ import {
   Uint16BufferAttribute, Vector2, Vector3, type Intersection,
 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
+import { refineWedgePanels } from "./wedgePanels.ts";
+import { fitWedgeForefoot } from "./wedgeForefoot.ts";
+import { heelOval } from "./wedgeHeelOval.ts";
 import { wardrobeCoverageSurface } from "../wardrobeCoverage.ts";
 
 // Follow the connected leather strips across duplicated UV seam vertices. The
 // privately fitted pair and the Blender original can have different atlases.
-function shoeIslands(mesh: SkinnedMesh) {
+function shoeIslands(mesh: SkinnedMesh, chart = false) {
   const position = mesh.geometry.getAttribute("position"), index = mesh.geometry.index;
   const parent = Uint32Array.from({ length: position.count }, (_, i) => i);
   function root(i: number) {
     while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
     return i;
   }
-  const weld = new Map<string, number>();
+  const weld = new Map<string, number>(), uv = mesh.geometry.getAttribute("uv");
   for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)].map(v => Math.round(v * 40000)).join(",");
+    const coords = [position.getX(i), position.getY(i), position.getZ(i)];
+    if (chart && uv) coords.push(uv.getX(i),uv.getY(i));
+    const key = coords.map(v => Math.round(v * 40000)).join(",");
     const duplicate = weld.get(key);
     if (duplicate === undefined) weld.set(key, i);
     else parent[i] = duplicate;
@@ -26,12 +31,12 @@ function shoeIslands(mesh: SkinnedMesh) {
     parent[root(index?.getX(i + 1) ?? i + 1)] = a;
     parent[root(index?.getX(i + 2) ?? i + 2)] = a;
   }
-  const islands = new Map<number, { bounds: Box3; points: StrapPoint[]; faces: StrapPoint[][] }>();
+  const islands = new Map<number, { bounds: Box3; points: StrapPoint[]; faces: StrapPoint[][]; indices: number[] }>();
   const rows: StrapPoint[] = [];
   for (let i = 0; i < position.count; i++) {
     const id = root(i), p = new Vector3().fromBufferAttribute(position, i);
     let island = islands.get(id);
-    if (!island) { island = { bounds: new Box3(), points: [], faces: [] }; islands.set(id, island); }
+    if (!island) { island = { bounds: new Box3(), points: [], faces: [], indices: [] }; islands.set(id, island); }
     island.bounds.expandByPoint(p);
     const row = { mesh, vertex: i, p };
     rows.push(row);
@@ -39,6 +44,7 @@ function shoeIslands(mesh: SkinnedMesh) {
   }
   for (let i = 0; i < (index?.count ?? position.count); i += 3) {
     const a = index?.getX(i) ?? i, b = index?.getX(i + 1) ?? i + 1, c = index?.getX(i + 2) ?? i + 2;
+    islands.get(root(a))!.indices.push(i/3);
     islands.get(root(a))!.faces.push([rows[a], rows[b], rows[c]]);
   }
   return [...islands.values()];
@@ -143,10 +149,12 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], faces: StrapPo
     const moved = inverse && bind ? offset.clone().applyMatrix3(inverse).add(bind) : p.clone().add(offset);
     geometry.getAttribute("position").setXYZ(vertex, moved.x, moved.y, moved.z);
   }
+  const oval = heelOval(faces,skin);
   const offsets = samples.map(({ bin, dir }, i) => {
     const lo = Math.floor(bin);
     const offset = dir.multiplyScalar(MathUtils.lerp(shift[lo], shift[(lo + 1) % bins], bin - lo));
     offset.z += routed[i].z - points[i].p.z;
+    oval?.(points[i].p,offset);
     move(points[i], offset);
     return offset;
   });
@@ -177,7 +185,8 @@ function postAttachments(surfaces: ShoeSurface[], x: number, z: number, ray: Ray
   }
 }
 
-function toePost(bounds: Box3, side: number, skin: MeshBVH, surfaces: ShoeSurface[]) {
+function toeGaps(bounds: Box3, side: number, skin: MeshBVH) {
+  const gaps: { x: number; z: number; radius: number }[] = [];
   const width = bounds.max.x - bounds.min.x, length = bounds.max.z - bounds.min.z;
   const medial = side > 0 ? bounds.min.x : bounds.max.x;
   const ray = new Ray(new Vector3(), new Vector3(0, -1, 0));
@@ -202,11 +211,11 @@ function toePost(bounds: Box3, side: number, skin: MeshBVH, surfaces: ShoeSurfac
       const radius = Math.min(.0018, (gap - .00085) * .4);
       const clear = [-radius, 0, radius].every(dx =>
         [-.001, 0, .001].every(dz => !onSkin(x + dx, z + dz)));
-      const anchors = clear && postAttachments(surfaces, x, z, ray);
-      if (anchors) return makePost(anchors.top, anchors.bottom, radius);
+      if (clear) gaps.push({ x, z, radius });
       break;
     }
   }
+  return gaps;
 }
 
 function makePost(top: ShoeHit, bottom: ShoeHit, radius: number) {
@@ -258,7 +267,7 @@ function makePost(top: ShoeHit, bottom: ShoeHit, radius: number) {
   return post;
 }
 
-export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
+function fitPair(meshes: SkinnedMesh[], body: SkinnedMesh) {
   const geometry = body.geometry, morphIndex = body.morphTargetDictionary?.WedgeFootFit;
   const morph = morphIndex === undefined ? undefined : geometry.morphAttributes.position?.[morphIndex];
   const skin = wardrobeCoverageSurface(geometry, [-.06, .32]);
@@ -274,26 +283,40 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     skin.geometry.setAttribute("position", posed);
     skin.refit();
   }
+  const refined: BufferGeometry[] = [];
   const edited = new Map<SkinnedMesh, BufferGeometry>(), posts: SkinnedMesh[] = [];
   const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), faces: [] as StrapPoint[][], strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
-  const surfaces: ShoeSurface[] = [];
-  const islands = meshes.flatMap(mesh => {
-    const tree = new MeshBVH(mesh.geometry, shoeTreeOptions);
-    surfaces.push({ mesh, tree });
-    return shoeIslands(mesh);
-  });
-  for (const island of islands) {
-    const foot = feet[island.bounds.min.x > 0 ? 1 : 0];
-    foot.bounds.union(island.bounds);
-  }
-  for (const { bounds: part, points, faces } of islands) {
+  const initial = meshes.flatMap(mesh => shoeIslands(mesh,true));
+  for (const part of initial) feet[part.bounds.min.x > 0 ? 1 : 0].bounds.union(part.bounds);
+  const classify = (part: Box3) => {
     const foot = feet[part.min.x > 0 ? 1 : 0];
-    const { min, max } = foot.bounds, height = max.y - min.y, length = max.z - min.z;
-    // The two overlapping rear bands rise above the sole and end before the
-    // toes. Other leather and buckle vertices only follow at a sewn connection.
-    const band = part.max.y > max.y - .2 * height && part.min.y > min.y + .045 * height
+    const { min, max } = foot.bounds, height = max.y-min.y, length = max.z-min.z;
+    const heel = part.max.y > max.y - .2 * height && part.min.y > min.y + .045 * height
       && part.max.z - part.min.z > length * .13 && part.min.z < min.z + .54 * length
       && part.max.z < min.z + .8 * length;
+    const front = part.min.z > min.z+length*.15 && part.max.z < min.z+length*.97
+      && part.max.z > min.z+length*.60 && part.max.z-part.min.z < length*.64
+      && part.min.y > min.y+.045*height;
+    return { foot, heel, front };
+  };
+  const heelTriangles = (mesh: SkinnedMesh) => new Set(shoeIslands(mesh)
+    .filter(chart => classify(chart.bounds).heel).flatMap(chart => chart.indices));
+  for (const mesh of meshes) {
+    const indices = heelTriangles(mesh);
+    for (const part of initial) {
+      const role = classify(part.bounds);
+      if (part.points[0].mesh === mesh && role.front) for (const i of part.indices) indices.add(i);
+    }
+    const replacement = refineWedgePanels(mesh.geometry,indices);
+    if (replacement) { mesh.geometry = replacement; refined.push(replacement); }
+  }
+  const charts = meshes.flatMap(mesh => shoeIslands(mesh,true));
+  const heels = new Map(meshes.map(mesh => [mesh,heelTriangles(mesh)]));
+  const isHeel = (chart: typeof charts[number]) => heels.get(chart.points[0].mesh)!.has(chart.indices[0]);
+  for (const chart of charts) {
+    const { bounds: part, points, faces } = chart;
+    const { foot } = classify(part), band = isHeel(chart);
+    const { min, max } = foot.bounds, height = max.y - min.y, length = max.z - min.z;
     if (band) foot.faces.push(...faces);
     for (const row of points) {
       if (band) foot.strap.push(row);
@@ -314,6 +337,7 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     const surface = new BufferGeometry().setIndex(skin.geometry.index!).setAttribute("position", posed);
     heelSkin = new MeshBVH(surface, shoeTreeOptions);
   }
+  const toeTargets: { side: number; gaps: ReturnType<typeof toeGaps> }[] = [];
   for (const { side, bounds, strap, joins, faces } of feet) {
     if (bounds.isEmpty()) continue;
     for (const row of [...strap, ...joins]) {
@@ -324,10 +348,12 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
       row.p.applyMatrix4(transform);
     }
     if (strap.length) seatSlingback(strap, joins, faces, heelSkin, edited);
-    const postName = side > 0 ? "wedge-toe-post-left" : "wedge-toe-post-right";
-    const post = !meshes.some(mesh => mesh.name === postName || mesh.parent?.name === postName)
-      && toePost(bounds, side, skin, surfaces);
-    if (post) posts.push(post);
+    const gaps = toeGaps(bounds, side, skin);
+    if (gaps.length) {
+      const forefoot = charts.filter(chart => !isHeel(chart) && classify(chart.bounds).front && Math.sign(chart.bounds.min.x) === side);
+      fitWedgeForefoot(bounds,forefoot,gaps[0],skin,edited);
+      toeTargets.push({ side, gaps });
+    }
   }
   for (const [mesh, fitted] of edited) {
     const source = mesh.geometry;
@@ -338,7 +364,7 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     const normal = source.getAttribute("normal"), tangent = source.getAttribute("tangent");
     const newNormal = fitted.getAttribute("normal"), newTangent = fitted.getAttribute("tangent");
     for (let i = 0; i < before.count; i++) {
-      if (before.getX(i) !== after.getX(i) || before.getZ(i) !== after.getZ(i)) continue;
+      if (before.getX(i) !== after.getX(i) || before.getY(i) !== after.getY(i) || before.getZ(i) !== after.getZ(i)) continue;
       if (normal) newNormal.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
       if (tangent && newTangent) newTangent.setXYZW(i, tangent.getX(i), tangent.getY(i), tangent.getZ(i), tangent.getW(i));
     }
@@ -346,7 +372,44 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     fitted.computeBoundingSphere();
     mesh.geometry = fitted;
   }
+  const fittedSurfaces = meshes.map(mesh => ({ mesh, tree: new MeshBVH(mesh.geometry,shoeTreeOptions) }));
+  const down = new Ray(new Vector3(),new Vector3(0,-1,0));
+  for (const { side, gaps } of toeTargets) {
+    const name = side > 0 ? "wedge-toe-post-left" : "wedge-toe-post-right";
+    if (meshes.some(mesh => mesh.name === name || mesh.parent?.name === name)) continue;
+    for (const { x,z,radius } of gaps) {
+      const anchors = postAttachments(fittedSurfaces,x,z,down);
+      if (anchors) { posts.push(makePost(anchors.top,anchors.bottom,radius)); break; }
+    }
+  }
   if (heelSkin !== skin) heelSkin.geometry.dispose();
   skin.geometry.dispose();
-  return { posts, geometries: [...edited.values(), ...posts.map(post => post.geometry)] };
+  return { posts, geometries: [...refined, ...edited.values(), ...posts.map(post => post.geometry)] };
+}
+
+type WedgeTemplate = { geometry: BufferGeometry; posts: { name: string; geometry: BufferGeometry }[] };
+const templates = new WeakMap<SkinnedMesh, WeakMap<BufferGeometry, WedgeTemplate>>();
+
+// The staged sandal is one material and one authored pair. Re-equipping it
+// reuses the CPU fit for this donor. Each actor owns its buffers and skin.
+export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
+  const shoe = meshes[0];
+  if (meshes.length !== 1 || shoe.name !== "CLOTH_FEET_WAVE_WEDGE_SANDALS" || Array.isArray(shoe.material)) return fitPair(meshes,body);
+  const source = shoe.geometry;
+  let fits = templates.get(body);
+  if (!fits) { fits = new WeakMap(); templates.set(body,fits); }
+  const saved = fits.get(source);
+  if (saved) {
+    shoe.geometry = saved.geometry.clone();
+    const posts = saved.posts.map(template => {
+      const post = shoe.clone(false);
+      post.name = template.name; post.geometry = template.geometry.clone();
+      return post;
+    });
+    return { posts, geometries: [shoe.geometry,...posts.map(post=>post.geometry)] };
+  }
+  const fit = fitPair(meshes,body);
+  if (fit) fits.set(source,{ geometry: shoe.geometry.clone(), posts: fit.posts.map(post =>
+    ({ name: post.name, geometry: post.geometry.clone() })) });
+  return fit;
 }

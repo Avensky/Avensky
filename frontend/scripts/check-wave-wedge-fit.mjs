@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Quaternion, Ray, Triangle, Vector3 } from 'three';
 import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 import { loadWardrobeGeometry } from './load-wardrobe-geometry.mjs';
+import { measureRegions, ovalError, toeAlignment } from './wedge-strap-measurements.mjs';
 import { inputs, verifiedInput } from './wedge-fit-inputs.mjs';
 import { fitWedgeStraps } from '../src/game/characters/fittedWardrobe/wedgeStraps.ts';
 
@@ -163,6 +164,8 @@ export function auditPair(shoeScene, bodyScene) {
   bodyScene.updateMatrixWorld(true);
   const faces = heelFaces(originals, shoeVertices(originals));
   const results = fitWedgeStraps(fitted, body);
+  const regions = measureRegions(originals,fitted,faces,shoeVertices(originals));
+  for (const post of results?.posts ?? []) root.add(post);
   const bones = ['foot_l', 'foot_r'].map(name => body.skeleton.getBoneByName(name));
   if (bones.some(bone => !bone)) throw Error('Foot bones missing');
   const rest = bones.map(b => b.quaternion.clone());
@@ -184,7 +187,21 @@ export function auditPair(shoeScene, bodyScene) {
     const tree = ankleSurface(body);
     const before = shoeVertices(originals), after = shoeVertices(fitted);
     for (const [i, selected] of faces.entries()) {
-      const current = clearance(tree, after, selected);
+      const region=regions[i], current = clearance(tree, after, region.heel);
+      const toeFaces=region.front.filter(f=>f.some(j=>after[j].z>region.box.min.z+(region.box.max.z-region.box.min.z)*.70));
+      const front=clearance(tree,after,toeFaces);
+      const post=results?.posts.find(m=>m.name.endsWith(i?'right':'left'));
+      const pos=post && skinnedPositions(post), index=post?.geometry.index;
+      const postFaces=index? Array.from({length:index.count/3},(_,k)=>[0,1,2].map(j=>index.getX(3*k+j))) : [];
+      const divider=pos && clearance(tree,pos,postFaces);
+      const alignment=pos && toeAlignment(tree,pos,after,region);
+      const oval=angle===0 && ovalError(after,region.heel);
+      console.log(JSON.stringify({ angle, side:region.side, toeTriangles:toeFaces.length,
+        toeIntersections:front.intersections, toeInside:front.inside, toeMinimumMm:front.minimumMm, toeHitRegion:front.affectedBandPercent,
+        postIntersections:divider?.intersections, postInside:divider?.inside, alignment, oval }));
+      if (!front.samples || front.intersections || front.inside || !divider?.samples || divider.intersections || divider.inside) passed=false;
+      if (angle===0 && (!alignment?.keeperSamples || !alignment.gapOpen || alignment.medialToes!==1 || alignment.junctionDxMm>4
+        || alignment.junctionDzMm>7 || !oval || oval.ellipseRmsMm>2.5 || oval.maximumMirrorErrorMm>4)) passed=false;
       console.log(JSON.stringify({ angle, foot: i ? 'right' : 'left', before: clearance(tree, before, selected), fitted: current }));
       if (!current.samples || current.inside || current.intersections || current.posteriorGapMm === null || current.posteriorGapMm < 1) passed = false;
     }
