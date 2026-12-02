@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import {readFile, writeFile, mkdir, rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'vite';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {dirname, resolve} from 'node:path';
+// Actual workshop DOM/style audit. The shared 3D garage is omitted deliberately.
+// PLAYWRIGHT_MODULE_PATH/CHROMIUM_EXECUTABLE_PATH/CHROMIUM_ARGS_JSON follow audit-fleet-vehicle-preview.mjs.
+const frontend=fileURLToPath(new URL('../',import.meta.url));
+const option=name=>{const at=process.argv.indexOf(name);if(at>=0&&!process.argv[at+1])throw Error(name+' needs a value');return at<0?undefined:process.argv[at+1];};
+const output=resolve(option('--images')||'/tmp/vehicle-browse-ui-views');
+const reportPath=resolve(option('--output')||resolve(output,'layout.json'));
+const viewport=option('--viewport'),selectedModel=option('--model');
+if(viewport)assert(['desktop','phone','landscape'].includes(viewport));
+if(selectedModel)assert(['brz','louisiana','hawaii-rescue'].includes(selectedModel));
+const {chromium}=createRequire(process.env.PLAYWRIGHT_MODULE_PATH||import.meta.url)('playwright');
+let vite,browser,createdFixture=false;
+try {
+const fixture=resolve(frontend,'tests/fixtures/vehicle-browse-ui-audit.html');
+await writeFile(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vehicle browser UI layout fixture</title><main id="root"></main><script type="module">
+import {createElement} from 'react';
+import {createRoot} from 'react-dom/client';
+import '/src/index.css';
+import {HeroWorkshop} from '/src/game/heroes/HeroWorkshop.tsx';
+import {useUIStore} from '/src/store/menus/uiStore.ts';
+import {useSocialStore} from '/src/store/social/socialStore.ts';
+import {useHeroLoadouts} from '/src/vehicles/cosmetics/heroLoadouts.ts';
+import {usePreferencesStore} from '/src/store/preferences/preferencesStore.ts';
+import {useAppTheme} from '/src/theme/useAppTheme.ts';
+useSocialStore.setState({view:{profile:{id:'browse-fixture',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
+useHeroLoadouts.getState().adopt('browse-fixture','brz');
+usePreferencesStore.setState({menuHeaderStyle:'angled'});
+useUIStore.getState().setScreen('heroes','vehicle');
+window.__retryLoads=0;globalThis.__loadCharacterControls=()=>{window.__retryLoads++;return window.__retryLoads===1?Promise.reject(Error('UI fixture import failed')):Promise.resolve({CharacterPage:()=>createElement('section',{'data-retry-recovered':true},'Recovered character controls')});};
+function Fixture(){useAppTheme();return createElement(HeroWorkshop);}
+createRoot(document.getElementById('root')).render(createElement(Fixture));
+</script>`,{flag:'wx'});createdFixture=true;
+vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-error',enforce:'pre',transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))return source.replace('import("../characters/CharacterPage")','globalThis.__loadCharacterControls()');}}],appType:'mpa',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui-audit',optimizeDeps:{entries:['tests/fixtures/vehicle-browse-ui-audit.html']},server:{host:'127.0.0.1',port:0,hmr:false,ws:false,watch:null}});
+ await vite.listen();await mkdir(output,{recursive:true});
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{}),args:JSON.parse(process.env.CHROMIUM_ARGS_JSON||'[]')});
+ const failures=[],models=[],views=[];
+ for(const[name,width,height,mobile]of[['desktop',1440,900,false],['phone',390,844,true],['landscape',844,390,true]]){
+  if(viewport&&viewport!==name)continue;
+  console.log('Opening '+name);
+  const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+  page.on('pageerror',error=>failures.push(error.message));
+  page.on('request',request=>{if(/\.glb(?:$|\?)/.test(request.url()))models.push(request.url());});
+  await page.goto(vite.resolvedUrls.local[0]+'tests/fixtures/vehicle-browse-ui-audit.html',{waitUntil:'domcontentloaded',timeout:120000});
+  await page.locator('[data-vehicle-picker]').waitFor({timeout:120000});
+  for(const model of ['brz','louisiana','hawaii-rescue']){
+   if(selectedModel&&selectedModel!==model)continue;
+   const choice=page.locator('[data-hero="'+model+'"]');
+   if(await choice.getAttribute('aria-pressed')!=='true')await choice.click();
+   await page.locator('[data-vehicle-reference="'+model+'"]').waitFor();
+   await page.locator('[data-vehicle-reference] img').evaluate(async image=>{await image.decode();});
+   const bounds=await page.evaluate(()=>{
+    const rect=selector=>{const element=document.querySelector(selector);if(!element)throw Error('Missing '+selector);const r=element.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+    return {stage:rect('.hero-picker-preview'),image:rect('.vehicle-reference-preview img'),caption:rect('.vehicle-reference-preview figcaption'),roster:rect('.hero-workshop-picker>.hero-roster'),footer:rect('.alpha-selection-footer'),customize:rect('.hero-workshop-actions>.controller-action:not(.hero-main-hold)'),hide:rect('.garage-hide-toggle'),scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth,viewportHeight:innerHeight};
+   });
+   await writeFile(resolve(output,name+'-'+model+'-bounds.json'),JSON.stringify(bounds,null,2)+'\n');
+   await page.screenshot({path:output+'/'+name+'-'+model+'.png'});
+   assert(bounds.image.width>100&&bounds.image.height>40,name+' image is visible');
+   assert(bounds.caption.y>=bounds.stage.y&&bounds.caption.bottom<=bounds.stage.bottom&&bounds.caption.x>=bounds.stage.x&&bounds.caption.right<=bounds.stage.right,name+' caption fits stage');
+   const hideOverlapsCaption=bounds.hide.x<bounds.caption.right&&bounds.hide.right>bounds.caption.x&&bounds.hide.y<bounds.caption.bottom&&bounds.hide.bottom>bounds.caption.y;
+   assert(!hideOverlapsCaption,name+' Hide Interface does not cover the caption');
+   assert(bounds.caption.bottom<=bounds.footer.y,name+' caption does not cover footer');
+   assert(bounds.scrollWidth<=bounds.viewportWidth,name+' has no horizontal overflow');
+   assert(bounds.customize.height>=44,name+' Customize is touch-sized');
+   views.push({name,model,...bounds});
+   await page.locator('.hero-workshop-actions>.controller-action:not(.hero-main-hold)').click();
+   await page.locator('.vehicle-studio-preview-area [data-vehicle-reference]').waitFor();
+   const inspection=await page.evaluate(()=>{
+    const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+    return {stage:rect('.vehicle-studio-preview-area'),image:rect('.vehicle-reference-preview img'),caption:rect('.vehicle-reference-preview figcaption'),inspector:rect('.vehicle-studio-inspector'),footer:rect('.alpha-selection-footer')};
+   });
+   assert(inspection.image.width>100&&inspection.image.height>40,name+' pending inspection image is visible');
+   assert(inspection.caption.y>=inspection.stage.y&&inspection.caption.bottom<=inspection.stage.bottom&&inspection.caption.x>=inspection.stage.x&&inspection.caption.right<=inspection.stage.right,name+' pending inspection caption fits stage');
+   assert(inspection.caption.bottom<=inspection.footer.y,name+' pending inspection caption avoids footer');
+   await page.screenshot({path:output+'/'+name+'-'+model+'-customize.png'});
+   views.push({name,model,inspection});
+   await page.locator('[data-header-back]').click();
+   await page.locator('[data-vehicle-picker]').waitFor();
+  }
+  await page.locator('[data-open-character]').click();
+  const retryButton=page.locator('[data-retry-character]');
+  await retryButton.waitFor();
+  const retryBounds=await retryButton.evaluate(button=>{
+    const rect=button.getBoundingClientRect(), hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+    return {width:rect.width,height:rect.height,pointerEvents:getComputedStyle(button).pointerEvents,hit:hit===button||button.contains(hit)};
+  });
+  assert(retryBounds.width>=44&&retryBounds.height>=44&&retryBounds.hit,name+' Retry has a 44px hittable surface');
+  await page.screenshot({path:output+'/'+name+'-retry.png'});
+  await retryButton.click();
+  await page.locator('[data-retry-recovered]').waitFor();
+  assert.equal(await page.evaluate(()=>window.__retryLoads),2);
+  views.push({name,retry:retryBounds});
+  await page.close();
+ }
+ assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
+ const sources=['src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
+ const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
+ const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character module is deliberately rejected once and replaced only for Retry hit testing. No device/GPU timing claims.',views,failures,modelRequests:models};
+ await mkdir(dirname(reportPath),{recursive:true});
+ await writeFile(reportPath,JSON.stringify(report,null,2)+'\n');
+ console.log(JSON.stringify({browser:browser.version(),views:views.length,failures,modelRequests:models,output}));
+}finally{await browser?.close();await vite?.close();if(createdFixture)await rm(resolve(frontend,'tests/fixtures/vehicle-browse-ui-audit.html'),{force:true});}

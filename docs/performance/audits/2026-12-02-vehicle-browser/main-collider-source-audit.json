@@ -1,0 +1,59 @@
+{
+  "method": "Read-only source inspection plus a TypeScript AST traversal of relative static value imports and exports (type-only and dynamic imports excluded). Source traversal is not a tree-shaking proof. Existing parent-run emitted bundle report corroborates the flagged chunk. No build or runtime performance run executed by this follow-up.",
+  "bundle_baseline": "0e920883adbffb87553ac01c5e2322ae747af810",
+  "bundle_measurement": {
+    "before": [
+      {
+        "path": "assets/roadCatalog-C_soGAqZ.js",
+        "bytes": 384030,
+        "gzipBytes": 71019
+      }
+    ],
+    "after": [
+      {
+        "path": "assets/roadCatalog-C_soGAqZ.js",
+        "bytes": 384030,
+        "gzipBytes": 71019
+      }
+    ]
+  },
+  "initial_entry_includes_flagged_chunk": {
+    "before": false,
+    "after": false
+  },
+  "static_import_chains": [
+    [
+      "frontend/src/game/GameUI.tsx",
+      "frontend/src/ui/Tactical/TacticalWheel.tsx",
+      "frontend/src/ui/Minimap/Minimap.tsx",
+      "frontend/src/navigation/lanes/drivingLanes.ts",
+      "frontend/src/worldBuilder/roads/roadCatalog.ts",
+      "avenlab-server/src/assets/roads/road-colliders.json"
+    ],
+    [
+      "frontend/src/game/GameUI.tsx",
+      "frontend/src/ui/Cockpit/CockpitPanel.tsx",
+      "frontend/src/ui/Minimap/Minimap.tsx",
+      "frontend/src/navigation/lanes/drivingLanes.ts",
+      "frontend/src/worldBuilder/roads/roadCatalog.ts",
+      "avenlab-server/src/assets/roads/road-colliders.json"
+    ]
+  ],
+  "static_paths_not_found": [
+    "MainMenu.tsx to roadCatalog.ts or modelCatalog.ts",
+    "RosterGaragePreview.tsx to roadCatalog.ts or modelCatalog.ts",
+    "GameUI.tsx to modelCatalog.ts"
+  ],
+  "sha256": {
+    "avenlab-server/src/assets/roads/road-colliders.json": "36a99c191185ba56cc3eba6368d3140d981a31a9a323f9c3c0dbc5d5e72e3451",
+    "frontend/src/game/GameUI.tsx": "507fe77b0fde2eb5f2f61374a42c60e43ff79054181a410b73708af1e571dd57",
+    "frontend/src/game/alpha/worldEntryLoading.ts": "cdd0ff892060c855a91acbafb3c1344360857a06cdff98d4ca5058336dc89588",
+    "frontend/src/game/preview/garageParkingPhysics.ts": "295b68fc7078a6fe261a8f44510c66084f02297aef7e702c02b327bff723433e",
+    "frontend/src/game/preview/garageServiceLayout.ts": "ea522ce56de0c3a639dc6e029e11f2cfd8563735bce9d8873c96922877abc9d6",
+    "frontend/src/navigation/lanes/drivingLanes.ts": "259557b503f1c5564aa8a4d266e06c87c5f2265baef239e4c26e3fe712d2f81a",
+    "frontend/src/ui/Cockpit/CockpitPanel.tsx": "fc798416e34400a80ed1faf7258fd313bbd6e9409c58ce39d45e945e3ae98bd4",
+    "frontend/src/ui/Minimap/Minimap.tsx": "2e946c528b5072d1e0f04991010988f6418e39c88f638bed34d89f0e12c151d6",
+    "frontend/src/ui/Tactical/TacticalWheel.tsx": "91d1225f8047a022fdcdd491368346a2f77940c35321925ed340a85de8dfd9d2",
+    "frontend/src/worldBuilder/roads/roadCatalog.ts": "66de879117dbe10963da8a81c50c9241188a9e1f2ef8a4df3754ef3c9deb71b6"
+  }
+}

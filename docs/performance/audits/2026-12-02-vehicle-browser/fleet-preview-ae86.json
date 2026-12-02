@@ -1,0 +1,190 @@
+{
+  "head": "d100b14766aba158be28242ca180b72c40b6a677",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "fixtureSha256": "47a398d6a405f647199b888dcdaaa98ca486b5b919a9dcdeaa4e9e50aa840e61",
+  "assets": [
+    {
+      "path": "/models/vehicles/land/sports-cars/ae86/model.glb",
+      "bytes": 2622332,
+      "sha256": "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8"
+    },
+    {
+      "path": "/models/vehicles/land/sports-cars/ae86/lod-medium.glb",
+      "bytes": 193364,
+      "sha256": "16cfb331c8ccf74680bb02055a6d46b3b637fb5bec6d53972a137821f9525024"
+    },
+    {
+      "path": "/models/vehicles/land/sports-cars/ae86/lod-near.glb",
+      "bytes": 573172,
+      "sha256": "f252b4e4ee67a732f699e58608e507724bcf5e82b60f335be4acd6929993551a"
+    },
+    {
+      "path": "/models/world/garage_special.glb",
+      "bytes": 1364240,
+      "sha256": "f4686f981e5c165d03a8bca20628654bb20db50db5cb91ce67e1a5c583d086ce"
+    }
+  ],
+  "result": {
+    "model": "ae86",
+    "width": 640,
+    "height": 360,
+    "three": "181",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "measurements": [
+      {
+        "tier": "seed",
+        "localLoadMs": 32.6999999997206,
+        "preparationMs": 3.6000000000931323,
+        "meshes": 3,
+        "triangles": 3657,
+        "materials": 3,
+        "sourceBounds": {
+          "min": [
+            -0.9879999756813049,
+            0,
+            -2.1010000705718994
+          ],
+          "max": [
+            0.9200000166893005,
+            1.274999976158142,
+            2.0929999351501465
+          ]
+        },
+        "display": {
+          "scale": 1.3186058376193865,
+          "position": [
+            0.04483257144236794,
+            0,
+            0.0052745126344345234
+          ],
+          "footprint": [
+            2.5158999281176255,
+            5.53023289052083
+          ],
+          "shadowOffset": [
+            0,
+            0
+          ]
+        },
+        "subjectPixels": 43961,
+        "illuminatedPixels": 40654
+      },
+      {
+        "tier": "medium",
+        "localLoadMs": 165.1999999997206,
+        "preparationMs": 0.3000000002793968,
+        "meshes": 3,
+        "triangles": 56454,
+        "materials": 3,
+        "sourceBounds": {
+          "min": [
+            -0.9901622533798218,
+            0,
+            -2.1025469303131104
+          ],
+          "max": [
+            0.9305984973907471,
+            1.275502324104309,
+            2.0954020023345947
+          ]
+        },
+        "display": {
+          "scale": 1.3186058376193865,
+          "position": [
+            0.0392705581788653,
+            0,
+            0.004710671870920393
+          ],
+          "footprint": [
+            2.5327263386362677,
+            5.535439968617337
+          ],
+          "shadowOffset": [
+            0,
+            0
+          ]
+        },
+        "subjectPixels": 51730,
+        "illuminatedPixels": 47355
+      },
+      {
+        "tier": "near",
+        "localLoadMs": 522.3000000002794,
+        "preparationMs": 0.19999999972060323,
+        "meshes": 3,
+        "triangles": 193910,
+        "materials": 3,
+        "sourceBounds": {
+          "min": [
+            -0.9901622533798218,
+            0,
+            -2.1030595302581787
+          ],
+          "max": [
+            0.9314414262771606,
+            1.2755532264709473,
+            2.0961711406707764
+          ]
+        },
+        "display": {
+          "scale": 1.3186058376193865,
+          "position": [
+            0.03871481270370383,
+            0,
+            0.004541535360872664
+          ],
+          "footprint": [
+            2.5338378295865907,
+            5.537130076197293
+          ],
+          "shadowOffset": [
+            0,
+            0
+          ]
+        },
+        "subjectPixels": 51806,
+        "illuminatedPixels": 47491
+      },
+      {
+        "tier": "full",
+        "localLoadMs": 566.5,
+        "preparationMs": 75.29999999981374,
+        "meshes": 37,
+        "triangles": 706225,
+        "materials": 21,
+        "sourceBounds": {
+          "min": [
+            -0.9901622533798218,
+            0.00005576014518737793,
+            -2.1038286685943604
+          ],
+          "max": [
+            0.9315370321273804,
+            1.275762066245079,
+            2.0961711406707764
+          ]
+        },
+        "display": {
+          "scale": 1.3186058376193865,
+          "position": [
+            0.03865177948759868,
+            -0.00007352565295058108,
+            0.005048630510885651
+          ],
+          "footprint": [
+            2.2452840860285748,
+            3.993703776728721
+          ],
+          "shadowOffset": [
+            -0.017984498498888397,
+            0.07003917730666043
+          ]
+        },
+        "subjectPixels": 51821,
+        "illuminatedPixels": 46691
+      }
+    ],
+    "scope": "Source-preserving fleet seed/medium/near against full exterior in the same authored garage lighting and camera. Actual lower tiers intentionally reduce geometry/material detail. Local fetch/decode and one-shot preparation diagnostics only; no staged-network latency or physical-device FPS. Full preparation excludes door, steering, cockpit and batching work."
+  }
+}

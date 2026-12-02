@@ -7,6 +7,7 @@ import {resolve, dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {build} from 'vite';
 
 const frontend=fileURLToPath(new URL('../',import.meta.url)),repo=resolve(frontend,'..');
@@ -17,8 +18,11 @@ if(baseline)execFileSync('git',['rev-parse','--verify',baseline+'^{commit}'],{cw
 const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim();
 const originals=new Map();
 const paths=baseline ? execFileSync('git',['diff','--name-only',baseline,'--','frontend/src','packages'],{cwd:repo,encoding:'utf8'})
-  .trim().split('\n').filter(path=>/\.(tsx?|jsx?|json)$/.test(path)) : [];
+  .trim().split('\n').filter(path=>/\.(tsx?|jsx?|json|css)$/.test(path)) : [];
+const currentSourceSha256={};
 for(const path of paths){
+  try { currentSourceSha256[path]=createHash('sha256').update(await readFile(resolve(repo,path))).digest('hex'); }
+  catch { currentSourceSha256[path]=null; }
   try { originals.set(resolve(repo,path),execFileSync('git',['show',baseline+':'+path],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','ignore']})); }
   catch { /* A new module has no imports in the baseline source graph. */ }
 }
@@ -100,8 +104,9 @@ async function measure(name,restore){
 }
 try {
  const before=baseline ? await measure('baseline',true) : undefined,after=await measure('current',false);
- const report={revision,...(baseline ? {baseline} : {}),mode,
-  method:'Current Vite configuration and available asset metadata. A baseline, when requested, restores source before transforms using that same configuration. Static manifest import closures of index.html and GameUI; each optional route reports its own static closure and additional files absent from Main. Dynamic descendants, runtime assets, HTML, fonts and transfer overhead are excluded; CSS is separate. Node zlib default gzip per file. These are build bytes, not startup latency, FPS, decoded memory or GPU residency.',
+ const report={revision,...(baseline ? {baseline,baselineRevision:execFileSync('git',['rev-parse',baseline],{cwd:repo,encoding:'utf8'}).trim()} : {}),mode,
+  currentSourceSha256,harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),
+  method:'Current Vite configuration and available asset metadata. A baseline, when requested, restores JavaScript, TypeScript, JSON and CSS source before transforms using that same configuration. Static manifest import closures of index.html and GameUI; each optional route reports its own static closure and additional files absent from Main. Dynamic descendants, runtime assets, HTML, fonts and transfer overhead are excluded; CSS is separate. Node zlib default gzip per file. These are build bytes, not startup latency, FPS, decoded memory or GPU residency.',
   ...(before ? {before} : {}),after};
  await mkdir(dirname(resolve(output)),{recursive:true});
  await writeFile(output,JSON.stringify(report,null,2)+'\n');

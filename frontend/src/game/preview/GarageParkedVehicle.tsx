@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Box3, Color, Group, Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { Box3, Group, Vector3 } from "three";
 import { assetAvailable } from "../../assets/runtimeAssets";
 import { vehicleLodUrl } from "../../vehicles/assetCatalog";
 import { fleetArt, retainFleetArt, subscribeFleetArt } from "../../vehicles/fleetAssets";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
-import { garagePaintedFinish } from "./garagePaintedFinish";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
-import { applyPaintFinish } from "./garageVehiclePaint";
 import { PreviewContactShadow } from "./PreviewContactShadow";
-import { prepareGaragePointLights } from "./garagePointLights";
+import { prepareGarageFleetVehicle } from "./prepareGarageFleetVehicle";
 
 import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
 import { installFleetDoor } from "./garageFleetDoor";
@@ -44,7 +42,7 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
   const art = departure && entryArt?.model === model ? entryArt.art : liveArt;
   const invalidate = useThree(state => state.invalidate);
   const host = useRef<Group>(null);
-  const finishes = useRef<Array<{ material: MeshStandardMaterial; factory: Color }>>([]);
+  const prepared = useRef<ReturnType<typeof prepareGarageFleetVehicle> | null>(null);
   const placement = useMemo(() => art && exteriorPlacement(art.scene), [art]);
 
   useEffect(() => {
@@ -53,44 +51,20 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
 
   useLayoutEffect(() => {
     if (!art || !host.current) return;
-    const exterior = art.scene.clone(true);
-    const materials = new Map<Material, Material>();
-    // Geometry and textures belong to the shared fleet cache. Only the local
-    // finish is owned here so changing garage paint cannot recolor traffic.
-    exterior.traverse(node => {
-      if (!(node instanceof Mesh)) return;
-      const own = (source: Material) => {
-        const existing = materials.get(source);
-        if (existing) return existing;
-        const material = source.clone();
-        if (material instanceof MeshStandardMaterial) {
-          material.onBeforeCompile = garagePaintedFinish;
-          if (node.name === "paint" || material.name === "paint") {
-            finishes.current.push({ material, factory: material.color.clone() });
-          }
-        }
-        materials.set(source, material);
-        return material;
-      };
-      node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
-    });
-    prepareGaragePointLights(exterior);
-    host.current.add(exterior);
+    const vehicle = prepareGarageFleetVehicle(art.scene);
+    prepared.current = vehicle;
+    host.current.add(vehicle.root);
     invalidate();
     return () => {
-      exterior.removeFromParent();
-      finishes.current = [];
-      for (const material of materials.values()) material.dispose();
+      vehicle.root.removeFromParent();
+      prepared.current = null;
+      vehicle.dispose();
       invalidate();
     };
   }, [art, invalidate]);
 
   useLayoutEffect(() => {
-    for (const { material, factory } of finishes.current) {
-      if (/^#[0-9a-f]{6}$/i.test(appearance.body)) material.color.set(appearance.body);
-      else material.color.copy(factory);
-      applyPaintFinish(material, .45, appearance.finish, appearance.metallic);
-    }
+    prepared.current?.paint(appearance);
     invalidate();
   }, [art, appearance, invalidate]);
 

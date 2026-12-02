@@ -69,6 +69,7 @@ export function VehicleStudio({
   summary = STOCK_VEHICLE_SUMMARY,
   tab,
   footer,
+  preview,
   changeTab,
   children,
 }: {
@@ -82,6 +83,7 @@ export function VehicleStudio({
   tab: VehicleStudioTab;
   changeTab: (tab: VehicleStudioTab) => void;
   footer?: ReactNode;
+  preview?: ReactNode;
   children: ReactNode;
 }) {
   type Panel = VehicleStudioTab | "stats" | "drivetrain";
@@ -89,7 +91,7 @@ export function VehicleStudio({
   const collapsed = Boolean(collapsedPanels[tab]);
   const toggle = (panel: Panel) => setCollapsedPanels(previous => ({ ...previous, [panel]: !previous[panel] }));
   const contentId = useId();
-  const zoom = <PreviewZoom vertical />;
+  const zoom = preview ? null : <PreviewZoom vertical />;
 
   const rows = getPerformanceReadouts(summary, speedUnit, vehicleId);
   const section = vehicleStudioSection(tab);
@@ -115,7 +117,7 @@ export function VehicleStudio({
   return (
     <div className={`vehicle-studio${tab === "abilities" ? " vehicle-studio--abilities" : ""}`}>
       <div className="vehicle-studio-main">
-        <div className="vehicle-studio-preview-area" ref={observeWorkshopViewport} data-workshop-viewport />
+        <div className="vehicle-studio-preview-area" ref={observeWorkshopViewport} data-workshop-viewport>{preview}</div>
         <div className="vehicle-studio-inspector">
           {section === "paint" && <SecondaryTabRow className="workshop-appearance-tabs" aria-label="Vehicle appearance" data-controller-tab-only>
             {VEHICLE_APPEARANCE_TABS.map(item => <GameButton key={item.id} variant="custom" role="tab"

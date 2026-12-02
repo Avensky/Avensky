@@ -6,7 +6,6 @@ import { JSDOM } from 'jsdom';
 import * as THREE from 'three';
 import { createServer } from 'vite';
 
-const showroom = '/fixtures/brz-showroom.glb';
 const surfaces = 'virtual:heroes-vehicle-loading';
 
 function controlledAssets() {
@@ -53,7 +52,8 @@ function stageFixture() {
           path === '@react-three/drei' || unrelated.includes(path.split('/').at(-1)) ? 'from "' + surfaces + '"' : original);
       }
       if (id.endsWith('/StagedVehiclePreviewModel.tsx') || id.endsWith('/VehiclePreviewModel.tsx'))
-        return source.replace(/from ["'](?:@react-three\/drei|\.\.\/\.\.\/assets\/useAssetGLTF)["']/g, 'from "' + surfaces + '"');
+        return source.replace(/from ["'](?:@react-three\/drei|\.\.\/\.\.\/assets\/useAssetGLTF|\.\/FleetVehiclePreview)["']/g, 'from "' + surfaces + '"')
+          .replace('import("./FleetVehiclePreview")', 'import("' + surfaces + '")');
     },
     resolveId(id) { if (id === surfaces) return '\0' + surfaces; },
     load(id) {
@@ -65,6 +65,10 @@ function stageFixture() {
         export const Html = () => createElement('group', { name: 'missing-car' });
         export const GarageDriver = () => null, PerspectiveCamera = () => null;
         export const FittingMirrorDisplay = () => null, PreviewLoadingStatus = () => null;
+        export const FleetVehiclePreview = ({ model, active = true, onSettled }) => {
+          useLayoutEffect(() => onSettled?.(model), [model, onSettled]);
+          return createElement('group', { name: 'fleet:' + model, visible: active });
+        };
         export const PreviewTurntable = ({ children, onReady }) => createElement('group', { ref: onReady }, children);
         export const VehiclePlatform = () => null;
         export const GarageEnvironment = ({ onSettled }) => {
@@ -76,7 +80,7 @@ function stageFixture() {
   };
 }
 
-test('Heroes loads the showroom car first and keeps vehicle interactions on the detailed model', async t => {
+test('Heroes browses exteriors first and keeps vehicle interactions on the detailed model', async t => {
   const dom = new JSDOM('<canvas></canvas>', { url: 'http://localhost', pretendToBeVisual: true });
   const previous = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
@@ -91,7 +95,6 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
   try {
     vite = await createServer({ appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] },
       server: { middlewareMode: true, hmr: false, ws: false }, plugins: [stageFixture()],
-      define: { __HEROES_VEHICLE_PREVIEWS__: JSON.stringify({ brz: showroom }) },
     });
     const load = path => vite.ssrLoadModule('/src/' + path);
     const { VehiclePreview } = await load('game/preview/VehiclePreview.tsx');
@@ -125,44 +128,39 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
     };
     const visibleCar = () => {
       let visible;
-      store.getState().scene.traverseVisible(object => { if (assets.requests().includes(object.name)) visible = object; });
+      store.getState().scene.traverseVisible(object => {
+        if (object.name.startsWith('fleet:') || assets.requests().includes(object.name)) visible = object;
+      });
       return visible;
     };
     const garage = () => act(async () => studio.getState().setActiveTab('body'));
 
     await t.test('Appearance reuses the roster car and Emotes promotes it without a blank or a later downgrade', async () => {
       await fresh(); await render();
-      assert.deepEqual(assets.requests(), [showroom]);
-      await settle(showroom);
+      assert.deepEqual(assets.requests(), []);
       const car = visibleCar();
-      const source = assets.scene(showroom).children[0];
-      let geometryDisposals = 0, textureDisposals = 0;
-      source.geometry.addEventListener('dispose', () => geometryDisposals++);
-      source.material.map.addEventListener('dispose', () => textureDisposals++);
-      assert.equal(car?.name, showroom);
+      assert.equal(car?.name, 'fleet:brz');
       await render({ wardrobeOpen: true, characterOnly: true, fittingRoom: true });
-      assert.deepEqual(assets.requests(), [showroom]);
+      assert.deepEqual(assets.requests(), []);
       assert.equal(visibleCar(), undefined, 'Appearance detaches the car');
-      assert.deepEqual([geometryDisposals, textureDisposals], [0, 0]);
       await render({ wardrobeOpen: true });
-      assert.deepEqual(assets.requests(), [showroom, full]);
-      assert.equal(visibleCar(), car, 'the same showroom car stays visible while detailed Emotes loads');
+      assert.deepEqual(assets.requests(), [full]);
+      assert.equal(visibleCar(), car, 'the same exterior stays visible while detailed Emotes loads');
       await settle(full);
       const detailed = visibleCar();
       assert.equal(detailed?.name, full);
-      assert.deepEqual([geometryDisposals, textureDisposals], [1, 1], 'release the showroom GPU resources after promotion');
       await render();
       assert.equal(visibleCar(), detailed);
       await garage();
       assert.equal(visibleCar(), detailed);
-      assert.deepEqual(assets.requests(), [showroom, full]);
+      assert.deepEqual(assets.requests(), [full]);
     });
 
     await t.test('a late Garage upgrade cannot replace a different selected hero', async () => {
-      await fresh(); await render(); await settle(showroom);
+      await fresh(); await render();
       await garage();
-      assert.equal(visibleCar()?.name, showroom);
-      assert.deepEqual(assets.requests(), [showroom, full]);
+      assert.equal(visibleCar()?.name, 'fleet:brz');
+      assert.deepEqual(assets.requests(), [full]);
       await act(async () => alpha.getState().preview('camaro'));
       await settle(camaro);
       const chosen = visibleCar();
@@ -171,8 +169,8 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
       assert.equal(visibleCar(), chosen);
     });
 
-    await t.test('browsing keeps the last painted vehicle until the latest selection loads', async () => {
-      await fresh(); await render(); await settle(showroom);
+    await t.test('detailed inspection keeps the last painted vehicle until the latest selection loads', async () => {
+      await fresh(); await garage(); await render(); await settle(full);
       const first = visibleCar();
       await act(async () => alpha.getState().preview('camaro'));
       assert.equal(visibleCar(), first, 'the previous vehicle stays visible during the next download');
@@ -185,12 +183,20 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
       assert.equal(visibleCar()?.name, ae86);
     });
 
-    await t.test('unavailable showroom falls back to the full asset', async () => {
-      await fresh(); await render();
-      await settle(showroom, Error('Fixture showroom is unavailable'));
-      assert.deepEqual(assets.requests(), [showroom, full]);
-      await settle(full);
-      assert.equal(visibleCar()?.name, full);
+    await t.test('boats without exteriors wait for explicit customization before loading full models', async () => {
+      await fresh();
+      await act(async () => alpha.getState().preview('louisiana'));
+      await render();
+      assert.deepEqual(assets.requests(), []);
+      assert.equal(visibleCar(), undefined);
+      const boat = vehicleModelUrl('louisiana');
+      await garage();
+      assert.deepEqual(assets.requests(), [boat]);
+      await settle(boat);
+      const detailed = visibleCar();
+      assert.equal(detailed?.name, boat);
+      await act(async () => studio.getState().setActiveTab(null));
+      assert.equal(visibleCar(), detailed, 'Back retains the already loaded full boat');
     });
 
     await t.test('opening Garage or Emotes directly uses the full car on the first request', async () => {
@@ -205,7 +211,7 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
     });
 
     await t.test('a failed detailed request leaves the roster car usable when going back', async () => {
-      await fresh(); await render(); await settle(showroom);
+      await fresh(); await render();
       const car = visibleCar();
       await garage();
       await settle(full, Error('Fixture detailed car is unavailable'));
