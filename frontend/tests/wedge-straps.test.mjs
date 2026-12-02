@@ -100,3 +100,28 @@ test("a repacked atlas still routes both heel bands behind the heel and keeps th
     assert.equal(shoes[i + 1].geometry, soles[foot]);
   }
 });
+
+test("a wide rear panel clears the heel between its two outside corners", () => {
+  const { shoes, body } = pair();
+  for (const [foot, side] of [-1, 1].entries()) {
+    const panel = new TorusGeometry(.04, .001, 6, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4)
+      .translate(side * center, .075, -.045);
+    shoes[foot * 3] = shoePart(panel, .5, .5, 1);
+  }
+  fitWedgeStraps(shoes, body);
+  for (const [foot, side] of [-1, 1].entries()) {
+    const { index, attributes } = shoes[foot * 3].geometry;
+    let crossings = 0;
+    for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+      const a = new Vector3().fromBufferAttribute(attributes.position, index.getX(i + k));
+      const b = new Vector3().fromBufferAttribute(attributes.position, index.getX(i + (k + 1) % 3));
+      const t = (side * center - a.x) / (b.x - a.x);
+      if (!(t >= 0 && t <= 1)) continue;
+      const point = a.lerp(b, t);
+      if (point.z >= -.045) continue;
+      crossings++;
+      assert.ok(point.z < -.080, "the inside of the rear panel must pass behind the heel");
+    }
+    assert.ok(crossings > 0);
+  }
+});

@@ -1,5 +1,5 @@
 import {
-  Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, MathUtils, Ray, SkinnedMesh,
+  Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, MathUtils, Matrix3, Matrix4, Ray, SkinnedMesh,
   Uint16BufferAttribute, Vector2, Vector3, type Intersection,
 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
@@ -26,24 +26,60 @@ function shoeIslands(mesh: SkinnedMesh) {
     parent[root(index?.getX(i + 1) ?? i + 1)] = a;
     parent[root(index?.getX(i + 2) ?? i + 2)] = a;
   }
-  const islands = new Map<number, { bounds: Box3; points: StrapPoint[] }>();
+  const islands = new Map<number, { bounds: Box3; points: StrapPoint[]; faces: StrapPoint[][] }>();
+  const rows: StrapPoint[] = [];
   for (let i = 0; i < position.count; i++) {
     const id = root(i), p = new Vector3().fromBufferAttribute(position, i);
     let island = islands.get(id);
-    if (!island) { island = { bounds: new Box3(), points: [] }; islands.set(id, island); }
+    if (!island) { island = { bounds: new Box3(), points: [], faces: [] }; islands.set(id, island); }
     island.bounds.expandByPoint(p);
-    island.points.push({ mesh, vertex: i, p });
+    const row = { mesh, vertex: i, p };
+    rows.push(row);
+    island.points.push(row);
+  }
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const a = index?.getX(i) ?? i, b = index?.getX(i + 1) ?? i + 1, c = index?.getX(i + 2) ?? i + 2;
+    islands.get(root(a))!.faces.push([rows[a], rows[b], rows[c]]);
   }
   return [...islands.values()];
 }
 
-type StrapPoint = { mesh: SkinnedMesh; vertex: number; p: Vector3 };
+type StrapPoint = { mesh: SkinnedMesh; vertex: number; p: Vector3; bind?: Vector3; inverse?: Matrix3 };
+
+// Evaluate the neutral fitting rig in the same coordinates as the visible skin.
+// A glTF skin may have a different mesh bind matrix or nonidentity rest transforms.
+function donorTransforms(body: SkinnedMesh) {
+  const matrices = body.skeleton?.bones.map((bone, i) => {
+    bone.updateWorldMatrix(true, false);
+    return new Matrix4().multiplyMatrices(bone.matrixWorld, body.skeleton.boneInverses[i]);
+  });
+  const identity = new Matrix4();
+  return (mesh: SkinnedMesh) => {
+    if (!matrices || (mesh.bindMatrix.equals(identity) && matrices.every(m =>
+      m.elements.every((v, i) => Math.abs(v - identity.elements[i]) < 1e-6)))) return;
+    const joints = mesh.geometry.getAttribute("skinIndex"), weights = mesh.geometry.getAttribute("skinWeight");
+    if (!joints || !weights) return;
+    const result = new Matrix4();
+    return (i: number) => {
+      result.elements.fill(0);
+      for (let k = 0; k < 4; k++) {
+        const w = weights.getComponent(i, k);
+        if (!w) continue;
+        const m = matrices[joints.getComponent(i, k)].elements;
+        for (let j = 0; j < 16; j++) result.elements[j] += w * m[j];
+      }
+      result.elements[15] = 1;
+      return result.multiply(mesh.bindMatrix);
+    };
+  };
+}
+
 type ShoeSurface = { mesh: SkinnedMesh; tree: MeshBVH };
 type ShoeHit = { hit: Intersection; mesh: SkinnedMesh };
 // Preserve the index order and bounds of GLBs shared by the wardrobe and roster.
 const shoeTreeOptions = { indirect: true, setBoundingBox: false };
 
-function seatSlingback(points: StrapPoint[], joins: StrapPoint[], skin: MeshBVH, edited: Map<SkinnedMesh, BufferGeometry>) {
+function seatSlingback(points: StrapPoint[], joins: StrapPoint[], faces: StrapPoint[][], skin: MeshBVH, edited: Map<SkinnedMesh, BufferGeometry>) {
   const bounds = new Box3().setFromPoints(points.map(row => row.p));
   const center = bounds.getCenter(new Vector3());
   // The open end faces the instep. Rays through the curved end point behind the heel.
@@ -52,15 +88,29 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], skin: MeshBVH,
   // arc lies entirely across the instep. Keep the two sewn ends fixed in depth.
   const backRay = new Ray(new Vector3(), new Vector3(0, 0, 1));
   const width = bounds.max.x - bounds.min.x, depth = bounds.max.z - bounds.min.z;
+  const rearWeight = (z: number) => 1 - MathUtils.smoothstep(z, bounds.min.z + depth * .2, bounds.max.z);
   let rearShift = 0;
-  for (const { p } of points) {
-    if (p.z > bounds.min.z + depth * .2 || Math.abs(p.x - center.x) > width * .32) continue;
-    backRay.origin.set(p.x, p.y, bounds.min.z - .16);
-    const heel = skin.raycastFirst(backRay, DoubleSide, 0, .24);
-    if (heel) rearShift = Math.max(rearShift, p.z - heel.point.z + .004);
+  // The rear panel can span the heel with a single edge. Intersect the drawn
+  // triangles with sagittal planes so a chord cannot pass between vertex rays.
+  for (const face of faces) for (let edge = 0; edge < 3; edge++) {
+    const a = face[edge].p, b = face[(edge + 1) % 3].p;
+    if (Math.abs(a.x - b.x) < 1e-7) continue;
+    for (const fraction of [-.25, -.125, 0, .125, .25]) {
+      const x = center.x + fraction * width, t = (x - a.x) / (b.x - a.x);
+      if (t < 0 || t > 1) continue;
+      const z = MathUtils.lerp(a.z, b.z, t);
+      if (z > center.z) continue;
+      const weight = MathUtils.lerp(rearWeight(a.z), rearWeight(b.z), t);
+      if (weight < .15) continue;
+      const y = MathUtils.lerp(a.y, b.y, t);
+      for (const dy of [-.004, 0, .004]) {
+        backRay.origin.set(x, y + dy, bounds.min.z - .16);
+        const heel = skin.raycastFirst(backRay, DoubleSide, 0, .32);
+        if (heel) rearShift = Math.max(rearShift, (z - heel.point.z + .008) / weight);
+      }
+    }
   }
-  const routed = points.map(({ p }) => p.clone().setZ(p.z - rearShift *
-    (1 - MathUtils.smoothstep(p.z, bounds.min.z + depth * .2, bounds.max.z))));
+  const routed = points.map(({ p }) => p.clone().setZ(p.z - rearShift * rearWeight(p.z)));
   center.z -= rearShift * .28;
   const ray = new Ray(), outward = new Vector3();
   const bins = 48, shift = new Float32Array(bins);
@@ -83,14 +133,14 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], skin: MeshBVH,
     }
     return { bin, dir: outward.clone() };
   });
-  function move({ mesh, vertex, p }: StrapPoint, offset: Vector3) {
+  function move({ mesh, vertex, p, bind, inverse }: StrapPoint, offset: Vector3) {
     if (offset.lengthSq() < .00005 ** 2) return;
     let geometry = edited.get(mesh);
     if (!geometry) {
       geometry = mesh.geometry.clone();
       edited.set(mesh, geometry);
     }
-    const moved = p.clone().add(offset);
+    const moved = inverse && bind ? offset.clone().applyMatrix3(inverse).add(bind) : p.clone().add(offset);
     geometry.getAttribute("position").setXYZ(vertex, moved.x, moved.y, moved.z);
   }
   const offsets = samples.map(({ bin, dir }, i) => {
@@ -225,7 +275,7 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     skin.refit();
   }
   const edited = new Map<SkinnedMesh, BufferGeometry>(), posts: SkinnedMesh[] = [];
-  const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
+  const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), faces: [] as StrapPoint[][], strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
   const surfaces: ShoeSurface[] = [];
   const islands = meshes.flatMap(mesh => {
     const tree = new MeshBVH(mesh.geometry, shoeTreeOptions);
@@ -236,7 +286,7 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     const foot = feet[island.bounds.min.x > 0 ? 1 : 0];
     foot.bounds.union(island.bounds);
   }
-  for (const { bounds: part, points } of islands) {
+  for (const { bounds: part, points, faces } of islands) {
     const foot = feet[part.min.x > 0 ? 1 : 0];
     const { min, max } = foot.bounds, height = max.y - min.y, length = max.z - min.z;
     // The two overlapping rear bands rise above the sole and end before the
@@ -244,14 +294,36 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     const band = part.max.y > max.y - .2 * height && part.min.y > min.y + .045 * height
       && part.max.z - part.min.z > length * .13 && part.min.z < min.z + .54 * length
       && part.max.z < min.z + .8 * length;
+    if (band) foot.faces.push(...faces);
     for (const row of points) {
       if (band) foot.strap.push(row);
       else if (row.p.y > min.y + .1 * height && row.p.z < min.z + .8 * length) foot.joins.push(row);
     }
   }
-  for (const { side, bounds, strap, joins } of feet) {
+  const transformFor = donorTransforms(body);
+  const shoeTransforms = new Map(meshes.map(mesh => [mesh, transformFor(mesh)]));
+  const bodyTransform = transformFor(body);
+  let heelSkin = skin;
+  if (bodyTransform) {
+    const posed = skin.geometry.getAttribute("position").clone(), p = new Vector3();
+    for (let i = 0; i < posed.count; i++) {
+      if (geometry.getAttribute("position").getY(i) > .36) continue;
+      p.fromBufferAttribute(posed, i).applyMatrix4(bodyTransform(i));
+      posed.setXYZ(i, p.x, p.y, p.z);
+    }
+    const surface = new BufferGeometry().setIndex(skin.geometry.index!).setAttribute("position", posed);
+    heelSkin = new MeshBVH(surface, shoeTreeOptions);
+  }
+  for (const { side, bounds, strap, joins, faces } of feet) {
     if (bounds.isEmpty()) continue;
-    if (strap.length) seatSlingback(strap, joins, skin, edited);
+    for (const row of [...strap, ...joins]) {
+      const transform = shoeTransforms.get(row.mesh)?.(row.vertex);
+      if (!transform) continue;
+      row.bind = row.p.clone();
+      row.inverse = new Matrix3().setFromMatrix4(transform).invert();
+      row.p.applyMatrix4(transform);
+    }
+    if (strap.length) seatSlingback(strap, joins, faces, heelSkin, edited);
     const postName = side > 0 ? "wedge-toe-post-left" : "wedge-toe-post-right";
     const post = !meshes.some(mesh => mesh.name === postName || mesh.parent?.name === postName)
       && toePost(bounds, side, skin, surfaces);
@@ -274,6 +346,7 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
     fitted.computeBoundingSphere();
     mesh.geometry = fitted;
   }
+  if (heelSkin !== skin) heelSkin.geometry.dispose();
   skin.geometry.dispose();
   return { posts, geometries: [...edited.values(), ...posts.map(post => post.geometry)] };
 }

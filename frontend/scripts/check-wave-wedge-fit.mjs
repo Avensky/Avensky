@@ -33,7 +33,8 @@ function clearance(tree, vertices, faces) {
   const center = bounds.getCenter(new Vector3()), backRay = new Ray(new Vector3(), new Vector3(0,0,1));
   const axis = new Ray(new Vector3(), new Vector3(Math.sign(center.x), .037, -.069).normalize());
   let minimum = Infinity, inside = 0, intersections = 0, samples = 0, posteriorGap = Infinity;
-  let nearestNormalInside = 0;
+  let nearestNormalInside = 0, insideVertices = 0, insideEdges = 0, insideCenters = 0;
+  const bad = new Box3();
   function backGap(a, b) {
     if ((a.x - center.x) * (b.x - center.x) > 0 || a.x === b.x) return;
     const mid = a.clone().lerp(b, (center.x - a.x) / (b.x - a.x));
@@ -42,7 +43,7 @@ function clearance(tree, vertices, faces) {
     const heel = tree.raycastFirst(backRay, DoubleSide, 0, .35);
     if (heel) posteriorGap = Math.min(posteriorGap, heel.point.z - mid.z);
   }
-  function sample(p) {
+  function sample(p, kind) {
     const hit = tree.closestPointToPoint(p), i = hit.faceIndex * 3;
     triangle.a.fromBufferAttribute(position, index.getX(i));
     triangle.b.fromBufferAttribute(position, index.getX(i + 1));
@@ -56,7 +57,13 @@ function clearance(tree, vertices, faces) {
     const crossings = hits.filter((hit, i) => !i || hit.distance - hits[i-1].distance > 1e-6).length;
     const distance = (crossings % 2 ? -1 : 1) * hit.distance * 1000;
     minimum = Math.min(minimum, distance);
-    if (distance < -.1) inside++;
+    if (distance < -.1) {
+      inside++;
+      bad.expandByPoint(p);
+      if (kind === 'vertex') insideVertices++;
+      if (kind === 'edge') insideEdges++;
+      if (kind === 'center') insideCenters++;
+    }
     samples++;
   }
   for (const [a, b, c] of faces) {
@@ -66,11 +73,15 @@ function clearance(tree, vertices, faces) {
     if (tree.shapecast({ intersectsBounds: box => box.intersectsBox(search),
       intersectsTriangle: other => other.intersectsTriangle(face) })) intersections++;
     backGap(p,q); backGap(q,r); backGap(r,p);
-    sample(p); sample(q); sample(r);
-    sample(p.clone().add(q).add(r).multiplyScalar(1/3));
-    sample(p.clone().lerp(q, .5)); sample(q.clone().lerp(r, .5)); sample(r.clone().lerp(p, .5));
+    sample(p, 'vertex'); sample(q, 'vertex'); sample(r, 'vertex');
+    sample(p.clone().add(q).add(r).multiplyScalar(1/3), 'center');
+    sample(p.clone().lerp(q, .5), 'edge'); sample(q.clone().lerp(r, .5), 'edge'); sample(r.clone().lerp(p, .5), 'edge');
   }
-  return { samples, inside, intersections, nearestNormalInside, minimumMm: samples ? Number(minimum.toFixed(2)) : null,
+  const badRange = bad.isEmpty() ? undefined : [bad.min, bad.max].map(point =>
+    point.clone().sub(bounds.min).divide(bounds.getSize(new Vector3())).toArray().map(value => Math.round(100 * value)));
+  return { samples, inside, intersections, nearestNormalInside, ...(inside ? {
+    insideVertices, insideEdges, insideCenters, affectedBandPercent: badRange,
+  } : {}), minimumMm: samples ? Number(minimum.toFixed(2)) : null,
     posteriorGapMm: Number.isFinite(posteriorGap) ? Number((1000 * posteriorGap).toFixed(2)) : null };
 }
 
@@ -160,6 +171,10 @@ export function auditPair(shoeScene, bodyScene) {
   console.log(JSON.stringify({ shoeMeshes: originals.map((m, i) => ({
     name: m.name, vertices: m.geometry.attributes.position.count, indexed: !!m.geometry.index,
     uv: !!m.geometry.attributes.uv, edited: fitted[i].geometry !== m.geometry,
+    maxSkinOffsetMm: Math.round(1000 * Math.max(...skinnedPositions(m).map((p,j) =>
+      p.distanceTo(new Vector3().fromBufferAttribute(m.geometry.attributes.position,j))))),
+    maxFitOffsetMm: Math.round(1000 * Math.max(...skinnedPositions(m).map((p,j) =>
+      p.distanceTo(fitted[i].getVertexPosition(j,new Vector3()).applyMatrix4(fitted[i].matrixWorld))))),
     movedVertices: skinnedPositions(m).filter((p, j) => p.distanceTo(fitted[i].getVertexPosition(j, new Vector3()).applyMatrix4(fitted[i].matrixWorld)) > .00005).length,
   })), morphs: Object.keys(body.morphTargetDictionary ?? {}), posts: results?.posts.length ?? 0 }));
   for (const angle of angles) {
