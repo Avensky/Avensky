@@ -18,6 +18,7 @@ import { WARDROBE_WAIST_OPTIONS } from "./wardrobe";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { smoothUnderarmSkin } from "./villagerUnderarm";
 import { fitVillageBraidOverCollar } from "./villageBraid";
+import { fitWedgeStraps } from "./fittedWardrobe/wedgeStraps";
 import { prepareVillageShoes } from "./wardrobeShoes";
 import { highCollarSkirtWaistband } from "./wardrobeSkirt";
 import { prepareWardrobeCoverage, wardrobeCoverageSurface as bodySurface } from "./wardrobeCoverage";
@@ -562,6 +563,13 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
+    if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
+      const fit = fitWedgeStraps(garmentMeshes, fullBody);
+      if (fit) {
+        for (const post of fit.posts) garment.add(post);
+        fittedGarments.push(...fit.geometries);
+      }
+    }
     const fitShortSkirt = item.slot === "skirt" && full ? prepareShortSkirtFit(item.id, full,
       garmentMeshes.find(mesh => mesh.userData.wardrobeRole === "shorts")?.geometry) : undefined;
     if (item.villageNode) {
@@ -826,6 +834,10 @@ export function prepareWardrobeGarments(
   if (underwear) group.add(underwear.group);
   if (body && full) {
     body.name = "fitting-room-body";
+    const wedgeFit = body.morphTargetDictionary?.WedgeFootFit;
+    if (wedgeFit !== undefined && body.morphTargetInfluences && group.getObjectByName("wardrobe-local-wave-wedges")) {
+      body.morphTargetInfluences[wedgeFit] = 1;
+    }
     body.material = original.material;
     body.geometry = full.clone();
     smoothUnderarmSkin(body.geometry, full, !corset && !stock.some(({ piece }) => piece === "corset" && !replacements.has(piece)));

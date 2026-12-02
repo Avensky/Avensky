@@ -13,14 +13,11 @@ export function WedgeSandalMotion({ root, active }: { root: Object3D; active: bo
     const influences = body instanceof SkinnedMesh ? body.morphTargetInfluences : undefined;
     const fit = body instanceof SkinnedMesh ? body.morphTargetDictionary?.WedgeFootFit : undefined;
     const pose = prepareWedgeHeelPose(root, fit !== undefined ? WEDGE_FIT_PIVOTS : undefined);
-    const previous = influences && fit !== undefined ? influences[fit] : undefined;
     const ankleIndex = body instanceof SkinnedMesh ? body.morphTargetDictionary?.WedgeAnkleClearance : undefined;
     const previousAnkle = influences && ankleIndex !== undefined ? influences[ankleIndex] : undefined;
-    if (influences && fit !== undefined) influences[fit] = 1;
     if (influences && ankleIndex !== undefined) ankleFit.current = { influences, index: ankleIndex };
     motion.current = pose;
     return () => {
-      if (influences && fit !== undefined && previous !== undefined) influences[fit] = previous;
       if (influences && ankleIndex !== undefined && previousAnkle !== undefined) influences[ankleIndex] = previousAnkle;
       ankleFit.current = undefined;
       pose.restore();
