@@ -70,24 +70,17 @@
   --edit-plan-height: clamp(92px, 24svh, 10rem);
   --edit-bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 26px);
 }
-.garage-room-editor > .garage-entry-header.garage-editor-header {
+.garage-room-editor > header.garage-entry-header.angled-tab-header.garage-editor-header {
+  /* The live backdrop loads the shared entry stylesheet independently. Keep
+     this single-row layout above its wrapping rule in either load order. */
+  position: absolute; inset: env(safe-area-inset-top, 0px) 0 auto; margin: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: var(--edit-header-row);
   align-items: start; gap: 0; z-index: 4;
 }
-.garage-editor-header > .garage-entry-brand { grid-column: 1; grid-row: 1; justify-self: start; }
-.garage-editor-header > .garage-editor-actions { grid-column: 3; grid-row: 1; }
-.garage-editor-header > .garage-editor-tabs {
-  grid-column: 2; grid-row: 1; justify-self: start;
-  width: calc(100% + var(--angled-tab-cut));
-  min-width: 0; height: max(var(--angled-hit-min), var(--angled-tabs-height));
-  margin: 0 0 0 calc(-1 * var(--angled-tab-cut));
-  overflow-x: auto; overflow-y: hidden;
-  overscroll-behavior-inline: contain; scrollbar-width: none;
-  touch-action: pan-x; pointer-events: auto;
-}
-.garage-editor-tabs::-webkit-scrollbar { display: none; }
+.garage-editor-header > .angled-header-left { grid-column: 1; grid-row: 1; justify-self: start; }
+.garage-editor-header > .garage-editor-actions { grid-column: 2; grid-row: 1; }
 .garage-editor-tabs > .angled-game-tab {
   flex: 0 0 auto; max-width: none;
   padding-inline: calc(var(--angled-tab-cut) / 2 + 12px);

@@ -4,6 +4,7 @@ import { GameButton } from "../../components/GameButton";
 import { ControlGlyph, type ControlGlyphProps } from "../../components/controller/ControlGlyph";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { AngledGameTab } from "../../components/menus/MenuTabButton";
+import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import type { MenuAction } from "../../controls/inputRouting";
@@ -341,11 +342,13 @@ function RoomEditor() {
       if (e.code === "KeyZ" && !e.repeat) { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) redo(); else undo(); }
     }}>
     <header className="garage-entry-header angled-tab-header garage-editor-header">
-      <GarageBrandTab onPress={() => back()} disabled={busy} aria-label={trail.length > 1 ? "Back" : "Back to World Editor"} data-garage-focus="back"/>
-      <nav className="angled-header-tabs garage-editor-tabs" role="tablist" aria-label="Garage sections">
-        {sections.map(name => <AngledGameTab key={name} id={`garage-tab-${name}`} data-garage-section={name} data-garage-focus={`tab-${name}`}
-          aria-controls="garage-section-panel" selected={view.section === name} disabled={busy} onPress={() => section(name)}>{name}</AngledGameTab>)}
-      </nav>
+      <AngledHeaderLeft leading={<GarageBrandTab onPress={() => back()} disabled={busy}
+        aria-label={trail.length > 1 ? "Back" : "Back to World Editor"} data-garage-focus="back"/>}>
+        <nav className="angled-header-tabs garage-editor-tabs" role="tablist" aria-label="Garage sections">
+          {sections.map(name => <AngledGameTab key={name} id={`garage-tab-${name}`} data-garage-section={name} data-garage-focus={`tab-${name}`}
+            aria-controls="garage-section-panel" selected={view.section === name} disabled={busy} onPress={() => section(name)}>{name}</AngledGameTab>)}
+        </nav>
+      </AngledHeaderLeft>
       <nav className="garage-entry-actions garage-editor-actions" aria-label="Garage actions" data-garage-undo={!disabled && history.past.length > 0 || undefined}>
         {([['undo', 'Undo', undo, disabled || !history.past.length], ['redo', 'Redo', redo, disabled || !history.future.length], ['save', busy ? 'Saving…' : 'Save', () => void save(), disabled || !dirty]] as const)
           .map(([id, label, press, unavailable]) => <GameButton key={id} variant="custom" pressFeedback

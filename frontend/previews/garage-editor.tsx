@@ -32,7 +32,8 @@ style.textContent = "html,body,#root{height:100%;margin:0;overflow:hidden;font-f
 document.head.append(style);
 export function Preview() {
   const page = useGarageEditor(s => s.page);
-  return <><ThemeController/><RosterGaragePreview mode="main"/><Keyboard/><GameController/>
+  // Match the live backdrop's runtime stylesheet, including its late shared-header rules.
+  return <><link rel="stylesheet" href="/images/garage-entry.css"/><ThemeController/><RosterGaragePreview mode="main"/><Keyboard/><GameController/>
     {page ? <GarageEditor/> : <GameButton className="preview-reopen" onPress={openGarageRoom}>Reopen Edit Garage</GameButton>}
   </>;
 }
