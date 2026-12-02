@@ -91,6 +91,66 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       assert.equal(prefs.getState().hudGroups.performance,true);assert.equal(prefs.getState().climateHudSize,'single');assert.deepEqual(input.getState().input,before);
       await act(async()=>prefs.setState(DEFAULT_PREFERENCES));
     });
+    await t.test('the corner pause cog opens the real menu once and the minimap yields space until touch controls leave',async()=>{
+      const {DrivingOverlay}=await load('ui/DrivingHUD.tsx');
+      const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useHubStore:hub}=await load('game/hub/hubStore.ts');
+      const previousNetwork=network.getState(),previousHub=hub.getState();
+      const oldRect=HTMLElement.prototype.getBoundingClientRect,oldFrame=window.requestAnimationFrame,oldCancel=window.cancelAnimationFrame;
+      const openPause=ui.getState().openPause,frames=new Map();let frame=0,presses=0;
+      const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top,toJSON(){return this;}});
+      HTMLElement.prototype.getBoundingClientRect=function(){
+        if(this.matches('.touch-pause-button'))return rect(266,8,44,44);
+        if(this.matches('.hub-controls[data-walking="false"] .hub-actions'))return rect(220,60,84,44);
+        if(this.matches('.hud-utilities'))return rect(140,parseFloat(this.style.top)||8,170,100);
+        return oldRect.call(this);
+      };
+      window.requestAnimationFrame=callback=>{const id=++frame;frames.set(id,callback);return id;};
+      window.cancelAnimationFrame=id=>frames.delete(id);
+      const flush=async()=>act(async()=>{const pending=[...frames.values()];frames.clear();for(const callback of pending)callback(performance.now());});
+      try{
+        await setOnly('minimap');
+        await act(async()=>{
+          prefs.getState().update({inputDevice:'touch'});
+          ui.setState({screen:'sandbox',overlay:null,openPause:()=>{presses++;openPause();}});
+          root.render(h('div',{className:'game-wrapper'},h(DrivingOverlay,{hud:true})));
+        });
+        await flush();
+        const button=document.querySelector('[aria-label="Pause menu"]');
+        assert(button);assert.equal(button.getAttribute('role'),'button');assert.equal(button.tabIndex,0);
+        assert.equal(button.getAttribute('aria-keyshortcuts'),'Escape');
+        assert(button.querySelector('svg.menu-icon[aria-hidden="true"]'));
+        assert.equal(button.textContent,'','the visible control is a discreet glyph');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the map clears the real pause target with an 8px gap');
+        await act(async()=>{
+          network.setState({playerId:'driver',room_id:2,snapshot:{tick:1,entities:[{id:'driver',kind:'car',vehicle_id:'brz',room_id:2,team:'blue',position:[0,0,0],rotation:[0,0,0,1],speed:0,rpm:0,gear:0,fuel:0,temp:20}]}});
+          hub.setState({world:2,actors:{},walkingVehicles:['brz']});
+        });
+        await flush();
+        assert.equal(document.querySelector('.hub-actions button').textContent,'Get out');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'112px','GPS also clears the separate Get Out target');
+        await act(async()=>{
+          for(const type of ['pointerdown','pointerup']){
+            const event=new Event(type,{bubbles:true,cancelable:true});
+            Object.defineProperties(event,{pointerType:{value:'touch'},button:{value:0}});button.dispatchEvent(event);
+          }
+          const click=new window.MouseEvent('click',{bubbles:true,cancelable:true,detail:0});
+          Object.defineProperty(click,'pointerType',{value:'touch'});button.dispatchEvent(click);
+        });
+        assert.equal(presses,1,'touch release plus compatibility click opens once');
+        assert.equal(ui.getState().overlay,'pause');
+        await act(async()=>{ui.getState().closeOverlay();hub.setState({world:null});root.render(h('div',{className:'game-wrapper'},h(DrivingOverlay,{hud:false})));});
+        assert(document.querySelector('[aria-label="Pause menu"]'),'the essential menu remains available when optional HUD widgets are hidden');
+        await act(async()=>root.render(h('div',{className:'game-wrapper'},h(DrivingOverlay,{hud:true}))));
+        await flush();
+        await act(async()=>prefs.getState().update({inputDevice:'keyboard'}));
+        await flush();
+        assert.equal(document.querySelector('[aria-label="Pause menu"]'),null);
+        assert.equal(document.querySelector('.hud-utilities').style.top,'8px','removing the sibling target restores the map corner');
+      }finally{
+        await act(async()=>{root.render(null);ui.setState({openPause,overlay:null});network.setState(previousNetwork);hub.setState(previousHub);prefs.setState(DEFAULT_PREFERENCES);});
+        HTMLElement.prototype.getBoundingClientRect=oldRect;window.requestAnimationFrame=oldFrame;window.cancelAnimationFrame=oldCancel;
+      }
+    });
   } finally {
     await act(async()=>root.unmount());await vite.close();dom.window.close();
     for(const [key,value] of previous){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}

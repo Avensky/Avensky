@@ -2,6 +2,10 @@
 
 Use sign-in, character selection, and character creation as the references for new garage menus. Carry their input behavior and visual language into the final game. Profile uses the same header and navigation rules. Selecting a character opens the Garage. Its four stations are the main menu.
 
+For in-world quest details, work apps, texts, voicemail and maps, follow [Quest presentation](QUEST_PRESENTATION.md). Reuse the existing dialogue/mission/navigation areas, keep **Mission Log**, preserve compact presentation, and provide a readable expanded phone surface occupying approximately 50–80% of the visible viewport. Keep the top-left team and bottom-center instrument areas reserved. The canonical guide defines geometry, one-layer input ownership, map returns and Uri's text/voicemail-first contact rule; the expanded phone remains proposed until implemented and verified.
+
+Mobile Pause access is an upper-right corner cog with an accessible **Pause menu** label and a safe-area-aware 44 × 44 CSS pixel target. Reserve its space beside the navigation/app area; it must not overlap maps or contextual interactions. Do not restore centered Pause text. Follow [the HUD region contract](QUEST_PRESENTATION.md#hud-regions-and-pause-access) in walking, driving and hidden-HUD layouts.
+
 ## Each input has a job
 
 | Intent | Controller | Keyboard | Behavior |

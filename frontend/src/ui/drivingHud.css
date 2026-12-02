@@ -12,21 +12,44 @@
   position: fixed;
   z-index: 21;
   top: max(8px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 60px;
+  right: max(10px, env(safe-area-inset-right));
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--app-line);
-  border-radius: 5px;
-  background: var(--app-panel);
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--app-line) 65%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-panel) 65%, transparent);
   color: var(--app-text);
   font: inherit;
   touch-action: manipulation;
   cursor: pointer;
 }
-.game-wrapper:has(.ctf-match-hud) .touch-pause-button {
-  top: calc(max(8px, env(safe-area-inset-top)) + 68px);
+.touch-pause-button .menu-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.touch-pause-button:is(:hover, :focus-visible, [data-pressing]) {
+  border-color: var(--app-accent);
+  background: var(--app-panel);
+}
+.touch-pause-button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+html[data-high-contrast="true"] .touch-pause-button {
+  border-color: var(--app-line);
+  background: var(--app-panel);
+}
+/* Vehicle interaction shares this corner before the map. Clear the real safe
+   edge plus the menu target, including a phone's landscape notch. */
+.game-wrapper:has(.touch-pause-button) .hub-controls[data-walking="false"] .hub-actions {
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
 }
 .driving-hud button {
   user-select: none;
