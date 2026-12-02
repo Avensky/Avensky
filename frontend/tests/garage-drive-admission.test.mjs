@@ -190,6 +190,15 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(socket.sent.length, 3);
   });
 
+  await t.test("leaving sandbox before the manual reveal releases the old garage controls", () => {
+    parking.getState().start();
+    parking.setState({ committingDeparture: true });
+    ui.getState().setScreen("sandbox");
+    ui.getState().setScreen("main");
+    assert.equal(parking.getState().driving, false);
+    assert.equal(parking.getState().committingDeparture, false);
+  });
+
   await t.test("a room replacement while boarding cannot spawn the car in the new room", async t => {
     const { socket, transitions, nextRequest } = start(t, {alreadyInHub:true});
     network.setState({room_id:hub.id});

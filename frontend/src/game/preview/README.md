@@ -28,3 +28,17 @@ car stays visible until the detailed geometry is ready, and the stage keeps that
 car when you return to the same hero. A cold custom header portrait uses the
 existing cached image or factory art until the garage opens. Verify the roster
 and detailed garage at the same angle before enabling another vehicle.
+
+## Driving into Harbor
+
+Manual Drive keeps the chase camera while the player steers through the shutter.
+Enter World starts admission during boarding. Both paths retain the private garage
+until the live map has drawn a frame. Leaving gameplay during this transition
+releases the garage controls, including when the fade has yet to finish.
+
+Run `npm --prefix frontend run test:garage-exit` from the repository root.
+This is the same group of tests CI runs after validating the Harbor map.
+For a frame-time comparison, record a cold departure and a repeat departure
+on the same device, viewport and display settings. Time the first usable Harbor
+frame from the rear bumper clearing the shutter. Record that delay separately
+from frame times while steering inside the garage.

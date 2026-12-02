@@ -34,8 +34,9 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   mainWorldError: "",
   mainWorldReloadRequired: false,
   setScreen: (screen, section?: "account" | "wardrobe" | "vehicle" | "character") => {
-    if (screen !== "sandbox" && useGarageParking.getState().departurePhase)
-      useGarageParking.getState().completeDeparture();
+    const parking = useGarageParking.getState();
+    if (screen !== "sandbox" && (parking.departurePhase || parking.committingDeparture))
+      parking.completeDeparture();
     set({
       screen,
       welcomeSection: screen === "welcome" && section === "account" ? section : null,

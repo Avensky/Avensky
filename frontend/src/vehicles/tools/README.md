@@ -170,9 +170,9 @@ All six Heroes staged-loading scenarios pass with the integration enabled.
   textures, remove interiors or simplify triangles, and it deliberately avoids
   material deduplication that could couple independent paint/damage behavior.
 - Resolve existing material-policy test disagreements before claiming a fully
-  green car suite: `garage-vehicle-paint.test.mjs` expects AE86 glass opacity .25
-  while the shared material policy produces .42; `vehicle-visuals.test.mjs` has
-  an analogous Camaro .6/.42 expectation and a Supra opaque-surface fixture
+  green car suite. The garage paint isolation test now compares the AE86 windows
+  before and after showroom calibration. `vehicle-visuals.test.mjs` still has
+  a Camaro .6/.42 expectation and a Supra opaque-surface fixture
   disagreement. These unchanged material helpers/tests do not call batching.
 - Keep the GPU-independent batching helper separate from React rig/garage
   integration. It can move into a reusable rendering package after its ownership
