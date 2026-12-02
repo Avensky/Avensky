@@ -125,3 +125,27 @@ test("a wide rear panel clears the heel between its two outside corners", () => 
     assert.ok(crossings > 0);
   }
 });
+
+test("the visible forefoot keeper follows the first toe gap and the leather clears the big toe", () => {
+  const { shoes, body } = pair();
+  for (const [i,side] of [-1,1].entries()) {
+    const x=side*center;
+    shoes[i*3+2].geometry.translate(0,-.014,0);
+    shoes.push(shoePart(new BoxGeometry(.009,.004,.006).translate(x+side*.003,.025,.067),.58,.66,3));
+  }
+  const result=fitWedgeStraps(shoes,body);
+  assert.equal(result.posts.length,2);
+  for (const [i,side] of [-1,1].entries()) {
+    const pos=shoes[6+i].geometry.attributes.position;
+    const xs=Array.from({length:pos.count},(_,j)=>pos.getX(j));
+    const midpoint=(Math.min(...xs)+Math.max(...xs))/2;
+    const post=result.posts[i].geometry.attributes.position;
+    const divider=(post.getX(8)+post.getX(12))/2;
+    assert.ok(Math.abs(midpoint-divider)<.002);
+    const band=shoes[i*3+2].geometry.attributes.position;
+    for (let j=0;j<band.count;j++) {
+      const x=side*band.getX(j)-center;
+      if ((x>-.029 && x<-.009) || (x>-.002 && x<.014)) assert.ok(band.getY(j)>.029);
+    }
+  }
+});
