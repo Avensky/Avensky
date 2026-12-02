@@ -1,12 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { excavateRoute, presetPath, SEGMENT_PRESETS, type RouteKind } from '../generation/excavation';
 import { useLayoutStore, layoutAction } from '../state/layoutStore';
 import { useExcavationPreview } from '../state/excavationPreview';
 import { switchBuilderWorld } from '../state/builderActions';
 import { HARBOR_EXCHANGE_ID } from '../generation/harborExchange';
 import type { V3 } from '../document/layoutDocument';
+import { addScopeMembers } from '../document/layoutScopes';
+import { useWorldEditorNavigation } from '../state/worldEditorNavigation';
+import { WorldButton, WorldTile } from '../components/WorldEditorChrome';
+import { Icon } from '../components/EditorArtwork';
+import './excavationTools.css';
 
-export function ExcavationTools({ initialKind = 'tunnel' }: { initialKind?: RouteKind } = {}) {
+const ROUTES: { kind: RouteKind; name: string; detail: string; icon: string }[] = [
+  { kind: 'tunnel', name: 'Tunnel', detail: 'Through a hillside', icon: 'layers' },
+  { kind: 'road', name: 'Road cut', detail: 'Open to the sky', icon: 'translate' },
+  { kind: 'canal', name: 'Canal', detail: 'Level waterway', icon: 'pan' },
+  { kind: 'trolley', name: 'Trolley', detail: 'Track and rail bed', icon: 'translate' },
+  { kind: 'underpass', name: 'Underpass', detail: 'Covered crossing', icon: 'layers' },
+  { kind: 'canal-tunnel', name: 'Canal tunnel', detail: 'Covered waterway', icon: 'pan' },
+  { kind: 'trolley-tunnel', name: 'Trolley tunnel', detail: 'Covered rail route', icon: 'layers' },
+];
+type RouteStep = 'route' | 'shape' | 'review';
+const clearPreview = () => {
+  if (useExcavationPreview.getState().preview) useExcavationPreview.setState({ preview: null });
+};
+
+export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { initialKind?: RouteKind; compact?: boolean } = {}) {
   const doc = useLayoutStore(s => s.doc), cursor = useLayoutStore(s => s.cursor);
   const preview = useExcavationPreview(s => s.preview);
   const [kind, setKind] = useState<RouteKind>(initialKind), [length, setLength] = useState(24), [bend, setBend] = useState(0);
@@ -14,28 +33,149 @@ export function ExcavationTools({ initialKind = 'tunnel' }: { initialKind?: Rout
   const [width, setWidth] = useState(12), [height, setHeight] = useState(7), [depth, setDepth] = useState(6), [resolution, setResolution] = useState(2);
   const [grade,setGrade]=useState(0), [shoulder,setShoulder]=useState(1.5);
   const [custom, setCustom] = useState(''), [rails, setRails] = useState(true), [waterfall, setWaterfall] = useState(false);
-  const clear = () => useExcavationPreview.setState({ preview: null });
-  useEffect(() => { if (preview && preview.base !== doc) clear(); }, [doc, preview]);
+  const [step, setStep] = useState<RouteStep>('route'), [advanced, setAdvanced] = useState(false);
+  const [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const root = useRef<HTMLElement>(null), previousStep = useRef(step);
+  const clear = () => { clearPreview(); setError(''); setNotice(''); };
+  useEffect(() => { if (preview && preview.base !== doc) clearPreview(); }, [doc, preview]);
   useEffect(() => {
-    const cancel = () => clear();
+    const cancel = (event: Event) => {
+      if (compact && useExcavationPreview.getState().preview) {
+        event.preventDefault(); clearPreview(); setStep('shape');
+      } else if (compact && advanced) {
+        event.preventDefault(); setAdvanced(false);
+      } else if (compact && step !== 'route') {
+        event.preventDefault(); setStep('route');
+      } else clearPreview();
+    };
     window.addEventListener('avenlab:cancel-authoring', cancel);
-    return () => { clear(); window.removeEventListener('avenlab:cancel-authoring', cancel); };
-  }, []);
+    return () => window.removeEventListener('avenlab:cancel-authoring', cancel);
+  }, [compact, step, advanced]);
+  useEffect(() => () => clearPreview(), []);
+  useEffect(() => {
+    if (compact && previousStep.current !== step) {
+      const control = root.current?.querySelector<HTMLElement>(`[aria-label="Route step: ${step}"]`);
+      control?.focus({ preventScroll: true });
+      control?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    previousStep.current = step;
+  }, [compact, step]);
   const canal = kind.startsWith('canal');
-  const build = () => layoutAction(() => {
-    if (!doc) return;
+  const build = () => {
+    clear();
+    if (!doc) { setError('Open a world before creating a route.'); return; }
+    const valid = layoutAction(() => {
     const points = custom.trim() ? custom.trim().split('\n').map((line): V3 => {
       const pair = line.trim().split(/[\s,]+/).map(Number);
       if ((pair.length !== 2 && pair.length !== 3) || pair.some(n => !Number.isFinite(n))) throw Error('Each custom path row must contain world X, Z or X, Y, Z in metres');
       return pair.length===3 ? pair as V3 : [pair[0], origin[1], pair[1]];
     }) : presetPath(length, bend, origin, yaw, canal ? 0 : grade);
     const result = excavateRoute(doc, { kind, points, width, height, depth, shoulder: canal ? 0 : shoulder, resolution, rails, waterfall: canal && waterfall });
+    // Preview the complete scoped edit, so Apply commits geometry and ownership
+    // together. Existing objects retain their owner even if their shape is cut.
+    if (compact) {
+      const requested = useWorldEditorNavigation.getState().scopeId;
+      const scope = requested && doc.groups?.some(group => group.id === requested) ? requested : null;
+      const previousIds = new Set(doc.objects.map(object => object.id));
+      result.doc = addScopeMembers(result.doc, scope, result.doc.objects.filter(object => !previousIds.has(object.id)).map(object => object.id));
+    }
     useLayoutStore.setState({ placing: null, selected: null, view: '3d', status: 'Excavation preview · cyan outlines show the requested passage. Apply commits one undoable edit.' });
     useExcavationPreview.setState({ preview: { ...result, base: doc } });
-  });
-  const number = (label: string, value: number, update: (n: number) => void, min: number, max: number, step = 1) => <label className="le-title-label">{label}
-    <input aria-label={label} type="number" min={min} max={max} step={step} value={value} onChange={e => { clear(); update(Number(e.target.value)); }} />
-  </label>;
+    });
+    if (!valid) setError(useLayoutStore.getState().status);
+    else if (compact) setStep('review');
+  };
+  const apply = () => {
+    if (!preview || useExcavationPreview.getState().preview !== preview) return;
+    const current = useLayoutStore.getState();
+    if (current.doc !== preview.base) { clearPreview(); setError('The world changed. Preview this route again.'); return; }
+    const valid = layoutAction(() => current.commit(preview.doc,
+      'Excavation applied. Undo restores the mountain and route together. Save / Export includes every physical shape.'));
+    if (!valid) { setError(useLayoutStore.getState().status); return; }
+    clearPreview(); setError(''); setNotice('Route added. Undo restores the previous landscape.');
+    if (compact) setStep('shape');
+  };
+  const number = (label: string, value: number, update: (n: number) => void, min: number, max: number, increment = 1, disabled = false) => {
+    const change = (next: number) => { clear(); update(next); };
+    const input = <input aria-label={label} type="number" inputMode="decimal" min={min} max={max} step={increment} disabled={disabled}
+      value={value} onChange={e => change(Number(e.target.value))} />;
+    if (!compact) return <label className="le-title-label">{label}{input}</label>;
+    const adjust = (direction: number) => change(Number(Math.max(min, Math.min(max, value + increment * direction)).toFixed(6)));
+    return <div className="ww-route-field"><span>{label}</span><div className="ww-route-stepper">
+      <WorldButton label={'Decrease ' + label} disabled={disabled || value <= min} onPress={() => adjust(-1)}>−</WorldButton>
+      {input}<WorldButton label={'Increase ' + label} disabled={disabled || value >= max} onPress={() => adjust(1)}>+</WorldButton>
+    </div></div>;
+  };
+  const activePreview = preview?.base === doc ? preview : null;
+  const covered = ['tunnel', 'underpass', 'canal-tunnel', 'trolley-tunnel'].includes(kind);
+  const route = ROUTES.find(candidate => candidate.kind === kind)!;
+  const useCursor = () => { clear(); setOrigin([...useLayoutStore.getState().cursor]); };
+  if (compact) return <section ref={root} className="ww-route" aria-label="Route editing tools">
+    <nav className="ww-route-steps" aria-label="Route editing steps">
+      {(['route', 'shape', 'review'] as const).map((value, index) => <WorldButton key={value} label={'Route step: ' + value}
+        selected={step === value} disabled={value === 'review' && !activePreview} onPress={() => setStep(value)}>
+        <small aria-hidden="true">{index + 1}</small>{value[0].toUpperCase() + value.slice(1)}
+      </WorldButton>)}
+    </nav>
+    {error && <p className="ww-route-error" role="alert">{error}</p>}
+    {notice && <p className="ww-route-note" role="status">{notice}</p>}
+    {step === 'route' && <>
+      <div className="ww-card-grid ww-route-kinds">{ROUTES.map(choice => <WorldTile key={choice.kind} title={choice.name}
+        detail={choice.detail} selected={kind === choice.kind} label={'Choose ' + choice.name.toLowerCase()}
+        onPress={() => { clear(); setKind(choice.kind); setAdvanced(false); setStep('shape'); }}><Icon name={choice.icon}/></WorldTile>)}</div>
+      <p className="ww-route-note">Choose a route, shape it, then review the cut before adding it.</p>
+    </>}
+    {step === 'shape' && <>
+      <div className="ww-route-summary"><strong>{route.name}</strong><span>Start {origin.map(n => n.toFixed(1)).join(' · ')} m</span></div>
+      <WorldButton onPress={useCursor}>Use construction cursor</WorldButton>
+      {custom.trim() ? <div className="ww-route-custom"><p className="ww-route-note">Custom points define this path. Edit them in More options.</p>
+        <WorldButton onPress={() => { clear(); setCustom(''); }}>Use preset path</WorldButton></div> : <>
+        <div className="ww-route-presets" role="group" aria-label="Route length presets">{Object.values(SEGMENT_PRESETS).map(metres => <WorldButton key={metres}
+          label={'Route length ' + metres + ' metres'} selected={length === metres} onPress={() => { clear(); setLength(metres); }}>{metres} m</WorldButton>)}</div>
+        {number('Path length (m)', length, setLength, 6, 384, 6)}
+        {number('Turn (degrees)', bend, setBend, -180, 180, 15)}
+        {number('Entry heading (degrees)', yaw, setYaw, -180, 180, 15)}
+        {!canal && number('Grade (%)', grade, setGrade, -30, 30, .5)}
+      </>}
+      {number('Clear width (m)', width, setWidth, 4, 48)}
+      {covered && number('Clear height (m)', height, setHeight, 3, 24)}
+      {canal && number('Water depth (m)', depth, setDepth, 1, 16)}
+      <WorldButton label="More route options" expanded={advanced} controls="world-route-options" onPress={() => setAdvanced(!advanced)}>More options {advanced ? '−' : '+'}</WorldButton>
+      {advanced && <div className="ww-route-options" id="world-route-options">
+        <h3>Starting point</h3>
+        {(['X', 'Y', 'Z'] as const).map((axis, i) => <div key={axis}>{number(`Entry ${axis} (m)`, origin[i], n => setOrigin(p => p.map((v, k) => k === i ? n : v) as V3), -99000, 99000, .5)}</div>)}
+        {!covered && number('Clear height (m)', height, setHeight, 3, 24)}
+        {!canal && number('Emergency shoulder per side (m)', shoulder, setShoulder, 0, 6, .5)}
+        {number('Cut resolution (m)', resolution, setResolution, .5, 4, .5)}
+        <p className="ww-route-note">Finer cuts use more collision shapes.</p>
+        {!canal && <WorldButton selected={rails} onPress={() => { clear(); setRails(!rails); }}>Edge barriers: {rails ? 'On' : 'Off'}</WorldButton>}
+        {canal && <WorldButton selected={waterfall} onPress={() => { clear(); setWaterfall(!waterfall); }}>Waterfall end: {waterfall ? 'On' : 'Off'}</WorldButton>}
+        {canal && waterfall && <p className="ww-route-note">The waterfall rock closes this end of the waterway.</p>}
+        <label className="ww-route-field">Custom centreline
+          <textarea aria-label="Excavation custom path" rows={4} placeholder="X, Z or X, Y, Z per line" value={custom}
+            onChange={e => { clear(); setCustom(e.target.value); }}/>
+        </label>
+        <p className="ww-route-note">Custom points replace the preset. Keep each bend within 30°; canal water stays level.</p>
+      </div>}
+      <div className="ww-route-actions"><WorldButton onPress={() => setStep('route')}>Route type</WorldButton>
+        <WorldButton label="Preview collision cut" disabled={!doc} onPress={build}>Preview</WorldButton></div>
+    </>}
+    {step === 'review' && <>
+      {activePreview ? <>
+        <div className="ww-route-summary"><strong>{route.name}</strong><span>{activePreview.length.toFixed(1)} m</span></div>
+        <p className="ww-route-note" role="status">Preview only · {activePreview.changed} landforms cut · {activePreview.shapes} collision shapes.</p>
+        <p className="ww-route-note">Inspect the cyan route in the world before applying.</p>
+        {activePreview.obstructions.length ? <div className="ww-route-warning"><strong>Check passage clearance</strong>
+          <ul>{activePreview.obstructions.slice(0, 6).map(name => <li key={name}>{name}</li>)}</ul>
+          {activePreview.obstructions.length > 6 && <p>And {activePreview.obstructions.length - 6} more objects.</p>}</div>
+          : <p className="ww-route-note">No remaining box obstructions in this passage.</p>}
+        {activePreview.uncheckedAssets > 0 && <p className="ww-route-note">Nearby imported surfaces still need Apply & Test Drive to check their measured collision meshes.</p>}
+        <div className="ww-route-actions"><WorldButton label="Cancel preview" onPress={() => { clear(); setStep('shape'); }}>Cancel</WorldButton>
+          <WorldButton label="Apply excavation" onPress={apply}>Apply route</WorldButton></div>
+      </> : <><p className="ww-route-note" role="status">The world changed. Preview the route again before applying.</p>
+        <WorldButton onPress={() => setStep('shape')}>Edit shape</WorldButton></>}
+    </>}
+  </section>;
   return <section className="le-coastal-generator" aria-label="Collision excavation tools">
     <h3>Road, tunnel & canal excavation</h3>
     <p>Cuts unlocked mountain colliders. Preview the physical shapes before applying. Existing roads and buildings stay editable.</p>
@@ -54,7 +194,7 @@ export function ExcavationTools({ initialKind = 'tunnel' }: { initialKind?: Rout
     <div className="le-twin">{number('Cut resolution (m)', resolution, setResolution, .5, 4, .5)}{number('Entry heading (degrees)', yaw, setYaw, -180, 180, 15)}</div>
     <p>Smaller cut resolution makes finer rock edges and uses more colliders. The standard segment is 24 m.</p>
     {(['X', 'Y', 'Z'] as const).map((axis, i) => <div key={axis}>{number(`Entry ${axis} (m)`, origin[i], n => setOrigin(p => p.map((v, k) => k === i ? n : v) as V3), -99000, 99000, .5)}</div>)}
-    <button onClick={() => { clear(); setOrigin([...cursor]); }}>Use construction cursor</button>
+    <button onClick={useCursor}>Use construction cursor</button>
     <label className="le-title-label">Custom centreline (optional)
       <textarea aria-label="Excavation custom path" rows={4} placeholder="World X, Z or X, Y, Z per row; leave blank for preset" value={custom} onChange={e => { clear(); setCustom(e.target.value); }} />
     </label>
@@ -62,16 +202,12 @@ export function ExcavationTools({ initialKind = 'tunnel' }: { initialKind?: Rout
     <label><input type="checkbox" checked={rails} onChange={e => { clear(); setRails(e.target.checked); }} /> Road edge barriers</label>
     {canal && <label><input type="checkbox" checked={waterfall} onChange={e => { clear(); setWaterfall(e.target.checked); }} /> Waterfall rock terminus (blocks passage)</label>}
     <button disabled={!doc} onClick={build}>Preview collision cut</button>
+    {error && <p role="alert">{error}</p>}
     {preview && preview.base === doc && <>
       <p role="status">{preview.length.toFixed(1)} m route · {preview.changed} mountains cut · {preview.shapes} explicit colliders. Preview only.</p>
       <p>{preview.obstructions.length ? `Review remaining passage obstructions: ${preview.obstructions.slice(0, 8).join(', ')}${preview.obstructions.length > 8 ? '…' : ''}` : 'No remaining box obstructions in the requested passage.'}</p>
       {preview.uncheckedAssets > 0 && <p>Nearby imported road/model surfaces require Apply & Test Drive to check their measured collision meshes.</p>}
-      <div className="le-twin"><button onClick={() => layoutAction(() => {
-        const current = useLayoutStore.getState();
-        if (current.doc !== preview.base) { clear(); return; }
-        current.commit(preview.doc, 'Excavation applied. Undo restores the mountain and route together. Save / Export includes every physical shape.');
-        clear();
-      })}>Apply excavation</button><button onClick={clear}>Cancel preview</button></div>
+      <div className="le-twin"><button onClick={apply}>Apply excavation</button><button onClick={clear}>Cancel preview</button></div>
     </>}
     <h3>Harbor Exchange</h3>
     <p>Separate collision test district: mountain tunnel, curved cutting, canal, waterfall, elevated crossing and urban underpass.</p>

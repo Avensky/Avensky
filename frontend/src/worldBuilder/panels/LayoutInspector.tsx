@@ -63,6 +63,15 @@ export function LayoutInspector({
   const [tab, setTab] = useState<
     "selection" | "world" | "spawns" | "scene" | "snapping" | "files" | "combat" | "lanes"
   >(() => (s.selectedSpawn ? "spawns" : "selection"));
+  const [restoring, setRestoring] = useState(false), restorePending = useRef(false), mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const restore = async () => {
+    if (restorePending.current) return;
+    restorePending.current = true; setRestoring(true);
+    try { await s.restore(); }
+    catch (error) { if (mounted.current) useLayoutStore.setState({ status: error instanceof Error ? error.message : "Could not load the saved draft." }); }
+    finally { restorePending.current = false; if (mounted.current) setRestoring(false); }
+  };
   useEffect(
     () =>
       useLayoutStore.subscribe((state, previous) => {
@@ -656,10 +665,10 @@ export function LayoutInspector({
               </div>
               <div className="le-twin">
                 <button
-                  disabled={!s.doc}
-                  onClick={() => layoutAction(s.restore)}
+                  disabled={!s.doc || restoring}
+                  onClick={() => { void restore(); }}
                 >
-                  Load saved
+                  {restoring ? "Loading…" : "Load saved"}
                 </button>
                 <button onClick={() => file.current?.click()}>
                   Import JSON

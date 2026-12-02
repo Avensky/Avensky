@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { activeWorldProjectId, persistProjectSource } from "./worldProjectStore";
+import { activeWorldProjectId, persistProjectSource, useWorldProjectStore } from "./worldProjectStore";
 import { configureWorldProjectPreview, readStoredWorldProject } from "./worldProjectStorage";
 import {
   addBox,
@@ -40,11 +40,13 @@ type BuilderState = {
   remove: () => void;
   undo: () => void;
   redo: () => void;
-  save: () => void;
-  restore: () => void;
+  save: () => Promise<boolean>;
+  restore: () => Promise<void>;
   fit: () => void;
 };
 let storagePrefix = "avenlab-world-builder-v1";
+let loadRevision = 0;
+let restoreRevision = 0;
 export const configurePreviewStorage = () => {
   storagePrefix = "avenlab-world-builder-preview-v1";
   configureWorldProjectPreview();
@@ -68,7 +70,8 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   snap: 0.5,
   status: "Loading map definition…",
   source: "",
-  load: (doc, source, saved = false) =>
+  load: (doc, source, saved = false) => {
+    loadRevision++;
     set({
       doc,
       projectId: activeWorldProjectId(doc.map_id),
@@ -83,7 +86,8 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
       source,
       status:
         "LOCAL DRAFT · Edits affect the shared tile template, not the running server.",
-    }),
+    });
+  },
   commit: (doc) => {
     const s = get();
     if (!s.doc) return;
@@ -169,39 +173,65 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
       status: "Redo · Draft only",
     });
   },
-  save: () => {
+  save: async () => {
     const s = get();
-    if (!s.doc) return;
+    const doc = s.doc;
+    if (!doc) return false;
+    const projectId = activeWorldProjectId(doc.map_id);
+    const selectionRevision = useWorldProjectStore.getState().selectionRevision;
+    const loaded = loadRevision;
+    const current = () => loaded === loadRevision
+      && selectionRevision === useWorldProjectStore.getState().selectionRevision
+      && activeWorldProjectId(doc.map_id) === projectId
+      && get().projectId === s.projectId && get().doc?.map_id === doc.map_id;
+    if (projectId !== s.projectId) return false;
     try {
-      if (!persistProjectSource(s.doc))
-        localStorage.setItem(builderStorageKey(s.doc.map_id), mapExport(s.doc));
-      set({
-        saved: s.doc,
-        status: "Saved in this browser · Export JSON to update the server.",
+      if (projectId) {
+        if (!await persistProjectSource(doc)) return false;
+      } else localStorage.setItem(builderStorageKey(doc.map_id), mapExport(doc));
+      if (current()) set({
+        saved: doc,
+        status: get().doc === doc
+          ? "Saved in this browser · Export JSON to update the server."
+          : "Earlier changes saved. Newer edits are still unsaved.",
       });
+      return true;
     } catch {
-      set({
+      if (current()) set({
         status: "Browser save unavailable. Export JSON to keep this draft.",
       });
+      return false;
     }
   },
-  restore: () => {
+  restore: async () => {
     const s = get();
-    if (!s.doc) return;
+    const doc = s.doc;
+    if (!doc) return;
+    const projectId = activeWorldProjectId(doc.map_id);
+    const selectionRevision = useWorldProjectStore.getState().selectionRevision;
+    const loaded = loadRevision, revision = ++restoreRevision;
+    const current = () => loaded === loadRevision && revision === restoreRevision
+      && selectionRevision === useWorldProjectStore.getState().selectionRevision
+      && activeWorldProjectId(doc.map_id) === projectId
+      && get().projectId === s.projectId && get().doc === doc;
+    if (projectId !== s.projectId) return;
     try {
-      const projectId = activeWorldProjectId(s.doc.map_id);
-      if (projectId) s.commit(readStoredWorldProject(projectId).document);
+      let restored: MapDocument;
+      if (projectId) restored = (await readStoredWorldProject(projectId)).document;
       else {
-        const text = localStorage.getItem(builderStorageKey(s.doc.map_id));
+        const text = localStorage.getItem(builderStorageKey(doc.map_id));
         if (!text) throw Error("No saved draft for this map");
-        s.commit(parseMapText(text, s.doc.map_id));
+        restored = parseMapText(text, doc.map_id);
       }
+      if (!current()) return;
+      if (restored.map_id !== doc.map_id) throw Error("Saved source belongs to another map");
+      s.commit(restored);
       set({
         saved: get().doc,
         status: "Restored browser draft · Undo remains available.",
       });
     } catch (error) {
-      set({
+      if (current()) set({
         status:
           error instanceof Error ? error.message : "Could not restore draft",
       });

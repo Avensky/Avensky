@@ -1,7 +1,8 @@
 /** Real authoring UI and scene; device drafts use the isolated preview namespace. */
 import { createRoot } from "react-dom/client";
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
+import { StrictMode, Suspense, useLayoutEffect } from "react";
+import { useThree } from "@react-three/fiber";
+import { FullCanvas } from "../src/FullCanvas";
 import { Keyboard } from "../src/controls/Keyboard";
 import { GameController } from "../src/controls/GameController";
 import { ThemeController } from "../src/theme/ThemeController";
@@ -24,12 +25,16 @@ useUIStore.setState({ screen: "world_builder", overlay: null, isModeLoading: fal
 const style = document.createElement("style");
 style.textContent = "html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}#root{position:relative}.preview-canvas{position:absolute;inset:0}";
 document.head.append(style);
-createRoot(document.getElementById("root")!).render(<>
+const inspection: { scene?: ReturnType<typeof useThree>["scene"]; camera?: ReturnType<typeof useThree>["camera"] } = {};
+function InspectedWorld() {
+  const scene = useThree(state => state.scene), camera = useThree(state => state.camera);
+  useLayoutEffect(() => { inspection.scene = scene; inspection.camera = camera; }, [scene, camera]);
+  return <WorldBuilderScene/>;
+}
+createRoot(document.getElementById("root")!).render(<StrictMode>
   <link rel="stylesheet" href="/images/garage-entry.css"/>
   <ThemeController/><Keyboard/><GameController/>
-  <div className="preview-canvas"><Canvas frameloop="demand" dpr={[1, 1.5]} gl={{antialias:true}} camera={{position:[100,100,100],fov:42}}>
-    <Suspense fallback={null}><WorldBuilderScene/></Suspense>
-  </Canvas></div>
+  <FullCanvas><Suspense fallback={null}><InspectedWorld/></Suspense></FullCanvas>
   <WorldBuilderPanel/>
-</>);
-Object.assign(window, { harborEditorQA: { builder: useBuilderStore, layout: useLayoutStore, projects: useWorldProjectStore, navigation: useWorldEditorNavigation, preferences: usePreferencesStore } });
+</StrictMode>);
+Object.assign(window, { harborEditorQA: { builder: useBuilderStore, layout: useLayoutStore, projects: useWorldProjectStore, navigation: useWorldEditorNavigation, preferences: usePreferencesStore, inspection } });

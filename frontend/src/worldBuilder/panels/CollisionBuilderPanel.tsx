@@ -1,7 +1,7 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { MenuHeaderBack } from "../../components/menus/MenuFrame";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ControllerAction, ControlGlyph } from "../../components/controller";
 import type { MenuAction } from "../../controls/inputRouting";
 import { isTypingTarget } from "../../controls/inputRouting";
@@ -87,6 +87,15 @@ export function CollisionBuilderPanel({
     root = useRef<HTMLElement>(null),
     file = useRef<HTMLInputElement>(null),
     importSequence = useRef(0);
+  const pendingIO = useRef(false), mounted = useRef(false), [ioBusy, setIoBusy] = useState(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const runAsync = useCallback(async (work: () => Promise<unknown>) => {
+    if (pendingIO.current) return;
+    pendingIO.current = true; setIoBusy(true);
+    try { await work(); }
+    catch (error) { if (mounted.current) useBuilderStore.setState({ status: error instanceof Error ? error.message : "Could not save this draft." }); }
+    finally { pendingIO.current = false; if (mounted.current) setIoBusy(false); }
+  }, []);
   const boxes = useMemo(
       () => (state.doc ? editableBoxes(state.doc) : []),
       [state.doc],
@@ -104,8 +113,9 @@ export function CollisionBuilderPanel({
     }
   }, []);
   const navigate = useCallback((action: MenuAction) => {
+    if (pendingIO.current) return;
     if (action === "back") {
-      closeWorldBuilder();
+      void runAsync(closeWorldBuilder);
       return;
     }
     if (action === "previous_tab" || action === "next_tab") {
@@ -124,7 +134,7 @@ export function CollisionBuilderPanel({
     }
     const delta = action === "up" || action === "left" ? -1 : 1;
     buttons[(current + delta + buttons.length) % buttons.length]?.focus();
-  }, []);
+  }, [runAsync]);
   useEffect(() => {
     const sequence = importSequence;
     const panel = (event: Event) =>
@@ -231,7 +241,7 @@ export function CollisionBuilderPanel({
       }}
     >
       <header className="wb-header">
-        <MenuHeaderBack onClick={closeWorldBuilder} label="Close collision builder" />
+        <MenuHeaderBack onClick={() => { void runAsync(closeWorldBuilder); }} label="Close collision builder" />
         <strong>
           WORLD BUILDER <small>COLLISION TEMPLATE</small>
         </strong>
@@ -252,7 +262,7 @@ export function CollisionBuilderPanel({
         >
           Inspector
         </button>
-        <ControllerAction button="B" onClick={closeWorldBuilder}>
+        <ControllerAction button="B" onClick={() => { void runAsync(closeWorldBuilder); }}>
            EXIT
         </ControllerAction>
         <CharacterHeaderProfile compact />
@@ -334,10 +344,10 @@ export function CollisionBuilderPanel({
         <button disabled={!state.future.length} onClick={state.redo}>
           REDO
         </button>
-        <button disabled={!state.doc} onClick={state.save}>
+        <button disabled={!state.doc || ioBusy} onClick={() => { void runAsync(state.save); }}>
           SAVE
         </button>
-        <button disabled={!state.doc} onClick={state.restore}>
+        <button disabled={!state.doc || ioBusy} onClick={() => { void runAsync(state.restore); }}>
           LOAD
         </button>
         <button onClick={() => file.current?.click()}>IMPORT</button>

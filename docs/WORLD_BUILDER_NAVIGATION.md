@@ -65,7 +65,7 @@ The identities have distinct jobs:
 
 The header Save action saves locally. Test & Save exposes the existing explicit server operations; loading a saved world retains its `world_id` reference. Opening a separate local project resets the destination to Test session only. Server document loading and live application still require the editor session, and saving to an existing world remains permission checked. Browsing, renaming or deleting a local draft does not publish or delete a server world.
 
-Legacy map-keyed browser drafts are copied without removing their originals. Failed project writes keep the prior complete record and retain unsaved work in the editor. See the [World Builder implementation guide](../frontend/src/worldBuilder/README.md) for persistence APIs, migration behavior and current server limits.
+Project documents use IndexedDB, avoiding the `localStorage` quota that blocked new Harbor Loop drafts. Existing project and map-keyed browser drafts are copied without removing their originals; deletion markers prevent automatic resurrection. Save and navigation wait for the write transaction, and failed writes keep the prior complete record and retain unsaved work in the editor. See the [World Builder implementation guide](../frontend/src/worldBuilder/README.md) for asynchronous persistence APIs, migration behavior and current server limits.
 
 ## Original 13-screen vision: implemented and remaining
 

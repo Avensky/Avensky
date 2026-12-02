@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { activeWorldProjectId, persistProjectLayout } from "./worldProjectStore";
+import { activeWorldProjectId, persistProjectLayout, useWorldProjectStore } from "./worldProjectStore";
 import { configureWorldProjectPreview, readStoredWorldProject } from "./worldProjectStorage";
 import {
   addPiece,
@@ -56,7 +56,7 @@ type LayoutState = {
     mapId: string,
     source?: unknown,
     sourceSpawns?: LayoutSpawn[],
-  ) => void;
+  ) => Promise<void>;
   commit: (doc: WorldLayout, status?: string) => void;
   select: (id: string | null) => void;
   cycle: (dir: number) => void;
@@ -66,12 +66,13 @@ type LayoutState = {
   remove: () => void;
   undo: () => void;
   redo: () => void;
-  save: () => boolean;
-  restore: () => void;
+  save: () => Promise<boolean>;
+  restore: () => Promise<void>;
   newLayout: (example?: boolean, surface?: number) => void;
   rotate: (direction: number) => void;
 };
 let prefix = "avenlab-layout-v1";
+let readRevision = 0;
 export const configureLayoutPreview = () => {
   prefix = "avenlab-layout-preview-v1";
   configureWorldProjectPreview();
@@ -146,21 +147,30 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   reference: false,
   wireframe: true,
   status: "Choose a piece, then click the ground to place it.",
-  initialize: (mapId, source, sourceSpawns) => {
+  initialize: async (mapId, source, sourceSpawns) => {
+    const revision = ++readRevision;
+    const initial = get();
     const projectId = activeWorldProjectId(mapId);
-    if (get().doc?.map_id === mapId && get().projectId === projectId) return;
+    const selectionRevision = useWorldProjectStore.getState().selectionRevision;
+    if (initial.doc?.map_id === mapId && initial.projectId === projectId) return;
     let doc = source ? parseLayout(source, mapId) : emptyLayout(mapId),
       saved: WorldLayout | null = null;
     try {
       const text = projectId ? null : localStorage.getItem(layoutStorageKey(mapId));
       if (projectId || text) {
-        doc = projectId ? parseLayout(readStoredWorldProject(projectId).document.authored_layout, mapId)
+        doc = projectId ? parseLayout((await readStoredWorldProject(projectId)).document.authored_layout, mapId)
           : parseLayoutText(text!, mapId);
         saved = doc;
       }
     } catch {
       /* A broken or unavailable draft cannot prevent opening the editor. */
     }
+    // A later map selection, initialization, or edit owns the current store.
+    // Legacy map-keyed drafts take the synchronous branch above.
+    if (revision !== readRevision
+      || selectionRevision !== useWorldProjectStore.getState().selectionRevision
+      || activeWorldProjectId(mapId) !== projectId
+      || get().doc !== initial.doc || get().projectId !== initial.projectId) return;
     if (doc.spawns === undefined && sourceSpawns)
       doc = parseLayout({ ...doc, spawns: sourceSpawns }, mapId);
     set({
@@ -277,34 +287,57 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       status: "Redid last edit.",
     });
   },
-  save: () => {
+  save: async () => {
     const s = get();
-    if (!s.doc) return false;
+    const doc = s.doc;
+    if (!doc) return false;
+    const projectId = activeWorldProjectId(doc.map_id);
+    const selectionRevision = useWorldProjectStore.getState().selectionRevision;
+    const current = () => selectionRevision === useWorldProjectStore.getState().selectionRevision
+      && activeWorldProjectId(doc.map_id) === projectId
+      && get().projectId === s.projectId && get().doc?.map_id === doc.map_id;
+    if (projectId !== s.projectId) return false;
     try {
-      if (!persistProjectLayout(s.doc))
-        localStorage.setItem(layoutStorageKey(s.doc.map_id), layoutJSON(s.doc));
-      set({
-        saved: s.doc,
-        status: "Saved in this browser. Export a file to keep a portable copy.",
+      if (projectId) {
+        if (!await persistProjectLayout(doc)) return false;
+      } else localStorage.setItem(layoutStorageKey(doc.map_id), layoutJSON(doc));
+      if (current()) set({
+        saved: doc,
+        status: get().doc === doc
+          ? "Saved in this browser. Export a file to keep a portable copy."
+          : "Earlier changes saved. Newer edits are still unsaved.",
       });
       return true;
     } catch {
-      set({
+      if (current()) set({
         status: "Browser save unavailable. Export your layout JSON to keep it.",
       });
       return false;
     }
   },
-  restore: () => {
+  restore: async () => {
     const s = get();
     if (!s.doc) return;
-    const projectId = activeWorldProjectId(s.doc.map_id);
-    const text = projectId ? null : localStorage.getItem(layoutStorageKey(s.doc.map_id));
-    if (!projectId && !text) throw Error("No saved layout for this map");
-    const doc = projectId ? parseLayout(readStoredWorldProject(projectId).document.authored_layout, s.doc.map_id)
-      : parseLayoutText(text!, s.doc.map_id);
-    s.commit(doc, "Restored saved layout. Undo is available.");
-    set({ saved: get().doc, cameraRevision: s.cameraRevision + 1 });
+    const mapId = s.doc.map_id;
+    const projectId = activeWorldProjectId(mapId);
+    const selectionRevision = useWorldProjectStore.getState().selectionRevision;
+    const revision = ++readRevision;
+    const current = () => revision === readRevision
+      && selectionRevision === useWorldProjectStore.getState().selectionRevision
+      && activeWorldProjectId(mapId) === projectId
+      && get().projectId === s.projectId && get().doc === s.doc;
+    if (projectId !== s.projectId) return;
+    try {
+      const text = projectId ? null : localStorage.getItem(layoutStorageKey(mapId));
+      if (!projectId && !text) throw Error("No saved layout for this map");
+      const doc = projectId ? parseLayout((await readStoredWorldProject(projectId)).document.authored_layout, mapId)
+        : parseLayoutText(text!, mapId);
+      if (!current()) return;
+      s.commit(doc, "Restored saved layout. Undo is available.");
+      set({ saved: get().doc, cameraRevision: get().cameraRevision + 1 });
+    } catch (error) {
+      if (current()) set({ status: error instanceof Error ? error.message : "Could not restore layout" });
+    }
   },
   newLayout: (example = false, surface = 0) => {
     const s = get();

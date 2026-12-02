@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { isTypingTarget } from "../../controls/inputRouting";
-import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useBuilderStore } from "../state/builderStore";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
 import { useWorldProjectStore } from "../state/worldProjectStore";
+import { worldProjectErrorMessage } from "../state/worldProjectErrors";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { closeWorldBuilder, loadStandaloneBuilder, returnToWorldProjects, saveActiveWorldProject } from "../state/builderActions";
 import { createScope, deleteScope, renameScope, scopeBounds, scopeChildKind, scopeChildren, scopeObjects, scopeParent, scopePath } from "../document/layoutScopes";
@@ -22,6 +22,7 @@ import { PrefabPortrait } from "../components/PrefabPortrait";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
 import { WorldEditorHeader, WorldButton, WorldTile, WorldGeometryPicture, WorldInputHints } from "../components/WorldEditorChrome";
+import { WorldTransformControls } from "../components/WorldTransformControls";
 import "../layoutEditor.css";
 import "../universalEditor.css";
 import "../worldWorkspace.css";
@@ -31,8 +32,12 @@ const TABS = ["Overview", "Landscape", "Routes", "Build", "Tools"] as const;
 type Section = typeof TABS[number];
 type Panel = "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
-type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | null;
+type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
+const routineStatuses = new Set(["Project saved in this browser.", "Project ready · saved in this browser.",
+  "World ready · local draft.", "World restored · local draft.", "Layout updated.", "Undid last edit.", "Redid last edit.",
+  "Saved in this browser. Export a file to keep a portable copy.", "Choose a piece, then click the ground to place it."]);
+const editorUpdate = (message: string) => message && !routineStatuses.has(message) ? message : "";
 function download(name: string, contents: string) {
   const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
   const link = document.createElement("a"); link.href = url; link.download = name; link.click();
@@ -67,12 +72,20 @@ function MiniMap({ doc, scope, open }: { doc: WorldLayout; scope: string | null;
 export function LayeredWorldEditor({ planOnly = false, modelReference = true }: { planOnly?: boolean; modelReference?: boolean }) {
   const root = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null), importSequence = useRef(0);
   const returnFocus = useRef<string | null>(null);
+  const detailOrigin = useRef<"home" | "selection">("home");
+  const panelReturnFocus = useRef<HTMLElement | null>(null), wasHidden = useRef(false);
+  const wasStatusDialog = useRef(false);
+  const wasMapOpen = useRef(false);
+  const mounted = useRef(false), persistenceGeneration = useRef(0), pendingWrites = useRef(0), navigationPending = useRef(false);
   const s = useLayoutStore(), source = useBuilderStore(state => state.doc), loading = useBuilderStore(state => state.loadingMap);
   const projectId = useWorldProjectStore(state => state.activeProjectId);
   const scopeId = useWorldEditorNavigation(state => state.scopeId);
   const [section, setSection] = useState<Section>("Overview"), [panel, setPanel] = useState<Panel>("home");
   const [hidden, setHidden] = useState(false), [catalog, setCatalog] = useState<Catalog>("all"), [search, setSearch] = useState("");
+  const [mapOpen, setMapOpen] = useState(false), [cameraOpen, setCameraOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null), [dialog, setDialog] = useState<Dialog>(null), [name, setName] = useState("");
+  const [update, setUpdate] = useState(() => editorUpdate(s.status));
+  const [saving, setSaving] = useState(false), [leaving, setLeaving] = useState(false);
   const [resetExample, setResetExample] = useState(false), [routeKind, setRouteKind] = useState<"tunnel" | "canal" | "trolley">("tunnel");
   const palette = useEditorPalette(), press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs, .ww-breadcrumbs");
   const doc = s.doc, currentScope = doc?.groups?.find(group => group.id === scopeId);
@@ -86,6 +99,41 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const library = useMemo(() => PIECES.filter(piece => catalogMatches(piece, catalog) &&
     (piece.label + " " + piece.collection).toLowerCase().includes(search.toLowerCase())), [catalog, search]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
+  useEffect(() => {
+    const generation = persistenceGeneration;
+    mounted.current = true;
+    return () => { mounted.current = false; generation.current++; };
+  }, []);
+  const saveDraft = useCallback(async () => {
+    const generation = persistenceGeneration.current, project = useWorldProjectStore.getState().activeProjectId;
+    pendingWrites.current++;
+    if (mounted.current) setSaving(true);
+    try { return await saveActiveWorldProject(); }
+    catch (error) {
+      if (mounted.current && generation === persistenceGeneration.current && project === useWorldProjectStore.getState().activeProjectId)
+        useLayoutStore.setState({ status: worldProjectErrorMessage(error) });
+      return false;
+    } finally {
+      if (generation === persistenceGeneration.current) {
+        pendingWrites.current = Math.max(0, pendingWrites.current - 1);
+        if (mounted.current) setSaving(pendingWrites.current > 0);
+      }
+    }
+  }, []);
+  useEffect(() => {
+    const message = editorUpdate(s.status);
+    // Routine autosave must not cover the header or erase an unread error.
+    if (message) setUpdate(message);
+  }, [s.status]);
+  useLayoutEffect(() => {
+    if (dialog === "status") root.current?.querySelector<HTMLElement>('.ww-dialog [role="button"]')?.focus();
+    else if (wasStatusDialog.current) {
+      const next = root.current?.querySelector<HTMLElement>('[aria-label="Read editor update"]')
+        ?? root.current?.querySelector<HTMLElement>('.ww-tabs [aria-selected="true"]');
+      next?.focus({ preventScroll: true });
+    }
+    wasStatusDialog.current = dialog === "status";
+  }, [dialog]);
   useLayoutEffect(() => {
     const scroll = root.current?.querySelector<HTMLElement>(".ww-panel-scroll");
     if (scroll) scroll.scrollTop = 0;
@@ -101,12 +149,42 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       next?.focus({ preventScroll: true });
     }
   }, [section, panel, validScope, projectId]);
+  useLayoutEffect(() => {
+    if (hidden) {
+      if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".ww-panel")) panelReturnFocus.current = document.activeElement;
+      root.current?.querySelector<HTMLElement>('[aria-label="Show editing panel"]')?.focus({ preventScroll: true });
+    } else if (wasHidden.current && panelReturnFocus.current?.isConnected) panelReturnFocus.current.focus({ preventScroll: true });
+    wasHidden.current = hidden;
+  }, [hidden]);
+  useLayoutEffect(() => {
+    if (mapOpen || wasMapOpen.current) root.current?.querySelector<HTMLElement>(".ww-map-toggle")?.focus({ preventScroll: true });
+    wasMapOpen.current = mapOpen;
+  }, [mapOpen]);
+  useEffect(() => useLayoutStore.subscribe((next, previous) => {
+    // A direct world tap uses the same store action as Place Here. Once it
+    // commits a piece, give that object the editor instead of another ghost.
+    if (panel === "catalog" && next.placing && next.selected && next.selected !== previous.selected) {
+      useLayoutStore.setState({ placing: null, tool: "translate", status: "Object added. Move, rotate or resize it." });
+      setPanel("selection");
+    }
+  }), [panel]);
   useEffect(() => {
-    if (source) layoutAction(() => useLayoutStore.getState().initialize(source.map_id, initialMapLayout(source.map_id, source.authored_layout), sourceSpawns(source)));
-    else if (useUIStore.getState().screen === "world_builder") void loadStandaloneBuilder();
-  }, [source]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        if (source) await useLayoutStore.getState().initialize(source.map_id, initialMapLayout(source.map_id, source.authored_layout), sourceSpawns(source));
+        else if (useUIStore.getState().screen === "world_builder") await loadStandaloneBuilder();
+      } catch (error) {
+        if (!cancelled && source === useBuilderStore.getState().doc && projectId === useWorldProjectStore.getState().activeProjectId)
+          useLayoutStore.setState({ status: worldProjectErrorMessage(error, "Could not open this draft.") });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [source, projectId]);
   useEffect(() => {
-    setSection("Overview"); setPanel("home"); setHidden(false);
+    persistenceGeneration.current++; pendingWrites.current = 0; navigationPending.current = false;
+    setSaving(false); setLeaving(false);
+    setSection("Overview"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
     useLayoutStore.setState({ wireframe: false, placing: null, tool: "select" });
   }, [projectId]);
   useEffect(() => {
@@ -114,20 +192,41 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   }, [scopeId, currentScope]);
   useEffect(() => {
     if (!doc || doc === s.saved) return;
-    const timer = window.setTimeout(() => saveActiveWorldProject(), 1500);
+    const timer = window.setTimeout(() => { if (!navigationPending.current) void saveDraft(); }, 1500);
     return () => window.clearTimeout(timer);
-  }, [doc, s.saved]);
+  }, [doc, s.saved, projectId, saveDraft]);
   useEffect(() => {
-    const save = () => { saveActiveWorldProject(); };
+    const save = () => { void saveDraft(); };
+    const visibility = () => { if (document.hidden) save(); };
     window.addEventListener("pagehide", save);
-    return () => { cancelImport(); window.removeEventListener("pagehide", save); save(); };
-  }, [cancelImport]);
+    document.addEventListener("visibilitychange", visibility);
+    return () => { cancelImport(); window.removeEventListener("pagehide", save); document.removeEventListener("visibilitychange", visibility); save(); };
+  }, [cancelImport, saveDraft]);
   const setStatus = (status: string) => useLayoutStore.setState({ status });
+  const navigate = async (work: () => Promise<boolean>) => {
+    if (navigationPending.current) return;
+    const generation = persistenceGeneration.current;
+    navigationPending.current = true; setLeaving(true);
+    useLayoutStore.setState({ placing: null, tool: "select", navigation: "orbit" });
+    try {
+      const complete = await work();
+      if (!complete && mounted.current && generation === persistenceGeneration.current)
+        setUpdate(useWorldProjectStore.getState().status || "The draft could not be saved. Keep editing or export a copy.");
+    } catch (error) {
+      if (mounted.current && generation === persistenceGeneration.current) setStatus(worldProjectErrorMessage(error));
+    } finally {
+      if (generation === persistenceGeneration.current) {
+        navigationPending.current = false;
+        if (mounted.current) setLeaving(false);
+      }
+    }
+  };
   const focus = (selected = false) => {
     useWorldEditorNavigation.setState({ restoreCamera: false });
     useLayoutStore.setState({ focus: selected ? "selected" : "layout", cameraRevision: useLayoutStore.getState().cameraRevision + 1 });
   };
   const enter = (id: string | null) => {
+    if (navigationPending.current) return;
     const state = useLayoutStore.getState();
     if (!state.doc) return;
     returnFocus.current = validScope && scopeParent(state.doc, validScope) === id ? validScope : null;
@@ -137,29 +236,41 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     useLayoutStore.setState({ selected: null, selectedSpawn: null, placing: null, tool: "select", focus: "layout",
       ...(bounds ? { cursor: [(bounds.min[0] + bounds.max[0]) / 2, source?.surface.road_y ?? 0, (bounds.min[2] + bounds.max[2]) / 2] as V3 } : {}),
       cameraRevision: state.cameraRevision + 1 });
-    setSection("Overview"); setPanel("home"); setHidden(false);
+    setSection("Overview"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
   };
   const switchSection = (value: string) => {
-    setSection(value as Section); setPanel("home"); setHidden(false); setSearch("");
-    useLayoutStore.setState({ placing: null });
+    if (navigationPending.current) return;
+    setSection(value as Section); setPanel("home"); setHidden(false); setSearch(""); setMapOpen(false); setCameraOpen(false);
+    useLayoutStore.setState({ placing: null, tool: "select", navigation: "orbit" });
   };
-  const openCatalog = (category: Catalog) => { setCatalog(category); setSearch(""); setPanel("catalog"); setHidden(false); };
+  const openCatalog = (category: Catalog) => {
+    setCatalog(category); setSearch(""); setPanel("catalog"); setHidden(false);
+    useLayoutStore.setState({ placing: null, tool: "select", navigation: "orbit" });
+  };
   const back = () => {
+    if (navigationPending.current) return;
     if (preview) { setPreview(null); return; }
     if (dialog) { setDialog(null); return; }
+    if (mapOpen) { setMapOpen(false); return; }
+    if (cameraOpen) { setCameraOpen(false); return; }
+    if (hidden) { setHidden(false); return; }
     const cancel = new Event("avenlab:cancel-authoring", { cancelable: true }); window.dispatchEvent(cancel);
     if (cancel.defaultPrevented) return;
-    if (s.placing) { useLayoutStore.setState({ placing: null }); return; }
-    if (panel !== "home") { setPanel("home"); return; }
-    if (hidden) { setHidden(false); return; }
+    if (s.placing) { useLayoutStore.setState({ placing: null, tool: "select" }); return; }
+    if (panel !== "home") {
+      const next = panel === "details" && detailOrigin.current === "selection" && item ? "selection" : "home";
+      if (next === "home") useLayoutStore.setState({ tool: "select", navigation: "orbit" });
+      setPanel(next); return;
+    }
     if (section !== "Overview") { switchSection("Overview"); return; }
     if (validScope && doc) { enter(scopeParent(doc, validScope)); return; }
-    if (useUIStore.getState().screen === "world_builder") returnToWorldProjects();
-    else closeWorldBuilder();
+    void navigate(useUIStore.getState().screen === "world_builder" ? returnToWorldProjects : closeWorldBuilder);
   };
   const keydown = useWorldMenuActions(root, action => {
+    if (navigationPending.current) return;
     if (action === "back") { back(); return; }
     if (dialog || preview) { moveWorldFocus(root.current, action); return; }
+    if (mapOpen) { moveWorldFocus(root.current?.querySelector<HTMLElement>(".ww-map-dock") ?? null, action); return; }
     if (action === "previous_tab" || action === "next_tab") {
       const next = TABS[(TABS.indexOf(section) + (action === "previous_tab" ? -1 : 1) + TABS.length) % TABS.length];
       switchSection(next); return;
@@ -172,7 +283,16 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   });
   const choose = (piece: Piece) => {
     useLayoutStore.setState({ placing: piece.id, selected: null, selectedSpawn: null, navigation: "orbit",
-      status: "Position " + piece.label + ", then tap the world or choose Place Here. Back finishes placement." });
+      status: "Position " + piece.label + ", then tap the world or choose Place Here. Cancel removes the unplaced preview." });
+  };
+  const finishPlacement = () => {
+    useLayoutStore.setState({ placing: null, tool: "select" });
+    setPanel("catalog");
+  };
+  const placeHere = () => {
+    if (!layoutAction(() => useLayoutStore.getState().place(useLayoutStore.getState().cursor))) return;
+    useLayoutStore.setState({ placing: null, tool: "translate" });
+    setPanel("selection");
   };
   const importFile = async (selected: File) => {
     const token = ++importSequence.current, original = useLayoutStore.getState().doc;
@@ -204,22 +324,14 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     return <WorldTile key={title} title={title} onPress={() => openCatalog(category)}>{representative ? <PrefabPortrait piece={representative}/> : <Icon name="layers"/>}</WorldTile>;
   };
   const selectionControls = () => item && <>
-    <WorldGeometryPicture objects={[item]} label={item.name}/><h3>{item.name}</h3>
-    <div className="ww-action-row"><WorldButton onPress={() => focus(true)}>Frame Object</WorldButton><WorldButton onPress={() => { setPanel("details"); }}>Details</WorldButton></div>
-    {(["position", "size"] as const).map(group => <fieldset className="ww-step-group" key={group}><legend>{group === "position" ? "Position" : "Size"} · metres</legend>
-      {(["X", "Y", "Z"] as const).map((axis, index) => <div className="ww-step-row" key={axis}><span>{axis}</span>
-        <WorldButton label={"Decrease " + group + " " + axis} disabled={item.locked} onPress={() => layoutAction(() => {
-          const next = [...item[group]] as V3; next[index] -= s.snap; s.update({ [group]: next });
-        })}>−</WorldButton><output>{Number(item[group][index].toFixed(2))}</output>
-        <WorldButton label={"Increase " + group + " " + axis} disabled={item.locked} onPress={() => layoutAction(() => {
-          const next = [...item[group]] as V3; next[index] += s.snap; s.update({ [group]: next });
-        })}>+</WorldButton></div>)}
-    </fieldset>)}
-    <div className="ww-action-row"><WorldButton label="Rotate object left" disabled={item.locked} onPress={() => layoutAction(() => s.rotate(-1))}>↶ Rotate</WorldButton><WorldButton label="Rotate object right" disabled={item.locked} onPress={() => layoutAction(() => s.rotate(1))}>Rotate ↷</WorldButton></div>
+    <div className="ww-object-heading"><WorldGeometryPicture objects={[item]} label={item.name}/><h3>{item.name}</h3></div>
+    <WorldTransformControls key={item.id}/>
+    <div className="ww-action-row"><WorldButton onPress={() => focus(true)}>Frame Object</WorldButton><WorldButton onPress={() => { detailOrigin.current = "selection"; setPanel("details"); }}>Details</WorldButton></div>
     <div className="ww-action-row"><WorldButton disabled={item.locked} onPress={() => layoutAction(s.duplicate)}>Duplicate</WorldButton><WorldButton className="ww-danger" disabled={item.locked} onPress={() => setDialog("delete-object")}>Delete</WorldButton></div>
   </>;
   return <main ref={root} className="game-ui menu-surface world-workspace" data-panel-hidden={hidden} aria-label="World layout editor"
     style={editorPaletteCSS(palette)} {...press} onKeyDown={event => {
+      if (navigationPending.current) { event.preventDefault(); event.stopPropagation(); return; }
       if (dialog || preview) {
         if ((event.ctrlKey || event.metaKey) && ["KeyZ", "KeyY", "KeyS"].includes(event.code) && (!isTypingTarget(event.target) || event.code === "KeyS")) {
           event.preventDefault(); event.stopPropagation();
@@ -228,15 +340,15 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       }
       if ((event.ctrlKey || event.metaKey) && !event.repeat && ["KeyZ", "KeyY", "KeyS"].includes(event.code) && (!isTypingTarget(event.target) || event.code === "KeyS")) {
         event.preventDefault(); event.stopPropagation();
-        if (event.code === "KeyS") saveActiveWorldProject();
+        if (event.code === "KeyS") { if (!pendingWrites.current) void saveDraft(); }
         else if (event.code === "KeyY" || event.shiftKey) s.redo(); else s.undo();
       } else keydown(event);
     }}>
     <WorldEditorHeader tabs={TABS} active={section} change={switchSection} back={back} backLabel="Back one world editing level"
-      actions={[{ id: "undo", label: "Undo", icon: "undo", disabled: !s.past.length || !!loading, press: s.undo },
-        { id: "redo", label: "Redo", icon: "redo", disabled: !s.future.length || !!loading, press: s.redo },
-        { id: "save", label: "Save", icon: "save", disabled: !doc || !!loading, press: () => { saveActiveWorldProject(); } }]} />
-    <div className="ww-breadcrumbs" aria-label="Editing location">
+      actions={[{ id: "undo", label: "Undo", icon: "undo", disabled: !s.past.length || !!loading || leaving, press: s.undo },
+        { id: "redo", label: "Redo", icon: "redo", disabled: !s.future.length || !!loading || leaving, press: s.redo },
+        { id: "save", label: "Save", icon: "save", disabled: !doc || !!loading || saving || leaving, press: () => { if (!pendingWrites.current) void saveDraft(); } }]} />
+    <div className="ww-breadcrumbs" aria-label="Editing location" inert={leaving}>
       <WorldButton onPress={() => enter(null)} selected={!validScope}>{doc?.title ?? "World"}</WorldButton>
       {path.map(group => <WorldButton key={group.id} selected={group.id === validScope} onPress={() => enter(group.id)}>{group.name}</WorldButton>)}
     </div>
@@ -244,17 +356,27 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       {(planOnly || s.view === "plan") && <LayoutPlan key={s.cameraRevision + "-" + validScope}/>}
       {!doc && <div className="ww-stage-message"><h2>Opening world</h2><p>{useBuilderStore.getState().status}</p><WorldButton onPress={() => void loadStandaloneBuilder()}>Retry</WorldButton></div>}
     </section>
-    <div className="ww-view-controls" role="toolbar" aria-label="World camera">
+    {doc && <div className="ww-map-dock" data-expanded={mapOpen} data-world-input-owner={mapOpen ? "map" : undefined} inert={leaving}>
+      <WorldButton className="ww-map-toggle" label={mapOpen ? "Hide area map" : "Show area map"} expanded={mapOpen} controls="world-area-map" onPress={() => setMapOpen(!mapOpen)}><Icon name="layers"/>Map</WorldButton>
+      {mapOpen && <div id="world-area-map"><MiniMap doc={doc} scope={validScope} open={() => { useLayoutStore.setState({ view: "plan", cameraRevision: s.cameraRevision + 1 }); setMapOpen(false); }}/></div>}
+    </div>}
+    <div className="ww-view-controls" role="toolbar" aria-label="World camera" inert={leaving}>
       <WorldButton label="Fit current area" onPress={() => focus()}><Icon name="fit"/></WorldButton>
       <WorldButton label="Toggle map plan" selected={planOnly || s.view === "plan"} onPress={() => useLayoutStore.setState({ view: s.view === "plan" && !planOnly ? "3d" : "plan" })}>Plan</WorldButton>
-      <WorldButton label="Orbit camera left" onPress={() => camera("left")}>↶</WorldButton><WorldButton label="Orbit camera right" onPress={() => camera("right")}>↷</WorldButton>
-      <WorldButton label="Zoom camera in" onPress={() => camera("in")}>+</WorldButton><WorldButton label="Zoom camera out" onPress={() => camera("out")}>−</WorldButton>
+      <WorldButton label="Adjust world camera" expanded={cameraOpen} controls="world-camera-adjustments" onPress={() => setCameraOpen(!cameraOpen)}>Camera</WorldButton>
       <WorldButton label={hidden ? "Show editing panel" : "Hide editing panel"} onPress={() => setHidden(!hidden)}>{hidden ? "Tools" : "Hide"}</WorldButton>
+      {cameraOpen && <div id="world-camera-adjustments" className="ww-camera-adjustments">
+        <WorldButton label="Orbit camera left" onPress={() => camera("left")}>↶</WorldButton><WorldButton label="Orbit camera right" onPress={() => camera("right")}>↷</WorldButton>
+        <WorldButton label="Zoom camera in" onPress={() => camera("in")}>+</WorldButton><WorldButton label="Zoom camera out" onPress={() => camera("out")}>−</WorldButton>
+        <WorldButton label="Pan world camera" selected={s.navigation === "pan"} onPress={() => useLayoutStore.setState({ navigation: s.navigation === "pan" ? "orbit" : "pan", placing: null })}><Icon name="pan"/></WorldButton>
+      </div>}
     </div>
-    {!hidden && <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading}>
-      <header className="ww-panel-heading"><small>{currentScope?.kind ?? "WORLD"} · {s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "catalog" ? "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "Overview" ? currentScope?.name ?? "World Overview" : section}</h2></header>
+    <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
+      hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "catalog" ? "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "Overview" ? currentScope?.name ?? "World Overview" : section}</h2>
+        {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
+      </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
-        {doc && panel !== "details" && <MiniMap doc={doc} scope={validScope} open={() => useLayoutStore.setState({ view: "plan", cameraRevision: s.cameraRevision + 1 })}/>}
         {panel === "home" && section === "Overview" && <>
           {kind && <h3>{plural(kind)}</h3>}
           <div className="ww-card-grid">{children.map(group => <WorldTile key={group.id} id={"world-scope-" + group.id} title={group.name} detail={group.kind} onPress={() => enter(group.id)}>
@@ -262,10 +384,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           </WorldTile>)}
           {kind && <WorldTile title={"Add " + kind} onPress={() => { setName("New " + kind); setDialog("add-scope"); }}><span className="ww-plus">+</span></WorldTile>}</div>
           {validScope && <WorldButton onPress={() => { setName(currentScope?.name ?? ""); setDialog("rename-scope"); }}>Manage Area</WorldButton>}
+          {item && <div className="ww-selection-card"><strong>{item.name}</strong><WorldButton onPress={() => { useLayoutStore.setState({ tool: "translate", navigation: "orbit" }); setPanel("selection"); focus(true); }}>Edit Object</WorldButton></div>}
           {!!directObjects.length && <><h3>{currentScope?.kind === "building" ? "Building contents" : "Objects"}</h3><div className="ww-object-list">
             {directObjects.map(object => <WorldButton key={object.id} selected={s.selected === object.id} onPress={() => { s.select(object.id); }}>{object.name}</WorldButton>)}
           </div></>}
-          {item && <div className="ww-selection-card"><strong>{item.name}</strong><WorldButton onPress={() => { setPanel("selection"); focus(true); }}>Edit Object</WorldButton></div>}
           <WorldButton onPress={() => { setSection("Build"); openCatalog(currentScope?.kind === "building" ? "structures" : "buildings"); }}>Add Object</WorldButton>
           {!validScope && doc?.map_id === "harbor_loop" && <p className="ww-note">3.1 km test area · harbor district, carrier deck and open water. Helicopter piloting and moving-carrier dynamics remain future work.</p>}
         </>}
@@ -286,28 +408,25 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         </div>}
         {panel === "home" && section === "Tools" && <>
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
-            <WorldTile title="Detailed Tools" onPress={() => setPanel("details")}><Icon name="layers"/></WorldTile>
+            <WorldTile title="Detailed Tools" onPress={() => { detailOrigin.current = "home"; setPanel("details"); }}><Icon name="layers"/></WorldTile>
             <WorldTile title="Export Layout" onPress={() => { if (doc) download(doc.map_id + ".layout.json", layoutJSON(doc)); }}><Icon name="export"/></WorldTile>
             <WorldTile title="Import Layout" onPress={() => file.current?.click()}><Icon name="duplicate"/></WorldTile></div>
           <WorldButton selected={s.wireframe} onPress={() => useLayoutStore.setState({ wireframe: !s.wireframe })}>Collision View</WorldButton>
           <WorldButton onPress={() => { if (doc && source) layoutAction(() => download(source.map_id + "_colliders.json", mapExport({ ...source, authored_layout: doc }))); }}>Export World</WorldButton>
-          <WorldButton onPress={() => returnToWorldProjects()}>World Projects</WorldButton>
+          <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World Projects</WorldButton>
         </>}
         {panel === "catalog" && !s.placing && <>
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
           <div className="ww-card-grid">{library.map(piece => <WorldTile key={piece.id} title={piece.label} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>)}</div>
           {!library.length && <p className="ww-note">No pieces match.</p>}
         </>}
-        {s.placing && panel === "catalog" && <div className="ww-placement-controls"><h3>{pieceById(s.placing)?.label}</h3>
-          {pieceById(s.placing) && <PrefabPortrait piece={pieceById(s.placing)!}/>}
-          <label className="ww-field">Construction level<select value={s.placementLevel} onChange={event => s.setPlacementLevel(event.target.value as typeof s.placementLevel)}>{LAYOUT_LEVELS.map(level => <option key={level.id} value={level.id}>{level.label} · {level.elevation}m</option>)}</select></label>
-          {(["X", "Z"] as const).map((axis, index) => <div className="ww-step-row" key={axis}><span>{axis}</span>
-            <WorldButton label={"Move placement " + axis + " back"} onPress={() => { const cursor = [...s.cursor] as V3; cursor[index * 2] -= s.snap; useLayoutStore.setState({ cursor }); }}>−</WorldButton><output>{s.cursor[index * 2].toFixed(1)}</output>
-            <WorldButton label={"Move placement " + axis + " forward"} onPress={() => { const cursor = [...s.cursor] as V3; cursor[index * 2] += s.snap; useLayoutStore.setState({ cursor }); }}>+</WorldButton></div>)}
-          <div className="ww-action-row"><WorldButton onPress={() => layoutAction(() => s.place(s.cursor))}>Place Here</WorldButton><WorldButton onPress={() => useLayoutStore.setState({ placing: null })}>Done</WorldButton></div>
+        {s.placing && panel === "catalog" && <div className="ww-placement-controls">
+          <div className="ww-object-heading">{pieceById(s.placing) && <PrefabPortrait piece={pieceById(s.placing)!}/>}<h3>{pieceById(s.placing)?.label}</h3></div>
+          <WorldTransformControls key={s.placing} placement/>
+          <p className="ww-note">Position the preview, then place it. Each placed object can be undone.</p>
         </div>}
         {panel === "selection" && (selectionControls() || <p className="ww-note">Select an object in the world.</p>)}
-        {panel === "excavation" && <ExcavationTools key={routeKind} initialKind={routeKind}/>}
+        {panel === "excavation" && <ExcavationTools compact key={routeKind} initialKind={routeKind}/>}
         {panel === "test" && <EditorWorldControls/>}
         {panel === "details" && <>
           <div className="ww-action-row" role="toolbar" aria-label="Edit tools">
@@ -331,18 +450,24 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           exportLayout={() => { if (doc) download(doc.map_id + ".layout.json", layoutJSON(doc)); }}/>
         </>}
       </div>
-      <footer className="ww-panel-footer"><WorldButton onPress={() => setHidden(true)}>Hide Panel</WorldButton>{panel !== "home" && <WorldButton onPress={back}>Back</WorldButton>}</footer>
-    </aside>}
+      <footer className="ww-panel-footer">
+        {s.placing && panel === "catalog" ? <><WorldButton label="Cancel placement" onPress={finishPlacement}>Cancel</WorldButton><WorldButton onPress={placeHere}>Place Here</WorldButton></>
+          : panel === "selection" ? <><WorldButton onPress={() => openCatalog(catalog)}>Add Another</WorldButton><WorldButton onPress={() => { useLayoutStore.setState({ tool: "select" }); setPanel("home"); }}>Done</WorldButton></>
+          : <><WorldButton onPress={() => setHidden(true)}>Hide Panel</WorldButton>{panel !== "home" && <WorldButton onPress={back}>Back</WorldButton>}</>}
+      </footer>
+    </aside>
     <input ref={file} type="file" accept=".json" hidden onChange={event => { const selected = event.target.files?.[0]; if (selected) void importFile(selected); event.target.value = ""; }}/>
-    <footer className="ww-footer"><WorldInputHints/><ScreenNotice message={s.status}/></footer>
+    <footer className="ww-footer"><WorldInputHints/></footer>
     {preview && <Suspense fallback={null}><PiecePreview pieceId={preview} onClose={() => setPreview(null)} onPlace={() => { const piece = pieceById(preview); if (piece) choose(piece); setPreview(null); }}/></Suspense>}
-    {dialog && <div className="ww-modal-shade"><section className="ww-dialog" role="dialog" aria-modal="true" aria-label={dialog.replaceAll("-", " ")}>
-      <h2>{dialog === "add-scope" ? "Add " + kind : dialog === "rename-scope" ? "Manage Area" : dialog === "delete-scope" ? "Remove Area" : dialog === "reset" ? "Replace this layout?" : "Delete object?"}</h2>
+    {dialog && <div className="ww-modal-shade"><section className="ww-dialog" role="dialog" aria-modal="true" aria-label={dialog === "status" ? "Editor update" : dialog.replaceAll("-", " ")}>
+      <h2>{dialog === "status" ? "Editor update" : dialog === "add-scope" ? "Add " + kind : dialog === "rename-scope" ? "Manage Area" : dialog === "delete-scope" ? "Remove Area" : dialog === "reset" ? "Replace this layout?" : "Delete object?"}</h2>
+      {dialog === "status" && <p>{update}</p>}
       {(dialog === "add-scope" || dialog === "rename-scope") && <label className="ww-field">Name<input autoFocus value={name} maxLength={80} onChange={event => setName(event.target.value)}/></label>}
       {dialog === "delete-object" && <p>Remove {item?.name} from this draft? Undo can restore it.</p>}
       {dialog === "delete-scope" && <p>{objects.length} objects are inside this area. You can keep the objects and remove only the grouping.</p>}
       {dialog === "reset" && <p>The current layout will be replaced. Undo restores it.</p>}
-      <div className="ww-action-row"><WorldButton onPress={() => setDialog(null)}>Cancel</WorldButton>
+      <div className="ww-action-row"><WorldButton onPress={() => setDialog(null)}>{dialog === "status" ? "Back" : "Cancel"}</WorldButton>
+        {dialog === "status" && <WorldButton onPress={() => { setUpdate(""); setDialog(null); }}>Dismiss Update</WorldButton>}
         {dialog === "add-scope" && <WorldButton disabled={!name.trim()} onPress={addScope}>Create</WorldButton>}
         {dialog === "rename-scope" && <><WorldButton disabled={!name.trim()} onPress={() => layoutAction(() => { if (doc && validScope) s.commit(renameScope(doc, validScope, name.trim()), "Area renamed."); setDialog(null); })}>Save Name</WorldButton><WorldButton className="ww-danger" onPress={() => setDialog("delete-scope")}>Remove Area</WorldButton></>}
         {dialog === "delete-scope" && <><WorldButton onPress={() => removeScope(false)}>Keep Objects</WorldButton><WorldButton className="ww-danger" disabled={objects.some(object => object.locked)} onPress={() => removeScope(true)}>Delete Area & Objects</WorldButton></>}
