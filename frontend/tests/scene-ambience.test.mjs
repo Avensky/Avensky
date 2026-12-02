@@ -29,15 +29,40 @@ function runtime() {
     currentTime: 2, state: "running",
     createGain: () => ({ ...node(), gain: { value: 0, cancelScheduledValues() {},
       setValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; } } }),
-    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBuffer: (_, length) => {
+      const samples = new Float32Array(length);
+      return { getChannelData: () => samples };
+    },
     createBufferSource() {
-      const source = { ...node(), stops: [], start() {}, stop(time) { this.stops.push(time); } };
+      const source = { ...node(), stops: [], start() {}, stop(time) { this.stops.push(time); },
+        connect(gain) { this.gain = gain.gain; return gain; } };
       sources.push(source);
       return source;
     },
   };
   return { context, output: node(), sources };
 }
+
+test("the quiet garage loop holds its noise level through the wrap", () => {
+  const audio = runtime();
+  const mixer = createSceneAmbience(audio, async () => null);
+  mixer.update(mix({}));
+  const [garage] = audio.sources;
+  const samples = garage.buffer.getChannelData(0);
+  const rmsDifference = (start, end) => {
+    let squares = 0;
+    for (let i = start; i < end; i++) squares += (samples[i] - samples[i - 1]) ** 2;
+    return Math.sqrt(squares / (end - start));
+  };
+  const interior = rmsDifference(60000, 61200);
+  assert.ok(rmsDifference(1, 1201) > .85 * interior, "the start has full room tone");
+  assert.ok(rmsDifference(samples.length - 1200, samples.length) > .85 * interior, "the end has full room tone");
+  assert.ok(Math.abs(samples[0] - samples.at(-1)) < 4 * interior, "the wrap has no click");
+  assert.equal(garage.gain.value, .16);
+  assert.equal(garage.loop, true);
+  assert.deepEqual(garage.stops, []);
+  mixer.dispose();
+});
 
 test("the recorded Harbor layer stays alive across arrival and replaces the fallback once", async () => {
   const audio = runtime();

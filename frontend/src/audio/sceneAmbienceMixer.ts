@@ -28,22 +28,32 @@ function tone(context: AudioContext, layer: Layer) {
   const samples = buffer.getChannelData(0);
   let seed = 23, low = 0, mid = 0;
   const tau = 2 * Math.PI;
-  for (let i = 0; i < samples.length; i++) {
+  const advanceNoise = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     const noise = seed / 0x80000000 - 1;
     low += .04 * (noise - low);
     mid += .20 * (noise - mid);
+  };
+  if (layer === "garage") {
+    // Warm the filters from the end of the same noise sequence, so the wrap
+    // sounds like any other sample transition and needs no fade to silence.
+    for (let i = 0; i < samples.length; i++) advanceNoise();
+    seed = 23;
+  }
+  for (let i = 0; i < samples.length; i++) {
+    advanceNoise();
     const t = i / rate;
-    // Blend noise to zero at the loop boundary. The hum stays phase continuous.
-    const window = Math.min(1, i / 3600, (samples.length - i - 1) / 3600);
-    samples[i] = layer === "garage"
-      ? window * (low * .25 + mid * .035) + .016 * Math.sin(tau * 60 * t) + .008 * Math.sin(tau * 120 * t)
-      : window * (low * .55 + mid * .12 * (.64 + .28 * Math.sin(tau * t / 4) + .08 * Math.sin(tau * t / 3)));
+    if (layer === "garage") {
+      samples[i] = low * .25 + mid * .035 + .016 * Math.sin(tau * 60 * t) + .008 * Math.sin(tau * 120 * t);
+    } else {
+      const window = Math.min(1, i / 3600, (samples.length - i - 1) / 3600);
+      samples[i] = window * (low * .55 + mid * .12 * (.64 + .28 * Math.sin(tau * t / 4) + .08 * Math.sin(tau * t / 3)));
+    }
   }
   return buffer;
 }
 
-const levels: Mix = { garage: .64, harbor: .42 };
+const levels: Mix = { garage: .16, harbor: .42 };
 type Playback = { source: AudioBufferSourceNode; gain: GainNode; level: number; recorded: boolean };
 const layers: Layer[] = ["garage", "harbor"];
 
