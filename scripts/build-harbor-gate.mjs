@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { exportedSpawns } from "../frontend/src/worldBuilder/document/spawnDocument.ts";
 import { garageDoorWallPanels } from "../frontend/src/game/preview/garageDoorLayout.ts";
 import { gateApproachBoxes, harborGateOrigin } from "../frontend/src/game/preview/harborGateApproach.ts";
+import { outfitFirstDelivery } from "../frontend/src/worldBuilder/generation/harborFirstDelivery.ts";
 const blocks = new URL("../avenlab-server/src/assets/blocks/", import.meta.url);
 const map = JSON.parse(readFileSync(new URL("harbor_canal_blue_colliders.json", blocks)));
 const layout = map.authored_layout;
@@ -21,7 +22,7 @@ function output(path, data) {
 delete map.quickplay;
 map.map_id = layout.map_id = "harbor_gate";
 layout.title = "Harbor Gate";
-map.metadata = { ...map.metadata, name: layout.title, description: "The starting quay. Drive under the signal gantry to reach the canal crossing." };
+map.metadata = { ...map.metadata, name: layout.title, description: "The starting quay. Meet Inez at the parts workshop and collect a shared shipment beside the canal." };
 function box(id, name, pos, size, color, solid = true) {
     const item = { id: "gate-" + id, name, piece: "block", position: [ox + pos[0], oy + pos[1], oz + pos[2]],
         size, color, solid, yaw: 0, locked: false, parts: [{ shape: "box", position: [0, .5, 0], size: [1, 1, 1] }] };
@@ -66,6 +67,7 @@ for (const [id, x, z, width, depth] of [
         yaw: 0, color: "#454c50", locked: false, solid: true,
         parts: [{shape: "box", position: [0,.5,0], size: [1,1,1]}]});
 }
+outfitFirstDelivery(layout);
 // The authored parking rig and road cars face +Z at zero yaw. Both teams draw from the same collision-checked queue.
 layout.spawns = ["red", "blue"].flatMap(team => Array.from({ length: 10 }, (_, i) => ({
     id: "spawn-" + team + "-" + i, team, yaw: 0, position: [ox + (i % 2 === 0 ? 0 : 7), oy, oz + 13 + Math.floor(i / 2) * 8],

@@ -5,6 +5,10 @@ import { isMobileBrowser } from "../../controls/inputDevice";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove } from "./hubControls";
 import { useHubStore } from "./hubStore";
+import { HubQuestHud } from "./HubQuestHud";
+import { useHubQuestStore } from "./hubQuestStore";
+import { questAction } from "./hubQuestModel";
+import { useBoundHubQuest } from "./hubQuestBinding";
 import "./hubControls.css";
 
 function MoveStick() {
@@ -50,19 +54,23 @@ export function HubHud({ drivingBrz, walking }: { drivingBrz: boolean; walking: 
   const pending = useHubStore(s => s.pending !== null);
   const notice = useHubStore(s => s.notice);
   const noticeRevision = useHubStore(s => s.noticeRevision);
+  const quest = useBoundHubQuest();
+  const questPending = useHubQuestStore(s => s.pending);
   const device = useMenuInputDevice();
   const touch = device === "touch" || isMobileBrowser();
   if (!drivingBrz && !walking) return null;
-  const label = walking ? "Get in BRZ" : "Get out";
-  const reachable = drivingBrz || (Boolean(target?.reachable && target.id === player) && grounded);
+  const contextual = walking && target?.kind === "quest" && quest ? questAction(quest, target.id) : null;
+  const label = contextual?.label ?? (walking ? "Get in BRZ" : "Get out");
+  const reachable = drivingBrz || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
   return <div className="hub-controls" data-walking={walking}>
+    <HubQuestHud walking={walking} />
     {walking && touch && <MoveStick />}
     {walking && target && <p className="hub-target" aria-live="polite">{target.label}</p>}
     <ScreenNotice message={notice} eventId={noticeRevision} />
     <div className="hub-actions">
       {walking && touch && <button type="button" disabled={!grounded} onClick={jumpInHub}>Jump</button>}
-      {touch ? <button type="button" disabled={!reachable || pending} onClick={interactInHub}>{label}</button>
-        : <p>{reachable ? `${device === "controller" ? "Y" : "F"} · ${label}` : "Walk to your parked BRZ"}</p>}
+      {touch ? <button type="button" disabled={!reachable || pending || questPending} onClick={interactInHub}>{questPending ? "Waiting…" : label}</button>
+        : <p>{questPending ? "Waiting…" : reachable ? `${device === "controller" ? "Y" : "F"} · ${label}` : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked BRZ"}</p>}
     </div>
   </div>;
 }

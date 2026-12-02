@@ -82,6 +82,41 @@ fn supported_exit(physics: &PhysicsWorld, player: &str) -> Option<(Vector<f32>, 
 
 impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
+    /// Interactions use the simulated walker, including the vertical layer.
+    /// A client's displayed marker, cached position or parked car is not proof.
+    pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
+        let actor = self.walkers.get(id).ok_or("Step out of your BRZ to interact.")?;
+        if !actor.grounded || physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
+        let target = Vector::from(target);
+        let delta = actor.feet - target;
+        if delta.x.hypot(delta.z) > reach || delta.y.abs() > 1.0 {
+            return Err("Move closer on the same level to interact.");
+        }
+        let mut filter = QueryFilter::default().exclude_sensors();
+        if let Some(vehicle) = physics.vehicles.get(id) { filter = filter.exclude_rigid_body(vehicle.body); }
+        let support = physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies, &physics.colliders,
+            &Ray::new(Point::from(target + Vector::y() * 0.55), -Vector::y()), 1.1, false, filter);
+        if support.is_none_or(|(_, hit)| hit.normal.y < 0.68) {
+            return Err("This delivery location is unavailable. Try after the route is restored.");
+        }
+        // Chest/head-height reach permits talking across the authored workshop
+        // counter while retaining obstruction by full walls and parked bodies.
+        let origin = actor.feet + Vector::y() * 1.4;
+        let direction = target + Vector::y() * 1.4 - origin;
+        let length = direction.norm();
+        if length > 0.1 && physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders,
+            &Ray::new(Point::from(origin), direction / length), length - 0.07, true, filter).is_some() {
+            return Err("The interaction is obstructed. Walk around to the clear side.");
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
+        let feet = Vector::from(feet);
+        self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
+            speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0 });
+    }
     pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
     pub fn suspend(&mut self, id: &str) {
         if let Some(walker) = self.walkers.get_mut(id) {

@@ -2,6 +2,7 @@ import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET }
 import { returnToStagingSignIn } from "./stagingAccount";
 import { receiveHubActors, resetHub } from "../game/hub/hubStore";
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
+import { resetHubQuest } from "../game/hub/hubQuestStore";
 import {SnapshotDecoder} from './snapshotDecoder';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
@@ -681,6 +682,7 @@ export function connectRustServer(): WebSocket {
       case "world_changed":
         resetHub();
         resetHubControls();
+        resetHubQuest();
         resetSnapshotDelivery();
         decoder.reset();
         if(!message.world&&hadLocalBody&&!resumeIntent&&useUIStore.getState().screen==='sandbox'&&!['leave_game','match_results'].includes(useUIStore.getState().overlay??''))failRecovery('The server closed your physics world. Your previous game mode is selected; deploy when ready.');

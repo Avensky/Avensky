@@ -5,20 +5,22 @@ import { useShallow } from "zustand/react/shallow";
 import { createWalkingDriverGeometries } from "../../vehicles/drivers/driverGeometry";
 import { snapshotEntity, useNetworkStore } from "../../store/session/networkStore";
 import { useCommittedResource } from "../characters/useCommittedResource";
-import { useHubStore } from "./hubStore";
+import { useHubStore, type HubActor } from "./hubStore";
+import type { DriverAppearance } from "../characters/driverAppearance";
 
-function Avatar({ id, geometry }: { id: string; geometry: ReturnType<typeof createWalkingDriverGeometries> }) {
+export function HubAvatar({ id, geometry, pose, appearance }: { id: string; geometry: ReturnType<typeof createWalkingDriverGeometries>; pose?: HubActor; appearance?: DriverAppearance }) {
   const root = useRef<Group>(null), hips = useRef<Group>(null);
   const thighs = useRef<(Group | null)[]>([]), knees = useRef<(Group | null)[]>([]);
   const shoulders = useRef<(Group | null)[]>([]), elbows = useRef<(Group | null)[]>([]);
   const phase = useRef(0);
   const destination = useRef(new Vector3());
   const posed = useRef(false);
-  const driver = useNetworkStore(useShallow(s => snapshotEntity(s.snapshot, id)?.driver));
+  const networkAppearance = useNetworkStore(useShallow(s => snapshotEntity(s.snapshot, id)?.driver));
+  const driver = appearance ?? networkAppearance;
   const width = driver?.body === "male" ? .207 : .175;
   const skin = driver?.skin ?? "#bd8d72", top = driver?.top ?? "#386563", bottom = driver?.bottom ?? "#252c39";
   useFrame((_, delta) => {
-    const state = useHubStore.getState().actors[id];
+    const state = pose ?? useHubStore.getState().actors[id];
     if (!state || !root.current || !hips.current) return;
     const alpha = posed.current ? 1 - Math.exp(-delta * 16) : 1;
     root.current.position.lerp(destination.current.fromArray(state.feet), alpha);
@@ -76,5 +78,5 @@ export function HubAvatars() {
     return { geometry, dispose() { for (const item of Object.values(geometry)) item.dispose(); } };
   }, []);
   const resources = useCommittedResource(create);
-  return resources ? ids.map(id => <Avatar key={id} id={id} geometry={resources.geometry} />) : null;
+  return resources ? ids.map(id => <HubAvatar key={id} id={id} geometry={resources.geometry} />) : null;
 }

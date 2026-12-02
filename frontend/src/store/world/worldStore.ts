@@ -76,6 +76,8 @@ export type MapSpawnPoint = {
 
 export type WorldSkyPreset = "starry_night" | "foggy_day";
 export type MapSnapshot = {
+  /** Hash of the installed server bundle, used to bind shared quest anchors. */
+  map_revision?: string;
   sky?: WorldSkyPreset;
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;

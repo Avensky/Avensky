@@ -2,6 +2,7 @@ import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
 import { useGarageParking } from "../game/preview/garageParkingStore";
 import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove } from "../game/hub/hubControls";
+import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestTankBarrage} from "../combat/tankBarrage";
 import {useSocialStore} from '../store/social/socialStore';
 import {isMatchMode} from '../store/alpha/alphaStore';
@@ -301,9 +302,13 @@ export function Keyboard() {
         return;
       }
       const mode = hubMode();
+      if (mode === "foot" && event.code === "Escape" && cancelHubConversation()) {
+        event.preventDefault();
+        return;
+      }
       if (mode && event.code === "KeyF" && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
-        interactInHub();
+        if (!event.repeat) interactInHub();
         return;
       }
       if (mode === "foot" && event.code !== "Escape") {

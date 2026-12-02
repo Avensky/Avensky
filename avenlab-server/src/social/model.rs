@@ -208,6 +208,8 @@ pub struct SocialData {
     pub world_invites: Vec<WorldInvite>,
     #[serde(default)]
     pub completed_results: BTreeSet<String>,
+    #[serde(default)]
+    pub harbor_shipments: BTreeMap<usize, crate::harbor_delivery::SharedShipment>,
 }
 pub const HARBOR_GATE: &str = "harbor_gate";
 
@@ -250,6 +252,7 @@ impl Default for SocialData {
             vehicle_defaults: BTreeMap::new(),
             world_invites: Vec::new(),
             completed_results: BTreeSet::new(),
+            harbor_shipments: BTreeMap::new(),
         }
     }
 }
@@ -274,6 +277,7 @@ impl SocialData {
                 && data.worlds.len() <= 256
                 && data.saved_maps.len() <= 8
                 && data.vehicle_defaults.len() <= 64
+                && data.harbor_shipments.len() <= 256
                 && data.groups.len() <= 256,
             "Unsupported or oversized social data"
         );

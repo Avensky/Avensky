@@ -3,6 +3,7 @@ import { createMenuDirections, menuNeutral } from "./menuDirections";
 import { readRosterSticks, releaseRosterSticks } from "../game/preview/rosterStickControls";
 import {barrageReady, requestTankBarrage} from "../combat/tankBarrage";
 import { hubMode, interactInHub, jumpInHub, releaseHubMove, setHubMove, turnHubCamera } from "../game/hub/hubControls";
+import { cancelHubConversation } from "../game/hub/hubQuestClient";
 import {requestNearestRevive,isMechanicPlayer} from '../combat/reviveTargets';
 import {isGuardDpsPlayer,requestGuardBoost,requestTankBarrier,requestDiveShield,isDiveShieldPlayer} from '../combat/guardBoost';
 import {useScoreboardStore} from "../store/hud/scoreboardStore";
@@ -413,6 +414,7 @@ export function GameController() {
       }
       const preferences = usePreferencesStore.getState();
       const mode = hubMode();
+      if (mode === "foot" && edges[1] && cancelHubConversation()) return;
       if (mode && edges[3]) {
         interactInHub();
         return;

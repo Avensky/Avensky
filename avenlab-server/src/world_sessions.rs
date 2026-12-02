@@ -55,6 +55,22 @@ impl WorldRuntime {
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
+    pub fn quest_definition(&self) -> Option<crate::harbor_delivery::Definition> {
+        self.hub.as_ref()?;
+        if self.round.is_some() { return None; }
+        crate::harbor_delivery::Definition::resolve(&self.physics)
+    }
+    pub fn validate_quest_reach(&self, id: &str, world: usize, target: [f32; 3]) -> Result<(), &'static str> {
+        if self.game.room_id != world || !self.game.clients.contains_key(id) {
+            return Err("Join Harbor Gate before interacting.");
+        }
+        self.hub.as_ref().ok_or("This world does not support walking interactions.")?
+            .validate_reach(id, target, &self.physics, crate::harbor_delivery::REACH)
+    }
+    #[cfg(test)]
+    pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
+        self.hub.as_mut().expect("test hub enabled").place_test_walker(id, feet, grounded);
+    }
     pub fn hub_input(&mut self, id: &str, world: usize, input: crate::hub::Motion) {
         if world == self.game.room_id && self.game.clients.contains_key(id) {
             if let Some(hub) = &mut self.hub { hub.input(id, input, self.game.tick); }

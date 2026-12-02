@@ -2,6 +2,7 @@ use super::*;
 
 mod garage;
 mod character_deletion;
+mod quests;
 
 fn server(active: usize, players: usize) -> Server {
     Server {

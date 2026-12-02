@@ -191,6 +191,9 @@ pub struct ChunkColliderSnapshot {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MapSnapshot {
+    /// Admitted definition hash shared with authoritative spatial objectives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_revision: Option<String>,
     pub sky: WorldSky,
     pub team_spawns: TeamSpawnPoints,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -287,6 +290,7 @@ impl BlockColliderFile {
         ).collect();
         collider_chunks.sort_by_key(|chunk| (chunk.z, chunk.x));
         MapSnapshot {
+            map_revision: None,
             sky: self.sky,
             team_spawns: self.team_spawns.clone(),
             authored_layout: self.authored_layout.clone(),

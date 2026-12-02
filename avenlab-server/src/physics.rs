@@ -72,6 +72,7 @@ pub struct PhysicsWorld {
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
     has_impact_barriers: bool,
     map_json: std::sync::OnceLock<String>,
+    map_revision: std::sync::OnceLock<String>,
     active_map: Option<Arc<BlockColliderFile>>, // currently active map
     pub joints: ImpulseJointSet, // for constraints
     pub multibody_joints: MultibodyJointSet,// for articulated bodies
@@ -115,6 +116,7 @@ impl PhysicsWorld {
     }
 
     fn install_map(&mut self, map: Arc<BlockColliderFile>) {
+        self.map_revision.take();
         self.drawbridges.clear();
         self.bridge_tick=0;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -147,6 +149,20 @@ impl PhysicsWorld {
             .map(|map| map.map_id.as_str())
     }
 
+    pub fn active_map_definition(&self) -> Option<&BlockColliderFile> {
+        self.active_map.as_deref()
+    }
+
+    /// Hash the admitted authored/collider bundle, not the layout schema number
+    /// or a client snapshot. Cached until another definition is installed.
+    pub fn map_revision(&self) -> Option<&str> {
+        use sha2::{Digest, Sha256};
+        let map = self.active_map.as_ref()?;
+        Some(self.map_revision.get_or_init(|| {
+            format!("{:x}", Sha256::digest(serde_json::to_vec(map.as_ref()).expect("validated map serializes")))
+        }))
+    }
+
     /// Map data is identical for peers joining the same tile set. Only the
     /// room envelope is per delivery, including after an editor replacement.
     pub fn map_snapshot_packet(&self, room_id: usize) -> String {
@@ -156,8 +172,9 @@ impl PhysicsWorld {
 
     pub fn map_snapshot(&self) -> Option<MapSnapshot> {
         let map = self.active_map.as_ref()?;
-
-        Some(map.snapshot(&self.block_world))
+        let mut snapshot = map.snapshot(&self.block_world);
+        snapshot.map_revision = self.map_revision().map(str::to_string);
+        Some(snapshot)
     }
 
     /// Flags use authored team spawn anchors in the same coordinate system as bodies.
@@ -648,6 +665,7 @@ impl PhysicsWorld {
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
             map_json: Default::default(),
+            map_revision: Default::default(),
             active_map: None,
             joints: ImpulseJointSet::new(),
             multibody_joints: MultibodyJointSet::new(),

@@ -26,6 +26,16 @@ Open **Harbor Exchange** for a stacked crossing. The east-bank trolley track pas
 
 The test driver uses a bicycle model. The server checks the installed circuit with a car-sized Rapier clearance sweep and two tire-support probes. Timed races, multiplayer traffic, passenger trolley service and home ownership are future work. The phone ride can use the same directed lanes to choose a reachable pickup, route a car and recover a blocked trip on a clear road segment.
 
+## First shared job — Inez's delivery
+
+**First Delivery** introduces the working neighborhood on the west avenue. Choose the **BRZ** in the Garage's Vehicle station before entering; the current on-foot pilot supports that car. Follow the objective to Inez's parts shop, park and approach her on foot. Use F, controller Y or the touch action to talk and accept. Collect the marked parts crate from the quay, return to Inez and hand it over for **$500 Cash once per character career**, separate from match Credits. The existing BRZ entry/exit controls remain available.
+
+Inez has a bounded shared conversation turn. A second player sees that she is occupied; cancellation, departure and expiry release the turn. The crate is also shared: one driver claims the current generation, it disappears for everyone and returns after a persisted **60-second** wait. Waiting does not reserve it. Reconnecting to the same compatible Harbor revision restores the career's accepted job, cargo or completed reward. A changed map/world returns unfinished cargo to a clearly marked collection checkpoint; completed receipts and Cash remain intact.
+
+The repair-shop forecourt, counter, loading approach, walking pads and return lanes are editable world placements. The runtime NPC and crate use the installed `quest-inez` and `quest-inez-shipment` markers, so moving a stop uses the same World Builder source and installation pipeline as the roads. The route avoids the circuit's bridge closures. See [First Delivery](FIRST_DELIVERY.md) for the playtest, authoring contract and verification limits.
+
+This pilot is available before the campaign's opening prerequisites are connected. It does not issue a first car, implement the rookie race, unlock a repeatable work board or complete the larger Q04 roadside-help beat. Inez currently remains at the counter; schedules, romance, housing and historical quest scenes remain planned.
+
 ## Planned next update — queue from the hub
 
 Players enter through **Character selection → Garage → Enter World**. From the hub, a player could open **Play**, choose a match, then close the menu and keep driving, walking, or spending time with other players while waiting. A compact queue indicator would reopen the queue or cancel it. A match-ready prompt would offer **Join match** and **Stay here**.
@@ -40,7 +50,7 @@ Verify with two players in the hub. One queues, moves, cancels, and queues again
 
 The [world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), and [quest pipeline](QUEST_PIPELINE.md) define the next shared-world increments. Ordinary work, questing, NPC conversations and romance stay in the shared room. Authored opportunities may be contested: another player can arrive first, consume an objective or interrupt an attempt, and waiting for its real respawn can be normal. Specify claims, credit, occupancy and recovery on the server.
 
-Use a limited instance only when a quest step requires incompatible story state or scene behavior, including an earlier narrative version of the same place. Keep the active career intact and return to a compatible shared room afterward. This is planned behavior; the existing room/admission and map-authoring systems do not by themselves implement a campaign, NPC schedules, objective respawns or historical scenes. Normal objective contention also does not change the proposed duel-consent rules below.
+Use a limited instance only when a quest step requires incompatible story state or scene behavior, including an earlier narrative version of the same place. Keep the active career intact and return to a compatible shared room afterward. Beyond the focused delivery pilot above, the campaign, NPC schedules and historical scenes remain planned. Normal objective contention also does not change the proposed duel-consent rules below.
 
 ## Proposed social and duel rules
 

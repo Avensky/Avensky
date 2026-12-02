@@ -44,6 +44,7 @@ mod server;
 mod social;
 mod world_sessions;
 mod hub;
+mod harbor_delivery;
 mod world_scheduler;
 
 use crate::{physics::SIMULATION_HZ, server::Server};
@@ -70,6 +71,7 @@ async fn main() -> anyhow::Result<()> {
             timer.tick().await;
             admission.maintain_matches().await;
             admission.maintain_alpha().await;
+            admission.maintain_quests().await;
         }
     });
     let mut ticker = interval(Duration::from_secs_f64(1.0 / SIMULATION_HZ));

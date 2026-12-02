@@ -1,6 +1,6 @@
 # Quest flow pipeline
 
-Status: proposed implementation contract, December 1, 2026. This document specifies the next development work; it does not claim that a quest runtime, reward ledger, NPC occupancy system, or campaign is implemented.
+Status: proposed general implementation contract, December 1, 2026, with the focused [First Delivery](FIRST_DELIVERY.md) adapter now implementing one shared job, NPC turn and one-time Cash receipt. The general authoring schema, wider economy and complete campaign remain planned.
 
 Read [World Design](WORLD_DESIGN.md) for shared-world rules, [Story and Progression](STORY_PROGRESSION.md) for Borrowed Keys, [Character Creation](CHARACTER_CREATION_PLAN.md) for career entry, and [World Roadmap](WORLD_ROADMAP.md) for delivery order. Borrowed Keys is the vanilla campaign. Future expansions extend the same career and pipeline.
 
@@ -57,7 +57,7 @@ For parties, decide recipients when the claim or encounter starts and verify con
 
 ### 5. Commit outcomes and rewards atomically
 
-Extend the existing account/character database. Quest state, attempts, relationship milestones, ownership, and the proposed Cash ledger belong to the same persistent career. Preserve existing Credits, balances, cosmetic prices, save IDs, and current 3v3 Tank/DPS/Support kits. World Cash is a separate proposed balance, not a rescaling of Credits.
+Extend the existing account/character database. Quest state, attempts, relationship milestones, ownership, and the proposed wider Cash ledger belong to the same persistent career. Preserve existing Credits, balances, cosmetic prices, save IDs, and current 3v3 Tank/DPS/Support kits. First Delivery adds a separate Cash balance and one-time receipt; the broader economy and ownership transactions remain planned. Cash does not rescale Credits.
 
 The server validates actor identity, eligibility, attempt, step, claim, world/phase, map revision, spawn generation, and authoritative completion evidence. In one database transaction it checks the unique reward key, advances the durable step, applies inventory/Cash/relationship changes, consumes the entitlement, and records an outcome for publication. A retried command returns the recorded result. A crash after commit but before notification cannot produce a second grant.
 
@@ -149,6 +149,8 @@ For a necessary phase, snapshot each consenting participant's admitted state and
 **Necessary phase and return.** A requests an origin replay whose historical world state requires a phase; B is at another chapter. Explain B's helper eligibility and obtain each admission choice. The phase cannot reissue either starter or consume a shared shipment. Reconnect during admission and return, fill the original room, and invalidate the old return placement in a candidate map revision. Each character returns to an admitted safe shared location with preserved identity, possessions, and independent story progress.
 
 ## First implementation milestone
+
+The first runtime slice is [First Delivery](FIRST_DELIVERY.md): a stationary public Inez, editable shop/quay anchors, a server-arbitrated finite shipment, a real 60-second respawn and a one-time $500 Cash receipt in the existing career progression. It uses a focused command family; the illustrative declarative schema above remains a design for later generalization. Its personal recipient rule does not implement the example's proposed party-credit behavior.
 
 Implement Q04's shared shipment and delivery before expanding the campaign: authoritative attempt, first claim, normal respawn, NPC occupancy, one-time Cash grant, reconnect, and two-player proof. Add the shared Sol encounter to verify the same pipeline supports social life.
 

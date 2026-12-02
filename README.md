@@ -41,6 +41,8 @@ The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next developm
 
 Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.
 
+[First Delivery](docs/FIRST_DELIVERY.md) starts that work with Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time $500 Cash reward saved to the character career. It is the Q04 pilot; the borrowed-car opening, rookie race and complete campaign remain later milestones.
+
 ## Verification
 
 ```sh
