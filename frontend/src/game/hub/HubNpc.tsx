@@ -5,6 +5,7 @@ import type { DriverAppearance } from "../characters/driverAppearance";
 import { HubAvatar, type HubGesture } from "./HubAvatars";
 import type { QuestPosition } from "./hubQuestModel";
 import { hubNpcCharacter } from "./hubCharacterLook";
+import { HubUriCharacter } from "./HubUriCharacter";
 
 /** Authored hero identity and nameplate; pose and availability remain owned by
  * the confirmed quest/Uri actor rather than the local player's saved hero.
@@ -25,9 +26,10 @@ export function HubNpc({ id, name, role, position, yaw, appearance, gesture }: {
   }, [name, role]);
   const resources = useCommittedResource(create);
   if (!resources) return null;
+  const avatar = <HubAvatar id={id} look={look} gesture={gesture}
+    pose={{ id, feet: position, yaw: yaw * Math.PI / 180, speed: 0, grounded: true }} />;
   return <>
-    <HubAvatar id={id} look={look} gesture={gesture}
-      pose={{ id, feet: position, yaw: yaw * Math.PI / 180, speed: 0, grounded: true }} />
+    {id === "uri" ? <HubUriCharacter position={position} yaw={yaw} gesture={gesture} fallback={avatar} /> : avatar}
     <sprite position={[position[0], position[1] + 2.12, position[2]]} scale={[1.6, .53, 1]} raycast={() => {}}>
       <spriteMaterial map={resources.texture} transparent depthWrite={false} />
     </sprite>

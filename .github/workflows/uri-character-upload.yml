@@ -1,0 +1,20 @@
+name: Authorize private staging Uri character
+run-name: Uri character upload ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/uri-character-upload.yml
+      - scripts/assets/uri-character-recipient.pem
+      - frontend/scripts/staging-uri-character.json
+permissions: {}
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/wardrobe-upload.yml
+    with:
+      uri_character_delivery: true

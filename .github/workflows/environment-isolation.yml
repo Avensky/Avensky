@@ -19,6 +19,8 @@ on:
       - "frontend/tests/harbor-first-delivery-map.test.mjs"
       - "frontend/tests/harbor-tech-yard-map.test.mjs"
       - "frontend/tests/uri-prologue*.test.mjs"
+      - "frontend/tests/uri-character*.test.mjs"
+      - "frontend/tests/fixtures/uri-character.mjs"
       - "frontend/tests/deployment-environment.test.mjs"
       - "frontend/tests/session-recovery.test.mjs"
       - "frontend/tests/staging-session-close.test.mjs"
@@ -115,6 +117,9 @@ jobs:
           tests/excavation-controls.test.mjs
       - name: Verify the shared Tech Yard, delivery and player controls
         run: node --test --test-concurrency=1 tests/harbor-first-delivery-map.test.mjs tests/harbor-tech-yard-map.test.mjs tests/harbor-quest.test.mjs tests/harbor-quest-controls.test.mjs tests/uri-prologue.test.mjs tests/uri-prologue-controls.test.mjs tests/hub-targeting.test.mjs
+        working-directory: frontend
+      - name: Verify Uri's replacement rig and loading fallback
+        run: node --test --test-concurrency=1 tests/uri-character-motion.test.mjs tests/uri-character-renderer.test.mjs tests/hub-character-renderer.test.mjs tests/hub-character-identity.test.mjs
         working-directory: frontend
       - name: Verify game recovery after reconnect and fresh sign-in
         run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
