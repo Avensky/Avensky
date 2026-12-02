@@ -7,16 +7,23 @@ export const CHARACTER_VOICES = [
   { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
   { id: "quick", body: "male", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
   { id: "steady", body: "male", label: "Steady", pitchLabel: "Low", delivery: "Collected" },
+  { id: "ren", body: "male", label: "Ren · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Warm" },
   { id: "clear", body: "female", label: "Clear", pitchLabel: "Low", delivery: "Conversational" },
   { id: "bright", body: "female", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
   { id: "velvet", body: "female", label: "Velvet", pitchLabel: "Mid", delivery: "Smooth" },
   { id: "poised", body: "female", label: "Poised", pitchLabel: "High", delivery: "Composed" },
-  { id: "hana", body: "female", label: "Hana · Japanese", pitchLabel: "Mid", delivery: "Gentle" },
+  { id: "hana", body: "female", label: "Hana · Japanese", locale: "ja-JP", pitchLabel: "Mid", delivery: "Gentle" },
+  { id: "yui", body: "female", label: "Yui · Japanese", locale: "ja-JP", pitchLabel: "High", delivery: "Playful" },
   // Preserve the audio and label for previously saved characters.
   { id: "warm", body: null, label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
 ] as const;
 
 export type CharacterVoiceId = typeof CHARACTER_VOICES[number]["id"];
+
+export function voiceLocale(id: CharacterVoiceId) {
+  const profile = CHARACTER_VOICES.find(voice => voice.id === id);
+  return profile && "locale" in profile ? profile.locale : "en";
+}
 
 export const VOICE_PACES = [
   { id: "natural", label: "Natural", rate: 1 },

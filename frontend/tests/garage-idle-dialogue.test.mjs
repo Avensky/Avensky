@@ -166,6 +166,27 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
     await act(async () => notifyGarageEdit("layout"));
     assert.equal(dialogueDirector.getSnapshot(), null);
 
+    await act(async () => {
+      useGarageEditor.setState({ page: null });
+      usePreferencesStore.getState().update({ ambientDialogue: true });
+    });
+    for (const [voice, rig] of [["yui", "mara-vega"], ["ren", "jules-okafor"]]) {
+      await act(async () => useSocialStore.setState({ view: { profile: {
+        id: "player", active_character_id: voice,
+        characters: [{ id: voice, name: "Driver", voice_profile: voice, appearance: { id: rig } }],
+      } } }));
+      let entry;
+      for (let turn = 0; turn < 8 && entry !== "idle.story.brother"; turn++) {
+        await advance();
+        await act(async () => emitGarageDialogue("idle.story", {
+          beat: "home", combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true,
+        }));
+        entry = dialogueDirector.getSnapshot()?.entryId;
+      }
+      assert.equal(entry, "idle.story.brother", voice + " can recall the window seat in the garage");
+      assert.ok(loaded.at(-1).url.includes(voice + "-idle.story.brother"));
+    }
+
   } finally {
     await act(async () => root.unmount());
     disposeAudio?.();

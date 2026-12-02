@@ -16990,9 +16990,9 @@
             "value": "home"
           },
           {
-            "field": "equippedVoice",
+            "field": "voiceLocale",
             "op": "eq",
-            "value": "hana"
+            "value": "ja-JP"
           }
         ]
       },
