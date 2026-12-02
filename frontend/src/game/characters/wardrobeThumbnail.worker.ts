@@ -1,3 +1,4 @@
+import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { LoadingManager, Vector3, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -58,6 +59,7 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
       return await renderPortraitImage(model.root, camera, size);
     }
     const source = await loadPortraitAsset(loader, job.modelUrl);
+    applyFrontLacedTrim(source);
     return await renderPortraitImage(source, frameItem(source, job.nodes), 256);
   } finally {
     model?.dispose();
