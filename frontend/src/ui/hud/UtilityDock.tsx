@@ -39,7 +39,9 @@ export const UtilityDock = memo(function UtilityDock() {
     // Run only when the layout changes. Snapshot positions and telemetry never
     // poll geometry; gauges, the score and corner actions own space before
     // the utility column. Menu and Get Out remain reachable beside the map.
-    const readTargets = () => [element, ...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud'), ...document.querySelectorAll('.ctf-match-hud,.touch-pause-button,.hub-controls[data-walking="false"] .hub-actions')];
+    const upperTargets = () => [...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud'), ...document.querySelectorAll('.ctf-match-hud,.touch-pause-button,.driving-essentials')];
+    const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions')];
+    const readTargets = () => [element, ...upperTargets(), ...physicalTargets()];
     let baseline = 8;
     const resetBaseline = () => {
       // The CSS/safe-area anchor only changes on a real viewport/layout edit,
@@ -50,14 +52,31 @@ export const UtilityDock = memo(function UtilityDock() {
     const measure = () => {
       const bounds=element.getBoundingClientRect();
       let top=baseline;
-      for (const node of readTargets()) {
-        if (node === element) continue;
+      for (const node of upperTargets()) {
+        if (node.matches('.driving-essentials') && window.innerWidth > 600) continue;
         const rect=node.getBoundingClientRect();
         if(!rect.width||!rect.height)continue;
         if(rect.right>bounds.left && rect.left<bounds.right)top=Math.max(top,rect.bottom+8);
       }
+      // The driver's physical controls keep their full hit targets. Use the
+      // first available vertical gap in this column, rather than covering a
+      // shifter when the map/radio content is taller than a small phone allows.
+      let bottom = window.innerHeight - 12;
+      const blockers = physicalTargets().map(node => node.getBoundingClientRect())
+        .filter(rect => rect.width && rect.height && rect.right > bounds.left && rect.left < bounds.right)
+        .sort((a, b) => a.top - b.top);
+      for (const rect of blockers) {
+        if (rect.bottom + 8 <= top) continue;
+        if (rect.top - 8 - top >= 44) { bottom = Math.min(bottom, rect.top - 8); break; }
+        top = Math.max(top, rect.bottom + 8);
+      }
+      const available = Math.max(0, bottom - top);
       setHudStyle(element, 'top', `${top}px`);
-      setHudStyle(element, 'max-height', `${Math.max(40, window.innerHeight - top - 12)}px`);
+      setHudStyle(element, 'max-height', `${available}px`);
+      const scrollable = element.scrollHeight > available + 1;
+      const value = String(scrollable);
+      if (element.dataset.scrollable !== value) element.dataset.scrollable = value;
+      element.tabIndex = scrollable ? 0 : -1;
     };
     resetBaseline();
     window.addEventListener('resize', resetBaseline);
@@ -76,6 +95,7 @@ export const UtilityDock = memo(function UtilityDock() {
       data-panels-open={(showDisplay && radio) || (showClimate && climate)}
       style={{ "--minimap-scale": scale } as CSSProperties}
     >
+      <span className="utility-scroll-cue" aria-hidden="true">Scroll controls ↕</span>
       <div className="utility-map-row">
         <Minimap />
         <div className="utility-launchers" data-on-rim={mapOpen}>

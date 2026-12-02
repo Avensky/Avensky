@@ -196,9 +196,14 @@ test("cockpit instruments keep input, display and audio updates independent", as
         const { Minimap } = await load("ui/Minimap/Minimap.tsx"),
           { useNavigationStore: nav } = await load(
             "store/world/navigationStore.ts",
+          ),
+          { useHudPanelsStore: panels } = await load(
+            "store/hud/hudPanelsStore.ts",
           );
         nav.getState().setDestination(null);
         nav.getState().setMission(null);
+        // Live sessions open the map by default; this fixture tests reopening it.
+        panels.setState({ map: false });
         await render(h(Minimap));
         await click("Open map");
         const info = () => by("Mission information");

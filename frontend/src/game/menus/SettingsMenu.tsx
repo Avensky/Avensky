@@ -48,8 +48,8 @@ const BINDING_LABELS: Record<BindingAction, string> = {
   reverse: "Reverse",
   left: "Steer left",
   right: "Steer right",
-  brake: "Brake",
-  handbrake: "Handbrake",
+  brake: "Service brake",
+  handbrake: "E-brake (hold)",
   fire:"Fire primary weapon (hold)",
   secondaryFire:"Fire secondary weapon (hold)",
   nextWeapon:"Next secondary weapon",
@@ -497,12 +497,12 @@ export function SettingsMenu() {
               },
             ],
             content: (
-              <p className="mt-1 text-xs leading-tight text-slate-400">
-                Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · F8 Start/stop capture · H
-                Change vehicle · Shift+H Hazards · E Engine · L Lights · Z/X
-                Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · weapon keys listed above · N Horn · R
-                Reset · ` Terminal
-              </p>
+              <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
+                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake (hold, release to let go). The parking lever instead latches pressure when held; tap the latched lever or its metal tip to release.</p>
+                <p>C / F6 Change camera · F Get out / get in / interact in supported open worlds · Stop before getting out. L Missions · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · N Horn · R Reset.</p>
+                <p>On foot: WASD / arrows Move · Shift Run · Space Jump · F Interact · Esc Leave conversation / pause.</p>
+                <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>
+              </div>
             ),
           },
           {
@@ -511,12 +511,12 @@ export function SettingsMenu() {
             icon: "controller",
             preview: <CalibrationPreview tab="controller" preferences={prefs} />,
             description:
-              "Standard gamepad layout: RT accelerate · LT brake · Left stick steer · B handbrake · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
+              "RT accelerate · LT service brake / automatic Drive reverse · Left stick steer · Hold B for e-brake · View change camera · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
             rows: [
               {
                 id: "input-device",
                 label: "Input device",
-                description: "Choose menu prompts. Browser / Mobile shows keyboard keys on desktop and touch actions on mobile.",
+                description: "Choose keyboard, controller or touch prompts. Browser / Mobile follows your latest keyboard, touch or controller activity.",
                 value: MENU_INPUT_LABELS[prefs.inputDevice],
                 action: (dir) => prefs.update({ inputDevice: step(MENU_INPUT_CHOICES, prefs.inputDevice, dir) }),
               },

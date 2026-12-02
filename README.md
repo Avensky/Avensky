@@ -18,6 +18,17 @@ Open **http://localhost:5174**. Choose **Player profile → Continue as guest**.
 
 If you received the transfer bundle, follow its **START-HERE.md** before installing dependencies. Preparing models on first launch takes longer than subsequent launches.
 
+### Essential controls
+
+**Space** is the normal brake; hold **B** for the e-brake. **C / F6** changes the
+driving camera and **F** gets out after stopping in a supported shared world.
+On a standard controller, use **LT** to brake/reverse, **B** for the e-brake,
+**View** for camera and **Y** to get out or interact. The live controls show
+saved keyboard bindings and the active device, with clickable Camera and Get
+out actions. The private garage uses F/Y to park and C/F6/View for its two
+manual views. See [driving controls](docs/DRIVING_CONTROLS.md) for the complete
+context and the distinct latched parking lever.
+
 ## Project boundary
 
 | Part | What belongs here |

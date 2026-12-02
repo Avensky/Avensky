@@ -125,13 +125,14 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
 /** Install just the selected actor in the already-mounted room; row thumbnails have no scene. */
 export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes }: Omit<GarageCharacterSelection, "choice"> & { choice?: CharacterChoice }) {
   const driving = useGarageParking(s => mode === "main" && s.driving);
+  const drivingView = useGarageParking(s => s.cameraView);
   const departure = useGarageParking(s => mode === "main" ? s.departurePhase : null);
   const boarding = departure === "boarding";
   const rolling = driving || departure === "rolling" || departure === "outside";
   const { model } = useGarageParkingVehicle();
   const reduced = Boolean(departure && (document.documentElement.dataset.reduceMotion === "true" ||
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
-  const departureView = reduced ? "still" : rolling ? (departure ? "driver" : "chase") : boarding ? "door" : undefined;
+  const departureView = reduced ? "still" : rolling ? (departure ? "driver" : drivingView) : boarding ? "door" : undefined;
   const parkingKey = useSocialStore(s => {
     const profile = s.view?.profile;
     return profile ? JSON.stringify([profile.id, profile.active_character_id]) : "local";
@@ -148,13 +149,13 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
   // the existing shot and in-flight interpolation.
   const creatorRig = mode === "create" ? choice?.id : undefined;
   const shot = useMemo(() => {
-    if (departureView === "driver") return departureCamera(model, garageParkingCamera());
+    if (departureView === "driver") return departureCamera(model, garageParkingCamera(), driving);
     if (departureView === "chase") return garageParkingCamera();
     if (departureView) return boardingCamera(model, departureView === "still");
     if (roomEditorOpen) return garageRoomEditorCamera(editorFrame);
     if (station) return garageMenuCamera(station, garageStationAnchor(station, stationPose, garageParkingPose));
     return rosterCamera(mode === "main" ? "roster" : mode, creatorFrame);
-  }, [departureView, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
+  }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
   useLayoutEffect(() => {
     setGaragePreview({ shot, loadBayDetail: mode === "main", demand: true, shadows: false, contents: <>
       {choice && !driving && !roomEditorOpen && <RosterActor shot={shot} choice={choice} mode={mode} creatorEmotes={creatorEmotes} />}

@@ -32,7 +32,7 @@ import { MenuIcon } from "../components/menus/MenuIcon";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
   const device = useMenuInputDevice();
-  const touch = device === "touch" || isMobileBrowser();
+  const touch = device === "touch";
   const player = useNetworkStore(s => s.playerId);
   const room = useNetworkStore(s => s.room_id);
   const vehicle = useNetworkStore(s => s.getMe()?.vehicle_id);
@@ -42,7 +42,7 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
     <>
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} />
-      {touch && (
+      {(touch || isMobileBrowser()) && (
         <button className="touch-pause-button" type="button"
           aria-label="Pause menu" aria-keyshortcuts="Escape" title="Pause menu"
           onClick={event => { event.stopPropagation(); useUIStore.getState().openPause(); }}>

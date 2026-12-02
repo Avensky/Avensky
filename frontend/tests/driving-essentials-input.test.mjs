@@ -1,0 +1,238 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
+import { act, createElement as h, Fragment } from "react";
+import { createRoot } from "react-dom/client";
+
+test("live driving essentials use the actual keyboard and controller routes", async t => {
+  const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
+  const old = new Map(), frames = new Map(), sent = [];
+  let serial = 0, vite, root, transport;
+  class TestSocket {
+    static OPEN = 1; static CONNECTING = 0; static CLOSED = 3;
+    readyState = 1;
+    send(body) { if (typeof body === "string") sent.push(JSON.parse(body)); }
+    close() { this.readyState = 3; }
+  }
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event,
+    CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, WebSocket: TestSocket,
+    IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: callback => { frames.set(++serial, callback); return serial; },
+    cancelAnimationFrame: id => frames.delete(id) })) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  document.hasFocus = () => true;
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  HTMLElement.prototype.scrollIntoView = () => {};
+  const pad = { connected: true, index: 0, id: "driving-essentials", axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad];
+  const poll = () => act(async () => {
+    const next = frames.entries().next().value;
+    assert(next, "controller keeps one live input poll");
+    frames.delete(next[0]); next[1](performance.now());
+  });
+  const button = async (index, pressed, value = Number(pressed)) => {
+    pad.buttons[index] = { pressed, value }; await poll();
+  };
+  const tap = async index => { await button(index, true); await button(index, false); };
+  const key = async (type, code, target = window, extra = {}) => {
+    const event = new window.KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...extra });
+    await act(async () => target.dispatchEvent(event)); return event;
+  };
+  const stroke = async (code, extra = {}) => { await key("keydown", code, window, extra); await key("keyup", code); };
+  try {
+    vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
+      server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+    const load = path => vite.ssrLoadModule(`/src/${path}`);
+    const { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
+    const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
+    const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
+    const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
+    const { DEFAULT_BINDINGS, DRIVING_ACTIONS, sanitizeBindings, isBindingKey } = await load("store/preferences/keyBindings.ts");
+    const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts"), hubControls = await load("game/hub/hubControls.ts");
+    const { useWorldStore: world } = await load("store/world/worldStore.ts"), { useCombatStore: combat } = await load("combat/combatStore.ts");
+    const { useRenderSettingsStore: rendering } = await load("store/presentation/renderSettingsStore.ts");
+    const { usePerformanceOverlayStore: recorder } = await load("performance/performanceOverlayStore.ts");
+    const { activeMenuDevice, reportMenuDevice } = await load("controls/activeMenuDevice.ts");
+    const camera = await load("controls/drivingCamera.ts");
+    transport = await load("net/rustSocket.ts");
+    const socket = transport.connectRustServer();
+    const reset = async () => {
+      await act(async () => {
+        window.dispatchEvent(new window.Event("blur"));
+        document.activeElement?.blur();
+        pad.axes.fill(0); pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
+        resetHub(); hubControls.resetHubControls();
+        combat.setState({ enabled: false, scope: false }); recorder.getState().minimize();
+        rendering.getState().update({ overlay: false });
+        game.setState({ camera: "DEFAULT", editor: false, selectedVehicle: "brz", selectedMap: "harbor_gate", screen: "sandbox" });
+        preferences.getState().update({ inputDevice: "browser", bindings: { ...DEFAULT_BINDINGS }, controllerDeadzone: .12, steeringSensitivity: 1, invertSteering: false });
+        network.setState({ connected: true, playerId: "me", room_id: 4,
+          snapshot: { received_at_ms: performance.now(), entities: [{ id: "me", kind: "vehicle", room_id: 4,
+            vehicle_id: "brz", position: [0, 1, 0], rotation: [0, 0, 0, 1], speed: 0 }] } });
+        world.setState({ map: { map_id: "harbor_gate" } });
+        ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
+        input.getState().releaseControls();
+        window.dispatchEvent(new window.Event("focus"));
+      });
+      await poll();
+    };
+    let clicks = 0;
+    root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController),
+      h("div", { className: "driving-hud", onKeyUp: event => event.stopPropagation() },
+        h("button", { id: "hud-button", onClick: () => clicks++ }, "HUD control")),
+      h("section", { "data-driving-controls": true }, h("button", { id: "camera-button", onClick: () => { clicks++; camera.cycleDrivingCamera(); } }, "Camera")),
+      h("div", { className: "hub-actions" }, h("button", { id: "foot-button", onClick: () => clicks++ }, "Interact")))));
+    const check = async (name, action) => t.test(name, async () => { await reset(); await action(); });
+
+    await check("C, F6 and the shared camera action preserve held keyboard throttle and steering", async () => {
+      await key("keydown", "KeyW"); await key("keydown", "KeyA");
+      await stroke("KeyC");
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(input.getState().input.throttle, 1); assert.equal(input.getState().input.steer, -1);
+      await key("keydown", "KeyC", window, { repeat: true });
+      assert.equal(game.getState().camera, "FIRST_PERSON", "held camera key does not repeat");
+      await stroke("F6"); assert.equal(game.getState().camera, "BIRDS_EYE");
+      await act(async () => document.getElementById("camera-button").click());
+      assert.equal(game.getState().camera, "DEFAULT");
+      assert.equal(input.getState().input.throttle, 1); assert.equal(input.getState().input.steer, -1);
+      assert.deepEqual(["DEFAULT", "FIRST_PERSON", "BIRDS_EYE"].map(camera.drivingCameraLabel), ["Chase", "Driver", "Overhead"]);
+    });
+    await check("bare View cycles once with held controller pedals/steering and never opens diagnostics", async () => {
+      pad.axes[0] = .7; await button(7, true, .8);
+      const throttle = input.getState().input.throttle, steer = input.getState().input.steer;
+      assert.equal(throttle, .8); assert.equal(steer, .7);
+      await button(8, true); await poll();
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(recorder.getState().focused, false); assert.equal(rendering.getState().overlay, false);
+      assert.equal(input.getState().input.throttle, throttle); assert.equal(input.getState().input.steer, steer);
+      await button(8, false); await stroke("KeyC");
+      assert.equal(input.getState().input.throttle, throttle, "keyboard camera also preserves the gamepad owner");
+      await poll(); assert.equal(input.getState().input.steer, steer);
+      await act(async () => game.getState().setRotatingCamera(1)); await poll();
+      assert.equal(input.getState().input.throttle, throttle, "presentation changes do not disarm pedals");
+    });
+    await check("physical keyup reaches its owner before a focused HUD swallows bubbling releases", async () => {
+      const target = document.getElementById("hud-button");
+      await key("keydown", "KeyW"); await key("keydown", "KeyA"); await key("keydown", "KeyB");
+      assert.equal(input.getState().input.handbrake, 1);
+      await act(async () => target.focus());
+      await key("keyup", "KeyB", target); await key("keyup", "KeyW", target); await key("keyup", "KeyA", target);
+      assert.equal(input.getState().input.handbrake, 0); assert.equal(input.getState().input.throttle, 0); assert.equal(input.getState().input.steer, 0);
+      await key("keydown", "Space", target); assert.equal(input.getState().input.brake, 1);
+      await key("keyup", "Space", target); assert.equal(input.getState().input.brake, 0);
+    });
+    await check("Space owns service brake on focused HUD and essentials buttons; B is a separate held e-brake", async () => {
+      for (const id of ["hud-button", "camera-button"]) {
+        const target = document.getElementById(id), before = clicks;
+        await act(async () => target.focus());
+        assert.equal((await key("keydown", "Space", target)).defaultPrevented, true);
+        assert.equal(input.getState().input.brake, 1); assert.equal(input.getState().input.handbrake, 0);
+        await key("keydown", "KeyB"); assert.equal(input.getState().input.handbrake, 1);
+        await key("keyup", "KeyB", target); assert.equal(input.getState().input.brake, 1); assert.equal(input.getState().input.handbrake, 0);
+        assert.equal((await key("keyup", "Space", target)).defaultPrevented, true);
+        assert.equal(input.getState().input.brake, 0); assert.equal(clicks, before);
+      }
+      await button(1, true); assert.equal(input.getState().input.handbrake, 1); assert.equal(input.getState().input.brake, 0);
+      await button(1, false); assert.equal(input.getState().input.handbrake, 0);
+      await button(6, true); assert.equal(input.getState().input.throttle, -1); assert.equal(input.getState().input.handbrake, 0);
+      await button(7, true); assert.equal(input.getState().input.brake, 1, "LT retains the normal brake-to-reverse path");
+    });
+    await check("camera shortcuts stay out of walking, inspection, pause, loading, disconnected and scoped contexts", async () => {
+      const blocked = [
+        [() => hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } } }), () => resetHub()],
+        [() => game.setState({ editor: true }), () => game.setState({ editor: false })],
+        [() => ui.setState({ overlay: "pause" }), () => ui.setState({ overlay: null })],
+        [() => ui.setState({ isModeLoading: true }), () => ui.setState({ isModeLoading: false })],
+        [() => network.setState({ connected: false }), () => network.setState({ connected: true })],
+        [() => combat.setState({ scope: true }), () => combat.setState({ scope: false })],
+      ];
+      for (const [enter, leave] of blocked) {
+        await act(async () => enter());
+        assert.equal(camera.canCycleDrivingCamera(), false);
+        await stroke("KeyC"); await stroke("F6"); await tap(8);
+        assert.equal(game.getState().camera, "DEFAULT");
+        await act(async () => leave()); await poll();
+      }
+      const field = document.createElement("input"); document.body.append(field); await act(async () => field.focus());
+      await key("keydown", "KeyC", field); await tap(8);
+      assert.equal(game.getState().camera, "DEFAULT", "typing cannot change camera"); field.remove();
+    });
+    await check("View chords retain cockpit, chat and tactical routing; Start still pauses with neutral rearm", async () => {
+      let chats = 0; const onChat = () => chats++;
+      window.addEventListener("avenlab:chat-toggle", onChat);
+      try {
+        await button(4, true); await tap(8); assert.equal(ui.getState().overlay, "cockpit"); assert.equal(game.getState().camera, "DEFAULT");
+        await button(4, false); await act(async () => ui.setState({ overlay: null })); await poll();
+        await button(5, true); await tap(8); assert.equal(chats, 1); assert.equal(game.getState().camera, "DEFAULT");
+        await button(5, false); await poll();
+        await act(async () => network.setState({ snapshot: { ...network.getState().snapshot, received_at_ms: performance.now() } }));
+        await button(4, true); await button(5, true); await tap(8);
+        assert.equal(ui.getState().overlay, "tactical"); assert.equal(chats, 1); assert.equal(game.getState().camera, "DEFAULT");
+        await button(4, false); await button(5, false); await tap(9); assert.equal(ui.getState().overlay, null);
+        await poll(); await button(7, true); await tap(9); assert.equal(ui.getState().overlay, "pause");
+        await tap(9); assert.equal(ui.getState().overlay, null); await poll();
+        assert.equal(input.getState().input.throttle, 0, "held accelerator must rearm after pause");
+        await button(7, false); await button(7, true); assert.equal(input.getState().input.throttle, 1);
+      } finally { window.removeEventListener("avenlab:chat-toggle", onChat); }
+    });
+    await check("focused recorder owns View; Shift+F3 still opens diagnostics without changing camera", async () => {
+      await stroke("F3", { shiftKey: true });
+      assert.equal(recorder.getState().focused, true); assert.equal(rendering.getState().overlay, true);
+      await tap(8); assert.equal(recorder.getState().focused, false); assert.equal(recorder.getState().expanded, false);
+      assert.equal(game.getState().camera, "DEFAULT");
+      await tap(8); assert.equal(game.getState().camera, "FIRST_PERSON", "passive diagnostics do not own driving View");
+    });
+    await check("fresh live pedal/stick/button activity changes automatic hints without drift or held-input theft", async () => {
+      reportMenuDevice("touch"); pad.axes[0] = .1; await poll(); assert.equal(activeMenuDevice.getState(), "touch");
+      pad.axes[0] = .7; await poll(); assert.equal(activeMenuDevice.getState(), "controller");
+      reportMenuDevice("keyboard"); await poll(); assert.equal(activeMenuDevice.getState(), "keyboard");
+      pad.axes[0] = 0; await poll(); await button(7, false, .2);
+      assert.equal(activeMenuDevice.getState(), "controller", "a partial analog trigger counts before pressed=true");
+      reportMenuDevice("touch"); await poll(); assert.equal(activeMenuDevice.getState(), "touch");
+      await button(7, false, 0); await act(async () => hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } } }));
+      pad.axes[1] = -.8; await poll(); assert.equal(activeMenuDevice.getState(), "controller", "walking stick is live device activity");
+      reportMenuDevice("touch"); await tap(0); assert.equal(activeMenuDevice.getState(), "controller", "walking jump also counts");
+    });
+    await check("on-foot Space jumps instead of activating the focused interaction button", async () => {
+      await act(async () => hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } } }));
+      const target = document.getElementById("foot-button"), before = clicks;
+      await act(async () => target.focus());
+      assert.equal((await key("keydown", "Space", target)).defaultPrevented, true);
+      assert.equal((await key("keyup", "Space", target)).defaultPrevented, true);
+      hubControls.sendHubMotion(socket, performance.now(), false);
+      assert.equal(sent.at(-1).type, "hub_motion"); assert.equal(sent.at(-1).jump, 1);
+      assert.equal(input.getState().input.brake, 0); assert.equal(clicks, before);
+    });
+    await check("legacy F driving collisions are repaired individually while unrelated custom keys survive", async () => {
+      const saved = { ...DEFAULT_BINDINGS, forward: "KeyF", reverse: "KeyW", left: "Digit1", fire: "KeyU", revive: "Digit3" };
+      const migrated = sanitizeBindings(saved);
+      for (const action of Object.keys(DEFAULT_BINDINGS).filter(action => action !== "forward")) assert.equal(migrated[action], saved[action], action);
+      assert.notEqual(migrated.forward, "KeyF"); assert.notEqual(migrated.forward, "KeyW");
+      assert.equal(new Set(Object.values(migrated)).size, Object.keys(DEFAULT_BINDINGS).length);
+      for (const action of DRIVING_ACTIONS) assert.equal(isBindingKey(action, "KeyF"), false);
+      assert.equal(isBindingKey("fire", "KeyF"), true, "legacy combat fire keeps its contextual default");
+      await act(async () => { preferences.getState().update({ bindings: saved }); hub.setState({ world: 4, actors: {}, pending: null }); });
+      await stroke("KeyF"); assert.equal(sent.at(-1).type, "hub_interact"); assert.equal(input.getState().input.throttle, 0);
+      await act(async () => hub.setState({ pending: null })); await tap(3);
+      assert.equal(sent.at(-1).type, "hub_interact", "controller Y uses the same entry request");
+    });
+    await check("vehicle/map/inspection control transfers release held pad input and require neutral", async () => {
+      for (const patch of [{ selectedVehicle: "sierra" }, { selectedMap: "other" }, { editor: true }, { screen: "game-screen" }]) {
+        await button(7, true); assert.equal(input.getState().input.throttle, 1);
+        await act(async () => game.setState(patch)); assert.equal(input.getState().input.throttle, 0);
+        if (patch.editor) await act(async () => game.setState({ editor: false }));
+        await poll(); assert.equal(input.getState().input.throttle, 0);
+        await button(7, false);
+      }
+    });
+  } finally {
+    if (root) await act(async () => root.unmount());
+    transport?.disconnectRustServer(); await vite?.close(); dom.window.close();
+    for (const [key, value] of old) if (value) Object.defineProperty(globalThis, key, value); else delete globalThis[key];
+  }
+});

@@ -188,6 +188,11 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
         await new Promise((resolve) => setTimeout(resolve, 60));
       });
     };
+    const openDetails = () => act(async () => {
+      document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", {
+        code: "F3", key: "F3", shiftKey: true, bubbles: true, cancelable: true,
+      }));
+    });
     await wait(60);
 
     await t.test(
@@ -388,7 +393,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
       },
     );
     await t.test(
-      "the default debug tab opens the overlay without recording, by mouse or controller",
+      "the Debugger Captures tab opens the overlay without recording, by mouse or controller",
       async () => {
         const captures = recorder.runs.length;
         function DebugHarness() {
@@ -408,6 +413,8 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
           root.render(h(DebugHarness));
         });
         await button(false);
+        const capturesTab = () => [...document.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.includes("Captures"));
+        await act(async () => capturesTab().click());
         const row = () =>
           document.querySelector('[data-menu-row="performance-overlay"]');
         assert.match(row().textContent, /Open performance overlay/);
@@ -420,6 +427,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
           rendering.getState().update({ overlay: false });
           ui.setState({ overlay: "debug_menu" });
         });
+        await act(async () => capturesTab().click());
         await button(true);
         assert.equal(rendering.getState().overlay, true);
         assert.equal(ui.getState().overlay, null);
@@ -459,11 +467,11 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
       },
     );
     await t.test(
-      "View/Select owns recorder navigation, neutral-gates held sticks, and B returns to driving without handbrake",
+      "Shift+F3 opens recorder navigation, neutral-gates held sticks, and B returns to driving without handbrake",
       async () => {
         const playerMask = inputs.getState().input.playerMask;
         pad.axes[0] = 0.8;
-        await pressPad(8);
+        await openDetails();
         assert.equal(panel.getState().focused, true);
         assert.equal(panel.getState().expanded, true);
         await wait(300);
@@ -471,7 +479,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
         assert.equal(
           inputs.getState().input.playerMask,
           playerMask,
-          "View must not toggle CAN dump",
+          "diagnostics entry must not toggle CAN dump",
         );
         pad.axes[0] = 0;
         await wait(60);
@@ -501,7 +509,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
     await t.test(
       "a fresh controller A starts once from the inspector and restores compact driving controls",
       async () => {
-        await pressPad(8);
+        await openDetails();
         assert.equal(panel.getState().focused, true);
         await button(true);
         assert.equal(recorder.capturing, true);
@@ -527,7 +535,7 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
       "controller Export opens a format picker without exporting until a fresh confirmation",
       async () => {
         const count = downloads.length;
-        await pressPad(8);
+        await openDetails();
         await pressPad(13);
         assert.equal(
           document.activeElement.dataset.performanceControl,
@@ -560,12 +568,12 @@ test("overlay recording, keyboard/controller shortcuts, countdown and labeled do
           /BRZ \/ FAST \/ 500M \/ SHADOWS OFF/,
         );
         await key();
-        await pressPad(8);
+        await openDetails();
         assert.equal(panel.getState().focused, true);
         await act(async () => ui.setState({ overlay: "pause" }));
         assert.equal(panel.getState().focused, false);
         await act(async () => ui.setState({ overlay: null }));
-        await pressPad(8);
+        await openDetails();
         assert.equal(panel.getState().focused, true);
         await act(async () => rendering.getState().update({ overlay: false }));
         assert.equal(panel.getState().focused, false);
