@@ -1,0 +1,81 @@
+{
+  "method": "Settled120Hz live mixer samples; real shipped rig fixture and actual GLB ankle/ball bone clearance against their standing baseline.",
+  "rows": [
+    {
+      "asset": "rig-fixture",
+      "hero": "Vesper",
+      "rootRise": {
+        "min": -0.143457130991849,
+        "max": -0.06166738829563571
+      },
+      "contactSamples": 172,
+      "contactRise": {
+        "min": -0.13838924326228833,
+        "max": -0.062133350268341485
+      },
+      "flightSamples": 59,
+      "flightRise": {
+        "min": -0.143457130991849,
+        "max": -0.06320204713795041
+      },
+      "maxBothFeetClearance": 0.0902024438423154
+    },
+    {
+      "asset": "rig-fixture",
+      "hero": "Rook",
+      "rootRise": {
+        "min": -0.14469538414130267,
+        "max": -0.052810038417617645
+      },
+      "contactSamples": 171,
+      "contactRise": {
+        "min": -0.13924949041441062,
+        "max": -0.061107593500427486
+      },
+      "flightSamples": 61,
+      "flightRise": {
+        "min": -0.14469538414130267,
+        "max": -0.052810038417617645
+      },
+      "maxBothFeetClearance": 0.09317976802587584
+    },
+    {
+      "asset": "actual-glb",
+      "hero": "Vesper",
+      "rootRise": {
+        "min": -0.14345722610833855,
+        "max": -0.061667855750493196
+      },
+      "contactSamples": 172,
+      "contactRise": {
+        "min": -0.13838794594442402,
+        "max": -0.06213302966477799
+      },
+      "flightSamples": 59,
+      "flightRise": {
+        "min": -0.14345722610833855,
+        "max": -0.06320309418013308
+      },
+      "maxBothFeetClearance": 0.090199099961626
+    },
+    {
+      "asset": "actual-glb",
+      "hero": "Rook",
+      "rootRise": {
+        "min": -0.14469538111519586,
+        "max": -0.05281003805901893
+      },
+      "contactSamples": 171,
+      "contactRise": {
+        "min": -0.139249487968784,
+        "max": -0.06110759235076935
+      },
+      "flightSamples": 61,
+      "flightRise": {
+        "min": -0.14469538111519586,
+        "max": -0.05281003805901893
+      },
+      "maxBothFeetClearance": 0.09317976981536195
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { useVisualAlignmentStore } from '../../store/presentation/visualAlignmen
 import type { RosterEntity } from '../rosterSelector';
 import profiles from './roadLensGeometry.json';
 import outlets from './exhaustOutlets.json';
+import { starterDriverModel } from '../../utils/starterDriverCamera';
 
 export type RoadLensProfile = {floor:number; mounts:number[][]; xyz:string; role:string; indices:string; uv?:string; mask?:string};
 export const lensProfiles:Record<string,RoadLensProfile> = profiles;
@@ -31,8 +32,11 @@ export function modelOffset(car:RosterEntity, out:Vector3) {
   const id=car.vehicle_id??'';
   const report=useVisualAlignmentStore.getState().reports[car.id];
   if (report?.model===id) return out.fromArray(report.offset);
+  // Camera, hero and vehicle effects share this fallback. Starter aliases use
+  // the canonical source floor, while an exact full-rig report always wins.
   const floor=(car.collider?.nominal_wheel_center_y??0)-(car.collider?.wheel_radius??.33);
-  return out.set(0,floor-(lensProfiles[id]?.floor??0),0);
+  const source=lensProfiles[id]??lensProfiles[starterDriverModel(id)??''];
+  return out.set(0,floor-(source?.floor??0),0);
 }
 export function placeModel(body:Object3D,car:RosterEntity,offset:Vector3) {
   modelOffset(car,offset);

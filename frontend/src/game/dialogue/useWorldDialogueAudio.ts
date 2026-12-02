@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { peekVehicleAudio, unlockVehicleAudio } from "../../audio/sharedAudio";
+import { useUIStore } from "../../store/menus/uiStore";
+import { useGarageParking } from "../preview/garageParkingStore";
+import { characterSpeech } from "./characterSpeech";
 
 const decoded = new Map<string, Promise<AudioBuffer | null>>();
 function take(context: AudioContext, url: string) {
@@ -14,11 +17,14 @@ function take(context: AudioContext, url: string) {
 
 /** Recorded NPC speech uses the existing audio context and never delays a job. */
 export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?: string; expiresAt: number } | null) {
+  const worldVisible = useUIStore(s => s.screen === "sandbox" && !s.overlay && !s.isModeLoading);
+  const departing = useGarageParking(s => Boolean(s.departurePhase || s.committingDeparture));
+  const audible = enabled && worldVisible && !departing;
   const [ready, setReady] = useState<AudioContext | null>(null);
   const playing = useRef<(() => void) | null>(null);
   const played = useRef<string | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!audible) return;
     let context: AudioContext | undefined;
     const update = () => setReady(context?.state === "running" ? context : null);
     const watch = (next: AudioContext | undefined) => {
@@ -32,28 +38,34 @@ export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?
       context?.removeEventListener("statechange", update);
       for (const event of ["pointerdown", "pointerup", "click", "keydown"]) window.removeEventListener(event, unlock, true);
     };
-  }, [enabled]);
+  }, [audible]);
+  useLayoutEffect(() => () => { playing.current?.(); }, [audible]);
   const id = line?.id, url = line?.url, expiresAt = line?.expiresAt;
   useEffect(() => {
     playing.current?.();
-    if (!enabled || !id || !url || !ready || document.hidden || played.current === id) return;
+    if (!audible || !id || !url || !ready || document.hidden || played.current === id) return;
     let cancelled = false;
+    let source: AudioBufferSourceNode | null = null, gain: GainNode | null = null;
+    const stop = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (source) { source.onended = null; source.stop(); source.disconnect(); }
+      gain?.disconnect(); lease?.release();
+      if (playing.current === stop) playing.current = null;
+    };
+    const lease = characterSpeech.reserve("npc", `npc:${id}`, stop);
+    if (!lease) return;
+    playing.current = stop;
     void take(ready, url).then(buffer => {
-      if (!buffer || cancelled || document.hidden || ready.state !== "running" || performance.now() >= (expiresAt ?? 0)) return;
-      const source = ready.createBufferSource(), gain = ready.createGain();
+      if (!buffer || cancelled || !lease.current() || document.hidden || ready.state !== "running" || performance.now() >= (expiresAt ?? 0)) { stop(); return; }
+      source = ready.createBufferSource(); gain = ready.createGain();
       source.buffer = buffer; gain.gain.value = .8;
       source.connect(gain).connect(ready.destination);
-      let stopped = false;
-      const stop = () => {
-        if (stopped) return; stopped = true;
-        source.onended = null; source.stop(); source.disconnect(); gain.disconnect();
-        if (playing.current === stop) playing.current = null;
-      };
       source.onended = stop; playing.current = stop; played.current = id; source.start();
-    });
-    const visibility = () => { if (document.hidden) { cancelled = true; playing.current?.(); } };
+    }).catch(stop);
+    const visibility = () => { if (document.hidden) stop(); };
     document.addEventListener("visibilitychange", visibility);
-    return () => { cancelled = true; playing.current?.(); document.removeEventListener("visibilitychange", visibility); };
-  }, [enabled, id, url, expiresAt, ready]);
-  return Boolean(enabled && id && url && !ready);
+    return () => { stop(); document.removeEventListener("visibilitychange", visibility); };
+  }, [audible, id, url, expiresAt, ready]);
+  return Boolean(audible && id && url && !ready);
 }

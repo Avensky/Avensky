@@ -6,14 +6,17 @@ import {useUIStore} from '../store/menus/uiStore';
 import {useGameStore} from '../store/presentation/gameStore';
 import {inputRef} from '../store/input/inputStore';
 import {useWorldStore} from '../store/world/worldStore';
+import {useSocialStore} from '../store/social/socialStore';
+import {useGarageParking} from '../game/preview/garageParkingStore';
 import {useVehicleAudioSettings} from './vehicleAudioSettings';
 import {peekVehicleAudio,unlockVehicleAudio} from './sharedAudio';
 import {createVehicleAudioEngine} from './vehicleAudioEngine';
 import {createVehicleSoundProjector,selectAudibleVehicles} from './vehicleSoundModel';
 import {tunnelReverbAt} from './audioEnvironment';
+import {silenceRecordedVehicleEngine,updateRecordedVehicleEngine} from './recordedVehicleEngine';
+import {freshVehicleAudioReceipt,VEHICLE_AUDIO_INTERVAL_MS} from './vehicleAudioTiming';
 
-export const VEHICLE_AUDIO_INTERVAL_MS=50;
-export const VEHICLE_AUDIO_STALE_MS=400;
+export {VEHICLE_AUDIO_INTERVAL_MS,VEHICLE_AUDIO_STALE_MS} from './vehicleAudioTiming';
 
 /** Mount once in VehicleScene. A 20 Hz imperative mixer keeps audio off both
  * React's render path and the high-frequency snapshot subscription graph. */
@@ -23,27 +26,35 @@ export function VehicleAudioScene(){
     const audio=createVehicleAudioEngine(),position=new Vector3(),forward=new Vector3(),up=new Vector3();
     const projector=createVehicleSoundProjector(),retained=new Set<string>();
     let room:number|null=null,lastTick=0,timer:number|null=null;
-    const silence=()=>{audio.silence();projector.clear();retained.clear();};
+    const silence=()=>{audio.silence();silenceRecordedVehicleEngine();projector.clear();retained.clear();};
     const update=()=>{
       const net=useNetworkStore.getState(),settings=useVehicleAudioSettings.getState(),ui=useUIStore.getState();
       const snapshot=net.snapshot,now=performance.now(),received=snapshot?.received_at_ms;
-      const fresh=net.connected&&snapshot&&typeof received==='number'&&Number.isFinite(received)&&now>=received&&now-received<=VEHICLE_AUDIO_STALE_MS;
+      const fresh=snapshot&&freshVehicleAudioReceipt(net.connected,received,now);
       if(document.hidden||!fresh||!settings.enabled||settings.master<=0||!useGameStore.getState().sound||
-         ui.screen!=='sandbox'||ui.overlay!==null||ui.isModeLoading||!peekVehicleAudio()){
+         ui.screen!=='sandbox'||ui.overlay!==null||ui.isModeLoading||useGarageParking.getState().committingDeparture||!peekVehicleAudio()){
         silence();lastTick=now;return;
       }
-      if(net.room_id!==room){silence();room=net.room_id;}
+      // First admission may already own the garage's continuous engine. Only
+      // a change from an existing room releases it, not this mixer's first tick.
+      if(net.room_id!==room){if(room!==null)silence();room=net.room_id;}
       camera.getWorldPosition(position);camera.getWorldDirection(forward);up.set(0,1,0).applyQuaternion(camera.quaternion).normalize();
       const ear=position.toArray() as [number,number,number];
       const selected=selectAudibleVehicles(snapshot.entities,ear,net.playerId,settings.maxVoices,retained);
       retained.clear();
       const states=selected.map(({entity})=>{
         retained.add(entity.id);
-        return projector.project(entity,received/1000,entity.id===net.playerId?inputRef.current:undefined);
+        return projector.project(entity,received!/1000,entity.id===net.playerId?inputRef.current:undefined);
       });
       projector.retain(retained);
+      const local=selected.find(({entity})=>entity.id===net.playerId)?.entity;
+      const localState=states.find(state=>state.id===net.playerId),profile=useSocialStore.getState().view?.profile;
+      const recorded=updateRecordedVehicleEngine(local&&typeof local.vehicle_id==='string'&&localState&&profile&&net.room_id!==null?{
+        accountId:profile.id,characterId:profile.active_character_id??null,playerId:local.id,
+        roomId:net.room_id,vehicleId:local.vehicle_id,respawns:localState.respawns,
+      }:undefined,localState,settings);
       audio.update(states,{position:ear,forward:forward.toArray() as [number,number,number],up:up.toArray() as [number,number,number]},settings,
-        (now-lastTick)/1000,tunnelReverbAt(useWorldStore.getState().map,ear));
+        (now-lastTick)/1000,tunnelReverbAt(useWorldStore.getState().map,ear),recorded&&local?{id:local.id,feed:recorded}:undefined);
       lastTick=now;
     };
     const unlock=(event:Event)=>{if(event.isTrusted&&useVehicleAudioSettings.getState().enabled)unlockVehicleAudio();};
@@ -57,7 +68,7 @@ export function VehicleAudioScene(){
     return()=>{
       if(timer!==null)window.clearInterval(timer);
       window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);
-      document.removeEventListener('visibilitychange',visibility);audio.dispose();
+      document.removeEventListener('visibilitychange',visibility);audio.dispose();silenceRecordedVehicleEngine();
     };
   },[camera]);
   return null;

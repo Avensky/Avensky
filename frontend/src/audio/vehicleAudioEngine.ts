@@ -2,12 +2,13 @@ import {peekVehicleAudio,smoothAudioParam,type SharedVehicleAudio} from './share
 import {synthesizeVehicleLoop,SAMPLE_RATE,type ProceduralSample} from './proceduralSamples.ts';
 import type {VehicleAudioSettings} from './audioSettings.ts';
 import type {VehicleSoundState,AudioPoint} from './vehicleSoundModel.ts';
+import type {ExternalEngineFeed} from './recordedEngineContinuity.ts';
 
 export type AudioListenerPose={position:AudioPoint;forward:AudioPoint;up:AudioPoint};
 type Voice={
   family:string; mixer:GainNode; panner:PannerNode; distance:BiquadFilterNode; wet:GainNode;
-  engine:AudioBufferSourceNode; exhaust:BiquadFilterNode; intake:BiquadFilterNode;
-  idle:GainNode; load:GainNode; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
+  engine?:{source:AudioBufferSourceNode;exhaust:BiquadFilterNode;intake:BiquadFilterNode;idle:GainNode;load:GainNode};
+  external?:ExternalEngineFeed; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
   turbine:OscillatorNode; turbineFilter:BiquadFilterNode; turbineGain:GainNode; air:AudioBufferSourceNode; airGain:GainNode;
   nodes:AudioNode[]; sources:(AudioBufferSourceNode|OscillatorNode)[];
   spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
@@ -33,6 +34,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
   };
   const releaseVoice=(id:string)=>{
     const voice=voices.get(id);if(!voice)return;
+    voice.external?.route(null);
     for(const source of voice.sources){try{source.stop();}catch{/* already ended */}}
     for(const node of voice.nodes)node.disconnect();
     voices.delete(id);
@@ -55,7 +57,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     echoFilter.connect(echoReturn).connect(mix);
     graph={context,mix,echo,echoFilter,feedback,echoReturn};return graph;
   };
-  const makeVoice=(state:VehicleSoundState,g:Graph)=>{
+  const makeVoice=(state:VehicleSoundState,g:Graph,external?:ExternalEngineFeed)=>{
     const c=g.context,nodes:AudioNode[]=[],sources:(AudioBufferSourceNode|OscillatorNode)[]=[];
     const gain=()=>{const n=c.createGain();n.gain.value=0;nodes.push(n);return n;};
     const filter=(type:BiquadFilterType)=>{const n=c.createBiquadFilter();n.type=type;nodes.push(n);return n;};
@@ -67,10 +69,14 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     panner.panningModel='equalpower';panner.distanceModel='inverse';
     panner.refDistance=state.profile.referenceDistance;panner.maxDistance=250;panner.rolloffFactor=1.15;
     mixer.connect(distance).connect(panner);panner.connect(g.mix);panner.connect(wet).connect(g.echo);
-    const engine=source(state.profile.family),exhaust=filter('lowpass'),intake=filter('bandpass'),idle=gain(),load=gain();
-    intake.frequency.value=1400;intake.Q.value=.7;exhaust.Q.value=.7;
-    engine.connect(exhaust).connect(idle).connect(mixer);
-    engine.connect(intake).connect(load).connect(mixer);
+    let engine:Voice['engine'];
+    if(!external){
+      const loop=source(state.profile.family),exhaust=filter('lowpass'),intake=filter('bandpass'),idle=gain(),load=gain();
+      intake.frequency.value=1400;intake.Q.value=.7;exhaust.Q.value=.7;
+      loop.connect(exhaust).connect(idle).connect(mixer);
+      loop.connect(intake).connect(load).connect(mixer);
+      engine={source:loop,exhaust,intake,idle,load};
+    }
     const texture=source(state.profile.tracks?'track':state.profile.marine?'air':'friction'),
       surface=filter('bandpass'),surfaceGain=gain();
     texture.connect(surface).connect(surfaceGain).connect(mixer);
@@ -79,7 +85,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     const air=source('air'),airFilter=filter('highpass'),airGain=gain();
     airFilter.frequency.value=1600;air.connect(airFilter).connect(airGain).connect(mixer);
     for(const s of sources)s.start();
-    const voice:Voice={family:state.profile.family,mixer,panner,distance,wet,engine,exhaust,intake,idle,load,
+    const voice:Voice={family:state.profile.family,mixer,panner,distance,wet,engine,external,
       texture,surface,surfaceGain,turbine,turbineFilter,turbineGain,air,airGain,nodes,sources,spool:0,burst:0,
       previousLoad:state.load,previousGear:state.gear,respawns:state.respawns};
     voices.set(state.id,voice);return voice;
@@ -101,12 +107,17 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     }else{listener.setPosition(...pose.position);listener.setOrientation(...pose.forward,...pose.up);}
   };
   return {
-    update(states:readonly VehicleSoundState[],listener:AudioListenerPose,settings:VehicleAudioSettings,delta=.05,enclosure=0){
+    update(states:readonly VehicleSoundState[],listener:AudioListenerPose,settings:VehicleAudioSettings,delta=.05,enclosure=0,
+      recorded?:{id:string;feed:ExternalEngineFeed}){
       const runtime=getRuntime();
       if(!runtime||runtime.context.state!=='running'||!settings.enabled||settings.master<=0){releaseGraph();return;}
       const selected=states.filter(s=>s.running||s.rolling>.01||s.slip>.01).slice(0,Math.min(6,settings.maxVoices));
       if(!selected.length){releaseGraph();return;}
+      const continuing=!graph&&!!recorded;
       const g=init(runtime),now=g.context.currentTime,dt=Math.min(.2,Math.max(.01,delta));
+      // The transferred engine is already audible. Do not restart a graph fade
+      // from zero when it moves from the garage output to the live car mixer.
+      if(continuing)g.mix.gain.value=1;
       const wanted=new Set(selected.map(s=>s.id));
       // Release old slots before allocating any replacement: the cap is hard.
       for(const id of voices.keys())if(!wanted.has(id))releaseVoice(id);
@@ -114,8 +125,10 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
       smoothAudioParam(g.mix.gain,1,now,.05);
       for(const state of selected){
         if(!wanted.has(state.id))continue;
-        if(voices.get(state.id)?.family!==state.profile.family)releaseVoice(state.id);
-        const v=voices.get(state.id)??makeVoice(state,g);
+        const external=recorded?.id===state.id?recorded.feed:undefined;
+        const old=voices.get(state.id);
+        if(old&&(old.family!==state.profile.family||old.external!==external))releaseVoice(state.id);
+        const v=voices.get(state.id)??makeVoice(state,g,external);
         if(v.respawns!==state.respawns){v.spool=0;v.burst=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
         const distance=Math.hypot(state.position[0]-listener.position[0],state.position[1]-listener.position[1],state.position[2]-listener.position[2]);
         const location:AudioPoint=settings.spatial?state.position:[
@@ -126,11 +139,13 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         positionPanner(v.panner,location,now);
         smoothAudioParam(v.distance.frequency,Math.max(850,15000/(1+distance*.035)),now,.12);
         const throttle=normalized(state.load),running=state.running?1:0;
-        smoothAudioParam(v.engine.playbackRate,Math.max(.2,Math.min(8,state.rpm/state.profile.baseRpm)),now,.05);
-        smoothAudioParam(v.idle.gain,running*settings.engines*(.1+throttle*.06),now);
-        smoothAudioParam(v.load.gain,running*settings.engines*throttle*.14,now);
-        smoothAudioParam(v.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900)+throttle*4200,now);
-        smoothAudioParam(v.intake.frequency,650+state.rpm*.32,now);
+        if(v.engine){
+          smoothAudioParam(v.engine.source.playbackRate,Math.max(.2,Math.min(8,state.rpm/state.profile.baseRpm)),now,.05);
+          smoothAudioParam(v.engine.idle.gain,running*settings.engines*(.1+throttle*.06),now);
+          smoothAudioParam(v.engine.load.gain,running*settings.engines*throttle*.14,now);
+          smoothAudioParam(v.engine.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900)+throttle*4200,now);
+          smoothAudioParam(v.engine.intake.frequency,650+state.rpm*.32,now);
+        }
         const surfaceLevel=state.profile.tracks?state.rolling*settings.tracks*.16:
           state.profile.marine?state.rolling*settings.tracks*.07:
           (state.rolling*.018+state.slip*.12)*settings.tires;
@@ -149,6 +164,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         smoothAudioParam(v.turbineGain.gain,state.profile.turbo?v.spool*settings.turbo*.021:0,now,.08);
         smoothAudioParam(v.airGain.gain,(state.boost?settings.nitrous*.085:0)+v.burst*settings.turbo*.13,now,.025);
         smoothAudioParam(v.wet.gain,settings.echo*(.025+normalized(enclosure)*.6),now,.25);
+        v.external?.route(v.mixer);
       }
     },
     // Menus, stale snapshots, world changes and hidden tabs all release loop

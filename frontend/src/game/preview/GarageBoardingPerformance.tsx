@@ -4,11 +4,23 @@ import type { Group } from "three";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 import { boardGarageCar } from "./boardGarageCar";
+import { useUIStore } from "../../store/menus/uiStore";
 
 export function GarageBoardingPerformance({ model, characterId }: { model: VehicleModelId; characterId?: string }) {
   const boarding = useRef<ReturnType<typeof boardGarageCar> | null>(null);
   const elapsed = useRef(0);
   const scene = useThree(s => s.scene), invalidate = useThree(s => s.invalidate);
+  const committing = useGarageParking(s => s.committingDeparture);
+  const inWorld = useUIStore(s => s.screen === "sandbox");
+  const held = committing && inWorld;
+  useLayoutEffect(() => {
+    if (!held) return;
+    // Stop every old controller before the deferred hero lease can transfer.
+    // The frozen garage pixels remain visible during the world reveal; its
+    // eventual unmount must not restore bones on the now-live world actor.
+    boarding.current?.dispose();
+    boarding.current = null;
+  }, [held]);
   useLayoutEffect(() => {
     elapsed.current = 0;
     if (!characterId) {
@@ -29,7 +41,7 @@ export function GarageBoardingPerformance({ model, characterId }: { model: Vehic
   }, [invalidate, model, characterId]);
   useFrame((_, delta) => {
     const session = useGarageParking.getState();
-    if (!session.departurePhase) return;
+    if (!session.departurePhase || held) return;
     if (!boarding.current) {
       const actor = scene.getObjectByName("roster-character-pivot") as Group | undefined;
       const actorAsset = actor?.userData.actorAsset;

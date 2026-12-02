@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createServer } from 'vite';
 import { loadWardrobeGeometry } from '../scripts/load-wardrobe-geometry.mjs';
-import { HUB_GAITS, gaitCycleDistance, sampleGaitFoot } from '../src/game/hub/hubGait.ts';
+import { HUB_GAITS, gaitCycleDistance, sampleGaitFoot, sampleHubGait } from '../src/game/hub/hubGait.ts';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 function segmentDistance(a, b, c, d) {
@@ -61,6 +61,16 @@ test('stance contact matches resolved ground speed and swing has a separate reco
       if (!sampleGaitFoot(index / 1000, kind).contact && !sampleGaitFoot(index / 1000 + .5, kind).contact) ++flight;
     }
     assert.equal(flight > 0, kind === 'run', 'walk keeps support while running has a distinct flight interval');
+  }
+});
+
+test('running pelvis passes through toe-off and landing without a height step', () => {
+  const epsilon = 1e-6;
+  for (const boundary of [0, HUB_GAITS.run.contact, .5, .5 + HUB_GAITS.run.contact]) {
+    const before = sampleHubGait(boundary - epsilon, 'run');
+    const after = sampleHubGait(boundary + epsilon, 'run');
+    assert.ok(Math.abs(after.rise - before.rise) < .00001,
+      `running stays continuous across phase ${boundary}; a hidden pelvis step cannot be repaired by clip interpolation`);
   }
 });
 

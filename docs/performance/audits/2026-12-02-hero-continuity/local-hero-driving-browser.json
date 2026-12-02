@@ -1,0 +1,438 @@
+{
+  "sourceRef": "working-tree",
+  "head": "1191f88dd01559204cb7ecf13b040d0e3394210c",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "sourceInputs": {
+    "src/game/characters/preparedHeroLease.ts": "c983e900522b17caed65b903df4ed8f36730a063d92996a092fa6c9d04d71f6f",
+    "src/game/characters/usePreparedHero.ts": "70a6bfb8e08b25ead805234ffa10711389a515daac2b1b1da4fa893e568a35c1",
+    "src/game/characters/villagerModel.ts": "ba678f429ba19924acb11ed761010f2ea85efd24be5f752c7f77c7d7b8843a58",
+    "src/game/characters/wardrobePreviewAssets.ts": "1276428b7677125c435af103d76c96f4addd7f933c11c7cb5d8a90bfb909481e",
+    "src/game/hub/HubCharacter.tsx": "745294220b29507fd7eb3d00b38ca6e2cf7e1edc2cfeec1fd825254e74b8e5c6",
+    "src/game/hub/HubAvatars.tsx": "513e6c59e3f92b2eeb60c5dc70c0c80ab84966c3a1573803f5d0e6b8adec2741",
+    "src/vehicles/GameplayDrivers.tsx": "c12a94840304965ce75ceefa614db954f5c5fad8a9628ad0f4a405ef6b32494d",
+    "src/vehicles/drivers/LocalHeroDriver.tsx": "cfd9753528f9b91900e515da2904589cd636fb49d0761dcd6654532ed8ed8e14",
+    "src/vehicles/drivers/localHeroSeat.ts": "c26eb6affd1c74dee403a0d926d880fca105afd9df7682ded28c3fcd82746ae6",
+    "src/utils/starterDriverCamera.ts": "c167a7dbb70c8939d9d0d7ebd18575090d2ce74bb7cde32f74707f678aca1368",
+    "src/components/PlayerCameraControls.tsx": "b6836704c7113cead2d2ed5155748fd842c431d8c45ab165ffdf52094c242fe2",
+    "src/effects/Cameras.tsx": "b01af2821fe5e0ca3089a4198fc65a9bbc27bd63ee45773560113a1b3ea1e291",
+    "previews/local-hero-driving-audit.ts": "ea348e0d3b100428356928d5dc1b9b074ce3f03f236179b9c65d4ff5a5bbd435"
+  },
+  "assetInputs": {
+    "models/characters/villagers/villager-female/villager-female.portrait.glb": {
+      "bytes": 5499572,
+      "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592"
+    },
+    "models/characters/villagers/villager-male/villager-male.glb": {
+      "bytes": 20177128,
+      "sha256": "7064be29916b18762c5c8df289d1fd662cbfa08397918133a4f21f34c9d9c0c3"
+    },
+    "models/vehicles/land/sports-cars/brz/model.glb": {
+      "bytes": 18193436,
+      "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d"
+    },
+    "models/vehicles/land/sports-cars/ae86/model.glb": {
+      "bytes": 2622332,
+      "sha256": "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8"
+    }
+  },
+  "measurements": {
+    "Vesper": {
+      "prepares": 1,
+      "prepareMs": 111.59999999962747,
+      "lifecycle": {
+        "extraPreparationCount": 0,
+        "overlapWaited": true,
+        "oldParentPreserved": true,
+        "sameRoot": true,
+        "sourceAssetRequestsDuringHandoff": 0
+      },
+      "variants": {
+        "brz": {
+          "exterior": {
+            "draws": 311,
+            "triangles": 243083,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              0.46463378773583275,
+              0.32532444694773743,
+              -0.1699999695805607
+            ],
+            "head": [
+              0.36000016280961517,
+              0.9340774301605409,
+              -0.19356523916151708
+            ],
+            "hands": [
+              [
+                0.5067823435276955,
+                0.8098646230005532,
+                0.1957739038360235
+              ],
+              [
+                0.21321720247545733,
+                0.8098648334362062,
+                0.19577232990174076
+              ]
+            ],
+            "parent": true
+          },
+          "chase": {
+            "draws": 323,
+            "triangles": 248592,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              0.46463378773583275,
+              0.32532444694773743,
+              -0.1699999695805607
+            ],
+            "head": [
+              0.36000016280961517,
+              0.9340774301605409,
+              -0.19356523916151708
+            ],
+            "hands": [
+              [
+                0.5067823435276955,
+                0.8098646230005532,
+                0.1957739038360235
+              ],
+              [
+                0.21321720247545733,
+                0.8098648334362062,
+                0.19577232990174076
+              ]
+            ],
+            "parent": true
+          },
+          "driver": {
+            "draws": 129,
+            "triangles": 157578,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              0.46463378773583275,
+              0.32532444694773743,
+              -0.1699999695805607
+            ],
+            "head": [
+              0.36000016280961517,
+              0.9340774301605409,
+              -0.19356523916151708
+            ],
+            "hands": [
+              [
+                0.5067823435276955,
+                0.8098646230005532,
+                0.1957739038360235
+              ],
+              [
+                0.21321720247545733,
+                0.8098648334362062,
+                0.19577232990174076
+              ]
+            ],
+            "parent": true
+          },
+          "baselineProceduralProxy": {
+            "draws": 300,
+            "triangles": 203238
+          }
+        },
+        "ae86": {
+          "exterior": {
+            "draws": 55,
+            "triangles": 774271,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              -0.29236621226416726,
+              0.34532444694773745,
+              -0.06999996958056072
+            ],
+            "head": [
+              -0.39699983719038484,
+              0.9540774301605409,
+              -0.0935652391615171
+            ],
+            "hands": [
+              [
+                -0.2346215317107421,
+                0.8809105736985755,
+                0.31786801130731734
+              ],
+              [
+                -0.5593789447206872,
+                0.8809108049327836,
+                0.3178664519123189
+              ]
+            ],
+            "parent": true
+          },
+          "chase": {
+            "draws": 56,
+            "triangles": 774438,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              -0.29236621226416726,
+              0.34532444694773745,
+              -0.06999996958056072
+            ],
+            "head": [
+              -0.39699983719038484,
+              0.9540774301605409,
+              -0.0935652391615171
+            ],
+            "hands": [
+              [
+                -0.2346215317107421,
+                0.8809105736985755,
+                0.31786801130731734
+              ],
+              [
+                -0.5593789447206872,
+                0.8809108049327836,
+                0.3178664519123189
+              ]
+            ],
+            "parent": true
+          },
+          "driver": {
+            "draws": 37,
+            "triangles": 606797,
+            "rootId": "990fd9eb-1a37-48c0-801b-8b880e68283a",
+            "hip": [
+              -0.29236621226416726,
+              0.34532444694773745,
+              -0.06999996958056072
+            ],
+            "head": [
+              -0.39699983719038484,
+              0.9540774301605409,
+              -0.0935652391615171
+            ],
+            "hands": [
+              [
+                -0.2346215317107421,
+                0.8809105736985755,
+                0.31786801130731734
+              ],
+              [
+                -0.5593789447206872,
+                0.8809108049327836,
+                0.3178664519123189
+              ]
+            ],
+            "parent": true
+          },
+          "baselineProceduralProxy": {
+            "draws": 44,
+            "triangles": 734426
+          }
+        }
+      }
+    },
+    "Rook": {
+      "prepares": 1,
+      "prepareMs": 7.200000001117587,
+      "lifecycle": {
+        "extraPreparationCount": 0,
+        "overlapWaited": true,
+        "oldParentPreserved": true,
+        "sameRoot": true,
+        "sourceAssetRequestsDuringHandoff": 0
+      },
+      "variants": {
+        "brz": {
+          "exterior": {
+            "draws": 314,
+            "triangles": 242326,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              0.4596920278361304,
+              0.2231335298674789,
+              -0.16999999459650383
+            ],
+            "head": [
+              0.35999996628412073,
+              0.941218290869074,
+              -0.18877471962793085
+            ],
+            "hands": [
+              [
+                0.5076418040513376,
+                0.810366220913779,
+                0.1914318771306818
+              ],
+              [
+                0.21235905587643666,
+                0.8103658558442044,
+                0.19143525782191623
+              ]
+            ],
+            "parent": true
+          },
+          "chase": {
+            "draws": 326,
+            "triangles": 247835,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              0.4596920278361304,
+              0.2231335298674789,
+              -0.16999999459650383
+            ],
+            "head": [
+              0.35999996628412073,
+              0.941218290869074,
+              -0.18877471962793085
+            ],
+            "hands": [
+              [
+                0.5076418040513376,
+                0.810366220913779,
+                0.1914318771306818
+              ],
+              [
+                0.21235905587643666,
+                0.8103658558442044,
+                0.19143525782191623
+              ]
+            ],
+            "parent": true
+          },
+          "driver": {
+            "draws": 133,
+            "triangles": 157748,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              0.4596920278361304,
+              0.2231335298674789,
+              -0.16999999459650383
+            ],
+            "head": [
+              0.35999996628412073,
+              0.941218290869074,
+              -0.18877471962793085
+            ],
+            "hands": [
+              [
+                0.5076418040513376,
+                0.810366220913779,
+                0.1914318771306818
+              ],
+              [
+                0.21235905587643666,
+                0.8103658558442044,
+                0.19143525782191623
+              ]
+            ],
+            "parent": true
+          },
+          "baselineProceduralProxy": {
+            "draws": 300,
+            "triangles": 203238
+          }
+        },
+        "ae86": {
+          "exterior": {
+            "draws": 58,
+            "triangles": 773514,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              -0.2973079721638696,
+              0.2431335298674789,
+              -0.06999999459650384
+            ],
+            "head": [
+              -0.3970000337158793,
+              0.9612182908690741,
+              -0.08877471962793085
+            ],
+            "hands": [
+              [
+                -0.2336843549420209,
+                0.8814750269935907,
+                0.3135498545875227
+              ],
+              [
+                -0.5603146517447368,
+                0.881474674871898,
+                0.31355322888959647
+              ]
+            ],
+            "parent": true
+          },
+          "chase": {
+            "draws": 59,
+            "triangles": 773681,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              -0.2973079721638696,
+              0.2431335298674789,
+              -0.06999999459650384
+            ],
+            "head": [
+              -0.3970000337158793,
+              0.9612182908690741,
+              -0.08877471962793085
+            ],
+            "hands": [
+              [
+                -0.2336843549420209,
+                0.8814750269935907,
+                0.3135498545875227
+              ],
+              [
+                -0.5603146517447368,
+                0.881474674871898,
+                0.31355322888959647
+              ]
+            ],
+            "parent": true
+          },
+          "driver": {
+            "draws": 41,
+            "triangles": 606967,
+            "rootId": "a9ac27d0-f099-4453-8f3d-79e62255b18b",
+            "hip": [
+              -0.2973079721638696,
+              0.2431335298674789,
+              -0.06999999459650384
+            ],
+            "head": [
+              -0.3970000337158793,
+              0.9612182908690741,
+              -0.08877471962793085
+            ],
+            "hands": [
+              [
+                -0.2336843549420209,
+                0.8814750269935907,
+                0.3135498545875227
+              ],
+              [
+                -0.5603146517447368,
+                0.881474674871898,
+                0.31355322888959647
+              ]
+            ],
+            "parent": true
+          },
+          "baselineProceduralProxy": {
+            "draws": 44,
+            "triangles": 734426
+          }
+        }
+      }
+    }
+  },
+  "renderer": "WebKit WebGL",
+  "limits": [
+    "Controlled real-asset renderer/lifecycle probe, not a networked staging playthrough or physical-device FPS benchmark.",
+    "Driver view calls the production starter-eye preset in the GLB source frame. Body alignment and saved overrides have focused regressions; saved profiles can differ.",
+    "Source GLBs load once per hero and vehicle in this fixture. Handoff itself has no loader calls.",
+    "The detailed local hero intentionally costs more triangles/draws than the old procedural proxy. Remote fleet is unchanged.",
+    "Licensed model screenshots remain outside the repository."
+  ],
+  "postCaptureSourceNotes": [
+    "After this capture, HubAvatars changed useMemo(createRosterSelector, []) to useMemo(() => createRosterSelector(), []) to satisfy the React compiler lint rule. Factory behavior is unchanged; final source-hashes.json records the shipped form."
+  ]
+}

@@ -4,7 +4,7 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useSelectionStore } from "../../store/selection/selectionStore";
 import { useWorldStore } from "../../store/world/worldStore";
-import { useGarageParking } from "./garageParkingStore";
+import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 
 /** Mounted inside the live world's Suspense boundary. The garage remains the
  * visible surface until the frame containing the admitted map has been drawn. */
@@ -33,6 +33,7 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
     frame.current = requestAnimationFrame(() => {
       const finish = () => {
         if (useUIStore.getState().isModeLoading) useUIStore.getState().finishModeLoading();
+        garageDepartureAudio()?.handoff();
         useGarageParking.getState().completeDeparture();
       };
       const reduced = usePreferencesStore.getState().reducedMotion ||
