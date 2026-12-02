@@ -3494,57 +3494,81 @@ test('short skirts use their refined silhouettes on the Vesper rig at both detai
   }
 });
 
-test('neck bows follow the worn neckline and the Village neck bow follows the upper rig', async t => {
-  const [low, high, bow] = ['top-02', 'top-03', 'bowtie-01'].map(id => catalog.find(item => item.id === id));
-  const paths = [villagerDir + 'villager-female.garage.glb', garmentDir + 'vesper-body.glb', ...[low, high, bow].map(item => item.url.slice(1))];
+test('wardrobe bow ties keep their authored attachment under open and standing collars', async t => {
+  const [low, high] = ['top-02', 'top-03'].map(id => catalog.find(item => item.id === id));
+  const bows = catalog.filter(item => item.slot === 'bow');
+  const paths = [villagerDir + 'villager-female.garage.glb', bundledDir + 'gothic-02.mobile.glb',
+    ...[low, high, ...bows].map(item => item.url.slice(1))];
   const files = await Promise.all(paths.map(path => readFile(new URL(path, publicDir))));
-  if (files.some(isLfsPointer)) return skipMissingAsset(t, 'Materialize the Village model, Vesper body, Tops 02/03 and Bow Tie 01.');
-  const [actor, donor, lowTop, highTop, bowScene] = await Promise.all(files.map(loadGeometry));
+  if (files.some(isLfsPointer)) return skipMissingAsset(t, 'Materialize the Village actor, body donor, Tops 02/03 and the numbered bow ties.');
+  const [actor, donor, lowTop, highTop, ...bowScenes] = await Promise.all(files.map(loadGeometry));
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
     const { DEFAULT_CHARACTER, characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
     const { getWardrobeGarment } = await vite.ssrLoadModule('/src/game/characters/wardrobeGarments.ts');
     const garmentBody = donor.getObjectByName('BODY_WARDROBE');
-    const tipHeights = [];
-    for (const [item, scene] of [[low, lowTop], [high, highTop]]) {
-      const look = characterLook({ ...DEFAULT_CHARACTER, garments: { top: item.id, bow: bow.id } });
-      const model = prepareVillager(actor, { fitted: true, garmentBody, garments: [{ item, scene }, { item: bow, scene: bowScene }] });
-      try {
-        applyVillagerLook(model, look);
-        const mesh = model.root.getObjectByName('wardrobe-' + bow.id).children[0];
-        const source = bowScene.getObjectByName(mesh.name).geometry;
-        const position = mesh.geometry.getAttribute('position'), rest = source.getAttribute('position');
-        for (let i = 0; i < position.count; i++) {
-          assert(position.getY(i) <= rest.getY(i) + 1e-6, 'the supported bow never lifts above its authored attachment');
-        }
-        let tip = 0;
-        for (let i = 0; i < position.count; i++) if (rest.getY(i) < rest.getY(tip)) tip = i;
-        assert(position.getY(tip) < rest.getY(tip) - .008, 'the ribbon settles down from its original tip');
-        tipHeights.push(position.getY(tip));
-        for (const attribute of ['normal', 'tangent']) {
-          const frame = mesh.geometry.getAttribute(attribute);
-          for (let i = 0; i < frame.count; i++) assert(Math.abs(Math.hypot(frame.getX(i), frame.getY(i), frame.getZ(i)) - 1) < .002);
-        }
-        const first = mesh.geometry;
-        applyVillagerLook(model, look);
-        assert.equal(mesh.geometry, first, 'unchanged clothing reuses the bow fit');
-      } finally { model.dispose(); }
-    }
-    assert(tipHeights[1] > tipHeights[0] + .006 && tipHeights[1] < tipHeights[0] + .014,
-      'the standing collar supports the bow without the previous upward lift');
-    const village = getWardrobeGarment('village-bow');
-    const model = prepareVillager(actor, { fitted: true, garments: [{ item: village, scene: actor }], garmentBody });
-    try {
-      applyVillagerLook(model, characterLook({ ...DEFAULT_CHARACTER, garments: { bow: village.id } }));
-      const mesh = model.root.getObjectByName('wardrobe-village-bow').children[0];
-      mesh.geometry.computeBoundingBox();
-      assert(mesh.geometry.boundingBox.min.y > 1.21 && mesh.geometry.boundingBox.max.y > 1.40);
-      const joints = mesh.geometry.getAttribute('skinIndex');
-      for (let i = 0; i < joints.count; i++) {
-        assert.equal(mesh.skeleton.bones[joints.getX(i)].name, 'spine_04');
-        assert.equal(mesh.skeleton.bones[joints.getY(i)].name, 'neck_01');
+    const tops = [{ item: low, scene: lowTop }, { item: high, scene: highTop }];
+    const collarCoverage = [];
+    for (const [index, bow] of bows.entries()) {
+      const scene = bowScenes[index];
+      for (const top of index === 0 ? tops : [tops[index % 2]]) {
+        const look = characterLook({ ...DEFAULT_CHARACTER, garments: { top: top.item.id, bow: bow.id } });
+        const model = prepareVillager(actor, { fitted: true, garmentBody, garments: [top, { item: bow, scene }] });
+        try {
+          applyVillagerLook(model, look);
+          const group = model.root.getObjectByName('wardrobe-' + bow.id);
+          const parts = [];
+          model.root.traverseVisible(part => { if (part.parent === group && part.isSkinnedMesh) parts.push(part); });
+          const sources = [];
+          scene.traverse(part => { if (part.isSkinnedMesh) sources.push(part); });
+          assert.equal(parts.length, sources.length);
+          assert(parts.length > 0);
+          for (const mesh of parts) {
+            const authored = scene.getObjectByName(mesh.name);
+            assert.equal(mesh.geometry, authored.geometry, bow.id + ' retains the source vertices, normals and weights');
+            assert(mesh.bindMatrix.equals(authored.bindMatrix));
+            assert.equal(mesh.skeleton, model.root.getObjectByName('fitting-room-body').skeleton);
+            assert(mesh.material.depthTest, 'outer clothing can occlude the bow');
+          }
+          if (index === 0) {
+            model.root.updateMatrixWorld(true);
+            const surfaces = model.root.getObjectByName('wardrobe-' + top.item.id).children.map(posedSurface);
+            try {
+              const ray = new Ray(new Vector3(), new Vector3(0, 0, -1)), point = new Vector3();
+              let covered = 0;
+              for (const mesh of parts) {
+                const rest = mesh.geometry.getAttribute('position');
+                for (let i = 0; i < rest.count; i++) {
+                  if (rest.getY(i) < 1.41 || rest.getZ(i) < 0) continue;
+                  mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+                  ray.origin.set(point.x, point.y, point.z + .3);
+                  if (surfaces.some(surface => surface.raycastFirst(ray, DoubleSide, 0, .299))) covered++;
+                }
+              }
+              collarCoverage.push(covered);
+            } finally { surfaces.forEach(surface => surface.geometry.dispose()); }
+          }
+        } finally { model.dispose(); }
       }
+    }
+    assert(collarCoverage[1] > collarCoverage[0],
+      'the standing collar covers more of the same neckband than the open top');
+    const village = getWardrobeGarment('village-bow');
+    const source = actor.getObjectByName('ACC_BOW').geometry;
+    const model = prepareVillager(actor, { fitted: true, garmentBody, garments: [tops[1], { item: village, scene: actor }] });
+    try {
+      applyVillagerLook(model, characterLook({ ...DEFAULT_CHARACTER, garments: { top: high.id, bow: village.id } }));
+      const mesh = model.root.getObjectByName('wardrobe-village-bow').children[0];
+      const { boundingBox, attributes } = mesh.geometry;
+      assert(boundingBox.min.y > 1.21 && boundingBox.max.y > 1.40);
+      for (let i = 0; i < attributes.skinIndex.count; i++) {
+        assert.equal(mesh.skeleton.bones[attributes.skinIndex.getX(i)].name, 'spine_04');
+        assert.equal(mesh.skeleton.bones[attributes.skinIndex.getY(i)].name, 'neck_01');
+        assert(Math.abs(attributes.skinWeight.getX(i) + attributes.skinWeight.getY(i) - 1) < 1e-6);
+      }
+      assert.notEqual(mesh.geometry, source);
     } finally { model.dispose(); }
+    assert.equal(actor.getObjectByName('ACC_BOW').geometry, source);
   } finally { await vite.close(); }
 });
