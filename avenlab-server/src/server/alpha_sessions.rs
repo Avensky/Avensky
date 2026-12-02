@@ -425,6 +425,7 @@ impl Server {
                 progression.character_presets.remove(&choice.id);
                 let active_id = choice.id.clone();
                 let driver = choice.driver_appearance();
+                let character = choice.public_cosmetics().map(Arc::new);
                 if let Some(last) = progression.character.replace(choice).filter(|last| last.id != active_id && last.is_equippable()) {
                     progression.character_presets.insert(last.id.clone(), last);
                 }
@@ -436,6 +437,7 @@ impl Server {
                     let mut room = runtime.lock().await;
                     if let Some(entity) = room.game.entities.get_mut(player) {
                         entity.driver = driver;
+                        entity.character = character;
                     }
                 }
                 Ok(confirmed)
@@ -784,6 +786,7 @@ impl Server {
         if let Some(entity)=game.entities.get_mut(player) {
             entity.appearance=self.saved_appearance(player,vehicle).await;
             entity.driver=Some(self.saved_driver(player).await);
+            entity.character=self.saved_character(player).await.map(Arc::new);
         }
         physics.set_tire_thermals(world.tire_thermals);
         let room = WorldRuntime::from_parts(game, physics);

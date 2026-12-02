@@ -3,6 +3,8 @@ use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
+use crate::alpha::character::PublicCharacterChoice;
 
 const RADIUS: f32 = 0.29;
 const HALF_SEGMENT: f32 = 0.52;
@@ -58,6 +60,10 @@ struct Actor<'a> {
 pub struct Hub {
     walkers: HashMap<String, Walker>,
     sent_empty_frame: bool,
+    characters: Vec<(String, Arc<PublicCharacterChoice>)>,
+    characters_world: Option<usize>,
+    characters_revision: u64,
+    characters_frame: Option<Arc<str>>,
 }
 
 fn supported_exit(physics: &PhysicsWorld, player: &str) -> Option<(Vector<f32>, f32)> {
@@ -229,6 +235,29 @@ impl Hub {
         if actors.is_empty() && self.sent_empty_frame { return None; }
         self.sent_empty_frame = actors.is_empty();
         Some(serde_json::json!({"type":"hub_actors","world_id":world,"tick":tick,"actors":actors}).to_string())
+    }
+
+    /// One cached identity snapshot accompanies the motion lane. Changes to
+    /// feet/yaw never serialize outfits again, and the socket deduplicates the
+    /// same Arc. Callers supply only connected entities in this room.
+    pub fn character_frame<'a>(&mut self, world: usize,
+        connected: impl Iterator<Item = (&'a str, &'a Arc<PublicCharacterChoice>)>) -> Arc<str>
+    {
+        let mut visible: Vec<_> = connected.filter(|(id, _)| self.walking(id)).collect();
+        visible.sort_unstable_by_key(|(id, _)| *id);
+        let unchanged = self.characters_world == Some(world) && visible.len() == self.characters.len()
+            && visible.iter().zip(&self.characters).all(|((id, choice), (old_id, old_choice))|
+                *id == old_id && (Arc::ptr_eq(choice, old_choice) || *choice == old_choice));
+        if unchanged && let Some(frame) = &self.characters_frame { return frame.clone(); }
+        self.characters = visible.into_iter().map(|(id, choice)| (id.to_owned(), choice.clone())).collect();
+        self.characters_world = Some(world);
+        self.characters_revision = self.characters_revision.saturating_add(1);
+        let characters: Vec<_> = self.characters.iter().map(|(id, character)|
+            serde_json::json!({"id":id,"character":character.as_ref()})).collect();
+        let frame: Arc<str> = serde_json::json!({"type":"hub_characters", "world_id":world,
+            "revision":self.characters_revision,"characters":characters}).to_string().into();
+        self.characters_frame = Some(frame.clone());
+        frame
     }
 }
 

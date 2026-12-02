@@ -9,7 +9,6 @@ use crate::{
 use rapier3d::prelude::RigidBodyHandle;
 use serde_json::json;
 use std::collections::HashMap;
-#[cfg(test)]
 use std::sync::Arc;
 use tokio::sync::{watch};
 
@@ -256,13 +255,30 @@ impl WorldRuntime {
             let _=tx.send(json!({"type":"vehicle_config","data":VehicleConfigPayload::new(id,vehicle.config)}).to_string());
         }
     }
+    fn refresh_hub_characters(&mut self) -> bool {
+        let Some(hub) = &mut self.hub else { return false; };
+        let connected = self.game.entities.iter().filter(|(id, _)| self.game.clients.contains_key(*id))
+            .filter_map(|(id, entity)| entity.character.as_ref().map(|character| (id.as_str(), character)));
+        let frame = hub.character_frame(self.game.room_id, connected);
+        let changed = self.game.hub_characters_frame.as_ref().is_none_or(|old| !Arc::ptr_eq(old, &frame));
+        self.game.hub_characters_frame = Some(frame);
+        changed
+    }
     pub fn tick(&mut self, lock_ms: f64) -> usize {
+        let characters_changed = self.refresh_hub_characters();
         if self.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Ended){
             self.physics.barrages.clear();self.game.clear_round_inputs();self.game.match_state=self.round_view();return self.game.publish_physics_frame(&self.physics);
         }
         if self.physics.vehicles.is_empty() || self.game.clients.is_empty() {
             self.physics.barrages.clear();
-            self.advance_round();return 0;
+            self.advance_round();
+            // The last walker can leave while a connected observer has no car.
+            // Publish that removal once even though there is no physics to step.
+            let motion = self.hub.as_mut().and_then(|hub|
+                hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)));
+            let motion_changed = motion.is_some();
+            if let Some(frame) = motion { self.game.hub_frame = Some(frame.into()); }
+            return if characters_changed || motion_changed { self.game.publish_physics_frame(&self.physics) } else { 0 };
         }
         let started = std::time::Instant::now();
         self.game.collect_input_packets();
@@ -322,6 +338,78 @@ impl WorldRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hub_characters_follow_walkers_equips_join_resume_and_last_leave() {
+        fn socket() -> (crate::server::Connection, watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>, crate::outbox::Receiver) {
+            let (tx, rx) = crate::outbox::channel();
+            let (frame, frames) = watch::channel(None);
+            let (social, _) = watch::channel(None);
+            let (input_tx, input) = watch::channel(None);
+            (crate::server::Connection { tx, frame: frame.into(), social, input_tx, input,
+                profile_id: None, staging_session: None, world_id: Some(7), garage_departure: None, team: Team::Blue }, frames, rx)
+        }
+        fn admit(world: &mut WorldRuntime, id: &str, socket: &crate::server::Connection) {
+            world.join(id, socket.tx.clone(), socket.frame.clone(), socket.input.clone(), None, 10);
+        }
+        fn choice(outfit: &str) -> Arc<crate::alpha::character::PublicCharacterChoice> {
+            let saved: crate::alpha::character::CharacterChoice = serde_json::from_value(json!({"id":"mara-vega","outfit":outfit})).unwrap();
+            Arc::new(saved.public_cosmetics().unwrap())
+        }
+        let mut world = WorldRuntime::new(7, "road_precision").unwrap();
+        world.enable_hub();
+        let (owner, frames, _owner_outbox) = socket();
+        admit(&mut world, "owner", &owner);
+        world.spawn("owner", "brz").unwrap();
+        world.game.entities.get_mut("owner").unwrap().character = Some(choice("dockwear"));
+        world.place_test_walker("owner", [2.0, 0.025, 0.0], true);
+        world.tick(0.0);
+        let initial = frames.borrow().as_ref().unwrap().hub_characters.clone().unwrap();
+        let initial_json: serde_json::Value = serde_json::from_str(&initial).unwrap();
+        assert_eq!(initial_json["world_id"], 7);
+        assert_eq!(initial_json["characters"][0]["id"], "owner");
+        assert_eq!(initial_json["characters"][0]["character"]["outfit"], "dockwear");
+        for _ in 0..20 {
+            world.tick(0.0);
+            assert!(Arc::ptr_eq(&initial, frames.borrow().as_ref().unwrap().hub_characters.as_ref().unwrap()),
+                "motion ticks reuse the identical serialized cosmetic table");
+        }
+        let (observer, observer_frames, _observer_outbox) = socket();
+        admit(&mut world, "observer", &observer);
+        world.tick(0.0);
+        assert!(Arc::ptr_eq(&initial, observer_frames.borrow().as_ref().unwrap().hub_characters.as_ref().unwrap()),
+            "a fresh connection receives the cached table even without another outfit change");
+        world.game.entities.get_mut("owner").unwrap().character = Some(choice("shop-crew"));
+        world.tick(0.0);
+        let equipped = frames.borrow().as_ref().unwrap().hub_characters.clone().unwrap();
+        assert!(!Arc::ptr_eq(&initial, &equipped));
+        let equipped_json: serde_json::Value = serde_json::from_str(&equipped).unwrap();
+        assert_eq!(equipped_json["revision"].as_u64().unwrap(), initial_json["revision"].as_u64().unwrap() + 1);
+        assert_eq!(equipped_json["characters"][0]["character"]["outfit"], "shop-crew");
+        world.tick(0.0);
+        assert!(Arc::ptr_eq(&equipped, frames.borrow().as_ref().unwrap().hub_characters.as_ref().unwrap()));
+        world.detach("owner");
+        world.tick(0.0);
+        let hidden: serde_json::Value = serde_json::from_str(observer_frames.borrow().as_ref().unwrap().hub_characters.as_ref().unwrap()).unwrap();
+        assert_eq!(hidden["characters"], json!([]), "a leased disconnected walker is not a public actor");
+        let (resumed, resumed_frames, _resumed_outbox) = socket();
+        admit(&mut world, "resumed", &resumed);
+        assert!(world.resume("owner", "resumed", &resumed));
+        world.tick(0.0);
+        let restored: serde_json::Value = serde_json::from_str(resumed_frames.borrow().as_ref().unwrap().hub_characters.as_ref().unwrap()).unwrap();
+        assert_eq!(restored["characters"].as_array().unwrap().len(), 1);
+        assert_eq!(restored["characters"][0]["id"], "resumed");
+        assert_eq!(restored["characters"][0]["character"]["outfit"], "shop-crew");
+        world.leave("resumed");
+        assert!(world.physics.vehicles.is_empty());
+        assert!(world.tick(0.0) > 0, "last-walker removal reaches the unspawned observer");
+        let empty = observer_frames.borrow().clone().unwrap();
+        let empty_characters: serde_json::Value = serde_json::from_str(empty.hub_characters.as_ref().unwrap()).unwrap();
+        let empty_actors: serde_json::Value = serde_json::from_str(empty.hub.as_ref().unwrap()).unwrap();
+        assert_eq!(empty_characters["characters"], json!([]));
+        assert_eq!(empty_actors["actors"], json!([]));
+        assert_eq!(world.tick(0.0), 0, "an idle empty world does not resend the table");
+    }
     #[test]
     fn waiting_rounds_share_private_team_frames_and_reveal_configs_only_on_start() {
         let mut world=WorldRuntime::new(7,"streaming_endless_city").unwrap();

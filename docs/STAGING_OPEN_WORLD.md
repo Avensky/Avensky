@@ -10,6 +10,39 @@ Start on the staging site, select your character, then choose **Enter World** an
 
 Drag the scene or use the controller's right stick to look around. Aim near a car or tap it on a phone to select it. Touch can also select scenery. Other cars and scenery can be selected without opening them. Check that Get in enables beside your own car's door and stays disabled while in the air or out of reach. The server advertises the supported four-wheel road vehicles; tanks and watercraft do not acquire walking support through a UI label.
 
+## Hero characters on foot
+
+Walking players use the existing full character rigs and the equipped body,
+outfit, hair and face appearance from the shared character/wardrobe pipeline.
+Uri uses an authored Rook appearance and Inez an authored Vesper appearance;
+their own names, colors, positions and quest identities stay independent of the
+player's selected career. The visible capsule figures are replaced. The
+server's hidden movement capsule, reach checks and collision rules are unchanged.
+
+The world renderer owns its walk, run, airborne, idle and conversation poses.
+It does not mount the garage's turntable, fitting controls or automatic emote
+cycle. Confirmed Uri handoff events still drive the toss/catch gestures. Reduced
+motion suppresses those optional gestures while retaining visible locomotion.
+
+Use the portrait/mobile asset tier and existing GLTF cache. Each actor owns its
+prepared skeleton and materials; changing an outfit or leaving the room must
+not dispose another actor's cached source model. An uncached body or garment
+can still require a download. Loading and failed actors retain a small ground
+marker and their authoritative interaction position while the rest of the world
+continues. Keep a complete dressed rig visible while a replacement loads.
+The optional held shop-bag remains outside the on-foot renderer; its saved
+selection is retained, and it still belongs to the existing garage presentation.
+
+For an isolated render check, open `/previews/hub-characters.html` on the local
+Vite development server. It mounts the actual player and NPC components with
+body/outfit, walk/run/air, turn, gesture, reduced-motion and unmount controls.
+The preview supplies fixture state; it does not connect to a shared room.
+Inspect both stock hero rigs and NPC colors in landscape and portrait. Verify
+that motion updates keep the same prepared rig and that repeated unmounts do
+not increase the renderer's retained geometry/texture counts. This is a
+resource-lifecycle check, not a phone frame-rate benchmark. Fitted outfit
+combinations still need their own walking and interaction fit review.
+
 ## Scope and release
 
 On staging the server provisions one listed Harbor Gate room and identifies it to the garage. Three primary arrivals sit outside the Tech Yard bays, with seven overflow positions farther along the apron. The red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry.
@@ -90,5 +123,19 @@ Publish with the game-enabled staging workflow. It builds the Rust image on Vult
 
 Vehicles and walkers use the same 60 Hz room simulation and static world colliders. The Rust server limits movement speed, checks ground support and clearance at exit, and verifies that the player is grounded beside their own supported road car for entry. It stops stale movement and keeps the walker with the vehicle during a reconnect lease. Cars keep their existing packed snapshots. While a room has walkers, a separate coalesced message carries their positions at 15 Hz so the browser can animate between updates. An empty actor update clears walkers when everyone is back in a car.
 
-The browser uses existing driver appearance data and lightweight geometry for on-foot avatars. This avoids a fresh character-model download every time a driver steps out. Staging keeps its existing admission limits across all active worlds. Start with two phones in the same room and measure frame time, WebSocket bytes per second, and server tick duration as each player exits their car.
+The browser uses the same prepared hero assets as the character pipeline rather
+than reconstructing a body from the vehicle driver's color-only description.
+A separate server-owned `hub_characters` message publishes public cosmetic
+choices when the walking membership or equipped appearance changes. It is
+cached independently of motion updates and sent to a new/reconnected client;
+full outfits are not repeated in every position packet. Account details,
+progression, relationships and personality are not part of that public lane.
+An older peer without the full descriptor can still use a supported hero body
+and its coarse colors, without claiming to reproduce an unknown outfit.
+
+Staging keeps its existing admission limits across all active worlds. Start
+with two phones in the same room and measure frame time, WebSocket bytes per
+second, and server tick duration as each player exits their car. Code tests and
+an isolated browser render do not establish physical-phone performance or a
+completed live two-player walkthrough.
 
