@@ -3,6 +3,9 @@ run-name: Wardrobe upload ${{ inputs.request_id || github.sha }}
 on:
   workflow_call:
     inputs:
+      trouser_delivery:
+        type: boolean
+        default: false
       organize_existing:
         type: boolean
         default: false
@@ -66,10 +69,13 @@ jobs:
       - name: Prepare public recipient
         if: ${{ !inputs.organize_existing }}
         env:
+          TROUSERS: ${{ inputs.trouser_delivery }}
           RECIPIENT: ${{ inputs.recipient }}
         run: |
           if [ -n "$RECIPIENT" ]; then
             printf %s "$RECIPIENT" | base64 --decode > "$RUNNER_TEMP/recipient.pem"
+          elif [[ "$TROUSERS" == true ]]; then
+            cp scripts/assets/trouser-recipient.pem "$RUNNER_TEMP/recipient.pem"
           else
             cp scripts/assets/upload-recipient.pem "$RUNNER_TEMP/recipient.pem"
           fi
@@ -88,7 +94,16 @@ jobs:
         run: python scripts/assets/organize_verified_wardrobe.py
       - name: Seal fifteen-minute upload grants for approved catalog objects
         if: ${{ !inputs.organize_existing }}
-        run: python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
+        env:
+          TROUSERS: ${{ inputs.trouser_delivery }}
+        run: |
+          selection=()
+          if [[ "$TROUSERS" == true ]]; then
+            mapfile -t ids < <(jq -r '.[].id' packages/wardrobe-catalog/trouser-exports.json)
+            (( ${#ids[@]} > 0 )) || exit 1
+            for id in "${ids[@]}"; do selection+=(--only "$id"); done
+          fi
+          python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms" "${selection[@]}"
       - name: Save encrypted delivery ticket
         if: ${{ !inputs.organize_existing }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

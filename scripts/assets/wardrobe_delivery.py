@@ -191,6 +191,7 @@ def main():
     issue_args = sub.add_parser("issue")
     issue_args.add_argument("cert", type=Path)
     issue_args.add_argument("output", type=Path)
+    issue_args.add_argument("--only", action="append", metavar="ID", help="Limit the ticket to these current catalog items")
     deliver = sub.add_parser("send")
     deliver.add_argument("pack", type=Path)
     deliver.add_argument("key", type=Path)
@@ -209,7 +210,7 @@ def main():
         from botocore.config import Config
         s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
                           config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
-        if (CATALOG / "pending-wardrobe.json").is_file():
+        if not args.only and (CATALOG / "pending-wardrobe.json").is_file():
             rows += pack_rows(pending=True, include_installed=True)
         issue(s3, rows, args.cert, args.output)
     elif args.action == "send":
