@@ -173,7 +173,10 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
         // Give close midtones more separation without restoring baked color bands.
         float strandContrast = grain / (1.0 + 0.41 * abs(grain));
         diffuseColor.rgb = pigment * (1.0 + 0.31 * strandContrast);
-      }
+      }${curly ? ` else {
+        float strandLight = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+        diffuseColor.rgb *= 1.10 + 1.45 * smoothstep(.004,.048,strandLight);
+      }` : ""}
     `;
     // At this point Three has combined material, atlas and vertex colors.
     // Use their luminance once so a tinted strand cannot recolor its own dye.

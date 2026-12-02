@@ -1,4 +1,6 @@
-import { Bone, Group, Skeleton, SkinnedMesh, type Object3D } from "three";
+import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type Object3D } from "three";
+
+import { curlyLocksGeometry, isCurlyCut } from "./fittedWardrobe/curlyScalp.ts";
 
 // Blender and the shipped Vesper GLB serialize the same bind pose in different joint orders.
 function hairBindings(source: Object3D, actor: Skeleton) {
@@ -31,6 +33,13 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton) {
   for (const { mesh, bones } of bindings) {
     if (!Array.isArray(mesh.material) && mesh.material.name.endsWith("Crown backing")) continue;
     const bound = mesh.clone(false);
+    if (isCurlyCut(source.name) && mesh.material instanceof MeshStandardMaterial && mesh.material.map?.channel === 3) {
+      const locks = curlyLocksGeometry(source.name, mesh.geometry);
+      if (locks) {
+        bound.geometry = locks;
+        group.userData.curlyScalp = source.name;
+      }
+    }
     bound.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix);
     bound.frustumCulled = false;
     group.add(bound);

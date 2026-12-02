@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, MeshStandardMaterial, Texture } from "three";
 import { softenHairStrandLighting } from "../src/game/characters/fittedWardrobe/hairStrandLighting.ts";
-import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
+import { prepareSpaceBunsHairline, shapeSpaceBunsFringe, softenSpaceBunsCards } from "../src/game/characters/fittedWardrobe/spaceBunsHairline.ts";
 
 test("Space Buns tints the real scalp at the fringe join without replacing face shading", () => {
   const face = new MeshStandardMaterial({ name: "MAT_SkinFace" });
@@ -32,6 +32,21 @@ test("Space Buns sweeps its forehead cards forward before skinning", () => {
     const sweep = shader.vertexShader.indexOf("transformed += vec3(0.0, -0.030, 0.014) * fringe;");
     if (name === "Bun cards" || name === "Back cards") assert.equal(sweep, -1);
     else assert.ok(sweep > 0 && sweep < shader.vertexShader.indexOf("#include <skinning_vertex>"));
+  }
+});
+
+test("both Space Buns softening passes reach all seven materials and preserve the strand cutouts", () => {
+  for (const name of ["Main cards", "Fringe cards", "Bun cards", "Back cards", "Scalp roots", "Root strands", "Hairline wisps"]) {
+    const material = new MeshStandardMaterial({ name: `Space Buns · ${name}`, map: new Texture(), side: DoubleSide, alphaTest: .28 });
+    material.onBeforeCompile = shader => { shader.fragmentShader += "\n// hair dye"; };
+    softenSpaceBunsCards(material);
+    const shader = { vertexShader: "#include <skinnormal_vertex>", fragmentShader: "#include <color_fragment>\n#include <normal_fragment_maps>" };
+    material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /hair dye/);
+    assert.match(shader.fragmentShader, /fiberLight/);
+    assert.match(shader.fragmentShader, /normal = normalize\(mix\(normal, outward/);
+    assert.equal(material.alphaTest, .28);
+    assert.equal(material.side, DoubleSide);
   }
 });
 

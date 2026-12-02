@@ -4,7 +4,19 @@ The staging wardrobe has 20 fitted cuts. The 15 native Pomiya styles, Braided Po
 
 ## Curly fit review
 
-Loose Curl Mane draws its rear lengths inward and tapers that movement at the shoulder. Curly High Ponytail drops the free ends behind the tie. Side-Swept Curls brings the outer fringe closer to the temple. On the latter two cuts, the short side and nape cards sit 1.7 mm closer to the scalp at full strength. The dye uses the dark curl atlas’s measured luminance range. Compare the curls in original Espresso and a pale dye at both head turns. Check the lower mane against the collar and the cropped sides above the ears on a phone.
+The current private exports contain the original ringlets followed by a dense layer of scalp cards. The renderer recognizes the three verified layouts and draws the original ringlets with their existing skin weights and strand atlas. Each cut has its own hairline on Vesper’s animated head. The base and root dyes fill between the curls, with a fine feather that ends inside the traced temples, forehead and nape.
+
+| Fit | Ringlet triangles | Previous scalp triangles removed | Shape to inspect |
+| --- | ---: | ---: | --- |
+| Loose Curl Mane | 48,466 | 31,036 | Open forehead and shoulder-length curls on both sides |
+| Curly High Ponytail | 30,776 | 148,960 | Brushed-back front, exposed ears and full tail behind the tie |
+| Side-Swept Curls | 21,080 | 163,880 | Swept forelock above a close-cut asymmetric side |
+
+## Space Buns & Loose Waves
+
+The seven strand materials share a color-contrast pass and a lighting pass. The fringe sweep keeps its roots seated. The added roots and wisps blend into the crown, while the two buns each follow their own lighting direction. The garage retains shoulder clearance and sway on the free lengths.
+
+For review, use Vesper in Top 05. Compare the front and profile in the original color, then turn the head in a pale dye and inspect the fringe join, temples and silhouette. Check the moving ends and fine hairs on a physical phone.
 
 ## Braided Ponytail
 
