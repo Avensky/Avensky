@@ -6,6 +6,9 @@ on:
       trouser_delivery:
         type: boolean
         default: false
+      garage_audio_delivery:
+        type: boolean
+        default: false
       organize_existing:
         type: boolean
         default: false
@@ -66,14 +69,18 @@ jobs:
           sparse-checkout: |
             scripts/assets
             packages/wardrobe-catalog
+            frontend/scripts
       - name: Prepare public recipient
         if: ${{ !inputs.organize_existing }}
         env:
           TROUSERS: ${{ inputs.trouser_delivery }}
+          GARAGE_AUDIO: ${{ inputs.garage_audio_delivery }}
           RECIPIENT: ${{ inputs.recipient }}
         run: |
           if [ -n "$RECIPIENT" ]; then
             printf %s "$RECIPIENT" | base64 --decode > "$RUNNER_TEMP/recipient.pem"
+          elif [[ "$GARAGE_AUDIO" == true ]]; then
+            cp scripts/assets/garage-audio-recipient.pem "$RUNNER_TEMP/recipient.pem"
           elif [[ "$TROUSERS" == true ]]; then
             cp scripts/assets/trouser-recipient.pem "$RUNNER_TEMP/recipient.pem"
           else
@@ -92,8 +99,11 @@ jobs:
       - name: Organize hash-verified models inside the staging bucket
         if: ${{ inputs.organize_existing }}
         run: python scripts/assets/organize_verified_wardrobe.py
-      - name: Seal fifteen-minute upload grants for approved catalog objects
-        if: ${{ !inputs.organize_existing }}
+      - name: Seal fifteen-minute upload grants for garage audio
+        if: ${{ inputs.garage_audio_delivery && !inputs.organize_existing }}
+        run: python scripts/assets/garage_audio_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
+      - name: Seal fifteen-minute upload grants for approved wardrobe objects
+        if: ${{ !inputs.organize_existing && !inputs.garage_audio_delivery }}
         env:
           TROUSERS: ${{ inputs.trouser_delivery }}
         run: |
@@ -108,7 +118,7 @@ jobs:
         if: ${{ !inputs.organize_existing }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: wardrobe-ticket
+          name: ${{ inputs.garage_audio_delivery && 'garage-audio-ticket' || 'wardrobe-ticket' }}
           path: ${{ runner.temp }}/ticket.cms
           if-no-files-found: error
           retention-days: 1

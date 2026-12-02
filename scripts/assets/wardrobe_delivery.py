@@ -115,12 +115,16 @@ def visit_pack(pack, rows, visit):
                 visit(row, data)
 
 
-def send(pack, key_file, ticket, rows, opener=None):
+def open_ticket(key_file, ticket):
     payload = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER", "-in",
                               str(ticket), "-inkey", str(key_file)], capture_output=True)
     if payload.returncode:
         raise AssetError("This private key cannot open the staging ticket")
-    grants = json.loads(payload.stdout)
+    return json.loads(payload.stdout)
+
+
+def send(pack, key_file, ticket, rows, opener=None):
+    grants = open_ticket(key_file, ticket)
     opener = opener or build_opener(NoRedirect())
     for row in rows:
         for key in keys(row):
