@@ -27,6 +27,8 @@ def pack_rows(only=None, pending=False, *, include_installed=False):
     if only:
         # The trouser trial uses its own recipient. Keep it out of general upload tickets.
         catalogs.append(("trouser-exports.json", "trousers"))
+        if "local-tennis-dress" in only:
+            catalogs.append(("tennis-export.json", "dresses"))
     for filename, folder in catalogs:
         path = CATALOG / filename
         approved = read_manifest(path)
