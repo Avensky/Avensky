@@ -5,13 +5,27 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { hubEnabled, supportsHubWalking, useHubStore } from "./hubStore";
 import { interactWithQuest } from "./hubQuestClient";
 import { interactWithUri } from "./uriPrologueClient";
+import { create } from "zustand";
+import { followHubYaw, returnHubOrbit, steerHubMotion, wrapHubYaw } from "./hubMovement";
+import { finishHubTransitionPreparation, hubTransitionLocked, prepareHubTransition, supportsHubTransition, useHubTransitionStore } from "./hubTransitionStore";
 
 type Device = "keyboard" | "gamepad" | "touch";
 const intent = new Map<Device, { x: number; z: number; run: boolean }>();
+const heldRun = new Set<Device>();
 let jump = 0;
 let lastMotion = 0;
 let request = 0;
 let cameraYaw = 0;
+let cameraOrbit = 0;
+let lastLook = -Infinity;
+let cameraLooking = false;
+let heading: { player: string; world: number; yaw: number } | undefined;
+export const useHubPaceStore = create<{ runMode: boolean; held: boolean }>(() => ({ runMode: false, held: false }));
+
+function updateHeldRun() {
+  const held = heldRun.size > 0;
+  if (useHubPaceStore.getState().held !== held) useHubPaceStore.setState({ held });
+}
 
 export function hubMode(): "foot" | "vehicle" | null {
   if (!hubEnabled) return null;
@@ -22,23 +36,45 @@ export function hubMode(): "foot" | "vehicle" | null {
 }
 
 export function setHubMove(device: Device, x: number, z: number, run = false) {
+  if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked()) { releaseHubMove(device); return; }
+  if (run) heldRun.add(device); else heldRun.delete(device);
+  updateHeldRun();
   if (x || z) intent.set(device, { x, z, run });
   else intent.delete(device);
 }
 export function releaseHubMove(device?: Device) {
-  if (device) intent.delete(device);
-  else intent.clear();
+  if (device) { intent.delete(device); heldRun.delete(device); }
+  else { intent.clear(); heldRun.clear(); }
+  updateHeldRun();
 }
 export function resetHubControls() {
   releaseHubMove();
   jump = 0;
   lastMotion = 0;
   cameraYaw = 0;
+  cameraOrbit = 0;
+  cameraLooking = false;
+  lastLook = -Infinity;
+  heading = undefined;
+  useHubPaceStore.setState({ runMode: false, held: false });
 }
-export function jumpInHub() { if (hubMode() === "foot" && canDrive()) jump = (jump + 1) >>> 0; }
-export function setHubCameraYaw(yaw: number) { cameraYaw = yaw; }
-export function turnHubCamera(amount: number) { cameraYaw += amount; }
-export function getHubCameraYaw() { return cameraYaw; }
+export function jumpInHub() { if (hubMode() === "foot" && canDrive() && !hubTransitionLocked()) jump = (jump + 1) >>> 0; }
+export function toggleHubRun() {
+  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
+}
+export function setHubCameraYaw(yaw: number) { cameraYaw = wrapHubYaw(yaw); cameraOrbit = 0; }
+export function setHubCameraLooking(value: boolean) { cameraLooking = value; }
+export function turnHubCamera(amount: number) {
+  if (!Number.isFinite(amount) || !amount || !canDrive() || hubTransitionLocked()) return;
+  cameraOrbit = Math.max(-Math.PI * .85, Math.min(Math.PI * .85, cameraOrbit + amount));
+  lastLook = performance.now();
+}
+export function getHubCameraYaw() { return wrapHubYaw(cameraYaw + cameraOrbit); }
+export function advanceHubCameraYaw(actorYaw: number, delta: number, now = performance.now()) {
+  cameraYaw = followHubYaw(cameraYaw, actorYaw, delta);
+  if (!cameraLooking && now - lastLook > 180) cameraOrbit = returnHubOrbit(cameraOrbit, delta);
+  return getHubCameraYaw();
+}
 
 export function hubMotion(x: number, z: number, yaw: number) {
   const magnitude = Math.max(1, Math.hypot(x, z));
@@ -48,12 +84,27 @@ export function hubMotion(x: number, z: number, yaw: number) {
 
 /** Return true while on foot so the normal input clock never feeds the parked car. */
 export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: boolean) {
-  if (hubMode() !== "foot") return false;
+  if (hubMode() !== "foot") {
+    heading = undefined;
+    if (hubTransitionLocked()) {
+      releaseHubMove();
+      // Let the regular sender deliver a neutral vehicle packet. In particular,
+      // touch pedals cannot keep feeding the car while exit assets prepare.
+      useInputStore.getState().releaseControls();
+    }
+    return false;
+  }
   if (!forceNeutral && now - lastMotion < 49) return true;
-  const world = useHubStore.getState().world;
-  const active = forceNeutral || !canDrive() || document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
-  const motion = hubMotion(active?.x ?? 0, active?.z ?? 0, cameraYaw);
-  connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion, run: active?.run ?? false, jump }));
+  const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
+  const world = hub.world!, actor = hub.actors[player];
+  const locked = hubTransitionLocked(player);
+  if (!heading || heading.player !== player || heading.world !== world || locked)
+    heading = { player, world, yaw: actor.yaw };
+  const active = forceNeutral || !canDrive() || locked || document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
+  const motion = steerHubMotion(heading.yaw, active?.x ?? 0, active?.z ?? 0, lastMotion ? (now - lastMotion) / 1000 : .05);
+  heading.yaw = motion.yaw;
+  connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
+    run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)), jump: locked ? 0 : jump }));
   lastMotion = now;
   return true;
 }
@@ -61,7 +112,7 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
 export function interactInHub() {
   const mode = hubMode();
   const hub = useHubStore.getState();
-  if (!mode || !canDrive() || hub.pending !== null || !socket || socket.readyState !== WebSocket.OPEN) return;
+  if (!mode || !canDrive() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
   const target = hub.selected ?? hub.nearby;
   const player = useNetworkStore.getState().playerId;
   if (mode === "foot" && target?.kind === "quest") {
@@ -75,21 +126,49 @@ export function interactInHub() {
     useHubStore.setState(state => ({ notice: "Select your parked car and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
   }
+  const car = useNetworkStore.getState().getMe();
+  if (mode === "vehicle" && car && Math.abs(car.speed) > .25) {
+    useHubStore.setState(state => ({ notice: "Stop and let your car settle before opening its door.", noticeRevision: state.noticeRevision + 1 }));
+    return;
+  }
   const id = ++request;
-  releaseHubMove();
+  resetHubControls();
   useInputStore.getState().releaseControls();
   useHubStore.setState({ pending: id, notice: null });
-  socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: mode === "foot" ? target?.id : null }));
-  window.setTimeout(() => {
-    if (useHubStore.getState().pending === id) useHubStore.setState({ pending: null, notice: "Try again when your car is stopped." });
-  }, 1500);
+  const send = () => {
+    if (useHubStore.getState().pending !== id || useHubStore.getState().world !== hub.world || !canDrive()
+      || !socket || socket.readyState !== WebSocket.OPEN) {
+      finishHubTransitionPreparation(player);
+      if (useHubStore.getState().pending === id) useHubStore.setState({ pending: null });
+      return;
+    }
+    resetHubControls();
+    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: mode === "foot" ? target?.id : null }));
+    window.setTimeout(() => {
+      if (request !== id) return; // A rejected attempt must never clear a later retry.
+      const current = useHubStore.getState();
+      if (current.world !== hub.world || (current.pending !== id && useHubTransitionStore.getState().awaiting?.actorId !== player)) return;
+      finishHubTransitionPreparation(player);
+      useHubStore.setState(state => ({ pending: null, notice: "Waiting for the world. Try again once your connection has caught up.", noticeRevision: state.noticeRevision + 1 }));
+    }, 3000);
+  };
+  const model = car?.vehicle_id;
+  if (supportsHubTransition(model)) {
+    prepareHubTransition({ actorId: player, vehicle: model, kind: mode === "foot" ? "enter" : "exit" }, (ready, reason) => {
+      if (ready) { send(); return; }
+      resetHubControls();
+      if (useHubStore.getState().pending === id) useHubStore.setState(state => ({ pending: null,
+        notice: reason === "timeout" ? "Your character or car could not finish loading. Please try again." : null,
+        noticeRevision: state.noticeRevision + 1 }));
+    });
+  } else send();
 }
 
 export function receiveHubResult(message: Record<string, unknown>) {
   const state = useHubStore.getState();
   if (!hubEnabled || state.world === null || state.world !== message.world_id || state.pending !== message.request) return;
-  releaseHubMove();
-  if (message.walking === true) { jump = 0; lastMotion = 0; }
+  resetHubControls();
+  if (typeof message.message === "string" || message.walking === false) finishHubTransitionPreparation();
   useInputStore.getState().releaseControls();
   useHubStore.setState({ pending: null, selected: null, nearby: null,
     notice: typeof message.message === "string" ? message.message : null });

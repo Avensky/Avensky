@@ -28,6 +28,7 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
     const { useTacticalStore: tactical, openTactical } = await load("ui/Tactical/tacticalStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
+    const transitions = await load("game/hub/hubTransitionStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts");
@@ -83,6 +84,33 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       assert.equal(tile("camera").getAttribute("aria-disabled"), "true");
       assert.match(tile("camera").textContent, /Leave scope/);
       await act(async () => combat.setState({ scope: false }));
+    });
+    await t.test("transition-store changes refresh disabled labels while Actions and Comms remain available", async () => {
+      await act(async () => transitions.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "exit" }, () => {}));
+      assert.equal(tile("context").getAttribute("aria-disabled"), "true");
+      assert.match(tile("context").textContent, /Preparing character.*Loading your character and car/);
+      assert.equal(tile("camera").getAttribute("aria-disabled"), "true");
+      assert.equal(tile("comms").getAttribute("aria-disabled"), "false");
+      assert.equal(tile("map").getAttribute("aria-disabled"), "false");
+      await click(tile("comms")); assert.equal(page(), "comms");
+      await dispatch("back"); assert.equal(page(), "actions");
+      await act(async () => {
+        transitions.hubTransitionAssetReady("me", "hero");
+        transitions.hubTransitionAssetReady("me", "vehicle");
+      });
+      assert.match(tile("context").textContent, /Waiting for the world.*request was sent/);
+      const transition = { id: 1, kind: "exit", vehicle: "brz", side: 1, start_tick: 10, duration_ticks: 348,
+        position: [0, 1, 0], rotation: [0, 0, 0, 1], stance: [1.4, 0, -.65], yaw: .3 };
+      await act(async () => {
+        transitions.receiveHubTransitions(4, 10, { me: transition });
+        transitions.finishHubTransitionPreparation("me");
+      });
+      assert.match(tile("context").textContent, /Getting out.*Finish getting in or out/);
+      assert.equal(tile("context").getAttribute("aria-disabled"), "true");
+      await act(async () => transitions.resetHubTransitions());
+      assert.equal(tile("context").getAttribute("aria-label"), "Get out");
+      assert.equal(tile("context").getAttribute("aria-disabled"), "false");
+      assert.equal(tile("camera").getAttribute("aria-disabled"), "false");
     });
     await t.test("two-column navigation and Tab stay within the foreground menu", async () => {
       await act(async () => tile("context").focus());

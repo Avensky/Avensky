@@ -36,6 +36,8 @@ type HandOptions = { elbowPole?: XYZ; behindBack?: boolean; articulated?: boolea
 // Offsets from the resting ankle in stage meters, with optional toe yaw.
 type Foot = readonly [across: number, lift: number, forward: number, pivot?: number, pitch?: number];
 type Pose = {
+  /** Opt-in body gait rotation; legacy emotes keep their original track set. */
+  pelvis?: XYZ;
   torso?: XYZ;
   head?: XYZ;
   left?: Arm;
@@ -61,6 +63,8 @@ type Pose = {
   feet?: { l?: Foot; r?: Foot };
   knees?: { l?: XYZ; r?: XYZ };
   footFacing?: { l?: XYZ; r?: XYZ };
+  /** Model-space toe bend at the authored ball joints, relative to rest. */
+  toes?: { l?: number; r?: number };
   elbows?: { l?: XYZ; r?: XYZ };
   elbowsBack?: boolean;
   face?: readonly [smile: number, brow: number];
@@ -283,6 +287,12 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   const fitted = root.userData.fittedClothing === true;
   const skirtRoom = typeof root.userData.skirtHandRoom === "number" ? root.userData.skirtHandRoom : undefined;
   const torso = root.getObjectByName("spine_02");
+  const pelvis = emotes.some(emote => emote.keys.some(([, pose]) => pose.pelvis)) ? root.getObjectByName("pelvis") : undefined;
+  const toes = emotes.some(emote => emote.keys.some(([, pose]) => pose.toes))
+    ? (["l", "r"] as const).flatMap(side => {
+      const joint = root.getObjectByName(`ball_${side}`);
+      return joint ? [{ side, joint }] : [];
+    }) : [];
   const head = root.getObjectByName("head");
   const left = driverArm(root, "l");
   const right = driverArm(root, "r");
@@ -295,8 +305,8 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
       orientation: foot.getWorldQuaternion(new Quaternion()) }];
   });
   const stanceCenter = legs.length === 2 ? (legs[0].anchor.x + legs[1].anchor.x) * .5 : 0;
-  const body = [root, torso, head, left?.shoulder, left?.elbow, left?.hand,
-    right?.shoulder, right?.elbow, right?.hand, ...legs.flatMap(({ thigh, calf, foot }) => [thigh, calf, foot])]
+  const body = [root, pelvis, torso, head, left?.shoulder, left?.elbow, left?.hand,
+    right?.shoulder, right?.elbow, right?.hand, ...legs.flatMap(({ thigh, calf, foot }) => [thigh, calf, foot]), ...toes.map(toe => toe.joint)]
     .filter((joint): joint is Object3D => !!joint);
   const handRigs = emotes.some(emote => emote.prop || emote.keys.some(([, pose]) => pose.fingers || pose.leftPalm || pose.rightPalm))
     ? [driverHand(root, "l"), driverHand(root, "r")] : [];
@@ -403,6 +413,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     for (const [, pose] of keys) {
       joints.forEach((joint, index) => joint.quaternion.copy(rest[index]));
       root.position.copy(basePosition);
+      tilt(pelvis, pose.pelvis);
       tilt(torso, pose.torso);
       tilt(head, pose.head);
       const freeHands = skirtRoom !== undefined && !emote.prop && !pose.joinIndexTips && !pose.elbowsBack;
@@ -574,6 +585,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
         leg.foot.quaternion.copy(leg.calf.getWorldQuaternion(new Quaternion()).invert()
           .multiply(modelRotation).multiply(shoe).multiply(inverseModelRotation).multiply(leg.orientation));
       }
+      for (const toe of toes) tilt(toe.joint, [pose.toes?.[toe.side] ?? 0, 0, 0]);
       animated.forEach((joint, index) => rotations[index].push(...joint.quaternion.toArray()));
       positions.push(...root.position.toArray());
     }

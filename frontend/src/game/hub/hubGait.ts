@@ -1,0 +1,92 @@
+import type { Emote } from "../characters/garageEmotes";
+
+type Pose = Emote["keys"][number][1];
+type Point = readonly [number, number, number];
+export type GaitKind = "walk" | "brisk" | "run";
+export type GaitFootRig = { hip: Point; ankle: Point; length: number; toe: Point; heel: Point };
+export type GaitRig = { scale: number; feet: { l: GaitFootRig; r: GaitFootRig } };
+export const HUB_GAITS = {
+  walk: { stroke: .62, contact: .62, lift: .095, arm: .35, elbow: .24, roll: .026, twist: .045 },
+  brisk: { stroke: .78, contact: .54, lift: .125, arm: .52, elbow: .32, roll: .035, twist: .065 },
+  run: { stroke: .82, contact: .32, lift: .31, arm: .72, elbow: 1.85, roll: .025, twist: .085 },
+} as const;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const smooth = (value: number) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
+export const gaitPhase = (value: number) => ((value % 1) + 1) % 1;
+
+/** The complete cycle's represented travel distance, not just the visible
+ * front/back stroke. During contact this makes foot speed cancel actor speed.
+ */
+export function gaitCycleDistance(kind: GaitKind, scale = 1) {
+  const gait = HUB_GAITS[kind];
+  return gait.stroke * scale / gait.contact;
+}
+
+export function sampleGaitFoot(phase: number, kind: GaitKind, scale = 1) {
+  const gait = HUB_GAITS[kind], p = gaitPhase(phase), stroke = gait.stroke * scale;
+  if (p < gait.contact) {
+    const contact = p / gait.contact;
+    const heel = kind === "run" ? 0 : -.18 * (1 - smooth(contact / .17));
+    const push = (kind === "run" ? .56 : .43) * smooth((contact - .72) / .28);
+    return { contact: true, forward: stroke * (.5 - contact), lift: 0, pitch: heel + push };
+  }
+  const t = (p - gait.contact) / (1 - gait.contact);
+  // Hermite endpoint tangents match the backward stance velocity. The foot
+  // completes toe-off and arrives already travelling backwards at contact.
+  const tangent = -(1 - gait.contact) / gait.contact;
+  const progress = (-2 * t ** 3 + 3 * t * t) + (2 * t ** 3 - 3 * t * t + t) * tangent;
+  const lift = Math.sin(Math.PI * t) ** 1.35 * gait.lift * scale;
+  const pitch = (kind === "run" ? .56 : .43) * (1 - smooth(t / .32))
+    - (kind === "run" ? 0 : .18) * smooth((t - .65) / .35);
+  return { contact: false, forward: stroke * (progress - .5), lift, pitch };
+}
+
+const genericFoot = (side: number): GaitFootRig => ({
+  hip: [side * .105, .896, .025], ankle: [side * .133, .088, -.04], length: .81,
+  toe: [0, -.058, .112], heel: [0, -.088, -.07],
+});
+export const DEFAULT_GAIT_RIG: GaitRig = { scale: 1, feet: { l: genericFoot(1), r: genericFoot(-1) } };
+
+export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFAULT_GAIT_RIG, reverse = false): Pose {
+  const gait = HUB_GAITS[kind], cycle = gaitPhase(phase), angle = cycle * Math.PI * 2;
+  const feet: NonNullable<Pose["feet"]> = {}, toes: NonNullable<Pose["toes"]> = {};
+  let reachCeiling = Infinity;
+  for (const side of ["l", "r"] as const) {
+    const limb = rig.feet[side], foot = sampleGaitFoot(cycle + (side === "r" ? .5 : 0), kind, rig.scale);
+    const pivot = foot.pitch > 0 ? limb.toe : limb.heel;
+    const cos = Math.cos(foot.pitch), sin = Math.sin(foot.pitch);
+    // Roll around the heel/ball contact, not the ankle through the floor.
+    const rollY = pivot[1] * (1 - cos) + pivot[2] * sin;
+    const rollZ = pivot[2] * (1 - cos) - pivot[1] * sin;
+    const lift = foot.lift + rollY;
+    const forward = foot.forward + limb.hip[2] - limb.ankle[2] + rollZ;
+    feet[side] = [0, lift, forward, 0, foot.pitch];
+    toes[side] = -Math.max(0, foot.pitch);
+    const across = limb.ankle[0] - limb.hip[0];
+    const ahead = limb.ankle[2] + forward - limb.hip[2];
+    const height = Math.sqrt(Math.max(.01, (limb.length * .985) ** 2 - across * across - ahead * ahead));
+    reachCeiling = Math.min(reachCeiling, limb.ankle[1] + lift + height - limb.hip[1]);
+  }
+  const half = cycle % .5;
+  const runHeight = half < gait.contact
+    ? -.065 - .03 * Math.sin(half / gait.contact * Math.PI)
+    : .035 * Math.sin((half - gait.contact) / (.5 - gait.contact) * Math.PI);
+  const height = kind === "run" ? runHeight * rig.scale : -.012 * rig.scale;
+  const swing = -Math.cos(angle) * gait.arm;
+  const arm = (side: number, pitch: number): NonNullable<Pose["left"]> => [
+    [side * .28, -Math.cos(pitch), Math.sin(pitch)],
+    // A nonzero outward forearm is essential: the old zero-X direction
+    // bypassed the shared stock-skirt clearance rule.
+    [side * (kind === "run" ? .44 : .32), -Math.cos(pitch + gait.elbow), Math.sin(pitch + gait.elbow)],
+  ];
+  return {
+    rise: Math.min(height, reachCeiling),
+    pelvis: [0, -Math.cos(angle) * gait.twist, Math.sin(angle) * gait.roll],
+    torso: [kind === "run" ? (reverse ? -.035 : .11) : .025, Math.cos(angle) * gait.twist * 1.35, -Math.sin(angle) * gait.roll * .8],
+    head: [kind === "run" ? (reverse ? .015 : -.045) : -.012, -Math.cos(angle) * gait.twist * .25, 0],
+    left: arm(1, swing), right: arm(-1, -swing),
+    ...(kind === "run" ? { fingers: ["fist", "fist"] as const } : {}),
+    knees: { l: [.08, 0, 1], r: [-.08, 0, 1] }, feet, toes,
+  };
+}

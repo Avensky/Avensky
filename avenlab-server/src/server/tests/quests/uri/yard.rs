@@ -73,7 +73,10 @@ async fn native_brz_and_wide_sierra_can_get_out_and_back_in_at_public_arrivals()
         assert!(room.hub_interact(player,world,None).unwrap());
         let feet = room.hub_feet(player).unwrap();
         assert!((feet[1]-0.105).abs()<0.08, "driver exits onto the public floor: {feet:?}");
-        assert!(!room.hub_interact(player,world,Some(player)).unwrap());
+        for _ in 0..360 { room.tick(0.0); }
+        room.hub_interact(player,world,Some(player)).unwrap();
+        for _ in 0..360 { room.tick(0.0); }
+        assert!(!room.hub_walking(player));
     }
     drop(room);
     cleanup(s).await;

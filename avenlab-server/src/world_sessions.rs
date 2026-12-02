@@ -88,7 +88,7 @@ impl WorldRuntime {
         if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
             return Err("Choose a supported road car in the garage before getting out.");
         }
-        hub.interact(id, target, &mut self.physics)?;
+        hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
         entity.last_packet = None;
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
             self.game.hub_frame = Some(frame.into());

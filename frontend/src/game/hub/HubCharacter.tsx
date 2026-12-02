@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Mesh, type Object3D } from "three";
+import { Mesh, Vector3, type Object3D } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { usesFittedAnimation } from "../characters/animationFit";
@@ -13,6 +13,9 @@ import type { WardrobeRemoval } from "../characters/wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobePreview } from "../characters/wardrobePreviewAssets";
 import { createHubCharacterMotion, type HubGesture } from "./hubCharacterMotion";
 import type { HubActor } from "./hubStore";
+import { hubTransitionAssetPending, hubTransitionAssetReady, hubTransitionSeconds, setHubTransitionFocus, useHubTransitionStore } from "./hubTransitionStore";
+import { readHubVehicleRig } from "./hubVehicleRig";
+import { createHubVehiclePerformance } from "./hubVehiclePerformance";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
 type Playback = { actorId: string; readActor: () => HubActor | undefined; gesture?: HubGesture };
@@ -42,7 +45,7 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ preview, actorId, readActor, gesture }: Playback & { preview: WardrobePreview }) {
+function ReadyHero({ preview, canPrepare, actorId, readActor, gesture }: Playback & { preview: WardrobePreview; canPrepare: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
@@ -56,14 +59,33 @@ function ReadyHero({ preview, actorId, readActor, gesture }: Playback & { previe
       model.root.userData.hubActorId = actorId;
       model.root.traverse(object => { if (object instanceof Mesh) object.raycast = () => {}; });
       const motion = createHubCharacterMotion(model.root);
-      return { model, motion,
+      let transitionPlayback: ReturnType<typeof createHubVehiclePerformance>;
+      const focus = new Vector3();
+      return { model,
         applyLook(nextLook: CharacterLook) {
           applyVillagerLook(model, nextLook);
           // The catalog keeps Vesper's bonnet. Authored NPC/legacy looks opt
           // out on this owned clone, without changing the creator's defaults.
           if (nextLook.appearance.headwear === "none" && model.hat) model.hat.visible = false;
         },
-        dispose() { motion.dispose(); model.dispose(); },
+        update(delta: number, actor: HubActor, gesture?: HubGesture) {
+          const transition = useHubTransitionStore.getState().transitions[actorId];
+          const rig = readHubVehicleRig(actorId);
+          if (transitionPlayback && transitionPlayback.transition !== transition) {
+            transitionPlayback.stop(); transitionPlayback = undefined; setHubTransitionFocus(actorId);
+          }
+          if (transition && rig && !transitionPlayback)
+            transitionPlayback = createHubVehiclePerformance(model.root, rig, transition, actor, motion);
+          model.root.visible = !transition || Boolean(transitionPlayback);
+          if (transitionPlayback) {
+            transitionPlayback.sample(hubTransitionSeconds(transition!), delta);
+            const head = model.root.getObjectByName("head") ?? model.root;
+            head.getWorldPosition(focus);
+            setHubTransitionFocus(actorId, focus.toArray());
+          } else if (!transition) motion.update(delta, actor, gesture);
+          model.detachedCorset?.updateShoulders?.();
+        },
+        dispose() { transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion.dispose(); model.dispose(); },
       };
     } catch (error) {
       model.dispose();
@@ -71,14 +93,18 @@ function ReadyHero({ preview, actorId, readActor, gesture }: Playback & { previe
     }
   }, [scene, look.female, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet, actorId]);
   const resources = useCommittedResource(create);
+  const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {
     resources?.applyLook(look);
   }, [resources, look]);
+  useLayoutEffect(() => {
+    if (resources && preparing && canPrepare) hubTransitionAssetReady(actorId, "hero");
+    else if (preparing) hubTransitionAssetPending(actorId, "hero");
+    return () => hubTransitionAssetPending(actorId, "hero");
+  }, [resources, preparing, canPrepare, actorId]);
   useFrame((_, delta) => {
     const actor = readActor();
-    if (!resources || !actor) return;
-    resources.motion.update(delta, actor, gesture);
-    resources.model.detachedCorset?.updateShoulders?.();
+    if (actor) resources?.update(delta, actor, gesture);
   });
   return resources ? <primitive object={resources.model.root} dispose={null} /> : null;
 }
@@ -117,7 +143,7 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
       <Suspense fallback={null}><HeroAsset url={url} onReady={onReady} /></Suspense>
     </AssetBoundary>)}
     {shown ? <AssetBoundary key={shown.scene.uuid} fallback={<HeroStatus actorId={playback.actorId} failed />} resetKey={shown.look.outfit.id}>
-      <ReadyHero preview={shown} {...playback} />
+      <ReadyHero preview={shown} canPrepare={shown.look === look && !resolved.pendingUrls.length && !resolved.unavailable} {...playback} />
     </AssetBoundary> : <HeroStatus actorId={playback.actorId} failed={failed} />}
   </>;
 }

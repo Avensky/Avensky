@@ -500,7 +500,7 @@ export function SettingsMenu() {
               <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
                 <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake (hold, release to let go). The parking lever instead latches pressure when held; tap the latched lever or its metal tip to release.</p>
                 <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · N Horn · R Reset.</p>
-                <p>On foot: WASD / arrows Move · Shift Run · Space Jump · F Interact · Esc Leave conversation / pause.</p>
+                <p>On foot: W/S or up/down Move forward/back · A/D or left/right Turn · Hold Shift or use the Run toggle · Drag to look around · Space Jump · F Interact · Esc Cancel preparation / leave conversation / pause.</p>
                 <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>
               </div>
             ),
