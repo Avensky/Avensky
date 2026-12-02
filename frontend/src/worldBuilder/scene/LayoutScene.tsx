@@ -5,8 +5,8 @@ import {
   PerspectiveCamera,
   TransformControls,
 } from "@react-three/drei";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Group, MOUSE, TOUCH } from "three";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Group, MOUSE, TOUCH, Vector3, type PerspectiveCamera as ThreeCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl, TransformControls as TransformControlsImpl } from "three-stdlib";
 import {
   footprint,
@@ -31,6 +31,9 @@ import { LayoutInstances, PieceModel } from "./LayoutMeshes";
 import { SpawnMarkers } from "./SpawnMarkers";
 import { WorldReference } from "./WorldReference";
 import { useExcavationPreview } from '../state/excavationPreview';
+import { scopeBounds, scopeObjects } from "../document/layoutScopes";
+import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
+import { useWorldProjectStore } from "../state/worldProjectStore";
 
 function layoutFrame(
   objects: LayoutObject[],
@@ -214,7 +217,6 @@ function SelectedObject({ item }: { item: LayoutObject }) {
 }
 export default function LayoutScene() {
   const invalidate = useThree((s) => s.invalidate);
-  const activeCamera = useThree((s) => s.camera);
   const palette = useEditorScenePalette();
   const navigation = useLayoutStore(s=>s.navigation);
   const doc = useLayoutStore((s) => s.doc),
@@ -232,19 +234,37 @@ export default function LayoutScene() {
     ghost = useRef<Group>(null);
   const navalRoute=useMemo(()=>recordedNavalRoute(doc?.objects??[]),[doc]);
   const orbit=useRef<OrbitControlsImpl>(null);
-  const previousFloor=useRef(cursor[1]);
+  const ownCamera = useRef<ThreeCamera>(null);
+  const scopeId = useWorldEditorNavigation(s => s.scopeId);
+  const projectId = useWorldProjectStore(s => s.activeProjectId);
+  const scope = doc?.groups?.some(group => group.id === scopeId) ? scopeId : null;
+  const cameraKey = (projectId ?? doc?.map_id ?? "world") + ":" + (scope ?? "world");
+  const [restoredPose] = useState(() => {
+    const nav = useWorldEditorNavigation.getState();
+    return nav.restoreCamera ? nav.cameraBookmarks[cameraKey] : undefined;
+  });
+  const floorLevel = cursor[1];
+  const previousFloor=useRef(floorLevel);
   useEffect(()=>{
     // Like a Sims story switch: shift the orbit rig with its working plane.
     // Otherwise a high-floor grid can be hundreds of metres above the view.
-    const delta=cursor[1]-previousFloor.current;
-    previousFloor.current=cursor[1];
-    if(!delta)return;
+    const delta=floorLevel-previousFloor.current;
+    previousFloor.current=floorLevel;
+    const activeCamera = ownCamera.current;
+    if(!delta || !activeCamera)return;
     activeCamera.position.y+=delta;
     if(orbit.current){orbit.current.target.y+=delta;orbit.current.update();}
     invalidate();
-  },[cursor[1],activeCamera,invalidate]);
-  const [frame] = useState(() =>
-    layoutFrame(
+  },[floorLevel,invalidate]);
+  const [frame] = useState(() => {
+    if (doc && scope && focus !== "selected") {
+      const bounds = scopeBounds(doc, scope);
+      if (bounds) return {
+        center: bounds.min.map((n, i) => (n + bounds.max[i]) / 2) as V3,
+        span: Math.max(18, bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2], bounds.max[1] - bounds.min[1]) * 1.75,
+      };
+    }
+    return layoutFrame(
       focus === "selected" && selected
         ? (doc?.objects.filter((o) => o.id === selected) ?? [])
         : (doc?.objects ?? []),
@@ -255,8 +275,31 @@ export default function LayoutScene() {
       focus === "selected" && selectedSpawn
         ? doc?.spawns?.filter((p) => p.id === selectedSpawn)
         : doc?.spawns,
-    ),
-  );
+    );
+  });
+  useLayoutEffect(() => {
+    const camera = ownCamera.current, controls = orbit.current;
+    return () => {
+      if (!camera || !controls) return;
+      useWorldEditorNavigation.setState(state => ({ cameraBookmarks: { ...state.cameraBookmarks,
+        [cameraKey]: { position: camera.position.toArray() as V3, target: controls.target.toArray() as V3 },
+      } }));
+    };
+  }, [cameraKey]);
+  useEffect(() => {
+    const move = (event: Event) => {
+      const controls = orbit.current, camera = ownCamera.current;
+      if (!controls || !camera) return;
+      const command = (event as CustomEvent<string>).detail, offset = camera.position.clone().sub(controls.target);
+      if (command === "left" || command === "right") offset.applyAxisAngle(new Vector3(0, 1, 0), command === "left" ? -.2 : .2);
+      else if (command === "in" || command === "out") offset.multiplyScalar(command === "in" ? .85 : 1.15);
+      else return;
+      if (offset.length() < 3 || offset.length() > Math.max(1800, frame.span * 4)) return;
+      camera.position.copy(controls.target).add(offset); controls.update(); invalidate();
+    };
+    window.addEventListener("avenlab:world-camera", move);
+    return () => window.removeEventListener("avenlab:world-camera", move);
+  }, [frame.span, invalidate]);
   const excavation = useExcavationPreview(s => s.preview);
   const preview = excavation?.base === doc ? excavation : null;
   const selectedObject = preview ? undefined : doc?.objects.find((o) => o.id === selected),
@@ -300,7 +343,12 @@ export default function LayoutScene() {
     return result;
   };
   const select = useCallback(
-    (id: string | null) => useLayoutStore.getState().select(id),
+    (id: string | null) => {
+      const state = useLayoutStore.getState(), currentScope = useWorldEditorNavigation.getState().scopeId;
+      if (id && currentScope && state.doc?.groups?.some(group => group.id === currentScope) &&
+          !scopeObjects(state.doc, currentScope, { recursive: true }).some(object => object.id === id)) return;
+      state.select(id);
+    },
     [],
   );
   const floor = source?.surface.road_y ?? 0;
@@ -308,6 +356,9 @@ export default function LayoutScene() {
   // Slightly above the water/road skin, so the active floor remains visible
   // and clickable even at sea level or across an existing bridge deck.
   const activeGuide = activePlane + .11;
+  const gridSize = Math.min(1000, Math.max(20, frame.span * .65));
+  const gridStep = Math.max(grid, 10 ** Math.ceil(Math.log10(gridSize / 50)));
+  const gridDivisions = Math.ceil(gridSize / gridStep);
   return (
     <group name="layout-authoring-scene">
       <hemisphereLight args={["#dde7ee", palette.floor, 0.9]} />
@@ -317,9 +368,10 @@ export default function LayoutScene() {
         color="#fff3e4"
       />
       <PerspectiveCamera
+        ref={ownCamera}
         makeDefault
         position={
-          panorama ? panorama.eye : camera === "top"
+          restoredPose ? restoredPose.position : panorama ? panorama.eye : camera === "top"
             ? [
                 frame.center[0],
                 frame.center[1] + frame.span * 1.25,
@@ -338,7 +390,7 @@ export default function LayoutScene() {
       <OrbitControls
         ref={orbit}
         makeDefault
-        target={panorama?.target??frame.center}
+        target={restoredPose?.target ?? panorama?.target ?? frame.center}
         enableRotate={camera !== "top" && navigation !== "pan"}
         enablePan
         screenSpacePanning
@@ -383,11 +435,17 @@ export default function LayoutScene() {
           <meshStandardMaterial color={palette.floor} roughness={1} />
         </mesh>
       )}
-      <gridHelper
-        args={[1000, 200, palette.axis, palette.grid]}
-        position={[0, activeGuide + .015, 0]}
-      />
+      {(placing || selected) && <gridHelper
+        args={[gridDivisions * gridStep, gridDivisions, palette.axis, palette.grid]}
+        position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
+      />}
       <ChunkGuide floor={floor} />
+      {scope && doc && (() => {
+        const bounds = scopeBounds(doc, scope);
+        if (!bounds) return null;
+        const [x, y, z] = bounds.min, [right, , far] = bounds.max;
+        return <Line points={[[x,y+.4,z],[right,y+.4,z],[right,y+.4,far],[x,y+.4,far],[x,y+.4,z]]} color={palette.accent} lineWidth={2}/>;
+      })()}
       {source && (reference || doc?.base === "overlay") && (
         <WorldReference source={source} full={reference} />
       )}

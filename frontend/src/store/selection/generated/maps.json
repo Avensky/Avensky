@@ -35,6 +35,11 @@
     "desc": "Start at the shared AVENSKY TECH yard, meet Uri, then find Inez at the parts workshop and collect a shared shipment beside the canal."
   },
   {
+    "id": "harbor_loop",
+    "name": "Harbor Loop",
+    "desc": "3.07 km open-water test envelope with a curved high bridge, shoreline return, workshop block and static carrier deck. Helicopter flight controller pending."
+  },
+  {
     "id": "road_jump_lab",
     "name": "Road & Jump Lab",
     "desc": "Installed server environment"

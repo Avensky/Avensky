@@ -1115,23 +1115,7 @@ impl PhysicsWorld {
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.wheels == 0 {
-            let map = self.active_map.as_ref().ok_or("No map selected")?;
-            if !map.map_id.starts_with("harbor_canal_") {
-                return Err("This watercraft needs an installed harbor canal environment".into());
-            }
-            let coast=self.coast.as_ref().ok_or("This environment has no navigable water")?;
-            let z=if team=="red" {-235.0}else if team=="blue" {235.0}else {return Err("Unknown boat team".into())};
-            let yaw=if team=="red" {0.0}else {std::f32::consts::PI};
-            let berth_x=0.0;
-            let water=coast.water_surface_at(berth_x,z).ok_or("Naval berth has no water")?;
-            let half_length=config.chassis_half_extents[2];
-            if coast.water_surface_at(berth_x,z-half_length).is_none() || coast.water_surface_at(berth_x,z+half_length).is_none() {
-                return Err("Naval berth is too short for this hull".into());
-            }
-            if self.vehicles.values().any(|v|self.bodies.get(v.body).is_some_and(|b|{
-                let p=b.translation();(p.x-berth_x).powi(2)+(p.z-z).powi(2)<170.0_f32.powi(2)
-            })) {return Err("The naval berth is occupied. Wait for the ship to depart".into());}
-            (berth_x,z,yaw,water)
+            self.naval_spawn_pose(config, team)?
         } else {
             let map = self.active_map
                 .as_ref()

@@ -31,6 +31,8 @@ import {
 } from "../roads/layoutSnapping";
 import { roadAsset, roleSolid, roleVisible } from "../roads/roadCatalog";
 import { useBuilderStore } from "../state/builderStore";
+import { scopeBounds, scopeObjects } from "../document/layoutScopes";
+import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import {
   useEditorPalette,
   useEditorPreferences,
@@ -259,11 +261,19 @@ export function LayoutPlan() {
     tool = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap);
   const navigation = useLayoutStore(s=>s.navigation);
+  const requestedScope = useWorldEditorNavigation(s => s.scopeId);
+  const scope = doc?.groups?.some(group => group.id === requestedScope) ? requestedScope : null;
   const wireframe = useLayoutStore((s) => s.wireframe),
     focus = useLayoutStore((s) => s.focus),
     selectedSpawn = useLayoutStore((s) => s.selectedSpawn);
-  const [view, setView] = useState(() =>
-    planFrame(
+  const [view, setView] = useState(() => {
+    if (doc && scope && focus !== "selected") {
+      const bounds = scopeBounds(doc, scope);
+      if (bounds) return { x: bounds.min[0] - 8, z: bounds.min[2] - 8,
+        width: Math.max(10, bounds.max[0] - bounds.min[0]) + 16,
+        depth: Math.max(10, bounds.max[2] - bounds.min[2]) + 16 };
+    }
+    return planFrame(
       focus === "selected" && selected
         ? (doc?.objects.filter((o) => o.id === selected) ?? [])
         : (doc?.objects ?? []),
@@ -274,8 +284,22 @@ export function LayoutPlan() {
       focus === "selected" && selectedSpawn
         ? doc?.spawns?.filter((p) => p.id === selectedSpawn)
         : doc?.spawns,
-    ),
-  );
+    );
+  });
+  useEffect(() => {
+    const zoom = (event: Event) => {
+      const command = (event as CustomEvent<string>).detail;
+      if (command !== "in" && command !== "out") return;
+      setView(value => {
+        const factor = command === "in" ? .85 : 1.15;
+        const width = Math.max(10, Math.min(Math.max(2000, ...(source?.cell ?? [])) * 3, value.width * factor));
+        const ratio = width / value.width;
+        return { x: value.x + value.width * (1 - ratio) / 2, z: value.z + value.depth * (1 - ratio) / 2, width, depth: value.depth * ratio };
+      });
+    };
+    window.addEventListener("avenlab:world-camera", zoom);
+    return () => window.removeEventListener("avenlab:world-camera", zoom);
+  }, [source]);
   const magnetLock = useRef<LayoutSnapLock | null>(null);
   const magnetic = (item: LayoutObject, position: V3) => {
     const state = useLayoutStore.getState();
@@ -350,7 +374,7 @@ export function LayoutPlan() {
         ...(piece.vehicle ? { vehicle: piece.vehicle } : {}),
       }
     : null;
-  const items = useMemo(() => doc?.objects ?? [], [doc]);
+  const items = useMemo(() => doc ? scope ? scopeObjects(doc, scope, { recursive: true }) : doc.objects : [], [doc, scope]);
   const point = (e: PointerEvent<SVGSVGElement>) =>
     planPoint(
       e.clientX,
@@ -384,7 +408,7 @@ export function LayoutPlan() {
       onWheel={(e) => {
         const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
         setView((v) => {
-          const width = Math.max(10, Math.min(2000, v.width * factor)),
+          const width = Math.max(10, Math.min(Math.max(2000, ...(source?.cell ?? [])) * 3, v.width * factor)),
             ratio = width / v.width;
           return {
             x: v.x + (v.width * (1 - ratio)) / 2,

@@ -86,12 +86,31 @@ test("server map export retains shapes and explicit team spawns", () => {
 test("generation switches to its own catalog world, keeps source drafts, confirms replacement and applies live spawns", async () => {
   const { JSDOM } = await import("jsdom"), { createServer } = await import("vite");
   const { act, createElement: h } = await import("react"), { createRoot } = await import("react-dom/client");
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/" }), old = new Map();
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true }), old = new Map();
+  const installed = JSON.parse(readFileSync(new URL("../src/store/selection/generated/maps.json", import.meta.url)));
+  const fetches = [];
+  class OffscreenObserver { observe() {} unobserve() {} disconnect() {} }
+  const fetchCatalog = async url => {
+    const path = new URL(String(url), "http://localhost/").pathname;
+    fetches.push(path);
+    if (path === "/world-builder/catalog.json") return { ok: true, json: async () => ({
+      maps: installed.map(map => ({ map_id: map.id, file: map.id + "_colliders.json", name: map.name, desc: map.desc })),
+    }) };
+    throw Error("Unexpected request in coastal authoring test: " + path);
+  };
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
-    navigator: dom.window.navigator, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
+    localStorage: dom.window.localStorage, IntersectionObserver: OffscreenObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window), fetch: fetchCatalog, IS_REACT_ACT_ENVIRONMENT: true })) {
     old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
+  document.hasFocus = () => true;
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   let root;
   try {
@@ -102,34 +121,46 @@ test("generation switches to its own catalog world, keeps source drafts, confirm
     const { coastalMap } = await load('worldBuilder/generation/coastalMap.ts');
     const { useSelectionStore: selection, mapCatalog } = await load('store/selection/selectionStore.ts');
     const { useUIStore: ui } = await load('store/menus/uiStore.ts');
+    const { useWorldProjectStore: projects } = await load('worldBuilder/state/worldProjectStore.ts');
+    const { routeMenuAction } = await load('controls/inputRouting.ts');
+    const { refreshInstalledWorlds } = await load('store/selection/worldCatalog.ts');
     const { useSocialStore: social } = await load('store/social/socialStore.ts');
     const client = await load('net/socialClient.ts'), requests = [];
     client.setSocialConnection({ readyState: 1, send: body => {
       const m = JSON.parse(body); requests.push(m);
       setTimeout(() => client.receiveSocialResult({ request_id: m.request_id, ok: true, data: {} }), 0);
     }});
-    social.setState({ view: { alpha: { active: { mode: 'editor' } } } });
-    ui.setState({ screen: 'world_builder', overlay: null });
+    social.setState({ view: { maps: installed.map(map => map.id), worlds: [], alpha: { active: { mode: 'editor' } } } });
+    ui.setState({ screen: 'sandbox', overlay: 'world_builder' });
+    projects.setState({ view: 'editor' });
+    await refreshInstalledWorlds();
     const source = parseMapDocument(JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/blocks/road_precision_colliders.json', import.meta.url))));
     configureBuilderMapSources([source, coastalMap(99)]);
     builder.getState().load(source, 'test');
     const before = coastalDistrict('road_precision', 99);
     layout.setState({ doc: before, saved: null, past: [], future: [] });
-    const { CoastalGenerator } = await load('worldBuilder/panels/CoastalGenerator.tsx');
-    const { EditorWorldControls } = await load('worldBuilder/panels/EditorWorldControls.tsx');
+    const { WorldBuilderPanel } = await load('worldBuilder/panels/WorldBuilderPanel.tsx');
     root = createRoot(document.getElementById('root'));
-    await act(async () => root.render(h('div', null, h(CoastalGenerator), h(EditorWorldControls))));
-    const button = text => [...document.querySelectorAll('button')].find(b => b.textContent === text);
-    const click = node => act(async () => node.click());
+    await act(async () => root.render(h(WorldBuilderPanel, { planOnly: true })));
+    const button = text => [...document.querySelectorAll('[role="button"],[role="tab"],button')]
+      .find(b => (b.getAttribute('aria-label') ?? b.textContent.replace(/\s+/g, ' ').trim()) === text);
+    const click = node => { assert.ok(node, 'the expected coastal editor control is present'); return act(async () => node.click()); };
+    const back = () => act(async () => routeMenuAction('back'));
+    const generationTools = async () => { await click(button('Tools')); await click(button('Detailed Tools')); await click(button('files')); };
+    await generationTools();
     await click(button('Generate coastal district'));
     assert.equal(builder.getState().doc.map_id, 'coastal_district', layout.getState().status + ' / ' + builder.getState().status);
     assert.equal(selection.getState().getSelectedMap().id, 'coastal_district');
-    assert.equal(document.querySelector('[aria-label="Editing world"]').value, 'coastal_district');
     assert.equal(mapCatalog.filter(m => m.id === 'coastal_district').length, 1);
     assert.equal(JSON.parse(localStorage.getItem(layoutStorageKey('road_precision'))).title, before.title);
+    assert.deepEqual(JSON.parse(localStorage.getItem(layoutStorageKey('road_precision'))), before, 'the original source layout is retained in full');
     const previousCoast = layout.getState().doc;
     await click(button('Cancel'));
     assert.equal(layout.getState().doc, previousCoast);
+    await back();
+    await click(button('Test & Save'));
+    assert.equal(document.querySelector('[aria-label="Editing world"]').value, 'coastal_district');
+    await generationTools();
     await click(button('Generate coastal district'));
     await click(button('Replace with coastal district'));
     await act(async () => new Promise(r => setTimeout(r, 30)));
@@ -145,6 +176,12 @@ test("generation switches to its own catalog world, keeps source drafts, confirm
     assert.equal(layout.getState().doc, previousCoast);
     await act(async () => switchBuilderWorld('road_precision'));
     assert.equal(layout.getState().doc.title, before.title);
+    assert.deepEqual(layout.getState().doc, before, 'switching back restores the complete prior world, including objects and spawns');
+    await back();
+    await click(button('Test & Save'));
+    assert.equal(document.querySelector('[aria-label="Editing world"]').value, 'road_precision');
+    assert.equal(requests.length, 1, 'navigation and restoration do not issue another live apply');
+    assert.ok(fetches.every(path => path === '/world-builder/catalog.json'));
   } finally {
     if (root) await act(async () => root.unmount());
     await server.close(); dom.window.close();

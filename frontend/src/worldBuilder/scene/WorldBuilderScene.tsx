@@ -7,6 +7,7 @@ import { editableBoxes } from "../document/mapDocument";
 import { useEditorScenePalette } from "./useEditorScenePalette";
 import { useBuilderStore } from "../state/builderStore";
 import { useLayoutStore } from "../state/layoutStore";
+import { useWorldProjectStore } from "../state/worldProjectStore";
 import LayoutScene from "./LayoutScene";
 
 function BoxReference() {
@@ -128,11 +129,13 @@ function CollisionBuilderScene() {
   );
 }
 export default function WorldBuilderScene() {
+  const projectView = useWorldProjectStore(s => s.view);
   const workspace = useBuilderStore((s) => s.workspace),
     view = useLayoutStore((s) => s.view),
     revision = useLayoutStore((s) => s.cameraRevision),
     camera = useLayoutStore((s) => s.camera),
     reference = useLayoutStore((s) => s.reference);
+  if (projectView === "projects") return null;
   return workspace === "layout" ? (
     view === "3d" ? (
       <LayoutScene key={`${revision}-${camera}-${reference}`} />
