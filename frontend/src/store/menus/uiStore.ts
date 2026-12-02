@@ -18,7 +18,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
     set(s=>({
       overlay: "settings",
       settingsTab,
-      settingsParent: s.overlay === "cockpit" || s.overlay === "debug_menu" ? s.overlay : null,
+      settingsParent: s.overlay === "cockpit" || s.overlay === "debug_menu" || s.overlay === "tactical" ? s.overlay : null,
     })),
   cockpitTab: "drive",
   setCockpitTab: (cockpitTab) => set({ cockpitTab }),
@@ -45,6 +45,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       overlay: null,
       vehicleSelectionParent: null,
       settingsParent: null,
+      missionLogParent: null,
       ...(["mode_select", "hero_select", "heroes", "queue"].includes(screen)
         ? { isModeLoading: false, loadingProgress: 100 }
         : {}),
@@ -74,7 +75,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   setOverlay: (overlay) => {
     if(overlay==="missions"){
       const parent=get().overlay;
-      set({overlay,missionLogParent:parent==="cockpit"||parent==="pause"?parent:null});
+      set({overlay,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"?parent:null});
       return;
     }
     if (overlay === "debug_menu") {

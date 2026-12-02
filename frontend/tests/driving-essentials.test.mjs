@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
-import { act, createElement as h } from "react";
+import { act, createElement as h, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 
-test("live essentials explain actual controls and keep camera / exit actions honest", async t => {
+test("live essentials retain Camera and route contextual interactions through Actions", async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map(), sent = [];
   let vite, root, transport;
@@ -26,6 +26,7 @@ test("live essentials explain actual controls and keep camera / exit actions hon
     vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { DrivingOverlay } = await load("ui/DrivingHUD.tsx");
+    const { TacticalWheel, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
@@ -33,26 +34,41 @@ test("live essentials explain actual controls and keep camera / exit actions hon
     const { useInputStore: input } = await load("store/input/inputStore.ts");
     const { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
+    const { useWorldStore: world } = await load("store/world/worldStore.ts");
     transport = await load("net/rustSocket.ts");
     transport.connectRustServer();
     const car = { id: "me", kind: "car", vehicle_id: "brz", room_id: 4, position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0, rpm: 800, gear: 1, vehicle_mask: 0, player_mask: 0 };
     const snapshot = extra => ({ tick: 1, entities: [{ ...car, ...extra }], received_at_ms: performance.now() });
     network.setState({ connected: true, playerId: "me", room_id: 4, snapshot: snapshot() });
+    world.setState({ map: { map_id: "harbor_gate", map_revision: "harbor-r1" } });
     hub.setState({ world: 4, actors: {}, walkingVehicles: ["brz"], pending: null });
     ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
     game.setState({ camera: "DEFAULT", editor: false });
     preferences.getState().update({ inputDevice: "keyboard", hudGroups: Object.fromEntries(Object.keys(preferences.getState().hudGroups).map(id => [id, false])) });
+    function Harness() {
+      const overlay = ui(state => state.overlay);
+      return h(Fragment, null, h(TacticalLifecycle), overlay === "tactical" ? h(TacticalWheel) : h(DrivingOverlay, { hud: false }));
+    }
     root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(h(DrivingOverlay, { hud: false })));
+    await act(async () => root.render(h(Harness)));
     const cameraButton = () => document.querySelector(".driving-camera-action");
-    const exitButton = () => document.querySelector(".driving-exit-action");
+    const launcher = () => document.querySelector("[data-actions-launcher]");
+    const contextAction = () => document.querySelector('[data-tactical-id="context"]');
+    const openActions = async () => act(async () => {
+      network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+      launcher().click();
+    });
+    const closeActions = async () => act(async () => document.querySelector('[data-tactical-header="close"]').click());
 
-    await t.test("hidden optional HUD retains remap-aware service / e-brake hints and one real exit action", async () => {
+    await t.test("hidden optional HUD retains remap-aware brakes, Camera and one Actions launcher", async () => {
       assert.equal(document.querySelector(".driving-hud"), null);
       assert(document.querySelector("[data-driving-controls]"));
       assert.match(document.querySelector(".driving-brake-hints").textContent, /SpaceService brake.*BE-brake · hold/);
       assert.match(cameraButton().textContent, /CCameraChase/);
-      assert.equal(exitButton().disabled, false);
+      assert.equal(launcher().getAttribute("aria-label"), "Open actions");
+      assert.equal(document.querySelectorAll("[data-actions-launcher]").length, 1);
+      assert.equal(document.querySelector(".driving-exit-action"), null);
+      assert.equal(document.querySelector(".driving-help-action"), null);
       assert.equal(document.querySelector(".hub-actions"), null, "the old driving exit chip is not duplicated");
       await act(async () => preferences.getState().update({ bindings: { ...preferences.getState().bindings, brake: "KeyI", handbrake: "KeyG" } }));
       const hints = document.querySelector(".driving-brake-hints");
@@ -76,40 +92,45 @@ test("live essentials explain actual controls and keep camera / exit actions hon
       await act(async () => combat.setState({ scope: false }));
       assert.equal(cameraButton().disabled, false);
     });
-    await t.test("exit explains movement and capabilities, then requests the server without inventing a walker", async () => {
+    await t.test("Actions explains exit limits and requests the server without inventing a walker", async () => {
       await act(async () => network.setState({ snapshot: snapshot({ speed: 1.01 }) }));
-      assert.equal(exitButton().disabled, true);
-      assert.match(document.querySelector(".driving-exit-reason").textContent, /Stop to get out/);
+      await openActions();
+      assert.equal(contextAction().getAttribute("aria-disabled"), "true");
+      assert.match(contextAction().textContent, /Stop to get out/);
       const count = sent.filter(value => value.type === "hub_interact").length;
-      await act(async () => exitButton().click());
+      await act(async () => contextAction().click());
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count);
       await act(async () => network.setState({ snapshot: snapshot({ vehicle_id: "tank" }) }));
-      assert.match(document.querySelector(".driving-exit-reason").textContent, /unavailable for this vehicle/);
+      assert.match(contextAction().textContent, /unavailable for this vehicle/);
       await act(async () => { hub.setState({ world: null }); network.setState({ snapshot: snapshot() }); });
-      assert.match(document.querySelector(".driving-exit-reason").textContent, /unavailable in this world/);
+      assert.match(contextAction().textContent, /unavailable in this world/);
       await act(async () => hub.setState({ world: 4 }));
-      await act(async () => exitButton().click());
+      assert.equal(contextAction().getAttribute("aria-disabled"), "false");
+      await act(async () => contextAction().click());
       const request = sent.filter(value => value.type === "hub_interact").at(-1);
       assert.deepEqual({ type: request.type, target: request.target, world_id: request.world_id }, { type: "hub_interact", target: null, world_id: 4 });
       assert.equal(hub.getState().actors.me, undefined, "only a server actor update can make the player walk");
-      assert.match(exitButton().textContent, /Getting out/);
+      assert.equal(ui.getState().overlay, null);
+      await openActions();
+      assert.equal(contextAction().getAttribute("aria-disabled"), "true");
+      assert.match(contextAction().textContent, /Waiting for confirmation/);
       await act(async () => hub.setState({ pending: null }));
+      await closeActions();
     });
-    await t.test("a controller on a phone keeps View / Y / LT / B glyphs and clear brake help", async () => {
+    await t.test("a controller on a phone keeps View / LT / B hints and discovers Controls inside Actions", async () => {
       Object.defineProperty(navigator, "userAgent", { value: "iPhone Mobile", configurable: true });
       await act(async () => preferences.getState().update({ inputDevice: "controller" }));
       assert(cameraButton().querySelector('[data-controller-key="VIEW"]'));
-      assert(exitButton().querySelector('[data-controller-key="Y"]'));
+      assert.match(launcher().getAttribute("title"), /LB \+ RB \+ View/);
       assert(document.querySelector('.driving-brake-hints [data-controller-key="LT"]'));
       assert(document.querySelector('.driving-brake-hints [data-controller-key="B"]'));
       assert.equal(document.querySelector(".driving-hud"), null, "a phone controller does not force the hidden touch HUD back on");
-      await act(async () => document.querySelector(".driving-help-action").click());
-      const help = document.querySelector(".driving-controls-help");
-      assert.match(help.textContent, /LT is the service brake/);
-      assert.match(help.textContent, /hold B; release/);
-      assert.match(help.textContent, /latch parking pressure/);
-      assert.match(help.textContent, /Y gets in or interacts/);
-      await act(async () => document.querySelector(".driving-help-action").click());
+      assert.equal(document.querySelector(".driving-controls-help"), null);
+      await openActions();
+      assert(document.querySelector('[data-tactical-id="controls"]'));
+      assert(document.querySelector('[data-tactical-id="comms"]'));
+      assert.equal(document.querySelector('[data-tactical-id="controls"]').getAttribute("aria-disabled"), "false");
+      await closeActions();
     });
     await t.test("walking removes car-camera controls and retains a clickable controller interaction", async () => {
       await act(async () => hub.setState({ actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } }, selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
@@ -118,6 +139,7 @@ test("live essentials explain actual controls and keep camera / exit actions hon
       assert(action.querySelector('[data-controller-key="Y"]'));
       assert.match(action.textContent, /Get in BRZ/);
       assert.equal(document.querySelector(".hub-move-stick"), null);
+      assert(document.querySelector(".hub-actions [data-actions-launcher]"), "walking exposes the same Actions entry point");
       await act(async () => action.click());
       assert.equal(sent.filter(value => value.type === "hub_interact").at(-1).target, "me");
       await act(async () => hub.setState({ pending: null }));

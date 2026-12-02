@@ -130,8 +130,11 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
           hub.setState({world:2,actors:{},walkingVehicles:['brz']});
         });
         await flush();
-        assert.match(document.querySelector('.driving-exit-action').textContent,/Get out/);
-        assert(document.querySelector('.driving-exit-action').closest('[data-driving-controls]'),'Get out belongs to the visible controls rail');
+        const actions=document.querySelector('[data-actions-launcher]');
+        assert.equal(actions.getAttribute('aria-label'),'Open actions');
+        assert(actions.closest('[data-driving-controls]'),'Actions belongs to the visible controls rail');
+        assert.equal(document.querySelector('.driving-exit-action'),null,'the contextual exit lives inside Actions');
+        assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate the Actions launcher');
         assert.equal(document.querySelector('.hub-actions'),null,'driving does not duplicate the old corner interaction');
         assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the wide-screen controls rail leaves the pause/map corner clear');
         await act(async()=>{

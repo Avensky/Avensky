@@ -14,8 +14,9 @@ lever has its own latch.
 | Brake, then reverse | S | LT, with RT released, in automatic Drive | Reverse/pedal controls |
 | Momentary e-brake | Hold B | Hold B | See the separate parking-lever behavior below |
 | Change driving camera | C; F6 also works | View | Camera |
-| Get out | F | Y | Get out |
+| Get out | F | Y | Actions → Get out |
 | Get back in / interact | F | Y | Get in / contextual action |
+| Open Actions | Shift+C | LB + RB + View | Actions |
 | Pause | Esc | Start | Pause on touch |
 
 Driving-key hints follow the saved bindings. C is reserved for camera and F for
@@ -34,6 +35,32 @@ speed, upright orientation, supported ground and doorway clearance. On foot,
 approach either side of your own parked car to get back in. A tank, watercraft,
 room without walking support or unconfirmed connection cannot acquire walking
 support through the button.
+
+### Actions and Comms
+
+The persistent driving row contains **Camera** and **Actions**. The Actions
+launcher replaces the Comms button that used to move with the map/radio stack;
+it remains available when optional cockpit widgets are hidden. On foot, Actions
+sits with the nearby interaction controls. F/Y still performs the direct
+contextual action without opening a menu.
+
+Actions opens six choices: the current **Get out / Get in / interaction**,
+**Camera**, **Comms**, **Map**, **Mission Log** and **Controls**. The contextual
+choice shows why it is unavailable, including movement, unsupported vehicles,
+pending confirmation and being out of reach. It uses the same world/quest
+requests as direct interaction; choosing a tile never creates a walker, grants
+keys or completes a job locally. Camera is unavailable while walking or scoped.
+
+Comms opens the existing tactical categories. Those commands are **local
+previews**, not messages sent to other players; this limitation is shown inside
+Comms. The Map keeps the existing personal ping behavior. Mission Log and
+Controls use their established pages, with Back returning to Actions and its
+originating tile. Controls opens the page for the active input device.
+
+Navigate with arrows/D-pad, confirm with Enter/A and return one level with
+Esc/B. Closing Actions restores play; opening it does not pause the shared
+world. It uses the existing single-overlay input policy and release/rearm
+guards. A new press is required to choose an action after opening the menu.
 
 ### Walking
 
@@ -58,7 +85,7 @@ Release leaves that pressure set. Tap the latched lever to release it. Do not
 describe this as a momentary hold-and-release touch e-brake.
 
 Bare **View** changes the driving camera. Keep **LB + View** for the cockpit,
-**RB + View** for chat and **LB + RB + View** for tactical controls. Performance
+**RB + View** for chat and **LB + RB + View** for Actions. Performance
 controls remain available through the Debugger: F3 toggles the overlay and
 Shift + F3 opens its details. Focused performance controls retain their own
 input handling. Controller button names refer to the
@@ -80,7 +107,7 @@ selected character or vehicle.
 
 ## Maintenance and verification
 
-Keep the visible controls outside hideable instrument groups. Use the active
+Keep Camera and Actions outside hideable instrument groups. Use the active
 input device for glyphs, including a controller connected to a phone, and read
 remappable keys from preferences. Keep touch targets at least 44 px. Walking,
 driving, garage preview, menus and text entry each own their inputs explicitly.
@@ -96,6 +123,10 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
 - Try Get out stopped and moving, return beside the same car, and verify an
   unsupported vehicle does not send an invented exit request.
 - Verify View modifier chords and focused performance controls independently.
+- Open Actions from driving and walking with the optional HUD hidden. Confirm
+  disabled reasons, one server request per press, Comms/map Back paths and
+  Mission Log/Controls return focus. Swipes and pointer cancellation must not
+  activate a tile; stale sessions must not perform actions in a new room.
 - Drive in the private garage: B brakes, Y parks, View changes view, admission
   locks input, and failed admission can retry.
 - Inspect the full HUD with quest readouts in desktop, phone portrait and short

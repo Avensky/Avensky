@@ -64,9 +64,9 @@ export type SignalMission = {
 };
 
 export type UIState = {
-  missionLogParent: "cockpit" | "pause" | null;
+  missionLogParent: "cockpit" | "pause" | "tactical" | null;
   settingsTab: string;
-  settingsParent: "cockpit" | "debug_menu" | null;
+  settingsParent: "cockpit" | "debug_menu" | "tactical" | null;
   openSettings: (tab?: string) => void;
   cockpitTab: CockpitTab;
   setCockpitTab: (tab: CockpitTab) => void;
