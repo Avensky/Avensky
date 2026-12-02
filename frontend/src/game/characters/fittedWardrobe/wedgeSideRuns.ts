@@ -49,6 +49,7 @@ export function straightSideRuns(points: Point[], faces: Face[], sole: Face[], s
   const base = new Box3();
   for (const face of sole) for (const row of face) base.expandByPoint(row.p);
   const forward = new Vector3(0,-size.y*.82,size.z).normalize();
+  const up = new Vector3(0,forward.z,-forward.y);
   const s = (p: Vector3) => forward.dot(p);
   const lo = Math.min(...points.map(row => s(row.p))), hi = Math.max(...points.map(row => s(row.p)));
   const hub = lo+(hi-lo)*.35;
@@ -59,22 +60,26 @@ export function straightSideRuns(points: Point[], faces: Face[], sole: Face[], s
   const runs = [-1,1].map(side => {
     const end = Math.max(...points.filter(row => (row.p.x-mid.x)*side>0).map(row => s(row.p)));
     if (end-hub < .012) return;
-    const sections: Vector3[] = [];
+    const sections: Vector3[] = [], heights: number[] = [], thicknesses: number[] = [];
     for (let i=0;i<=arcSteps+sideSteps;i++) {
       const angle = side*Math.min(i/arcSteps,1)*Math.PI/2;
       const normal = new Vector3(Math.cos(angle),0,0).addScaledVector(forward,Math.sin(angle));
       const station = i<arcSteps ? normal.dot(origin) : side*MathUtils.lerp(hub,end-.00001,(i-arcSteps)/sideSteps);
+      const radial = new Vector3(Math.sin(angle),0,0).addScaledVector(forward,-Math.cos(angle));
       const section = new Box3();
       cut(faces,normal,station,(a,b,t) => {
         cutPoint.copy(a.p).lerp(b.p,t);
         if ((cutPoint.x-mid.x)*Math.sin(angle)-(s(cutPoint)-hub)*Math.cos(angle) < 0) return;
-        section.expandByPoint(cutPoint);
+        section.expandByPoint(new Vector3(radial.dot(cutPoint),up.dot(cutPoint),normal.dot(cutPoint)));
         if (!i) crownBox.expandByPoint(cutPoint);
       });
       if (section.isEmpty()) return;
-      sections.push(section.getCenter(new Vector3()));
+      const center = section.getCenter(new Vector3());
+      sections.push(radial.clone().multiplyScalar(center.x).addScaledVector(up,center.y).addScaledVector(normal,center.z));
+      thicknesses.push((section.max.x-section.min.x)/2);
+      heights.push((section.max.y-section.min.y)/2);
     }
-    return { side,end,sections,targets: [] as Vector3[] };
+    return { side,end,sections,heights,thicknesses,targets: [] as Vector3[] };
   });
   if (!runs[0] || !runs[1] || crownBox.isEmpty()) return;
   const crown = crownBox.getCenter(new Vector3());
@@ -90,7 +95,7 @@ export function straightSideRuns(points: Point[], faces: Face[], sole: Face[], s
     const rear = Math.min(...backHits.map(p => p.z));
     const apex = backHits.filter(p => p.z <= rear+.001);
     crown.x = apex.reduce((sum,p) => sum+p.x,0)/apex.length;
-    crown.z = rear-.008;
+    crown.z = rear-.0065;
   }
   const arcFraction = .38;
   const ray = new Ray();
@@ -128,7 +133,7 @@ export function straightSideRuns(points: Point[], faces: Face[], sole: Face[], s
             ray.origin.set(mid.x+side*reach,center.y+dy*(.001+blend*.005),center.z);
             const hit = skin.raycastFirst(ray,DoubleSide,0,reach+.012);
             if (!hit) continue;
-            const outside = side*(hit.point.x-center.x)+blend*.0055;
+            const outside = side*(hit.point.x-center.x)+.001+blend*.0048;
             if (weight>.001) radius = Math.max(radius,outside/weight);
             else if (outside>.0015) radius=Infinity;
           }
@@ -156,8 +161,23 @@ export function straightSideRuns(points: Point[], faces: Face[], sole: Face[], s
   }
   function displacement(p: Vector3) {
     const { run,i,t } = sectionAt(p);
-    return run.targets[i].clone().lerp(run.targets[i+1],t)
-      .sub(run.sections[i].clone().lerp(run.sections[i+1],t));
+    const center = run.sections[i].clone().lerp(run.sections[i+1],t);
+    const delta = p.clone().sub(center);
+    const angle = run.side*Math.min(1,(i+t)/arcSteps)*Math.PI/2;
+    const radial = new Vector3(Math.sin(angle),0,0).addScaledVector(forward,-Math.cos(angle));
+    const radialHalf = MathUtils.lerp(run.thicknesses[i],run.thicknesses[i+1],t);
+    const upperHalf = MathUtils.lerp(run.heights[i],run.heights[i+1],t);
+    const outer = new Vector3(Math.sin(angle),0,-Math.cos(angle));
+    const along = run.targets[i+1].clone().sub(run.targets[i]).normalize();
+    const across = along.clone().cross(outer).normalize();
+    if (across.y<0) across.negate();
+    const norm = along.clone().cross(across).normalize();
+    if (norm.dot(outer)<0) norm.negate();
+    const width = MathUtils.lerp(.0036,.0048,Math.abs(Math.sin(angle)));
+    const target = run.targets[i].clone().lerp(run.targets[i+1],t)
+      .addScaledVector(across,width*MathUtils.clamp(delta.dot(up)/Math.max(upperHalf,.002),-1,1))
+      .addScaledVector(norm,.0011*MathUtils.clamp(delta.dot(radial)/Math.max(radialHalf,.001),-1,1));
+    return target.sub(p);
   }
   function buckle(center: Vector3) {
     const { run,i } = sectionAt(center);
