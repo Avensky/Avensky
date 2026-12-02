@@ -1,3 +1,4 @@
+import inezLines from "../../../../packages/dialogue-catalog/inez-speech.v1.json" with { type: "json" };
 /** Server-owned first-delivery state. This module only validates and presents it. */
 export const INEZ_ANCHOR = "quest-inez";
 export const SHIPMENT_ANCHOR = "quest-inez-shipment";
@@ -70,13 +71,13 @@ export function questAction(view: HubQuestView, anchor: string, meetUriFirst = f
   return { label: "Finish talking", action: "quest_cancel" };
 }
 
-export function questDialogue(view: HubQuestView): string {
-  switch (view.stage) {
-    case "available": return "A customer's car is waiting on a part. Bring the marked crate from the quay to my counter? Five hundred AvenBits for the delivery.";
-    case "collect": return view.shipment.available ? "The marked crate is at the quay. I'll keep the kettle warm." : "Another driver got that shipment. There's another on its way. Take your time.";
-    case "deliver": return "There it is. Set those parts down and we'll get that car moving again.";
-    case "complete": return "You kept your word. That counts for a lot around here. Thanks for the help.";
-  }
+export function inezLineId(view: HubQuestView, meetUri = false): keyof typeof inezLines {
+  if (meetUri) return "uri";
+  return view.stage === "collect" && !view.shipment.available ? "waiting" : view.stage;
+}
+
+export function questDialogue(view: HubQuestView, meetUri = false) {
+  return inezLines[inezLineId(view, meetUri)].en;
 }
 
 /** A delayed result must not roll back the shared state that arrived after it. */

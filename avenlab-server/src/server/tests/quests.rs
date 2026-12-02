@@ -6,6 +6,7 @@ use crate::harbor_delivery::{self as delivery, Definition};
 use rapier3d::prelude::*;
 mod uri;
 mod armament;
+mod nearby_speech;
 
 async fn fixture() -> (Server, usize, String, Value, String, Value) {
     fixture_with_cars("brz", "brz").await

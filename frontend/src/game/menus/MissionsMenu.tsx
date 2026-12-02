@@ -3,6 +3,7 @@ import {useMissionRadioStore} from "../../store/missions";
 import {useNavigationStore} from "../../store/world";
 
 import {ctfObjectiveLine,getCtfCaptureObjective} from "../stats/ctfObjective";
+import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
 import { TabbedMenu } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
 import { HarborMissionLog, trackHarborObjective, useHarborMissionSummary } from "../hub/HarborMissionLog";
@@ -41,6 +42,7 @@ export function MissionsMenu() {
   const harborMap = useWorldStore(state => state.map?.map_id === "harbor_gate");
   const matchActive = useMotionView(state => Boolean(state.snapshot?.match_state));
   const harborWorld = harborMap && !matchActive;
+  const messages = useFamilyMessageTab();
   const reader = (
     <TabbedMenu
       title={inGame?"Mission Log":"Mission board"}
@@ -53,6 +55,7 @@ export function MissionsMenu() {
           }}] : []),
           ...(currentNotice ? [{ id:`dismiss-update:${currentNotice.id}`,label:"Dismiss update",description:"Keep quest progress and radio history.",adjustable:false,action:() => useMissionRadioStore.getState().dismissCurrent(currentNotice.id) }] : []),
         ],content:<LiveMissionLog/>}] : []),
+        ...(!matchActive ? messages : []),
         {
           id: "overview",
           label: "Overview",

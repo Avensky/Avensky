@@ -16,7 +16,7 @@ function take(context: AudioContext, url: string) {
 }
 
 /** Recorded NPC speech uses the existing audio context and never delays a job. */
-export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?: string; expiresAt: number } | null) {
+export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?: string; expiresAt: number } | null, kind: "peer" | "npc" = "npc") {
   const worldVisible = useUIStore(s => s.screen === "sandbox" && !s.overlay && !s.isModeLoading);
   const departing = useGarageParking(s => Boolean(s.departurePhase || s.committingDeparture));
   const audible = enabled && worldVisible && !departing;
@@ -40,7 +40,9 @@ export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?
     };
   }, [audible]);
   useLayoutEffect(() => () => { playing.current?.(); }, [audible]);
-  const id = line?.id, url = line?.url, expiresAt = line?.expiresAt;
+  const id = line?.id, url = line?.url;
+  const deadline = useRef(0);
+  deadline.current = line?.expiresAt ?? 0;
   useEffect(() => {
     playing.current?.();
     if (!audible || !id || !url || !ready || document.hidden || played.current === id) return;
@@ -53,11 +55,11 @@ export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?
       gain?.disconnect(); lease?.release();
       if (playing.current === stop) playing.current = null;
     };
-    const lease = characterSpeech.reserve("npc", `npc:${id}`, stop);
+    const lease = characterSpeech.reserve(kind, `${kind}:${id}`, stop);
     if (!lease) return;
     playing.current = stop;
     void take(ready, url).then(buffer => {
-      if (!buffer || cancelled || !lease.current() || document.hidden || ready.state !== "running" || performance.now() >= (expiresAt ?? 0)) { stop(); return; }
+      if (!buffer || cancelled || !lease.current() || document.hidden || ready.state !== "running" || performance.now() >= deadline.current) { stop(); return; }
       source = ready.createBufferSource(); gain = ready.createGain();
       source.buffer = buffer; gain.gain.value = .8;
       source.connect(gain).connect(ready.destination);
@@ -66,6 +68,6 @@ export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?
     const visibility = () => { if (document.hidden) stop(); };
     document.addEventListener("visibilitychange", visibility);
     return () => { stop(); document.removeEventListener("visibilitychange", visibility); };
-  }, [audible, id, url, expiresAt, ready]);
+  }, [audible, id, url, ready, kind]);
   return Boolean(audible && id && url && !ready);
 }

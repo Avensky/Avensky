@@ -96,6 +96,15 @@ pub enum CharacterVoiceProfile {
 }
 
 impl CharacterVoiceProfile {
+    pub fn language(self) -> &'static str {
+        match self {
+            Self::Hana | Self::Yui | Self::Ren | Self::Sora | Self::Daichi | Self::Mio => "ja",
+            Self::Mateo | Self::Gael | Self::Pablo | Self::Luz | Self::Alma | Self::Irene => "es",
+            Self::Grounded | Self::Dry | Self::Warm | Self::Clear | Self::Bright | Self::Quick
+            | Self::Steady | Self::Velvet | Self::Poised => "en",
+        }
+    }
+
     pub fn matches_character(self, rig: &str) -> bool {
         match self {
             Self::Grounded | Self::Dry | Self::Quick | Self::Steady | Self::Ren

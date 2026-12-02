@@ -69,6 +69,106 @@ impl ChatState {
 }
 
 impl Server {
+    /// One authored utterance for the nearby group. The room, careers, voice and
+    /// language come from live server state. No chat history or quest mutation.
+    pub(super) async fn nearby_speech(&self, player: &str, value: &Value) -> Result<Value, String> {
+        let intent = value["intent"].as_str().ok_or("Choose a social line.")?;
+        if !matches!(
+            intent,
+            "hello" | "thanks" | "sorry" | "good_job" | "yes" | "no" | "good_luck" | "goodbye"
+        ) {
+            return Err("Choose a social line.".into());
+        }
+        let listeners = value["listeners"]
+            .as_array()
+            .filter(|ids| !ids.is_empty() && ids.len() <= 32)
+            .ok_or("Choose nearby drivers.")?;
+        let runtime = self.runtime(player).await?;
+        let data = self.data.lock().await;
+        let clients = self.connections.lock().await;
+        let sender = clients.get(player).ok_or("The connection closed.")?;
+        let world = sender.world_id.ok_or("Join the harbor first.")?;
+        if value["world_id"].as_u64() != Some(world as u64) {
+            return Err("The conversation moved.".into());
+        }
+        let owner = sender
+            .profile_id
+            .as_ref()
+            .ok_or("Choose a character first.")?;
+        let profile = data
+            .profiles
+            .get(owner)
+            .ok_or("Choose a character first.")?;
+        let equipped = |p: &Profile| {
+            p.characters
+                .get(p.career_id())
+                .and_then(|slot| slot.voice_profile)
+        };
+        let voice = equipped(profile);
+        let native = voice.map_or("en", CharacterVoiceProfile::language);
+        let name = profile.display_name().to_owned();
+        let author = owner.clone();
+        let mut targets = vec![sender.tx.clone()];
+        let peers: Vec<_> = clients
+            .iter()
+            .filter_map(|(id, peer)| {
+                if id == player
+                    || peer.world_id != Some(world)
+                    || !listeners.iter().any(|v| v.as_str() == Some(id))
+                {
+                    return None;
+                }
+                let other = data.profiles.get(peer.profile_id.as_ref()?)?;
+                Some((
+                    id.clone(),
+                    peer.tx.clone(),
+                    equipped(other).map_or("en", CharacterVoiceProfile::language),
+                ))
+            })
+            .collect();
+        drop(clients);
+        drop(data);
+
+        let room = runtime.lock().await;
+        let feet = room
+            .hub_feet(player)
+            .ok_or("Step out of your car to talk.")?;
+        let mut language = native;
+        for (id, tx, other_language) in peers {
+            let Some(other_feet) = room.hub_feet(&id) else {
+                continue;
+            };
+            if room
+                .validate_quest_reach(player, world, other_feet)
+                .is_err()
+                || room.validate_quest_reach(&id, world, feet).is_err()
+            {
+                continue;
+            }
+            if other_language != native {
+                language = "en";
+            }
+            targets.push(tx);
+        }
+        drop(room);
+        if targets.len() == 1 {
+            return Err("Walk closer to another driver to speak.".into());
+        }
+        let mut chat = self.chat.lock().await;
+        if !chat.allow(&author, Instant::now()) {
+            return Err("Give the others a moment to speak.".into());
+        }
+        chat.next = chat.next.saturating_add(1);
+        let packet =
+            json!({"type":"nearby_speech", "world_id":world, "id":chat.next, "speaker":player,
+            "name":name, "voice":voice, "language":language, "intent":intent})
+            .to_string();
+        for target in targets {
+            let _ = target.send(packet.clone());
+        }
+        Ok(json!({"spoken":true}))
+    }
+
     pub(super) async fn handle_chat(&self, player: &str, value: &Value) -> Result<Value, String> {
         let channel = value
             .get("channel")

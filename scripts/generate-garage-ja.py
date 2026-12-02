@@ -13,6 +13,7 @@ from kokoro_onnx import Kokoro
 from misaki.ja import JAG2P
 import onnxruntime as ort
 
+from garage_voice_models import japanese_styles
 from garage_voice_pack import CATALOG, KOKORO_MODEL_SHA, KOKORO_VOICES_SHA, verify, write_pack
 
 
@@ -33,16 +34,10 @@ def main():
     session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
     engine = Kokoro.from_session(session, str(args.voices))
     phonemize = JAG2P()
-    recipes = {
-        "yui": (0.68 * engine.get_voice_style("jf_tebukuro") + 0.32 * engine.get_voice_style("jf_alpha"), 1.06, 0),
-        "ren": (engine.get_voice_style("jm_kumo"), 1.01, 0),
-        "mio": (engine.get_voice_style("jf_tebukuro"), 1.07, 3.5),
-        "sora": (0.82 * engine.get_voice_style("jm_kumo") + 0.18 * engine.get_voice_style("jf_alpha"), 1.07, 2.5),
-        "daichi": (engine.get_voice_style("jm_kumo"), 0.94, -3),
-    }
+    recipes = japanese_styles(engine)
     script = json.loads((CATALOG / "garage-ja.v1.json").read_text())
     variants = json.loads((CATALOG / "garage-ja-variants.v1.json").read_text())
-    for name in args.only or recipes:
+    for name in args.only or [key for key in recipes if key != "hana"]:
         style, speed, semitones = recipes[name]
         # Sora and Daichi start with Ren's localized family and self-references.
         overrides = (variants["ren"] if name in {"sora", "daichi"} else {}) | variants[name]

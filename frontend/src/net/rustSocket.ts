@@ -1,6 +1,6 @@
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
-import { receiveHubActors, receiveHubCharacters, resetHub } from "../game/hub/hubStore";
+import { receiveHubActors, receiveHubCharacters, receiveNearbySpeech, resetHub } from "../game/hub/hubStore";
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
 import { resetUri } from "../game/hub/uriPrologueStore";
@@ -598,6 +598,9 @@ export function connectRustServer(): WebSocket {
       );
     const state = useNetworkStore.getState();
     switch (message.type) {
+      case "nearby_speech":
+        receiveNearbySpeech(message, state.room_id, state.playerId);
+        return;
       case "hub_actors":
         receiveHubActors(message, state.room_id);
         return;

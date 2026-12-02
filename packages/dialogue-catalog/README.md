@@ -1,7 +1,7 @@
 # Avensky dialogue catalog v1
 
 Status: draft catalog and client director with local garage/workshop adapters.
-Fixed audio plays in auditions and in the personal garage, Wardrobe and garage room editor. English subtitles can be enabled independently.
+Fixed audio plays in auditions, the personal garage, Wardrobe, the garage room editor, nearby Harbor conversations and the Mission Log family message. English subtitles can be enabled independently.
 The versioned JSON is independent of the voice engine and the runtime.
 
 ## Authoring
@@ -144,6 +144,23 @@ python scripts/generate-garage-es.py --models /path/to/models
 
 The separate Mexican casting reel opens with Mateo, then uses [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) to try three original adult male readings directed toward rural Sonora, Los Altos de Jalisco and Yucatán. Each reads “Mamá dejó la llave en la mesa. Si alcanzo el camión, llego al taller antes de las ocho.” The model used text directions alone. These regional targets are auditions outside the game roster. Native-speaker casting review and physical-device listening remain open.
 
+## Speaking with the same voice in two languages
+
+The equipped voice supplies the character's first language. Private garage, Wardrobe and room-editor dialogue use that voice's native recordings. In **Character → Voice** or **Settings → Audio**, select a social line and alternate between the native language and English to compare the two readings. Japanese voices keep their original blend, pitch and pace. Spanish speakers keep their original model and speaker. The English practice lines for the four Piper profiles use a short script with pronunciation cues. English profiles have one English reading per intent.
+
+On foot in the Harbor, **Comms → Social** offers eight lines to nearby drivers. The server checks each addressed listener against the existing 2.5 m conversation reach and obstructions. Everyone hears the same take. A group sharing Japanese or Spanish uses that language, including across Spanish regional varieties. A mixed group uses English in the speaker's own voice. English captions follow the dialogue subtitle preference. The parts-shop owner Inez speaks Spanish with a Spanish-speaking hero and English with other heroes. Accepting her delivery or returning the shipment cues a short answer in the hero's equipped voice after server confirmation.
+
+A new arrival hums three notes before rehearsing what to say at the shop door. Each hero's tune uses their own recorded hum. From the next UTC calendar day after the career's first garage visit on the device, **Mission Log → Messages** offers a voicemail from the hero's sister. Her message opens with the same notes and follows the hero's native language. Players can replay it or read its transcript.
+
+The scripts are `social-speech.v1.json`, `inez-speech.v1.json` and `sister-message.v1.json`. The recordings use the stock models and attributions above. The English Pocket social takes use the [CSTR no-cloning GGUF conversion](https://huggingface.co/cstr/pocket-tts-GGUF/tree/d10681033bba2211a03e65a741a7951462b04252), SHA-256 `4a2fbce8e24766d32a50d82bfef3f2c6c6b19a8fcb78ea23220d4a0639228655`, and the corresponding Kyutai prepared voice embeddings. Inez blends 70% Kokoro `ef_dora` and 30% `af_sarah` at −1.5 semitones. The sister uses one blend across all three languages, 45% `jf_alpha`, 35% `ef_dora` and 20% `af_heart`. The family motif uses the original recorded voice, raising the second note three semitones and lowering the last note two semitones from the opening pitch.
+
+```sh
+python scripts/generate-social-voices.py --models /path/to/models --only mio mateo inez
+python scripts/generate-social-voices.py --models /path/to/models --pocket-dir /path/to/pocket --crispasr /path/to/crispasr --only clear
+python scripts/garage_family_hum.py
+python scripts/generate-sister-message.py --models /path/to/models
+```
+
 ## Director and local UI
 
 The pure director in `director.mjs` consumes catalog events with injected monotonic
@@ -154,7 +171,7 @@ and advances conversation turns. It drops busy lower-priority events instead of
 queuing stale chatter. Higher priority interrupts an interruptible line; priority
 100 can interrupt a lower-priority protected line. Non-self audience scopes are
 rejected unless an explicitly trusted adapter authorizes them. This is not a
-server security boundary; no multiplayer adapter is installed.
+server security boundary. Nearby Social speech uses the separate server-validated Harbor action described above.
 
 `frontend/src/game/dialogue` integrates the existing committed garage route,
 Heroes workshop readiness, World Editor route, acknowledged wardrobe changes and
@@ -307,9 +324,7 @@ The driving HUD has a Comms launcher below the existing minimap, a layered
 category wheel, and eight commands per category. The six categories are
 Movement, Objective, Support, Awareness, Social and Vehicle. All 48 commands
 come directly from the catalog, with neutral fallback subtitles and no
-personality/level gate. Selecting a command closes the wheel and displays a
-local preview, not a delivered team message. No server-accepted event is
-fabricated, and no socket packet or chat message is sent.
+personality/level gate. Selecting a command closes the wheel. Social lines addressed to nearby drivers on foot use the server-confirmed Harbor conversation. Other commands and solo selections display a local preview.
 
 Controls: Shift+C opens/closes the wheel; arrows/D-pad or left stick navigate,
 Enter/A confirms, Escape/B backs up a layer. The controller opener is View
@@ -334,13 +349,12 @@ create one. Go to ping is disabled for missing/expired markers. Scope is
 player, room, team, map and match phase; leaving/changing session clears
 the marker and local preview. Local commands have a one-second cooldown.
 
-This is local UI validation, not authoritative world-bound validation.
-Server work remains: implement whitelisted request/acknowledgment schemas,
+Tactical pings and team commands still use local UI validation.
+Server work for those features remains: implement whitelisted request/acknowledgment schemas,
 validate actual session/team/match, legal position and map bounds, ping
 ownership/expiry/visibility and rate limits, replicate only to authorized
 recipients, and pass only accepted events to the director. No hidden enemy
 location may be inferred or attached to awareness commands; retain the
-existing minimap contact visibility policy. No generated voice or world-space
-markers yet. Review real device/controller behavior and layout; the pure
+existing minimap contact visibility policy. World-space tactical markers remain planned. Review real device/controller behavior and layout; the pure
 catalog/gesture checks do not prove runtime integration. Run npm run
 test:dialogue and frontend build before promotion.
