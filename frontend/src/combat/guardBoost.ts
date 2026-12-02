@@ -1,4 +1,5 @@
 import type { MotionState } from "../store/session/networkViews";
+import {combatAllowed} from './combatCapability';
 import {create} from 'zustand';
 import {heroForVehicle} from '../store/alpha/alphaStore';
 import {requestSocial} from '../net/socialClient';
@@ -13,7 +14,7 @@ const finite=(value:unknown):value is number=>typeof value==='number'&&Number.is
 /** Validate the deployed chassis once for the deck, hotkeys and fallback HUD. */
 export function playerShield(network: MotionState = useNetworkStore.getState(),view:SocialView|null=useSocialStore.getState().view):ShieldAction|null{
  const me=network.getMe();
- if(!network.connected||!me?.vehicle_id||(network.room_id!==null && me.room_id!==network.room_id))return null;
+ if(!combatAllowed(network)||!me?.vehicle_id||(network.room_id!==null && me.room_id!==network.room_id))return null;
  const hero=heroForVehicle(me.vehicle_id),seat=view?.alpha?.active;
  if(!hero || (seat ? seat.world_id!==me.room_id || seat.team!==me.team || seat.hero!==hero.id : !!network.snapshot?.match_state))return null;
  return hero.id==='tank'?'tank_barrier':hero.id==='brz'?'brz_guard':'dive_shield';

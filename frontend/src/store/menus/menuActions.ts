@@ -7,6 +7,7 @@ import { MAIN_MENU_ITEMS, PAUSE_MENU_ITEMS, PAUSE_RESUME_INDEX, pauseMenuRails }
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
 import { useSelectionStore } from "../selection/selectionStore";
 import { useNetworkStore } from "../session/networkStore";
+import { reloadGameFiles, worldEntryFailure } from "../../game/alpha/worldEntryLoading";
 
 import {
   isDrivingScreen,
@@ -85,7 +86,7 @@ export const createMenuActions: StateCreator<
 
     if (get().selectedMenuIndexById[activeMenu] === safeIndex) return;
     set({
-      ...(activeMenu === "main" ? {mainWorldError: ""} : {}),
+      ...(activeMenu === "main" ? {mainWorldError: "", mainWorldReloadRequired: false} : {}),
       selectedMenuIndexById: {
         ...get().selectedMenuIndexById,
         [activeMenu]: safeIndex,
@@ -114,13 +115,17 @@ export const createMenuActions: StateCreator<
       const item = MAIN_MENU_ITEMS[index];
       if (!item || get().mainWorldJoining) return;
       if (item.id === "enter_world") {
+        if (get().mainWorldReloadRequired) { reloadGameFiles(); return; }
         const request = ++mainAdmission;
         const stillJoining = () => request === mainAdmission && get().screen === "main" && get().mainWorldJoining;
-        set({ mainWorldJoining: true, mainWorldError: "" });
+        set({ mainWorldJoining: true, mainWorldError: "", mainWorldReloadRequired: false });
         const { heroId } = garageParkingVehicle(useHeroLoadouts.getState().defaultHero);
         void useGarageParking.getState().startDeparture(heroId, stillJoining)
           .catch(error => {
-            if (stillJoining()) set({mainWorldError: error instanceof Error ? error.message : "Could not enter the shared world."});
+            if (stillJoining()) {
+              const failure = worldEntryFailure(error);
+              set({mainWorldError: failure.error, mainWorldReloadRequired: failure.reloadRequired});
+            }
           })
           .finally(() => { if (stillJoining()) set({mainWorldJoining: false}); });
       } else if (item.id === "world_editor") useGarageEditor.setState({ page: "projects" });

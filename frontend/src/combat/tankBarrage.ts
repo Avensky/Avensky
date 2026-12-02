@@ -1,4 +1,5 @@
 import type { MotionState } from "../store/session/networkViews";
+import {combatAllowed} from './combatCapability';
 import {announceCombat,captureNoticeEvent} from "./combatNoticeStore";
 import { canDrive } from '../controls/inputRouting';
 import { requestSocial } from '../net/socialClient';
@@ -6,7 +7,7 @@ import { useNetworkStore } from '../store/session/networkStore';
 
 export function barrageReady(state:MotionState){
   const me=state.getMe(),match=state.snapshot?.match_state;
-  return Boolean(state.connected && me?.vehicle_id && me.ultimate_fraction===1 && !me.barrage &&
+  return Boolean(combatAllowed(state) && me?.vehicle_id && me.ultimate_fraction===1 && !me.barrage &&
     !me.health?.defeated && (!match || match.phase==='running'));
 }
 let pending=false;

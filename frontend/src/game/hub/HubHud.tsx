@@ -1,9 +1,9 @@
-import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { DrivingEssentials } from "../../ui/DrivingEssentials";
 import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
+import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -53,13 +53,11 @@ function MoveStick() {
   </div>;
 }
 
-export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; walking: boolean }) {
+export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivingVehicle: boolean; walking: boolean; showMissions?: boolean }) {
   const player = useNetworkStore(s => s.playerId);
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
-  const notice = useHubStore(s => s.notice);
-  const noticeRevision = useHubStore(s => s.noticeRevision);
   const quest = useBoundHubQuest();
   const questPending = useHubQuestStore(s => s.pending);
   const uri = useBoundUri(), uriPending = useUriStore(s => s.pending), handedKeys = useUriStore(s => s.line?.lineId === "uri.loan.001");
@@ -75,14 +73,13 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
       <HubUriHud walking={false} />
       <HubQuestHud walking={false} />
     </div>
-    <ScreenNotice message={notice} eventId={noticeRevision} />
   </div>;
   return <div className="hub-controls" data-walking={walking}>
+    {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
     {walking && touch && <MoveStick />}
     {walking && target && <p className="hub-target" aria-live="polite">{target.label}</p>}
-    <ScreenNotice message={notice} eventId={noticeRevision} />
     <div className="hub-actions">
       {walking && touch && <button type="button" disabled={!grounded} onClick={jumpInHub}>Jump</button>}
       <button type="button" disabled={!reachable || pending || waiting} onClick={interactInHub}>

@@ -49,6 +49,7 @@ function GarageStations() {
   const selectedIndex = useUIStore(state => state.selectedMenuIndexById.main);
   const joining = useUIStore(state => state.mainWorldJoining);
   const error = useUIStore(state => state.mainWorldError);
+  const reloadRequired = useUIStore(state => state.mainWorldReloadRequired);
   const root = useRef<HTMLElement>(null);
   const stations = useRef<HTMLElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -159,7 +160,7 @@ function GarageStations() {
         {MAIN_MENU_ITEMS.map((item, index) => <div key={item.id} ref={stationRefs[index]}
           className="garage-station-anchor" data-station-anchor={item.id}>
           <GameButton variant="custom" className="garage-station-button" selected={selectedIndex === index}
-            aria-label={item.label} aria-pressed={selectedIndex === index}
+            aria-label={item.id === "enter_world" && reloadRequired ? "Reload game" : item.label} aria-pressed={selectedIndex === index}
             aria-description={item.id === "world_editor" ? "Arrange your garage or build and test drive a world" : undefined} disabled={joining}
             onPointerDownCapture={event => {
               if (event.pointerType === "touch" || event.pointerType === "pen") {
@@ -182,7 +183,7 @@ function GarageStations() {
               else openStation();
             }}>
             <span className="garage-station-face chamfered-frame">
-              <span className="garage-station-title"><MenuIcon name={item.icon} />{item.label}</span>
+              <span className="garage-station-title"><MenuIcon name={item.icon} />{item.id === "enter_world" && reloadRequired ? "Reload game" : item.label}</span>
               {item.id === "world_editor" && <small className="garage-station-caption">Garage · Worlds</small>}
             </span>
           </GameButton>

@@ -9,3 +9,36 @@
 **Asset policy:** staging accepts test-only and incomplete candidate assets. It does not require purchasing a commercial license or manually approving each new catalog entry to deploy code. Missing/clipping/slow assets are expected outcomes of the test cycle. The original creator's terms still determine what private evaluation and limited browser access are permitted. See [Asset clearance](ASSET_CLEARANCE.md). Company-size or indie license eligibility is checked against the actual source terms only when needed for the intended use. Never automatically promote experimental assets to the separately approved production release.
 
 **What is still checked:** Vite build compilation, catalog path/hash shape, bundle-to-commit consistency, separate staging WebSocket health on a Rust update, and atomic previous-site rollback. The publisher also checks that the new catalog serves the garage, Vesper’s portrait, and the mobile starter dress through the private gateway before it restarts the game or replaces the current site. Staging does not require full private S3 hash/ETag verification or a manual release-ID whitelist. Production retains explicit approval, staged-receipt checks, and its own release workflow.
+
+## Open tabs across frontend updates
+
+The atomic site switch used to remove the old release's hashed `/assets/` URLs
+from the served tree. A tab opened before that switch could still display the
+garage, then fail when it first requested a lazy module such as
+`driveIntoOpenWorld`. Keeping old release directories on disk did not keep their
+URLs reachable through the `current` site.
+
+The staging build now runs `deploy/frontend/retain_assets.py` before packaging.
+It copies the original hashed frontend assets from up to **three actually
+published releases** into the new bundle. This includes sibling JS chunks, CSS
+and bundled dependencies at their original URLs. Each release carries an
+original-only `frontend-assets.json` inventory; inherited chunks are excluded
+from that inventory so later builds do not renew an unlimited history. A
+publication receipt distinguishes a real deployment from a successful workflow
+that skipped a superseded commit. Older runs must contain the receiver's exact
+successful publication line.
+
+Retention is bounded: 128 MiB of inherited assets, the latest 20 successful main
+runs, a 180-second history lookup budget with per-command timeouts, and the
+workflow's seven-day artifact lifetime. Missing or corrupt history produces a
+warning and less coverage. Path traversal, symlinks, GLBs and private payloads
+are rejected; an immutable URL collision fails the build. The current build's
+HTML, catalogs and public unversioned files always remain its own. This prevention
+travels in the ordinary frontend archive and requires no receiver replacement.
+
+For a failed world-entry module request, the client presents **Reload game** as
+an explicit recovery action. It does not reload automatically or claim that
+every network failure proves a new deployment. Garage entry preserves the
+chosen career/car, bounds the code-loading wait and fences canceled or late
+attempts. Normal world-admission failures retain their ordinary retry path.
+Very old tabs and temporary network failures can still require that recovery.

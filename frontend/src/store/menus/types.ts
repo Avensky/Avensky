@@ -76,6 +76,7 @@ export type UIState = {
   heroSelectionParent: "main" | "mode_select";
   mainWorldJoining: boolean;
   mainWorldError: string;
+  mainWorldReloadRequired: boolean;
   welcomeSection: "account" | null;
   setScreen: { (screen: MenuScreen): void; (screen: "welcome", section: "account"): void; (screen: "heroes", section: "wardrobe" | "vehicle" | "character"): void };
 

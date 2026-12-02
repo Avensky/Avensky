@@ -557,14 +557,6 @@
 .hud-utilities .radio-single-row:has([data-equipment=true]) > button[aria-label="Radio next track"]:disabled {display:none;}
 .hud-utilities .radio-single-row .radio-track-name small[data-equipment=true] {white-space:normal;line-height:1.15;}
 
-.mission-apps.mission-summary {display:grid;gap:1px;margin:0;padding:2px 4px;list-style:none;min-width:0;color:#e1e7eb;font:650 9px/1.2 system-ui;}
-.mission-summary li {min-width:0;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.mission-summary li+li {border-top:1px solid #68757e33;}
-.mission-summary button {width:100%;display:flex;align-items:center;justify-content:space-between;min-height:18px;padding:1px 3px;font:inherit;}
-.mission-summary kbd {padding:0 3px;border:1px solid #677580;border-radius:2px;}
-.mission-log-content {padding:8px 12px;max-width:70ch;color:var(--app-text);}
-.mission-log-content :is(p,li) {margin:4px 0 9px;}
-.mission-log-content ol {padding-left:1.4em;}
 @media (orientation:landscape) and (max-height:450px) and (max-width:740px) {
   .driving-hud[data-futuristic=true] .hud-utilities[data-map-open=true][data-panels-open=true] {
     --utility-map-size:clamp(44px,9vw,64px);
@@ -574,7 +566,6 @@
 @media (orientation:portrait) and (max-width:380px) and (max-height:730px) {
   .driving-hud[data-futuristic=true] .hud-utilities[data-map-open=true][data-panels-open=true] {--utility-map-size:clamp(60px,21vw,78px);}
 }
-.mission-summary button span {min-width:0;overflow:hidden;text-overflow:ellipsis;}
 
 @media (forced-colors:none) {
   html:not([data-high-contrast=true]) .driving-hud[data-futuristic=true][data-low-detail=false] .hud-minimap:not(.map-full) .map-viewport::after {
@@ -614,3 +605,16 @@
     color:color-mix(in srgb,var(--app-accent) 27%,#d9e1e5);
   }
 }
+
+/* Walking reuses the compact mission owner without vehicle widgets. */
+.hud-utilities[data-walking=true]{top:max(8px,env(safe-area-inset-top));--utility-width:clamp(176px,30vw,240px)}
+.hud-utilities[data-walking=true] .utility-map-row:empty,.hud-utilities[data-walking=true] .utility-map-row:not(:has(.utility-toggle)){display:none}
+.hud-utilities[data-walking=true] .missions-only-heading button,.hud-utilities[data-walking=true] .utility-toggle{min-width:44px;min-height:44px;width:44px;height:44px}
+.hud-utilities[data-walking=true] .missions-only-heading{font-size:10px;padding:2px 6px}
+
+/* In a measured short gap, the selected mission app owns the first 44px.
+   The same column scrolls to its unchanged GPS and radio controls below. */
+.hud-utilities[data-mission-priority=true] .utility-radio{order:-2}
+.hud-utilities[data-mission-priority=true] .console-display{display:flex;flex-direction:column}
+.hud-utilities[data-mission-priority=true] .console-display-content{order:-1;flex-shrink:0;max-height:none;padding:0}
+.hud-utilities[data-mission-priority=true] .utility-scroll-cue{display:none}

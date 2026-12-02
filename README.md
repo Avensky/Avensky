@@ -31,6 +31,12 @@ with optional instruments hidden. The private garage uses F/Y to park and C/F6/V
 manual views. See [driving controls](docs/DRIVING_CONTROLS.md) for the complete
 context and the distinct latched parking lever.
 
+Quest details, work status and earned AVB are in **Mission Log** (`L` or
+Actions → Mission Log). The compact radio/mission area carries brief updates;
+**Clear** and Actions → **Clear popups** dismiss notices while retaining progress
+and history. The starter Harbor is unarmed. Later story weapon unlocks and
+vehicle-specific installations remain planned; 3v3 keeps its existing kits.
+
 ## Project boundary
 
 | Part | What belongs here |

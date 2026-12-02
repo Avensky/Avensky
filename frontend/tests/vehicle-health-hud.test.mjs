@@ -1,10 +1,12 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {createElement as h,act} from 'react';import {createRoot} from 'react-dom/client';
 test('combat HP is confirmed, protected and defeated independently of condition; old hits never replay',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),original=new Map();let root,server;
  for(const[k,v]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,Node:dom.window.Node,Event:dom.window.Event,CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true})){original.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});}
  Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
  try{
-  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-health-hud-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>server.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(server,2);
   const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useVehicleTelemetryStore:telemetry,updateVehicleTelemetry:sampleTelemetry,HUD_STALE_MS}=await load('store/telemetry/vehicleTelemetryStore.ts'),{VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx');
   const {CombatHUD}=await load('combat/CombatHUD.tsx'),{combatIntent:intent,useCombatStore:combat}=await load('combat/combatStore.ts'),{canDrive}=await load('controls/inputRouting.ts'),{canAimTurret}=await load('combat/turretControls.ts');
   ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});const entity={id:'me',kind:'vehicle',vehicle_id:'tank',room_id:2,position:[0,1,0],rotation:[0,0,0,1],condition:.1,vehicle_mask:1,player_mask:0};let tick=0;

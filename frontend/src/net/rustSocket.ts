@@ -770,7 +770,7 @@ export function connectRustServer(): WebSocket {
         if(message.world_id!==undefined&&message.world_id!==state.room_id)return;
         const map = message.data as MapSnapshot | undefined;
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
-          useWorldStore.getState().setMap(map);
+          useWorldStore.getState().setMap({ ...map, combat_world_id: message.world_id });
           resumeDeployment();
         }
         return;

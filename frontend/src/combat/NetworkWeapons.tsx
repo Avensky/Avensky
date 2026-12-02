@@ -9,6 +9,8 @@ import {snapshotEntity} from '../store/session/networkStore';
 import { NetworkCombatEffects } from './NetworkCombatEffects';
 import {BrowningModel} from './BrowningModel';
 import { placeRoofTurret } from './turretPresentation';
+import {armedVehicleIds,useCombatAllowed} from './combatCapability';
+import {useWorldStore} from '../store/world/worldStore';
 
 // Instances share GPU geometry/materials. Dimensions distinguish the mounts
 // without creating additional renderers or changing authoritative shot origins.
@@ -24,12 +26,8 @@ const roofKits:Record<string,RoofKit>={
  cx30:{width:.58,length:.55,bore:.14,twin:true},
 };
 export function NetworkWeapons() {
-  const ids=useMotionView(useShallow(state => {
-    const room=state.getMe()?.room_id ?? state.room_id;
-    return state.connected ? (state.snapshot?.entities ?? [])
-      .filter(e => (room===null || room===e.room_id) && e.combat && e.vehicle_id!=='tank')
-      .map(e => e.id).sort() : [];
-  }));
+  const allowed=useCombatAllowed(),map=useWorldStore(state=>state.map);
+  const ids=useMotionView(useShallow(state=>armedVehicleIds(state,map)));
   const bases=useRef<InstancedMesh>(null),barrels=useRef<InstancedMesh>(null);
   const dirty=useRef({bases:false,barrels:false});
   const capacity=Math.max(10,ids.length);
@@ -40,6 +38,7 @@ export function NetworkWeapons() {
     if(dirty.current.barrels)barrels.current.instanceMatrix.needsUpdate=true;
     dirty.current.bases=dirty.current.barrels=false;
   });
+  if(!allowed)return null;
   return <><NetworkCombatEffects/>
     <instancedMesh ref={bases} name="roof-turret-bases" args={[cube,baseSteel,capacity]} count={0} frustumCulled={false}/>
     <instancedMesh ref={barrels} name="roof-turret-barrels" args={[cube,gunSteel,capacity*2]} count={0} frustumCulled={false}/>

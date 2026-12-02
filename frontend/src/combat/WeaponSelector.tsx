@@ -2,6 +2,7 @@ import { useMotionView } from "../store/session/networkViews";
 import {RamAttack} from './RamAttack';
 import {WeaponChoiceButton} from './WeaponChoiceButton';
 import {useCombatStore} from './combatStore';
+import {useCombatAllowed} from './combatCapability';
 import {secondaryDefinition} from './tankLoadout';
 import {cycleTankWeapon} from './turretControls';
 
@@ -12,11 +13,12 @@ import {displayReload,weaponReload} from './weaponCooldown';
 import './weaponSelector.css';
 /** The same primary/secondary slots remain available with touch HUD hidden. */
 export function WeaponSelector(){
+ const allowed=useCombatAllowed();
  const enabled=useCombatStore(s=>s.enabled);
  const vehicle=useMotionView(s=>s.getMe()?.vehicle_id);
  const visible=useUIStore(s=>s.screen==='sandbox'&&s.overlay===null&&!s.isModeLoading);
  const orbit=usePreferencesStore(s=>s.hudGroups.turret);
- if(!enabled||vehicle!=='tank'||!visible||orbit)return null;
+ if(!allowed||!enabled||vehicle!=='tank'||!visible||orbit)return null;
  return <VisibleWeaponSelector/>;
 }
 

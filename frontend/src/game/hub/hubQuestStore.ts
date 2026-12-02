@@ -37,7 +37,7 @@ export function receiveHubQuest(value: unknown, world: number | null | undefined
 }
 
 export function projectHubQuestMission(view: HubQuestView | null) {
-  if (!view) {
+  if (!view || view.stage === "complete") {
     if (useNavigationStore.getState().mission?.title === DELIVERY_TITLE) useNavigationStore.getState().setMission(null);
     return;
   }

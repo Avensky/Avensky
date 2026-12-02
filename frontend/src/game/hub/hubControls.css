@@ -3,7 +3,7 @@
   inset: 0;
   z-index: 22;
   pointer-events: none;
-  color: #f4f8f7;
+  color: var(--app-text);
 }
 .hub-move-stick {
   position: absolute;
@@ -77,29 +77,17 @@
 }
 .hub-target { top: max(3.2rem, calc(env(safe-area-inset-top) + 1rem)); }
 
-.hub-quest-readout,
 .hub-quest-dialogue {
   position: absolute;
-  background: #142624f2;
-  border: 1px solid #789b90;
-  border-left: 3px solid #e3ba70;
+  background: var(--menu-panel-fill, var(--app-panel));
+  border: 1px solid var(--app-line);
+  border-left: 3px solid var(--app-accent);
   border-radius: .35rem;
   padding: .85rem 1rem;
   box-shadow: 0 4px 18px #0004;
   max-width: calc(100vw - 2rem);
   pointer-events: auto;
 }
-.hub-quest-readout {
-  top: max(5.9rem, calc(env(safe-area-inset-top) + 4.3rem));
-  left: max(1rem, env(safe-area-inset-left));
-  width: min(18.5rem, 38vw);
-}
-.hub-quest-readout[data-walking="false"] {
-  top: max(7rem, calc(env(safe-area-inset-top) + 5.5rem));
-  left: auto;
-  right: max(1rem, env(safe-area-inset-right));
-}
-.hub-quest-heading,
 .hub-quest-dialogue header {
   display: flex;
   flex-wrap: wrap;
@@ -107,50 +95,39 @@
   justify-content: space-between;
   gap: .4rem;
 }
-.hub-quest-heading { color: #e3ba70; font-size: .65rem; letter-spacing: .08em; }
-.hub-quest-readout h2 { font-size: 1rem; margin: .4rem 0; font-weight: 650; }
-.hub-quest-readout p,
 .hub-quest-dialogue p { font-size: .87rem; line-height: 1.45; margin: .35rem 0; }
-.hub-quest-readout small,
-.hub-quest-dialogue small { display: block; color: #b9d1c8; font-size: .73rem; line-height: 1.4; margin-top: .4rem; }
-.hub-quest-readout button,
+.hub-quest-dialogue small { display: block; color: var(--app-muted); font-size: .73rem; line-height: 1.4; margin-top: .4rem; }
 .hub-quest-dialogue button {
   min-height: 44px;
   padding: .55rem .8rem;
-  border: 1px solid #96c5b7;
+  border: 1px solid var(--app-line);
   border-radius: .3rem;
-  background: #254b40;
-  color: #f4f8f7;
+  background: var(--app-panel);
+  color: var(--app-text);
   font: inherit;
   font-size: .82rem;
   touch-action: manipulation;
   cursor: pointer;
 }
-.hub-quest-readout button { margin-top: .6rem; }
 .hub-quest-dialogue button:disabled { opacity: .55; cursor: wait; }
-.hub-quest-dialogue button:focus-visible,
-.hub-quest-readout button:focus-visible { outline: 2px solid #ecc27a; outline-offset: 3px; }
-.hub-quest-message { color: #ffe0a4; }
+.hub-quest-dialogue button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.hub-quest-message { color: var(--app-accent); }
 .hub-quest-dialogue {
   bottom: max(5.6rem, calc(env(safe-area-inset-bottom) + 4.3rem));
   left: 50%;
   transform: translateX(-50%);
   width: min(31rem, calc(100vw - 2rem));
 }
-.hub-quest-dialogue header strong { color: #e3ba70; }
-.hub-quest-dialogue header span { font-size: .75rem; color: #b9d1c8; }
+.hub-quest-dialogue header strong { color: var(--app-accent); }
+.hub-quest-dialogue header span { font-size: .75rem; color: var(--app-muted); }
 .hub-quest-dialogue > div { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
 @media (max-width: 600px) {
-  .hub-quest-readout { width: min(19rem, calc(100vw - 2rem)); padding: .65rem .8rem; top: max(5.7rem, calc(env(safe-area-inset-top) + 4rem)); }
-  .hub-quest-readout[data-walking="false"] { width: min(15.5rem, 55vw); }
-  .hub-quest-readout h2 { font-size: .9rem; }
-  .hub-quest-readout p, .hub-quest-dialogue p { font-size: .8rem; }
+  .hub-quest-dialogue p { font-size: .8rem; }
   .hub-quest-dialogue { bottom: max(10rem, calc(env(safe-area-inset-bottom) + 8.7rem)); padding: .7rem .85rem; }
   .hub-quest-dialogue small { display: none; }
   .hub-controls[data-walking="true"] .hub-actions { flex-direction: column; align-items: stretch; max-width: calc(100vw - 11rem); }
 }
 @media (max-height: 500px) and (min-width: 601px) {
-  .hub-quest-readout { width: 15rem; padding: .55rem .7rem; }
   .hub-quest-dialogue { left: auto; right: max(1rem, env(safe-area-inset-right)); transform: none; width: min(26rem, 47vw); bottom: max(4.9rem, calc(env(safe-area-inset-bottom) + 3.8rem)); padding: .65rem .8rem; }
   .hub-quest-dialogue small { display: none; }
 }

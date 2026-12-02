@@ -16,6 +16,36 @@ commands remain explicitly local previews. See the
 [full driving controls](DRIVING_CONTROLS.md) for remapping, garage controls and
 the separate latched parking lever.
 
+### Read quests without covering the road
+
+The existing upper-right radio/mission area shows a short objective and update.
+Open **Mission Log** with `L`, the compact mission entry or Actions to read Uri's
+introduction, the recorded loan, Inez's job, shared availability and the AVB
+receipt. The same reader uses the existing menu design and opens deliberately;
+receiving an update does not expand it. Permanent Uri/Inez job cards no longer
+cover the driving view, and a completed delivery is removed from the active
+navigation mission while its completion remains in Mission Log.
+
+Use **Clear** on a popup or **Clear popups** in Actions to dismiss presentation.
+The compact mission entry has its own Clear update control. These actions keep
+quest progress, rewards and history. In-person acceptance, handover and leaving
+an NPC still use F/Y or the nearby touch controls; reading a job remotely cannot
+accept it, reserve a shipment or pay a reward. Uri's lingering keys subtitle
+yields to an active Inez conversation.
+
+### Unarmed starter world
+
+The official shared Harbor admits unarmed road cars. Its server-owned combat
+policy denies weapon fire, combat ram and combat abilities, and the accepted
+room setup controls weapon models and HUD visibility. Changing a local loadout
+or map file cannot authorize combat there. Ordinary steering, braking and
+vehicle collision remain available. Existing competitive kits and separate
+combat/editor worlds retain their own policy.
+
+A later story mission can introduce compatible vehicle installations. The
+mission grant, installation transaction and supported-chassis catalog are not
+implemented yet. See [story weapon progression](STORY_PROGRESSION.md#unarmed-beginnings-and-later-vehicle-equipment).
+
 ### On foot
 
 | Input | Move | Run | Jump | Enter or exit your road car |

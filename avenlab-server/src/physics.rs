@@ -38,6 +38,8 @@ const MAX_PHYSICS_SUBSTEP: Real = 1.0 / 120.0;
 const MAX_PHYSICS_SUBSTEPS: usize = 8;
 
 pub struct PhysicsWorld {
+    // Admission policy, never supplied by an editable layout or input packet.
+    combat_allowed: bool,
     pub tire_thermals: bool,
     pub(crate) tire_sample_elapsed: f32,
     pub barrages: HashMap<String,crate::tank_barrage::Barrage>,
@@ -153,6 +155,28 @@ impl PhysicsWorld {
         self.active_map.as_deref()
     }
 
+    pub fn combat_allowed(&self) -> bool { self.combat_allowed }
+
+    pub fn require_combat_allowed(&self) -> Result<(), String> {
+        if self.combat_allowed { Ok(()) }
+        else { Err("Weapons and combat abilities are unavailable in the starter Harbor world.".into()) }
+    }
+
+    pub fn set_combat_allowed(&mut self, allowed: bool) {
+        if self.combat_allowed == allowed { return; }
+        self.combat_allowed = allowed;
+        self.map_json.take();
+        if !allowed {
+            self.combat_poses.clear();
+            self.combat_sequences.clear();
+            self.combat_cooldowns.clear();
+            self.barrages.clear();
+            self.guard_boosts.clear();
+            self.support = Default::default();
+            for vehicle in self.vehicles.values_mut() { vehicle.ram.cancel(); }
+        }
+    }
+
     /// Hash the admitted authored/collider bundle, not the layout schema number
     /// or a client snapshot. Cached until another definition is installed.
     pub fn map_revision(&self) -> Option<&str> {
@@ -174,6 +198,7 @@ impl PhysicsWorld {
         let map = self.active_map.as_ref()?;
         let mut snapshot = map.snapshot(&self.block_world);
         snapshot.map_revision = self.map_revision().map(str::to_string);
+        snapshot.combat_allowed = self.combat_allowed;
         Some(snapshot)
     }
 
@@ -645,6 +670,7 @@ impl PhysicsWorld {
         // create duplicate contacts/jitter.
 
         Self {
+            combat_allowed: true,
             barrages: HashMap::new(),trusted_heroes: HashMap::new(), guard_boosts: HashMap::new(), guard_impact_directions: HashMap::new(), support: Default::default(),
             ctf_carriers: HashSet::new(), dislodged_carriers: HashSet::new(), ctf_reset_players: HashSet::new(),
             combat_poses: HashMap::new(),tank_colliders: HashMap::new(),
@@ -692,6 +718,11 @@ impl PhysicsWorld {
 
     /// Server-owned turret state, firing cadence and direct-hit structure damage.
     pub fn combat_tick(&mut self, player: &str, seq:u32, intent: Option<&crate::state::CombatPose>) {
+        if !self.combat_allowed {
+            self.combat_poses.remove(player);
+            if let Some(vehicle) = self.vehicles.get_mut(player) { vehicle.ram.cancel(); }
+            return;
+        }
         if self.is_defeated(player){return;}
         let Some(vehicle)=self.vehicles.get(player) else {return;};
         let body_handle=vehicle.body;let config=vehicle.config;

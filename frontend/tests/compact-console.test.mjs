@@ -18,6 +18,13 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
     HTMLElement: dom.window.HTMLElement,
     Event: dom.window.Event,
     CustomEvent: dom.window.CustomEvent,
+    DOMPoint: class {
+      constructor(x, y) { this.x = x; this.y = y; }
+      matrixTransform(matrix) {
+        return { x: matrix.a * this.x + matrix.c * this.y + matrix.e,
+          y: matrix.b * this.x + matrix.d * this.y + matrix.f };
+      }
+    },
     localStorage: dom.window.localStorage,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
@@ -365,26 +372,31 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
           width: 180,
           height: 180,
         });
-        await act(async () =>
-          map.dispatchEvent(
-            new dom.window.MouseEvent("click", {
+        // JSDOM has no SVG screen matrix or pointer capture. Supply the
+        // viewport transform, then exercise the production pointer-owned tap.
+        map.getScreenCTM = () => ({ inverse: () => ({
+          a: bounds[2] / 180, b: 0, c: 0, d: bounds[3] / 180,
+          e: bounds[0] - 20 * bounds[2] / 180,
+          f: bounds[1] - 30 * bounds[3] / 180,
+        }) });
+        map.setPointerCapture = () => {};
+        const tapMap = async (clientX, clientY) => act(async () => {
+          for (const type of ["pointerdown", "pointerup"])
+            map.dispatchEvent(new dom.window.PointerEvent(type, {
               bubbles: true,
-              clientX: 110,
-              clientY: 165,
-            }),
-          ),
-        );
+              cancelable: true,
+              pointerType: "mouse",
+              pointerId: 1,
+              isPrimary: true,
+              button: 0,
+              clientX,
+              clientY,
+            }));
+        });
+        await tapMap(110, 165);
         assert.deepEqual(nav.getState().destination, { x: 0, z: 150 });
         await click("Clear GPS destination");
-        await act(async () =>
-          map.dispatchEvent(
-            new dom.window.MouseEvent("click", {
-              bubbles: true,
-              clientX: 20,
-              clientY: 30,
-            }),
-          ),
-        );
+        await tapMap(20, 30);
         assert.equal(
           nav.getState().destination,
           null,

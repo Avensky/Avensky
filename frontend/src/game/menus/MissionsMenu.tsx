@@ -5,6 +5,10 @@ import {useNavigationStore} from "../../store/world";
 import {ctfObjectiveLine,getCtfCaptureObjective} from "../stats/ctfObjective";
 import { TabbedMenu } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
+import { HarborMissionLog, trackHarborObjective, useHarborMissionSummary } from "../hub/HarborMissionLog";
+import "./missionPresentation.css";
+import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
+import { useWorldStore } from "../../store/world/worldStore";
 
 function LiveMissionLog() {
   const objective=useMotionView(ctfObjectiveLine);
@@ -16,30 +20,44 @@ function LiveMissionLog() {
     return returnTrip.state==='blocked'?`Your flag is away. Recover it before scoring at the home ring (${distance} m).`:`Your home-base ring is ${distance} m away.`;
   });
   const mission=useNavigationStore(s=>s.mission);
+  const harbor = useHarborMissionSummary();
   const history=useMissionRadioStore(s=>s.history);
   return <section className="mission-log-content" aria-label="Current mission details">
-    <h2>{objective??mission?.title??"Free drive"}</h2>
-    <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : mission?.objective??"No active mission."}</p>
+    <h2>{objective??harbor?.title??mission?.title??"Free drive"}</h2>
+    <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??"No active mission."}</p>
     {guidance&&<p>{guidance}</p>}
+    <HarborMissionLog />
     <h3>Radio history</h3>
     {history.length ? <ol>{history.map(item=><li key={item.id}><strong>{item.title}</strong><p>{item.message}</p></li>)}</ol> : <p>No bulletins yet.</p>}
   </section>;
 }
 export function MissionsMenu() {
+  const pressOwner = useMenuPressOwner(".mission-reader-panel");
   const back = useUIStore((s) => s.backToParentMenu);
   const target=useNavigationStore(s=>s.mission?.target);
+  const harbor = useHarborMissionSummary();
+  const currentNotice = useMissionRadioStore(s => s.current);
   const inGame = useUIStore((s) => s.overlay !== null);
-  return (
+  const harborMap = useWorldStore(state => state.map?.map_id === "harbor_gate");
+  const matchActive = useMotionView(state => Boolean(state.snapshot?.match_state));
+  const harborWorld = harborMap && !matchActive;
+  const reader = (
     <TabbedMenu
       title={inGame?"Mission Log":"Mission board"}
       onBack={back}
       tabs={[
-        ...(inGame ? [{id:"log",label:"Mission Log",rows:target?[{id:"track",label:"Track objective",adjustable:false,action:()=>useNavigationStore.getState().setDestination(target)}]:[],content:<LiveMissionLog/>}] : []),
+        ...(inGame ? [{id:"log",label:"Mission Log",rows:[
+          ...((harbor?.target || target) ? [{id:"track",label:harbor?.title === "A Place to Start" ? "Track Uri" : "Track objective",adjustable:false,action:() => {
+            if (harbor) trackHarborObjective();
+            else { const current = useNavigationStore.getState().mission?.target; if (current) useNavigationStore.getState().setDestination(current); }
+          }}] : []),
+          ...(currentNotice ? [{ id:`dismiss-update:${currentNotice.id}`,label:"Dismiss update",description:"Keep quest progress and radio history.",adjustable:false,action:() => useMissionRadioStore.getState().dismissCurrent(currentNotice.id) }] : []),
+        ],content:<LiveMissionLog/>}] : []),
         {
           id: "overview",
           label: "Overview",
           description:
-            "Capture the flag is playable in Quickplay. The Missions HUD reports confirmed flag pickup, drop, return and capture events.",
+            inGame && harborWorld ? "Find work in the shared Harbor. Meet Uri at Avensky Tech, then arrange First Delivery with Inez. Read confirmed progress and previous updates in Mission Log." : "Capture the flag is playable in Quickplay. The Missions HUD reports confirmed flag pickup, drop, return and capture events.",
           rows: [
             {
               id: "sandbox",
@@ -54,14 +72,14 @@ export function MissionsMenu() {
                 else ui.setScreen("sandbox_setup");
               },
             },
-            {
+            ...(inGame && harborWorld ? [] : [{
               id: "ctf",
               label: "Capture the flag",
               description:
                 "Two squads. Vehicle roles. Objective play with limited supplies.",
               value: "Quickplay",
               disabled: true,
-            },
+            }]),
           ],
         },
         {
@@ -162,7 +180,8 @@ export function MissionsMenu() {
             },
           ],
         },
-      ]}
+      ].filter(tab => !inGame || !harborWorld || !["objectives", "logistics", "squad"].includes(tab.id))}
     />
   );
+  return inGame ? <div {...pressOwner} className="mission-reader-overlay"><div className="mission-reader-panel" data-mission-reader>{reader}</div></div> : reader;
 }

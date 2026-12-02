@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {act,createElement as h} from 'react';import {createRoot} from 'react-dom/client';
 test('fixed tank cannon and swappable secondaries keep device ownership, driving and menu guards',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),old=new Map(),frames=new Map();let serial=0,server,root;
@@ -9,9 +10,10 @@ test('fixed tank cannon and swappable secondaries keep device ownership, driving
  const click=selector=>act(async()=>document.querySelector(selector).click());
  const down=code=>act(async()=>window.dispatchEvent(new window.KeyboardEvent('keydown',{code,bubbles:true}))),up=code=>act(async()=>window.dispatchEvent(new window.KeyboardEvent('keyup',{code,bubbles:true}))),key=async code=>{await down(code);await up(code);};
  try{
-  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-tank-weapons-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>server.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(server,1);
   const {useCombatStore:combat,combatIntent,tankFireInputs:fire}=await load('combat/combatStore.ts');const {cycleTankWeapon}=await load('combat/turretControls.ts');const {sampleTankFire}=await load('combat/tankLoadout.ts');const {useUIStore:ui}=await load('store/menus/uiStore.ts');const {useNetworkStore:network}=await load('store/session/networkStore.ts');const {useInputStore:input}=await load('store/input/inputStore.ts');const {usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');const {WeaponSelector}=await load('combat/WeaponSelector.tsx');const {GameController}=await load('controls/GameController.ts');const {Keyboard}=await load('controls/Keyboard.ts');
-  prefs.getState().update({showTouchControls:false});const entity={id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],combat:{enabled:true,weapon:'cannon',reload:2.1,cannon_reload:2.1,coax_reload:0,basket_reload:0}};
+  prefs.getState().update({showTouchControls:false});const entity={room_id:1,id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],combat:{enabled:true,weapon:'cannon',reload:2.1,cannon_reload:2.1,coax_reload:0,basket_reload:0}};
   ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});network.setState({playerId:'tank',connected:true,snapshot:{entities:[entity]}});combat.getState().setEnabled(true);combat.getState().selectSecondary('roof-mg');
   root=createRoot(document.getElementById('root'));await act(async()=>root.render(h('div',null,h(WeaponSelector),h(GameController),h(Keyboard))));await poll();
   assert.equal(document.querySelector('[aria-label="CANNON"]').getAttribute('data-equipped'),'true');assert.match(document.querySelector('output').textContent,/CANNON LOAD 2.1s/);

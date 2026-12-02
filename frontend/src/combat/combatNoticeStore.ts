@@ -8,7 +8,7 @@ export type NoticeAudience={active:boolean;session:string;fresh:boolean;channels
 /** Capture this before an async request. A late reply must not announce into
  * a different vehicle, room, match, or a later return to the driving screen. */
 export type NoticeEvent={session:string;owner:number;at:number;allowStale?:boolean};
-export const useCombatNotices = create<{ lines: GameNotice[] }>(() => ({ lines: [] }));
+export const useCombatNotices = create<{ lines: GameNotice[]; dismissRevision: number }>(() => ({ lines: [], dismissRevision: 0 }));
 let sequence = 0;
 let reader:(()=>NoticeAudience)|undefined;
 let expiry:ReturnType<typeof setTimeout>|undefined;
@@ -62,6 +62,13 @@ export function announceCombat(text:string,tone:NoticeTone='warning',event?:Noti
 export function clearCombatNotices() {
   clearTimeout(expiry);expiry=undefined;deadline=0;
   if (useCombatNotices.getState().lines.length) useCombatNotices.setState({lines: []});
+}
+
+/** Dismiss queued hits and their pending async/coalesced presentation together. */
+export function dismissCombatNotices() {
+  owner++;
+  clearCombatNotices();
+  useCombatNotices.setState(state=>({dismissRevision:state.dismissRevision+1}));
 }
 
 /** Muting a channel discards its queued entries; enabling it cannot replay

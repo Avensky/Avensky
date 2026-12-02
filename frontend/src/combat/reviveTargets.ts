@@ -1,4 +1,5 @@
 import type { MotionState } from "../store/session/networkViews";
+import {combatAllowed} from './combatCapability';
 import {create} from 'zustand';
 import {requestSocial} from '../net/socialClient';
 import {useNetworkStore,type PhysicsEntitySnapshot,type PhysicsSnapshot} from '../store/session/networkStore';
@@ -15,7 +16,7 @@ const living=(entity:PhysicsEntitySnapshot)=>entity.health?.defeated===false&&Nu
  * world membership distinguish a Mechanic from an ordinary BRZ. */
 export function isMechanicPlayer(network: MotionState = useNetworkStore.getState(),view:SocialView|null=useSocialStore.getState().view){
  const me=network.getMe(),active=view?.alpha?.active;
- return Boolean(network.connected&&me?.vehicle_id==='fortuner'&&active?.hero==='mechanic'&&active.world_id===me.room_id&&(network.room_id===null||network.room_id===me.room_id)&&active.team===me.team);
+ return Boolean(combatAllowed(network)&&me?.vehicle_id==='fortuner'&&active?.hero==='mechanic'&&active.world_id===me.room_id&&(network.room_id===null||network.room_id===me.room_id)&&active.team===me.team);
 }
 /** Client presentation only. Rust repeats every identity, distance, team,
  * timer, cooldown and safe-placement check before changing the vehicle. */
