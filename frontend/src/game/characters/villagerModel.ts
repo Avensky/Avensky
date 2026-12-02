@@ -12,7 +12,7 @@ import { corsetModelUrl, corsetRenderChoice, prepareWardrobe, wardrobeModelUrl }
 import { prepareWardrobeLining } from "./wardrobeLining";
 import { fitBundledGothicWaist, prepareWardrobeSkirt } from "./wardrobeSkirt";
 import { prepareVillageShoes } from "./wardrobeShoes";
-import { prepareNeckBows } from "./neckBowFit";
+import { prepareVillageNeckBows } from "./neckBowFit";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
@@ -181,7 +181,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       });
     }
   }
-  const neckBows = female ? prepareNeckBows(root, fullBody?.geometry ?? actorBody?.geometry) : undefined;
+  const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
   const applyFaceColors = prepareVillagerFaceColors(materials.values(), female);
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
@@ -232,7 +232,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
-    hat, bonnet, neckBows, bundledWaist, applyTattoo, fittedHair, ponySway,
+    hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway,
     fitHair() {
       if (mia && actorBody && !releaseMiaFit) {
         releaseMiaFit = fitMiaPonytail(mia, root, fullBody ?? actorBody);
@@ -243,7 +243,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     dispose() {
       releaseMiaFit?.();
       hairMaterials.forEach(material => material.dispose());
-      neckBows?.dispose();
+      disposeVillageNeckBows?.();
       stockSkin.forEach(geometry => geometry.dispose());
       trialGarments?.dispose();
       wardrobe.dispose();
@@ -351,6 +351,5 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   model.scalpCap?.material.color.set(look.hair);
   model.trialGarments?.apply(look);
   model.fitHair();
-  model.neckBows?.apply();
   if (model.hat?.visible) model.bonnet?.setBowVisible(!look.removedClothing.includes("bonnet-bow"));
 }

@@ -50,8 +50,8 @@ test('manual fit checks stay specific to the player, waist fit, piece and pose; 
   }
   assert(!repairedLayers({ ...c, garments: { skirt: 'gothic-skirt-03' }, removedClothing: ['skirt'] }));
   assert(!repairedLayers({ ...c, wardrobe: { ...c.wardrobe, set: 'gothic-01' }, garments: { dress: 'dress-01' } }));
-  assert(JSON.parse(key('p1', { ...c, garments: { bow: 'bowtie-01' } }, 'bowtie-01:bow')).includes('neck-bow-2-settled'));
-  assert(!JSON.parse(key('p1', { ...c, removedClothing: ['bow'] }, 'bowtie-01:bow')).includes('neck-bow-2-settled'));
+  assert(JSON.parse(key('p1', { ...c, garments: { bow: 'bowtie-01' } }, 'bowtie-01:bow')).includes('neck-bow-3-body-fit'));
+  assert(!JSON.parse(key('p1', { ...c, removedClothing: ['bow'] }, 'bowtie-01:bow')).includes('neck-bow-3-body-fit'));
   const tuckedShorts = choice => JSON.parse(key('p1', choice, 'skirt')).includes('short-skirt-tuck-1-no-expansion');
   assert(tuckedShorts(shortSkirt));
   assert(!tuckedShorts({ ...shortSkirt, wardrobe: { ...c.wardrobe, waist: 'over' } }));

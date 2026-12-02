@@ -329,6 +329,9 @@ colors on the player profile. Opening a saved look starts a fitting preview.
 The × cards toggle individual layers and retain the selected piece so it can
 be restored. Saved looks also keep those layer settings.
 Headwear has separate controls for the Village bonnet and its chin bow.
+The 14 numbered bow ties use their original skinned neck placement. Higher
+collars can cover part or all of an equipped bow. The Village neck bow has a
+fixed upper-spine and neck attachment because its source ribbon sits at the hip.
 
 The dev and production builds extract separate Garage and Mobile corset GLBs
 from the installed Gothic bundles. The extracted files contain the two fits
