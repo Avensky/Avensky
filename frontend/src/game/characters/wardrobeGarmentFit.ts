@@ -1,3 +1,4 @@
+import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
 import type { CharacterLook } from "./characterCatalog";
@@ -564,6 +565,7 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
+    if (item.id === "pants-01") applyFrontLacedTrim(garment);
     if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
     if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
       const fit = fitWedgeStraps(garmentMeshes, fullBody);
