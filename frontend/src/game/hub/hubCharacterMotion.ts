@@ -10,6 +10,14 @@ export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
 type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | HubGesture["kind"];
 const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "talk", "toss", "catch"];
+type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
+const createMotionState = (): MotionState => ({
+  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, talk: 0, toss: 0, catch: 0 },
+  speed: 0, gestureTime: 0,
+});
+// Three evaluates every track for any positive action weight. End a completed
+// fade instead of evaluating invisible gait/gesture tracks indefinitely.
+const FINISHED_FADE_WEIGHT = 1e-6;
 
 export function measureHubGait(root: Object3D): GaitRig {
   root.updateWorldMatrix(true, true);
@@ -67,16 +75,18 @@ export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): reado
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
-export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded">, gesture?: HubGesture, now = performance.now()) {
+function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded">, gesture: HubGesture | undefined, now: number, state: MotionState) {
   const speed = MathUtils.clamp(Number.isFinite(actor.speed) ? actor.speed : 0, 0, 8);
   const movement = speed < .035 ? 0 : MathUtils.clamp(speed / .75, 0, 1);
   const brisk = MathUtils.smoothstep(speed, 1.05, 2.45);
   const run = MathUtils.smoothstep(speed, 2.7, 4.6);
-  const weights: Record<Motion, number> = {
-    idle: actor.grounded ? 1 - movement : 0, walk: actor.grounded ? movement * (1 - brisk) * (1 - run) : 0,
-    brisk: actor.grounded ? movement * brisk * (1 - run) : 0,
-    run: actor.grounded ? movement * run : 0, backRun: 0, air: actor.grounded ? 0 : 1, talk: 0, toss: 0, catch: 0,
-  };
+  const weights = state.weights;
+  weights.idle = actor.grounded ? 1 - movement : 0;
+  weights.walk = actor.grounded ? movement * (1 - brisk) * (1 - run) : 0;
+  weights.brisk = actor.grounded ? movement * brisk * (1 - run) : 0;
+  weights.run = actor.grounded ? movement * run : 0;
+  weights.backRun = 0; weights.air = actor.grounded ? 0 : 1;
+  weights.talk = 0; weights.toss = 0; weights.catch = 0;
   const elapsed = gesture ? Math.max(0, (now - gesture.startedAt) / 1000) : 0;
   const gestureTime = gesture?.kind === "catch" ? elapsed - .6 : elapsed;
   if (gesture && actor.grounded && speed < .2 && (gesture.kind === "talk"
@@ -84,7 +94,15 @@ export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded">, ge
     weights.idle = 0; weights.walk = 0; weights.brisk = 0; weights.run = 0;
     weights[gesture.kind] = 1;
   }
-  return { weights, speed, gestureTime };
+  state.speed = speed; state.gestureTime = gestureTime;
+  return state;
+}
+
+/** Standalone callers receive an independent result. The live controller below
+ * owns and reuses its sampler state, without sharing mutable weights with peers.
+ */
+export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded">, gesture?: HubGesture, now = performance.now()) {
+  return sampleMotionWeights(actor, gesture, now, createMotionState());
 }
 
 /** One mixer belongs to one cloned hero, and never changes the outer actor's
@@ -93,12 +111,16 @@ export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded">, ge
 export function createHubCharacterMotion(root: Object3D) {
   root.updateMatrixWorld(true);
   const rig = measureHubGait(root);
+  const walkDistance = gaitCycleDistance("walk", rig.scale);
+  const briskDistance = gaitCycleDistance("brisk", rig.scale);
+  const runDistance = gaitCycleDistance("run", rig.scale);
   const clips = buildEmoteClips(root, createHubCharacterEmotes(rig));
   const mixer = new AnimationMixer(root);
   const actions = clips.map(clip => {
     const action = mixer.clipAction(clip); action.play(); action.paused = true; return action;
   });
-  const weights: Record<Motion, number> = { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, talk: 0, toss: 0, catch: 0 };
+  const sampled = createMotionState();
+  const weights = { ...sampled.weights };
   const priorFeet = new Vector3();
   const presentation = createHubMotionPresentation();
   let hasFeet = false, direction = 1;
@@ -120,7 +142,7 @@ export function createHubCharacterMotion(root: Object3D) {
       if (disposed) return;
       const dt = MathUtils.clamp(delta, 0, .1);
       const shown = presentation.sample(delta, actor);
-      const state = hubMotionWeights(shown, gesture, now);
+      const state = sampleMotionWeights(shown, gesture, now, sampled);
       time += dt;
       if (shown.feet && Number.isFinite(shown.yaw)) {
         const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
@@ -134,22 +156,27 @@ export function createHubCharacterMotion(root: Object3D) {
       if (state.speed < .035) direction = 1;
       if (direction < 0) { state.weights.backRun = state.weights.run; state.weights.run = 0; }
       const blend = 1 - Math.exp(-dt * 14);
-      motions.forEach(motion => { weights[motion] += (state.weights[motion] - weights[motion]) * blend; });
-      const cycleDistance = weights.walk * gaitCycleDistance("walk", rig.scale)
-        + weights.brisk * gaitCycleDistance("brisk", rig.scale) + (weights.run + weights.backRun) * gaitCycleDistance("run", rig.scale);
+      for (const motion of motions) {
+        const target = state.weights[motion];
+        const next = weights[motion] + (target - weights[motion]) * blend;
+        weights[motion] = target === 0 && next < FINISHED_FADE_WEIGHT ? 0 : next;
+      }
+      const cycleDistance = weights.walk * walkDistance + weights.brisk * briskDistance
+        + (weights.run + weights.backRun) * runDistance;
       // Resolved movement, including analog input and collision blocking, sets
       // cadence. Neither the clips nor their timing integrate world position.
       if (actor.grounded && state.speed >= .035 && cycleDistance > .01) {
         phase = gaitPhase(phase + direction * dt * Math.min(2.8, state.speed / cycleDistance));
       }
-      motions.forEach((motion, index) => {
+      for (let index = 0; index < motions.length; index++) {
+        const motion = motions[index];
         const action = actions[index];
         action.setEffectiveWeight(weights[motion]);
         action.time = motion === "walk" || motion === "brisk" || motion === "run" || motion === "backRun" ? phase
           : motion === "air" ? .5
           : motion === "toss" || motion === "catch" ? MathUtils.clamp(state.gestureTime, 0, clips[index].duration)
           : (motion === "talk" && gesture?.kind === "talk" ? state.gestureTime : time) % clips[index].duration;
-      });
+      }
       mixer.update(0);
       root.updateMatrixWorld(true);
     },

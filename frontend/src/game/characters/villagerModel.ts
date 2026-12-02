@@ -30,6 +30,7 @@ import { applyCorsetDye } from "./corsetDye";
 import { getWardrobeGarment, wardrobeGarmentModelUrl, wardrobeRemovalPieces, wardrobeReplacedPieces, type WardrobeRemoval } from "./wardrobeGarments";
 import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
 import { prepareBodyTattoo } from "./bodyTattoo";
+import { shareCharacterSkeletons } from "./characterSkeletons";
 
 export function villagerModelUrl(look: CharacterLook, kind: "garage" | "portrait" = "garage", villageKind = kind) {
   if (look.character.id === ROOK_ID) return kind === "portrait" ? __ROOK_PORTRAIT_URL__ : __ROOK_MODEL_URL__;
@@ -159,7 +160,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const skirtRoom = skirtRadius === undefined || (fullBody && removedClothing.includes("skirt"))
     ? undefined : MathUtils.clamp(skirtRadius - .23, 0, .12);
   root.userData.skirtHandRoom = skirtRoom;
-  const faceGeometry = addVillagerFaceShapes(root, female, animateFace);
+  const releaseFaceShapes = addVillagerFaceShapes(root, female, animateFace);
   const applyFaceLook = prepareVillagerFaceLook(root);
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
@@ -234,6 +235,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const grounded = removedClothing.includes("shoes") ? root.getObjectByName("fitting-room-body") ?? shoes : shoes;
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
+  shareCharacterSkeletons(detachedCorset ? [root, detachedCorset.group] : [root], skeletons, actorBody?.skeleton);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway,
@@ -257,7 +259,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       disposeLining?.();
       disposeShoes?.();
       bonnet?.dispose();
-      faceGeometry.forEach(geometry => geometry.dispose());
+      releaseFaceShapes();
       faceAccessories.dispose();
       materials.forEach(material => material.dispose());
       pieceMaterials.forEach(palette => palette.forEach(material => material.dispose()));

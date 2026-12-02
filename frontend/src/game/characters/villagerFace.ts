@@ -1,5 +1,6 @@
-import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
+import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D } from "three";
 import type { CharacterLook } from "./characterCatalog";
+import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
 
 const FACE_SHAPES = ["smile", "brow", "blink"] as const;
 const VESPER_SOFT_CONTOUR = "vesper-soft-contour";
@@ -164,7 +165,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
 /** Masks follow the two villagers' bind-pose coordinates in meters. */
 export function addVillagerFaceShapes(root: Object3D, female = true, animate = true) {
   const fit = VILLAGER_EYES[female ? "female" : "male"];
-  const owned: BufferGeometry[] = [];
+  const releases: (() => void)[] = [];
   faceMesh(root)?.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh) || Array.isArray(mesh.material)) return;
     const material = mesh.material.name;
@@ -177,61 +178,64 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
     if (!positions || !(skin || lash || eye || details) || mesh.geometry.morphAttributes.position?.length) return;
     if (!animate && !alternative) return;
 
-    const smile = new Float32Array(positions.count * 3);
-    const brow = new Float32Array(positions.count * 3);
-    const blink = new Float32Array(positions.count * 3);
-    const contour = alternative ? new Float32Array(positions.count * 3) : undefined;
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
-      const side = Math.abs(x), offset = i * 3;
-      if (contour) {
-        const forward = MathUtils.smoothstep(z, .046, .078);
-        const jaw = softBand(Math.abs(y - 1.487), .007, .024) * softBand(Math.abs(side - .047), .013, .029)
-          * MathUtils.smoothstep(z, .025, .054);
-        const cheek = softBand(Math.abs(y - 1.532), .003, .017) * softBand(Math.abs(side - .049), .005, .018) * forward;
-        const nose = softBand(Math.abs(y - 1.533), .004, .017) * softBand(side, .006, .019) * MathUtils.smoothstep(z, .087, .106);
-        const chin = softBand(Math.abs(y - 1.478), .004, .014) * softBand(side, .009, .028) * forward;
-        contour[offset] = Math.sign(x) * (.0062 * cheek + .0015 * jaw) - .10 * x * nose;
-        contour[offset + 1] = .0015 * cheek - .0008 * chin;
-        contour[offset + 2] = .004 * cheek - .0055 * nose + .0025 * chin;
+    const lease = acquireSharedFaceGeometry(mesh.geometry, `${female}:${animate}:${material}`, () => {
+      const smile = new Float32Array(positions.count * 3);
+      const brow = new Float32Array(positions.count * 3);
+      const blink = new Float32Array(positions.count * 3);
+      const contour = alternative ? new Float32Array(positions.count * 3) : undefined;
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+        const side = Math.abs(x), offset = i * 3;
+        if (contour) {
+          const forward = MathUtils.smoothstep(z, .046, .078);
+          const jaw = softBand(Math.abs(y - 1.487), .007, .024) * softBand(Math.abs(side - .047), .013, .029)
+            * MathUtils.smoothstep(z, .025, .054);
+          const cheek = softBand(Math.abs(y - 1.532), .003, .017) * softBand(Math.abs(side - .049), .005, .018) * forward;
+          const nose = softBand(Math.abs(y - 1.533), .004, .017) * softBand(side, .006, .019) * MathUtils.smoothstep(z, .087, .106);
+          const chin = softBand(Math.abs(y - 1.478), .004, .014) * softBand(side, .009, .028) * forward;
+          contour[offset] = Math.sign(x) * (.0062 * cheek + .0015 * jaw) - .10 * x * nose;
+          contour[offset + 1] = .0015 * cheek - .0008 * chin;
+          contour[offset + 2] = .004 * cheek - .0055 * nose + .0025 * chin;
+        }
+        if (!animate) continue;
+        const front = MathUtils.smoothstep(z, fit.z - .024, fit.z - .005);
+        const eyeWidth = softBand(Math.abs(side - fit.x), .011, .027);
+        if (skin || details) {
+          const lip = softBand(Math.abs(y - fit.lip), .006, .021) * softBand(side, .023, .045) * front;
+          const corner = MathUtils.smoothstep(side, .004, .024) * lip;
+          smile[offset] = Math.sign(x) * (.0032 * lip);
+          smile[offset + 1] = .009 * corner - .001 * lip;
+        }
+        if (skin || lash) {
+          const eyebrow = MathUtils.smoothstep(y, fit.y + .005, fit.y + .017)
+            * softBand(Math.abs(y - fit.y - .017), .005, .026);
+          brow[offset + 1] = .008 * eyebrow * eyeWidth * front;
+        }
+        const eyeball = eye || (details && y > fit.y - .018);
+        const lid = eyeWidth * softBand(Math.abs(y - fit.y + .003), .012, .024) * front;
+        if (eyeball || skin || lash) {
+          const close = eyeball ? .94 : lid * (lash ? softBand(Math.abs(y - fit.y + .006), .011, .021) : 1);
+          blink[offset + 1] = (fit.y - .005 + .07 * (side - fit.x) - y) * close;
+          if (eyeball) blink[offset + 2] = -.0025;
+        }
       }
-      if (!animate) continue;
-      const front = MathUtils.smoothstep(z, fit.z - .024, fit.z - .005);
-      const eyeWidth = softBand(Math.abs(side - fit.x), .011, .027);
-      if (skin || details) {
-        const lip = softBand(Math.abs(y - fit.lip), .006, .021) * softBand(side, .023, .045) * front;
-        const corner = MathUtils.smoothstep(side, .004, .024) * lip;
-        smile[offset] = Math.sign(x) * (.0032 * lip);
-        smile[offset + 1] = .009 * corner - .001 * lip;
-      }
-      if (skin || lash) {
-        const eyebrow = MathUtils.smoothstep(y, fit.y + .005, fit.y + .017)
-          * softBand(Math.abs(y - fit.y - .017), .005, .026);
-        brow[offset + 1] = .008 * eyebrow * eyeWidth * front;
-      }
-      const eyeball = eye || (details && y > fit.y - .018);
-      const lid = eyeWidth * softBand(Math.abs(y - fit.y + .003), .012, .024) * front;
-      if (eyeball || skin || lash) {
-        const close = eyeball ? .94 : lid * (lash ? softBand(Math.abs(y - fit.y + .006), .011, .021) : 1);
-        blink[offset + 1] = (fit.y - .005 + .07 * (side - fit.x) - y) * close;
-        if (eyeball) blink[offset + 2] = -.0025;
-      }
-    }
 
-    const geometry = mesh.geometry.clone();
-    geometry.morphTargetsRelative = true;
-    const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR] : [])];
-    const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour ? [contour] : [])];
-    geometry.morphAttributes.position = offsets.map((offsets, i) => {
-      const attribute = new Float32BufferAttribute(offsets, 3);
-      attribute.name = shapeNames[i];
-      return attribute;
+      const geometry = mesh.geometry.clone();
+      geometry.morphTargetsRelative = true;
+      const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR] : [])];
+      const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour ? [contour] : [])];
+      geometry.morphAttributes.position = offsets.map((offsets, i) => {
+        const attribute = new Float32BufferAttribute(offsets, 3);
+        attribute.name = shapeNames[i];
+        return attribute;
+      });
+      return geometry;
     });
-    mesh.geometry = geometry;
+    mesh.geometry = lease.geometry;
     mesh.updateMorphTargets();
-    owned.push(geometry);
+    releases.push(lease.release);
   });
-  return owned;
+  return () => { for (const release of releases) release(); };
 }
 
 export function prepareVillagerFaceLook(root: Object3D) {

@@ -71,6 +71,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       let seated: ReturnType<typeof prepareLocalHeroSeat>;
       let seatedVehicle: RosterEntity["vehicle_id"];
       const focus = new Vector3();
+      const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { speed: 0, grounded: true, presentation };
       return { model,
@@ -92,7 +93,6 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           model.root.visible = Boolean(actor) && (!transition || Boolean(transitionPlayback));
           if (transitionPlayback) {
             transitionPlayback.sample(hubTransitionSeconds(transition!), delta);
-            const head = model.root.getObjectByName("head") ?? model.root;
             head.getWorldPosition(focus);
             setHubTransitionFocus(actorId, focus.toArray());
           } else if (!transition && actor) {

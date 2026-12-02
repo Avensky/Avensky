@@ -54,6 +54,9 @@ jobs:
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
       - run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs
         working-directory: frontend
+      - name: Verify character resource ownership and animation work
+        run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/hub-motion-work.test.mjs
+        working-directory: frontend
       - run: npm --prefix frontend run build -- --mode staging
         env:
           VITE_DEPLOY_ENV: staging
