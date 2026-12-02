@@ -1,0 +1,107 @@
+name: Private tennis fit review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tennis-fit-review.yml']
+permissions: {}
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Resolve the two release assets
+        id: scope
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { storageKey, storageLayouts } from './deploy/staging-assets/object-store.mjs';
+          const release = JSON.parse(readFileSync('frontend/scripts/staging-fitted-assets.json'));
+          const rows = ['tennis-dress.glb', 'vesper-tennis-dress-body.glb'].map(name => {
+            const path = '/models/characters/female/wardrobe/alpha/' + name;
+            const { sha256, size } = release[path];
+            if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(size) || size < 20) throw Error(name);
+            return { name, sha256, size, keys: storageLayouts(path).map(layout => storageKey(path, sha256, layout)) };
+          });
+          writeFileSync(join(process.env.RUNNER_TEMP, 'inputs.json'), JSON.stringify(rows));
+          const objects = rows.flatMap(row => row.keys.map(key => 'arn:aws:s3:::caring-vegan/' + key));
+          const policy = { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: 's3:GetObject', Resource: objects }] };
+          appendFileSync(process.env.GITHUB_OUTPUT, 'policy=' + JSON.stringify(policy) + '\n');
+          JS
+      - name: Open scoped staging reader
+        id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+          role-duration-seconds: 900
+          role-session-name: tennis-fit-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Verify and seal the dress and its fit body
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_REGION: us-west-2
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          private=$(mktemp -d)
+          trap 'rm -rf -- "$private"' EXIT
+          cat > "$private/recipient.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUFDiFd9fXOzDFVsP067pkQApvdkswDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhQXZlbnNreSBwcml2YXRlIHdhcmRyb2JlIGRlbGl2ZXJ5
+          MB4XDTI2MTIwMjIxNDg1NFoXDTI3MDEwMTIxNDg1NFowLDEqMCgGA1UEAwwhQXZl
+          bnNreSBwcml2YXRlIHdhcmRyb2JlIGRlbGl2ZXJ5MIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEA6i9BDnMMs4ApPUWFhcerlEt8tHwCIsziE+Kv6aXUm+1B
+          UKx1K8w0o273cCO14HAlQJl+VR3EOzdWkbNXWXwScglrzeZWyrLZtjmLudxbVwVb
+          rfT1MdGRQTC+5d8SR/jUdjJFFWsTF720/xgznZcMW2L9mpe98jzAz/D/IFoHtM93
+          BokXWrXtmQBdsmyxJYtJ34JgvDb1kVyJEUlKz9bP1kQI0Glq3gJx888HgcPMWmpG
+          zbU86XNs6EWlDoBihg4jB7/gZELSs1cBKZbyIhijlRWsQyezGYSrBwDeQ1mMSNs4
+          wTAME1mE2YT/5XNvV14gygubLLtrld9c7i3hrAnpC1smWavBCV1KhilUkojlxjJS
+          hhjgHIuGREok819GjWzz3GXgtS8qYZT2IuWO/aJnIJU/iQQLtFIFoDhWb31AChXv
+          NYPVcbjUGkDuAcz2rcNyXse/u5kqlvXLvJE0sY0KL2cjTfj6i/5b/BO5q74QNrkg
+          mk2t60D6pP8iEXxqeqQ5AgMBAAGjUzBRMB0GA1UdDgQWBBRPcDm3eWBfPaMJ5syf
+          4dBmBIPdMTAfBgNVHSMEGDAWgBRPcDm3eWBfPaMJ5syf4dBmBIPdMTAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQDeWHYY9iVsW5w1PRUaIC6XSH3v
+          zN77x+uMyr+K7yeOk9sgserDs47udQRCA5FhzyZP9pWr/AAnebdbl/ZGN6KIx/UK
+          VNZQRZ+KJcrYZkE5lq8kZFDKHGX4pjRNREU1dyuZPVmBv8V19sojCRhofVmBEe2f
+          +8lQsadn+B3cinYdODcXsN4806sy/HT6vLYdF7L/L8bS3+0kPSEWuyw/kInkKqO5
+          xEPVp2Y7TLEUXcfnaMWJyZ30nlWgpwBNTkrrMQInbRu7XyMjuk0I5qMH0f3Cppsp
+          ozrEaWbhZfrrl+hcjCQ9sB2G9AzDHF9wVRRh36oVUki5iOtf/jq2Z+2AI7yUTY5A
+          Mb0TszUGcM/CDHQAldxJzHrNfj+PCvT/WcZzh4DnxYyIvBAEEKaUfNaiLTT7sUZX
+          c7NaPBEhp0P8o6cn7mc3NiIp/qrvs6G+InSSoI1JdSW7vy1KEzcGh52PUMeff76E
+          c/h6orjNYlMHYKz1tKIFWuOMa/16t2g5LCeHZsk=
+          -----END CERTIFICATE-----
+          CERT
+          for name in tennis-dress.glb vesper-tennis-dress-body.glb; do
+            row=$(jq -c --arg name "$name" '.[] | select(.name==$name)' inputs.json)
+            file="$private/$name"
+            while IFS= read -r key; do
+              if aws s3api get-object --bucket caring-vegan --key "$key" "$file" > /dev/null 2>&1; then break; fi
+              rm -f -- "$file"
+            done < <(jq -r '.keys[]' <<< "$row")
+            test "$(wc -c < "$file")" -eq "$(jq -r .size <<< "$row")"
+            echo "$(jq -r .sha256 <<< "$row")  $file" | sha256sum -c -
+          done
+          tar -C "$private" -czf - tennis-dress.glb vesper-tennis-dress-body.glb |
+            openssl cms -encrypt -binary -aes256 -outform DER -out tennis-fit.cms "$private/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-tennis-fit
+          path: ${{ runner.temp }}/tennis-fit.cms
+          if-no-files-found: error
+          retention-days: 1
