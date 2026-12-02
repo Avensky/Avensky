@@ -1,0 +1,107 @@
+{
+  "baseline": "4420679c4ee72c2f77bfbb6265344931f63d3ad7",
+  "sameAssetInputs": true,
+  "sharedUnchangedRuntimeModules": 102,
+  "changedRuntimeModules": [
+    "src/game/characters/villagerFace.ts",
+    "src/game/characters/villagerModel.ts",
+    "src/game/hub/hubCharacterMotion.ts"
+  ],
+  "candidateOnlyRuntimeModules": [
+    "src/game/characters/characterSkeletons.ts",
+    "src/game/characters/sharedFaceGeometry.ts"
+  ],
+  "rows": [
+    {
+      "hero": "Vesper",
+      "actors": 8,
+      "geometryParity": true,
+      "survivingPeerGeometryParity": true,
+      "counts": {
+        "skeletonUpdates": {
+          "before": 118,
+          "after": 8,
+          "reductionPercent": 93.22033898305084
+        },
+        "skeletons": {
+          "before": 120,
+          "after": 8,
+          "reductionPercent": 93.33333333333333
+        },
+        "boneTextureBytes": {
+          "before": 755200,
+          "after": 51200,
+          "reductionPercent": 93.22033898305084
+        },
+        "geometryBufferBytes": {
+          "before": 30613354,
+          "after": 18052092,
+          "reductionPercent": 41.03196925106606
+        },
+        "draws": {
+          "before": 128,
+          "after": 128,
+          "reductionPercent": 0.0
+        },
+        "triangles": {
+          "before": 309818,
+          "after": 309818,
+          "reductionPercent": 0.0
+        }
+      },
+      "warmPreparationMedianMs": {
+        "before": 29.449999999254942,
+        "after": 7.4500000001862645,
+        "samplesPerSide": 8
+      }
+    },
+    {
+      "hero": "Rook",
+      "actors": 8,
+      "geometryParity": true,
+      "survivingPeerGeometryParity": true,
+      "counts": {
+        "skeletonUpdates": {
+          "before": 144,
+          "after": 8,
+          "reductionPercent": 94.44444444444444
+        },
+        "skeletons": {
+          "before": 144,
+          "after": 8,
+          "reductionPercent": 94.44444444444444
+        },
+        "boneTextureBytes": {
+          "before": 921600,
+          "after": 51200,
+          "reductionPercent": 94.44444444444444
+        },
+        "geometryBufferBytes": {
+          "before": 8695376,
+          "after": 2733476,
+          "reductionPercent": 68.56402759351636
+        },
+        "draws": {
+          "before": 152,
+          "after": 152,
+          "reductionPercent": 0.0
+        },
+        "triangles": {
+          "before": 317440,
+          "after": 317440,
+          "reductionPercent": 0.0
+        }
+      },
+      "warmPreparationMedianMs": {
+        "before": 13.850000000558794,
+        "after": 8.799999999813735,
+        "samplesPerSide": 8
+      }
+    }
+  ],
+  "limits": [
+    "Typed-array geometry bytes and skeleton palette bytes are specific resource counts, not total process or GPU memory.",
+    "Eight warm preparations per side are descriptive samples in a shared software-renderer host, not a statistical device performance benchmark.",
+    "Raw geometry/morph content is identical; independent poses are validated separately by the motion audit and regression tests."
+  ]
+}

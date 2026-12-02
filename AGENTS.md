@@ -32,6 +32,7 @@ Characters and appearance
 - Five Pack 7 tops and five corset components have alpha approval individually, not for all layered outfit pairings.
 - Regular skirt/corset contact failures and engine PBR visual checks remain outstanding.
 - Keep accepted silhouette, skirt waist heights, hairline, corset lacing, body coverage and animation behavior unless a task explicitly targets them.
+- For character performance work, follow [resource ownership and shared work](docs/CHARACTER_RENDERING.md). Reuse immutable geometry and textures; consolidate skeleton palettes only for exact matching Bone references and inverse binds inside one prepared actor. Keep each player's pose, mixer, morph weights and dyed materials independent. Measure draw calls separately from CPU/resource savings, and preserve animated bounds and shadow behavior when adding culling.
 - Validate new hair for UVs/opacity, scalp clearance, head turns, hoods, clothing, material color and target mobile performance.
 Living world, maps and quests
 - Start with [the world roadmap](docs/WORLD_ROADMAP.md). Read [world design](docs/WORLD_DESIGN.md) for shared state and maps, [the quest pipeline](docs/QUEST_PIPELINE.md) before authoring or implementing objectives, and [story and progression](docs/STORY_PROGRESSION.md) for Borrowed Keys, economy and expansions. Compare the current [staging world guide](docs/STAGING_OPEN_WORLD.md) before claiming a feature exists.

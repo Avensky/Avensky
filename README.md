@@ -54,6 +54,11 @@ Development, staging, and production use different game WebSocket endpoints and 
 
 See [Scaling architecture](docs/SCALING_ARCHITECTURE.md) for the server map, asset pipelines and a first performance experiment.
 
+[Character rendering and shared work](docs/CHARACTER_RENDERING.md) defines reuse
+across Vesper and Rook: shared immutable face data, one compatible bone palette
+per actor, independent player appearances, and bounded animation updates. Its
+audit separates CPU/resource savings from draw calls and device frame times.
+
 ## World, story and character direction
 
 The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next development milestones: a living shared Harbor, the Borrowed Keys vanilla campaign, character continuity, and later city expansions. Ordinary quests and NPC relationships belong in the shared world; selected objectives can be contested and require real respawn waits. Only scenes that need a different story state or incompatible action use a limited instance.
