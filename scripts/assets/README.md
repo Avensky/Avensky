@@ -220,11 +220,25 @@ The outputs are local development files. Keep source WAVs and these development
 copies out of Git. Review the [Sonniss license](https://sonniss.com/gdc-bundle-license)
 before distributing the game audio.
 
-A release can set `VITE_GARAGE_DEPARTURE_AUDIO_BASE` to an approved game asset URL
-directory that serves the seven named MP3s on demand. The regular model gateway
-does not currently list audio paths. A release with no audio URL makes no
-departure audio requests. Local exports are outside Vite's public directory and
-are not packaged by the default frontend build.
+Staging uses the authenticated asset gateway. Its catalog lists seven MP3
+payloads as binary routes so the installed gateway can serve them without
+a host update. Web Audio decodes the bytes. Production can opt in via
+`VITE_GARAGE_DEPARTURE_AUDIO_BASE` and serves no departure audio by default.
+The frontend build excludes the local exports.
+
+To publish a reviewed revision, update the staging catalog with each generated
+clip's SHA-256 and byte length. Generate a fresh public recipient certificate
+with its key retained locally and commit the certificate to
+`scripts/assets/garage-audio-recipient.pem`. The merge runs **Authorize private
+staging garage audio**. Download its encrypted `garage-audio-ticket` artifact
+and use it within fifteen minutes.
+
+```sh
+python3 scripts/assets/garage_audio_delivery.py send frontend/local-garage-audio /private/key.pem /private/ticket.cms
+```
+
+The publisher checks the uploaded bytes at both the digest key and the
+`audio/garage-departure/` browse key. Keep the recordings and private key outside Git.
 
 Use Enter World from the Garage. Listen for alternating planted steps, the door
 release, then the belt after the door closes.

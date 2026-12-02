@@ -1,3 +1,4 @@
+import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { smoothAudioParam, unlockVehicleAudio } from "../../audio/sharedAudio";
 import { useVehicleAudioSettings } from "../../audio/vehicleAudioSettings";
 import { useGameStore } from "../../store/presentation/gameStore";
@@ -8,12 +9,22 @@ type Voice = { source: AudioBufferSourceNode; gain: GainNode; stopAt?: number };
 
 const base = (import.meta.env.VITE_GARAGE_DEPARTURE_AUDIO_BASE as string | undefined)
   || (import.meta.env.DEV ? "/local-garage-audio" : "");
+function clipUrl(clip: Clip) {
+  if (stagingAssetsEnabled) {
+    // The installed gateway serves these bytes under its existing binary asset type.
+    const path = `/models/garage-departure/${clip}.bin`;
+    return assetAvailable(path) ? assetUrl(path) : undefined;
+  }
+  return base ? `${base.replace(/\/$/, "")}/${clip}.mp3` : undefined;
+}
 const buffers = new Map<Clip, Promise<AudioBuffer | null>>();
 
 function load(clip: Clip, context: AudioContext) {
   let pending = buffers.get(clip);
   if (!pending) {
-    pending = fetch(`${base.replace(/\/$/, "")}/${clip}.mp3`)
+    const url = clipUrl(clip);
+    if (!url) return Promise.resolve(null);
+    pending = fetch(url)
       .then(response => {
         if (!response.ok) throw Error("Garage audio unavailable");
         return response.arrayBuffer();
@@ -26,7 +37,7 @@ function load(clip: Clip, context: AudioContext) {
 }
 
 export function startGarageDepartureAudio(signal: AbortSignal) {
-  if (!base || !useVehicleAudioSettings.getState().enabled || !useGameStore.getState().sound) return;
+  if ((!base && !stagingAssetsEnabled) || !useVehicleAudioSettings.getState().enabled || !useGameStore.getState().sound) return;
   const runtime = unlockVehicleAudio();
   if (!runtime) return;
   const { context, output } = runtime;

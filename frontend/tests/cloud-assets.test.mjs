@@ -49,6 +49,16 @@ test("staging automatically includes all approved private hair and fitted wardro
   assert.ok(Object.keys(release.assets).length >= 535);
 });
 
+test("the seven departure clips resolve through the private release gateway", () => {
+  const release = stagingRelease();
+  const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-garage-departure-audio.json", import.meta.url), "utf8"));
+  assert.equal(Object.keys(catalog).length, 7);
+  for (const [url, entry] of Object.entries(catalog)) {
+    assert.deepEqual(release.assets[url], entry);
+    assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
+  }
+});
+
 test("private asset catalogs accept both mapping and list formats without per-pack flags", () => {
   const first = { "/models/a.glb": { sha256: "a".repeat(64), size: 42 } };
   const second = [{ id: "foo", url: "/models/b.glb", sha256: "b".repeat(64), size: 80 }];
