@@ -2,6 +2,10 @@
 
 The staging wardrobe has 20 fitted cuts. The 15 native Pomiya styles, Braided Ponytail and Space Buns & Loose Waves make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are available for a final fit review. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
+## Curly fit review
+
+Loose Curl Mane draws its rear lengths inward and tapers that movement at the shoulder. Curly High Ponytail drops the free ends behind the tie. Side-Swept Curls brings the outer fringe closer to the temple. On the latter two cuts, the short side and nape cards sit 1.7 mm closer to the scalp at full strength. The dye uses the dark curl atlas’s measured luminance range. Compare the curls in original Espresso and a pale dye at both head turns. Check the lower mane against the collar and the cropped sides above the ears on a phone.
+
 ## Braided Ponytail
 
 The wardrobe exposes Braided Ponytail under the existing `Mia_01` save ID. Its

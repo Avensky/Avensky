@@ -69,7 +69,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
   }
   setPalette(DEFAULT_HAIR_PALETTE, true);
   material.customProgramCacheKey = () =>
-    `avensky-hair-dye-v6${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}${styling ? "-waves" : ""}${finger ? "-touch" : ""}`;
+    `avensky-hair-dye-v6${curly ? "-curly-atlas" : ""}${sway ? "-sway" : ""}${maskedTail ? "-tail-mask" : ""}${groomColor ? "-groom" : ""}${groomShape ? "-shape" : ""}${styling ? "-waves" : ""}${finger ? "-touch" : ""}`;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = "uniform vec2 avenskyHairRigOffset; varying vec3 vAvenskyHairRest;\n" + shader.vertexShader.replace(
@@ -148,9 +148,12 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
       `}
       if (selected.z < 0.5) {
         float strand = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        float grain = clamp(log2(max(strand, 0.008) / 0.063), -1.7, 1.7);
+        // The Espresso curl atlas has a median linear luminance of 0.0056 under its opacity mask.
+        float grain = ${curly
+          ? "0.57 * clamp(log2(max(strand, 0.0007) / 0.008), -1.7, 1.7) - 0.38"
+          : "clamp(log2(max(strand, 0.008) / 0.063), -1.7, 1.7)"};
         // Catalog portraits compare silhouettes in one pigment across source hair colors.
-        grain = mix(grain, ${groomColor ? "(vAvenskyGroom.y - 0.5) * 0.7" : "grain * 0.18"}, avenskyCatalogColor);
+        grain = mix(grain, ${groomColor ? "(vAvenskyGroom.y - 0.5) * 0.7" : curly ? "grain * 0.65" : "grain * 0.18"}, avenskyCatalogColor);
         float drape = clamp((1.642 - vAvenskyHairRest.y) * avenskyHairProfile.x, 0.0, 1.0);
         float shell = length((vAvenskyHairRest - vec3(0.0, 1.569, 0.012)) / vec3(0.080, 0.109, 0.103));
         float root = (1.0 - smoothstep(0.97, 1.21, shell))
