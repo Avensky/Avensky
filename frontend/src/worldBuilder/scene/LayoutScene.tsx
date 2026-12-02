@@ -34,6 +34,8 @@ import { useExcavationPreview } from '../state/excavationPreview';
 import { scopeBounds, scopeObjects } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { useWorldProjectStore } from "../state/worldProjectStore";
+import { editorProjectionFraming } from "./editorViewport";
+import { useEditorCameraViewport } from "./useEditorCameraViewport";
 
 function layoutFrame(
   objects: LayoutObject[],
@@ -80,6 +82,7 @@ function layoutFrame(
         ? Math.max(...highs)
         : Math.max(0, ...highs);
   return {
+    bounds: { min: [minX, minY, minZ] as V3, max: [maxX, maxY, maxZ] as V3 },
     center: [
       (minX + maxX) / 2,
       (minY + maxY) * (tight ? 0.5 : 0.25),
@@ -260,6 +263,7 @@ export default function LayoutScene() {
     if (doc && scope && focus !== "selected") {
       const bounds = scopeBounds(doc, scope);
       if (bounds) return {
+        bounds,
         center: bounds.min.map((n, i) => (n + bounds.max[i]) / 2) as V3,
         span: Math.max(18, bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2], bounds.max[1] - bounds.min[1]) * 1.75,
       };
@@ -277,15 +281,21 @@ export default function LayoutScene() {
         : doc?.spawns,
     );
   });
+  const defaultPosition = useMemo<V3>(() => camera === "top"
+    ? [frame.center[0], frame.center[1] + frame.span * 1.25, frame.center[2] + .001]
+    : [frame.center[0] + frame.span * .65, frame.center[1] + frame.span * .65, frame.center[2] + frame.span * .7], [camera, frame]);
+  const framing = useMemo(() => restoredPose?.framing ?? editorProjectionFraming(frame.bounds, defaultPosition, frame.center),
+    [restoredPose, frame, defaultPosition]);
+  useEditorCameraViewport(ownCamera, framing, focus === "deck");
   useLayoutEffect(() => {
     const camera = ownCamera.current, controls = orbit.current;
     return () => {
       if (!camera || !controls) return;
       useWorldEditorNavigation.setState(state => ({ cameraBookmarks: { ...state.cameraBookmarks,
-        [cameraKey]: { position: camera.position.toArray() as V3, target: controls.target.toArray() as V3 },
+        [cameraKey]: { position: camera.position.toArray() as V3, target: controls.target.toArray() as V3, framing },
       } }));
     };
-  }, [cameraKey]);
+  }, [cameraKey, framing]);
   useEffect(() => {
     const move = (event: Event) => {
       const controls = orbit.current, camera = ownCamera.current;
@@ -371,17 +381,7 @@ export default function LayoutScene() {
         ref={ownCamera}
         makeDefault
         position={
-          restoredPose ? restoredPose.position : panorama ? panorama.eye : camera === "top"
-            ? [
-                frame.center[0],
-                frame.center[1] + frame.span * 1.25,
-                frame.center[2] + 0.001,
-              ]
-            : [
-                frame.center[0] + frame.span * 0.65,
-                frame.center[1] + frame.span * 0.65,
-                frame.center[2] + frame.span * 0.7,
-              ]
+          restoredPose ? restoredPose.position : panorama ? panorama.eye : defaultPosition
         }
         fov={42}
         near={1}

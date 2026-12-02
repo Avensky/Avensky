@@ -146,7 +146,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await back();
       assert.equal(heading(), "World Projects");
       assert.equal(projects.getState().activeProjectId, id);
-      assert.equal(readWorldProject(id).document.authored_layout.title, "Harbor workshop plan");
+      assert.equal((await readWorldProject(id)).document.authored_layout.title, "Harbor workshop plan");
     });
 
     await t.test("two UI-created worlds sharing a map retain independent names, groups and reopen behavior", async () => {
@@ -168,8 +168,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc.title, "North Harbor");
       assert.equal(layout.getState().doc.groups.find(group => group.id === "harbor-district").name, "North quay");
       assert.equal(navigation.getState().scopeId, null, "opening a project starts at its world scope");
-      assert.equal(readWorldProject(south).document.authored_layout.groups.find(group => group.id === "harbor-district").name, "South quay");
-      assert.equal(readWorldProject(north).project.mapId, readWorldProject(south).project.mapId);
+      assert.equal((await readWorldProject(south)).document.authored_layout.groups.find(group => group.id === "harbor-district").name, "South quay");
+      assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
     });
 
     await t.test("placing a catalog piece in a building adds ownership and geometry in one undo step", async () => {

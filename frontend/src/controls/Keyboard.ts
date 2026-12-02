@@ -157,12 +157,12 @@ export function Keyboard() {
         const close = ui.screen === "world_builder" || ui.overlay === "world_builder";
         if (close || ui.overlay === null || ui.overlay === "pause" || ui.overlay === "debug_menu") {
           // Editor actions pull in collision meshes. Load them only for an editor command.
-          void import("../worldBuilder/state/builderActions").then(actions => {
+          void import("../worldBuilder/state/builderActions").then(async actions => {
             const current = useUIStore.getState();
             if (!focused || document.hidden || current.screen !== ui.screen || current.overlay !== ui.overlay ||
                 current.isModeLoading !== ui.isModeLoading) return;
-            if (close) actions.closeWorldBuilder();
-            else return actions.openWorldBuilder();
+            if (close) await actions.closeWorldBuilder();
+            else await actions.openWorldBuilder();
           }).catch(error => console.error("Could not load world editor controls", error));
         }
         return;

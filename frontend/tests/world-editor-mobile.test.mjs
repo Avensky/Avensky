@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
+import { createServer } from "vite";
+
+test("mobile world tools edit one transform at a time and preserve draft ownership", async t => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
+  class OffscreenObserver { observe() {} unobserve() {} disconnect() {} }
+  const globals = {
+    window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
+    localStorage: dom.window.localStorage, IntersectionObserver: OffscreenObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.HTMLElement.prototype.getClientRects = function () { return this.closest("[hidden]") ? [] : [new dom.window.DOMRect(0, 0, 120, 60)]; };
+  let vite, root;
+  try {
+    const { createRoot } = await import("react-dom/client");
+    vite = await createServer({ appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false } });
+    const load = path => vite.ssrLoadModule("/src/" + path);
+    const { WorldTransformControls } = await load("worldBuilder/components/WorldTransformControls.tsx");
+    const { LayeredWorldEditor } = await load("worldBuilder/panels/LayeredWorldEditor.tsx");
+    const { useLayoutStore: layout } = await load("worldBuilder/state/layoutStore.ts");
+    const { useBuilderStore: builder } = await load("worldBuilder/state/builderStore.ts");
+    const { useUIStore: ui } = await load("store/menus/uiStore.ts");
+    const { worldFocusTarget, moveWorldFocus, visibleWorldControls } = await load("worldBuilder/state/worldMenuActions.ts");
+    const { emptyLayout, addPiece, layoutJSON } = await load("worldBuilder/document/layoutDocument.ts");
+    root = createRoot(document.getElementById("root"));
+    const named = name => [...document.querySelectorAll('[role="button"],button')]
+      .find(element => (element.getAttribute("aria-label") ?? element.textContent.replace(/\s+/g, " ").trim()) === name);
+    const click = async name => {
+      const control = typeof name === "string" ? named(name) : name;
+      assert.ok(control, "expected control: " + name);
+      await act(async () => control.click());
+    };
+    const route = action => act(async () => window.dispatchEvent(new dom.window.CustomEvent("avenlab:panel-action", { detail: action })));
+    const reset = async placement => {
+      await act(async () => root.render(null));
+      const doc = addPiece(emptyLayout("mobile-tools"), "wall", [2, 0, 3], 0);
+      await act(async () => {
+        layout.setState({ doc, saved: doc, projectId: null, past: [], future: [], selected: placement ? null : doc.objects[0].id,
+          selectedSpawn: null, placing: placement ? "wall" : null, cursor: [0, 0, 0], placementYaw: 0,
+          snap: .5, angleSnap: 15, magnet: false, placementLevel: "ground", view: "3d", tool: "select" });
+        root.render(h(WorldTransformControls, { placement }));
+      });
+      return doc;
+    };
+
+    await t.test("placement height, rotation and snapping change only the preview", async () => {
+      const doc = await reset(true);
+      assert.equal(document.querySelector('.ww-transform').dataset.mode, "move");
+      assert.equal(named("Placement size"), undefined);
+      await click("Increase placement Y");
+      assert.deepEqual(layout.getState().cursor, [0, .5, 0]);
+      await click("Placement rotate");
+      assert.equal(named("Increase placement Y"), undefined, "only the selected transform is shown");
+      await click("Rotate placement right");
+      assert.equal(layout.getState().placementYaw, 15);
+      await click("Adjust placement snap");
+      const moveStep = document.querySelector('select[aria-label="Move step"]');
+      await act(async () => moveStep.focus());
+      await act(async () => moveWorldFocus(document.getElementById("root"), "left"));
+      assert.equal(layout.getState().snap, .25, "controller can adjust the step without typing");
+      const level = document.querySelector('select[aria-label="Placement construction level"]');
+      await act(async () => { level.value = "floor2"; level.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+      assert.equal(layout.getState().cursor[1], 8);
+      assert.equal(layout.getState().doc, doc);
+      assert.equal(layout.getState().past.length, 0);
+    });
+
+    await t.test("object Move, Rotate and Size use independent undoable document edits", async () => {
+      const before = await reset(false), id = layout.getState().selected;
+      assert.equal(layout.getState().tool, "translate", "the initial Move layer owns the move gizmo");
+      await click("Increase position X");
+      assert.equal(layout.getState().doc.objects.find(object => object.id === id).position[0], 2.5);
+      await click("Object rotate");
+      assert.equal(layout.getState().tool, "rotate");
+      assert.equal(named("Increase position X"), undefined);
+      await click("Rotate object right");
+      assert.equal(layout.getState().doc.objects.find(object => object.id === id).yaw, 15);
+      await click("Object size");
+      assert.equal(layout.getState().tool, "scale");
+      assert.equal(named("Rotate object right"), undefined);
+      await click("Increase size Z");
+      assert.equal(layout.getState().doc.objects.find(object => object.id === id).size[2], before.objects[0].size[2] + .5);
+      assert.equal(layout.getState().past.length, 3);
+      await act(async () => { layout.getState().undo(); layout.getState().undo(); layout.getState().undo(); });
+      assert.equal(layoutJSON(layout.getState().doc), layoutJSON(before));
+    });
+
+    await t.test("locked objects cannot be nudged, rotated or resized", async () => {
+      const before = await reset(false);
+      const doc = { ...before, objects: before.objects.map(object => ({ ...object, locked: true })) };
+      await act(async () => layout.setState({ doc, saved: doc }));
+      for (const [mode, action] of [["Object move", "Increase position X"], ["Object rotate", "Rotate object right"], ["Object size", "Increase size Z"]]) {
+        await click(mode);
+        assert.equal(named(action).getAttribute("aria-disabled"), "true");
+        await click(action);
+        assert.equal(layout.getState().doc, doc);
+      }
+      assert.equal(layout.getState().past.length, 0);
+    });
+
+    await t.test("directional focus follows visible tile geometry and adapts after rotation", () => {
+      const controls = [0, 1, 2, 3].map(() => document.createElement("button"));
+      let bounds = [[0, 0], [120, 0], [0, 100], [120, 100]];
+      controls.forEach((control, index) => { control.getBoundingClientRect = () => new dom.window.DOMRect(...bounds[index], 100, 80); });
+      assert.equal(worldFocusTarget(controls, controls[0], "right"), controls[1]);
+      assert.equal(worldFocusTarget(controls, controls[0], "down"), controls[2]);
+      assert.equal(worldFocusTarget(controls, controls[3], "left"), controls[2]);
+      bounds = [[0, 0], [0, 100], [0, 200], [0, 300]];
+      assert.equal(worldFocusTarget(controls, controls[0], "down"), controls[1]);
+      assert.equal(worldFocusTarget(controls, undefined, "down"), controls[0]);
+      assert.equal(worldFocusTarget([], undefined, "down"), undefined);
+    });
+
+    await t.test("the upper-right map and camera adjustments open only when requested", async () => {
+      await reset(false);
+      await act(async () => {
+        builder.setState({ doc: null, loadingMap: null });
+        ui.setState({ screen: "main", overlay: "world_builder", isModeLoading: false });
+        root.render(h(LayeredWorldEditor));
+      });
+      assert.equal(document.querySelector(".ww-panel-scroll .ww-minimap"), null, "the map no longer consumes every inspector page");
+      assert.equal(named("Show area map").getAttribute("aria-expanded"), "false");
+      assert.equal(named("Orbit camera left"), undefined);
+      await click("Show area map");
+      assert.ok(document.querySelector(".ww-map-dock #world-area-map"));
+      await click("Back one world editing level");
+      assert.equal(document.querySelector("#world-area-map"), null);
+      await click("Adjust world camera");
+      assert.ok(named("Orbit camera left"));
+      await click("Back one world editing level");
+      assert.equal(named("Orbit camera left"), undefined);
+      assert.equal(ui.getState().overlay, "world_builder", "Back closes an expanded tool before leaving the editor");
+    });
+
+    await t.test("placing a pictured object opens its tools and Cancel leaves an unplaced preview out of the draft", async () => {
+      const before = await reset(false);
+      await act(async () => root.render(h(LayeredWorldEditor)));
+      await click(document.getElementById("world-tab-build"));
+      await click("Structure");
+      await click("Wall panel");
+      await click("Increase placement Y");
+      await click("Placement rotate");
+      await click("Rotate placement right");
+      assert.equal(layout.getState().doc, before);
+      await click("Place Here");
+      const placed = layout.getState().doc;
+      assert.equal(placed.objects.length, before.objects.length + 1);
+      assert.equal(placed.objects.at(-1).position[1], .5);
+      assert.equal(placed.objects.at(-1).yaw, 15);
+      assert.equal(layout.getState().placing, null);
+      assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Edit Object");
+      assert.ok(named("Object move"));
+      await click("Object rotate");
+      await click("Hide editing panel");
+      assert.equal(document.querySelector(".ww-panel").hidden, true);
+      assert.equal(visibleWorldControls(document.getElementById("root")).some(control => control.closest(".ww-panel")), false);
+      assert.equal(document.activeElement.getAttribute("aria-label"), "Show editing panel");
+      await click("Back one world editing level");
+      assert.equal(document.querySelector(".ww-panel").hidden, false);
+      assert.equal(document.querySelector(".ww-transform").dataset.mode, "rotate", "hiding the UI retains the active tool");
+      await click("Done");
+      await click("Structure");
+      await click("Wall panel");
+      await click("Increase placement X");
+      await click("Cancel placement");
+      assert.equal(layout.getState().doc, placed);
+      assert.equal(layout.getState().placing, null);
+      assert.equal(layout.getState().past.length, 1, "only the confirmed placement entered undo history");
+      await click("Wall panel");
+      await act(async () => layout.getState().place([7, 2, 6]));
+      assert.equal(layout.getState().placing, null, "a world-canvas placement also finishes the preview");
+      assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Edit Object");
+      assert.equal(layout.getState().doc.objects.at(-1).position[1], 2);
+    });
+
+    await t.test("autosave stays out of the header and an unread error remains available in the inspector", async () => {
+      const doc = await reset(false);
+      await act(async () => {
+        layout.setState({ status: "Project saved in this browser." });
+        root.render(h(LayeredWorldEditor));
+      });
+      assert.equal(document.querySelector(".screen-notices"), null, "the editor does not publish a body-level notification over its tabs");
+      assert.equal(named("Read editor update"), undefined, "the existing saved-draft heading is enough for routine autosave");
+      const message = "Browser save unavailable. Export your layout JSON to keep it.";
+      await act(async () => layout.setState({ status: message }));
+      assert.equal(named("Read editor update").textContent, "Review");
+      await act(async () => layout.setState({ status: "Project saved in this browser." }));
+      await click("Read editor update");
+      const dialog = document.querySelector('[role="dialog"][aria-label="Editor update"]');
+      assert.ok(dialog);
+      assert.match(dialog.textContent, /Browser save unavailable\. Export your layout JSON to keep it\./);
+      assert.ok(dialog.contains(document.activeElement));
+      await click("Dismiss Update");
+      assert.equal(document.querySelector('[role="dialog"]'), null);
+      assert.equal(named("Read editor update"), undefined);
+      assert.equal(layout.getState().doc, doc, "dismissing feedback cannot alter or discard the draft");
+    });
+
+    await t.test("Back closes snap settings before its editor and removes gizmos at section boundaries", async () => {
+      await reset(false);
+      await act(async () => root.render(h(LayeredWorldEditor)));
+      await click("Edit Object");
+      await click("Adjust placement snap");
+      await route("back");
+      assert.equal(document.querySelector("#world-transform-settings"), null);
+      assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Edit Object");
+      assert.equal(layout.getState().tool, "translate");
+      assert.equal(document.activeElement, named("Adjust placement snap"));
+      await click("Object rotate");
+      await route("back");
+      assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "World Overview");
+      assert.equal(layout.getState().tool, "select", "Back removes the rotate gizmo along with its controls");
+      await click("Edit Object");
+      await click("Object size");
+      await click(document.getElementById("world-tab-landscape"));
+      assert.equal(layout.getState().tool, "select", "changing the primary section removes the size gizmo");
+      await click(document.getElementById("world-tab-build"));
+      await click("Structure");
+      await click("Wall panel");
+      await click("Adjust placement snap");
+      await route("back");
+      assert.equal(layout.getState().placing, "wall", "first Back only closes the snap layer");
+      assert.equal(document.querySelector("#world-transform-settings"), null);
+      await route("back");
+      assert.equal(layout.getState().placing, null, "second Back cancels the unplaced ghost");
+      assert.equal(layout.getState().tool, "select");
+    });
+
+    await t.test("an expanded map owns directional, activation and Tab focus until it closes", async () => {
+      const doc = await reset(false);
+      await act(async () => root.render(h(LayeredWorldEditor)));
+      await click("Show area map");
+      const dock = document.querySelector(".ww-map-dock");
+      assert.equal(document.querySelector(".ww-panel").hasAttribute("inert"), true);
+      assert.ok(visibleWorldControls(document.getElementById("root")).every(control => dock.contains(control)));
+      await route("down");
+      assert.equal(document.activeElement, named("Open floor plan or map"));
+      await act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Tab", code: "Tab", bubbles: true, cancelable: true })));
+      assert.equal(document.activeElement, named("Hide area map"), "Tab wraps inside the map instead of reaching covered inspector controls");
+      await route("next_tab");
+      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Overview");
+      await route("back");
+      assert.equal(document.activeElement, named("Show area map"));
+      assert.equal(document.querySelector(".ww-panel").hasAttribute("inert"), false);
+      await click("Show area map");
+      await route("down");
+      await route("activate");
+      assert.equal(layout.getState().view, "plan", "activation reaches the visible map action");
+      assert.equal(document.activeElement, named("Show area map"));
+      assert.equal(layout.getState().doc, doc);
+    });
+  } finally {
+    await act(async () => root?.unmount());
+    await vite?.close();
+    dom.window.close();
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else delete globalThis[key];
+    }
+  }
+});

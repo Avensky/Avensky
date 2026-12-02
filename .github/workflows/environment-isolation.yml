@@ -7,6 +7,14 @@ on:
       - "frontend/src/net/socialClient.ts"
       - "frontend/src/game/hub/**"
       - "frontend/src/store/world/worldStore.ts"
+      - "frontend/src/App.tsx"
+      - "frontend/tests/startup-menu.test.mjs"
+      - "frontend/tests/world-project*.test.mjs"
+      - "frontend/tests/helpers/projectIndexedDB.mjs"
+      - "frontend/tests/world-workspace.test.mjs"
+      - "frontend/tests/world-editor-*.test.mjs"
+      - "frontend/tests/route-mobile.test.mjs"
+      - "frontend/tests/excavation*.test.mjs"
       - "frontend/tests/harbor-quest*.test.mjs"
       - "frontend/tests/harbor-first-delivery-map.test.mjs"
       - "frontend/tests/harbor-tech-yard-map.test.mjs"
@@ -28,8 +36,7 @@ on:
       - "deploy/staging-access/*.mjs"
       - "frontend/.env*"
       - "frontend/src/navigation/lanes/**"
-      - "frontend/src/worldBuilder/generation/**"
-      - "frontend/src/worldBuilder/panels/TransportInspector.tsx"
+      - "frontend/src/worldBuilder/**"
       - "frontend/tests/driving-lanes.test.mjs"
       - "avenlab-server/src/world/authored_layout.rs"
       - "avenlab-server/src/assets/navigation/**"
@@ -91,6 +98,20 @@ jobs:
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
           node --test frontend/tests/driving-lanes.test.mjs frontend/tests/excavation.test.mjs
+      - name: Verify world creation and mobile editing
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/startup-menu.test.mjs
+          tests/world-projects.test.mjs
+          tests/world-project-storage.test.mjs
+          tests/world-project-create.test.mjs
+          tests/world-project-async-ui.test.mjs
+          tests/world-workspace.test.mjs
+          tests/world-editor-mobile.test.mjs
+          tests/world-editor-viewport.test.mjs
+          tests/route-mobile.test.mjs
+          tests/excavation-controls.test.mjs
       - name: Verify the shared Tech Yard, delivery and player controls
         run: node --test --test-concurrency=1 tests/harbor-first-delivery-map.test.mjs tests/harbor-tech-yard-map.test.mjs tests/harbor-quest.test.mjs tests/harbor-quest-controls.test.mjs tests/uri-prologue.test.mjs tests/uri-prologue-controls.test.mjs tests/hub-targeting.test.mjs
         working-directory: frontend

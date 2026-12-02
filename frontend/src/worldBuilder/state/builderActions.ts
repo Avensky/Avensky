@@ -20,6 +20,8 @@ import {
   activeWorldProjectId,
   activateWorldProject,
   persistWorldProject,
+  updateWorldProject,
+  forgetCommittedProject,
   useWorldProjectStore,
 } from "./worldProjectStore";
 import {
@@ -36,6 +38,7 @@ import {
   type StoredWorldProject,
 } from "./worldProjectStorage";
 import { useWorldEditorNavigation } from "./worldEditorNavigation";
+import { worldProjectErrorMessage } from "./worldProjectErrors";
 import {requestSocial} from '../../net/socialClient';
 import {useSocialStore} from '../../store/social/socialStore';
 let request = 0;
@@ -60,6 +63,13 @@ const sessions = new Map<
   string,
   { source: MapDocument; builder: BuilderSession; layout: LayoutSession }
 >();
+const migrations = new Map<string, Promise<unknown>>();
+function orderedMigration<T>(mapId: string, task: () => Promise<T>): Promise<T> {
+  const result = (migrations.get(mapId) ?? Promise.resolve()).catch(() => {}).then(task);
+  migrations.set(mapId, result);
+  void result.finally(() => { if (migrations.get(mapId) === result) migrations.delete(mapId); }).catch(() => {});
+  return result;
+}
 const sessionKey = (mapId: string, projectId = activeWorldProjectId(mapId)) =>
   projectId ? `project:${projectId}` : `map:${mapId}`;
 // Offline previews supply the same real fixtures without replacing global fetch.
@@ -71,8 +81,16 @@ const editing = () => {
   const ui = useUIStore.getState();
   return ui.screen === "world_builder" || ui.overlay === "world_builder";
 };
+const navigationContext = () => ({
+  screen: useUIStore.getState().screen,
+  overlay: useUIStore.getState().overlay,
+  revision: useWorldProjectStore.getState().selectionRevision,
+});
+const sameNavigationContext = (context: ReturnType<typeof navigationContext>) =>
+  context.screen === useUIStore.getState().screen && context.overlay === useUIStore.getState().overlay &&
+  context.revision === useWorldProjectStore.getState().selectionRevision;
 function projectError(error: unknown) {
-  const status = error instanceof Error ? error.message : "Could not save this browser project.";
+  const status = worldProjectErrorMessage(error, "Could not save this browser project.");
   useWorldProjectStore.setState({ status });
   useBuilderStore.setState({ status });
   useLayoutStore.setState({ status });
@@ -81,43 +99,54 @@ function projectError(error: unknown) {
 
 /** Save both authoring stores in one project record; legacy map slots retain
  * their existing format and are never used by a named project. */
-export function saveActiveWorldProject() {
+export async function saveActiveWorldProject() {
   const builder = useBuilderStore.getState(), layout = useLayoutStore.getState();
   if (!builder.doc || !layout.doc || builder.doc.map_id !== layout.doc.map_id) return false;
   const id = activeWorldProjectId(builder.doc.map_id);
+  const revision = useWorldProjectStore.getState().selectionRevision;
+  const source = builder.doc, authored = layout.doc;
   if (!id) {
-    builder.save();
-    return layout.save() && useBuilderStore.getState().saved === builder.doc;
+    const savedSource = await builder.save();
+    if (revision !== useWorldProjectStore.getState().selectionRevision) return false;
+    return await layout.save() && savedSource;
   }
   try {
-    const record = readStoredWorldProject(id);
-    persistWorldProject(updateWorldProjectDocument(record, builder.doc, layout.doc));
-    useBuilderStore.setState({ saved: builder.doc, status: "Project saved in this browser." });
-    useLayoutStore.setState({ saved: layout.doc, status: "Project saved in this browser." });
+    await updateWorldProject(id, record => updateWorldProjectDocument(record, source, authored));
+    if (revision !== useWorldProjectStore.getState().selectionRevision || activeWorldProjectId(source.map_id) !== id) return true;
+    const status = useBuilderStore.getState().doc === source && useLayoutStore.getState().doc === authored
+      ? "Project saved in this browser." : "New edits are waiting to save.";
+    useBuilderStore.setState({ saved: source, status });
+    useLayoutStore.setState({ saved: authored, status });
     return true;
   } catch (error) {
-    projectError(error);
+    if (revision === useWorldProjectStore.getState().selectionRevision) projectError(error);
     return false;
   }
 }
 
-function rememberWorld() {
-  const source = useBuilderStore.getState().doc,
-    s = useLayoutStore.getState();
-  if (!source || s.doc?.map_id !== source.map_id) return true;
+async function rememberWorld() {
   window.dispatchEvent(
     new Event("avenlab:cancel-authoring", { cancelable: true }),
   );
+  const source = useBuilderStore.getState().doc,
+    s = useLayoutStore.getState(), revision = useWorldProjectStore.getState().selectionRevision;
+  if (!source || s.doc?.map_id !== source.map_id) return true;
+  const key = sessionKey(source.map_id);
   if (activeWorldProjectId(source.map_id)) {
-    if ((s.doc !== s.saved || source !== useBuilderStore.getState().saved) && !saveActiveWorldProject()) return false;
+    if ((s.doc !== s.saved || source !== useBuilderStore.getState().saved) && !await saveActiveWorldProject()) return false;
   } else {
-    if (s.doc !== s.saved) s.save();
+    if (s.doc !== s.saved && !await s.save()) return false;
     const builder = useBuilderStore.getState();
-    if (builder.past.length && builder.doc !== builder.saved) builder.save();
+    if (builder.past.length && builder.doc !== builder.saved && !await builder.save()) return false;
   }
   const current = useLayoutStore.getState();
   const builder = useBuilderStore.getState();
-  sessions.set(sessionKey(source.map_id), {
+  if (revision !== useWorldProjectStore.getState().selectionRevision) return false;
+  if (source !== builder.doc || s.doc !== current.doc) {
+    projectError(Error("The draft changed while saving. Save again before leaving this world."));
+    return false;
+  }
+  sessions.set(key, {
     source,
     builder: {
       saved: builder.saved, past: builder.past, future: builder.future,
@@ -166,51 +195,60 @@ function restoreProject(record: StoredWorldProject) {
 }
 
 export async function createWorldProject(input: CreateWorldProjectInput) {
+  const token = ++request;
+  const context = navigationContext();
   const candidate = makeWorldProject(input);
-  if (!rememberWorld()) throw Error(useWorldProjectStore.getState().status);
-  const record = persistWorldProject(candidate);
-  request++;
-  restoreProject(record);
+  if (!await rememberWorld()) throw Error(useWorldProjectStore.getState().status);
+  if (token !== request || !sameNavigationContext(context)) throw Error("A newer world selection replaced this action.");
+  const record = await persistWorldProject(candidate);
+  if (token === request && sameNavigationContext(context)) restoreProject(record);
   return record.project;
 }
 
 export async function openWorldProject(id: string) {
-  if (!rememberWorld()) throw Error(useWorldProjectStore.getState().status);
-  const record = readStoredWorldProject(id);
-  request++;
-  restoreProject(record);
+  const token = ++request;
+  const context = navigationContext();
+  if (!await rememberWorld()) throw Error(useWorldProjectStore.getState().status);
+  if (token !== request || !sameNavigationContext(context)) return;
+  const record = await readStoredWorldProject(id);
+  if (token === request && sameNavigationContext(context)) restoreProject(record);
 }
 
-export function returnToWorldProjects() {
-  if (!rememberWorld()) return false;
-  request++;
+export async function returnToWorldProjects() {
+  const token = ++request;
+  const context = navigationContext();
+  if (!await rememberWorld() || token !== request || !sameNavigationContext(context)) return false;
   useInputStore.getState().releaseControls();
-  useWorldProjectStore.getState().refresh();
+  await useWorldProjectStore.getState().refresh();
+  if (token !== request || !sameNavigationContext(context)) return false;
   useWorldProjectStore.setState({ view: "projects" });
   useBuilderStore.setState({ workspace: "layout", presentation: "workspace", loadingMap: null });
   return true;
 }
 
-export function renameWorldProject(id: string, name: string) {
+export async function renameWorldProject(id: string, name: string) {
   const title = worldProjectName(name);
-  const record = readStoredWorldProject(id);
   if (useWorldProjectStore.getState().activeProjectId === id && useLayoutStore.getState().doc) {
     const layout = useLayoutStore.getState();
     layout.commit({ ...layout.doc!, title }, "World project renamed.");
-    if (!saveActiveWorldProject()) throw Error(useWorldProjectStore.getState().status);
-    return readStoredWorldProject(id).project;
+    if (!await saveActiveWorldProject()) throw Error(useWorldProjectStore.getState().status);
+    return (await readStoredWorldProject(id)).project;
   }
-  const layout = parseLayout(record.document.authored_layout, record.project.mapId);
-  const updated = persistWorldProject(updateWorldProjectDocument(record, record.document, { ...layout, title }));
-  sessions.delete(sessionKey(record.project.mapId, id));
+  const updated = await updateWorldProject(id, record => {
+    const layout = parseLayout(record.document.authored_layout, record.project.mapId);
+    return updateWorldProjectDocument(record, record.document, { ...layout, title });
+  });
+  sessions.delete(sessionKey(updated.project.mapId, id));
   return updated.project;
 }
 
 /** Removing a browser draft never sends world_delete or changes shared data. */
-export function removeWorldProject(id: string) {
-  const record = readStoredWorldProject(id);
-  if (record.project.legacyMapId) dismissLegacyWorldProject(id, record.project.legacyMapId);
-  else removeStoredWorldProject(id);
+export async function removeWorldProject(id: string) {
+  const record = await readStoredWorldProject(id);
+  if (record.project.legacyMapId) await orderedMigration(record.project.legacyMapId,
+    () => dismissLegacyWorldProject(id, record.project.legacyMapId!));
+  else await removeStoredWorldProject(id);
+  forgetCommittedProject(id);
   sessions.delete(sessionKey(record.project.mapId, id));
   if (useWorldProjectStore.getState().activeProjectId === id) {
     request++;
@@ -220,14 +258,16 @@ export function removeWorldProject(id: string) {
     useBuilderStore.setState({ doc: null, saved: null, projectId: null, past: [], future: [], selected: null, bounds: null, loadingMap: null });
     useLayoutStore.setState({ doc: null, saved: null, projectId: null, past: [], future: [], selected: null, selectedSpawn: null, placing: null });
   }
-  useWorldProjectStore.getState().refresh();
+  await useWorldProjectStore.getState().refresh();
 }
 
 /** Copy, never move, old map-keyed drafts. Existing migrated projects win so
  * revisiting the picker cannot replace newer work with an old browser slot. */
-export async function importLegacyWorldProject(mapId: string, name?: string) {
+export async function importLegacyWorldProject(mapId: string, name?: string, automatic = false) {
   if (!/^[a-zA-Z0-9_-]{1,96}$/.test(mapId)) throw Error("Invalid map ID.");
-  const existing = listStoredWorldProjects().find(project => project.legacyMapId === mapId);
+  return orderedMigration(mapId, async () => {
+  if (automatic && await legacyWorldProjectDismissed(mapId)) return null;
+  const existing = (await listStoredWorldProjects()).find(project => project.legacyMapId === mapId);
   if (existing) return existing;
   const sourceText = localStorage.getItem(builderStorageKey(mapId));
   const layoutText = localStorage.getItem(layoutStorageKey(mapId));
@@ -236,11 +276,13 @@ export async function importLegacyWorldProject(mapId: string, name?: string) {
   const layout = layoutText ? parseLayoutText(layoutText, mapId)
     : parseLayout(initialMapLayout(mapId, source.authored_layout), mapId);
   // A second caller may have finished while the source was loading.
-  const migrated = listStoredWorldProjects().find(project => project.legacyMapId === mapId);
+  const migrated = (await listStoredWorldProjects()).find(project => project.legacyMapId === mapId);
   if (migrated) return migrated;
-  const record = persistWorldProject(makeWorldProject({ name: name ?? layout.title, source, layout }, { legacyMapId: mapId }));
-  restoreLegacyWorldProjectMigration(mapId);
+  const record = await persistWorldProject(makeWorldProject({ name: name ?? layout.title, source, layout },
+    { id: `legacy-${mapId}`, legacyMapId: mapId }), { existingWins: true, revive: !automatic });
+  await restoreLegacyWorldProjectMigration(mapId);
   return record.project;
+  });
 }
 
 export async function migrateLegacyWorldProjects() {
@@ -259,11 +301,12 @@ export async function migrateLegacyWorldProjects() {
   const migrated = [];
   for (const mapId of maps) {
     try {
-      if (!legacyWorldProjectDismissed(mapId)) migrated.push(await importLegacyWorldProject(mapId));
+      const project = await importLegacyWorldProject(mapId, undefined, true);
+      if (project) migrated.push(project);
     }
     catch (error) { projectError(error); }
   }
-  useWorldProjectStore.getState().refresh();
+  await useWorldProjectStore.getState().refresh();
   return migrated;
 }
 async function readWorld(mapId: string) {
@@ -298,8 +341,10 @@ async function readWorld(mapId: string) {
 export async function loadSavedWorldDraft(worldId: number, map: string) {
   if (!Number.isSafeInteger(worldId) || worldId <= 0 || !/^[a-zA-Z0-9_-]{1,96}$/.test(map))
     throw Error("Choose a valid saved world.");
-  if (!rememberWorld()) throw Error(useWorldProjectStore.getState().status);
   const token = ++request;
+  const context = navigationContext();
+  if (!await rememberWorld()) throw Error(useWorldProjectStore.getState().status);
+  if (token !== request || !editing() || !sameNavigationContext(context)) return;
   const result = await requestSocial("editor_document_get", {world_id:worldId, map});
   if (token !== request || !editing()) return;
   let source = result.document;
@@ -312,12 +357,15 @@ export async function loadSavedWorldDraft(worldId: number, map: string) {
   const layout = parseLayout(initialMapLayout(map, doc.authored_layout), map);
   layout.spawns ??= sourceSpawns(doc);
   if (token !== request || !editing()) return;
-  if (!rememberWorld()) throw Error(useWorldProjectStore.getState().status);
+  if (!await rememberWorld()) throw Error(useWorldProjectStore.getState().status);
+  if (token !== request || !editing()) return;
   const name = useSocialStore.getState().view?.worlds?.find(world => world.id === worldId)?.name ?? layout.title;
   const candidate = makeWorldProject({ name, source: doc, layout }, { id: `saved-world-${worldId}`, savedWorldId: worldId });
-  const existing = listStoredWorldProjects().find(project => project.id === candidate.project.id);
+  const existing = (await listStoredWorldProjects()).find(project => project.id === candidate.project.id);
+  if (token !== request || !editing()) return;
   if (existing) candidate.project.createdAt = existing.createdAt;
-  const record = persistWorldProject(candidate);
+  const record = await persistWorldProject(candidate, { revive: true });
+  if (token !== request || !editing() || !sameNavigationContext(context)) return;
   sessions.delete(sessionKey(map, record.project.id));
   restoreProject(record);
 }
@@ -339,14 +387,14 @@ export async function switchBuilderWorld(mapId: string) {
     useBuilderStore.setState({ loadingMap: null });
     return;
   }
-  if (!rememberWorld()) return;
+  if (!await rememberWorld() || token !== request || !editing()) return;
   useBuilderStore.setState({ loadingMap: mapId, status: "Opening world…" });
   useLayoutStore.setState({ placing: null, status: "Opening world…" });
   try {
     const session = sessions.get(sessionKey(mapId, null)),
       doc = session?.source ?? (await readWorld(mapId));
     if (token !== request || !editing()) return;
-    if (!rememberWorld()) return;
+    if (!await rememberWorld() || token !== request || !editing()) return;
     activateWorldProject(null);
     useWorldEditorNavigation.getState().reset();
     useBuilderStore
@@ -367,13 +415,14 @@ export async function switchBuilderWorld(mapId: string) {
         status: "World restored · local draft.",
       });
     } else {
-      useLayoutStore
+      await useLayoutStore
         .getState()
         .initialize(
           doc.map_id,
           initialMapLayout(doc.map_id, doc.authored_layout),
           sourceSpawns(doc),
         );
+      if (token !== request || !editing()) return;
       useLayoutStore.setState({
         cursor: [0, doc.surface.road_y, 0],
         focus: "layout",
@@ -426,7 +475,7 @@ export async function openWorldBuilder() {
   const state = useBuilderStore.getState();
   if (state.doc?.map_id === map.map_id &&
       (!useWorldProjectStore.getState().activeProjectId || useSocialStore.getState().view?.alpha?.active?.mode === "editor")) return;
-  if (!rememberWorld()) return;
+  if (!await rememberWorld() || token !== request) return;
   activateWorldProject(null);
   useWorldEditorNavigation.getState().reset();
   useBuilderStore.setState({ doc: null, status: "Loading map definition…" });
@@ -503,17 +552,19 @@ export async function loadStandaloneBuilder() {
   }
   await switchBuilderWorld(mapId);
 }
-export function finishBuilderEdits() {
-  request++;
-  if (!rememberWorld()) return false;
+export async function finishBuilderEdits() {
+  const token = ++request;
+  const context = navigationContext();
+  if (!await rememberWorld() || token !== request || !sameNavigationContext(context)) return false;
   const layout = useLayoutStore.getState();
-  if (layout.doc && layout.doc !== layout.saved) layout.save();
+  if (layout.doc && layout.doc !== layout.saved && !await layout.save()) return false;
+  if (token !== request || !sameNavigationContext(context)) return false;
   useInputStore.getState().releaseControls();
   useBuilderStore.setState({ workspace: "layout", presentation: "workspace", loadingMap: null });
   return true;
 }
-export function closeWorldBuilder() {
-  if (!finishBuilderEdits()) return false;
+export async function closeWorldBuilder() {
+  if (!await finishBuilderEdits()) return false;
   const ui = useUIStore.getState();
   if (ui.screen === "world_builder") ui.setScreen("main");
   else ui.setOverlay(ui.screen === "sandbox" ? "pause" : null);

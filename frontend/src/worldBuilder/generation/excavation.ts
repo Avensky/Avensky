@@ -220,7 +220,12 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
     generated.push(colliderBox(`${prefix}-waterfall-rock`, 'mountain-waterfall-blocker', [end[0] + dx / d * 2, floor - .5, end[2] + dz / d * 2], [width + 4, depth + height + 1, 3], '#59615e', yaw));
     generated.push(colliderBox(`${prefix}-waterfall`, 'excavated-waterfall', [end[0] + dx / d * .45, y, end[2] + dz / d * .45], [width * .8, height, .12], '#71c3d2', yaw, false));
   }
-  const result = parseLayout({ ...doc, objects: [...retained, ...generated] });
+  // A complete cut can remove a mountain. Keep its geographic area and bounds,
+  // but remove only that deleted object's membership before validating the edit.
+  const retainedIds = new Set(retained.map(object => object.id));
+  const removedIds = new Set(doc.objects.filter(object => !retainedIds.has(object.id)).map(object => object.id));
+  const groups = doc.groups?.map(group => ({ ...group, objectIds: group.objectIds.filter(id => !removedIds.has(id)) }));
+  const result = parseLayout({ ...doc, ...(groups ? { groups } : {}), objects: [...retained, ...generated] });
   return { doc: result, clearance, length, changed,
     obstructions: passageObstructions(retained, clearance),
     uncheckedAssets: retained.filter(o => o.solid && (o.model || o.road || o.piece.startsWith('kit-'))).length,

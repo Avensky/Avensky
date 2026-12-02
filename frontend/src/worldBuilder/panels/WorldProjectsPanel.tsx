@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
-import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useUIStore } from "../../store/menus/uiStore";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
 import { WorldPortraitCard } from "../../game/preview/WorldPortraitCard";
 import { useGarageEditor } from "../garage/garageEditorState";
 import { finishBuilderEdits, createWorldProject, openWorldProject, removeWorldProject, renameWorldProject, migrateLegacyWorldProjects } from "../state/builderActions";
 import { useWorldProjectStore } from "../state/worldProjectStore";
+import { worldProjectErrorMessage } from "../state/worldProjectErrors";
 import { harborLoopMap, HARBOR_LOOP_ID } from "../generation/harborLoop";
 import { parseMapText, type MapDocument } from "../document/mapDocument";
 import { HARBOR_LOOP_COVER, WorldEditorHeader, WorldTile, WorldButton, WorldInputHints } from "../components/WorldEditorChrome";
@@ -16,27 +16,44 @@ import "../worldWorkspace.css";
 
 export function WorldProjectsPanel() {
   const root = useRef<HTMLElement>(null), busyRef = useRef(false);
+  const mounted = useRef(false), operation = useRef(0);
   const [tab, setTab] = useState("Projects"), [page, setPage] = useState<"list" | "create" | "manage" | "delete">("list");
   const [selected, setSelected] = useState<string | null>(null), [name, setName] = useState("Harbor Loop");
   const [template, setTemplate] = useState(HARBOR_LOOP_ID), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [refreshing, setRefreshing] = useState(true), [busyLabel, setBusyLabel] = useState("Opening world…");
   const projects = useWorldProjectStore(s => s.projects), projectStatus = useWorldProjectStore(s => s.status);
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
+  const templateMap = maps.find(map => map.id === template);
   const press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs");
   useEffect(() => {
-    useWorldProjectStore.getState().refresh();
+    const currentOperation = operation;
+    mounted.current = true;
+    let cancelled = false;
+    void (async () => {
+      try {
+        await useWorldProjectStore.getState().refresh();
+        if (!cancelled) await migrateLegacyWorldProjects();
+      } catch (error) {
+        if (!cancelled && !busyRef.current) setMessage(worldProjectErrorMessage(error));
+      } finally { if (!cancelled) setRefreshing(false); }
+    })();
     void refreshInstalledWorlds();
-    void migrateLegacyWorldProjects();
     root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    return () => { cancelled = true; mounted.current = false; currentOperation.current++; };
   }, []);
   useEffect(() => { if (!projects.some(p => p.id === selected)) setSelected(projects[0]?.id ?? null); }, [projects, selected]);
   const back = () => {
     if (busyRef.current) return;
     if (page !== "list") { setPage("list"); return; }
-    if (!finishBuilderEdits()) { setMessage("The draft could not be saved. Keep this page open and export it from the editor."); return; }
-    const ui = useUIStore.getState();
-    if (ui.screen === "world_builder") { ui.setScreen("main"); useGarageEditor.setState({ page: "projects" }); }
-    else ui.setOverlay("pause");
+    void run(async current => {
+      const before = useUIStore.getState();
+      if (!await finishBuilderEdits()) throw Error(useWorldProjectStore.getState().status || "The draft could not be saved. Keep this page open and export it from the editor.");
+      const ui = useUIStore.getState();
+      if (!current() || ui.screen !== before.screen || ui.overlay !== before.overlay) return;
+      if (ui.screen === "world_builder") { ui.setScreen("main"); useGarageEditor.setState({ page: "projects" }); }
+      else ui.setOverlay("pause");
+    }, "Saving draft…");
   };
   const change = (value: string) => { if (!busyRef.current) { setTab(value); setPage("list"); } };
   const keydown = useWorldMenuActions(root, action => {
@@ -47,16 +64,18 @@ export function WorldProjectsPanel() {
       change(tab === "Projects" ? "Library" : "Projects");
     } else moveWorldFocus(root.current, action);
   });
-  const run = async (work: () => Promise<unknown>) => {
+  const run = async (work: (current: () => boolean) => Promise<unknown>, label = "Opening world…") => {
     if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setMessage("");
-    try { await work(); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not open this world."); }
-    finally { busyRef.current = false; setBusy(false); }
+    const token = ++operation.current, current = () => mounted.current && token === operation.current;
+    busyRef.current = true; setBusy(true); setBusyLabel(label); setMessage("");
+    try { await work(current); } catch (error) { if (current()) setMessage(worldProjectErrorMessage(error)); }
+    finally { if (current()) { busyRef.current = false; setBusy(false); } }
   };
   const newProject = (mapId = HARBOR_LOOP_ID, title = "Harbor Loop") => {
+    if (busyRef.current) return;
     setTemplate(mapId); setName(title); setPage("create"); setTab("Projects"); setMessage("");
   };
-  const create = () => void run(async () => {
+  const create = () => void run(async current => {
     if (!name.trim()) throw Error("Give your world a name.");
     let source: MapDocument;
     if (template === HARBOR_LOOP_ID) source = harborLoopMap();
@@ -66,8 +85,9 @@ export function WorldProjectsPanel() {
       if (!response.ok) throw Error("This world template is unavailable. Try again.");
       source = parseMapText(await response.text(), template);
     }
+    if (!current()) return;
     await createWorldProject({ name: name.trim(), source, template: template === HARBOR_LOOP_ID ? "harbor-loop" : "installed" });
-  });
+  }, "Creating world…");
   const open = () => { if (project) void run(() => openWorldProject(project.id)); };
   return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
     <div className="ww-project-backdrop" aria-hidden="true"><img src={HARBOR_LOOP_COVER} alt="" /></div>
@@ -97,25 +117,27 @@ export function WorldProjectsPanel() {
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
         </>}
         {page === "create" && <form onSubmit={event => { event.preventDefault(); create(); }}>
-          <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
+          {template === HARBOR_LOOP_ID
+            ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
+            : templateMap && <WorldPortraitCard map={templateMap}/>}
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
-          <div className="ww-facts"><span>Template</span><strong>{template === HARBOR_LOOP_ID ? "Harbor Loop" : maps.find(map => map.id === template)?.name}</strong>
+          <div className="ww-facts"><span>Template</span><strong>{template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
             {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
-          <p className="ww-note">Creates an independent, editable device draft. The cover is the selected concept; the starting map is a physical test layout.</p>
+          <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>
           <WorldButton onPress={create} disabled={!name.trim()}>Create World</WorldButton>
         </form>}
         {page === "manage" && project && <>
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
-          <WorldButton onPress={() => void run(async () => { renameWorldProject(project.id, name.trim()); setPage("list"); })} disabled={!name.trim()}>Save Name</WorldButton>
+          <WorldButton onPress={() => void run(async current => { await renameWorldProject(project.id, name.trim()); if (current()) setPage("list"); }, "Saving name…")} disabled={!name.trim()}>Save Name</WorldButton>
           <WorldButton className="ww-danger" onPress={() => setPage("delete")}>Delete Device Draft</WorldButton>
         </>}
         {page === "delete" && project && <>
           <p>Delete <strong>{project.name}</strong> from this device? Its local edits will be removed. An installed or server-saved world is not deleted.</p>
-          <div className="ww-action-row"><WorldButton onPress={() => setPage("manage")}>Keep Draft</WorldButton><WorldButton className="ww-danger" onPress={() => void run(async () => { removeWorldProject(project.id); setSelected(null); setPage("list"); })}>Delete Draft</WorldButton></div>
+          <div className="ww-action-row"><WorldButton onPress={() => setPage("manage")}>Keep Draft</WorldButton><WorldButton className="ww-danger" onPress={() => void run(async current => { await removeWorldProject(project.id); if (current()) { setSelected(null); setPage("list"); } }, "Deleting draft…")}>Delete Draft</WorldButton></div>
         </>}
       </div>
-      {(busy || message || projectStatus) && <div className="ww-panel-status" role="status">{busy ? "Opening world…" : message || projectStatus}</div>}
+      {(busy || refreshing || message || projectStatus) && <div className="ww-panel-status" role="status">{busy ? busyLabel : message || (refreshing ? "Loading projects…" : projectStatus)}</div>}
     </aside>
-    <footer className="ww-footer"><WorldInputHints/><ScreenNotice message={message}/></footer>
+    <footer className="ww-footer"><WorldInputHints/></footer>
   </main>;
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useBuilderStore } from "../../worldBuilder/state/builderStore";
 import { applyEditorDraft } from "./applyEditorDraft";
@@ -30,32 +30,40 @@ export function EditorTestAction() {
   const chosen = targets.find(w => w.id === target);
   const liveEditor = inLiveWorld && active?.mode === "editor";
   const pending = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const test = async () => {
     if (pending.current) return;
-    if (!liveEditor) {
-      const map = useWorldCatalog.getState().maps.findIndex((m) => m.id === source?.map_id);
-      if (!finishBuilderEdits()) {
-        setStatus(useWorldProjectStore.getState().status);
-        return;
-      }
-      if (map >= 0) useSelectionStore.setState({ mapIndex: map });
-      useAlphaStore.getState().chooseMode("editor");
-      useUIStore.getState().setScreen("mode_select");
-      return;
-    }
     pending.current = true;
     setBusy(true);
     setStatus("");
+    const before = useUIStore.getState();
+    const current = () => mounted.current && useWorldProjectStore.getState().activeProjectId === projectId &&
+      useBuilderStore.getState().doc?.map_id === source?.map_id && useUIStore.getState().screen === before.screen && useUIStore.getState().overlay === before.overlay;
     try {
+      if (!liveEditor) {
+        const map = useWorldCatalog.getState().maps.findIndex((m) => m.id === source?.map_id);
+        if (!await finishBuilderEdits()) {
+          if (current()) setStatus(useWorldProjectStore.getState().status);
+          return;
+        }
+        if (!current()) return;
+        if (map >= 0) useSelectionStore.setState({ mapIndex: map });
+        useAlphaStore.getState().chooseMode("editor");
+        useUIStore.getState().setScreen("mode_select");
+        return;
+      }
       await applyEditorDraft(chosen?.id);
-      if (useWorldProjectStore.getState().activeProjectId !== projectId ||
-          useBuilderStore.getState().doc?.map_id !== source?.map_id) return;
-      if (closeWorldBuilder()) useUIStore.getState().closeOverlay();
+      if (!current()) return;
+      if (await closeWorldBuilder()) {
+        const ui = useUIStore.getState();
+        if (ui.screen === before.screen && ui.overlay === "pause" && useWorldProjectStore.getState().activeProjectId === projectId) ui.closeOverlay();
+      }
     } catch (e) {
-      setStatus((e as Error).message);
+      if (current()) setStatus((e as Error).message);
     } finally {
       pending.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
   return (
@@ -70,9 +78,9 @@ export function EditorTestAction() {
           onClick={async () => {
             if (pending.current) return;
             setBusy(true); pending.current = true;
-            try { await loadSavedWorldDraft(chosen.id, chosen.map); setStatus("Saved world loaded"); }
-            catch (e) { setStatus((e as Error).message); }
-            finally { setBusy(false); pending.current = false; }
+            try { await loadSavedWorldDraft(chosen.id, chosen.map); if (mounted.current) setStatus("Saved world loaded"); }
+            catch (e) { if (mounted.current) setStatus((e as Error).message); }
+            finally { if (mounted.current) setBusy(false); pending.current = false; }
           }}>Load saved world</button>}
       </>}
       <button
@@ -83,7 +91,7 @@ export function EditorTestAction() {
         title="Validate the current draft, rebuild only your isolated editor physics world, and reset your test vehicle."
       >
         {busy
-          ? "BUILDING PHYSICS…"
+          ? (liveEditor ? "BUILDING PHYSICS…" : "SAVING DRAFT…")
           : liveEditor
             ? (chosen ? "SAVE WORLD & TEST DRIVE" : "APPLY & TEST DRIVE")
             : "SET UP TEST DRIVE"}

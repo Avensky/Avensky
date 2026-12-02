@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { V3 } from "../document/layoutDocument";
 
-export type WorldCameraPose = { position: V3; target: V3 };
+export type WorldCameraPose = { position: V3; target: V3; framing?: { x: number; y: number } };
 
 /** Transient editing focus. Physical membership lives in the saved document. */
 export const useWorldEditorNavigation = create<{

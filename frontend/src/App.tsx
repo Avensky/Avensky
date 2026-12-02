@@ -22,6 +22,7 @@ const GameUI = lazy(() => import("./game/GameUI").then(module => ({ default: mod
 export default function App() {
   const mobilePortrait = useMobilePortrait();
   const screen = useUIStore(state => state.screen);
+  const worldEditorOpen = useUIStore(state => state.screen === "world_builder" || state.overlay === "world_builder");
   const welcome = screen === "welcome";
   const holdingGarage = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
   const [welcomeCharacter, setWelcomeCharacter] = useState<GarageCharacterSelection | null>();
@@ -36,7 +37,7 @@ export default function App() {
     ? welcomeCharacter : garageChoice ? { choice: garageChoice, mode: welcome ? "roster" : "main" } : null;
   const showGarageBackdrop = useUIStore(state =>
     state.isModeLoading || state.overlay === "team_lineup" || (state.screen !== "sandbox" && state.screen !== "world_builder"));
-  const rotate = mobilePortrait && !welcome && screen !== "main" && screen !== "heroes" && !holdingGarage;
+  const rotate = mobilePortrait && !welcome && screen !== "main" && screen !== "heroes" && !worldEditorOpen && !holdingGarage;
   useAppTheme();
 
   useEffect(() => {

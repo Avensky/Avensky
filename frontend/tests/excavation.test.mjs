@@ -113,3 +113,17 @@ test('graded floors follow the centreline and shoulders widen the physical corri
  }
  assert.throws(()=>excavateRoute(base(),options({points:[[0,0,0],[0,4,10]]})),/30%/);
 });
+
+test('a fully removed mountain releases only its membership and preserves the geographic area', () => {
+  const doc = base();
+  doc.objects = [colliderBox('small-hill', 'mountain-test', [0, 2, 12], [4, 2, 4]),
+    colliderBox('workshop', 'building', [100, 0, 100], [8, 6, 8])];
+  doc.groups = [{ id: 'quay', name: 'Quay district', kind: 'district', parentId: null,
+    objectIds: ['small-hill', 'workshop'], bounds: { min: [-20, 0, -20], max: [120, 30, 120] } }];
+  const before = structuredClone(doc);
+  const result = excavateRoute(doc, options({ kind: 'road', points: presetPath(24, 0, [0, 0, 0]) }));
+  assert.equal(result.doc.objects.some(object => object.id === 'small-hill'), false);
+  assert.deepEqual(result.doc.groups, [{ ...doc.groups[0], objectIds: ['workshop'] }]);
+  assert.deepEqual(doc, before, 'preview preserves the original mountain and group');
+  assert.deepEqual(parseLayout(result.doc), result.doc);
+});
