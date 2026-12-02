@@ -4,7 +4,7 @@ PerformanceProbe.tsx records bounded numeric samples; measurements.ts owns captu
 
 ## How to edit
 
-Use F3 for compact, Shift+F3 or controller View for details, F8 for capture. Compare the same car/map/route/range/quality after warmup. Check p95/p99 frame time, draw calls, triangles, packet bytes and server work separately. Menu/settings changes invalidate a capture. Do not claim target-machine FPS from headless/software WebGL.
+Use F3 for compact, Shift+F3 for details, F8 for capture, or Debugger → Captures with touch/controller navigation. Controller View cycles the driving camera in gameplay; it toggles recorder details only while the recorder already owns focus. Compare the same car/map/route/range/quality after warmup. Check p95/p99 frame time, draw calls, triangles, packet bytes and server work separately. Menu/settings changes invalidate a capture. Do not claim target-machine FPS from headless/software WebGL.
 
 The Network details distinguish JSON decode, synchronous snapshot store dispatch,
 network RTT, and snapshot age. Store dispatch excludes later React/GPU work.
@@ -20,12 +20,26 @@ states clear its accumulator. `CabinPerformance` alone subscribes to those value
 and the existing connection ping, leaving HVAC controls out of measurement renders.
 Unavailable readings show a dash; this is not a GPU-time measurement.
 
-## Audit: capture coverage and whole-frame counters — 2026-11-18
+## Current audit — 2026-12-02
 
-Reviewed at `25988e120d8d8b3a84872aa34d51335b4fef073a`. These are source findings;
-this audit does not change recording behavior. The
-[full audit](../../../performance/audits/2026-11-18/README.md) records priorities,
-reproduction commands, and the remaining browser/device checks.
+The [current performance audit](../../../docs/performance/audits/2026-12-02/README.md)
+records a staging bundle baseline, deterministic scene/HUD work, isolated native
+server measurements, and their limits at `049b04e67c25b0d481d6ec82c236ff9f674ff96f`.
+Its [real WebGL counter fixture](../../../docs/performance/audits/2026-12-02/render-counters.json)
+reproduces the pass-coverage limitation: two renders containing three total box
+draws leave the default counter at one draw; explicit accumulation reports all
+three. This is a counter-correctness check, not a game-scene or GPU-time benchmark.
+
+`audit-scene-work.mjs` follows the current shared `LiveGarage` canvas, the outgoing
+garage hold, and the incoming world's separate cover. A loading cover does not
+stop the incoming world from preparing its first frame. Older audit assumptions
+that every covered canvas uses `frameloop="never"` no longer describe this handoff.
+
+## Capture coverage and whole-frame counters
+
+Initially reviewed at `25988e120d8d8b3a84872aa34d51335b4fef073a` on November 18;
+the recording limitations below still apply in the December 2 audit. The audit
+does not change recording behavior.
 
 ### Preview coverage is still missing
 
@@ -69,9 +83,14 @@ idle and wake, capture start/stop, and cleanup before comparing GPU workloads.
 
 ### Existing idle controls to preserve
 
-The current `FullCanvas` already uses demand mode for paused, authoring, compact,
-and application Reduced Motion paths. Covered previews use `frameloop="never"`;
-the compact invalidation clock is disabled while covered or paused. This audit
-does not establish an always-running paused preview bug. Remaining work concerns
-correct wake-up, active reflection reuse, and the OS/application Reduced Motion
-policy difference documented in the [world README](../world/README.md).
+`FullCanvas` passes a demand policy to the shared `LiveGarage` for paused,
+compact and application Reduced Motion previews. The garage uses
+`frameloop="never"` while its outgoing frame is held for the world handoff;
+entry without a workshop uses demand mode. The compact preview clock is disabled
+while paused or under application Reduced Motion. World authoring also uses
+demand mode. These policies do not establish an always-running paused preview
+bug. The scene audit separately records a building LOD timer that can skip the
+last demanded camera movement; a visible missed wake still needs a full scene
+reproduction. The [December 2 rendering audit](../../../docs/performance/audits/2026-12-02/render-scene-audit.md)
+records the current canvas and motion policy; older world-audit notes describe
+the previous preview architecture.

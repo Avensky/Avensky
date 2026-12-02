@@ -1,0 +1,5655 @@
+{
+  "revision": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "mode": "staging",
+  "method": "Current Vite configuration and available asset metadata. A baseline, when requested, restores source before transforms using that same configuration. Static manifest import closures of index.html and GameUI; each optional route reports its own static closure and additional files absent from Main. Dynamic descendants, runtime assets, HTML, fonts and transfer overhead are excluded; CSS is separate. Node zlib default gzip per file. These are build bytes, not startup latency, FPS, decoded memory or GPU residency.",
+  "after": {
+    "initialJavaScriptBytes": 2668081,
+    "initialJavaScriptGzipBytes": 712537,
+    "throughMainJavaScriptBytes": 4185895,
+    "throughMainJavaScriptGzipBytes": 1218701,
+    "initialCss": {
+      "bytes": 175654,
+      "gzipBytes": 32832
+    },
+    "throughMainCss": {
+      "bytes": 365563,
+      "gzipBytes": 74021
+    },
+    "worldColliderChunksThroughMain": [
+      "assets/roadCatalog-CCrajYGa.js"
+    ],
+    "files": [
+      {
+        "path": "assets/index-TD1NGQUl.js",
+        "bytes": 1495459,
+        "gzipBytes": 378705
+      },
+      {
+        "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+        "bytes": 698,
+        "gzipBytes": 392
+      },
+      {
+        "path": "assets/preload-helper-CB0NPanO.js",
+        "bytes": 1199,
+        "gzipBytes": 685
+      },
+      {
+        "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+        "bytes": 159865,
+        "gzipBytes": 50704
+      },
+      {
+        "path": "assets/jsx-runtime-DPKIG8yE.js",
+        "bytes": 424,
+        "gzipBytes": 296
+      },
+      {
+        "path": "assets/chunk-BpHgzDew.js",
+        "bytes": 637,
+        "gzipBytes": 389
+      },
+      {
+        "path": "assets/vanilla-CspNxec2.js",
+        "bytes": 7829,
+        "gzipBytes": 3032
+      },
+      {
+        "path": "assets/three.module-DGWkHxqf.js",
+        "bytes": 714248,
+        "gzipBytes": 184624
+      },
+      {
+        "path": "assets/garagePointLights-CROusnpo.js",
+        "bytes": 180193,
+        "gzipBytes": 56132
+      },
+      {
+        "path": "assets/compiler-runtime-94X1wodS.js",
+        "bytes": 261,
+        "gzipBytes": 225
+      },
+      {
+        "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+        "bytes": 6475,
+        "gzipBytes": 2688
+      },
+      {
+        "path": "assets/GLTFLoader-CbDt5W3y.js",
+        "bytes": 43461,
+        "gzipBytes": 12571
+      },
+      {
+        "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+        "bytes": 4803,
+        "gzipBytes": 1406
+      },
+      {
+        "path": "assets/embeddedTextureImages-YrhZgisL.js",
+        "bytes": 405,
+        "gzipBytes": 287
+      },
+      {
+        "path": "assets/AssetBoundary-4e31cJSr.js",
+        "bytes": 410,
+        "gzipBytes": 248
+      },
+      {
+        "path": "assets/LiveGarage-DzpvCcWx.js",
+        "bytes": 33338,
+        "gzipBytes": 12201
+      },
+      {
+        "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+        "bytes": 684,
+        "gzipBytes": 433
+      },
+      {
+        "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+        "bytes": 10635,
+        "gzipBytes": 4437
+      },
+      {
+        "path": "assets/garageEffects-fJLbCPni.js",
+        "bytes": 6274,
+        "gzipBytes": 2463
+      },
+      {
+        "path": "assets/garagePaintedFinish-57CAsP2N.js",
+        "bytes": 216,
+        "gzipBytes": 167
+      },
+      {
+        "path": "assets/poke-CQVg0YJt.js",
+        "bytes": 463,
+        "gzipBytes": 331
+      },
+      {
+        "path": "assets/garageRoomElement-rRd8hDoa.js",
+        "bytes": 104,
+        "gzipBytes": 121
+      }
+    ],
+    "throughMainFiles": [
+      {
+        "path": "assets/index-TD1NGQUl.js",
+        "bytes": 1495459,
+        "gzipBytes": 378705
+      },
+      {
+        "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+        "bytes": 698,
+        "gzipBytes": 392
+      },
+      {
+        "path": "assets/preload-helper-CB0NPanO.js",
+        "bytes": 1199,
+        "gzipBytes": 685
+      },
+      {
+        "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+        "bytes": 159865,
+        "gzipBytes": 50704
+      },
+      {
+        "path": "assets/jsx-runtime-DPKIG8yE.js",
+        "bytes": 424,
+        "gzipBytes": 296
+      },
+      {
+        "path": "assets/chunk-BpHgzDew.js",
+        "bytes": 637,
+        "gzipBytes": 389
+      },
+      {
+        "path": "assets/vanilla-CspNxec2.js",
+        "bytes": 7829,
+        "gzipBytes": 3032
+      },
+      {
+        "path": "assets/three.module-DGWkHxqf.js",
+        "bytes": 714248,
+        "gzipBytes": 184624
+      },
+      {
+        "path": "assets/garagePointLights-CROusnpo.js",
+        "bytes": 180193,
+        "gzipBytes": 56132
+      },
+      {
+        "path": "assets/compiler-runtime-94X1wodS.js",
+        "bytes": 261,
+        "gzipBytes": 225
+      },
+      {
+        "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+        "bytes": 6475,
+        "gzipBytes": 2688
+      },
+      {
+        "path": "assets/GLTFLoader-CbDt5W3y.js",
+        "bytes": 43461,
+        "gzipBytes": 12571
+      },
+      {
+        "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+        "bytes": 4803,
+        "gzipBytes": 1406
+      },
+      {
+        "path": "assets/embeddedTextureImages-YrhZgisL.js",
+        "bytes": 405,
+        "gzipBytes": 287
+      },
+      {
+        "path": "assets/AssetBoundary-4e31cJSr.js",
+        "bytes": 410,
+        "gzipBytes": 248
+      },
+      {
+        "path": "assets/LiveGarage-DzpvCcWx.js",
+        "bytes": 33338,
+        "gzipBytes": 12201
+      },
+      {
+        "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+        "bytes": 684,
+        "gzipBytes": 433
+      },
+      {
+        "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+        "bytes": 10635,
+        "gzipBytes": 4437
+      },
+      {
+        "path": "assets/garageEffects-fJLbCPni.js",
+        "bytes": 6274,
+        "gzipBytes": 2463
+      },
+      {
+        "path": "assets/garagePaintedFinish-57CAsP2N.js",
+        "bytes": 216,
+        "gzipBytes": 167
+      },
+      {
+        "path": "assets/poke-CQVg0YJt.js",
+        "bytes": 463,
+        "gzipBytes": 331
+      },
+      {
+        "path": "assets/garageRoomElement-rRd8hDoa.js",
+        "bytes": 104,
+        "gzipBytes": 121
+      },
+      {
+        "path": "assets/GameUI-r8OZzRFU.js",
+        "bytes": 328397,
+        "gzipBytes": 116534
+      },
+      {
+        "path": "assets/roadCatalog-CCrajYGa.js",
+        "bytes": 384030,
+        "gzipBytes": 71019
+      },
+      {
+        "path": "assets/PerspectiveCamera-D3P0e09p.js",
+        "bytes": 1656,
+        "gzipBytes": 876
+      },
+      {
+        "path": "assets/Html-l1zz9Z3K.js",
+        "bytes": 7724,
+        "gzipBytes": 3133
+      },
+      {
+        "path": "assets/sharedAudio-BhJGLL7C.js",
+        "bytes": 1927,
+        "gzipBytes": 867
+      },
+      {
+        "path": "assets/garageCockpit-CETsJpj2.js",
+        "bytes": 20729,
+        "gzipBytes": 8277
+      },
+      {
+        "path": "assets/heroAbilityCatalog-BhKUa2OC.js",
+        "bytes": 19461,
+        "gzipBytes": 8166
+      },
+      {
+        "path": "assets/dialogueSubtitle-DOGizqgU.js",
+        "bytes": 184910,
+        "gzipBytes": 62919
+      },
+      {
+        "path": "assets/weaponSelector-C-l24E-T.js",
+        "bytes": 21161,
+        "gzipBytes": 8868
+      },
+      {
+        "path": "assets/catalog-DAJpQuy5.js",
+        "bytes": 23944,
+        "gzipBytes": 4641
+      },
+      {
+        "path": "assets/sockets-Ch-MP3qo.js",
+        "bytes": 1322,
+        "gzipBytes": 703
+      },
+      {
+        "path": "assets/menuFocus-Bvx6FQ6g.js",
+        "bytes": 392,
+        "gzipBytes": 276
+      },
+      {
+        "path": "assets/useMenuPressOwner-DER2sG7F.js",
+        "bytes": 1795,
+        "gzipBytes": 795
+      },
+      {
+        "path": "assets/world-DQ1BkD99.js",
+        "bytes": 9577,
+        "gzipBytes": 4213
+      },
+      {
+        "path": "assets/WorldPortraitCard-CIaw8N8-.js",
+        "bytes": 5839,
+        "gzipBytes": 2828
+      },
+      {
+        "path": "assets/cityBlocks-C3CMq-sY.js",
+        "bytes": 42116,
+        "gzipBytes": 16982
+      },
+      {
+        "path": "assets/brzCabin-9tIqNws5.js",
+        "bytes": 76062,
+        "gzipBytes": 24916
+      },
+      {
+        "path": "assets/roadLamps-TK_9kc-i.js",
+        "bytes": 212670,
+        "gzipBytes": 100982
+      },
+      {
+        "path": "assets/garageDiagnosticsStore-D3ZnvfwW.js",
+        "bytes": 18250,
+        "gzipBytes": 7221
+      },
+      {
+        "path": "assets/useSelectionNavigation-CSiF_oDD.js",
+        "bytes": 4880,
+        "gzipBytes": 2241
+      },
+      {
+        "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+        "bytes": 264,
+        "gzipBytes": 220
+      },
+      {
+        "path": "assets/HeroPortrait-MZVXICo4.js",
+        "bytes": 5168,
+        "gzipBytes": 2671
+      },
+      {
+        "path": "assets/windowTones-8vjbdIQX.js",
+        "bytes": 997,
+        "gzipBytes": 433
+      },
+      {
+        "path": "assets/usePerformanceReadout-Cs8RZV8d.js",
+        "bytes": 8518,
+        "gzipBytes": 3763
+      },
+      {
+        "path": "assets/AssistedInput-CaunxEIr.js",
+        "bytes": 2361,
+        "gzipBytes": 1271
+      },
+      {
+        "path": "assets/LobbyChat-8fdghTBB.js",
+        "bytes": 6120,
+        "gzipBytes": 2448
+      },
+      {
+        "path": "assets/sessionActions-DL8ZqYBX.js",
+        "bytes": 5362,
+        "gzipBytes": 2407
+      },
+      {
+        "path": "assets/navigation-BnDNaEsw.js",
+        "bytes": 2082,
+        "gzipBytes": 953
+      },
+      {
+        "path": "assets/GarageDriver-6E_lSsg8.js",
+        "bytes": 69264,
+        "gzipBytes": 25102
+      },
+      {
+        "path": "assets/emoteAuthoring-DwzfDjTq.js",
+        "bytes": 7704,
+        "gzipBytes": 3458
+      },
+      {
+        "path": "assets/wardrobePreviewAssets-DUE62A56.js",
+        "bytes": 4490,
+        "gzipBytes": 2192
+      },
+      {
+        "path": "assets/brzApproach-CoT4xVH_.js",
+        "bytes": 7977,
+        "gzipBytes": 3406
+      },
+      {
+        "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+        "bytes": 870,
+        "gzipBytes": 516
+      },
+      {
+        "path": "assets/garageDriveStore-Br3YfOTK.js",
+        "bytes": 1009,
+        "gzipBytes": 460
+      },
+      {
+        "path": "assets/garageSettingsRows-keHt4dLJ.js",
+        "bytes": 2118,
+        "gzipBytes": 909
+      },
+      {
+        "path": "assets/disposeVehicleAsset-CGgxEWCw.js",
+        "bytes": 368,
+        "gzipBytes": 242
+      },
+      {
+        "path": "assets/garageVehiclePaint-lIJO1Hgh.js",
+        "bytes": 2634,
+        "gzipBytes": 1102
+      },
+      {
+        "path": "assets/useFormNavigation-UxOhH_sy.js",
+        "bytes": 2955,
+        "gzipBytes": 1407
+      },
+      {
+        "path": "assets/TeamPortraitBadge-CARMXk5i.js",
+        "bytes": 5114,
+        "gzipBytes": 2118
+      },
+      {
+        "path": "assets/assetCatalog-CJ2PfEDF.js",
+        "bytes": 8109,
+        "gzipBytes": 1205
+      },
+      {
+        "path": "assets/vehicleMaterials-BW_lF5hv.js",
+        "bytes": 5746,
+        "gzipBytes": 2403
+      },
+      {
+        "path": "assets/vehicleModelPaths-CgyVB9PD.js",
+        "bytes": 430,
+        "gzipBytes": 263
+      },
+      {
+        "path": "assets/cityLod-DMexsfpX.js",
+        "bytes": 1312,
+        "gzipBytes": 758
+      }
+    ],
+    "initialCssFiles": [
+      {
+        "path": "assets/index-CKmhmCbj.css",
+        "bytes": 175654,
+        "gzipBytes": 32832
+      }
+    ],
+    "throughMainCssFiles": [
+      {
+        "path": "assets/index-CKmhmCbj.css",
+        "bytes": 175654,
+        "gzipBytes": 32832
+      },
+      {
+        "path": "assets/GameUI-C63ofOzp.css",
+        "bytes": 69835,
+        "gzipBytes": 13219
+      },
+      {
+        "path": "assets/dialogueSubtitle-BMxg7JFB.css",
+        "bytes": 84889,
+        "gzipBytes": 17270
+      },
+      {
+        "path": "assets/weaponSelector-CWxZMRe6.css",
+        "bytes": 1555,
+        "gzipBytes": 665
+      },
+      {
+        "path": "assets/WorldPortraitCard-C_x3uRkk.css",
+        "bytes": 1182,
+        "gzipBytes": 530
+      },
+      {
+        "path": "assets/cityBlocks-CY2BLHU3.css",
+        "bytes": 1462,
+        "gzipBytes": 677
+      },
+      {
+        "path": "assets/garageDiagnosticsStore-DCjN_SPv.css",
+        "bytes": 9042,
+        "gzipBytes": 2316
+      },
+      {
+        "path": "assets/useSelectionNavigation-BF2sKqRE.css",
+        "bytes": 13722,
+        "gzipBytes": 3558
+      },
+      {
+        "path": "assets/LobbyChat-CR0NtrTT.css",
+        "bytes": 3446,
+        "gzipBytes": 1241
+      },
+      {
+        "path": "assets/GarageDriver-BMNu_9Fu.css",
+        "bytes": 340,
+        "gzipBytes": 247
+      },
+      {
+        "path": "assets/TeamPortraitBadge-D7Rg_xix.css",
+        "bytes": 4436,
+        "gzipBytes": 1466
+      }
+    ],
+    "optional": {
+      "src/game/alpha/HeroSelection.tsx": {
+        "path": "assets/HeroSelection-BGiSgEwf.js",
+        "bytes": 7223,
+        "gzipBytes": 3283,
+        "inInitialClosure": false
+      },
+      "src/game/heroes/HeroWorkshop.tsx": {
+        "path": "assets/HeroWorkshop-6g11CTGO.js",
+        "bytes": 207866,
+        "gzipBytes": 68844,
+        "inInitialClosure": false
+      }
+    },
+    "dynamicRoutes": {
+      "node_modules/fflate/esm/browser.js": {
+        "entry": {
+          "path": "assets/browser-DYRdhHAl.js",
+          "bytes": 7286,
+          "gzipBytes": 3398
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7286,
+          "gzipBytes": 3398
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 7286,
+          "gzipBytes": 3398
+        },
+        "staticCss": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/browser-DYRdhHAl.js",
+            "bytes": 7286,
+            "gzipBytes": 3398
+          }
+        ],
+        "cssFiles": []
+      },
+      "node_modules/three/build/three.module.js": {
+        "entry": {
+          "path": "assets/three.module-DUpexinI.js",
+          "bytes": 13089,
+          "gzipBytes": 5025
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 727974,
+          "gzipBytes": 190038
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 13089,
+          "gzipBytes": 5025
+        },
+        "staticCss": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/three.module-DUpexinI.js",
+            "bytes": 13089,
+            "gzipBytes": 5025
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          }
+        ],
+        "cssFiles": []
+      },
+      "node_modules/three/examples/jsm/loaders/DRACOLoader.js": {
+        "entry": {
+          "path": "assets/DRACOLoader-DibdDXYT.js",
+          "bytes": 106,
+          "gzipBytes": 106
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 721466,
+          "gzipBytes": 187807
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 106,
+          "gzipBytes": 106
+        },
+        "staticCss": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/DRACOLoader-DibdDXYT.js",
+            "bytes": 106,
+            "gzipBytes": 106
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          }
+        ],
+        "cssFiles": []
+      },
+      "node_modules/three/examples/jsm/loaders/GLTFLoader.js": {
+        "entry": {
+          "path": "assets/GLTFLoader-COeMTuSl.js",
+          "bytes": 146,
+          "gzipBytes": 134
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 763295,
+          "gzipBytes": 199124
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 146,
+          "gzipBytes": 134
+        },
+        "staticCss": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/GLTFLoader-COeMTuSl.js",
+            "bytes": 146,
+            "gzipBytes": 134
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          }
+        ],
+        "cssFiles": []
+      },
+      "src/components/debugger/DebugMenu.tsx": {
+        "entry": {
+          "path": "assets/DebugMenu-ClXJfsQc.js",
+          "bytes": 10765,
+          "gzipBytes": 4464
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7291593,
+          "gzipBytes": 1821339
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4195138,
+          "gzipBytes": 1026180
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/DebugMenu-ClXJfsQc.js",
+            "bytes": 10765,
+            "gzipBytes": 4464
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/usePerformanceReadout-Cs8RZV8d.js",
+            "bytes": 8518,
+            "gzipBytes": 3763
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+            "bytes": 264,
+            "gzipBytes": 220
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/rosterSelector-BNOwTMX9.js",
+            "bytes": 659,
+            "gzipBytes": 324
+          },
+          {
+            "path": "assets/layoutStore-LVNlsXAB.js",
+            "bytes": 6323,
+            "gzipBytes": 2484
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderActions-B14DFvwf.js",
+            "bytes": 18663,
+            "gzipBytes": 7061
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/GameUI.tsx": {
+        "entry": {
+          "path": "assets/GameUI-r8OZzRFU.js",
+          "bytes": 328397,
+          "gzipBytes": 116534
+        },
+        "inInitialClosure": false,
+        "inMainClosure": true,
+        "staticJavaScript": {
+          "bytes": 4185895,
+          "gzipBytes": 1218701
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "staticCss": {
+          "bytes": 365563,
+          "gzipBytes": 74021
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/GameUI-r8OZzRFU.js",
+            "bytes": 328397,
+            "gzipBytes": 116534
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/PerspectiveCamera-D3P0e09p.js",
+            "bytes": 1656,
+            "gzipBytes": 876
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          },
+          {
+            "path": "assets/sharedAudio-BhJGLL7C.js",
+            "bytes": 1927,
+            "gzipBytes": 867
+          },
+          {
+            "path": "assets/garageCockpit-CETsJpj2.js",
+            "bytes": 20729,
+            "gzipBytes": 8277
+          },
+          {
+            "path": "assets/heroAbilityCatalog-BhKUa2OC.js",
+            "bytes": 19461,
+            "gzipBytes": 8166
+          },
+          {
+            "path": "assets/dialogueSubtitle-DOGizqgU.js",
+            "bytes": 184910,
+            "gzipBytes": 62919
+          },
+          {
+            "path": "assets/weaponSelector-C-l24E-T.js",
+            "bytes": 21161,
+            "gzipBytes": 8868
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/world-DQ1BkD99.js",
+            "bytes": 9577,
+            "gzipBytes": 4213
+          },
+          {
+            "path": "assets/WorldPortraitCard-CIaw8N8-.js",
+            "bytes": 5839,
+            "gzipBytes": 2828
+          },
+          {
+            "path": "assets/cityBlocks-C3CMq-sY.js",
+            "bytes": 42116,
+            "gzipBytes": 16982
+          },
+          {
+            "path": "assets/brzCabin-9tIqNws5.js",
+            "bytes": 76062,
+            "gzipBytes": 24916
+          },
+          {
+            "path": "assets/roadLamps-TK_9kc-i.js",
+            "bytes": 212670,
+            "gzipBytes": 100982
+          },
+          {
+            "path": "assets/garageDiagnosticsStore-D3ZnvfwW.js",
+            "bytes": 18250,
+            "gzipBytes": 7221
+          },
+          {
+            "path": "assets/useSelectionNavigation-CSiF_oDD.js",
+            "bytes": 4880,
+            "gzipBytes": 2241
+          },
+          {
+            "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+            "bytes": 264,
+            "gzipBytes": 220
+          },
+          {
+            "path": "assets/HeroPortrait-MZVXICo4.js",
+            "bytes": 5168,
+            "gzipBytes": 2671
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/usePerformanceReadout-Cs8RZV8d.js",
+            "bytes": 8518,
+            "gzipBytes": 3763
+          },
+          {
+            "path": "assets/AssistedInput-CaunxEIr.js",
+            "bytes": 2361,
+            "gzipBytes": 1271
+          },
+          {
+            "path": "assets/LobbyChat-8fdghTBB.js",
+            "bytes": 6120,
+            "gzipBytes": 2448
+          },
+          {
+            "path": "assets/sessionActions-DL8ZqYBX.js",
+            "bytes": 5362,
+            "gzipBytes": 2407
+          },
+          {
+            "path": "assets/navigation-BnDNaEsw.js",
+            "bytes": 2082,
+            "gzipBytes": 953
+          },
+          {
+            "path": "assets/GarageDriver-6E_lSsg8.js",
+            "bytes": 69264,
+            "gzipBytes": 25102
+          },
+          {
+            "path": "assets/emoteAuthoring-DwzfDjTq.js",
+            "bytes": 7704,
+            "gzipBytes": 3458
+          },
+          {
+            "path": "assets/wardrobePreviewAssets-DUE62A56.js",
+            "bytes": 4490,
+            "gzipBytes": 2192
+          },
+          {
+            "path": "assets/brzApproach-CoT4xVH_.js",
+            "bytes": 7977,
+            "gzipBytes": 3406
+          },
+          {
+            "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+            "bytes": 870,
+            "gzipBytes": 516
+          },
+          {
+            "path": "assets/garageDriveStore-Br3YfOTK.js",
+            "bytes": 1009,
+            "gzipBytes": 460
+          },
+          {
+            "path": "assets/garageSettingsRows-keHt4dLJ.js",
+            "bytes": 2118,
+            "gzipBytes": 909
+          },
+          {
+            "path": "assets/disposeVehicleAsset-CGgxEWCw.js",
+            "bytes": 368,
+            "gzipBytes": 242
+          },
+          {
+            "path": "assets/garageVehiclePaint-lIJO1Hgh.js",
+            "bytes": 2634,
+            "gzipBytes": 1102
+          },
+          {
+            "path": "assets/useFormNavigation-UxOhH_sy.js",
+            "bytes": 2955,
+            "gzipBytes": 1407
+          },
+          {
+            "path": "assets/TeamPortraitBadge-CARMXk5i.js",
+            "bytes": 5114,
+            "gzipBytes": 2118
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/vehicleMaterials-BW_lF5hv.js",
+            "bytes": 5746,
+            "gzipBytes": 2403
+          },
+          {
+            "path": "assets/vehicleModelPaths-CgyVB9PD.js",
+            "bytes": 430,
+            "gzipBytes": 263
+          },
+          {
+            "path": "assets/cityLod-DMexsfpX.js",
+            "bytes": 1312,
+            "gzipBytes": 758
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/GameUI-C63ofOzp.css",
+            "bytes": 69835,
+            "gzipBytes": 13219
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/dialogueSubtitle-BMxg7JFB.css",
+            "bytes": 84889,
+            "gzipBytes": 17270
+          },
+          {
+            "path": "assets/weaponSelector-CWxZMRe6.css",
+            "bytes": 1555,
+            "gzipBytes": 665
+          },
+          {
+            "path": "assets/WorldPortraitCard-C_x3uRkk.css",
+            "bytes": 1182,
+            "gzipBytes": 530
+          },
+          {
+            "path": "assets/cityBlocks-CY2BLHU3.css",
+            "bytes": 1462,
+            "gzipBytes": 677
+          },
+          {
+            "path": "assets/garageDiagnosticsStore-DCjN_SPv.css",
+            "bytes": 9042,
+            "gzipBytes": 2316
+          },
+          {
+            "path": "assets/useSelectionNavigation-BF2sKqRE.css",
+            "bytes": 13722,
+            "gzipBytes": 3558
+          },
+          {
+            "path": "assets/LobbyChat-CR0NtrTT.css",
+            "bytes": 3446,
+            "gzipBytes": 1241
+          },
+          {
+            "path": "assets/GarageDriver-BMNu_9Fu.css",
+            "bytes": 340,
+            "gzipBytes": 247
+          },
+          {
+            "path": "assets/TeamPortraitBadge-D7Rg_xix.css",
+            "bytes": 4436,
+            "gzipBytes": 1466
+          }
+        ]
+      },
+      "src/game/alpha/HeroSelection.tsx": {
+        "entry": {
+          "path": "assets/HeroSelection-BGiSgEwf.js",
+          "bytes": 7223,
+          "gzipBytes": 3283
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2719286,
+          "gzipBytes": 735654
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 16053,
+          "gzipBytes": 7100
+        },
+        "staticCss": {
+          "bytes": 199581,
+          "gzipBytes": 39960
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 2323,
+          "gzipBytes": 863
+        },
+        "files": [
+          {
+            "path": "assets/HeroSelection-BGiSgEwf.js",
+            "bytes": 7223,
+            "gzipBytes": 3283
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/useSelectionNavigation-CSiF_oDD.js",
+            "bytes": 4880,
+            "gzipBytes": 2241
+          },
+          {
+            "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+            "bytes": 264,
+            "gzipBytes": 220
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/AssistedInput-CaunxEIr.js",
+            "bytes": 2361,
+            "gzipBytes": 1271
+          },
+          {
+            "path": "assets/HeroPortrait-MZVXICo4.js",
+            "bytes": 5168,
+            "gzipBytes": 2671
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/PreviewZoom-B5ulDQZa.js",
+            "bytes": 8830,
+            "gzipBytes": 3817
+          },
+          {
+            "path": "assets/garageDriveStore-Br3YfOTK.js",
+            "bytes": 1009,
+            "gzipBytes": 460
+          },
+          {
+            "path": "assets/LobbyChat-8fdghTBB.js",
+            "bytes": 6120,
+            "gzipBytes": 2448
+          },
+          {
+            "path": "assets/sessionActions-DL8ZqYBX.js",
+            "bytes": 5362,
+            "gzipBytes": 2407
+          },
+          {
+            "path": "assets/navigation-BnDNaEsw.js",
+            "bytes": 2082,
+            "gzipBytes": 953
+          },
+          {
+            "path": "assets/TeamPortraitBadge-CARMXk5i.js",
+            "bytes": 5114,
+            "gzipBytes": 2118
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/useSelectionNavigation-BF2sKqRE.css",
+            "bytes": 13722,
+            "gzipBytes": 3558
+          },
+          {
+            "path": "assets/PreviewZoom-DJHbRjSw.css",
+            "bytes": 2323,
+            "gzipBytes": 863
+          },
+          {
+            "path": "assets/LobbyChat-CR0NtrTT.css",
+            "bytes": 3446,
+            "gzipBytes": 1241
+          },
+          {
+            "path": "assets/TeamPortraitBadge-D7Rg_xix.css",
+            "bytes": 4436,
+            "gzipBytes": 1466
+          }
+        ]
+      },
+      "src/game/alpha/driveIntoOpenWorld.ts": {
+        "entry": {
+          "path": "assets/driveIntoOpenWorld-DPNFt4mQ.js",
+          "bytes": 5255,
+          "gzipBytes": 2503
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2680780,
+          "gzipBytes": 718400
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 5255,
+          "gzipBytes": 2503
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/driveIntoOpenWorld-DPNFt4mQ.js",
+            "bytes": 5255,
+            "gzipBytes": 2503
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/sessionActions-DL8ZqYBX.js",
+            "bytes": 5362,
+            "gzipBytes": 2407
+          },
+          {
+            "path": "assets/navigation-BnDNaEsw.js",
+            "bytes": 2082,
+            "gzipBytes": 953
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/characters/GarageDriver.tsx": {
+        "entry": {
+          "path": "assets/GarageDriver-Bjn--YZy.js",
+          "bytes": 803,
+          "gzipBytes": 444
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2844981,
+          "gzipBytes": 776597
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 803,
+          "gzipBytes": 444
+        },
+        "staticCss": {
+          "bytes": 175994,
+          "gzipBytes": 33079
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/GarageDriver-Bjn--YZy.js",
+            "bytes": 803,
+            "gzipBytes": 444
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/GarageDriver-6E_lSsg8.js",
+            "bytes": 69264,
+            "gzipBytes": 25102
+          },
+          {
+            "path": "assets/brzCabin-9tIqNws5.js",
+            "bytes": 76062,
+            "gzipBytes": 24916
+          },
+          {
+            "path": "assets/emoteAuthoring-DwzfDjTq.js",
+            "bytes": 7704,
+            "gzipBytes": 3458
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/wardrobePreviewAssets-DUE62A56.js",
+            "bytes": 4490,
+            "gzipBytes": 2192
+          },
+          {
+            "path": "assets/brzApproach-CoT4xVH_.js",
+            "bytes": 7977,
+            "gzipBytes": 3406
+          },
+          {
+            "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+            "bytes": 870,
+            "gzipBytes": 516
+          },
+          {
+            "path": "assets/garageDriveStore-Br3YfOTK.js",
+            "bytes": 1009,
+            "gzipBytes": 460
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/GarageDriver-BMNu_9Fu.css",
+            "bytes": 340,
+            "gzipBytes": 247
+          }
+        ]
+      },
+      "src/game/heroes/HeroWorkshop.tsx": {
+        "entry": {
+          "path": "assets/HeroWorkshop-6g11CTGO.js",
+          "bytes": 207866,
+          "gzipBytes": 68844
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 3235356,
+          "gzipBytes": 937904
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 216696,
+          "gzipBytes": 72661
+        },
+        "staticCss": {
+          "bytes": 268603,
+          "gzipBytes": 52297
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 70185,
+          "gzipBytes": 13591
+        },
+        "files": [
+          {
+            "path": "assets/HeroWorkshop-6g11CTGO.js",
+            "bytes": 207866,
+            "gzipBytes": 68844
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/sharedAudio-BhJGLL7C.js",
+            "bytes": 1927,
+            "gzipBytes": 867
+          },
+          {
+            "path": "assets/heroAbilityCatalog-BhKUa2OC.js",
+            "bytes": 19461,
+            "gzipBytes": 8166
+          },
+          {
+            "path": "assets/garageDiagnosticsStore-D3ZnvfwW.js",
+            "bytes": 18250,
+            "gzipBytes": 7221
+          },
+          {
+            "path": "assets/useSelectionNavigation-CSiF_oDD.js",
+            "bytes": 4880,
+            "gzipBytes": 2241
+          },
+          {
+            "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+            "bytes": 264,
+            "gzipBytes": 220
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/HeroPortrait-MZVXICo4.js",
+            "bytes": 5168,
+            "gzipBytes": 2671
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/roadLamps-TK_9kc-i.js",
+            "bytes": 212670,
+            "gzipBytes": 100982
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/PreviewZoom-B5ulDQZa.js",
+            "bytes": 8830,
+            "gzipBytes": 3817
+          },
+          {
+            "path": "assets/garageDriveStore-Br3YfOTK.js",
+            "bytes": 1009,
+            "gzipBytes": 460
+          },
+          {
+            "path": "assets/brzCabin-9tIqNws5.js",
+            "bytes": 76062,
+            "gzipBytes": 24916
+          },
+          {
+            "path": "assets/emoteAuthoring-DwzfDjTq.js",
+            "bytes": 7704,
+            "gzipBytes": 3458
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/HeroWorkshop-CAY_IQqd.css",
+            "bytes": 67862,
+            "gzipBytes": 12728
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/garageDiagnosticsStore-DCjN_SPv.css",
+            "bytes": 9042,
+            "gzipBytes": 2316
+          },
+          {
+            "path": "assets/useSelectionNavigation-BF2sKqRE.css",
+            "bytes": 13722,
+            "gzipBytes": 3558
+          },
+          {
+            "path": "assets/PreviewZoom-DJHbRjSw.css",
+            "bytes": 2323,
+            "gzipBytes": 863
+          }
+        ]
+      },
+      "src/game/modes/WorldContents.tsx": {
+        "entry": {
+          "path": "assets/WorldContents-DGS9XTpi.js",
+          "bytes": 222649,
+          "gzipBytes": 78770
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 8237612,
+          "gzipBytes": 2224827
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4764183,
+          "gzipBytes": 1267242
+        },
+        "staticCss": {
+          "bytes": 184013,
+          "gzipBytes": 35701
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 6897,
+          "gzipBytes": 2192
+        },
+        "files": [
+          {
+            "path": "assets/WorldContents-DGS9XTpi.js",
+            "bytes": 222649,
+            "gzipBytes": 78770
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/LayoutMeshes-5fZqspPA.js",
+            "bytes": 56912,
+            "gzipBytes": 18076
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/vehicleMaterials-BW_lF5hv.js",
+            "bytes": 5746,
+            "gzipBytes": 2403
+          },
+          {
+            "path": "assets/HarborStructures-M1sA_rmV.js",
+            "bytes": 11436,
+            "gzipBytes": 4750
+          },
+          {
+            "path": "assets/editorPreferences-b-GF6yH5.js",
+            "bytes": 1564,
+            "gzipBytes": 742
+          },
+          {
+            "path": "assets/BridgeLever-BCEsmF2L.js",
+            "bytes": 3221,
+            "gzipBytes": 1580
+          },
+          {
+            "path": "assets/PerspectiveCamera-D3P0e09p.js",
+            "bytes": 1656,
+            "gzipBytes": 876
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          },
+          {
+            "path": "assets/sharedAudio-BhJGLL7C.js",
+            "bytes": 1927,
+            "gzipBytes": 867
+          },
+          {
+            "path": "assets/garageCockpit-CETsJpj2.js",
+            "bytes": 20729,
+            "gzipBytes": 8277
+          },
+          {
+            "path": "assets/RecoveryCountdown-IL9d8Qnq.js",
+            "bytes": 943,
+            "gzipBytes": 564
+          },
+          {
+            "path": "assets/cityBlocks-C3CMq-sY.js",
+            "bytes": 42116,
+            "gzipBytes": 16982
+          },
+          {
+            "path": "assets/brzCabin-9tIqNws5.js",
+            "bytes": 76062,
+            "gzipBytes": 24916
+          },
+          {
+            "path": "assets/roadLamps-TK_9kc-i.js",
+            "bytes": 212670,
+            "gzipBytes": 100982
+          },
+          {
+            "path": "assets/wardrobePreviewAssets-DUE62A56.js",
+            "bytes": 4490,
+            "gzipBytes": 2192
+          },
+          {
+            "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+            "bytes": 870,
+            "gzipBytes": 516
+          },
+          {
+            "path": "assets/garageVehiclePaint-lIJO1Hgh.js",
+            "bytes": 2634,
+            "gzipBytes": 1102
+          },
+          {
+            "path": "assets/world-DQ1BkD99.js",
+            "bytes": 9577,
+            "gzipBytes": 4213
+          },
+          {
+            "path": "assets/fleetAssets-vXXUaDVE.js",
+            "bytes": 286668,
+            "gzipBytes": 145405
+          },
+          {
+            "path": "assets/rosterSelector-BNOwTMX9.js",
+            "bytes": 659,
+            "gzipBytes": 324
+          },
+          {
+            "path": "assets/vehicleModelPaths-CgyVB9PD.js",
+            "bytes": 430,
+            "gzipBytes": 263
+          },
+          {
+            "path": "assets/CityChunk-CPJ7b5BF.js",
+            "bytes": 20824,
+            "gzipBytes": 4784
+          },
+          {
+            "path": "assets/cityLod-DMexsfpX.js",
+            "bytes": 1312,
+            "gzipBytes": 758
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          },
+          {
+            "path": "assets/vehicleEditorStore-xdWGoSr2.js",
+            "bytes": 579,
+            "gzipBytes": 400
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/WorldContents-CrtQWTT8.css",
+            "bytes": 5865,
+            "gzipBytes": 1617
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/BridgeLever-B-z5ttvL.css",
+            "bytes": 359,
+            "gzipBytes": 250
+          },
+          {
+            "path": "assets/RecoveryCountdown-BVDsi_Qd.css",
+            "bytes": 673,
+            "gzipBytes": 325
+          },
+          {
+            "path": "assets/cityBlocks-CY2BLHU3.css",
+            "bytes": 1462,
+            "gzipBytes": 677
+          }
+        ]
+      },
+      "src/game/modes/preloadWorldApproach.ts": {
+        "entry": {
+          "path": "assets/preloadWorldApproach-Btst-Nhr.js",
+          "bytes": 1142,
+          "gzipBytes": 714
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 3066253,
+          "gzipBytes": 789762
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 14142,
+          "gzipBytes": 6206
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/preloadWorldApproach-Btst-Nhr.js",
+            "bytes": 1142,
+            "gzipBytes": 714
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/HarborStructures-M1sA_rmV.js",
+            "bytes": 11436,
+            "gzipBytes": 4750
+          },
+          {
+            "path": "assets/editorPreferences-b-GF6yH5.js",
+            "bytes": 1564,
+            "gzipBytes": 742
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/preview/GarageBoardingPerformance.tsx": {
+        "entry": {
+          "path": "assets/GarageBoardingPerformance-CZDafrWN.js",
+          "bytes": 5134,
+          "gzipBytes": 2518
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2704718,
+          "gzipBytes": 728121
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 5134,
+          "gzipBytes": 2518
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/GarageBoardingPerformance-CZDafrWN.js",
+            "bytes": 5134,
+            "gzipBytes": 2518
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/sharedAudio-BhJGLL7C.js",
+            "bytes": 1927,
+            "gzipBytes": 867
+          },
+          {
+            "path": "assets/garageCockpit-CETsJpj2.js",
+            "bytes": 20729,
+            "gzipBytes": 8277
+          },
+          {
+            "path": "assets/brzApproach-CoT4xVH_.js",
+            "bytes": 7977,
+            "gzipBytes": 3406
+          },
+          {
+            "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+            "bytes": 870,
+            "gzipBytes": 516
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/preview/GarageParkedVehicle.tsx": {
+        "entry": {
+          "path": "assets/GarageParkedVehicle-DcX1tJrq.js",
+          "bytes": 5797,
+          "gzipBytes": 2843
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2971289,
+          "gzipBytes": 863092
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 292465,
+          "gzipBytes": 148248
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/GarageParkedVehicle-DcX1tJrq.js",
+            "bytes": 5797,
+            "gzipBytes": 2843
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/garageVehiclePaint-lIJO1Hgh.js",
+            "bytes": 2634,
+            "gzipBytes": 1102
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/fleetAssets-vXXUaDVE.js",
+            "bytes": 286668,
+            "gzipBytes": 145405
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/preview/bakeHeroPortrait.ts": {
+        "entry": {
+          "path": "assets/bakeHeroPortrait-BgdZgtXJ.js",
+          "bytes": 4136,
+          "gzipBytes": 2018
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2690501,
+          "gzipBytes": 720203
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4136,
+          "gzipBytes": 2018
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/bakeHeroPortrait-BgdZgtXJ.js",
+            "bytes": 4136,
+            "gzipBytes": 2018
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/disposeVehicleAsset-CGgxEWCw.js",
+            "bytes": 368,
+            "gzipBytes": 242
+          },
+          {
+            "path": "assets/garageVehiclePaint-lIJO1Hgh.js",
+            "bytes": 2634,
+            "gzipBytes": 1102
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/vehicleMaterials-BW_lF5hv.js",
+            "bytes": 5746,
+            "gzipBytes": 2403
+          },
+          {
+            "path": "assets/vehicleModelPaths-CgyVB9PD.js",
+            "bytes": 430,
+            "gzipBytes": 263
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/preview/garageFurnishings.ts": {
+        "entry": {
+          "path": "assets/garageFurnishings-B0da3Tfm.js",
+          "bytes": 229,
+          "gzipBytes": 180
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2668310,
+          "gzipBytes": 712717
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 229,
+          "gzipBytes": 180
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/garageFurnishings-B0da3Tfm.js",
+            "bytes": 229,
+            "gzipBytes": 180
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/results/RescueEmote.tsx": {
+        "entry": {
+          "path": "assets/RescueEmote-DNlW2qSR.js",
+          "bytes": 5157,
+          "gzipBytes": 2190
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2681347,
+          "gzipBytes": 715932
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 5157,
+          "gzipBytes": 2190
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/RescueEmote-DNlW2qSR.js",
+            "bytes": 5157,
+            "gzipBytes": 2190
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/game/results/VictoryPreview.tsx": {
+        "entry": {
+          "path": "assets/VictoryPreview-CpJeTZmI.js",
+          "bytes": 3154,
+          "gzipBytes": 1632
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2847332,
+          "gzipBytes": 777785
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 3154,
+          "gzipBytes": 1632
+        },
+        "staticCss": {
+          "bytes": 175994,
+          "gzipBytes": 33079
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/VictoryPreview-CpJeTZmI.js",
+            "bytes": 3154,
+            "gzipBytes": 1632
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          },
+          {
+            "path": "assets/GarageDriver-6E_lSsg8.js",
+            "bytes": 69264,
+            "gzipBytes": 25102
+          },
+          {
+            "path": "assets/brzCabin-9tIqNws5.js",
+            "bytes": 76062,
+            "gzipBytes": 24916
+          },
+          {
+            "path": "assets/emoteAuthoring-DwzfDjTq.js",
+            "bytes": 7704,
+            "gzipBytes": 3458
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/wardrobePreviewAssets-DUE62A56.js",
+            "bytes": 4490,
+            "gzipBytes": 2192
+          },
+          {
+            "path": "assets/brzApproach-CoT4xVH_.js",
+            "bytes": 7977,
+            "gzipBytes": 3406
+          },
+          {
+            "path": "assets/garageDriveMotion-Dt5IFPVv.js",
+            "bytes": 870,
+            "gzipBytes": 516
+          },
+          {
+            "path": "assets/garageDriveStore-Br3YfOTK.js",
+            "bytes": 1009,
+            "gzipBytes": 460
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/GarageDriver-BMNu_9Fu.css",
+            "bytes": 340,
+            "gzipBytes": 247
+          }
+        ]
+      },
+      "src/game/social/SocialPanel.tsx": {
+        "entry": {
+          "path": "assets/SocialPanel-CDtXO1gs.js",
+          "bytes": 47232,
+          "gzipBytes": 15520
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 2723367,
+          "gzipBytes": 732184
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 47232,
+          "gzipBytes": 15520
+        },
+        "staticCss": {
+          "bytes": 181692,
+          "gzipBytes": 34577
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 6038,
+          "gzipBytes": 1745
+        },
+        "files": [
+          {
+            "path": "assets/SocialPanel-CDtXO1gs.js",
+            "bytes": 47232,
+            "gzipBytes": 15520
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/useAngledMenuHeader-DFmlrW_H.js",
+            "bytes": 264,
+            "gzipBytes": 220
+          },
+          {
+            "path": "assets/AssistedInput-CaunxEIr.js",
+            "bytes": 2361,
+            "gzipBytes": 1271
+          },
+          {
+            "path": "assets/useFormNavigation-UxOhH_sy.js",
+            "bytes": 2955,
+            "gzipBytes": 1407
+          },
+          {
+            "path": "assets/navigation-BnDNaEsw.js",
+            "bytes": 2082,
+            "gzipBytes": 953
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/SocialPanel-CWQOyJgk.css",
+            "bytes": 6038,
+            "gzipBytes": 1745
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/ui/DrivingHUD.tsx": {
+        "entry": {
+          "path": "assets/DrivingHUD-Dd5ay17T.js",
+          "bytes": 71395,
+          "gzipBytes": 25281
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7580544,
+          "gzipBytes": 1925188
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4241189,
+          "gzipBytes": 1042156
+        },
+        "staticCss": {
+          "bytes": 319866,
+          "gzipBytes": 64489
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 54322,
+          "gzipBytes": 12481
+        },
+        "files": [
+          {
+            "path": "assets/DrivingHUD-Dd5ay17T.js",
+            "bytes": 71395,
+            "gzipBytes": 25281
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/sharedAudio-BhJGLL7C.js",
+            "bytes": 1927,
+            "gzipBytes": 867
+          },
+          {
+            "path": "assets/heroAbilityCatalog-BhKUa2OC.js",
+            "bytes": 19461,
+            "gzipBytes": 8166
+          },
+          {
+            "path": "assets/dialogueSubtitle-DOGizqgU.js",
+            "bytes": 184910,
+            "gzipBytes": 62919
+          },
+          {
+            "path": "assets/weaponSelector-C-l24E-T.js",
+            "bytes": 21161,
+            "gzipBytes": 8868
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/world-DQ1BkD99.js",
+            "bytes": 9577,
+            "gzipBytes": 4213
+          },
+          {
+            "path": "assets/RecoveryCountdown-IL9d8Qnq.js",
+            "bytes": 943,
+            "gzipBytes": 564
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/AssistedInput-CaunxEIr.js",
+            "bytes": 2361,
+            "gzipBytes": 1271
+          },
+          {
+            "path": "assets/HeroPortrait-MZVXICo4.js",
+            "bytes": 5168,
+            "gzipBytes": 2671
+          },
+          {
+            "path": "assets/windowTones-8vjbdIQX.js",
+            "bytes": 997,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/LobbyChat-8fdghTBB.js",
+            "bytes": 6120,
+            "gzipBytes": 2448
+          },
+          {
+            "path": "assets/BridgeLever-BCEsmF2L.js",
+            "bytes": 3221,
+            "gzipBytes": 1580
+          },
+          {
+            "path": "assets/layoutStore-LVNlsXAB.js",
+            "bytes": 6323,
+            "gzipBytes": 2484
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          },
+          {
+            "path": "assets/vehicleEditorStore-xdWGoSr2.js",
+            "bytes": 579,
+            "gzipBytes": 400
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/DrivingHUD-CXfM-PoC.css",
+            "bytes": 49519,
+            "gzipBytes": 10596
+          },
+          {
+            "path": "assets/vehicleEditor-D2K1oVb5.css",
+            "bytes": 3771,
+            "gzipBytes": 1310
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/dialogueSubtitle-BMxg7JFB.css",
+            "bytes": 84889,
+            "gzipBytes": 17270
+          },
+          {
+            "path": "assets/weaponSelector-CWxZMRe6.css",
+            "bytes": 1555,
+            "gzipBytes": 665
+          },
+          {
+            "path": "assets/RecoveryCountdown-BVDsi_Qd.css",
+            "bytes": 673,
+            "gzipBytes": 325
+          },
+          {
+            "path": "assets/LobbyChat-CR0NtrTT.css",
+            "bytes": 3446,
+            "gzipBytes": 1241
+          },
+          {
+            "path": "assets/BridgeLever-B-z5ttvL.css",
+            "bytes": 359,
+            "gzipBytes": 250
+          }
+        ]
+      },
+      "src/worldBuilder/garage/GarageEditor.tsx": {
+        "entry": {
+          "path": "assets/GarageEditor-RiJBYdPV.js",
+          "bytes": 32286,
+          "gzipBytes": 11593
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7282287,
+          "gzipBytes": 1816008
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4192496,
+          "gzipBytes": 1023923
+        },
+        "staticCss": {
+          "bytes": 187597,
+          "gzipBytes": 35678
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 11943,
+          "gzipBytes": 2846
+        },
+        "files": [
+          {
+            "path": "assets/GarageEditor-RiJBYdPV.js",
+            "bytes": 32286,
+            "gzipBytes": 11593
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/menuFocus-Bvx6FQ6g.js",
+            "bytes": 392,
+            "gzipBytes": 276
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/garageSettingsRows-keHt4dLJ.js",
+            "bytes": 2118,
+            "gzipBytes": 909
+          },
+          {
+            "path": "assets/EditorArtwork-hBOLjQ5H.js",
+            "bytes": 4757,
+            "gzipBytes": 1906
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/GarageEditor-DFkXfOBC.css",
+            "bytes": 11943,
+            "gzipBytes": 2846
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/worldBuilder/garage/garagePropPortraits.ts": {
+        "entry": {
+          "path": "assets/garagePropPortraits-Ckf3R2S3.js",
+          "bytes": 3443,
+          "gzipBytes": 1622
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7191435,
+          "gzipBytes": 1783861
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4107271,
+          "gzipBytes": 994459
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/garagePropPortraits-Ckf3R2S3.js",
+            "bytes": 3443,
+            "gzipBytes": 1622
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/prefabPortraits-QXxoo5fm.js",
+            "bytes": 3580,
+            "gzipBytes": 1665
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/worldBuilder/panels/PiecePreview.tsx": {
+        "entry": {
+          "path": "assets/PiecePreview-Cslab4If.js",
+          "bytes": 7050,
+          "gzipBytes": 3158
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7319759,
+          "gzipBytes": 1829326
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4219147,
+          "gzipBytes": 1032809
+        },
+        "staticCss": {
+          "bytes": 176013,
+          "gzipBytes": 33082
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 359,
+          "gzipBytes": 250
+        },
+        "files": [
+          {
+            "path": "assets/PiecePreview-Cslab4If.js",
+            "bytes": 7050,
+            "gzipBytes": 3158
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/LayoutMeshes-5fZqspPA.js",
+            "bytes": 56912,
+            "gzipBytes": 18076
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/vehicleMaterials-BW_lF5hv.js",
+            "bytes": 5746,
+            "gzipBytes": 2403
+          },
+          {
+            "path": "assets/HarborStructures-M1sA_rmV.js",
+            "bytes": 11436,
+            "gzipBytes": 4750
+          },
+          {
+            "path": "assets/editorPreferences-b-GF6yH5.js",
+            "bytes": 1564,
+            "gzipBytes": 742
+          },
+          {
+            "path": "assets/BridgeLever-BCEsmF2L.js",
+            "bytes": 3221,
+            "gzipBytes": 1580
+          },
+          {
+            "path": "assets/PerspectiveCamera-D3P0e09p.js",
+            "bytes": 1656,
+            "gzipBytes": 876
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/BridgeLever-B-z5ttvL.css",
+            "bytes": 359,
+            "gzipBytes": 250
+          }
+        ]
+      },
+      "src/worldBuilder/panels/WorldBuilderPanel.tsx": {
+        "entry": {
+          "path": "assets/WorldBuilderPanel-B5-Y-pyl.js",
+          "bytes": 224016,
+          "gzipBytes": 73436
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7532574,
+          "gzipBytes": 1902237
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4418293,
+          "gzipBytes": 1099641
+        },
+        "staticCss": {
+          "bytes": 246781,
+          "gzipBytes": 48109
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 68390,
+          "gzipBytes": 14082
+        },
+        "files": [
+          {
+            "path": "assets/WorldBuilderPanel-B5-Y-pyl.js",
+            "bytes": 224016,
+            "gzipBytes": 73436
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/WorldPortraitCard-CIaw8N8-.js",
+            "bytes": 5839,
+            "gzipBytes": 2828
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/weaponSelector-C-l24E-T.js",
+            "bytes": 21161,
+            "gzipBytes": 8868
+          },
+          {
+            "path": "assets/useMenuPressOwner-DER2sG7F.js",
+            "bytes": 1795,
+            "gzipBytes": 795
+          },
+          {
+            "path": "assets/EditorArtwork-hBOLjQ5H.js",
+            "bytes": 4757,
+            "gzipBytes": 1906
+          },
+          {
+            "path": "assets/prefabPortraits-QXxoo5fm.js",
+            "bytes": 3580,
+            "gzipBytes": 1665
+          },
+          {
+            "path": "assets/layoutStore-LVNlsXAB.js",
+            "bytes": 6323,
+            "gzipBytes": 2484
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderActions-B14DFvwf.js",
+            "bytes": 18663,
+            "gzipBytes": 7061
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          },
+          {
+            "path": "assets/editorPreferences-b-GF6yH5.js",
+            "bytes": 1564,
+            "gzipBytes": 742
+          },
+          {
+            "path": "assets/excavationPreview-Be5L2sad.js",
+            "bytes": 83,
+            "gzipBytes": 100
+          },
+          {
+            "path": "assets/vehicleEditorStore-xdWGoSr2.js",
+            "bytes": 579,
+            "gzipBytes": 400
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/WorldBuilderPanel-T7HT5qJF.css",
+            "bytes": 64619,
+            "gzipBytes": 12772
+          },
+          {
+            "path": "assets/vehicleEditor-D2K1oVb5.css",
+            "bytes": 3771,
+            "gzipBytes": 1310
+          },
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/WorldPortraitCard-C_x3uRkk.css",
+            "bytes": 1182,
+            "gzipBytes": 530
+          },
+          {
+            "path": "assets/weaponSelector-CWxZMRe6.css",
+            "bytes": 1555,
+            "gzipBytes": 665
+          }
+        ]
+      },
+      "src/worldBuilder/scene/WorldBuilderScene.tsx": {
+        "entry": {
+          "path": "assets/WorldBuilderScene-DQdp10-9.js",
+          "bytes": 76228,
+          "gzipBytes": 22874
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7437243,
+          "gzipBytes": 1864512
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4335319,
+          "gzipBytes": 1067237
+        },
+        "staticCss": {
+          "bytes": 176013,
+          "gzipBytes": 33082
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 359,
+          "gzipBytes": 250
+        },
+        "files": [
+          {
+            "path": "assets/WorldBuilderScene-DQdp10-9.js",
+            "bytes": 76228,
+            "gzipBytes": 22874
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/LayoutMeshes-5fZqspPA.js",
+            "bytes": 56912,
+            "gzipBytes": 18076
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/vehicleMaterials-BW_lF5hv.js",
+            "bytes": 5746,
+            "gzipBytes": 2403
+          },
+          {
+            "path": "assets/HarborStructures-M1sA_rmV.js",
+            "bytes": 11436,
+            "gzipBytes": 4750
+          },
+          {
+            "path": "assets/editorPreferences-b-GF6yH5.js",
+            "bytes": 1564,
+            "gzipBytes": 742
+          },
+          {
+            "path": "assets/BridgeLever-BCEsmF2L.js",
+            "bytes": 3221,
+            "gzipBytes": 1580
+          },
+          {
+            "path": "assets/PerspectiveCamera-D3P0e09p.js",
+            "bytes": 1656,
+            "gzipBytes": 876
+          },
+          {
+            "path": "assets/Html-l1zz9Z3K.js",
+            "bytes": 7724,
+            "gzipBytes": 3133
+          },
+          {
+            "path": "assets/CityChunk-CPJ7b5BF.js",
+            "bytes": 20824,
+            "gzipBytes": 4784
+          },
+          {
+            "path": "assets/cityLod-DMexsfpX.js",
+            "bytes": 1312,
+            "gzipBytes": 758
+          },
+          {
+            "path": "assets/layoutStore-LVNlsXAB.js",
+            "bytes": 6323,
+            "gzipBytes": 2484
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          },
+          {
+            "path": "assets/excavationPreview-Be5L2sad.js",
+            "bytes": 83,
+            "gzipBytes": 100
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          },
+          {
+            "path": "assets/BridgeLever-B-z5ttvL.css",
+            "bytes": 359,
+            "gzipBytes": 250
+          }
+        ]
+      },
+      "src/worldBuilder/state/builderActions.ts": {
+        "entry": {
+          "path": "assets/builderActions-DQcADbLB.js",
+          "bytes": 1125,
+          "gzipBytes": 544
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7270325,
+          "gzipBytes": 1812041
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4184839,
+          "gzipBytes": 1021936
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/builderActions-DQcADbLB.js",
+            "bytes": 1125,
+            "gzipBytes": 544
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/layoutStore-LVNlsXAB.js",
+            "bytes": 6323,
+            "gzipBytes": 2484
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/builderActions-B14DFvwf.js",
+            "bytes": 18663,
+            "gzipBytes": 7061
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      },
+      "src/worldBuilder/state/builderStore.ts": {
+        "entry": {
+          "path": "assets/builderStore-BlmhR_hq.js",
+          "bytes": 351,
+          "gzipBytes": 224
+        },
+        "inInitialClosure": false,
+        "inMainClosure": false,
+        "staticJavaScript": {
+          "bytes": 7244565,
+          "gzipBytes": 1802176
+        },
+        "incrementalJavaScriptAfterMain": {
+          "bytes": 4159079,
+          "gzipBytes": 1012071
+        },
+        "staticCss": {
+          "bytes": 175654,
+          "gzipBytes": 32832
+        },
+        "incrementalCssAfterMain": {
+          "bytes": 0,
+          "gzipBytes": 0
+        },
+        "files": [
+          {
+            "path": "assets/builderStore-BlmhR_hq.js",
+            "bytes": 351,
+            "gzipBytes": 224
+          },
+          {
+            "path": "assets/vehicleCatalog-DCTWuFRW.js",
+            "bytes": 4100248,
+            "gzipBytes": 991172
+          },
+          {
+            "path": "assets/assetCatalog-CJ2PfEDF.js",
+            "bytes": 8109,
+            "gzipBytes": 1205
+          },
+          {
+            "path": "assets/roadCatalog-CCrajYGa.js",
+            "bytes": 384030,
+            "gzipBytes": 71019
+          },
+          {
+            "path": "assets/vanilla-CspNxec2.js",
+            "bytes": 7829,
+            "gzipBytes": 3032
+          },
+          {
+            "path": "assets/chunk-BpHgzDew.js",
+            "bytes": 637,
+            "gzipBytes": 389
+          },
+          {
+            "path": "assets/layoutDocument-BoTlRtz8.js",
+            "bytes": 38716,
+            "gzipBytes": 13331
+          },
+          {
+            "path": "assets/catalog-DAJpQuy5.js",
+            "bytes": 23944,
+            "gzipBytes": 4641
+          },
+          {
+            "path": "assets/sockets-Ch-MP3qo.js",
+            "bytes": 1322,
+            "gzipBytes": 703
+          },
+          {
+            "path": "assets/worldProjectStore-CRJAiATW.js",
+            "bytes": 16489,
+            "gzipBytes": 5921
+          },
+          {
+            "path": "assets/index-TD1NGQUl.js",
+            "bytes": 1495459,
+            "gzipBytes": 378705
+          },
+          {
+            "path": "assets/modulepreload-polyfill-CL98Pt0W.js",
+            "bytes": 698,
+            "gzipBytes": 392
+          },
+          {
+            "path": "assets/preload-helper-CB0NPanO.js",
+            "bytes": 1199,
+            "gzipBytes": 685
+          },
+          {
+            "path": "assets/react-three-fiber.esm-DWDPAL6B.js",
+            "bytes": 159865,
+            "gzipBytes": 50704
+          },
+          {
+            "path": "assets/jsx-runtime-DPKIG8yE.js",
+            "bytes": 424,
+            "gzipBytes": 296
+          },
+          {
+            "path": "assets/three.module-DGWkHxqf.js",
+            "bytes": 714248,
+            "gzipBytes": 184624
+          },
+          {
+            "path": "assets/garagePointLights-CROusnpo.js",
+            "bytes": 180193,
+            "gzipBytes": 56132
+          },
+          {
+            "path": "assets/compiler-runtime-94X1wodS.js",
+            "bytes": 261,
+            "gzipBytes": 225
+          },
+          {
+            "path": "assets/DRACOLoader-Bmi8Qlkv.js",
+            "bytes": 6475,
+            "gzipBytes": 2688
+          },
+          {
+            "path": "assets/GLTFLoader-CbDt5W3y.js",
+            "bytes": 43461,
+            "gzipBytes": 12571
+          },
+          {
+            "path": "assets/BufferGeometryUtils-ay0e-oj9.js",
+            "bytes": 4803,
+            "gzipBytes": 1406
+          },
+          {
+            "path": "assets/embeddedTextureImages-YrhZgisL.js",
+            "bytes": 405,
+            "gzipBytes": 287
+          },
+          {
+            "path": "assets/AssetBoundary-4e31cJSr.js",
+            "bytes": 410,
+            "gzipBytes": 248
+          },
+          {
+            "path": "assets/LiveGarage-DzpvCcWx.js",
+            "bytes": 33338,
+            "gzipBytes": 12201
+          },
+          {
+            "path": "assets/garageDoorLayout-C8Qe1BHj.js",
+            "bytes": 684,
+            "gzipBytes": 433
+          },
+          {
+            "path": "assets/prepareGarageDisplay-COQAxqYE.js",
+            "bytes": 10635,
+            "gzipBytes": 4437
+          },
+          {
+            "path": "assets/garageEffects-fJLbCPni.js",
+            "bytes": 6274,
+            "gzipBytes": 2463
+          },
+          {
+            "path": "assets/garagePaintedFinish-57CAsP2N.js",
+            "bytes": 216,
+            "gzipBytes": 167
+          },
+          {
+            "path": "assets/poke-CQVg0YJt.js",
+            "bytes": 463,
+            "gzipBytes": 331
+          },
+          {
+            "path": "assets/garageRoomElement-rRd8hDoa.js",
+            "bytes": 104,
+            "gzipBytes": 121
+          },
+          {
+            "path": "assets/builderStore-EvnDysQp.js",
+            "bytes": 3275,
+            "gzipBytes": 1423
+          }
+        ],
+        "cssFiles": [
+          {
+            "path": "assets/index-CKmhmCbj.css",
+            "bytes": 175654,
+            "gzipBytes": 32832
+          }
+        ]
+      }
+    }
+  }
+}

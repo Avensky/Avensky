@@ -1,0 +1,981 @@
+{
+  "metadata": {
+    "head": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+    "node": "v24.22.3",
+    "threeRevision": "181",
+    "typescript": "5.9.3",
+    "auditScriptSha256": "33bb4c73010cf3ce4fa7a636343f983575a0dbe8ea355268e4d96b2d3b318f51",
+    "method": "Current TypeScript AST extracts production useFrame callbacks; dependencies are explicit Three-only fixtures. Actual shared shadow/reflection helpers are called directly. Counts/assertions only, with no React mount, GLB load, WebGL, CPU timing or FPS claim.",
+    "scope": "Counts describe normal visual authored-layout mode. Collision-only/force-detail gates are exercised separately. Generated documents are distinct from installed documents and live server snapshots; missing installed files are reported explicitly."
+  },
+  "maps": {
+    "generated": [
+      {
+        "id": "harbor_canal_red",
+        "origin": "Current generator, using committed build-script seed/default; not an installed/live snapshot",
+        "seed": 417,
+        "objects": 1110,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "id": "harbor_canal_blue",
+        "origin": "Current generator, using committed build-script seed/default; not an installed/live snapshot",
+        "seed": 1030,
+        "objects": 1110,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "id": "harbor_canal_fleet",
+        "origin": "Current generator, using committed build-script seed/default; not an installed/live snapshot",
+        "seed": 1643,
+        "objects": 1185,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "id": "coastal_district",
+        "origin": "Current generator, using committed build-script seed/default; not an installed/live snapshot",
+        "seed": 1,
+        "objects": 76,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 3,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 11,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "id": "harbor_exchange",
+        "origin": "Current generator, using committed build-script seed/default; not an installed/live snapshot",
+        "objects": 160,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 0,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": []
+      }
+    ],
+    "installed": [
+      {
+        "path": "avenlab-server/src/assets/blocks/coastal_district_colliders.json",
+        "sha256": "5f8eff84741d05251ac6b5b49317acee31b4b03e1ad2618de3bb5091e7e79220",
+        "id": "coastal_district",
+        "origin": "Installed server document",
+        "objects": 76,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 3,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 11,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_blue_colliders.json",
+        "sha256": "65fec79cdc574e4ac07a4b2208874283255792d59178d0e31dfcfbcb2c7f6df5",
+        "id": "harbor_canal_blue",
+        "origin": "Installed server document",
+        "objects": 1110,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_fleet_classic_colliders.json",
+        "sha256": "84c218bb2fb2d2b87444e08d89f8bd67872fc15fb2a7c7bb454363a89f05606a",
+        "id": "harbor_canal_fleet_classic",
+        "origin": "Installed server document",
+        "objects": 417,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_fleet_colliders.json",
+        "sha256": "44c74cdcd2c543603536eb906e5cf6af97a198908de0935044a5e866b478cc41",
+        "id": "harbor_canal_fleet",
+        "origin": "Installed server document",
+        "objects": 1185,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_canal_red_colliders.json",
+        "sha256": "1b1dfaf0d4d75f5104c4b8226a265a8e64b339137573c4949a5128ec617ffde3",
+        "id": "harbor_canal_red",
+        "origin": "Installed server document",
+        "objects": 1110,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "base",
+            "asset": "/models/world/garage.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_exchange_colliders.json",
+        "sha256": "d1250805538eca19877f455021d8e0804a65ef6f736e5a3b14a12f87f9a4fb9a",
+        "id": "harbor_exchange",
+        "origin": "Installed server document",
+        "objects": 160,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 0,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": []
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_gate_colliders.json",
+        "sha256": "6c9e91c2457af4d225a026bf9de21b398f5c0d20a7a64570ca053255abb02c3a",
+        "id": "harbor_gate",
+        "origin": "Installed server document",
+        "objects": 1209,
+        "kitPlacements": 10,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 6,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 46,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": []
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/harbor_loop_colliders.json",
+        "sha256": "9359bc49e8997726c2047a8df50ad256408a4ccd9173529019ffc3b9a7ffe5c4",
+        "id": "harbor_loop",
+        "origin": "Installed server document",
+        "objects": 689,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 0,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 2,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": []
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/road_jump_lab_colliders.json",
+        "sha256": "7b5f359eb843a59201884b3a0fd650943ab40ca3515c7e194dc77072ea4fc062",
+        "id": "road_jump_lab",
+        "origin": "Installed server document",
+        "objects": 15,
+        "kitPlacements": 0,
+        "roadPlacements": 6,
+        "autoRoadPlacements": 6,
+        "modelPlacements": 0,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "blocks",
+            "asset": "/models/chuncks/chunck_0,0_2x2_blocks_centered.glb"
+          },
+          {
+            "id": "roads",
+            "asset": "/models/chuncks/chunck_0,0_2x2_roads.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/road_precision_colliders.json",
+        "sha256": "d8f57cf1a378132f4f89783239afdbbd5a1b4f5c744edf528612ca8238b0ee46",
+        "id": "road_precision",
+        "origin": "Installed server document",
+        "objects": 4,
+        "kitPlacements": 0,
+        "roadPlacements": 4,
+        "autoRoadPlacements": 4,
+        "modelPlacements": 0,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "blocks",
+            "asset": "/models/chuncks/chunck_0,0_2x2_blocks_centered.glb"
+          },
+          {
+            "id": "roads",
+            "asset": "/models/chuncks/chunck_0,0_2x2_roads.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/streaming_endless_city_colliders.json",
+        "sha256": "43d955d6646a04bca8b21f65d4fb88d53dad9ac368456a160ce07d3ae7475264",
+        "id": "streaming_endless_city",
+        "origin": "Installed server document",
+        "objects": 1245,
+        "kitPlacements": 0,
+        "roadPlacements": 0,
+        "autoRoadPlacements": 0,
+        "modelPlacements": 1,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "overlay",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            3,
+            3
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "blocks",
+            "asset": "/models/chuncks/chunck_0,0_2x2_blocks_centered.glb"
+          },
+          {
+            "id": "roads",
+            "asset": "/models/chuncks/chunck_0,0_2x2_roads.glb"
+          }
+        ]
+      },
+      {
+        "path": "avenlab-server/src/assets/blocks/workshop_yard_colliders.json",
+        "sha256": "75c613da77a8033e3dcce4ee9ae64458962c5270aa9db23ebc1566df1a7157f1",
+        "id": "workshop_yard",
+        "origin": "Installed server document",
+        "objects": 3,
+        "kitPlacements": 0,
+        "roadPlacements": 1,
+        "autoRoadPlacements": 1,
+        "modelPlacements": 1,
+        "parkedVehiclePlacements": 0,
+        "buildingPlacements": 0,
+        "authoredRepeat": false,
+        "base": "replace",
+        "layout": {
+          "kind": "fixed_grid",
+          "origin": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ]
+        },
+        "declaredVisuals": [
+          {
+            "id": "blocks",
+            "asset": "/models/chuncks/chunck_0,0_2x2_blocks_centered.glb"
+          },
+          {
+            "id": "roads",
+            "asset": "/models/chuncks/chunck_0,0_2x2_roads.glb"
+          }
+        ]
+      }
+    ],
+    "renderPresets": {
+      "BASELINE_SETTINGS": {
+        "environmentMode": "collider",
+        "cityQuality": "fast",
+        "shadows": false
+      },
+      "LOW_DETAIL": {
+        "environmentMode": "glb",
+        "cityQuality": "fast",
+        "shadows": false
+      }
+    },
+    "livePersistedSettings": "Unknown; no signed-in browser or running renderer inspected."
+  },
+  "lod": {
+    "kit": [
+      {
+        "frames": 60,
+        "placements": 10,
+        "mode": {},
+        "counts": {
+          "callbacks": 600,
+          "distanceQueries": 600,
+          "updateWorldMatrixCalls": 4200,
+          "localMatrixComposes": 4200,
+          "statePublications": 10
+        },
+        "hierarchy": "Synthetic minimal CityScene subtree: Scene + city-scene + city-chunk + chunk-position + authored-world + placement + KitMesh. Extra application ancestors and renderer work excluded."
+      },
+      {
+        "frames": 60,
+        "placements": 10,
+        "mode": {
+          "collisionOnly": true
+        },
+        "counts": {
+          "callbacks": 600,
+          "distanceQueries": 0,
+          "updateWorldMatrixCalls": 0,
+          "localMatrixComposes": 0,
+          "statePublications": 0
+        },
+        "hierarchy": "Synthetic minimal CityScene subtree: Scene + city-scene + city-chunk + chunk-position + authored-world + placement + KitMesh. Extra application ancestors and renderer work excluded."
+      },
+      {
+        "frames": 60,
+        "placements": 10,
+        "mode": {
+          "forceDetail": true
+        },
+        "counts": {
+          "callbacks": 600,
+          "distanceQueries": 0,
+          "updateWorldMatrixCalls": 0,
+          "localMatrixComposes": 0,
+          "statePublications": 0
+        },
+        "hierarchy": "Synthetic minimal CityScene subtree: Scene + city-scene + city-chunk + chunk-position + authored-world + placement + KitMesh. Extra application ancestors and renderer work excluded."
+      }
+    ],
+    "fixtureMap": {
+      "id": "harbor_gate",
+      "installed": true
+    },
+    "roads": [
+      {
+        "frames": 60,
+        "demand": false,
+        "callbacks": 60,
+        "distanceQueries": 3,
+        "statePublications": 0,
+        "fixture": "One synthetic auto road; current harbors have zero RoadModel placements."
+      },
+      {
+        "frames": 60,
+        "demand": true,
+        "callbacks": 60,
+        "distanceQueries": 60,
+        "statePublications": 0,
+        "fixture": "One synthetic auto road; current harbors have zero RoadModel placements."
+      }
+    ],
+    "models": [
+      {
+        "frames": 60,
+        "demand": false,
+        "callbacks": 60,
+        "placements": 6,
+        "scans": 4,
+        "distanceQueries": 24,
+        "candidateVectorAllocations": 24
+      },
+      {
+        "frames": 60,
+        "demand": true,
+        "callbacks": 60,
+        "placements": 6,
+        "scans": 60,
+        "distanceQueries": 360,
+        "candidateVectorAllocations": 360
+      }
+    ],
+    "buildingDemandWake": {
+      "firstFrameSeconds": 0,
+      "cameraJumpFrameSeconds": 0.1,
+      "cameraJumpMeters": 500,
+      "remainsNearAfterJump": true,
+      "correctedOnAnotherFrameAtSeconds": 0.3,
+      "followupInvalidationInCallback": false,
+      "scope": "Existing HarborBuildingLods behavior under a single final demanded render; not a measured visible pop or frame time."
+    }
+  },
+  "sharedCityFrameWork": [
+    {
+      "preparedVisuals": 1,
+      "visualIds": [
+        "buildings-0"
+      ],
+      "shadows": true,
+      "syntheticNonLightNodes": 1000,
+      "shadowLights": 3,
+      "shadowFacesPerVisual": [
+        8
+      ],
+      "counts": {
+        "callbacks": 1,
+        "cameraUpdates": 1,
+        "cameraFrustumBuilds": 1,
+        "shadowCollections": 1,
+        "visibleNodeVisits": 1007,
+        "lightShadowMatrixUpdates": 8
+      },
+      "equalCameraFrustaAcrossVisuals": true,
+      "equalShadowFrustaAcrossCasters": true,
+      "scope": "One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off."
+    },
+    {
+      "preparedVisuals": 2,
+      "visualIds": [
+        "buildings-0",
+        "buildings-1"
+      ],
+      "shadows": true,
+      "syntheticNonLightNodes": 1000,
+      "shadowLights": 3,
+      "shadowFacesPerVisual": [
+        8,
+        8
+      ],
+      "counts": {
+        "callbacks": 2,
+        "cameraUpdates": 2,
+        "cameraFrustumBuilds": 2,
+        "shadowCollections": 2,
+        "visibleNodeVisits": 2016,
+        "lightShadowMatrixUpdates": 16
+      },
+      "equalCameraFrustaAcrossVisuals": true,
+      "equalShadowFrustaAcrossCasters": true,
+      "scope": "One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off."
+    },
+    {
+      "preparedVisuals": 4,
+      "visualIds": [
+        "buildings-0",
+        "buildings-1",
+        "buildings-2",
+        "buildings-3"
+      ],
+      "shadows": true,
+      "syntheticNonLightNodes": 1000,
+      "shadowLights": 3,
+      "shadowFacesPerVisual": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "counts": {
+        "callbacks": 4,
+        "cameraUpdates": 4,
+        "cameraFrustumBuilds": 4,
+        "shadowCollections": 4,
+        "visibleNodeVisits": 4040,
+        "lightShadowMatrixUpdates": 32
+      },
+      "equalCameraFrustaAcrossVisuals": true,
+      "equalShadowFrustaAcrossCasters": true,
+      "scope": "One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off."
+    },
+    {
+      "preparedVisuals": 2,
+      "visualIds": [
+        "blocks",
+        "roads"
+      ],
+      "shadows": true,
+      "syntheticNonLightNodes": 1000,
+      "shadowLights": 3,
+      "shadowFacesPerVisual": [
+        8,
+        0
+      ],
+      "counts": {
+        "callbacks": 2,
+        "cameraUpdates": 2,
+        "cameraFrustumBuilds": 2,
+        "shadowCollections": 1,
+        "visibleNodeVisits": 1008,
+        "lightShadowMatrixUpdates": 8
+      },
+      "equalCameraFrustaAcrossVisuals": true,
+      "equalShadowFrustaAcrossCasters": true,
+      "scope": "One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off."
+    },
+    {
+      "preparedVisuals": 2,
+      "visualIds": [
+        "blocks",
+        "roads"
+      ],
+      "shadows": false,
+      "syntheticNonLightNodes": 1000,
+      "shadowLights": 3,
+      "shadowFacesPerVisual": [
+        0,
+        0
+      ],
+      "counts": {
+        "callbacks": 2,
+        "cameraUpdates": 2,
+        "cameraFrustumBuilds": 2,
+        "shadowCollections": 0,
+        "visibleNodeVisits": 0,
+        "lightShadowMatrixUpdates": 0
+      },
+      "equalCameraFrustaAcrossVisuals": true,
+      "equalShadowFrustaAcrossCasters": true,
+      "scope": "One frame with explicit synthetic scene size; not a live map count. Roads skip shadow collections, as does every visual when shadows are off."
+    }
+  ],
+  "preview": {
+    "policies": [
+      {
+        "name": "desktop-active",
+        "renderOwner": "LiveGarage",
+        "frameloop": "always",
+        "compactClockEnabled": false
+      },
+      {
+        "name": "queue-paused",
+        "renderOwner": "LiveGarage",
+        "frameloop": "demand",
+        "compactClockEnabled": false
+      },
+      {
+        "name": "compact-active",
+        "renderOwner": "LiveGarage",
+        "frameloop": "demand",
+        "compactClockEnabled": true
+      },
+      {
+        "name": "preference-reduced-motion",
+        "renderOwner": "LiveGarage",
+        "frameloop": "demand",
+        "compactClockEnabled": false
+      },
+      {
+        "name": "held-garage-during-world-handoff",
+        "renderOwner": "LiveGarage",
+        "frameloop": "never",
+        "compactClockEnabled": false
+      },
+      {
+        "name": "entry-without-workshop",
+        "renderOwner": "LiveGarage",
+        "frameloop": "demand",
+        "compactClockEnabled": false
+      }
+    ],
+    "worldPolicies": [
+      {
+        "name": "active-world",
+        "renderOwner": "FullCanvas",
+        "frameloop": "always"
+      },
+      {
+        "name": "authoring",
+        "renderOwner": "FullCanvas",
+        "frameloop": "demand"
+      },
+      {
+        "name": "world-under-loading-cover",
+        "renderOwner": "FullCanvas",
+        "frameloop": "always",
+        "reason": "The cover hides the incoming world while it prepares its first frame; LiveGarage holds the outgoing frame separately."
+      }
+    ],
+    "reflections": [
+      {
+        "name": "desktop-floor",
+        "inputRenderFrames": 120,
+        "syntheticFps": 60,
+        "timed": true,
+        "configuredRates": {
+          "floor": 24
+        },
+        "captures": {
+          "floor": 40,
+          "wall": 0
+        },
+        "maxCapturesPerFrame": 1,
+        "scope": "Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded."
+      },
+      {
+        "name": "compact-floor",
+        "inputRenderFrames": 60,
+        "syntheticFps": 30,
+        "timed": true,
+        "configuredRates": {
+          "floor": 15
+        },
+        "captures": {
+          "floor": 30,
+          "wall": 0
+        },
+        "maxCapturesPerFrame": 1,
+        "scope": "Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded."
+      },
+      {
+        "name": "desktop-fitting-floor-and-wall",
+        "inputRenderFrames": 120,
+        "syntheticFps": 60,
+        "timed": true,
+        "configuredRates": {
+          "floor": 12,
+          "wall": 24
+        },
+        "captures": {
+          "floor": 24,
+          "wall": 36
+        },
+        "maxCapturesPerFrame": 1,
+        "scope": "Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded."
+      },
+      {
+        "name": "reduced-motion-one-demanded-frame",
+        "inputRenderFrames": 1,
+        "syntheticFps": 60,
+        "timed": false,
+        "configuredRates": {
+          "floor": 12,
+          "wall": 24
+        },
+        "captures": {
+          "floor": 1,
+          "wall": 1
+        },
+        "maxCapturesPerFrame": 2,
+        "scope": "Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded."
+      },
+      {
+        "name": "settled-demand-no-frame",
+        "inputRenderFrames": 0,
+        "syntheticFps": 60,
+        "timed": true,
+        "configuredRates": {
+          "floor": 12,
+          "wall": 24
+        },
+        "captures": {
+          "floor": 0,
+          "wall": 0
+        },
+        "maxCapturesPerFrame": 0,
+        "scope": "Both planes front-facing, floor submitted first, stationary inputs, original capture replaced with a counter; actual render passes, pixels, GPU time and occlusion excluded."
+      }
+    ]
+  },
+  "evidence": {
+    "src/worldBuilder/mapKit/KitMesh.tsx": {
+      "sha256": "8e5b276fed845b1f656461074b024a6638768cd20f0cb1edb2ffad87882bbef5",
+      "KitMesh": {
+        "line": 87,
+        "callbackSha256": "c3b87a664a93001892a692006e2c15973d788939af38e6ad2144af5347556df8"
+      }
+    },
+    "src/worldBuilder/roads/RoadMeshes.tsx": {
+      "sha256": "f17d822c60604feb26d0b07473bc1dd3c25c913ca211f1f603e51288f3214c74",
+      "RoadModel": {
+        "line": 217,
+        "callbackSha256": "ed0f89fc20a89201474031af2aef7656193d69fe7212ef740eb1101b434dd4e5"
+      }
+    },
+    "src/worldBuilder/models/ModelMeshes.tsx": {
+      "sha256": "619f5f90c39100021e8e6e5dadd9e1bc7060baf3fe3dc41865df763f64a4ff89",
+      "ModelInstances": {
+        "line": 303,
+        "callbackSha256": "09604fea800abac765b5c1c0efcf2d75f089a13dc96f48d63b6f0776a71a2f45"
+      }
+    },
+    "src/world/props/HarborStructures.tsx": {
+      "sha256": "57d1e1b5319654522599be84bb25c20b7c0ec7944d84d88e17e1ac7fa565b4fb",
+      "HarborBuildingLods": {
+        "line": 210,
+        "callbackSha256": "09d76f377900db8e7a674fe1552fb096ac14a86aa0d1dbd9338ce693f36a625f"
+      }
+    },
+    "src/world/CityStreaming.tsx": {
+      "sha256": "75fdfb3d48c89d36070797293aa19e75c55a400347889daa5d17d6caf90cf9b1",
+      "PreparedCityAsset": {
+        "line": 399,
+        "callbackSha256": "2d20cfe18128196da39e9094f4739582e6923a63fcb0dce1785ba9e49d12b74f"
+      }
+    },
+    "src/world/cityShadows.ts": {
+      "sha256": "6f58347914adac0006ef7f9a6d0b6828b0c3256337b477e3885fae253e1cf907"
+    },
+    "src/game/preview/garageFloorEffects.ts": {
+      "sha256": "7f07b4184fd03e33cac674962627a370fe141b7a2a6fc959baee6ab0fa8629fe"
+    },
+    "src/FullCanvas.tsx": {
+      "sha256": "30780129862f935c71d6587cc3148debad39c3c85fdc8c392701a71104a92ff2"
+    },
+    "src/game/preview/LiveGarage.tsx": {
+      "sha256": "63564ffe54ea1e416cbc00f9d2eb0b4dcb59c131edec30dc2f277873faa7952c"
+    },
+    "src/store/presentation/renderSettingsStore.ts": {
+      "sha256": "9f7e79f5d1e308f6157c25552f4f6315ab2a03e6f06934d359c8629f7a729788"
+    }
+  }
+}
