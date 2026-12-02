@@ -235,6 +235,11 @@ skirt, heel, sleeve, hair style or future character model.
   Actions: 122 passed, with no failures or skips. The local-cabin obstruction
   regression also mounts the actual R3F
   transition component and verifies that remote cars and walls still block.
+- The exact command in `.github/workflows/driving-controls.yml`, using
+  `node --test --test-concurrency=1` and that workflow's test list, passed 128
+  tests with no failures or skips. The shared HUD test explicitly exercises
+  preparation, cancellation, late/partial readiness, a single accepted request,
+  rejection recovery and the controller interaction button.
 - `npm --prefix frontend run typecheck` passed. The production build command
   `VITE_DEPLOY_ENV=staging VITE_RUST_WS_URL=wss://api-staging.avensky.com/ws/ npm --prefix frontend run build -- --mode staging`
   passed; the existing large-bundle warnings remain.

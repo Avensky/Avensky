@@ -155,7 +155,9 @@ test("two signed-in drivers share Tech Yard arrivals, Uri's conversation and one
       const reply = await result;
       assert.equal(reply.walking, true, reply.message);
     }
-    await Promise.all(drivers.map(driver => driver.wait(packet => packet.type === "hub_actors" && packet.actors.length === 2)));
+    await Promise.all(drivers.map(driver => driver.wait(packet => packet.type === "hub_actors"
+      && packet.actors.length === 2
+      && packet.actors.every(actor => !actor.transition && actor.grounded))));
     const initial = await Promise.all(drivers.map(driver => driver.ok("uri_get")));
     for (const value of initial) assert.equal(value.uri.stage, "meet");
     const uri = initial[0].uri, mutation = { world_id: world, revision: uri.revision };
