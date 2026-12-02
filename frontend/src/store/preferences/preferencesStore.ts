@@ -48,6 +48,8 @@ export type Preferences = {
   theme: UITheme;
   menuHeaderStyle: MenuHeaderStyle;
   inputDevice: MenuInputPreference;
+  /** Dismissible driving key labels; never disables the controls themselves. */
+  drivingHints: boolean;
   vehicleCosmetics: Pick<VehicleCosmetics,"matchCockpit">;
   garageEffects: GarageEffects;
   ignitionVisibility: "always" | "hidden";
@@ -104,6 +106,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: DEFAULT_GARAGE_THEME,
   menuHeaderStyle: "angled",
   inputDevice: "browser",
+  drivingHints: true,
   vehicleCosmetics: {matchCockpit:DEFAULT_VEHICLE_COSMETICS.matchCockpit},
   garageEffects: DEFAULT_GARAGE_EFFECTS,
   ignitionVisibility: "always",
@@ -193,6 +196,7 @@ export function sanitizePreferences(value: unknown): Preferences {
     inputDevice: typeof data.inputDevice === "string" && Object.hasOwn(MENU_INPUT_LABELS, data.inputDevice)
       ? data.inputDevice
       : DEFAULT_PREFERENCES.inputDevice,
+    drivingHints: data.drivingHints !== false,
     vehicleCosmetics: {matchCockpit:sanitizeVehicleCosmetics(data.vehicleCosmetics).matchCockpit},
     garageEffects: sanitizeGarageEffects(data.garageEffects),
     ignitionVisibility: data.ignitionVisibility === "hidden" ? "hidden" : "always",

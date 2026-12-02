@@ -405,6 +405,26 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
         assert.equal(saved.hudGroups.parking, true);
       },
     );
+    await t.test("Controls restores dismissed driving hints for every input device without changing bindings", async () => {
+      const bindings = { ...prefs.getState().bindings };
+      for (const name of ["Keyboard", "Controller", "HUD"]) {
+        await act(async () => prefs.getState().update({ drivingHints: false }));
+        await render(h(SettingsMenu));
+        const tab = [...document.querySelectorAll('[role="tab"]')].find(node => node.textContent === name);
+        await act(async () => tab.click());
+        const row = document.querySelector('[data-menu-row="driving-hints"]');
+        assert(row, `${name} exposes driving help visibility`);
+        assert.match(row.textContent, /Hide/);
+        await act(async () => row.focus());
+        await act(async () => window.dispatchEvent(new CustomEvent("avenlab:panel-action", { detail: "activate" })));
+        assert.equal(prefs.getState().drivingHints, true);
+        assert.match(document.querySelector('[data-menu-row="driving-hints"]').textContent, /Show/);
+        assert.deepEqual(prefs.getState().bindings, bindings);
+      }
+      assert.equal(sanitizePreferences({}).drivingHints, true);
+      assert.equal(sanitizePreferences({ drivingHints: false }).drivingHints, false);
+      assert.equal(sanitizePreferences({ drivingHints: "false" }).drivingHints, true);
+    });
     await t.test(
       "HUD map size applies live, persists, and supports pointer and controller menu actions",
       async () => {

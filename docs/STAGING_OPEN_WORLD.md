@@ -9,12 +9,30 @@ LT brakes/reverses in automatic Drive and B is the held e-brake. Use **C or F6**
 on keyboard, **View** on controller, or **Camera** on screen to cycle Chase,
 Driver and Overhead. Use **F / Y / Actions → Get out** after stopping; the same
 contextual action gets back in beside your own car. The **Camera + Actions** row
-stays available when instrument groups are hidden. Actions replaces the Comms
-button in the map/radio stack and also opens Comms, Map, Mission Log and Controls.
+stays available when instrument groups are hidden. A direct **Comms** button
+now sits above the right-side driving equipment, with its own 44px row so it
+does not cover the parking brake or pedals. On foot it sits above the nearby
+action buttons. It stays reachable with hidden widgets and does not move when
+the map expands. Actions also opens Comms, Map, Mission Log and Controls.
 Use Shift+C or controller LB+RB+View to open it; Esc/B returns one level. Comms
 commands remain explicitly local previews. See the
 [full driving controls](DRIVING_CONTROLS.md) for remapping, garage controls and
 the separate latched parking lever.
+
+Use **Clear** beside the driving-key hints, or **Actions → Clear popups**, to
+remove that help strip. The choice survives menus and reloads. Restore it via
+**Actions → Controls → Driving hints → Show**. Private garage driving uses the
+same preference; Camera, Park, Retry and the actual driving controls remain.
+
+Metal guardrails and crowd-barrier panels give way slightly sooner under a
+solid car impact. The server now uses 4,000 rather than 5,000 joules per impact
+damage point for these metal panels. Parking bumps and shallow grazes still
+leave them intact; authored non-destructible scenery and structural concrete
+keep their existing rules. This uses the same shared damage and collider state.
+Impacts exactly along the length of a rail retain the existing broadside-normal
+rule. Native tests cover a starter BRZ hitting installed Harbor geometry
+directly, at 45 degrees and against a rotated panel, plus parking, grazing and
+protected barriers. These tests are separate from a physical phone playtest.
 
 ### Read quests without covering the road
 

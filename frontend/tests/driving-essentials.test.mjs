@@ -69,6 +69,8 @@ test("live essentials retain Camera and route contextual interactions through Ac
       assert.match(cameraButton().textContent, /CCameraChase/);
       assert.equal(launcher().getAttribute("aria-label"), "Open actions");
       assert.equal(document.querySelectorAll("[data-actions-launcher]").length, 1);
+      assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
+      assert(document.querySelector('.drive-comms-fallback[data-driving-controls] [data-comms-launcher]'), "hidden keyboard HUD retains a direct reachable Comms entry");
       assert.equal(document.querySelector(".driving-exit-action"), null);
       assert.equal(document.querySelector(".driving-help-action"), null);
       assert.equal(document.querySelector(".hub-actions"), null, "the old driving exit chip is not duplicated");
@@ -84,6 +86,27 @@ test("live essentials retain Camera and route contextual interactions through Ac
       assert.equal(input.getState().input.throttle, 1);
       await act(async () => cameraButton().click());
       assert.equal(game.getState().camera, "BIRDS_EYE");
+      input.getState().releaseControls();
+    });
+    await t.test("driving hint dismissal persists through menus and reload hydration without changing inputs", async () => {
+      input.getState().setAnalogFromSource("keyboard", { throttle: .6, brake: .4 });
+      await act(async () => document.querySelector('[aria-label="Clear driving hints"]').click());
+      assert.equal(document.querySelector(".driving-brake-hints"), null);
+      assert(cameraButton()); assert(launcher());
+      assert.equal(input.getState().input.throttle, .6);
+      assert.equal(input.getState().input.brake, .4);
+      const saved = localStorage.getItem("avenlab-preferences-v1");
+      assert.equal(JSON.parse(saved).state.drivingHints, false);
+      await openActions(); await closeActions();
+      assert.equal(document.querySelector(".driving-brake-hints"), null, "closing Actions must not restore dismissed help");
+      await act(async () => {
+        preferences.getState().update({ drivingHints: true });
+        localStorage.setItem("avenlab-preferences-v1", saved);
+        await preferences.persist.rehydrate();
+      });
+      assert.equal(document.querySelector(".driving-brake-hints"), null, "device preference survives hydration");
+      await act(async () => preferences.getState().update({ drivingHints: true }));
+      assert.match(document.querySelector(".driving-brake-hints").textContent, /IService brake.*GE-brake · hold/);
       input.getState().releaseControls();
     });
     await t.test("scope immediately disables the camera button without changing the active view", async () => {
@@ -164,6 +187,8 @@ test("live essentials retain Camera and route contextual interactions through Ac
       assert.match(action.textContent, /Get in BRZ/);
       assert.equal(document.querySelector(".hub-move-stick"), null);
       assert(document.querySelector(".hub-actions [data-actions-launcher]"), "walking exposes the same Actions entry point");
+      assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
+      assert(document.querySelector(".hub-actions .hub-comms-slot [data-comms-launcher]"), "walking keeps Comms beside the interaction controls");
       const count = sent.filter(value => value.type === "hub_interact").length;
       await act(async () => action.click());
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "re-entry also waits for the actual assets");

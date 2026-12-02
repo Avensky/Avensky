@@ -26,16 +26,17 @@ export function tacticalInputAllowed() {
 }
 let sequence=0;
 export type TacticalActionId="context"|"camera"|"comms"|"map"|"missions"|"controls";
-export const useTacticalStore=create<{session:string|null;actionFocus:TacticalActionId|null;ping:LocalPing|null;preview:LocalCommandPreview|null;lastPing:number;lastCommand:number;sync:(session:string|null)=>void;expire:(now:number)=>void;clearPing:()=>void}>((set,get)=>({
-  session:null,actionFocus:"context",ping:null,preview:null,lastPing:-Infinity,lastCommand:-Infinity,
-  sync:session=>{if(get().session!==session)set({session,actionFocus:"context",ping:null,preview:null,lastPing:-Infinity,lastCommand:-Infinity});},
+export type TacticalEntry="actions"|"comms";
+export const useTacticalStore=create<{session:string|null;entry:TacticalEntry;actionFocus:TacticalActionId|null;ping:LocalPing|null;preview:LocalCommandPreview|null;lastPing:number;lastCommand:number;sync:(session:string|null)=>void;expire:(now:number)=>void;clearPing:()=>void}>((set,get)=>({
+  session:null,entry:"actions",actionFocus:"context",ping:null,preview:null,lastPing:-Infinity,lastCommand:-Infinity,
+  sync:session=>{if(get().session!==session)set({session,entry:"actions",actionFocus:"context",ping:null,preview:null,lastPing:-Infinity,lastCommand:-Infinity});},
   expire:now=>{const s=get();if(s.ping&&!activeLocalPing(s.ping,s.session,now))set({ping:null});if(s.preview&&now>=s.preview.expiresAt)set({preview:null});},
   clearPing:()=>set({ping:null}),
 }));
-export function openTactical() {
+export function openTactical(entry:TacticalEntry="actions") {
   if(!tacticalInputAllowed()||useUIStore.getState().overlay!==null)return false;
   useTacticalStore.getState().sync(tacticalSession());
-  useTacticalStore.setState({actionFocus:"context"});
+  useTacticalStore.setState({entry,actionFocus:"context"});
   useUIStore.getState().setOverlay("tactical");return true;
 }
 // Only invoked by the minimap after a valid tap inside its displayed area (or

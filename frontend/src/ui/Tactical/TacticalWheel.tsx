@@ -25,7 +25,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import type { MenuAction } from "../../controls/inputRouting";
 import { Minimap } from "../Minimap/Minimap";
 import { activateContextAction, contextualActions } from "./contextActions";
-import { openTactical, previewTacticalCommand, tacticalInputAllowed, tacticalSession, useTacticalStore, type TacticalActionId } from "./tacticalStore";
+import { openTactical, previewTacticalCommand, tacticalInputAllowed, tacticalSession, useTacticalStore, type TacticalActionId, type TacticalEntry } from "./tacticalStore";
 import "./tactical.css";
 
 const labels: Record<Wheel, string> = { movement: "Movement", objective: "Objective", support: "Support", awareness: "Awareness", social: "Social", vehicle: "Vehicle" };
@@ -35,29 +35,47 @@ const actionOrder: TacticalActionId[] = ["context", "camera", "comms", "map", "m
 const enabled = ':not(:disabled):not([aria-disabled="true"])';
 type Page = "actions" | "comms" | "map" | Wheel;
 
-export function TacticalLauncher({ subtitle }: { subtitle?: string }) {
+function TacticalEntryLauncher({ entry, subtitle }: { entry: TacticalEntry; subtitle?: string }) {
   const pressOwner = useMenuPressOwner(".tactical-launcher");
+  const pressedSession = useRef<string | null>(null);
   const device = useMenuInputDevice();
-  return <GameButton {...pressOwner} variant="custom" pressFeedback className="tactical-launcher chamfered-frame" data-actions-launcher
-    onPress={() => openTactical()} aria-label="Open actions" title="Actions · Shift+C · LB + RB + View">
-    <MenuIcon name="other" /><span className="tactical-launcher-label"><strong>Actions</strong>{subtitle && <small>{subtitle}</small>}</span>
-    {device !== "touch" && <span className="tactical-launcher-shortcut" aria-label={device === "controller" ? "LB plus RB plus View" : "Shift plus C"}><ControlGlyph controller={["LB", "RB", "VIEW"]} keyboard="Shift+C" /></span>}
+  const actions = entry === "actions";
+  return <GameButton {...pressOwner} variant="custom" pressFeedback className="tactical-launcher chamfered-frame"
+    data-actions-launcher={actions || undefined} data-comms-launcher={!actions || undefined}
+    onPointerDownCapture={event => { pressOwner.onPointerDownCapture(event); pressedSession.current = event.button === 0 ? tacticalSession() : null; }}
+    onPointerCancelCapture={event => { pressOwner.onPointerCancelCapture(event); pressedSession.current = null; }}
+    onPress={event => {
+      const original = pressedSession.current; pressedSession.current = null;
+      if (event.type === "pointerup" && (!original || original !== tacticalSession())) return;
+      openTactical(entry);
+    }} aria-label={actions ? "Open actions" : "Open comms"} title={actions ? "Actions · Shift+C · LB + RB + View" : "Comms · Team callouts"}>
+    <MenuIcon name={actions ? "other" : "social"} /><span className="tactical-launcher-label"><strong>{actions ? "Actions" : "Comms"}</strong>{subtitle && <small>{subtitle}</small>}</span>
+    {actions && device !== "touch" && <span className="tactical-launcher-shortcut" aria-label={device === "controller" ? "LB plus RB plus View" : "Shift plus C"}><ControlGlyph controller={["LB", "RB", "VIEW"]} keyboard="Shift+C" /></span>}
   </GameButton>;
+}
+
+export function TacticalLauncher({ subtitle }: { subtitle?: string }) {
+  return <TacticalEntryLauncher entry="actions" subtitle={subtitle} />;
+}
+
+export function CommsLauncher({ subtitle }: { subtitle?: string }) {
+  return <TacticalEntryLauncher entry="comms" subtitle={subtitle} />;
 }
 
 export function TacticalLifecycle() {
   const preview = useTacticalStore(s => s.preview), ping = useTacticalStore(s => s.ping);
   const captions = usePreferencesStore(s => s.dialogueSubtitles);
   const overlay = useUIStore(s => s.overlay);
-  const previousOverlay = useRef(overlay);
+  const entry = useTacticalStore(s => s.entry), session = useTacticalStore(s => s.session);
+  const previousSurface = useRef({ overlay, entry, session });
   useEffect(() => {
-    const previous = previousOverlay.current;
-    previousOverlay.current = overlay;
+    const previous = previousSurface.current;
+    previousSurface.current = { overlay, entry, session };
     // Role-button activation happens on a fresh press, never this closing
     // gesture's keyup. The remounted launcher is available after this commit.
-    if (previous === "tactical" && overlay === null && document.hasFocus() && !document.hidden)
-      document.querySelector<HTMLElement>("[data-actions-launcher]")?.focus({ preventScroll: true });
-  }, [overlay]);
+    if (previous.overlay === "tactical" && overlay === null && previous.session === tacticalSession() && document.hasFocus() && !document.hidden)
+      document.querySelector<HTMLElement>(previous.entry === "comms" ? "[data-comms-launcher]" : "[data-actions-launcher]")?.focus({ preventScroll: true });
+  }, [overlay, entry, session]);
   useEffect(() => {
     function sync() {
       const key = tacticalSession(), previous = useTacticalStore.getState().session, ui = useUIStore.getState();
@@ -108,7 +126,8 @@ function useContextActions(session: string | null) {
 }
 
 export function TacticalWheel() {
-  const [page, setPage] = useState<Page>("actions"), [notice, setNotice] = useState("");
+  const [openingEntry] = useState(() => useTacticalStore.getState().entry);
+  const [page, setPage] = useState<Page>(openingEntry), [notice, setNotice] = useState("");
   const ping = useTacticalStore(s => s.ping), session = useTacticalStore(s => s.session);
   const [openingSession] = useState(() => session ?? tacticalSession());
   const root = useRef<HTMLElement>(null), groupFocus = useRef<Wheel | "map">("movement");
@@ -130,7 +149,7 @@ export function TacticalWheel() {
     setNotice("");
     if (page === "map") setPage(mapParent);
     else if (isGroup) setPage("comms");
-    else if (page !== "actions") setPage("actions");
+    else if (page === "comms" && openingEntry === "actions") setPage("actions");
     else close();
   }
   function open(next: Page) {
@@ -155,7 +174,8 @@ export function TacticalWheel() {
     if (!valid()) return;
     clearScreenNotices(); dismissCombatNotices();
     useMissionRadioStore.getState().dismissCurrent();
-    setNotice("Popups cleared. Quest details remain in Mission Log.");
+    usePreferencesStore.getState().update({ drivingHints: false });
+    setNotice("Popups and driving hints cleared. Restore hints in Controls.");
   }
 
   useLayoutEffect(() => {
@@ -247,12 +267,12 @@ export function TacticalWheel() {
     <div className="tactical-panel menu-panel-frame">
       <header className="tactical-heading angled-tab-header">
         {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
-          data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent === "comms") ? "Back to Comms" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
+          data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent === "comms") ? "Back to Comms" : openingEntry === "comms" ? "Back to world" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
         <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>LOCAL PREVIEW · NOT SENT</small>}</div>
         {page === "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="clear-popups" aria-label="Clear popups" onPress={clearPopups}><span>Clear popups</span></GameButton>}
         <GameButton variant="custom" pressFeedback className="tactical-header-action tactical-close chamfered-frame" data-tactical-header="close"
-          aria-label="Close actions" onPress={close}><span>Close</span></GameButton>
+          aria-label={openingEntry === "comms" ? "Close comms" : "Close actions"} onPress={close}><span>Close</span></GameButton>
       </header>
       <div className="tactical-body" key={page}>
         {page === "actions" ? <div className="actions-grid">{actionOrder.map(id => {

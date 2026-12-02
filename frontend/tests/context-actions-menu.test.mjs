@@ -24,7 +24,7 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
   try {
     vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
-    const { TacticalWheel, TacticalLauncher, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
+    const { TacticalWheel, TacticalLauncher, CommsLauncher, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
     const { useTacticalStore: tactical, openTactical } = await load("ui/Tactical/tacticalStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
@@ -51,7 +51,7 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
     preferences.getState().update({ inputDevice: "keyboard", dialogueSubtitles: true });
     function Fixture() {
       const overlay = ui(state => state.overlay);
-      return h("div", null, h(TacticalLifecycle), overlay === "tactical" ? h(TacticalWheel) : overlay === null ? h(TacticalLauncher, { subtitle: "Get out · Comms" }) : h("div", { "data-child": overlay }, overlay));
+      return h("div", null, h(TacticalLifecycle), overlay === "tactical" ? h(TacticalWheel) : overlay === null ? h("div", null, h(TacticalLauncher, { subtitle: "Get out · Comms" }), h(CommsLauncher)) : h("div", { "data-child": overlay }, overlay));
     }
     root = createRoot(document.getElementById("root"));
     await act(async () => root.render(h(Fixture)));
@@ -132,6 +132,7 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       const bulletin = { id: "clear-test", title: "First Delivery", message: "Inez paid 500 AVB.", kind: "complete", source: "quest" };
       await act(async () => {
         source.show("Transient hint");
+        preferences.getState().update({ drivingHints: true });
         radio.getState().publish(bulletin);
         notices.setState({ lines: [{ id: 1, text: "HIT", tone: "damage", channel: "combat", slot: 0, session: "fixture", created: performance.now(), expires: performance.now() + 1600 }] });
         tile("context").focus();
@@ -145,6 +146,8 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       assert.equal(document.querySelector(".screen-notices"), null);
       assert.equal(notices.getState().lines.length, 0);
       assert.equal(radio.getState().current, null);
+      assert.equal(preferences.getState().drivingHints, false);
+      assert.match(document.querySelector(".tactical-notice").textContent, /driving hints cleared.*Restore hints in Controls/);
       assert.equal(radio.getState().history[0].id, bulletin.id);
       await act(async () => radio.getState().publish(bulletin));
       assert.equal(radio.getState().current, null, "a duplicate snapshot does not restore the cleared update");
@@ -229,6 +232,52 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       await act(async () => { launcher.dispatchEvent(new dom.window.KeyboardEvent("keyup", { code: "Enter", key: "Enter", bubbles: true })); pointer(launcher, "pointerup"); pointer(launcher, "click"); });
       assert.equal(ui.getState().overlay, null);
       await enter(); await close();
+    });
+    await t.test("direct Comms owns a fresh launcher tap, rejects swipes, and opens the category page", async () => {
+      const launcher = document.querySelector("[data-comms-launcher]");
+      assert.equal(launcher.getAttribute("aria-label"), "Open comms");
+      assert.equal(launcher.querySelector(".tactical-launcher-shortcut"), null, "Comms does not advertise the Actions shortcut");
+      await act(async () => { pointer(launcher, "pointerup"); pointer(launcher, "click"); });
+      assert.equal(ui.getState().overlay, null);
+      await act(async () => { pointer(launcher, "pointerdown"); pointer(launcher, "pointermove", { clientY: 30 }); pointer(launcher, "pointerup", { clientY: 30 }); pointer(launcher, "click"); });
+      assert.equal(ui.getState().overlay, null);
+      await act(async () => { pointer(launcher, "pointerdown"); pointer(launcher, "pointercancel"); pointer(launcher, "pointerup"); pointer(launcher, "click"); });
+      assert.equal(ui.getState().overlay, null);
+      await act(async () => { publish(); pointer(launcher, "pointerdown"); pointer(launcher, "pointerup"); });
+      assert.equal(page(), "comms"); assert.equal(tactical.getState().entry, "comms");
+      assert.equal(document.querySelector(".actions-grid"), null); assert.equal(document.activeElement, tile("movement"));
+      assert.equal(document.querySelector('[data-tactical-header="back"]').getAttribute("aria-label"), "Back to world");
+      assert.match(document.querySelector(".tactical-heading").textContent, /LOCAL PREVIEW · NOT SENT/);
+      await act(async () => { pointer(tile("movement"), "pointerup"); pointer(tile("movement"), "click"); });
+      assert.equal(page(), "comms", "the opening release cannot select its newly revealed category");
+    });
+    await t.test("direct Comms groups and Map return locally, then Back restores the Comms launcher", async () => {
+      await click(tile("vehicle")); assert.equal(page(), "vehicle");
+      await dispatch("back"); assert.equal(page(), "comms"); assert.equal(document.activeElement, tile("vehicle"));
+      await click(tile("map")); assert.equal(page(), "map");
+      assert.equal(document.querySelector('[data-tactical-header="back"]').getAttribute("aria-label"), "Back to Comms");
+      await dispatch("back"); assert.equal(page(), "comms"); assert.equal(document.activeElement, tile("map"));
+      await dispatch("back"); assert.equal(ui.getState().overlay, null);
+      const launcher = document.querySelector("[data-comms-launcher]"); assert.equal(document.activeElement, launcher);
+      await act(async () => { launcher.dispatchEvent(new dom.window.KeyboardEvent("keyup", { code: "Enter", key: "Enter", bubbles: true })); pointer(launcher, "pointerup"); pointer(launcher, "click"); });
+      assert.equal(ui.getState().overlay, null);
+      await click(launcher); await click(tile("social"));
+      await click(document.querySelector('[aria-label="Close comms"]'));
+      assert.equal(ui.getState().overlay, null); assert.equal(document.activeElement, document.querySelector("[data-comms-launcher]"));
+      await enter(); assert.equal(page(), "actions"); assert.equal(tactical.getState().entry, "actions", "the existing Actions entry remains the default"); await close();
+    });
+    await t.test("a stale direct-launch gesture cannot enter a new map session", async () => {
+      const launcher = document.querySelector("[data-comms-launcher]");
+      await act(async () => { publish(); pointer(launcher, "pointerdown"); });
+      await act(async () => world.setState({ map: { ...map, map_revision: "comms-r3" } }));
+      await act(async () => { pointer(launcher, "pointerup"); pointer(launcher, "click"); });
+      assert.equal(ui.getState().overlay, null);
+      await act(async () => network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() - 1100 } })));
+      assert.equal(openTactical("comms"), false);
+      await click(launcher); assert.equal(page(), "comms");
+      await act(async () => world.setState({ map: { ...map, map_revision: "comms-r4" } }));
+      assert.equal(ui.getState().overlay, null); assert.equal(tactical.getState().entry, "actions");
+      assert.notEqual(document.activeElement, document.querySelector("[data-comms-launcher]"), "a retired session does not restore focus into another world's launcher");
     });
   } finally {
     if (root) await act(async () => root.unmount());

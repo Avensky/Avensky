@@ -48,6 +48,7 @@ on:
       - "avenlab-server/src/uri.rs"
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
+      - "avenlab-server/src/rail_impact_tests.rs"
       - "avenlab-server/src/world_sessions.rs"
       - "avenlab-server/src/world/block_colliders.rs"
       - "avenlab-server/src/net.rs"
@@ -116,6 +117,10 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
+      - name: Verify starter car impacts and protected structural barriers
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml rail_impact_tests
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml combat_structure_tests
       - name: Switch devices with the sign-in portal and live game
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml

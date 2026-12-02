@@ -154,7 +154,15 @@ export function SettingsMenu() {
     id,label,description:'Shared by the on-screen aiming stick and controller right stick.',value:`${prefs[id]}×`,
     action:dir=>prefs.update({[id]:step([0.25,0.5,0.75,1,1.25,1.5,2,2.5,3],prefs[id],dir)}),
   }));
+  const drivingHintsRow: MenuRow = {
+    id: "driving-hints",
+    label: "Driving hints",
+    description: "Restore or hide the driving key labels in the world and garage. Driving controls remain available.",
+    value: prefs.drivingHints ? "Show" : "Hide",
+    action: () => prefs.update({ drivingHints: !prefs.drivingHints }),
+  };
   const drivingRows: MenuRow[] = [
+    drivingHintsRow,
     {
       id: "driving-layout",
       label: "Driving layout",
@@ -457,7 +465,7 @@ export function SettingsMenu() {
             description:
               "Select a driving or combat action, then press a key. Hold the primary or secondary fire binding to shoot while driving. Fixed shortcuts remain reserved. Menu navigation always uses arrows / WASD, Enter and Escape.",
             rows: [
-
+              drivingHintsRow,
               ...(Object.keys(DEFAULT_BINDINGS) as BindingAction[]).map(
                 (action): MenuRow => ({
                   id: action,
@@ -513,6 +521,7 @@ export function SettingsMenu() {
             description:
               "RT accelerate · LT service brake / automatic Drive reverse · Left stick steer · Hold B for e-brake · View change camera · LB+RB+View Actions · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
             rows: [
+              drivingHintsRow,
               {
                 id: "input-device",
                 label: "Input device",
