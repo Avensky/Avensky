@@ -65,7 +65,8 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       },
       plugins: [{ name: "hub-actor-source-fixture", enforce: "pre",
         resolveId(id, importer) {
-          if (id === "virtual:hub-actor-assets" || (id === "../../assets/useAssetGLTF" && importer?.endsWith("/HubCharacter.tsx"))) return "\0hub-actor-assets";
+          if (id === "virtual:hub-actor-assets" || (id === "../../assets/useAssetGLTF"
+            && ["/HubCharacter.tsx", "/HubUriCharacter.tsx"].some(file => importer?.endsWith(file)))) return "\0hub-actor-assets";
         },
         load(id) { if (id === "\0hub-actor-assets") return `
           const entries = new Map(); export const reads = [], clears = [];

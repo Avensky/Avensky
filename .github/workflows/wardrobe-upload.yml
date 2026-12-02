@@ -9,6 +9,9 @@ on:
       garage_audio_delivery:
         type: boolean
         default: false
+      uri_character_delivery:
+        type: boolean
+        default: false
       organize_existing:
         type: boolean
         default: false
@@ -62,6 +65,9 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Reject mixed Uri delivery modes
+        if: ${{ inputs.uri_character_delivery && (inputs.trouser_delivery || inputs.garage_audio_delivery || inputs.organize_existing) }}
+        run: exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -75,10 +81,13 @@ jobs:
         env:
           TROUSERS: ${{ inputs.trouser_delivery }}
           GARAGE_AUDIO: ${{ inputs.garage_audio_delivery }}
+          URI_CHARACTER: ${{ inputs.uri_character_delivery }}
           RECIPIENT: ${{ inputs.recipient }}
         run: |
           if [ -n "$RECIPIENT" ]; then
             printf %s "$RECIPIENT" | base64 --decode > "$RUNNER_TEMP/recipient.pem"
+          elif [[ "$URI_CHARACTER" == true ]]; then
+            cp scripts/assets/uri-character-recipient.pem "$RUNNER_TEMP/recipient.pem"
           elif [[ "$GARAGE_AUDIO" == true ]]; then
             cp scripts/assets/garage-audio-recipient.pem "$RUNNER_TEMP/recipient.pem"
           elif [[ "$TROUSERS" == true ]]; then
@@ -100,10 +109,13 @@ jobs:
         if: ${{ inputs.organize_existing }}
         run: python scripts/assets/organize_verified_wardrobe.py
       - name: Seal fifteen-minute upload grants for garage audio
-        if: ${{ inputs.garage_audio_delivery && !inputs.organize_existing }}
+        if: ${{ inputs.garage_audio_delivery && !inputs.organize_existing && !inputs.uri_character_delivery }}
         run: python scripts/assets/garage_audio_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
+      - name: Seal fifteen-minute upload grants for the Uri character
+        if: ${{ inputs.uri_character_delivery && !inputs.organize_existing }}
+        run: python scripts/assets/uri_character_delivery.py issue "$RUNNER_TEMP/recipient.pem" "$RUNNER_TEMP/ticket.cms"
       - name: Seal fifteen-minute upload grants for approved wardrobe objects
-        if: ${{ !inputs.organize_existing && !inputs.garage_audio_delivery }}
+        if: ${{ !inputs.organize_existing && !inputs.garage_audio_delivery && !inputs.uri_character_delivery }}
         env:
           TROUSERS: ${{ inputs.trouser_delivery }}
         run: |
@@ -118,7 +130,7 @@ jobs:
         if: ${{ !inputs.organize_existing }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ inputs.garage_audio_delivery && 'garage-audio-ticket' || 'wardrobe-ticket' }}
+          name: ${{ inputs.uri_character_delivery && 'uri-character-ticket' || inputs.garage_audio_delivery && 'garage-audio-ticket' || 'wardrobe-ticket' }}
           path: ${{ runner.temp }}/ticket.cms
           if-no-files-found: error
           retention-days: 1

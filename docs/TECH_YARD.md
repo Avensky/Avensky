@@ -116,11 +116,15 @@ records the pinned Kokoro model, stock male blend, output hashes and durations.
 from separately installed model files. Model/runtime downloads do not belong
 in the public game repository.
 
-Uri begins with the supported lightweight male world avatar. It is an editable
-creator persona, not a reconstructed likeness. A later face/model update must
-retain the NPC's identity, anchor and saved quest records. Recorded dialogue
-must use original lines and a documented synthetic voice or an explicitly
-supplied performance; do not claim a clone of the creator's voice.
+Uri's first detailed character uses the privately supplied Dorian model and
+fitted work clothing. The installed staging release selects it only for Uri;
+the supported lightweight male avatar remains the loading/unavailable fallback.
+The new rig has authored idle, talking and key-toss clips, while the existing
+NPC identity, anchor, voice and saved quest records stay in place. See the
+[character contract, provenance and verification limits](assets/URI_DORIAN_CHARACTER.md).
+It remains an editable creator persona, not a reconstructed likeness. Recorded
+dialogue must use original lines and a documented synthetic voice or an
+explicitly supplied performance; do not claim a clone of the creator's voice.
 
 ## Build the next quest with the world builder
 
