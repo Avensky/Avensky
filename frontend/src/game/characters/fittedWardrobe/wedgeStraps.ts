@@ -5,20 +5,36 @@ import {
 import { MeshBVH } from "three-mesh-bvh";
 import { wardrobeCoverageSurface } from "../wardrobeCoverage.ts";
 
-// The original pair shares a mirrored texture atlas. These islands contain the
-// slingback, its overlapping tail and its buckle. The wedge and insole have their own islands.
-function isSlingback(u: number, v: number) {
-  const x = .5 + Math.abs(u - .5), y = 1 - v;
-  return y > .954 || (x > .947 && y > .924)
-    || (x < .737 && y > .86 + Math.min(.058, (x - .5) * .53))
-    || (x > .956 && y > .85 && y < .9);
-}
-
-// Adjacent leather and the two small side keepers are sewn to the ends.
-function joinsSlingback(u: number, v: number) {
-  const x = .5 + Math.abs(u - .5), y = 1 - v;
-  return (x < .742 && y < .46) || (y > .83 && y < .905
-    && ((x > .645 && x < .664) || (x > .704 && x < .723)));
+// Follow the connected leather strips across duplicated UV seam vertices. The
+// privately fitted pair and the Blender original can have different atlases.
+function shoeIslands(mesh: SkinnedMesh) {
+  const position = mesh.geometry.getAttribute("position"), index = mesh.geometry.index;
+  const parent = Uint32Array.from({ length: position.count }, (_, i) => i);
+  function root(i: number) {
+    while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+    return i;
+  }
+  const weld = new Map<string, number>();
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map(v => Math.round(v * 40000)).join(",");
+    const duplicate = weld.get(key);
+    if (duplicate === undefined) weld.set(key, i);
+    else parent[i] = duplicate;
+  }
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    const a = root(index?.getX(i) ?? i);
+    parent[root(index?.getX(i + 1) ?? i + 1)] = a;
+    parent[root(index?.getX(i + 2) ?? i + 2)] = a;
+  }
+  const islands = new Map<number, { bounds: Box3; points: StrapPoint[] }>();
+  for (let i = 0; i < position.count; i++) {
+    const id = root(i), p = new Vector3().fromBufferAttribute(position, i);
+    let island = islands.get(id);
+    if (!island) { island = { bounds: new Box3(), points: [] }; islands.set(id, island); }
+    island.bounds.expandByPoint(p);
+    island.points.push({ mesh, vertex: i, p });
+  }
+  return [...islands.values()];
 }
 
 type StrapPoint = { mesh: SkinnedMesh; vertex: number; p: Vector3 };
@@ -32,9 +48,23 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], skin: MeshBVH,
   const center = bounds.getCenter(new Vector3());
   // The open end faces the instep. Rays through the curved end point behind the heel.
   center.z = MathUtils.lerp(bounds.min.z, bounds.max.z, .72);
+  // Seat the middle of the U behind the actual heel, even when its original
+  // arc lies entirely across the instep. Keep the two sewn ends fixed in depth.
+  const backRay = new Ray(new Vector3(), new Vector3(0, 0, 1));
+  const width = bounds.max.x - bounds.min.x, depth = bounds.max.z - bounds.min.z;
+  let rearShift = 0;
+  for (const { p } of points) {
+    if (p.z > bounds.min.z + depth * .2 || Math.abs(p.x - center.x) > width * .32) continue;
+    backRay.origin.set(p.x, p.y, bounds.min.z - .16);
+    const heel = skin.raycastFirst(backRay, DoubleSide, 0, .24);
+    if (heel) rearShift = Math.max(rearShift, p.z - heel.point.z + .004);
+  }
+  const routed = points.map(({ p }) => p.clone().setZ(p.z - rearShift *
+    (1 - MathUtils.smoothstep(p.z, bounds.min.z + depth * .2, bounds.max.z))));
+  center.z -= rearShift * .28;
   const ray = new Ray(), outward = new Vector3();
   const bins = 48, shift = new Float32Array(bins);
-  const samples = points.map(({ p }) => {
+  const samples = routed.map(p => {
     outward.set(p.x - center.x, 0, p.z - center.z).normalize();
     const bin = (Math.atan2(outward.z, outward.x) / (Math.PI * 2) + 1) * bins % bins;
     // Stop at the midline when casting toward the inner ankle.
@@ -66,6 +96,7 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], skin: MeshBVH,
   const offsets = samples.map(({ bin, dir }, i) => {
     const lo = Math.floor(bin);
     const offset = dir.multiplyScalar(MathUtils.lerp(shift[lo], shift[(lo + 1) % bins], bin - lo));
+    offset.z += routed[i].z - points[i].p.z;
     move(points[i], offset);
     return offset;
   });
@@ -196,24 +227,31 @@ export function fitWedgeStraps(meshes: SkinnedMesh[], body: SkinnedMesh) {
   const edited = new Map<SkinnedMesh, BufferGeometry>(), posts: SkinnedMesh[] = [];
   const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
   const surfaces: ShoeSurface[] = [];
-  for (const mesh of meshes) {
-    const pos = mesh.geometry.getAttribute("position"), uv = mesh.geometry.getAttribute("uv");
-    if (!uv || !mesh.geometry.index) continue;
+  const islands = meshes.flatMap(mesh => {
     const tree = new MeshBVH(mesh.geometry, shoeTreeOptions);
     surfaces.push({ mesh, tree });
-    const p = new Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i);
-      const foot = feet[p.x > 0 ? 1 : 0];
-      foot.bounds.expandByPoint(p);
-      const u = uv.getX(i), v = uv.getY(i);
-      if (isSlingback(u, v)) foot.strap.push({ mesh, vertex: i, p: p.clone() });
-      else if (joinsSlingback(u, v)) foot.joins.push({ mesh, vertex: i, p: p.clone() });
+    return shoeIslands(mesh);
+  });
+  for (const island of islands) {
+    const foot = feet[island.bounds.min.x > 0 ? 1 : 0];
+    foot.bounds.union(island.bounds);
+  }
+  for (const { bounds: part, points } of islands) {
+    const foot = feet[part.min.x > 0 ? 1 : 0];
+    const { min, max } = foot.bounds, height = max.y - min.y, length = max.z - min.z;
+    // The two overlapping rear bands rise above the sole and end before the
+    // toes. Other leather and buckle vertices only follow at a sewn connection.
+    const band = part.max.y > max.y - .2 * height && part.min.y > min.y + .045 * height
+      && part.max.z - part.min.z > length * .13 && part.min.z < min.z + .54 * length
+      && part.max.z < min.z + .8 * length;
+    for (const row of points) {
+      if (band) foot.strap.push(row);
+      else if (row.p.y > min.y + .1 * height && row.p.z < min.z + .8 * length) foot.joins.push(row);
     }
   }
   for (const { side, bounds, strap, joins } of feet) {
-    if (!strap.length) continue;
-    seatSlingback(strap, joins, skin, edited);
+    if (bounds.isEmpty()) continue;
+    if (strap.length) seatSlingback(strap, joins, skin, edited);
     const postName = side > 0 ? "wedge-toe-post-left" : "wedge-toe-post-right";
     const post = !meshes.some(mesh => mesh.name === postName || mesh.parent?.name === postName)
       && toePost(bounds, side, skin, surfaces);
