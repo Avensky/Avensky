@@ -71,6 +71,8 @@ Use durable outcome records to reconcile a restart with the live resource state 
 
 ### 6. Present confirmed progress
 
+Follow [Quest presentation](QUEST_PRESENTATION.md) for the designated dialogue, mission, phone/app and map surfaces. Keep the exact **Mission Log** label and the compact option; expanded quest details, work texts and voicemail should use the shared foreground owner and occupy approximately 50–80% of the visible game viewport. Do not grow the temporary Harbor cards into a second permanent quest HUD. Uri defaults to text/voicemail and answers live calls only for close friends; that eligibility needs an authored authority contract before implementation.
+
 Adapt confirmed events to the existing mission-radio API with stable event IDs. Display the current objective, relevant world availability, and one next action. `Waiting`, `Retry`, and `Route unavailable` are different states. Offer navigation away and a notification when useful; do not fill the driving screen with retry prompts.
 
 Reuse the shared phone/controller interaction language and focus behavior. Nearby players see coherent actor and object states, while each journal shows its owner's progress. A visual replay, subtitle, thought bubble, or local tactical preview never authorizes a reward. Keep fuel/heat and immediate driving information above quest chatter.

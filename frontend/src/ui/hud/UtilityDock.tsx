@@ -37,8 +37,9 @@ export const UtilityDock = memo(function UtilityDock() {
     const element = root.current, hud = element?.closest('.driving-hud');
     if (!element || !hud) return;
     // Run only when the layout changes. Snapshot positions and telemetry never
-    // poll geometry; gauges and the score own space before the utility column.
-    const readTargets = () => [element, ...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud'), ...document.querySelectorAll('.ctf-match-hud')];
+    // poll geometry; gauges, the score and corner actions own space before
+    // the utility column. Menu and Get Out remain reachable beside the map.
+    const readTargets = () => [element, ...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud'), ...document.querySelectorAll('.ctf-match-hud,.touch-pause-button,.hub-controls[data-walking="false"] .hub-actions')];
     let baseline = 8;
     const resetBaseline = () => {
       // The CSS/safe-area anchor only changes on a real viewport/layout edit,
@@ -60,7 +61,7 @@ export const UtilityDock = memo(function UtilityDock() {
     };
     resetBaseline();
     window.addEventListener('resize', resetBaseline);
-    const stop = observeHudLayout(hud, readTargets, measure);
+    const stop = observeHudLayout(hud, readTargets, measure, hud.parentElement ?? hud);
     return () => {stop();window.removeEventListener('resize', resetBaseline);};
   }, [groups, radio, climate, climateSize, match]);
   if (!groups.minimap && !showDisplay && !showClimate && !groups.performance && !groups.hazards) return null;
