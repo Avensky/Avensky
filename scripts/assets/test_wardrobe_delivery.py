@@ -60,7 +60,7 @@ class CatalogSelectionTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.catalog = self.root / "catalog"
         self.catalog.mkdir()
-        for name in ("fitted-hair.json", "pack7-top-exports.json"):
+        for name in ("fitted-hair.json", "pack7-top-exports.json", "trouser-exports.json"):
             (self.catalog / name).write_bytes((pack_builder.CATALOG / name).read_bytes())
         self.hair = json.loads((self.catalog / "fitted-hair.json").read_text())
         self.tops = json.loads((self.catalog / "pack7-top-exports.json").read_text())
@@ -74,6 +74,21 @@ class CatalogSelectionTests(unittest.TestCase):
         expected.update(row["id"] for row in self.tops)
         self.assertEqual({row["id"] for row in pack_rows()}, expected)
         self.assertNotIn("Space_Buns", expected)
+
+    def test_scoped_trouser_ticket_omits_unselected_and_pending_models(self):
+        current = pack_rows(["pants-01-garage"])[0]
+        other = pack_rows(["Space_Buns"])[0]
+        (self.catalog / "pending-wardrobe.json").write_text(json.dumps({
+            other["url"]: {"sha256": "a" * 64, "size": 128}}))
+        modules = {
+            "boto3": SimpleNamespace(client=lambda *args, **kwargs: Signer()),
+            "botocore.config": SimpleNamespace(Config=lambda **kwargs: kwargs),
+        }
+        with patch.dict("sys.modules", modules), patch("sys.argv", [
+                "wardrobe_delivery.py", "issue", "recipient.pem", "ticket.cms", "--only", current["id"]]), \
+                patch("wardrobe_delivery.issue") as issue:
+            delivery.main()
+        self.assertEqual(issue.call_args.args[1], [current])
 
     def test_explicit_installed_style_uses_exact_current_metadata(self):
         expected = next(row for row in self.hair if row["id"] == "Space_Buns")
@@ -188,7 +203,7 @@ class DeliveryTests(unittest.TestCase):
     def test_pending_revision_is_scoped_to_a_known_runtime_url(self):
         from wardrobe_pack import CATALOG
         real = pack_rows(["top-05"])[0]
-        for name in ("fitted-hair.json", "pack7-top-exports.json"):
+        for name in ("fitted-hair.json", "pack7-top-exports.json", "trouser-exports.json"):
             (self.root / name).write_bytes((CATALOG / name).read_bytes())
         pending = self.root / "pending-wardrobe.json"
         replacement = {"sha256": "a"*64, "size": 128}

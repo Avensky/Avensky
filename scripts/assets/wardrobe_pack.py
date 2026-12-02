@@ -23,7 +23,11 @@ def pack_rows(only=None, pending=False, *, include_installed=False):
     rows = []
     names = set()
     default_ids = set()
-    for filename, folder in (("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")):
+    catalogs = [("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")]
+    if only:
+        # The trouser trial uses its own recipient. Keep it out of general upload tickets.
+        catalogs.append(("trouser-exports.json", "trousers"))
+    for filename, folder in catalogs:
         path = CATALOG / filename
         approved = read_manifest(path)
         for item in json.loads(path.read_text()):

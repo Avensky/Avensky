@@ -1,0 +1,72 @@
+[
+  {
+    "id": "pants-01-garage",
+    "label": "Front-laced trousers (garage)",
+    "url": "/models/characters/female/wardrobe/pants/pants-01.garage.glb",
+    "sha256": "0eaeb8cc5462f161b5681e1a6a1258c2fc6a78c3a516dc387f38d80ecaa162f2",
+    "size": 1020424
+  },
+  {
+    "id": "pants-01-mobile",
+    "label": "Front-laced trousers (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/pants-01.mobile.glb",
+    "sha256": "95be7a12ad3a22bb3db0c22d0d31d15c697664abec4e534ebe64fbd87bbd8111",
+    "size": 612320
+  },
+  {
+    "id": "pants-02-garage",
+    "label": "Side-laced trousers (garage)",
+    "url": "/models/characters/female/wardrobe/pants/pants-02.garage.glb",
+    "sha256": "9fa7db02a2c980e35eb8c58034a4180018b5a1af01bd097a38fcd0e56cfcf8fa",
+    "size": 954980
+  },
+  {
+    "id": "pants-02-mobile",
+    "label": "Side-laced trousers (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/pants-02.mobile.glb",
+    "sha256": "bc21d4ee493053fff4bbfee88333090e001fc04e749cc6cbde1071c8bfa58e2e",
+    "size": 550308
+  },
+  {
+    "id": "pants-03-garage",
+    "label": "Laced-waist trousers (garage)",
+    "url": "/models/characters/female/wardrobe/pants/pants-03.garage.glb",
+    "sha256": "9594ab562092ad5c5977d8bb84a8e4468307214c8afd4092e56522c7c8667f0b",
+    "size": 926900
+  },
+  {
+    "id": "pants-03-mobile",
+    "label": "Laced-waist trousers (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/pants-03.mobile.glb",
+    "sha256": "9acc3315d9d5b5bd64973439f5d3a3aa1d426eb5ff89753ce824456c53d014cb",
+    "size": 539796
+  },
+  {
+    "id": "pants-04-garage",
+    "label": "Ribbon flares (garage)",
+    "url": "/models/characters/female/wardrobe/pants/pants-04.garage.glb",
+    "sha256": "d3c5ff0dd833a4e2c851336714bc97b4bf7a075483af217e7bc27acc3dbe899a",
+    "size": 807876
+  },
+  {
+    "id": "pants-04-mobile",
+    "label": "Ribbon flares (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/pants-04.mobile.glb",
+    "sha256": "9974b2c1f98e7e8a8cc58839ae274f282a6070f4b9374dd5e7c980a7dfe4d02f",
+    "size": 433256
+  },
+  {
+    "id": "pants-05-garage",
+    "label": "Strapped riding trousers (garage)",
+    "url": "/models/characters/female/wardrobe/pants/pants-05.garage.glb",
+    "sha256": "059c92cd1ddaf2f9e954592342be51b8f8546a11ab3c32faba67110d75bdc178",
+    "size": 958596
+  },
+  {
+    "id": "pants-05-mobile",
+    "label": "Strapped riding trousers (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/pants-05.mobile.glb",
+    "sha256": "ea5e94711e9c67e1e59916aff990c5c209f52ade8362b4cc01f7761bdb56bcbd",
+    "size": 817692
+  }
+]
