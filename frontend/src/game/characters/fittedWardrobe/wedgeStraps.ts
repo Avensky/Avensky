@@ -5,6 +5,7 @@ import {
 import { MeshBVH } from "three-mesh-bvh";
 import { refineWedgePanels } from "./wedgePanels.ts";
 import { fitWedgeForefoot } from "./wedgeForefoot.ts";
+import { straightSideRuns } from "./wedgeSideRuns.ts";
 import { heelOval } from "./wedgeHeelOval.ts";
 import { wardrobeCoverageSurface } from "../wardrobeCoverage.ts";
 
@@ -85,8 +86,29 @@ type ShoeHit = { hit: Intersection; mesh: SkinnedMesh };
 // Preserve the index order and bounds of GLBs shared by the wardrobe and roster.
 const shoeTreeOptions = { indirect: true, setBoundingBox: false };
 
-function seatSlingback(points: StrapPoint[], joins: StrapPoint[], faces: StrapPoint[][], skin: MeshBVH, edited: Map<SkinnedMesh, BufferGeometry>) {
+function seatSlingback(points: StrapPoint[], joins: StrapPoint[], faces: StrapPoint[][], sole: StrapPoint[][], hardware: StrapPoint[][], skin: MeshBVH, edited: Map<SkinnedMesh, BufferGeometry>) {
   const bounds = new Box3().setFromPoints(points.map(row => row.p));
+  function move({ mesh, vertex, p, bind, inverse }: StrapPoint, offset: Vector3) {
+    if (offset.lengthSq() < .00005 ** 2) return;
+    let geometry = edited.get(mesh);
+    if (!geometry) {
+      geometry = mesh.geometry.clone();
+      edited.set(mesh, geometry);
+    }
+    const moved = inverse && bind ? offset.clone().applyMatrix3(inverse).add(bind) : p.clone().add(offset);
+    geometry.getAttribute("position").setXYZ(vertex, moved.x, moved.y, moved.z);
+  }
+  const straight = straightSideRuns(points,faces,sole,skin);
+  if (straight) {
+    for (const row of points) move(row,straight.displacement(row.p));
+    for (const piece of hardware) {
+      const center = new Box3().setFromPoints(piece.map(row => row.p)).getCenter(new Vector3());
+      if (!points.some(row => row.p.distanceToSquared(center)<.009**2)) continue;
+      const offset = straight.buckle(center);
+      for (const row of piece) move(row,offset(row.p));
+    }
+    return;
+  }
   const center = bounds.getCenter(new Vector3());
   // The open end faces the instep. Rays through the curved end point behind the heel.
   center.z = MathUtils.lerp(bounds.min.z, bounds.max.z, .72);
@@ -139,23 +161,13 @@ function seatSlingback(points: StrapPoint[], joins: StrapPoint[], faces: StrapPo
     }
     return { bin, dir: outward.clone() };
   });
-  function move({ mesh, vertex, p, bind, inverse }: StrapPoint, offset: Vector3) {
-    if (offset.lengthSq() < .00005 ** 2) return;
-    let geometry = edited.get(mesh);
-    if (!geometry) {
-      geometry = mesh.geometry.clone();
-      edited.set(mesh, geometry);
-    }
-    const moved = inverse && bind ? offset.clone().applyMatrix3(inverse).add(bind) : p.clone().add(offset);
-    geometry.getAttribute("position").setXYZ(vertex, moved.x, moved.y, moved.z);
-  }
   const oval = heelOval(faces,skin);
   const offsets = samples.map(({ bin, dir }, i) => {
     const lo = Math.floor(bin);
     const offset = dir.multiplyScalar(MathUtils.lerp(shift[lo], shift[(lo + 1) % bins], bin - lo));
     offset.z += routed[i].z - points[i].p.z;
     oval?.(points[i].p,offset);
-    move(points[i], offset);
+    move(points[i],offset);
     return offset;
   });
   bounds.expandByScalar(.012);
@@ -285,7 +297,7 @@ function fitPair(meshes: SkinnedMesh[], body: SkinnedMesh) {
   }
   const refined: BufferGeometry[] = [];
   const edited = new Map<SkinnedMesh, BufferGeometry>(), posts: SkinnedMesh[] = [];
-  const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), faces: [] as StrapPoint[][], strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
+  const feet = [-1, 1].map(side => ({ side, bounds: new Box3(), sole: [] as StrapPoint[][], hardware: [] as StrapPoint[][], faces: [] as StrapPoint[][], strap: [] as StrapPoint[], joins: [] as StrapPoint[] }));
   const initial = meshes.flatMap(mesh => shoeIslands(mesh,true));
   for (const part of initial) feet[part.bounds.min.x > 0 ? 1 : 0].bounds.union(part.bounds);
   const classify = (part: Box3) => {
@@ -318,6 +330,10 @@ function fitPair(meshes: SkinnedMesh[], body: SkinnedMesh) {
     const { foot } = classify(part), band = isHeel(chart);
     const { min, max } = foot.bounds, height = max.y - min.y, length = max.z - min.z;
     if (band) foot.faces.push(...faces);
+    if (part.min.y < min.y+.22*height && part.min.z < min.z+.16*length && part.max.z > max.z-.16*length) foot.sole.push(...faces);
+    if (!band && part.max.z-part.min.z < .13*length && part.max.y > min.y+.55*height && part.max.z < min.z+.55*length) {
+      foot.hardware.push(points);
+    }
     for (const row of points) {
       if (band) foot.strap.push(row);
       else if (row.p.y > min.y + .1 * height && row.p.z < min.z + .8 * length) foot.joins.push(row);
@@ -338,16 +354,16 @@ function fitPair(meshes: SkinnedMesh[], body: SkinnedMesh) {
     heelSkin = new MeshBVH(surface, shoeTreeOptions);
   }
   const toeTargets: { side: number; gaps: ReturnType<typeof toeGaps> }[] = [];
-  for (const { side, bounds, strap, joins, faces } of feet) {
+  for (const { side, bounds, strap, joins, faces, sole, hardware } of feet) {
     if (bounds.isEmpty()) continue;
-    for (const row of [...strap, ...joins]) {
+    for (const row of new Set([...strap, ...joins, ...sole.flat()])) {
       const transform = shoeTransforms.get(row.mesh)?.(row.vertex);
       if (!transform) continue;
       row.bind = row.p.clone();
       row.inverse = new Matrix3().setFromMatrix4(transform).invert();
       row.p.applyMatrix4(transform);
     }
-    if (strap.length) seatSlingback(strap, joins, faces, heelSkin, edited);
+    if (strap.length) seatSlingback(strap, joins, faces, sole, hardware, heelSkin, edited);
     const gaps = toeGaps(bounds, side, skin);
     const forefoot = charts.filter(chart => !isHeel(chart) && classify(chart.bounds).front && Math.sign(chart.bounds.min.x) === side);
     fitWedgeForefoot(bounds,forefoot,skin,edited);

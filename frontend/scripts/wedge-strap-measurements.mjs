@@ -1,4 +1,4 @@
-import { Box3, DoubleSide, Ray, Vector3 } from 'three';
+import { Box3, DoubleSide, Ray, Triangle, Vector3 } from 'three';
 
 // UV charts survive the fit and subdivision. Tag each chart from the original
 // model and measure the actual triangles emitted from that same patch of leather.
@@ -28,7 +28,7 @@ function charts(mesh) {
 export function measureRegions(originals, fitted, heels, beforePositions) {
   const regions = [1,-1].map(side => {
     const box = new Box3().setFromPoints(beforePositions.filter(p=>Math.sign(p.x)===side));
-    return { side,box,heel:[], front:[],forefootAnchors:[],keeper:[], keeperRank:Infinity };
+    return { side,box,heel:[],sole:[], front:[],forefootAnchors:[],keeper:[], keeperRank:Infinity };
   });
   let offset=0, newOffset=0;
   for (let m=0; m<originals.length;m++) {
@@ -44,13 +44,14 @@ export function measureRegions(originals, fitted, heels, beforePositions) {
         const isHeel=indices.some(i=>heelIds.has(i+offset));
         const upper=!isHeel && bounds.min.z>box.min.z+.14*size.z && bounds.max.z<box.min.z+.97*size.z
           && d.z<.65*size.z && bounds.max.z>box.min.z+.63*size.z && bounds.min.y>box.min.y+.04*size.y;
-        if (!isHeel && !upper) continue;
+        const sole=bounds.min.y<box.min.y+.22*size.y && bounds.min.z<box.min.z+.16*size.z && bounds.max.z>box.max.z-.16*size.z;
+        if (!isHeel && !upper && !sole) continue;
         if (upper) for (const i of indices) {
           if (beforePositions[offset+i].z > box.min.z+.62*size.z) region.forefootAnchors.push([offset+i,newOffset+i]);
         }
         const rank=Math.abs(c.x-center.x);
         const keeper=upper && d.x<.25*size.x && d.z<.13*size.z && rank<.19*size.x;
-        const info={ isHeel,keeper,rank };
+        const info={ isHeel,sole,keeper,rank };
         for (const i of indices) tracked.set(i,info);
       }
       for (const part of current) {
@@ -58,6 +59,7 @@ export function measureRegions(originals, fitted, heels, beforePositions) {
         if (original===undefined) continue;
         const info=tracked.get(original), fs=part.faces.map(f=>f.map(i=>i+newOffset));
         if (info.isHeel) region.heel.push(...fs);
+        else if (info.sole) region.sole.push(...fs);
         else region.front.push(...fs);
         if (info.keeper && info.rank<region.keeperRank) {
           region.keeper=[...part.ids].map(i=>i+newOffset);
@@ -132,4 +134,44 @@ export function referenceProfile(before,after,region) {
     frontPatternShiftMm:offsets.length?+(Math.max(...offsets)*1000).toFixed(3):null,
     crownRiseMm:back.length?+((Math.max(...back.map(p=>p.y))-heel.min.y)*1000).toFixed(2):null,
     archRiseToWidth:back.length?+((Math.max(...back.map(p=>p.y))-heel.min.y)/width).toFixed(3):null };
+}
+
+// Measure the finished strip from the outside. Samples in transverse planes
+// catch kinks on either side even when the leather clears every skin triangle.
+export function sideRunProfile(vertices, region) {
+  const heelPoints = [...new Set(region.heel.flat())].map(i => vertices[i]);
+  const bounds = new Box3().setFromPoints(heelPoints);
+  const centers = [[],[]], span = bounds.max.z-bounds.min.z;
+  for (let step=0;step<=12;step++) {
+    const z = bounds.min.z+span*(.46+.44*step/12);
+    const hits = [];
+    for (const face of region.heel) for (let i=0;i<3;i++) {
+      const a = vertices[face[i]], b = vertices[face[(i+1)%3]];
+      if ((a.z-z)*(b.z-z)<=0 && Math.abs(a.z-b.z)>1e-8) hits.push(a.clone().lerp(b,(z-a.z)/(b.z-a.z)));
+    }
+    hits.sort((a,b) => a.x-b.x);
+    let gap=0, split=0;
+    for (let i=1;i<hits.length;i++) {
+      if (hits[i].x-hits[i-1].x<=gap) continue;
+      gap=hits[i].x-hits[i-1].x; split=i;
+    }
+    if (gap<.015) continue;
+    for (const [k,group] of [hits.slice(0,split),hits.slice(split)].entries()) {
+      centers[k].push(new Box3().setFromPoints(group).getCenter(new Vector3()));
+    }
+  }
+  const tri = new Triangle(), closest = new Vector3();
+  return centers.map((line,k) => {
+    if (line.length!==13 || !region.sole.length) return { sections:line.length };
+    const first=line[0], last=line.at(-1);
+    const deflection=Math.max(...line.map(p=>p.distanceTo(first.clone().lerp(last,(p.z-first.z)/(last.z-first.z)))));
+    const anchors=heelPoints.filter(p=>p.z>bounds.max.z-span*.15
+      && (k ? p.x>last.x-.012 : p.x<last.x+.012));
+    let contact=Infinity;
+    for (const face of region.sole) {
+      tri.set(...face.map(i=>vertices[i]));
+      for (const p of anchors) contact=Math.min(contact,p.distanceTo(tri.closestPointToPoint(p,closest)));
+    }
+    return { sections:line.length, maxBendMm:+(deflection*1000).toFixed(2), soleDistanceMm:+(contact*1000).toFixed(2) };
+  });
 }
