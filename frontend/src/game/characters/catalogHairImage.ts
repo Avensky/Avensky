@@ -16,7 +16,7 @@ export async function catalogHairImage(
   const style = encodeURIComponent(job.look.appearance.hair);
   const slot = `/__wardrobe-thumbnails/${rig}/${style}`;
   // Rebake the mane portrait when its fitted roots change on the same private asset release.
-  const recipe = style === "Curly_01" ? FRAMING + "-mane-root-contact-v2" : FRAMING;
+  const recipe = style === "Curly_01" ? FRAMING + "-mane-front-coils-v3" : FRAMING;
   const revision = encodeURIComponent(JSON.stringify([recipe, releaseId, portraitKey]));
   let cache: Cache | undefined;
   try {

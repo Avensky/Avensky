@@ -12,7 +12,7 @@ The current private exports contain the original ringlets followed by a dense la
 | Curly High Ponytail | 30,776 | 148,960 | Brushed-back front, exposed ears and full tail behind the tie |
 | Side-Swept Curls | 21,080 | 163,880 | Swept forelock above a close-cut asymmetric side |
 
-On Loose Curl Mane, 16 original curl roots fit against the equipped face mesh. Their attachment curve follows the forehead and temples on Vesper’s face texture. The dyed scalp extends under the first turn of the fitted curls. On the catalog garage and portrait models, the 66 attachment samples measured 3.05–19.49 mm from the nearest skin before fitting and 0.59–0.76 mm afterward. The raised three-quarter review includes Espresso, Warm Chestnut, a pale dye, and 25° head turns. Physical-phone rendering remains open.
+The Loose Curl Mane fit moves each front curl from its root as a unit through the first 30% of its strand length. The fit uses the equipped face and limits movement to 25 mm. The front keeps its original strand opacity and normals, and the dyed underlayer feathers inside the traced hairline. Review the whole area between the forehead and the crown straight on, then turn the head and check both temples. The earlier root-to-skin measurements described a fit that flattened this area.
 
 ## Space Buns & Loose Waves
 
