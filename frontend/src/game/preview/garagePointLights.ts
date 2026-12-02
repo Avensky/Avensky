@@ -27,6 +27,7 @@ const subjectLighting = `#include <lights_fragment_maps>
 const prepared = new WeakSet<MeshStandardMaterial>();
 
 export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject" = "room", coverage?: { value: number }) {
+  const release: (() => void)[] = [];
   const materials = new Set<MeshStandardMaterial>();
   const collect = (node: Object3D) => {
     if (!(node instanceof Mesh)) return;
@@ -41,6 +42,7 @@ export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject
     if (prepared.has(material)) continue;
     prepared.add(material);
     const prepare = material.onBeforeCompile;
+    const programKey = material.customProgramCacheKey;
     const key = material.customProgramCacheKey();
     material.onBeforeCompile = function (shader, renderer) {
       prepare.call(this, shader, renderer);
@@ -57,5 +59,15 @@ export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject
       if (mode === "subject") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", subjectLighting);
     };
     material.customProgramCacheKey = () => key + "|garage-point-lights-" + mode + (coverage ? "-handoff" : "");
+    material.needsUpdate = true;
+    release.push(() => {
+      material.onBeforeCompile = prepare;
+      material.customProgramCacheKey = programKey;
+      material.needsUpdate = true;
+      prepared.delete(material);
+    });
   }
+  // A selected hero can move to the world with these same owned materials.
+  // Restore the original shader hooks; garage bounce/dissolve is scene-local.
+  return () => { release.splice(0).forEach(restore => restore()); };
 }

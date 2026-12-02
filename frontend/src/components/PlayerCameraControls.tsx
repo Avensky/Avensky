@@ -7,15 +7,18 @@ import {useNetworkStore} from "../store/session/networkStore";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
+import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
+import { modelOffset } from "../vehicles/tools/roadLamps";
 
 type PlayerCameraControlsProps = {
   playerId: string;
   worldAligned?: boolean;
   offset?: [number, number, number];
   targetOffset?: [number, number, number];
+  sourceModelOffset?: boolean;
   positionSpeed?: number;
   targetSpeed?: number;
   enabled?: boolean;
@@ -30,6 +33,7 @@ export function PlayerCameraControls({
   worldAligned = false,
   offset = [0, 2.2, -5.5],
   targetOffset = [0, 1, 5],
+  sourceModelOffset = false,
   positionSpeed = 7,
   targetSpeed = 10,
   enabled = true,
@@ -44,6 +48,9 @@ export function PlayerCameraControls({
   const { camera, gl } = useThree();
   const { getInterpolated } = useVehiclePhysicsInterpolator(playerId);
   const follower = useRef<VehicleCameraFollower | null>(null);
+  const modelTranslation = useRef(new Vector3());
+  const sourcePosition = useRef<CameraPoint>([0, 0, 0]);
+  const sourceTarget = useRef<CameraPoint>([0, 0, 0]);
   const lastUprightRotation = useRef<[number, number, number, number] | null>(null);
   if (follower.current === null) follower.current = new VehicleCameraFollower();
   const orbitYaw = useRef(0);
@@ -115,10 +122,16 @@ export function PlayerCameraControls({
       orbitYaw.current = MathUtils.lerp(orbitYaw.current, 0, alpha);
       orbitPitch.current = MathUtils.lerp(orbitPitch.current, 0, alpha);
     }
+    if (sourceModelOffset) {
+      // Keep the authored eye in the same GLB frame as the hero/car at every
+      // displayed pose, including a late full-rig alignment report or tuning.
+      modelOffset(cameraPose, modelTranslation.current);
+      translateSourceCamera(offset, targetOffset, modelTranslation.current, sourcePosition.current, sourceTarget.current);
+    }
     follower.current!.update(
       cameraPose,
-      offset,
-      targetOffset,
+      sourceModelOffset ? sourcePosition.current : offset,
+      sourceModelOffset ? sourceTarget.current : targetOffset,
       orbitYaw.current,
       orbitPitch.current,
       positionSpeed,

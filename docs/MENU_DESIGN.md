@@ -132,9 +132,27 @@ The Add Object catalog currently identifies the six furnishings already installe
 
 Enter World starts the trip from the Garage. Keep the selected character in view as they walk to the driver’s door, get seated, and roll through the opening. Begin preparing the shared Harbor during boarding. Show errors in the Garage and let the player retry. If boarding is canceled or a spawn fails, release the Harbor seat reserved for that attempt. Preserve any seat the player held before starting. Reveal gameplay when the server has confirmed the player, vehicle, and map and the live world has drawn a frame. Hold the last garage frame during the blend, then release its preview. Reduced motion gets a short handoff.
 
+Carry the starter coupe's steady engine source through that handoff. Finish loading, transfer audio ownership to the confirmed local car, then dispose the garage sequence. Do not restart a second engine or repeat the departure acceleration recording as a loop. The temporary recorded engine is limited to AE86/BRZ/FR-S/GT86; keep other vehicles in their existing sound families. Pause or cancel must respect engine and master volume, game mute, hidden tabs and session freshness. See the [garage audio asset notes](../scripts/assets/README.md#garage-departure-sound) for provenance and private delivery.
+
 Drive is a separate choice for players who want to steer the car out themselves. Tap Drive, press F, or press Xbox X. Steer with the left stick, accelerate with RT, and brake or reverse with LT. On keyboard use the driving bindings or arrow keys. Park with F, controller Y, Esc, or the visible Park action. B applies the preview's low-speed brake; Space remains the normal keyboard brake. Change between Chase and Driver with C, F6, controller View, or Camera. These manual view choices do not change the cinematic Enter World departure. An approaching car opens its bay. Keep the physics clearance in sync with the visible shutter, and wait for the rear of the car to clear before joining the Harbor. Keep the garage on screen until the server confirms the player's vehicle and map. Follow the [driving controls contract](DRIVING_CONTROLS.md) for live-world differences, held-input behavior and device hints.
 
 Introduce assets at the first screen that can use them. Sign-in needs the room itself. The roster adds the selected actor. The Garage stations add the equipped road car and workshop props. The seat and moving driver’s door become active for boarding. Begin warming the admitted map when the player chooses Enter World, using the same asset caches as gameplay. Tie the reveal to a painted frame. Re-entering a menu should reuse the scene and the models already introduced.
+
+The selected hero remains the local driver. Transfer the prepared dressed rig
+between the garage, the driving seat and on-foot presentation with one active
+scene owner. Stop the outgoing animation controllers before transfer; holding
+the garage's last painted frame must not leave a controller able to reset the
+live driver's pose later. Use the authored cockpit calibration and retain the
+equipped appearance. Driver view may hide obstructing head/hair meshes while
+preserving the external driver's identity. Keep other players' seated occupants
+on the lightweight fleet path.
+
+Character speech has one foreground playback owner, including pending decoding.
+Use the active career's equipped voice; body and personality only suggest a
+default when no known voice is saved. A reconnect with cached appearance waits
+for the voice identity. Cancel old auditions and garage chatter on boarding, and
+keep NPC speech silent while the world is hidden by loading or the held garage
+frame. Deliberate NPC conversations retain their own voices after world entry.
 
 ## Where to make changes
 

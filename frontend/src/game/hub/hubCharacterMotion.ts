@@ -2,12 +2,14 @@ import { AnimationMixer, MathUtils, Vector3, type Object3D } from "three";
 import { buildEmoteClips, type Emote } from "../characters/garageEmotes";
 import type { HubActor } from "./hubStore";
 import { DEFAULT_GAIT_RIG, gaitCycleDistance, gaitPhase, sampleHubGait, type GaitFootRig, type GaitRig } from "./hubGait";
+import { createHubMotionPresentation, type HubMotionActor } from "./hubMotionPresentation";
+
+export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
 type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | HubGesture["kind"];
 const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "talk", "toss", "catch"];
-type MotionActor = Pick<HubActor, "speed" | "grounded"> & Partial<Pick<HubActor, "feet" | "yaw">>;
 
 export function measureHubGait(root: Object3D): GaitRig {
   root.updateWorldMatrix(true, true);
@@ -98,11 +100,13 @@ export function createHubCharacterMotion(root: Object3D) {
   });
   const weights: Record<Motion, number> = { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, talk: 0, toss: 0, catch: 0 };
   const priorFeet = new Vector3();
+  const presentation = createHubMotionPresentation();
   let hasFeet = false, direction = 1;
   let time = 0, phase = 0, disposed = false;
   function reset() {
     if (disposed) return;
     time = 0; phase = 0; hasFeet = false; direction = 1; priorFeet.set(0, 0, 0);
+    presentation.reset();
     motions.forEach((motion, index) => {
       weights[motion] = motion === "idle" ? 1 : 0;
       actions[index].setEffectiveWeight(weights[motion]); actions[index].time = 0;
@@ -112,19 +116,20 @@ export function createHubCharacterMotion(root: Object3D) {
   reset();
   return {
     reset,
-    update(delta: number, actor: MotionActor, gesture?: HubGesture, now = performance.now()) {
+    update(delta: number, actor: HubMotionActor, gesture?: HubGesture, now = performance.now()) {
       if (disposed) return;
       const dt = MathUtils.clamp(delta, 0, .1);
-      const state = hubMotionWeights(actor, gesture, now);
+      const shown = presentation.sample(delta, actor);
+      const state = hubMotionWeights(shown, gesture, now);
       time += dt;
-      if (actor.feet && Number.isFinite(actor.yaw)) {
-        const dx = actor.feet[0] - priorFeet.x, dz = actor.feet[2] - priorFeet.z;
+      if (shown.feet && Number.isFinite(shown.yaw)) {
+        const dx = shown.feet[0] - priorFeet.x, dz = shown.feet[2] - priorFeet.z;
         const distance = Math.hypot(dx, dz);
         if (hasFeet && distance > .0005 && distance < 1) {
-          const along = dx * Math.sin(actor.yaw!) + dz * Math.cos(actor.yaw!);
+          const along = dx * Math.sin(shown.yaw!) + dz * Math.cos(shown.yaw!);
           if (Math.abs(along) > distance * .35) direction = Math.sign(along);
         }
-        priorFeet.fromArray(actor.feet); hasFeet = true;
+        priorFeet.fromArray(shown.feet); hasFeet = true;
       }
       if (state.speed < .035) direction = 1;
       if (direction < 0) { state.weights.backRun = state.weights.run; state.weights.run = 0; }

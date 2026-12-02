@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DialogueSnapshot } from "../../../../packages/dialogue-catalog/director.mjs";
 import { peekVehicleAudio, unlockVehicleAudio } from "../../audio/sharedAudio";
 import type { CharacterVoiceId } from "./characterVoices";
 import { garageIdleVoiceSamples, recordedVoiceUrl } from "./voiceAudition";
+import { characterSpeech } from "./characterSpeech";
 
 function loadTakes() {
   const cache = new Map<string, Promise<AudioBuffer | null>>();
@@ -28,6 +29,7 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
   const clip = useMemo(() => loadTakes(), [voice]);
   const [readyContext, setReadyContext] = useState<AudioContext | null>(null);
   const playing = useRef<{ stop: () => void; idle: boolean } | null>(null);
+  const played = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -53,7 +55,7 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
     };
   }, [enabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stop = () => { playing.current?.stop(); };
     const visibility = () => { if (document.hidden) stop(); };
     document.addEventListener("visibilitychange", visibility);
@@ -76,38 +78,49 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
   }, [ambient]);
 
   const url = line ? recordedVoiceUrl(voice, line.entryId) : undefined;
+  const cue = line ? JSON.stringify([scene, line.speakerId, line.entryId, line.expiresAt]) : null;
   useEffect(() => {
     if (!enabled || !scene || !line) return;
+    if (played.current === cue) return;
     playing.current?.stop();
     if (!url || !readyContext || document.hidden) return;
 
     let cancelled = false;
+    let source: AudioBufferSourceNode | null = null, gain: GainNode | null = null;
+    const stop = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (source) { source.onended = null; source.stop(); source.disconnect(); }
+      gain?.disconnect();
+      lease?.release();
+      if (playing.current?.stop === stop) playing.current = null;
+    };
+    const lease = characterSpeech.reserve("hero", `hero:${cue}`, stop);
+    if (!lease) return;
+    playing.current = { stop, idle: line.triggerId.startsWith("idle.") };
     void clip(readyContext, url).then(buffer => {
-      if (!buffer || cancelled || document.hidden || readyContext.state !== "running" ||
-          performance.now() >= line.expiresAt) return;
-      const source = readyContext.createBufferSource();
-      const gain = readyContext.createGain();
+      if (!buffer || cancelled || !lease.current() || document.hidden || readyContext.state !== "running" ||
+          performance.now() >= line.expiresAt) { stop(); return; }
+      source = readyContext.createBufferSource();
+      gain = readyContext.createGain();
       source.buffer = buffer;
       gain.gain.value = .8;
       source.connect(gain).connect(readyContext.destination);
       const release = () => {
-        source.disconnect();
-        gain.disconnect();
+        cancelled = true;
+        source?.disconnect();
+        gain?.disconnect();
+        lease.release();
         if (playing.current?.stop === stop) playing.current = null;
-      };
-      const stop = () => {
-        source.onended = null;
-        source.stop();
-        release();
       };
       source.onended = release;
       source.start();
-      playing.current = { stop, idle: line.triggerId.startsWith("idle.") };
-    }).catch(() => {});
+      played.current = cue;
+    }).catch(stop);
     // An expired caption cancels pending decoding, but lets a take already
     // playing finish. A new line, route exit, mute, or hidden tab stops it.
-    return () => { cancelled = true; };
-  }, [enabled, scene, line, url, readyContext, clip]);
+    return () => { if (!source) stop(); };
+  }, [enabled, scene, line, cue, url, readyContext, clip]);
 
   return Boolean(enabled && scene && url && !readyContext && typeof window !== "undefined" && window.AudioContext);
 }

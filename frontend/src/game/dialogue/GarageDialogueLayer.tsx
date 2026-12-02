@@ -9,6 +9,7 @@ import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, greetGarage, notifyGarageIdle, type GarageDialogueContext } from "./garageDialogueRuntime";
 import { equippedCharacterVoice } from "./characterVoices";
 import { useGarageDialogueAudio } from "./useGarageDialogueAudio";
+import { characterSpeech } from "./characterSpeech";
 import "./dialogueSubtitle.css";
 
 export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean }) {
@@ -31,16 +32,23 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     return profile?.characters?.find(character => character.id === profile.active_character_id)?.voice_profile;
   });
   const localAllowed = useSocialStore(canUseDeviceCharacter);
+  const profileReady = useSocialStore(s => Boolean(s.view));
   const local = useLocalCharacter(localAllowed && (screen === "main" || screen === "heroes"));
   const choice = saved ?? local;
   const speakerId = dialogueActorKey(owner, slot, choice?.id);
   const voice = equippedCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, savedVoice);
   const route: GarageDialogueContext | null = screen === "main" ? editing ? "world_editor" : "garage" : screen === "heroes" ? "heroes" : null;
-  const context = blocked || parking || (!subtitles && !voices) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
+  // Cached appearance alone does not include the career's equipped voice.
+  // Wait for its profile on reconnect instead of auditioning a default voice.
+  const voiceReady = profileReady || localAllowed;
+  const context = blocked || parking || (voices && !voiceReady) || (!subtitles && !voices) || !speakerId || (route === "heroes" && !workshopReady) ? null : route;
   const routeKey = JSON.stringify([speakerId, route]);
   const announced = useRef<string | null>(null);
   useLayoutEffect(() => { if (announced.current !== routeKey) announced.current = null; }, [routeKey]);
   const snapshot = useSyncExternalStore(dialogueDirector.subscribe, dialogueDirector.getSnapshot, () => null);
+
+  useLayoutEffect(() => { characterSpeech.stop(); }, [owner, slot]);
+  useLayoutEffect(() => { if (blocked || parking) characterSpeech.stop(); }, [blocked, parking]);
 
   useLayoutEffect(() => {
     if (!context || !speakerId) return;

@@ -57,12 +57,29 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
         assert.ok(Math.max(...footZ[side]) - Math.min(...footZ[side]) > .3, "both real legs take an in-place step");
         assert.ok(Math.max(...handZ[side]) - Math.min(...handZ[side]) > .08, "the imported shoulder axes produce an arm swing");
       }
-      const runningHeight = [];
+      motion.reset(); outer.updateMatrixWorld(true);
+      const groundMarkers = ['l', 'r'].map(side => ['foot', 'ball'].map(name => root.getObjectByName(`${name}_${side}`)));
+      const standingMarkers = groundMarkers.map(markers => markers.map(joint => joint.getWorldPosition(new Vector3()).y));
+      const running = [];
       for (let index = 0; index < 90; ++index) {
         motion.update(1 / 60, { speed: 5.15, grounded: true });
-        if (index > 30) runningHeight.push(root.position.y);
+        if (index > 30) running.push({ rise: root.position.y - base.y,
+          clearance: groundMarkers.map((markers, side) => Math.min(...markers.map((joint, marker) =>
+            joint.getWorldPosition(new Vector3()).y - standingMarkers[side][marker]))),
+        });
       }
-      assert.ok(Math.max(...runningHeight) - Math.min(...runningHeight) > .08, "running has load absorption and a flight interval");
+      // Root range alone mistook the old toe-off height snap for desirable
+      // bounce. Require grounded load absorption and actual bilateral foot
+      // clearance instead; a rolled heel with a planted ball is still support.
+      const support = running.filter(frame => frame.clearance.some(height => Math.abs(height) < .012));
+      const flight = running.filter(frame => frame.clearance.every(height => height > .02));
+      assert.ok(support.length > 2, 'running retains observable support intervals');
+      assert.ok(flight.length > 2, 'both ankles and balls clear their standing plane during flight');
+      assert.ok(running.every(frame => frame.rise > -.2 && frame.rise < .04), 'the pelvis stays in a bounded running range');
+      const compressed = Math.min(...support.map(frame => frame.rise));
+      assert.ok(compressed < -.05, 'the support leg absorbs load below the standing pelvis');
+      assert.ok(Math.max(...flight.map(frame => frame.rise)) > compressed + .02,
+        'the pelvis recovers from compressed support while both feet are airborne');
       for (let index = 0; index < 50; ++index) motion.update(1 / 60, { speed: 0, grounded: false });
       feet.forEach((joint, side) => assert.ok(local(joint).y > restFeet[side].y + .1, "airborne feet follow the retargeted tuck"));
       for (let index = 0; index < 80; ++index) motion.update(1 / 60, { speed: 0, grounded: true });
@@ -98,6 +115,21 @@ test("hub locomotion retargets the shipped male and female bone axes without mov
         feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .00001,
           "reset immediately removes running/airborne blend before a vehicle pose captures planted feet"));
       }
+      motion.reset();
+      const presentation = { feet: [0, 0, 0], yaw: 0 };
+      // A newer moving snapshot may arrive before the rendered frame has
+      // advanced. The rig must follow the frame that is actually on screen.
+      for (let frame = 0; frame < 60; ++frame) motion.update(1 / 60, { speed: 5.15, grounded: true, presentation });
+      feet.forEach((joint, side) => assert.ok(local(joint).distanceTo(restFeet[side]) < .002,
+        'stationary displayed feet do not play a running gait from a newer server speed'));
+      const shownSteps = [];
+      for (let frame = 0; frame < 120; ++frame) {
+        presentation.feet[2] = frame * 2.45 / 60;
+        motion.update(1 / 60, { speed: 0, grounded: true, presentation });
+        shownSteps.push(local(feet[0]).z);
+      }
+      assert.ok(Math.max(...shownSteps) - Math.min(...shownSteps) > .3,
+        'displayed travel still animates both legs while the latest snapshot is already stopped');
       motion.dispose(); motion.dispose(); model.dispose();
     });
     await t.test("gesture timing is bounded by confirmed starts, grounded state and walking speed", () => {

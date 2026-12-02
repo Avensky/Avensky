@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
+import { HEROES } from "../../store/alpha/alphaStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { loadWorldEntry, reloadGameFiles, worldEntryFailure } from "../alpha/worldEntryLoading";
 import { startGarageDepartureAudio } from "./garageDepartureAudio";
@@ -79,7 +80,8 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     void outside.catch(() => {});
     const run: Cinematic = { abort: new AbortController(), exit, fail };
     cinematic = run;
-    run.audio = startGarageDepartureAudio(run.abort.signal);
+    const vehicleId = HEROES.find(hero => hero.id === heroId)?.vehicle;
+    if (vehicleId) run.audio = startGarageDepartureAudio(run.abort.signal, vehicleId);
     const sameChoice = sameGarageChoice();
     const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();

@@ -24,6 +24,22 @@ export type WardrobePreview = {
   corsetSet?: string;
 };
 
+/** A leased garage rig already supplies the base and every settled garment.
+ * Continue just a late optional hairstyle; do not request a second portrait
+ * body or downgrade to stock hair for the rest of the world session. */
+export function resolveRetainedWardrobePreview(retained: WardrobePreview, sources: WardrobeAssetSources,
+  previous?: WardrobePreview, hairFileUrl?: string) {
+  const style = installedHairStyles(retained.look.character.id).find(item => item.id === retained.look.appearance.hair);
+  const url = !retained.hairSource && style ? hairFileUrl ?? style.url : undefined;
+  const hairScene = url ? assetAvailable(url) ? sources[url] : null : undefined;
+  const mesh = style && hairScene ? hairScene.getObjectByName(style.mesh) : undefined;
+  const hair = fitsHairRig(mesh, getWardrobeActorBody(retained.scene)?.skeleton) ? mesh : undefined;
+  const preview = hair ? previous?.scene === retained.scene && previous.look === retained.look && previous.hairSource === hair
+    ? previous : { ...retained, hairSource: hair } : retained;
+  return { scene: retained.scene, pendingUrls: [] as string[], unavailable: false, preview,
+    optionalHairUrl: url && hairScene === undefined ? url : undefined };
+}
+
 function isOutfitActor(scene: Object3D | null | undefined, bundledSet?: string) {
   if (scene === undefined) return true; // Request this candidate before trying a lower tier.
   if (!scene) return false;

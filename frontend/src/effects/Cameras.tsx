@@ -10,6 +10,7 @@ import { useSocialStore } from "../store/social/socialStore";
 import { PerspectiveCamera, OrbitControls } from "@react-three/drei";
 import { InspectionCameraControls } from "../components/InspectionCameraControls";
 import { specialCameraPreset } from "../utils/drivingViews";
+import { starterDriverCameraPreset } from "../utils/starterDriverCamera";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
@@ -151,6 +152,11 @@ export default function Cameras() {
   const workspace = useBuilderStore(s => s.workspace);
   const cameraView = useVehicleEditorStore(s => s.view);
   const profile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
+  const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile));
+  if (starter) {
+    playerCameraPreset.offset = starter.offset;
+    playerCameraPreset.targetOffset = starter.targetOffset;
+  }
   const editorSession = useSocialStore(s => s.view?.alpha?.active?.mode === "editor");
   const cameraEditing = editorSession && workspace === "vehicle" && overlay === "world_builder";
   const expectedMode = cameraView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON";
@@ -224,6 +230,7 @@ export default function Cameras() {
         enabled={(isChanging || (isDriving && (overlay === null || cameraEditing))) && !rigActive}
         offset={isChanging ? [7, 3.5, -8] : playerCameraPreset.offset}
         targetOffset={isChanging ? [0, .5, 0] : playerCameraPreset.targetOffset}
+        sourceModelOffset={Boolean(starter) && !isChanging}
         positionSpeed={playerCameraPreset.positionSpeed}
         targetSpeed={playerCameraPreset.targetSpeed}
       />

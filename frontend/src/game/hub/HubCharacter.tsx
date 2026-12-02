@@ -10,15 +10,19 @@ import { localHairUrl, restoreHairFile, subscribeHairFiles } from "../characters
 import { useCommittedResource } from "../characters/useCommittedResource";
 import { applyVillagerLook, prepareVillager, villagerModelUrl } from "../characters/villagerModel";
 import type { WardrobeRemoval } from "../characters/wardrobeGarments";
-import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobePreview } from "../characters/wardrobePreviewAssets";
+import { resolveRetainedWardrobePreview, resolveWardrobePreview, type WardrobeAssetSources, type WardrobePreview } from "../characters/wardrobePreviewAssets";
 import { createHubCharacterMotion, type HubGesture } from "./hubCharacterMotion";
 import type { HubActor } from "./hubStore";
 import { hubTransitionAssetPending, hubTransitionAssetReady, hubTransitionSeconds, setHubTransitionFocus, useHubTransitionStore } from "./hubTransitionStore";
 import { readHubVehicleRig } from "./hubVehicleRig";
 import { createHubVehiclePerformance } from "./hubVehiclePerformance";
+import { usePreparedHero, usePreparedHeroPreview } from "../characters/usePreparedHero";
+import { prepareLocalHeroSeat } from "../../vehicles/drivers/localHeroSeat";
+import type { RosterEntity } from "../../vehicles/rosterSelector";
+import { useGameStore } from "../../store/presentation/gameStore";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
-type Playback = { actorId: string; readActor: () => HubActor | undefined; gesture?: HubGesture };
+type Playback = { actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
 
 function HeroAsset({ url, onReady }: { url: string; onReady: AssetReady }) {
   const { scene } = useAssetGLTF(url);
@@ -45,22 +49,30 @@ function HeroStatus({ actorId, failed = false }: { actorId: string; failed?: boo
   </group>;
 }
 
-function ReadyHero({ preview, canPrepare, actorId, readActor, gesture }: Playback & { preview: WardrobePreview; canPrepare: boolean }) {
+function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gesture, local }: Playback & { preview: WardrobePreview; canPrepare: boolean; local: boolean }) {
   const { scene, look, hairSource, garments, garmentBody, corsetScene, corsetSet } = preview;
   const removedKey = look.removedClothing.join("|");
   const removedClothing = useMemo(() => removedKey ? removedKey.split("|") as WardrobeRemoval[] : [], [removedKey]);
   const fitted = usesFittedAnimation(look);
-  const create = useCallback(() => {
-    const model = prepareVillager(scene, {
+  const createModel = useCallback(() => prepareVillager(scene, {
       female: look.female, animateFace: true, fitted, garments, garmentBody, hairSource, removedClothing,
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
-    });
-    try {
+    }), [scene, look.female, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet]);
+  const model = usePreparedHero(createModel, preview, local);
+  const create = useCallback(() => {
+    if (!model) return { model: null, applyLook() {}, update() {}, dispose() {} };
       model.root.userData.hubActorId = actorId;
       model.root.traverse(object => { if (object instanceof Mesh) object.raycast = () => {}; });
-      const motion = createHubCharacterMotion(model.root);
+      // Driving needs a single seated pose. Build the walking clips only when
+      // this same model is actually on foot or performing an entry/exit.
+      let motion: ReturnType<typeof createHubCharacterMotion> | undefined;
+      const walking = () => motion ??= createHubCharacterMotion(model.root);
       let transitionPlayback: ReturnType<typeof createHubVehiclePerformance>;
+      let seated: ReturnType<typeof prepareLocalHeroSeat>;
+      let seatedVehicle: RosterEntity["vehicle_id"];
       const focus = new Vector3();
+      const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
+      const presentedActor = { speed: 0, grounded: true, presentation };
       return { model,
         applyLook(nextLook: CharacterLook) {
           applyVillagerLook(model, nextLook);
@@ -68,45 +80,55 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, gesture }: Playbac
           // out on this owned clone, without changing the creator's defaults.
           if (nextLook.appearance.headwear === "none" && model.hat) model.hat.visible = false;
         },
-        update(delta: number, actor: HubActor, gesture?: HubGesture) {
+        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity) {
           const transition = useHubTransitionStore.getState().transitions[actorId];
           const rig = readHubVehicleRig(actorId);
           if (transitionPlayback && transitionPlayback.transition !== transition) {
             transitionPlayback.stop(); transitionPlayback = undefined; setHubTransitionFocus(actorId);
           }
-          if (transition && rig && !transitionPlayback)
-            transitionPlayback = createHubVehiclePerformance(model.root, rig, transition, actor, motion);
-          model.root.visible = !transition || Boolean(transitionPlayback);
+          if (actor || transition) { seated?.stop(); seated = undefined; }
+          if (transition && rig && actor && !transitionPlayback)
+            transitionPlayback = createHubVehiclePerformance(model.root, rig, transition, actor, walking());
+          model.root.visible = Boolean(actor) && (!transition || Boolean(transitionPlayback));
           if (transitionPlayback) {
             transitionPlayback.sample(hubTransitionSeconds(transition!), delta);
             const head = model.root.getObjectByName("head") ?? model.root;
             head.getWorldPosition(focus);
             setHubTransitionFocus(actorId, focus.toArray());
-          } else if (!transition) motion.update(delta, actor, gesture);
+          } else if (!transition && actor) {
+            const parent = model.root.parent;
+            if (parent) { parent.position.toArray(presentation.feet); presentation.yaw = parent.rotation.y; }
+            presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
+            walking().update(delta, parent ? presentedActor : actor, gesture);
+          } else if (!transition && car) {
+            if (seatedVehicle !== car.vehicle_id) { seated?.stop(); seated = undefined; }
+            if (!seated) {
+              motion?.reset(); seated = prepareLocalHeroSeat(model.root, car.vehicle_id, model.fittedHair);
+              seatedVehicle = car.vehicle_id;
+            }
+            model.root.visible = Boolean(seated);
+            seated?.update(useGameStore.getState().camera === "FIRST_PERSON");
+          }
           model.detachedCorset?.updateShoulders?.();
         },
-        dispose() { transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion.dispose(); model.dispose(); },
+        dispose() { seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose(); },
       };
-    } catch (error) {
-      model.dispose();
-      throw error;
-    }
-  }, [scene, look.female, fitted, garments, garmentBody, hairSource, removedClothing, corsetScene, corsetSet, actorId]);
+  }, [model, actorId]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {
     resources?.applyLook(look);
   }, [resources, look]);
   useLayoutEffect(() => {
-    if (resources && preparing && canPrepare) hubTransitionAssetReady(actorId, "hero");
+    if (resources?.model && preparing && canPrepare) hubTransitionAssetReady(actorId, "hero");
     else if (preparing) hubTransitionAssetPending(actorId, "hero");
     return () => hubTransitionAssetPending(actorId, "hero");
   }, [resources, preparing, canPrepare, actorId]);
   useFrame((_, delta) => {
     const actor = readActor();
-    if (actor) resources?.update(delta, actor, gesture);
+    resources?.update(delta, actor, gesture, readVehicle?.());
   });
-  return resources ? <primitive object={resources.model.root} dispose={null} /> : null;
+  return resources?.model ? <primitive object={resources.model.root} dispose={null} /> : null;
 }
 
 /** One cloned full hero per actor; shared GLTF sources stay in the asset cache.
@@ -116,6 +138,8 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
   look: CharacterLook; allowLocalAssetFiles?: boolean;
 }) {
   const [active, setActive] = useState<WardrobePreview>();
+  const retained = usePreparedHeroPreview(look, allowLocalAssetFiles);
+  const transitioning = useHubTransitionStore(s => Boolean(s.transitions[playback.actorId]));
   const [sources, setSources] = useState<WardrobeAssetSources>({});
   const onReady = useCallback<AssetReady>((url, scene) => setSources(current => current[url] === scene
     ? current : { ...current, [url]: scene }), []);
@@ -127,14 +151,16 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
   useEffect(() => { if (fileStyle) void restoreHairFile(fileStyle); }, [fileStyle]);
   useEffect(() => { if (topFile) void restoreHairFile(topFile); }, [topFile]);
   const preferredUrl = villagerModelUrl(look, "portrait");
-  const resolved = useMemo(() => preferredUrl ? resolveWardrobePreview({
+  const resolved = useMemo(() => retained
+    ? resolveRetainedWardrobePreview(retained, sources, active, hairFileUrl)
+    : preferredUrl ? resolveWardrobePreview({
     preferredUrl, look, kind: "portrait", villageKind: "portrait", sources, previous: active,
     allowStockHair: true, hairFileUrl, topFileUrl,
   }) : { scene: null, pendingUrls: [], unavailable: true, preview: undefined, optionalHairUrl: undefined },
-  [preferredUrl, look, sources, active, hairFileUrl, topFileUrl]);
+  [retained, preferredUrl, look, sources, active, hairFileUrl, topFileUrl]);
   // Keep a complete dressed rig while its replacement is loading. The resolver
   // stabilizes preview references, including dye-only edits of the same rig.
-  if (resolved.preview !== active) setActive(resolved.preview);
+  if (resolved.preview !== active && (!transitioning || active?.look.character.id !== look.character.id)) setActive(resolved.preview);
   const failed = resolved.scene === null;
   const shown = active && (!failed || active.look.character.id === look.character.id) ? active : undefined;
   const urls = [...resolved.pendingUrls, ...(resolved.optionalHairUrl ? [resolved.optionalHairUrl] : [])];
@@ -143,7 +169,7 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
       <Suspense fallback={null}><HeroAsset url={url} onReady={onReady} /></Suspense>
     </AssetBoundary>)}
     {shown ? <AssetBoundary key={shown.scene.uuid} fallback={<HeroStatus actorId={playback.actorId} failed />} resetKey={shown.look.outfit.id}>
-      <ReadyHero preview={shown} canPrepare={shown.look === look && !resolved.pendingUrls.length && !resolved.unavailable} {...playback} />
+      <ReadyHero preview={shown} local={allowLocalAssetFiles} canPrepare={Boolean(retained) || shown.look === look && !resolved.pendingUrls.length && !resolved.unavailable} {...playback} />
     </AssetBoundary> : <HeroStatus actorId={playback.actorId} failed={failed} />}
   </>;
 }

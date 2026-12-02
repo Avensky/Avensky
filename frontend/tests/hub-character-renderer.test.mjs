@@ -22,7 +22,7 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
   }
   window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, fillText() {} });
   const sources = [], ownedMaterials = [], disposedMaterials = [], disposedSources = [], disposedSkeletons = [];
-  let vite, renderer;
+  let vite, renderer, clearLocalHero;
   try {
     async function source(female) {
       const rig = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${female ? "female" : "male"}-rig.json`, "utf8"), "");
@@ -90,6 +90,8 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
     const { useHubStore } = await vite.ssrLoadModule("/src/game/hub/hubStore.ts");
     const { useNetworkStore } = await vite.ssrLoadModule("/src/store/session/networkStore.ts");
     const { useSocialStore } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+    const { clearPreparedLocalHero } = await vite.ssrLoadModule("/src/game/characters/usePreparedHero.ts");
+    clearLocalHero = clearPreparedLocalHero;
     const localChoice = { id: "mara-vega", outfit: "shop-crew" };
     useNetworkStore.setState({ playerId: "local" });
     useSocialStore.setState({ view: null, cachedCosmetics: { character: localChoice } });
@@ -163,18 +165,22 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       assert.equal(sources[0].material.color.getHexString(), "5b526a");
     });
 
-    await t.test("unmount releases owned resources once and leaves cached source assets usable", async () => {
+    await t.test("unmount releases remote/NPC resources and retains one selected local hero for the next presenter", async () => {
+      const retained = hero("local"), remote = hero("remote"), npc = hero("uri");
       await render(null);
-      assert.equal(disposedMaterials.length, 3);
-      assert.equal(new Set(disposedMaterials).size, 3);
-      assert.equal(disposedSkeletons.length, 3);
-      assert.equal(new Set(disposedSkeletons).size, 3, "each of the three visible skeletons releases once");
+      assert.equal(disposedMaterials.length, 2);
+      assert.equal(new Set(disposedMaterials).size, 2);
+      assert.equal(disposedSkeletons.length, 2);
+      assert.equal(new Set(disposedSkeletons).size, 2, "remote and NPC skeletons release once; the local lease stays cached");
+      assert.equal(retained.parent, null, "the retained local model is detached from its old scene");
       assert.deepEqual(disposedSources, []);
       await render(children()); await ticks();
       assert.ok(hero("local") && hero("remote") && hero("uri"));
-      assert.equal(ownedMaterials.length, 6);
+      assert.equal(hero("local"), retained, "a returning local presenter reuses the identical dressed skeleton");
+      assert.notEqual(hero("remote"), remote); assert.notEqual(hero("uri"), npc);
+      assert.equal(ownedMaterials.length, 5, "only the two remote/NPC renderers prepare new owned materials");
       await render(null);
-      assert.equal(disposedMaterials.length, 6);
+      assert.equal(disposedMaterials.length, 4);
       assert.deepEqual(disposedSources, []);
     });
 
@@ -203,12 +209,14 @@ test("hub actors share loader sources but own their dressed skeleton, motion and
       await render(createElement(HubAvatar, { id: "remote" }));
       assert.ok(hero("remote"), "re-entering after the asset recovers can show the hero");
       await render(null);
+      clearLocalHero();
       assert.equal(disposedMaterials.length, ownedMaterials.length);
       assert.equal(new Set(disposedMaterials).size, ownedMaterials.length);
       assert.deepEqual(disposedSources, []);
     });
   } finally {
     if (renderer) await act(async () => renderer.unmount());
+    clearLocalHero?.();
     await vite?.close();
     for (const { geometry, material, hairGeometry, hairMaterial, hairMap, skeleton } of sources) {
       geometry.dispose(); material.dispose(); hairGeometry.dispose(); hairMaterial.dispose(); hairMap.dispose(); skeleton.dispose();
