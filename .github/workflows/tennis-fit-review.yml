@@ -1,0 +1,95 @@
+name: Deliver the fitted tennis dress
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/tennis-fit-review.yml'
+      - 'packages/wardrobe-catalog/tennis-export.json'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  review:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Read the reviewed dress export
+        id: scope
+        run: |
+          python - <<'PYTHON'
+          import json, os, sys
+          sys.path.insert(0, 'scripts/assets')
+          from wardrobe_delivery import BUCKET, keys
+          from wardrobe_pack import pack_rows
+          [row] = pack_rows(['local-tennis-dress'])
+          objects = ['arn:aws:s3:::' + BUCKET + '/' + key for key in keys(row)]
+          policy = {'Version':'2012-10-17','Statement':[{'Effect':'Allow','Action':['s3:PutObject','s3:PutObjectAcl','s3:GetObject'],'Resource':objects}]}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+              print('policy=' + json.dumps(policy, separators=(',',':')), file=stream)
+          PYTHON
+      - name: Install the staging publisher client
+        run: python -m pip install --quiet boto3==1.40.76
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: tennis-release-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          mask-aws-account-id: true
+      - name: Seal the one-dress upload ticket
+        run: |
+          cat > "$RUNNER_TEMP/tennis.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUKUKhpSBM3E17HEn+nsL0DIDdxBgwDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhQXZlbnNreSBwcml2YXRlIHdhcmRyb2JlIGRlbGl2ZXJ5
+          MB4XDTI2MTIwMjIzMjQ1NVoXDTI3MDEwMTIzMjQ1NVowLDEqMCgGA1UEAwwhQXZl
+          bnNreSBwcml2YXRlIHdhcmRyb2JlIGRlbGl2ZXJ5MIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEAtONHUvFRLdoJn6dGvKoPWV+u8nDhPvWRxLRoHAKt06ff
+          ggrtn+3xnkLiQCxu5lI4r+NYBlhrk05jK7bbZVMDvHR2u6A4sj8+4t/XU+XujQpg
+          mn+NtdNE6Y+DTF56Ts1wwZaBsEa+BcZY0U3n/3IWP9kA1iN5nYM4BL8eblmLv8Jk
+          oyabFfk+elpFCwXYIbyPf134wo9xAGzbsnYwPsTreLRrZAfnAKfec7k6y6zjPoHa
+          mu5wmACthCSmubXkXSXRl3hXvFkCdSXS2cRJA3IDuGfeozyVAjJK27iRsWD93wB8
+          /A2YTMqezMSwKkpjNV91jpGFjMUborosX+HYuENnVNZ8bM3Z2iZzwDcN5mednn10
+          mSIDBMFfIqekGaoiS1cJASDBfhLQpsYDNFQFrZKGnBVj5TpkwC5Q0m6Qf8SyNkmL
+          kaH2zCCgEyg//lQ0Ws9DsS4/y/2QbOXtBs4VH/kI6Jq6MJkbCxmZYf11ewuErr0M
+          VSmBENExQ29Tr7CRv1wTAgMBAAGjUzBRMB0GA1UdDgQWBBRW2rSiKPGWNvrfYUUb
+          UUYPYyuTSjAfBgNVHSMEGDAWgBRW2rSiKPGWNvrfYUUbUUYPYyuTSjAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCsy2SnM5HRjA3tKLFOhaE7+t/V
+          PRP1URyPLntHIaE19zTybkl9b2DH4trWMLb3e0TT5SP3FcqV4FE3ymmZxqtIxGLL
+          HsqaDIx0z+TguD0JagqAWnaRRihERI7MUCtELAGV8vLAH5LSWbzu39gl2a9HzIuJ
+          QLGIkp5MC7Mx4LEec4m9RnSL4TRM2NH2fPTWj+2Tr/tYkyG7fmF4GRPRRx0vYNB/
+          Dt+snFYiCZOqbbUjE6NEkXSyvTfTESLJq0ErSkWS/73NNRkVnkjkPPR2FszWoHaH
+          /V+nIfwNApald/GnPjlkU3LpYCAIdtjvuc52v1gz7+AE+LbzapkR20JlqFP8cb/I
+          /GDg1vXkeimOMeAsJIHXy3QJM2dIar96/qIj8EeNoQ0NFyMCyEKR6+TZiWgYXCph
+          ot8bUSQ/47MAG/qjgvjeaUWJg9KEgy95+hbAvQQarAk4Syrp2ZVexpbrcxJvbw+V
+          WmjKtV6pvMaMjL4p6x3NYEbMWuuIc2A2LZI7ObM=
+          -----END CERTIFICATE-----
+          CERT
+          python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/tennis.pem" "$RUNNER_TEMP/ticket.cms" --only local-tennis-dress
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wardrobe-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1
