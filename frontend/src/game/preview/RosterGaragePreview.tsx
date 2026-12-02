@@ -138,10 +138,11 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
   });
   const station = useUIStore(state => mode === "main"
     ? MAIN_MENU_ITEMS[state.selectedMenuIndexById.main]?.id ?? "enter_world" : undefined);
-  const editorFrame = useGarageEditor(s => mode === "main" && s.page === "room" ? s.cameraProp : null);
+  const roomEditorOpen = useGarageEditor(s => mode === "main" && s.page === "room");
+  const editorFrame = useGarageEditor(s => roomEditorOpen ? s.cameraProp : null);
   // Ignore other furniture while pointing at a station, including drag updates
   // in the room editor. Keep the same camera shot throughout the gesture.
-  const stationPose = usePersonalGarage(s => editorFrame ? null :
+  const stationPose = usePersonalGarage(s => roomEditorOpen ? null :
     station === "wardrobe" ? s.layout.lockers : station === "world_editor" ? s.layout.desk : null);
   // Changing rigs has a new measured endpoint. Color and makeup changes keep
   // the existing shot and in-flight interpolation.
@@ -150,13 +151,13 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
     if (departureView === "driver") return departureCamera(model, garageParkingCamera());
     if (departureView === "chase") return garageParkingCamera();
     if (departureView) return boardingCamera(model, departureView === "still");
-    if (editorFrame) return garageRoomEditorCamera(editorFrame);
+    if (roomEditorOpen) return garageRoomEditorCamera(editorFrame);
     if (station) return garageMenuCamera(station, garageStationAnchor(station, stationPose, garageParkingPose));
     return rosterCamera(mode === "main" ? "roster" : mode, creatorFrame);
-  }, [departureView, model, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
+  }, [departureView, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
   useLayoutEffect(() => {
     setGaragePreview({ shot, loadBayDetail: mode === "main", demand: true, shadows: false, contents: <>
-      {choice && !driving && !editorFrame && <RosterActor shot={shot} choice={choice} mode={mode} creatorEmotes={creatorEmotes} />}
+      {choice && !driving && !roomEditorOpen && <RosterActor shot={shot} choice={choice} mode={mode} creatorEmotes={creatorEmotes} />}
       {mode === "main" && <>
         <GarageMenuFurnishings />
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
@@ -164,15 +165,15 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
         </AssetBoundary>}
         <GarageParkingMotion parkingKey={parkingKey} />
         <GarageExitApron />
-        {!driving && !departure && !editorFrame && <GarageMenuMarkers />}
+        {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorEmotes, shot, driving, rolling, departure, model, editorFrame, parkingKey]);
+  }, [choice, mode, creatorEmotes, shot, driving, rolling, departure, model, roomEditorOpen, parkingKey]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {
     const motion = getGarageMotion();
-    if (driving || departure || editorFrame) {
+    if (driving || departure || roomEditorOpen) {
       moveGarageOrbitStick(motion, 0, 0, 0);
       return;
     }
@@ -183,6 +184,6 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
         shot.actor?.turn(turn * elapsed * 2.6);
       }
     });
-  }, [shot, driving, departure, editorFrame]);
+  }, [shot, driving, departure, roomEditorOpen]);
   return null;
 }

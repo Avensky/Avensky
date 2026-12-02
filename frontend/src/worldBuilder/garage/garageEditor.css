@@ -58,3 +58,215 @@
   .garage-floor-plan { width: min(25vw, 10rem); height: 34vh; }
 }
 .garage-editor .garage-entry-brand:focus { color:var(--garage-menu-accent); }
+
+/* Keep both corner faces pinned on one row. The shorter section faces share
+   their top edge and scroll between the branded Back and mirrored actions. */
+.garage-room-editor {
+  --edit-panel: clamp(14rem, 32vw, 22rem);
+  --edit-left-edge: max(12px, env(safe-area-inset-left, 0px));
+  --edit-header-face: calc(var(--angled-outer-base, 41px) * var(--menu-text-scale, 1));
+  --edit-header-row: max(44px, var(--edit-header-face));
+  --edit-right-top: calc(env(safe-area-inset-top, 0px) + var(--edit-header-row) + var(--edit-gap));
+  --edit-plan-height: clamp(92px, 24svh, 10rem);
+  --edit-bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 26px);
+}
+.garage-room-editor > .garage-entry-header.garage-editor-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: var(--edit-header-row);
+  align-items: start; gap: 0; z-index: 4;
+}
+.garage-editor-header > .garage-entry-brand { grid-column: 1; grid-row: 1; justify-self: start; }
+.garage-editor-header > .garage-editor-actions { grid-column: 3; grid-row: 1; }
+.garage-editor-header > .garage-editor-tabs {
+  grid-column: 2; grid-row: 1; justify-self: start;
+  width: calc(100% + var(--angled-tab-cut));
+  min-width: 0; height: max(var(--angled-hit-min), var(--angled-tabs-height));
+  margin: 0 0 0 calc(-1 * var(--angled-tab-cut));
+  overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-inline: contain; scrollbar-width: none;
+  touch-action: pan-x; pointer-events: auto;
+}
+.garage-editor-tabs::-webkit-scrollbar { display: none; }
+.garage-editor-tabs > .angled-game-tab {
+  flex: 0 0 auto; max-width: none;
+  padding-inline: calc(var(--angled-tab-cut) / 2 + 12px);
+  font-size: calc(clamp(.7rem, 1.1vw, .85rem) * var(--menu-text-scale, 1));
+}
+.garage-editor-actions .garage-entry-action {
+  display: grid; grid-auto-flow: column; grid-template-rows: var(--action-face-height);
+  align-items: center; align-content: start; justify-content: center; column-gap: 5px;
+  padding-block: 0;
+}
+.garage-editor-actions .garage-entry-action:not(:last-child) {
+  --action-width: calc(76px + var(--action-cut));
+}
+.garage-editor-actions .garage-entry-action:last-child {
+  --action-width: calc(72px + var(--action-cut) + var(--action-safe-end));
+}
+.garage-editor-actions .garage-entry-action .le-icon {
+  width: var(--action-icon-size); height: var(--action-icon-size);
+}
+.garage-edit-action-label {
+  font-size: calc(.75rem * var(--menu-text-scale, 1));
+  font-weight: 750; line-height: 1; white-space: nowrap;
+}
+
+.garage-room-editor .garage-edit-panel {
+  position: absolute; z-index: 2; box-sizing: border-box;
+  top: var(--edit-right-top); right: var(--edit-edge); bottom: var(--edit-bottom);
+  width: var(--edit-panel); min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--garage-menu-line, var(--app-line));
+  background: color-mix(in srgb, var(--app-panel) 88%, transparent);
+  color: var(--garage-menu-ink, var(--app-text)); pointer-events: auto;
+}
+.garage-room-editor[data-with-plan="true"] .garage-edit-panel {
+  top: calc(var(--edit-right-top) + var(--edit-plan-height) + var(--edit-gap));
+}
+.garage-edit-panel-heading {
+  flex: none; display: grid; gap: 2px; padding: 8px 10px;
+  border-bottom: 1px solid var(--garage-menu-line, var(--app-line));
+}
+.garage-edit-panel-heading small {
+  color: var(--garage-menu-muted, var(--app-muted));
+  font-size: calc(.65rem * var(--menu-text-scale, 1)); letter-spacing: .08em; text-transform: uppercase;
+}
+.garage-edit-panel-heading h1 {
+  margin: 0; min-width: 0;
+  font-size: calc(clamp(1rem, 1.6vw, 1.35rem) * var(--menu-text-scale, 1));
+  font-weight: 750; line-height: 1.15;
+}
+.garage-edit-content {
+  flex: 1 1 auto; min-width: 0; min-height: 0; padding: 7px;
+  overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; touch-action: pan-y;
+  scrollbar-width: thin; scrollbar-color: var(--garage-menu-muted, var(--app-muted)) transparent;
+}
+.garage-edit-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start; gap: max(6px, var(--edit-gap));
+}
+.garage-edit-tile {
+  --frame-cut-tl: clamp(12px, 1.5vw, 22px);
+  --frame-top-cut: 4px; --frame-bottom-cut: 4px;
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; box-sizing: border-box;
+  align-content: stretch; min-width: 0; min-height: 44px;
+  padding: 0; border: 0; outline: 0; text-align: start;
+  color: var(--garage-menu-ink, var(--app-text)); background: var(--garage-menu-row, var(--app-raised));
+  touch-action: pan-y;
+}
+.garage-edit-tile:is(:focus, [data-selected="true"], [aria-pressed="true"], [data-pressing]) {
+  --frame-line-width: 2px; --frame-line-color: var(--garage-menu-accent, var(--app-accent));
+  background: var(--garage-menu-row-selected, var(--app-raised));
+}
+.garage-tile-artwork {
+  display: block; position: relative; width: 100%; min-width: 0; aspect-ratio: 1.45;
+  overflow: hidden; background: var(--app-raised); pointer-events: none;
+}
+.garage-tile-artwork > :is(img, svg) {
+  display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+}
+.garage-edit-tile-label {
+  display: grid; align-content: center; gap: 2px; min-height: 32px; min-width: 0;
+  padding: 5px 7px; pointer-events: none;
+}
+.garage-edit-tile-label strong {
+  font-size: calc(clamp(.78rem, 1.1vw, .95rem) * var(--menu-text-scale, 1));
+  font-weight: 650; line-height: 1.2; overflow-wrap: anywhere;
+}
+.garage-edit-tile-label small {
+  color: var(--garage-menu-muted, var(--app-muted));
+  font-size: calc(.65rem * var(--menu-text-scale, 1)); line-height: 1.25;
+}
+.garage-edit-setting {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center; gap: 5px; min-width: 0; margin-bottom: 10px;
+}
+.garage-edit-setting > :is(label, strong, span, h2) {
+  grid-column: 1 / -1; margin: 0; min-width: 0;
+  font-size: calc(.85rem * var(--menu-text-scale, 1)); font-weight: 650;
+}
+.garage-edit-setting > div:not([role="button"]) {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 5px;
+}
+.garage-edit-setting output {
+  display: grid; place-items: center; min-height: 44px; min-width: 0;
+  font-size: calc(.85rem * var(--menu-text-scale, 1)); font-variant-numeric: tabular-nums;
+}
+.garage-room-editor .garage-edit-tools {
+  position: static; inset: auto; width: auto; min-width: 0; transform: none;
+  gap: max(6px, var(--edit-gap));
+}
+.garage-room-editor .garage-edit-control { box-sizing: border-box; }
+.garage-room-editor .garage-edit-footer { grid-auto-columns: minmax(0, 1fr); }
+
+.garage-room-editor .garage-floor-plan-wrap {
+  position: absolute; z-index: 2; box-sizing: border-box; top: var(--edit-right-top); right: var(--edit-edge);
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  width: var(--edit-panel); height: var(--edit-plan-height); min-height: 0;
+  border: 1px solid var(--garage-menu-line, var(--app-line));
+  background: color-mix(in srgb, var(--app-panel) 88%, transparent);
+  pointer-events: auto;
+}
+.garage-floor-plan-wrap > :first-child:not(svg) {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 20px; margin: 0; padding: 3px 7px;
+  font-size: calc(.7rem * var(--menu-text-scale, 1)); font-weight: 650; line-height: 1.1;
+}
+.garage-room-editor .garage-floor-plan-wrap .garage-floor-plan {
+  position: static; inset: auto; display: block; width: 100%; height: 100%; min-height: 0;
+  transform: none;
+}
+.garage-editor-hints {
+  position: absolute; z-index: 2;
+  left: var(--edit-left-edge, 12px); right: var(--edit-edge);
+  bottom: max(5px, env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 12px; min-height: 22px;
+  overflow: hidden; white-space: nowrap;
+  color: var(--garage-menu-ink, var(--app-text)); font-size: .72rem;
+  text-shadow: 0 1px 3px #000; pointer-events: none;
+}
+.garage-editor-hints > span { display: inline-flex; align-items: center; gap: 5px; }
+.garage-editor[data-input-device="touch"] .garage-editor-hints,
+.garage-editor-hints[data-input-device="touch"],
+.garage-editor-hints:has(.controller-shortcuts[data-input-device="touch"]) { display: none; }
+.garage-room-editor[data-input-device="touch"],
+.garage-room-editor:has(.garage-editor-hints[data-input-device="touch"], .garage-editor-hints .controller-shortcuts[data-input-device="touch"]) {
+  --edit-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+@media (hover: hover) {
+  .garage-edit-tile:hover:not([aria-disabled="true"]) { --frame-line-color: var(--garage-menu-accent, var(--app-accent)); }
+}
+@media (max-width: 760px) {
+  .garage-editor-actions .garage-entry-action:not(:last-child) { --action-width: calc(var(--angled-hit-min) + var(--action-cut)); }
+  .garage-editor-actions .garage-entry-action:not(:last-child) .garage-edit-action-label { display: none; }
+}
+@media (max-width: 420px) {
+  .garage-editor-actions .garage-entry-action:last-child {
+    --action-width: calc(var(--action-cut) + var(--angled-hit-min) + var(--action-safe-end));
+  }
+  .garage-editor-actions .garage-edit-action-label { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .garage-edit-panel-heading { padding: 6px 8px; }
+  .garage-edit-panel-heading small { display: none; }
+  .garage-edit-panel-heading h1 { font-size: calc(1rem * var(--menu-text-scale, 1)); }
+  .garage-edit-content { padding: 5px; }
+  .garage-edit-tile-label { padding: 4px 5px; }
+}
+@media (orientation: portrait) {
+  .garage-room-editor {
+    --edit-plan-height: clamp(104px, 20svh, 11rem);
+    --edit-portrait-panel-top: max(calc(var(--edit-right-top) + 48px), clamp(12rem, 39svh, 25rem));
+  }
+  .garage-room-editor .garage-floor-plan-wrap { width: min(46vw, 12rem); }
+  .garage-room-editor .garage-edit-panel {
+    top: var(--edit-portrait-panel-top); left: var(--edit-left-edge); right: var(--edit-edge); width: auto;
+  }
+  .garage-room-editor[data-with-plan="true"] .garage-edit-panel {
+    top: max(var(--edit-portrait-panel-top), calc(var(--edit-right-top) + var(--edit-plan-height) + var(--edit-gap)));
+  }
+  .garage-editor-hints { gap: 8px; font-size: .65rem; }
+}

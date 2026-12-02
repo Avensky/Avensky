@@ -5,7 +5,7 @@ import { modelAsset } from "../models/modelCatalog.ts";
 import { streetProp } from "../props/streetPropCatalog.ts";
 import { roadAsset } from "../roads/roadCatalog.ts";
 import { vehicleAsset } from "../vehicles/vehicleCatalog.ts";
-import type { WebGLRenderer } from "three";
+import type { Object3D, WebGLRenderer } from "three";
 
 export type PortraitSource = { url: string; node?: string };
 
@@ -41,9 +41,13 @@ export function prefabPortrait(piece: Piece): Promise<string> | null {
   const source = portraitSource(piece);
   if (!source) return null;
   const key = `${source.url}#${source.node ?? "scene"}`;
+  return cachedPortrait(key, () => renderPortrait(source));
+}
+
+function cachedPortrait(key: string, render: () => Promise<string>): Promise<string> {
   let result = portraits.get(key);
   if (!result) {
-    result = queue.then(() => renderPortrait(source));
+    result = queue.then(render);
     // A missing/invalid asset should allow retry next time the library opens.
     result.catch(() => portraits.delete(key));
     portraits.set(key, result);
@@ -52,47 +56,80 @@ export function prefabPortrait(piece: Piece): Promise<string> | null {
   return result;
 }
 
+type PortraitObject = { object: Object3D; dispose: () => void };
+type PortraitOptions = { background?: string; direction?: readonly [number, number, number]; warm?: boolean };
+
+/** Authored procedural furnishings use the same queued renderer as model tiles.
+ * The factory must own its resources, so disposal cannot affect the live room. */
+export function objectPortrait(key: string, create: () => Promise<PortraitObject>, options: PortraitOptions = {}): Promise<string> {
+  return cachedPortrait(`object:${key}`, async () => {
+    const asset = await create();
+    try { return await renderObject(asset.object, options); }
+    finally { asset.dispose(); }
+  });
+}
+
 async function renderPortrait(source: PortraitSource): Promise<string> {
   const [three, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
     import("three"),
     import("three/addons/loaders/GLTFLoader.js"),
     import("three/addons/loaders/DRACOLoader.js"),
   ]);
-  // One renderer for the whole sidebar. The queued renders never compete for
-  // WebGL contexts with the editor's main scene.
-  renderer ??= new three.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-  const target = renderer;
   const decoder = new DRACOLoader();
   decoder.setDecoderPath("/draco/");
   const loader = new GLTFLoader();
   loader.setDRACOLoader(decoder);
   try {
-    target.setSize(240, 144);
-    target.setPixelRatio(1);
-    target.outputColorSpace = three.SRGBColorSpace;
-    target.toneMapping = three.ACESFilmicToneMapping;
-    target.toneMappingExposure = 1.15;
     const gltf = await loader.loadAsync(assetUrl(source.url));
     const original = source.node
       ? gltf.scene.getObjectByName(source.node)
       : gltf.scene;
     if (!original) throw Error(`Missing portrait node ${source.node}`);
-    const scene = new three.Scene();
-    scene.background = new three.Color("#172534");
-    scene.add(new three.HemisphereLight("#eff6ff", "#354255", 2.1));
-    const light = new three.DirectionalLight("#ffffff", 2.8);
-    light.position.set(7, 14, 10);
-    scene.add(light);
     const object = original.clone(true);
+    const image = await renderObject(object);
+    // Our GLTFLoader is private to thumbnails, so its temporary GPU resources
+    // can go away once the photo has been captured.
+    gltf.scene.traverse((item) => {
+      if (!(item instanceof three.Mesh)) return;
+      item.geometry.dispose();
+      for (const material of Array.isArray(item.material) ? item.material : [item.material]) {
+        for (const value of Object.values(material)) {
+          if (value instanceof three.Texture) value.dispose();
+        }
+        material.dispose();
+      }
+    });
+    return image;
+  } finally {
+    decoder.dispose();
+  }
+}
+
+async function renderObject(object: Object3D, options: PortraitOptions = {}): Promise<string> {
+  const three = await import("three");
+  renderer ??= new three.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+  const target = renderer;
+  target.setSize(240, 144);
+  target.setPixelRatio(1);
+  target.outputColorSpace = three.SRGBColorSpace;
+  target.toneMapping = three.ACESFilmicToneMapping;
+  target.toneMappingExposure = 1.15;
+  const scene = new three.Scene();
+  scene.background = new three.Color(options.background ?? "#172534");
+  scene.add(new three.HemisphereLight(options.warm ? "#fff0d7" : "#eff6ff", options.warm ? "#544a40" : "#354255", 2.1));
+  const light = new three.DirectionalLight("#ffffff", 2.8);
+  light.position.set(7, 14, 10);
+  scene.add(light);
+  try {
     // Catalog nodes are positioned at their module inlet; center the rendered
     // bounds, including all meshes rather than relying on that inlet pivot.
     scene.add(object);
     const bounds = new three.Box3().setFromObject(object);
-    if (bounds.isEmpty()) throw Error(`Empty portrait asset ${source.url}`);
+    if (bounds.isEmpty()) throw Error("Empty portrait geometry");
     const center = bounds.getCenter(new three.Vector3());
     const size = bounds.getSize(new three.Vector3());
     const camera = new three.PerspectiveCamera(35, 240 / 144, 0.01, 1e6);
-    const direction = new three.Vector3(0.95, 1.25, 1.5).normalize();
+    const direction = new three.Vector3(...(options.direction ?? [0.95, 1.25, 1.5] as const)).normalize();
     // Fit the projected extent to both axes (a long bridge must not be cropped).
     const distance = Math.max(size.length() * 1.65, 1);
     camera.position.copy(center).addScaledVector(direction, distance);
@@ -118,22 +155,9 @@ async function renderPortrait(source: PortraitSource): Promise<string> {
     camera.position.copy(center).addScaledVector(direction, distance * fit);
     camera.lookAt(center);
     target.render(scene, camera);
-    const image = target.domElement.toDataURL("image/webp", 0.78);
-    // Our GLTFLoader is private to thumbnails, so its temporary GPU resources
-    // can go away once the photo has been captured.
-    gltf.scene.traverse((item) => {
-      if (!(item instanceof three.Mesh)) return;
-      item.geometry.dispose();
-      for (const material of Array.isArray(item.material) ? item.material : [item.material]) {
-        for (const value of Object.values(material)) {
-          if (value instanceof three.Texture) value.dispose();
-        }
-        material.dispose();
-      }
-    });
-    target.renderLists.dispose();
-    return image;
+    return target.domElement.toDataURL("image/webp", 0.78);
   } finally {
-    decoder.dispose();
+    scene.remove(object);
+    target.renderLists.dispose();
   }
 }
