@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  BoxGeometry, Float32BufferAttribute, MeshBasicMaterial, SkinnedMesh, SphereGeometry, TorusGeometry,
+  Uint16BufferAttribute, Vector3,
+} from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { fitWedgeStraps } from "../src/game/characters/fittedWardrobe/wedgeStraps.ts";
+
+const center = .095;
+function shoePart(geometry, u, v, joint) {
+  const pos = geometry.getAttribute("position"), uv = geometry.getAttribute("uv");
+  const indices = [], weights = [];
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, u, v);
+    indices.push(joint, 0, 0, 0);
+    weights.push(1, 0, 0, 0);
+  }
+  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(indices, 4));
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
+  return new SkinnedMesh(geometry, new MeshBasicMaterial());
+}
+
+function pair() {
+  const shoes = [], skin = [];
+  for (const side of [-1, 1]) {
+    const x = side * center;
+    shoes.push(
+      shoePart(new TorusGeometry(.019, .002, 6, 32).rotateX(Math.PI / 2).translate(x, .075, -.045), .85, .024, 1),
+      shoePart(new BoxGeometry(.08, .009, .22).translate(x, .006, 0), .82, .45, 2),
+      shoePart(new BoxGeometry(.072, .004, .014).translate(x, .037, .068), .64, .7, 3));
+    skin.push(new SphereGeometry(1, 36, 24).scale(.027, .049, .034).translate(x, .075, -.045));
+    for (const [offset, width] of [[-.019, .011], [.006, .009]]) {
+      skin.push(new BoxGeometry(2 * width, .015, .059).translate(x + side * offset, .021, .075));
+    }
+  }
+  return { shoes, body: new SkinnedMesh(mergeGeometries(skin)) };
+}
+
+test("each slingback clears its ankle and a skinned post joins the existing strap to the sole in the first toe gap", () => {
+  const { shoes, body } = pair();
+  const sources = shoes.map(mesh => mesh.geometry);
+  const fit = fitWedgeStraps(shoes, body);
+  assert.equal(fit.posts.length, 2);
+  for (const [i, side] of [-1, 1].entries()) {
+    const part = i * 3;
+    assert.notEqual(shoes[part].geometry, sources[part]);
+    assert.equal(shoes[part + 1].geometry, sources[part + 1]);
+    const p = new Vector3();
+    const strap = shoes[part].geometry.attributes.position;
+    for (let k = 0; k < strap.count; k++) {
+      p.fromBufferAttribute(strap, k);
+      assert.ok(((p.x - side * center) / .027) ** 2 + ((p.z + .045) / .034) ** 2 > 1);
+    }
+    const post = fit.posts[i];
+    assert.equal(post.material, shoes[part + 2].material);
+    const {position, skinIndex, skinWeight, uv} = post.geometry.attributes;
+    for (let j = 0; j < position.count; j++) {
+      const local = side * position.getX(j) - center;
+      assert.ok(local > -.008 && local < -.003);
+      assert.equal(skinIndex.getX(j), j < 8 ? 2 : 3);
+      assert.equal(skinWeight.getX(j), 1);
+      assert.ok(Math.abs(uv.getX(j) - .64) < .002);
+    }
+  }
+});
+
+test("the equipped foot morph closes the toe gap without changing the shared donor", () => {
+  const { shoes, body } = pair();
+  const pos = body.geometry.attributes.position, closed = pos.clone();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    if (pos.getZ(i) > 0 && Math.abs(x) < center - .005) closed.setX(i, x + Math.sign(x) * .009);
+  }
+  body.geometry.morphAttributes.position = [closed];
+  body.morphTargetDictionary = { WedgeFootFit: 0 };
+  const fit = fitWedgeStraps(shoes, body);
+  assert.equal(fit.posts.length, 0);
+  assert.equal(body.geometry.attributes.position, pos);
+});
