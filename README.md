@@ -24,8 +24,10 @@ If you received the transfer bundle, follow its **START-HERE.md** before install
 driving camera and **F** gets out after stopping in a supported shared world.
 On a standard controller, use **LT** to brake/reverse, **B** for the e-brake,
 **View** for camera and **Y** to get out or interact. The live controls show
-saved keyboard bindings and the active device, with clickable Camera and Get
-out actions. The private garage uses F/Y to park and C/F6/View for its two
+saved keyboard bindings and the active device, with a persistent **Camera +
+Actions** row. Actions includes Get out, Comms, Map, Mission Log and Controls;
+open it with Shift+C or controller LB+RB+View. It stays available on foot and
+with optional instruments hidden. The private garage uses F/Y to park and C/F6/View for its two
 manual views. See [driving controls](docs/DRIVING_CONTROLS.md) for the complete
 context and the distinct latched parking lever.
 

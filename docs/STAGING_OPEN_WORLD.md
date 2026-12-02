@@ -7,9 +7,12 @@ Start on the staging site, select your character, then choose **Enter World** an
 **Space is the normal brake; hold B for the e-brake.** On a standard controller,
 LT brakes/reverses in automatic Drive and B is the held e-brake. Use **C or F6**
 on keyboard, **View** on controller, or **Camera** on screen to cycle Chase,
-Driver and Overhead. Use **F / Y / Get out** after stopping; the same contextual
-action gets back in beside your own car. Camera and Get out remain discoverable
-when instrument groups are hidden, with the active device's hints. See the
+Driver and Overhead. Use **F / Y / Actions → Get out** after stopping; the same
+contextual action gets back in beside your own car. The **Camera + Actions** row
+stays available when instrument groups are hidden. Actions replaces the Comms
+button in the map/radio stack and also opens Comms, Map, Mission Log and Controls.
+Use Shift+C or controller LB+RB+View to open it; Esc/B returns one level. Comms
+commands remain explicitly local previews. See the
 [full driving controls](DRIVING_CONTROLS.md) for remapping, garage controls and
 the separate latched parking lever.
 
@@ -17,7 +20,7 @@ the separate latched parking lever.
 
 | Input | Move | Run | Jump | Enter or exit your road car |
 | --- | --- | --- | --- | --- |
-| Phone | Left move stick | Push the stick farther | Jump button | Get out / Get in |
+| Phone | Left move stick | Push the stick farther | Jump button | Actions → Get out; nearby Get in |
 | Keyboard | WASD or arrow keys | Hold Shift | Space | F |
 | Controller | Left stick | Press the left stick | A | Y |
 

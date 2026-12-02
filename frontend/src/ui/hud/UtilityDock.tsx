@@ -4,7 +4,6 @@ import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
 import { Minimap } from "../Minimap/Minimap";
-import { TacticalLauncher } from "../Tactical/TacticalWheel";
 import { ConsoleDisplay } from "../Cockpit/ConsoleDisplay";
 import { ClimatePanel } from "../Cockpit/ClimatePanel";
 import { CabinPerformance } from "./CabinPerformance";
@@ -38,7 +37,7 @@ export const UtilityDock = memo(function UtilityDock() {
     if (!element || !hud) return;
     // Run only when the layout changes. Snapshot positions and telemetry never
     // poll geometry; gauges, the score and corner actions own space before
-    // the utility column. Menu and Get Out remain reachable beside the map.
+    // the utility column. Pause and the driving actions own their own space.
     const upperTargets = () => [...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud'), ...document.querySelectorAll('.ctf-match-hud,.touch-pause-button,.driving-essentials')];
     const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions')];
     const readTargets = () => [element, ...upperTargets(), ...physicalTargets()];
@@ -117,7 +116,6 @@ export const UtilityDock = memo(function UtilityDock() {
           )}
         </div>
       </div>
-      <div className="utility-comms-row"><TacticalLauncher /></div>
       {showDisplay && radio && (
         <section
           className="hud-group utility-radio"

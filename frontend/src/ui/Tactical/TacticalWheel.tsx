@@ -1,95 +1,279 @@
-import { useEffect,useLayoutEffect,useRef,useState,type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
-import { WHEELS,commandsForWheel,activeLocalPing,type Wheel } from "../../../../packages/dialogue-catalog/tactical.mjs";
-import { MenuIcon,type MenuIconName } from "../../components/menus/MenuIcon";
+import { WHEELS, commandsForWheel, activeLocalPing, type Wheel } from "../../../../packages/dialogue-catalog/tactical.mjs";
+import { GameButton } from "../../components/GameButton";
+import { ControlGlyph } from "../../components/controller/ControlGlyph";
+import { MenuShortcuts } from "../../components/controller/MenuShortcuts";
+import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
+import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
+import { trapMenuFocus } from "../../components/menus/menuFocus";
+import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
+import { useCombatStore } from "../../combat/combatStore";
+import { useHubStore } from "../../game/hub/hubStore";
+import { useHubQuestStore } from "../../game/hub/hubQuestStore";
+import { useUriStore } from "../../game/hub/uriPrologueStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { useGameStore } from "../../store/presentation/gameStore";
 import { useMotionView } from "../../store/session/networkViews";
+import { useSocialStore } from "../../store/social/socialStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import type { MenuAction } from "../../controls/inputRouting";
 import { Minimap } from "../Minimap/Minimap";
-import { openTactical,previewTacticalCommand,tacticalInputAllowed,tacticalSession,useTacticalStore } from "./tacticalStore";
+import { activateContextAction, contextualActions } from "./contextActions";
+import { openTactical, previewTacticalCommand, tacticalInputAllowed, tacticalSession, useTacticalStore, type TacticalActionId } from "./tacticalStore";
 import "./tactical.css";
 
-const labels:Record<Wheel,string>={movement:"Movement",objective:"Objective",support:"Support",awareness:"Awareness",social:"Social",vehicle:"Vehicle"};
-const icons:Record<Wheel,MenuIconName>={movement:"explore",objective:"missions",support:"support",awareness:"visualizers",social:"social",vehicle:"vehicles"};
+const labels: Record<Wheel, string> = { movement: "Movement", objective: "Objective", support: "Support", awareness: "Awareness", social: "Social", vehicle: "Vehicle" };
+const icons: Record<Wheel, MenuIconName> = { movement: "explore", objective: "missions", support: "support", awareness: "visualizers", social: "social", vehicle: "vehicles" };
+const actionIcons: Record<TacticalActionId, MenuIconName> = { context: "vehicles", camera: "display", comms: "social", map: "open_world", missions: "missions", controls: "controller" };
+const actionOrder: TacticalActionId[] = ["context", "camera", "comms", "map", "missions", "controls"];
+const enabled = ':not(:disabled):not([aria-disabled="true"])';
+type Page = "actions" | "comms" | "map" | Wheel;
 
-export function TacticalLauncher(){
- return <button type="button" className="tactical-launcher chamfered-frame" onClick={openTactical} aria-label="Open tactical communication" title="Tactical communication · Shift+C"><MenuIcon name="social"/><span>Comms</span></button>;
-}
-export function TacticalLifecycle(){
- const preview=useTacticalStore(s=>s.preview),ping=useTacticalStore(s=>s.ping);
- const captions=usePreferencesStore(s=>s.dialogueSubtitles);
- const overlay=useUIStore(s=>s.overlay);
- useEffect(()=>{
-  function sync(){const key=tacticalSession();useTacticalStore.getState().sync(key);if(useUIStore.getState().overlay==="tactical"&&(!key||!tacticalInputAllowed()))useUIStore.getState().closeOverlay();}
-  const n=useMotionView.subscribe(sync),u=useUIStore.subscribe(sync),w=useWorldStore.subscribe(sync);
-  const hidden=(event:Event)=>{if((document.hidden||event.type==="blur")&&useUIStore.getState().overlay==="tactical")useUIStore.getState().closeOverlay();};
-  document.addEventListener("visibilitychange",hidden);window.addEventListener("blur",hidden);sync();
-  return()=>{n();u();w();document.removeEventListener("visibilitychange",hidden);window.removeEventListener("blur",hidden);useTacticalStore.getState().sync(null);};
- },[]);
- useEffect(()=>{
-  if(!ping&&!preview)return;
-  const deadline=Math.min(ping?.expiresAt??Infinity,preview?.expiresAt??Infinity);
-  const t=window.setTimeout(()=>useTacticalStore.getState().expire(performance.now()),Math.max(0,deadline-performance.now())+10);
-  return()=>window.clearTimeout(t);
- },[ping,preview]);
- return captions&&preview&&overlay===null?<div className="tactical-preview-caption menu-panel-frame" role="status"><small>LOCAL COMMAND PREVIEW · NOT SENT</small><strong>{preview.subtitle}</strong></div>:null;
+export function TacticalLauncher({ subtitle }: { subtitle?: string }) {
+  const pressOwner = useMenuPressOwner(".tactical-launcher");
+  const device = useMenuInputDevice();
+  return <GameButton {...pressOwner} variant="custom" pressFeedback className="tactical-launcher chamfered-frame" data-actions-launcher
+    onPress={() => openTactical()} aria-label="Open actions" title="Actions · Shift+C · LB + RB + View">
+    <MenuIcon name="other" /><span className="tactical-launcher-label"><strong>Actions</strong>{subtitle && <small>{subtitle}</small>}</span>
+    {device !== "touch" && <span className="tactical-launcher-shortcut" aria-label={device === "controller" ? "LB plus RB plus View" : "Shift plus C"}><ControlGlyph controller={["LB", "RB", "VIEW"]} keyboard="Shift+C" /></span>}
+  </GameButton>;
 }
 
-export function TacticalWheel(){
- const [section,setSection]=useState<Wheel|"map"|null>(null);
- const [notice,setNotice]=useState("");
- const ping=useTacticalStore(s=>s.ping),session=useTacticalStore(s=>s.session);
- const root=useRef<HTMLElement>(null),prior=useRef<string|null>(null);
- const hasPing=activeLocalPing(ping,session,performance.now());
- const close=()=>useUIStore.getState().closeOverlay();
- function back(){if(section){setSection(null);setNotice("");}else close();}
- function open(next:Wheel|"map"){prior.current=next;setSection(next);setNotice("");}
- function choose(intent:string){
-  if(previewTacticalCommand(intent)){close();return;}
-  setNotice("Command unavailable. Check your active map ping or wait briefly.");
- }
- useLayoutEffect(()=>{
-  const selector=!section&&prior.current?'[data-tactical-id="'+prior.current+'"]':section==="map"?"[data-map-cursor]":"[data-tactical-id]:not(:disabled)";
-  const first=root.current?.querySelector<HTMLElement>(selector)??root.current?.querySelector<HTMLElement>("button:not(:disabled)");
-  first?.focus({preventScroll:true});
- },[section]);
- useEffect(()=>{
-  function onAction(event:Event){
-   const action=(event as CustomEvent<MenuAction>).detail;
-   if(action==="back"){back();return;}
-   if(section==="map"){
-    if(action==="activate"&&document.activeElement instanceof HTMLElement&&document.activeElement.closest("[data-tactical-map]"))document.activeElement.click();
-    else if(["left","right","up","down"].includes(action)){
-     root.current?.querySelector<HTMLElement>("[data-map-cursor]")?.focus({preventScroll:true});
-     window.dispatchEvent(new CustomEvent("avensky:map-cursor",{detail:action}));
-    }else if(action==="previous_tab"||action==="next_tab")root.current?.querySelector<HTMLElement>('[data-tactical-zoom="'+(action==="next_tab"?"in":"out")+'"]')?.click();
-    return;
-   }
-   const items=Array.from(root.current?.querySelectorAll<HTMLElement>("[data-tactical-id]:not(:disabled)")??[]);
-   if(!items.length)return;
-   const current=items.indexOf(document.activeElement as HTMLElement);
-   if(action==="activate"){(items[current]??items[0]).click();return;}
-   if(["left","right","up","down","previous_tab","next_tab"].includes(action)){
-    const step=action==="left"||action==="up"||action==="previous_tab"?-1:1;
-    items[(current<0?0:(current+step+items.length)%items.length)]?.focus({preventScroll:true});
-   }
+export function TacticalLifecycle() {
+  const preview = useTacticalStore(s => s.preview), ping = useTacticalStore(s => s.ping);
+  const captions = usePreferencesStore(s => s.dialogueSubtitles);
+  const overlay = useUIStore(s => s.overlay);
+  const previousOverlay = useRef(overlay);
+  useEffect(() => {
+    const previous = previousOverlay.current;
+    previousOverlay.current = overlay;
+    // Role-button activation happens on a fresh press, never this closing
+    // gesture's keyup. The remounted launcher is available after this commit.
+    if (previous === "tactical" && overlay === null && document.hasFocus() && !document.hidden)
+      document.querySelector<HTMLElement>("[data-actions-launcher]")?.focus({ preventScroll: true });
+  }, [overlay]);
+  useEffect(() => {
+    function sync() {
+      const key = tacticalSession(), previous = useTacticalStore.getState().session, ui = useUIStore.getState();
+      const ownsMenu = ui.overlay === "tactical" || (ui.overlay === "missions" && ui.missionLogParent === "tactical") ||
+        (ui.overlay === "settings" && ui.settingsParent === "tactical");
+      // A foreground action retains the world that supplied it, including
+      // while Mission Log or Controls is in front of its parent Actions page.
+      if (ownsMenu && previous !== key) ui.closeOverlay();
+      else if (ui.overlay === "tactical" && (!key || !tacticalInputAllowed())) ui.closeOverlay();
+      useTacticalStore.getState().sync(key);
+    }
+    const n = useMotionView.subscribe(sync), u = useUIStore.subscribe(sync), w = useWorldStore.subscribe(sync), s = useSocialStore.subscribe(sync);
+    const hidden = (event: Event) => {
+      if ((document.hidden || event.type === "blur") && useUIStore.getState().overlay === "tactical") useUIStore.getState().closeOverlay();
+    };
+    document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", hidden); sync();
+    return () => { n(); u(); w(); s(); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", hidden); useTacticalStore.getState().sync(null); };
+  }, []);
+  useEffect(() => {
+    if (!ping && !preview) return;
+    const deadline = Math.min(ping?.expiresAt ?? Infinity, preview?.expiresAt ?? Infinity);
+    const t = window.setTimeout(() => useTacticalStore.getState().expire(performance.now()), Math.max(0, deadline - performance.now()) + 10);
+    return () => window.clearTimeout(t);
+  }, [ping, preview]);
+  return captions && preview && overlay === null ? <div className="tactical-preview-caption menu-panel-frame" role="status"><small>LOCAL COMMAND PREVIEW · NOT SENT</small><strong>{preview.subtitle}</strong></div> : null;
+}
+
+/** Reproject current capability and nearby interaction state while Actions owns input. */
+function useContextActions(session: string | null) {
+  "use no memo";
+  // The guarded adapters read several stores imperatively. These subscriptions
+  // invalidate the projection; caching only its unchanged session token would
+  // leave availability and nearby-target labels stale in compiler builds.
+  useMotionView(s => s.snapshot);
+  useMotionView(s => s.connected);
+  useSocialStore(s => s.view?.profile.active_character_id ?? s.view?.profile.id);
+  useHubStore(s => s);
+  useHubQuestStore(s => s);
+  useUriStore(s => s);
+  useGameStore(s => s.camera);
+  useGameStore(s => s.editor);
+  useCombatStore(s => s.scope);
+  useWorldStore(s => s.map);
+  usePreferencesStore(s => s.inputDevice);
+  useUIStore(s => s.overlay);
+  return contextualActions(session);
+}
+
+export function TacticalWheel() {
+  const [page, setPage] = useState<Page>("actions"), [notice, setNotice] = useState("");
+  const ping = useTacticalStore(s => s.ping), session = useTacticalStore(s => s.session);
+  const openingSession = useRef(session ?? tacticalSession()).current;
+  const root = useRef<HTMLElement>(null), groupFocus = useRef<Wheel | "map">("movement");
+  const mapParent = useRef<"actions" | "comms">("actions");
+  const device = useMenuInputDevice();
+  const pressedActions = useRef(new Map<TacticalActionId, string>());
+  const pointerOwner = useRef<{ target: Element; pointer: number } | null>(null);
+  const pressOwner = useMenuPressOwner(".tactical-overlay");
+  const projected = useContextActions(openingSession);
+  const hasPing = activeLocalPing(ping, openingSession, performance.now());
+  const isGroup = page !== "actions" && page !== "comms" && page !== "map";
+  const close = () => useUIStore.getState().closeOverlay();
+  const valid = () => useUIStore.getState().overlay === "tactical" && openingSession !== null &&
+    tacticalSession() === openingSession && tacticalInputAllowed();
+
+  function back() {
+    setNotice("");
+    if (page === "map") setPage(mapParent.current);
+    else if (isGroup) setPage("comms");
+    else if (page !== "actions") setPage("actions");
+    else close();
   }
-  window.addEventListener("avensky:tactical-action",onAction);
-  return()=>window.removeEventListener("avensky:tactical-action",onAction);
- },[section]);
- const entries=section&&section!=="map"?commandsForWheel(catalog,section):[];
- return <section ref={root} className="tactical-overlay" role="dialog" aria-modal="true" aria-label={section==="map"?"Tactical minimap":section?labels[section]+" wheel":"Tactical communication"}>
-  <header className="tactical-heading"><button className="chamfered-frame" type="button" onClick={back}><MenuIcon name="back"/>{section?"Comms":"Close"}</button><strong>{section==="map"?"MAP":section?labels[section]:"TACTICAL COMMUNICATION"}</strong><small>LOCAL PREVIEW</small></header>
-  {section==="map"?<div className="tactical-map-panel" data-tactical-map><Minimap forceExpanded tacticalMap/><p>Move cursor with D-pad / arrows, confirm on the map. Tap inside the map to mark a location. LB/RB or Q/E zooms.</p></div>:
-   <div className="tactical-wheel" data-wheel-root={!section||undefined}>
-    {!section?WHEELS.map((wheel,i)=><button type="button" key={wheel} className="tactical-segment chamfered-frame" data-tactical-id={wheel}
-      style={{"--slot":i} as CSSProperties} onClick={()=>open(wheel)}><MenuIcon name={icons[wheel]}/><span>{labels[wheel]}</span></button>):
-      entries.map((c,i)=><button type="button" key={c.intent} className="tactical-segment chamfered-frame" data-tactical-id={c.intent}
-      style={{"--slot":i} as CSSProperties} disabled={c.requiresActivePing&&!hasPing} title={c.requiresActivePing&&!hasPing?"Place a personal ping on the minimap first":undefined} onClick={()=>choose(c.intent)}><MenuIcon name={icons[section]}/><span>{c.label}</span></button>)}
-    <button type="button" className="tactical-center chamfered-frame" data-tactical-id={section?"back":"map"} onClick={()=>section?back():open("map")}><MenuIcon name={section?"back":"open_world"}/><span>{section?"Back":"Minimap"}</span></button>
-   </div>}
-  <footer><span>{hasPing?"Personal ping active":"No active personal ping"}</span><span>{notice||"Commands are previewed locally, not transmitted."}</span></footer>
- </section>;
+  function open(next: Page) {
+    if (!valid()) return;
+    if (next === "map") {
+      mapParent.current = page === "comms" ? "comms" : "actions";
+      if (page === "comms") groupFocus.current = "map";
+    }
+    if (next === "comms" || (next === "map" && page !== "comms")) useTacticalStore.setState({ actionFocus: next });
+    else if (next !== "actions") groupFocus.current = next;
+    setNotice(""); setPage(next);
+  }
+  function activate(id: TacticalActionId, identity?: string) {
+    if (id === "comms" || id === "map") { open(id); return; }
+    if (!identity || !activateContextAction(id, openingSession, identity)) setNotice("That action changed. Check its current status and select again.");
+  }
+  function choose(intent: string) {
+    if (valid() && previewTacticalCommand(intent)) { close(); return; }
+    setNotice("Command unavailable. Check your personal map marker or wait briefly.");
+  }
+
+  useLayoutEffect(() => {
+    if (session !== openingSession) { close(); return; }
+    const remembered = page === "actions" ? useTacticalStore.getState().actionFocus : page === "comms" ? groupFocus.current : null;
+    const selector = page === "map" ? "[data-map-cursor]" : remembered ? `[data-tactical-id="${remembered}"]${enabled}` : `[data-tactical-id]${enabled}`;
+    const first = root.current?.querySelector<HTMLElement>(selector) ?? root.current?.querySelector<HTMLElement>(`[data-tactical-id]${enabled}`) ?? root.current?.querySelector<HTMLElement>('[data-tactical-header="close"]');
+    first?.focus({ preventScroll: true });
+  }, [page, session, openingSession]);
+
+  useEffect(() => {
+    const keepFocus = (event: FocusEvent) => {
+      if (useUIStore.getState().overlay !== "tactical" || !root.current || root.current.contains(event.target as Node)) return;
+      const first = root.current.querySelector<HTMLElement>(`[data-tactical-id]${enabled}`) ?? root.current.querySelector<HTMLElement>('[data-tactical-header="close"]');
+      first?.focus({ preventScroll: true });
+    };
+    document.addEventListener("focusin", keepFocus);
+    return () => document.removeEventListener("focusin", keepFocus);
+  }, []);
+
+  useEffect(() => {
+    function onAction(event: Event) {
+      if (!valid()) return;
+      const action = (event as CustomEvent<MenuAction>).detail;
+      if (action === "back") { back(); return; }
+      const focused = document.activeElement as HTMLElement | null;
+      if (action === "activate" && focused && root.current?.contains(focused)) { focused.click(); return; }
+      const headers = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-tactical-header]") ?? []);
+      const inHeader = focused?.hasAttribute("data-tactical-header");
+      if (page === "map") {
+        if (["left", "right", "up", "down"].includes(action)) {
+          if (inHeader && (action === "left" || action === "right")) {
+            headers[(headers.indexOf(focused!) + 1) % headers.length]?.focus({ preventScroll: true });
+          } else {
+            root.current?.querySelector<HTMLElement>("[data-map-cursor]")?.focus({ preventScroll: true });
+            window.dispatchEvent(new CustomEvent("avensky:map-cursor", { detail: action }));
+          }
+        } else if (action === "previous_tab" || action === "next_tab") root.current?.querySelector<HTMLElement>('[data-tactical-zoom="' + (action === "next_tab" ? "in" : "out") + '"]')?.click();
+        return;
+      }
+      const items = Array.from(root.current?.querySelectorAll<HTMLElement>(`[data-tactical-id]${enabled}`) ?? []);
+      if (!items.length) { headers.at(-1)?.focus({ preventScroll: true }); return; }
+      if (action === "activate") { items[0].click(); return; }
+      if (!["left", "right", "up", "down", "previous_tab", "next_tab"].includes(action)) return;
+      const current = items.indexOf(focused!);
+      if (inHeader) {
+        if (action === "left" || action === "right") headers[(headers.indexOf(focused!) + 1) % headers.length]?.focus({ preventScroll: true });
+        else if (action === "up" || action === "previous_tab") items.at(-1)?.focus({ preventScroll: true });
+        else items[0].focus({ preventScroll: true });
+        return;
+      }
+      if (page === "actions" && (action === "up" || action === "down")) {
+        const currentSlot = actionOrder.indexOf(focused?.dataset.tacticalId as TacticalActionId);
+        const step = action === "up" ? -2 : 2;
+        for (let slot = currentSlot + step; slot >= 0 && slot < actionOrder.length; slot += step) {
+          const target = items.find(item => item.dataset.tacticalId === actionOrder[slot]);
+          if (target) { target.focus({ preventScroll: true }); return; }
+        }
+        headers.at(-1)?.focus({ preventScroll: true });
+        return;
+      }
+      const step = action === "left" || action === "up" || action === "previous_tab" ? -1 : 1;
+      const next = current < 0 ? 0 : current + step;
+      (items[next] ?? headers.at(step < 0 ? -1 : 0))?.focus({ preventScroll: true });
+    }
+    window.addEventListener("avensky:tactical-action", onAction);
+    return () => window.removeEventListener("avensky:tactical-action", onAction);
+  }, [page, openingSession]);
+
+  const entries = isGroup ? commandsForWheel(catalog, page as Wheel) : [];
+  const title = page === "actions" ? "Actions" : page === "comms" ? "Comms" : page === "map" ? "Map" : labels[page];
+  return <section ref={root} {...pressOwner} onKeyDown={trapMenuFocus} className="tactical-overlay" data-actions-page={page}
+    onPointerDownCapture={event => {
+      pressOwner.onPointerDownCapture(event);
+      const target = (event.target as Element).closest('button,[role="button"]');
+      pointerOwner.current = target && event.button === 0 ? { target, pointer: event.pointerId } : null;
+    }}
+    onPointerUpCapture={event => {
+      pressOwner.onPointerUpCapture(event);
+      const target = (event.target as Element).closest('button,[role="button"]');
+      const original = pointerOwner.current;
+      if (target && (original?.target !== target || original.pointer !== event.pointerId)) event.preventDefault();
+      pointerOwner.current = null;
+    }}
+    onPointerCancelCapture={event => {
+      pressOwner.onPointerCancelCapture(event); pointerOwner.current = null; pressedActions.current.clear();
+    }}
+    role="dialog" aria-modal="true" aria-label={title}>
+    <div className="tactical-panel menu-panel-frame">
+      <header className="tactical-heading angled-tab-header">
+        {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
+          data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent.current === "comms") ? "Back to Comms" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
+        <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>LOCAL PREVIEW · NOT SENT</small>}</div>
+        <GameButton variant="custom" pressFeedback className="tactical-header-action tactical-close chamfered-frame" data-tactical-header="close"
+          aria-label="Close actions" onPress={close}><span>Close</span></GameButton>
+      </header>
+      <div className="tactical-body" key={page}>
+        {page === "actions" ? <div className="actions-grid">{actionOrder.map(id => {
+          const action = projected.find(item => item.id === id);
+          const label = action?.label ?? (id === "comms" ? "Comms" : "Map");
+          const detail = action?.reason ?? (id === "comms" ? "Team callouts" : id === "map" ? "View map · personal marker" : id === "missions" ? "Quests & objectives" : id === "controls" ? "Keyboard, controller & touch" : null);
+          return <GameButton key={id} variant="custom" pressFeedback className="actions-tile chamfered-frame" data-tactical-id={id}
+            disabled={action?.disabled} aria-label={label} aria-describedby={[detail && `actions-detail-${id}`, id === "context" && device !== "touch" && "actions-context-shortcut"].filter(Boolean).join(" ") || undefined}
+            onFocus={() => useTacticalStore.setState({ actionFocus: id })}
+            onPointerDownCapture={() => { if (action) pressedActions.current.set(id, action.identity); }}
+            onPointerCancel={() => pressedActions.current.delete(id)}
+            onPress={event => {
+              const identity = event.type === "pointerup" ? pressedActions.current.get(id) : action?.identity;
+              pressedActions.current.delete(id); activate(id, identity);
+            }}>
+            <MenuIcon name={actionIcons[id]} /><span className="actions-tile-copy"><strong>{label}</strong>{detail && <small id={`actions-detail-${id}`}>{detail}</small>}
+              {id === "context" && device !== "touch" && <small className="actions-direct-hint" id="actions-context-shortcut"><ControlGlyph controller="Y" keyboard="F" /><span>In-world shortcut</span></small>}
+            </span>
+          </GameButton>;
+        })}</div> : page === "map" ? <div className="tactical-map-panel" data-tactical-map>
+          <Minimap forceExpanded tacticalMap /><p>Personal marker: tap the map or move the cursor and select. LB/RB or Q/E zooms.</p>
+        </div> : <div className="tactical-wheel" data-wheel-root={page === "comms" || undefined}>
+          {page === "comms" ? WHEELS.map(wheel => <GameButton variant="custom" pressFeedback key={wheel} className="tactical-segment chamfered-frame"
+            data-tactical-id={wheel} onPress={() => open(wheel)}><MenuIcon name={icons[wheel]} /><span>{labels[wheel]}</span></GameButton>) :
+            entries.map(command => <GameButton variant="custom" pressFeedback key={command.intent} className="tactical-segment chamfered-frame" data-tactical-id={command.intent}
+              disabled={command.requiresActivePing && !hasPing} title={command.requiresActivePing && !hasPing ? "Place a personal marker on the map first" : undefined}
+              onPress={() => choose(command.intent)}><MenuIcon name={icons[page as Wheel]} /><span>{command.label}</span></GameButton>)}
+          <GameButton variant="custom" pressFeedback className="tactical-center chamfered-frame" data-tactical-id={page === "comms" ? "map" : "back"}
+            onPress={() => page === "comms" ? open("map") : back()}><MenuIcon name={page === "comms" ? "open_world" : "back"} /><span>{page === "comms" ? "Map" : "Back"}</span></GameButton>
+        </div>}
+      </div>
+      <footer className="tactical-footer">
+        {notice && <p className="tactical-notice" role="status">{notice}</p>}
+        {(page === "comms" || isGroup || page === "map") && <p className="tactical-marker-status">{hasPing ? "Personal marker active" : "No personal marker"}{page !== "map" && " · Commands stay on this device"}</p>}
+        <MenuShortcuts directions="both" tabs={false} back selectLabel={page === "map" ? "Mark" : "Select"} />
+      </footer>
+    </div>
+  </section>;
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { DrivingEssentials } from "../../ui/DrivingEssentials";
+import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -70,7 +71,7 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
   const waiting = questPending || uriPending;
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
-      <DrivingEssentials canExit={drivingVehicle} />
+      <DrivingEssentials />
       <HubUriHud walking={false} />
       <HubQuestHud walking={false} />
     </div>
@@ -88,6 +89,7 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
         {waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
       </button>
+      <TacticalLauncher subtitle="Interact · Comms" />
     </div>
   </div>;
 }

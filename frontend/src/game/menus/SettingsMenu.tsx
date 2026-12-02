@@ -499,7 +499,7 @@ export function SettingsMenu() {
             content: (
               <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
                 <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake (hold, release to let go). The parking lever instead latches pressure when held; tap the latched lever or its metal tip to release.</p>
-                <p>C / F6 Change camera · F Get out / get in / interact in supported open worlds · Stop before getting out. L Missions · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · N Horn · R Reset.</p>
+                <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Shift Tank Ram / car boost · N Horn · R Reset.</p>
                 <p>On foot: WASD / arrows Move · Shift Run · Space Jump · F Interact · Esc Leave conversation / pause.</p>
                 <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>
               </div>
@@ -511,7 +511,7 @@ export function SettingsMenu() {
             icon: "controller",
             preview: <CalibrationPreview tab="controller" preferences={prefs} />,
             description:
-              "RT accelerate · LT service brake / automatic Drive reverse · Left stick steer · Hold B for e-brake · View change camera · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
+              "RT accelerate · LT service brake / automatic Drive reverse · Left stick steer · Hold B for e-brake · View change camera · LB+RB+View Actions · Y get out / interact in supported open worlds · Start pause. Armed tank: Right stick aim · RB fire · LB charge · Y weapon cycle · R3 angle lock. In menus: A select, B back, LB/RB tabs. Release driving controls after closing a menu before driving again.",
             rows: [
               {
                 id: "input-device",

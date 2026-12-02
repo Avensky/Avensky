@@ -12,7 +12,7 @@ const controls: [ControllerKey, string][] = [
   ["RB", "Tank cannon · Mechanic health pack · armed car fire · otherwise horn"],
   ["D-PAD", "Tank: left team barrier, right secondary fire, up reset turret, down scope · cars: up hazards, down radio"],
   ["START", "Pause / resume"],
-  ["VIEW", "Change camera: Chase / Driver / Overhead · LB + View cockpit · RB + View chat"],
+  ["VIEW", "Change camera: Chase / Driver / Overhead · LB + View cockpit · RB + View chat · LB + RB + View Actions"],
 ];
 export function ControllerGuide() {
   return (

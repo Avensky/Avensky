@@ -5,6 +5,8 @@ on:
     paths:
       - "frontend/src/controls/**"
       - "frontend/src/store/preferences/keyBindings.ts"
+      - "frontend/src/store/menus/**"
+      - "frontend/src/ui/Tactical/**"
       - "frontend/src/ui/DrivingHUD.tsx"
       - "frontend/src/ui/DrivingEssentials.tsx"
       - "frontend/src/ui/drivingEssentials.css"
@@ -14,6 +16,7 @@ on:
       - "frontend/src/game/hub/HubHud.tsx"
       - "frontend/src/game/hub/hubControls.css"
       - "frontend/src/game/menus/GarageDriveOverlay.tsx"
+      - "frontend/src/game/menus/SettingsMenu.tsx"
       - "frontend/src/game/menus/garageDriveOverlay.css"
       - "frontend/src/game/preview/garageParkingStore.ts"
       - "frontend/src/game/preview/garageParkingCamera.ts"
@@ -22,6 +25,8 @@ on:
       - "frontend/src/components/controller/ControllerGuide.tsx"
       - "frontend/src/performance/PerformanceOverlay.tsx"
       - "frontend/tests/driving-essentials*.test.mjs"
+      - "frontend/tests/context-actions*.test.mjs"
+      - "frontend/tests/menu-routing.test.mjs"
       - "frontend/tests/garage-drive-controls.test.mjs"
       - "frontend/tests/capture-controls.test.mjs"
       - "frontend/tests/controller-drive.test.mjs"
@@ -49,6 +54,8 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/driving-essentials*.test.mjs
+          tests/context-actions*.test.mjs
+          tests/menu-routing.test.mjs
           tests/garage-drive-controls.test.mjs
           tests/capture-controls.test.mjs
           tests/controller-drive.test.mjs

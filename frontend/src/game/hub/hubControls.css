@@ -61,6 +61,13 @@
   min-height: 44px;
 }
 .hub-actions button:disabled { opacity: .52; }
+.hub-actions [data-actions-launcher] {
+  min-height: 44px;
+  padding: .55rem .75rem;
+  border: 1px solid var(--app-line, #92c9be);
+  border-radius: .4rem;
+  background: var(--app-panel, #142624ef);
+}
 .hub-target {
   position: absolute;
   left: 50%;
