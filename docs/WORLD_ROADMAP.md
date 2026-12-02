@@ -2,7 +2,7 @@
 
 Direction recorded December 1, 2026. The owner wants a world that feels inhabited: players see each other working, racing, meeting people and pursuing NPC relationships. Some objectives are genuinely contested, and arriving second can mean waiting for a respawn. Use an instance only for the part of a quest that needs a different story state or incompatible scene.
 
-This is the entry point for the new world plan. It records intended behavior and a sequence for implementation. The documentation change itself adds no runtime quest authority, population system, new character model or historical world instance.
+This is the entry point for the new world plan. It records intended behavior and a sequence for implementation. [First Delivery](FIRST_DELIVERY.md) implements the initial shared-job slice; population schedules, new character models, the full campaign and historical world instances remain planned.
 
 ## Read the right plan before editing
 
@@ -32,6 +32,8 @@ Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79
 | New campaign and expansions | Authored design in this document set | Implement and validate in focused milestones; a written quest is not a playable quest |
 
 Do not mark a feature complete because its UI, catalog entry or mock scene exists. Record what the server accepts, what survives reconnecting, what another player sees, and what actual hardware has demonstrated.
+
+The first implementation builds on main `6c5ac616bcf7a7fc10cc32af1741113f02ea5724`, including the existing World Builder mobile panels and subsequent layered-navigation plan. It adds Inez's shared delivery and an editable workshop/quay route. This is a partial W1 milestone: the NPC is stationary at her counter, and autonomous routines, the Sol encounter and broader population are still outstanding. See [the pilot and verification record](FIRST_DELIVERY.md) for the runtime boundary and remaining evidence.
 
 ## Milestones in implementation order
 

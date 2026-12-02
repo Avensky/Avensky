@@ -14,6 +14,9 @@ pub struct Progression {
     pub quickplay_wins: u32,
     pub matches: u32,
     pub credits: u32,
+    /// World job money is separate from existing milestone Credits.
+    pub cash: u64,
+    pub harbor_delivery: crate::harbor_delivery::Career,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -37,6 +40,8 @@ impl Default for Progression {
             quickplay_wins: 0,
             matches: 0,
             credits: 0,
+            cash: 0,
+            harbor_delivery: Default::default(),
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),
@@ -139,7 +144,7 @@ impl Progression {
         })
     }
     pub fn view(&self) -> serde_json::Value {
-        serde_json::json!({"career":self.career,"default_hero":self.showcase_hero(),"hero_loadouts":self.hero_loadouts,"character":self.equipped_character(),"character_presets":self.available_character_presets(),"character_outfits":self.character_outfits,"cosmetics_revision":self.cosmetics_revision,"level":self.level,"prestige":self.prestige,"xp":self.xp,"required_xp":self.required_xp(),"tier":self.tier(),"competitive_wins":self.competitive_wins,"quickplay_wins":self.quickplay_wins,"matches":self.matches,"credits":self.credits,"owned":self.owned,"equipped":self.equipped,"color":self.color(),"next_milestone":if self.level<100{((self.level/10)+1)*10}else{100}})
+        serde_json::json!({"career":self.career,"default_hero":self.showcase_hero(),"hero_loadouts":self.hero_loadouts,"character":self.equipped_character(),"character_presets":self.available_character_presets(),"character_outfits":self.character_outfits,"cosmetics_revision":self.cosmetics_revision,"level":self.level,"prestige":self.prestige,"xp":self.xp,"required_xp":self.required_xp(),"tier":self.tier(),"competitive_wins":self.competitive_wins,"quickplay_wins":self.quickplay_wins,"matches":self.matches,"credits":self.credits,"cash":self.cash,"owned":self.owned,"equipped":self.equipped,"color":self.color(),"next_milestone":if self.level<100{((self.level/10)+1)*10}else{100}})
     }
 }
 #[cfg(test)]

@@ -3,6 +3,7 @@ import { socket } from "../../net/rustSocket";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { hubEnabled, useHubStore } from "./hubStore";
+import { interactWithQuest } from "./hubQuestClient";
 
 type Device = "keyboard" | "gamepad" | "touch";
 const intent = new Map<Device, { x: number; z: number; run: boolean }>();
@@ -62,6 +63,13 @@ export function interactInHub() {
   if (!mode || !canDrive() || hub.pending !== null || !socket || socket.readyState !== WebSocket.OPEN) return;
   const target = hub.selected ?? hub.nearby;
   const player = useNetworkStore.getState().playerId;
+  if (mode === "foot" && target?.kind === "quest") {
+    releaseHubMove();
+    useInputStore.getState().releaseControls();
+    useHubStore.setState({ selected: target });
+    interactWithQuest(target.id);
+    return;
+  }
   if (mode === "foot" && (target?.id !== player || !target.reachable)) {
     useHubStore.setState(state => ({ notice: "Select your parked BRZ and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;

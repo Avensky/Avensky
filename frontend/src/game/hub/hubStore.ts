@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean };
-export type HubTarget = { id: string; label: string; kind: "vehicle" | "object"; reachable: boolean };
+export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
 type HubState = {
   world: number | null;
   tick: number;
@@ -38,6 +38,6 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
 
 export function updateHubTarget(kind: "selected" | "nearby", target: HubTarget | null) {
   const previous = useHubStore.getState()[kind];
-  if (previous?.id === target?.id && previous?.reachable === target?.reachable) return;
+  if (previous?.id === target?.id && previous?.reachable === target?.reachable && previous?.label === target?.label && previous?.kind === target?.kind) return;
   useHubStore.setState({ [kind]: target });
 }

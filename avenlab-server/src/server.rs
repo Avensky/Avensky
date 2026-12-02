@@ -180,6 +180,7 @@ impl Server {
         self.leave_transport(player).await;
     }
     async fn leave_transport(&self, player: &str) {
+        self.release_quest_turn(player).await;
         self.alpha.lock().await.members.remove(player);
         let connection = self.connections.lock().await.get(player).cloned();
         let Some(client) = connection else { return };
@@ -233,6 +234,7 @@ impl Server {
                 return;
             }
         }
+        self.release_quest_turn(player).await;
         self.checkpoint_departure(player, false).await;
         let provisional = self.connections.lock().await.get(player).is_some_and(|c| c.garage_departure.is_some());
         if !provisional { self.reserve_disconnect(player).await; }
@@ -388,6 +390,10 @@ impl Server {
                 let mut room = runtime.lock().await;
                 if room.round.is_none() { room.configure_round_format(crate::alpha::MatchFormat::for_world(mode,world.max_players), training)?; }
             }
+        }
+        if world.is_garage_hub() {
+            let definition = runtime.lock().await.quest_definition();
+            if let Some(definition) = definition { self.bind_quest_world(world_id, &definition).await?; }
         }
         // Build/validate the destination before releasing the original room.
         // operations serializes admission; physics continues while a map loads.
@@ -562,6 +568,9 @@ impl Server {
         // Chat does not serialize profiles, republish social views or touch physics.
         if matches!(action, "chat_send" | "chat_history") {
             return self.handle_chat(player, &value).await;
+        }
+        if matches!(action, "quest_get" | "quest_talk" | "quest_accept" | "quest_collect" | "quest_deliver" | "quest_cancel") {
+            return self.handle_quest(player, action, &value).await;
         }
         let string = |key: &str| {
             value
@@ -779,6 +788,7 @@ mod revival;
 mod guard;
 mod support;
 mod chat;
+mod quests;
 #[cfg(test)]
 mod tests;
 mod views;
