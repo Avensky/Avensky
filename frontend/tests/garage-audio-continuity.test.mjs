@@ -108,7 +108,8 @@ test("real garage audio modules share the decode and transfer only a confirmed f
     await t.test("apron, painted-world handoff and garage abort preserve one engine source", async () => {
       reset(); const { audio, abort } = await boarded(), runtime = fixture.runtime;
       const idle = runtime.sources.find(source => source.buffer?.clip === "engine-idle");
-      audio.move(4, true);
+      assert.equal(runtime.buffers.some(buffer => buffer.clip === "harbor"), false, "only the scene mixer loads Harbor ambience");
+      audio.move(4);
       const pull = runtime.sources.find(source => source.buffer?.clip === "engine-pull");
       assert.equal(pull.loop, false, "acceleration recording is never a permanent loop");
       reveal(audio); assert.equal(idle.stops, 0); abort.abort(); assert.equal(idle.stops, 0);
@@ -154,7 +155,7 @@ test("real garage audio modules share the decode and transfer only a confirmed f
     await t.test("other road families never fetch or play the starter-coupe recording", async () => {
       reset(); const abort = new AbortController(), audio = startGarageDepartureAudio(abort.signal, "camaro");
       await settle(); audio.buckle(); await settle(); await settle();
-      audio.move(4, true);
+      audio.move(4);
       assert.equal(fixture.runtime.buffers.some(buffer => buffer.clip === "engine-idle" || buffer.clip === "engine-pull"), false);
       assert.ok(fixture.runtime.sources.some(source => source.loop && !source.buffer?.clip), "normal family synthesis is available during departure");
       assert.equal(updateRecordedVehicleEngine({ ...identity, vehicleId: "camaro" },
@@ -182,7 +183,7 @@ test("real garage audio modules share the decode and transfer only a confirmed f
     });
 
     await t.test("engine gain, master, game mute and visibility silence their owned sources", async () => {
-      reset(); const { audio, abort } = await boarded(); audio.move(4, true);
+      reset(); const { audio, abort } = await boarded(); audio.move(4);
       const idle = fixture.runtime.sources.find(source => source.buffer?.clip === "engine-idle");
       const pull = fixture.runtime.sources.find(source => source.buffer?.clip === "engine-pull");
       fixture.settings.setState({ engines: 0 }); assert.equal(idle.stops, 1);
