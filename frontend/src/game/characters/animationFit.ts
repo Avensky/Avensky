@@ -3,7 +3,7 @@ import type { CharacterLook } from "./characterCatalog";
 import type { XYZ } from "./garageEmotes";
 
 export function usesFittedAnimation(look: CharacterLook) {
-  const separates = look.garments?.top || look.garments?.skirt || look.garments?.dress || look.selectedSkirt;
+  const separates = look.garments?.top || look.garments?.skirt || look.garments?.pants || look.garments?.dress || look.selectedSkirt;
   return look.appearance.animation_fit === "fitted" || (look.appearance.animation_fit !== "full" && (!look.female || Boolean(look.wardrobe || look.corset || separates)));
 }
 

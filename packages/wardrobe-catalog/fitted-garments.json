@@ -17,5 +17,60 @@
     "piece": "shoes",
     "url": "/models/characters/female/wardrobe/alpha/wave-wedge-sandals.glb",
     "preserveSkin": true
+  },
+  {
+    "id": "pants-01",
+    "label": "Front-laced trousers",
+    "category": "trousers",
+    "url": "/models/characters/female/wardrobe/pants/pants-01.garage.glb",
+    "section": "Trousers",
+    "slot": "pants",
+    "piece": "pants",
+    "mobileUrl": "/models/characters/female/wardrobe/pants/pants-01.mobile.glb",
+    "description": "Fitted trousers with front lacing and ankle cuffs."
+  },
+  {
+    "id": "pants-02",
+    "label": "Side-laced trousers",
+    "category": "trousers",
+    "url": "/models/characters/female/wardrobe/pants/pants-02.garage.glb",
+    "section": "Trousers",
+    "slot": "pants",
+    "piece": "pants",
+    "mobileUrl": "/models/characters/female/wardrobe/pants/pants-02.mobile.glb",
+    "description": "Straight-leg trousers with lacing down the outer legs."
+  },
+  {
+    "id": "pants-03",
+    "label": "Laced-waist trousers",
+    "category": "trousers",
+    "url": "/models/characters/female/wardrobe/pants/pants-03.garage.glb",
+    "section": "Trousers",
+    "slot": "pants",
+    "piece": "pants",
+    "mobileUrl": "/models/characters/female/wardrobe/pants/pants-03.mobile.glb",
+    "description": "Slim trousers with laced hips and gathered knees."
+  },
+  {
+    "id": "pants-04",
+    "label": "Ribbon flares",
+    "category": "trousers",
+    "url": "/models/characters/female/wardrobe/pants/pants-04.garage.glb",
+    "section": "Trousers",
+    "slot": "pants",
+    "piece": "pants",
+    "mobileUrl": "/models/characters/female/wardrobe/pants/pants-04.mobile.glb",
+    "description": "Wide flared cuffs with knee ribbons and a side fastening."
+  },
+  {
+    "id": "pants-05",
+    "label": "Strapped riding trousers",
+    "category": "trousers",
+    "url": "/models/characters/female/wardrobe/pants/pants-05.garage.glb",
+    "section": "Trousers",
+    "slot": "pants",
+    "piece": "pants",
+    "mobileUrl": "/models/characters/female/wardrobe/pants/pants-05.mobile.glb",
+    "description": "Fitted trousers with shaped seams and buckled calf straps."
   }
 ]

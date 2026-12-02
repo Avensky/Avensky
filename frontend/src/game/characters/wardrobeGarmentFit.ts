@@ -84,7 +84,7 @@ function fitDressUnderlayers(meshes: readonly SkinnedMesh[], id: keyof typeof dr
 }
 
 export function replacesVillagerBody(slot: WardrobeGarmentSlot) {
-  return slot === "top" || slot === "skirt" || slot === "dress";
+  return slot === "top" || slot === "skirt" || slot === "pants" || slot === "dress";
 }
 
 export function removalNeedsVillagerBody(slot: WardrobeRemoval) {
@@ -131,7 +131,7 @@ function isFabric(mesh: SkinnedMesh) {
     && !/hardware|ornament|buttons|buckle|^laces$|^closure$/.test(tintChannel(mesh.material, mesh));
 }
 
-const coversSkin = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "skirt", "underskirt", "shorts", "shoes", "socks", "dress"]);
+const coversSkin = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "skirt", "underskirt", "shorts", "shoes", "socks", "dress", "pants"]);
 const coversTorso = new Set<ClothingPiece>(["corset", "shirt", "sleeves", "dress", "armor"]);
 const MAX_SHARED_FITTED_MASKS = 8;
 
@@ -309,7 +309,7 @@ function rememberMask<T>(masks: Map<string, T>, key: string, mask: T, limit: num
 }
 
 function fitBodyMask(
-  body: SkinnedMesh, original: SkinnedMesh, full: BufferGeometry, top: boolean, skirt: boolean,
+  body: SkinnedMesh, original: SkinnedMesh, full: BufferGeometry, top: boolean, bottom: boolean,
   restored: RestoredSkin, clothes: SkinCover[], coveredUnderwear: TriangleCoverage | undefined,
   checkTopEdges: boolean, lacedBodice: "tucked" | "over" | undefined,
   strapOpening: ((point: Vector3) => boolean) | undefined, ruffledWaist: "tucked" | "over" | undefined, cache?: BodyMaskCache,
@@ -404,7 +404,7 @@ function fitBodyMask(
     const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg)
       || (restored.skirt && point.y > .075 && point.y < 1.24)
       || (restored.feet && point.y < .16);
-    const replaced = restoredSkin || (upperBody ? top : skirt && point.y > .075);
+    const replaced = restoredSkin || (upperBody ? top : bottom && point.y > .075);
     const openLacing = lacedBodice === "tucked" && showsTuckedLacingSkin(point, restored.fittedSkirt);
     if (!openLacing && !replaced) {
       // Each donor triangle has the same distance to the original cut across outfits.
@@ -509,7 +509,7 @@ export function prepareWardrobeGarments(
     group.add(corset.group);
     for (const piece of wardrobeGarmentReplacements.top) replacements.add(piece);
   }
-  let upperGarment = false, skirt = false, skirtNeedsBriefs = false, hasDress = false;
+  let upperGarment = false, skirt = false, pants = false, skirtNeedsBriefs = false, hasDress = false;
   let tucksHair = false;
   let scalpCap = false;
   let skirtRadius: number | undefined;
@@ -688,6 +688,7 @@ export function prepareWardrobeGarments(
     group.add(garment);
     for (const piece of wardrobeReplacedPieces(item)) replacements.add(piece);
     upperGarment ||= item.slot === "top" || item.slot === "dress";
+    pants ||= item.slot === "pants";
     skirt ||= item.slot === "skirt" || item.slot === "dress";
     hasDress ||= item.slot === "dress";
     skirtNeedsBriefs ||= skirtUsesUnderwear(item.id);
@@ -803,11 +804,12 @@ export function prepareWardrobeGarments(
     : undefined;
   const beltWasVisible = coveredBelt?.visible;
   const top = Boolean(corset) || upperGarment;
-  const body = (top || skirt || restoresBody) && full && fullBody instanceof SkinnedMesh ? bindWardrobeGarmentMesh(fullBody, original.skeleton) : undefined;
+  const bottom = skirt || pants;
+  const body = (top || bottom || restoresBody) && full && fullBody instanceof SkinnedMesh ? bindWardrobeGarmentMesh(fullBody, original.skeleton) : undefined;
   const stockBodice = stock.some(({ piece }) => (piece === "corset" || piece === "shirt") && !replacements.has(piece));
   const bra = (exposesTop || Boolean(corset)) && !upperGarment && !stockBodice && (!corset || corset.underbust);
   const tennisDress = hasDress && group.getObjectByName("wardrobe-local-tennis-dress");
-  const briefs = tennisDress ? "under-tennis-dress" : hasDress ? "under-dress" : skirtNeedsBriefs ? "under-skirt" : exposesBottom && !skirt && "standalone";
+  const briefs = tennisDress ? "under-tennis-dress" : hasDress ? "under-dress" : skirtNeedsBriefs ? "under-skirt" : exposesBottom && !bottom && "standalone";
   const underwear = body && (bra || briefs) ? prepareWardrobeUnderwear(body, { bra, briefs }) : undefined;
   const braShapes = new Map<Group, { surfaces: MeshBVH[]; covers: TriangleCoverage }>();
   function underwearSurfaces(piece?: Group) {
@@ -854,6 +856,7 @@ export function prepareWardrobeGarments(
   // The same outer clothing can be reused across underwear styles.
   const clothByWaist = fixedBody && underwear ? new Map<string, Uint8Array>() : undefined;
   if (skirt) root.userData.skirtHandRoom = MathUtils.clamp((skirtRadius ?? .23) - .23, 0, .12);
+  else if (pants) root.userData.skirtHandRoom = 0;
   root.add(group);
   let maskedWaist: string | undefined;
   let maskedBra: BraStyle | undefined;
@@ -926,7 +929,7 @@ export function prepareWardrobeGarments(
         const underwearCovers: TriangleCoverage | undefined = briefsStyle ? (center, a, b, c) =>
           (center.y < 1.05 && insideBriefs(briefsStyle, a, tennisDress ? "tennis" : hasDress) && insideBriefs(briefsStyle, b, tennisDress ? "tennis" : hasDress) && insideBriefs(briefsStyle, c, tennisDress ? "tennis" : hasDress))
           || Boolean(braCovers?.(center, a, b, c)) : braCovers;
-        fitBodyMask(body, original, full, top, skirt, restored, visibleShapes,
+        fitBodyMask(body, original, full, top, bottom, restored, visibleShapes,
           underwearCovers, checkTopEdges, corset?.group.userData.lacedBodiceStraps ? corsetWaist : undefined,
           strapOpening, ruffledTucked?.userData.ruffledSourceFit === true ? corsetWaist : undefined,
           fittedMasks && { masks: fittedMasks, key: maskKey, limit: maskLimit, clothByWaist, waist });
