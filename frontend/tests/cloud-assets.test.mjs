@@ -28,13 +28,12 @@ test("staging automatically includes all approved private hair and fitted wardro
     assert.equal(source.name, style.label);
   }
   const paths = Object.keys(release.assets).filter(url => url.startsWith("/models/characters/female/hair/"));
-  const pack = hair.filter(style => /^hair-\d{2}$/.test(style.id));
-  const curly = hair.filter(style => /^Curly_\d{2}$/.test(style.id));
-  assert.equal(pack.length, 11);
-  assert.ok(!hair.some(style => style.id === "hair-07"));
+  const retired = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/retired-hair.json", import.meta.url), "utf8"));
+  assert.equal(hair.filter(style => style.previewFromFile).length, 15);
+  assert.deepEqual(hair.filter(style => !style.previewFromFile).map(style => style.id).sort(), ["Mia_01", "Space_Buns"]);
+  assert.ok(hair.every(style => !Object.hasOwn(retired, style.id)));
+  assert.deepEqual(paths, [], "the release excludes the retired Espresso cards and Curly candidates");
   assert.equal(hair.find(style => style.id === "Jasmine_01")?.label, "Bow-Tied Ribbon Curls");
-  assert.deepEqual(curly.map(style => style.id), ["Curly_01", "Curly_02", "Curly_03"]);
-  assert.deepEqual(paths.sort(), [...pack, ...curly].map(style => style.url).sort());
   const braided = hair.find(style => style.id === "Mia_01");
   assert.equal(braided?.label, "Braided Ponytail");
   assert.equal(braided?.editableGroom, true);
@@ -47,7 +46,7 @@ test("staging automatically includes all approved private hair and fitted wardro
   for (const [url, entry] of Object.entries(fitted)) {
     assert.deepEqual(release.assets[url], entry);
   }
-  assert.ok(Object.keys(release.assets).length >= 546);
+  assert.ok(Object.keys(release.assets).length >= 532);
 });
 
 test("private asset catalogs accept both mapping and list formats without per-pack flags", () => {

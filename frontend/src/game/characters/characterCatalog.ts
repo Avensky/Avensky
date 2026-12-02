@@ -3,6 +3,7 @@ import type { HairGroom } from "./fittedWardrobe/hairGroom";
 import type { PieceColors } from "./clothingPieces";
 import type { BriefsStyle } from "./wardrobeUnderwear";
 import type { AnimationFit, CharacterPersonality } from "./characterPersonality";
+import { restoreRetiredHair } from "./savedHair";
 import catalog from "../../../../packages/wardrobe-catalog/characters.json";
 import appearanceOptions from "../../../../packages/wardrobe-catalog/character-appearance.json";
 import fittedHair from "../../../../packages/wardrobe-catalog/fitted-hair.json";
@@ -111,10 +112,7 @@ export function starterDriverChoice(driver: VehicleDriver): CharacterChoice {
 }
 
 export function characterAppearance(choice: CharacterChoice | null | undefined): CharacterAppearance {
-  let appearance = choice?.appearance ?? DEFAULT_APPEARANCE;
-  if (choice?.id === VILLAGER_ID && appearance.hair === "hair-07") {
-    appearance = { ...appearance, hair: "Flora_01", hair_groom: { pieces: {}, volume: 0, thickness: 0, bangs: false, crown_braid: false } };
-  }
+  const appearance = (choice && restoreRetiredHair(choice).appearance) ?? DEFAULT_APPEARANCE;
   return choice?.id === VILLAGER_ID && appearance.headwear !== "hat"
     ? { ...appearance, headwear: "hat" } : appearance;
 }

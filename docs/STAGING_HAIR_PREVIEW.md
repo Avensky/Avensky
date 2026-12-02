@@ -1,4 +1,6 @@
-# 12 fitted hairstyles on staging
+# Fitted hairstyles on staging
+
+The alpha fitted lineup has 17 cuts: the 15 native Pomiya styles, Braided Ponytail and Space Buns & Loose Waves. The starter rigs also provide their default hair. Espresso cards 01–12 and the three Curly-pack candidates are archived. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Braided Ponytail
 

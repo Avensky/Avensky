@@ -15,7 +15,7 @@ test("the creator preserves an eight-step appearance through registration, name 
   previous.set("IS_REACT_ACT_ENVIRONMENT",Object.getOwnPropertyDescriptor(globalThis,"IS_REACT_ACT_ENVIRONMENT"));
   Object.defineProperty(globalThis,"IS_REACT_ACT_ENVIRONMENT",{ configurable:true, value:true });
   const vite=await createServer({mode:process.env.VITE_DEPLOY_ENV || "development",
-    define:{__FITTED_HAIR_IDS__: JSON.stringify(["hair-01", "Flora_01"])},
+    define:{__FITTED_HAIR_IDS__: JSON.stringify(["Space_Buns", "Flora_01", "hair-01", "Curly_01"])},
     server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   const { createRoot }=await import("react-dom/client");
   const root=createRoot(document.getElementById("root"));
@@ -160,15 +160,17 @@ test("the creator preserves an eight-step appearance through registration, name 
     const featuredHair = () => document.querySelector("[data-hairstyle-portrait]").dataset.hairstylePortrait;
     assert.equal(featuredHair(), "natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
-    await select("Side-swept short");
-    assertHairstyleCaption("Side-swept short");
-    assert.equal(featuredHair(), "hair-01");
-    assert.equal(previews.at(-1).choice.appearance.hair, "hair-01");
+    assert.equal(button("Side-swept short"), undefined);
+    assert.equal(button("Loose Curl Mane"), undefined);
+    await select("Space Buns & Loose Waves");
+    assertHairstyleCaption("Space Buns & Loose Waves");
+    assert.equal(featuredHair(), "Space_Buns");
+    assert.equal(previews.at(-1).choice.appearance.hair, "Space_Buns");
     assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
     assert.equal(document.activeElement, button("Back to hairstyle gallery"));
     await pressKey("Escape", "Escape");
-    assertPreviewCaption("Side-swept short");
-    assert.equal(document.activeElement, button("Side-swept short"));
+    assertPreviewCaption("Space Buns & Loose Waves");
+    assert.equal(document.activeElement, button("Space Buns & Loose Waves"));
 
     const flora = installedHairStyles("mara-vega").find(style => style.id === "Flora_01");
     const fetchOther = globalThis.fetch;
@@ -203,11 +205,11 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
     probe.mock.restore();
     await jumpTo("Hairstyle");
-    await select("Side-swept short");
+    await select("Space Buns & Loose Waves");
     await jumpTo("Hair color");
     assert.equal(activeChannel(), "Base");
     await jumpTo("Hairstyle");
-    assert.equal(button("Side-swept short").getAttribute("aria-pressed"), "true");
+    assert.equal(button("Space Buns & Loose Waves").getAttribute("aria-pressed"), "true");
     await select("Natural");
     await jumpTo("Gender");
     const focusedGender = document.activeElement;
