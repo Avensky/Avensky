@@ -28,7 +28,7 @@ Characters and appearance
 - For creator expansion, new models, or character-to-world continuity, read [the character creation plan](docs/CHARACTER_CREATION_PLAN.md). Keep the current creator usable; add model/rig capabilities incrementally without replacing character career IDs, wardrobe IDs or existing compatible choices.
 - Mara Vega and Rook Okafor are the original starter rigs. Preserve save IDs, rigs, existing working animation and network compatibility.
 - The numbered Espresso hair cards (01–12) are retired from alpha. Keep archived fits out of the active hairstyle catalog.
-- The alpha fitted lineup uses the 15 native collection styles plus Braided Ponytail and Space Buns & Loose Waves. The three Curly-pack candidates are archived.
+- The alpha fitted lineup uses the 15 native collection styles plus Braided Ponytail and Space Buns & Loose Waves. Keep Loose Curl Mane, Curly High Ponytail and Side-Swept Curls available for a final fit review. Preserve their per-style color controls.
 - Five Pack 7 tops and five corset components have alpha approval individually, not for all layered outfit pairings.
 - Regular skirt/corset contact failures and engine PBR visual checks remain outstanding.
 - Keep accepted silhouette, skirt waist heights, hairline, corset lacing, body coverage and animation behavior unless a task explicitly targets them.
