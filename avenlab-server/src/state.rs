@@ -162,6 +162,7 @@ pub struct PhysicsFrame {
     pub keyframe: Option<Arc<crate::snapshot_delta::Keyframe>>,
     pub debug: Arc<str>,
     pub hub: Option<Arc<str>>,
+    pub hub_characters: Option<Arc<str>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +224,8 @@ pub struct EntityState {
     pub vehicle_id: Option<String>,
     pub appearance: crate::alpha::appearance::HeroAppearance,
     pub driver: Option<crate::alpha::character::DriverAppearance>,
+    /// Public walking cosmetics live outside the per-tick vehicle snapshot.
+    pub character: Option<Arc<crate::alpha::character::PublicCharacterChoice>>,
     pub room_id: usize,
     pub team: Team,
     pub body_handle: RigidBodyHandle,
@@ -318,6 +321,7 @@ pub struct SharedGameState {
     pub tick: u64,
     pub server_timing: ServerTiming,
     pub hub_frame: Option<Arc<str>>,
+    pub hub_characters_frame: Option<Arc<str>>,
 
     /// All connected entities keyed by player_id
     pub entities: HashMap<String, EntityState>,
@@ -349,6 +353,7 @@ impl SharedGameState {
             tick: 0,
             server_timing: ServerTiming::default(),
             hub_frame: None,
+            hub_characters_frame: None,
             entities: HashMap::new(),
             spawns: SpawnManager::new(10),
             clients: HashMap::new(),
@@ -414,6 +419,7 @@ impl SharedGameState {
             vehicle_id: None,
             appearance: Default::default(),
             driver: None,
+            character: None,
             room_id: 0, // overwritten later
             team: Team::Red, // overwritten later
             body_handle: RigidBodyHandle::invalid(),
@@ -570,7 +576,7 @@ impl SharedGameState {
                 };
                 bytes += wire.len();
                 let wire:Arc<str>=wire.into();
-                let quiet=Arc::new(PhysicsFrame{snapshot:wire,keyframe,tick:self.tick,driver:None,debug:"".into(),hub:self.hub_frame.clone()});
+                let quiet=Arc::new(PhysicsFrame{snapshot:wire,keyframe,tick:self.tick,driver:None,debug:"".into(),hub:self.hub_frame.clone(),hub_characters:self.hub_characters_frame.clone()});
                 for (id,tx,_) in recipients {
                     let driver=if compact {snapshot.entities.binary_search_by(|e|e.id.cmp(id.as_str())).ok()
                         .map(|i|crate::snapshot_wire::DriverLane::sample(self.room_id,&snapshot.entities[i]))} else {None};
@@ -582,7 +588,7 @@ impl SharedGameState {
                         let packet=FrameEnvelope{kind:"debug",world_id:self.room_id,tick:Some(self.tick),data:&view}.encode();
                         bytes+=packet.len();Arc::from(packet)
                     }).clone()} else {quiet.debug.clone()};
-                    tx.send_replace(Some(Arc::new(PhysicsFrame{snapshot:quiet.snapshot.clone(),keyframe:quiet.keyframe.clone(),tick:self.tick,driver,debug,hub:quiet.hub.clone()})));
+                    tx.send_replace(Some(Arc::new(PhysicsFrame{snapshot:quiet.snapshot.clone(),keyframe:quiet.keyframe.clone(),tick:self.tick,driver,debug,hub:quiet.hub.clone(),hub_characters:quiet.hub_characters.clone()})));
                 }
             }
         }

@@ -32,6 +32,12 @@ pub struct CharacterChoice {
     pub bra: Option<bool>,
 }
 
+/// Renderable, server-validated cosmetics only. Construction is deliberately
+/// private so a profile or a full saved character cannot enter the hub lane.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct PublicCharacterChoice(CharacterChoice);
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WardrobeRemoval { Top, Corset, Skirt, Shoes, Socks, Hat, Bow, BonnetBow, Harness, Bracer, Dress, Sleeves, Belt, Underskirt, VillageSkirt, OuterSkirt, Coat }
@@ -342,6 +348,30 @@ pub fn validate_driver(driver: &crate::social::authoring::Driver) -> Result<(), 
 }
 
 impl CharacterChoice {
+    pub fn public_cosmetics(&self) -> Option<PublicCharacterChoice> {
+        if !self.is_equippable() { return None; }
+        Some(PublicCharacterChoice(Self {
+            id: self.id.clone(), outfit: self.outfit.clone(), driver_id: self.driver_id.clone(),
+            identity: None,
+            appearance: self.appearance.as_ref().map(|look| CharacterAppearance {
+                item_colors: look.item_colors.clone(), personality: None,
+                animation_fit: look.animation_fit.clone(), bra_style: look.bra_style,
+                briefs_style: look.briefs_style, hair: look.hair.clone(),
+                hair_color: look.hair_color.clone(), skin: look.skin.clone(),
+                headwear: look.headwear.clone(), color: look.color.clone(),
+                accent: look.accent.clone(), eye_color: look.eye_color.clone(),
+                brow_color: look.brow_color.clone(), glasses: look.glasses.clone(),
+                tattoo: look.tattoo.clone(), makeup: look.makeup.clone(),
+                eyeshadow: look.eyeshadow.clone(), eyeliner: look.eyeliner.clone(),
+                face_shape: look.face_shape.clone(), hair_palette: look.hair_palette.clone(),
+                hair_groom: look.hair_groom.clone(),
+            }),
+            prop: self.prop.clone(), wardrobe: self.wardrobe.clone(), garments: self.garments.clone(),
+            wardrobe_trial: self.wardrobe_trial.clone(), wardrobe_ease: self.wardrobe_ease,
+            removed_clothing: self.removed_clothing.clone(), bra: self.bra,
+        }))
+    }
+
     fn personality(&self) -> Option<&str> {
         self.appearance.as_ref().and_then(|look| look.personality.as_deref())
     }
@@ -493,6 +523,30 @@ impl CharacterChoice {
 mod wardrobe_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn hub_characters_public_projection_keeps_visuals_without_private_identity() {
+        let saved: CharacterChoice = serde_json::from_value(json!({
+            "id":"mara-vega","outfit":"dockwear","driver_id":"brz-female","identity":"nonbinary",
+            "appearance":{"hair":"Flora_01","hair_color":"original","skin":"mahogany",
+                "headwear":"none","color":"#123456","personality":"friendly","animation_fit":"fitted",
+                "hair_groom":{"pieces":{},"volume":0.3,"thickness":-0.2,"bangs":false,"crown_braid":true},
+                "item_colors":{"dockwear:skirt":{"color":"#654321"}}},
+            "garments":{"shoes":"local-wave-wedges"},"removedClothing":["hat"],"prop":"shop-bag"
+        })).unwrap();
+        let public = serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap();
+        assert_eq!(public["garments"]["shoes"], "local-wave-wedges");
+        assert_eq!(public["appearance"]["hair_groom"]["volume"], 0.3);
+        assert_eq!(public["appearance"]["item_colors"]["dockwear:skirt"]["color"], "#654321");
+        assert_eq!(public["driver_id"], "brz-female");
+        assert!(public.get("identity").is_none());
+        assert!(public["appearance"].get("personality").is_none());
+        assert_eq!(saved.identity, Some(CharacterIdentity::Nonbinary));
+        assert_eq!(saved.personality(), Some("friendly"), "projection never changes the save");
+        let mut invalid = saved;
+        invalid.outfit = "not-installed-in-the-catalog".into();
+        assert!(invalid.public_cosmetics().is_none());
+    }
 
     #[test]
     fn cosmetics_and_hair_zones_validate_and_round_trip() {

@@ -404,6 +404,7 @@ impl Server {
             .lock()
             .await
             .insert(world_id, Arc::clone(&runtime));
+        let character = self.saved_character(player).await;
         let mut room = runtime.lock().await;
         // Physics may finish the round between matchmaking and this lock.
         if !restoring && room.round.as_ref().is_some_and(|r| r.phase == crate::ctf::CtfPhase::Ended) {
@@ -417,6 +418,7 @@ impl Server {
             preferred,
             world.max_players,
         );
+        if let Some(entity) = room.game.entities.get_mut(player) { entity.character = character.map(Arc::new); }
         {
             let mut clients = self.connections.lock().await;
             let connection = clients.get_mut(player).ok_or("The connection closed.")?;
@@ -439,6 +441,12 @@ impl Server {
         let data = self.data.lock().await;
         profile.and_then(|id| data.profiles.get(&id)).and_then(|p| p.progression.equipped_character())
             .and_then(|choice| choice.driver_appearance()).unwrap_or_default()
+    }
+    pub async fn saved_character(&self, player: &str) -> Option<crate::alpha::character::PublicCharacterChoice> {
+        let profile = self.connections.lock().await.get(player).and_then(|c| c.profile_id.clone());
+        let data = self.data.lock().await;
+        profile.and_then(|id| data.profiles.get(&id)).and_then(|p| p.progression.equipped_character())
+            .and_then(|choice| choice.public_cosmetics())
     }
     #[cfg(test)]
     pub async fn spawn(&self, player: &str, map: &str, vehicle: &str) -> Result<(), String> {
@@ -507,6 +515,7 @@ impl Server {
         let runtime = self.runtime(player).await?;
         let appearance = self.saved_appearance(player, vehicle).await;
         let driver = self.saved_driver(player).await;
+        let character = self.saved_character(player).await;
         let revive_cooldown = self.revival_cooldown(player).await;
         let assigned = self.alpha.lock().await.members.get(player).filter(|m|Some(m.world)==joined_world).map(|m|m.hero.clone()).unwrap_or_default();
         let guard_ability=if assigned=="tank" || (assigned.is_empty() && vehicle=="tank") {"tank_barrier"}else{"guard_boost"};
@@ -543,7 +552,7 @@ impl Server {
         if let Some(health) = room.physics.vehicle_health.get_mut(player) {
             health.revive_cooldown_s = health.revive_cooldown_s.max(revive_cooldown);
         }
-        if let Some(entity)=room.game.entities.get_mut(player) { entity.appearance=appearance; entity.driver=Some(driver); }
+        if let Some(entity)=room.game.entities.get_mut(player) { entity.appearance=appearance; entity.driver=Some(driver); entity.character=character.map(Arc::new); }
         self.checkpoint_spawn(&room).await;
         drop(room);
         self.maintain_matches_inner().await;

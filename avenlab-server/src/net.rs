@@ -27,6 +27,65 @@ use tokio_tungstenite::{
     tungstenite::{Message, handshake::server::{Request, Response}, protocol::WebSocketConfig},
 };
 
+#[derive(Default)]
+struct HubFrameDelivery {
+    motion: Option<Arc<str>>,
+    characters: Option<Arc<str>>,
+}
+impl HubFrameDelivery {
+    fn reset_for_control(&mut self, message: &str) -> bool {
+        #[derive(serde::Deserialize)]
+        struct Kind<'a> { #[serde(rename = "type", borrow)] kind: &'a str }
+        if !serde_json::from_str::<Kind<'_>>(message).is_ok_and(|message| message.kind == "world_changed") { return false; }
+        // A watcher can coalesce the temporary None between leave/rejoin. The
+        // reliable reset is the boundary the client actually observes.
+        *self = Self::default();
+        true
+    }
+    fn append(&mut self, motion: Option<&Arc<str>>, characters: Option<&Arc<str>>, messages: &mut Vec<String>) {
+        // Send identity before motion, including the first snapshot after a
+        // connection/world reset. Reusing a cached Arc keeps outfits off ticks.
+        for (incoming, sent) in [(characters, &mut self.characters), (motion, &mut self.motion)] {
+            if let Some(incoming) = incoming {
+                if sent.as_ref().is_none_or(|old| !Arc::ptr_eq(old, incoming)) {
+                    messages.push(incoming.to_string());
+                    *sent = Some(incoming.clone());
+                }
+            } else { *sent = None; }
+        }
+    }
+}
+
+#[cfg(test)]
+mod hub_delivery_tests {
+    use super::*;
+    #[test]
+    fn hub_characters_send_once_per_change_and_again_after_connection_reset() {
+        let mut delivery = HubFrameDelivery::default();
+        let characters: Arc<str> = "equipped-cosmetics".into();
+        let mut packets = Vec::new();
+        for tick in 0..100 {
+            let motion: Arc<str> = format!("motion-{tick}").into();
+            delivery.append(Some(&motion), Some(&characters), &mut packets);
+        }
+        assert_eq!(packets.first().unwrap(), "equipped-cosmetics", "identity precedes the first motion frame");
+        assert_eq!(packets.iter().filter(|packet| *packet == "equipped-cosmetics").count(), 1);
+        assert_eq!(packets.len(), 101);
+        let changed: Arc<str> = "new-outfit".into();
+        packets.clear();
+        delivery.append(None, Some(&changed), &mut packets);
+        delivery.append(None, Some(&changed), &mut packets);
+        assert_eq!(packets, ["new-outfit"]);
+        assert!(!delivery.reset_for_control(r#"{"type":"pong"}"#));
+        assert!(delivery.reset_for_control(r#"{"type":"world_changed","world":{"id":7}}"#));
+        delivery.append(None, Some(&changed), &mut packets);
+        assert_eq!(packets, ["new-outfit", "new-outfit"]);
+        delivery.append(None, None, &mut packets);
+        delivery.append(None, Some(&characters), &mut packets);
+        assert_eq!(packets.last().unwrap(), "equipped-cosmetics");
+    }
+}
+
 struct RateLimit {
     received: VecDeque<Instant>,
     limit: usize,
@@ -120,7 +179,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                 let mut sent_base=None;
                 let mut sent_driver:Option<crate::snapshot_wire::DriverLane>=None;
                 let mut driver_window=0;
-                let mut sent_hub: Option<Arc<str>> = None;
+                let mut hub_delivery = HubFrameDelivery::default();
                 let mut reset_seen=0;
                 // Browsers answer protocol pings even when background JS timers are throttled.
                 let mut heartbeat = tokio::time::interval(Duration::from_secs(8));
@@ -142,7 +201,11 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                                 write.send(Message::Ping(Vec::new()))).await, Ok(Ok(()))) { return; }
                             continue;
                         }
-                        message=rx.recv()=>{let Some(message)=message else{break};vec![message]}
+                        message=rx.recv()=>{
+                            let Some(message)=message else{break};
+                            if hub_delivery.reset_for_control(&message) {sent_base=None;sent_driver=None;}
+                            vec![message]
+                        }
                         changed=social_rx.changed()=>{
                             if changed.is_err(){break;}social_rx.borrow_and_update().clone().into_iter().collect()
                         }
@@ -150,7 +213,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                             if changed.is_err(){break;}let frame=frame_rx.borrow_and_update().clone();
                             let Some(frame)=frame else{continue};
                             let reset=writer_reset.load(std::sync::atomic::Ordering::Relaxed);
-                            if reset!=reset_seen {sent_base=None;sent_driver=None;reset_seen=reset;}
+                            if reset!=reset_seen {sent_base=None;sent_driver=None;hub_delivery=HubFrameDelivery::default();reset_seen=reset;}
                             let mut messages=Vec::with_capacity(3);
                             if let Some(driver)=frame.driver {
                                 let window=frame.tick/crate::snapshot_wire::AUX_DIVISOR;
@@ -166,12 +229,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                                 } else {messages.push(frame.snapshot.to_string());}
                             } else {sent_base=None;messages.push(frame.snapshot.to_string());}
                             if !frame.debug.is_empty(){messages.push(frame.debug.to_string());}
-                            if let Some(hub) = &frame.hub {
-                                if sent_hub.as_ref().is_none_or(|previous| !Arc::ptr_eq(previous, hub)) {
-                                    messages.push(hub.to_string());
-                                    sent_hub = Some(hub.clone());
-                                }
-                            } else { sent_hub = None; }
+                            hub_delivery.append(frame.hub.as_ref(), frame.hub_characters.as_ref(), &mut messages);
                             messages
                         }
                     };

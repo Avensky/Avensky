@@ -1,6 +1,6 @@
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
-import { receiveHubActors, resetHub } from "../game/hub/hubStore";
+import { receiveHubActors, receiveHubCharacters, resetHub } from "../game/hub/hubStore";
 import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
 import { resetUri } from "../game/hub/uriPrologueStore";
@@ -379,6 +379,7 @@ function clearTimers() {
 
 function clearSession() {
   resetSnapshotDelivery();
+  resetHub();
   hadLocalBody = false;
   missingBodySince = null;
   setSocialConnection(null);
@@ -599,6 +600,9 @@ export function connectRustServer(): WebSocket {
     switch (message.type) {
       case "hub_actors":
         receiveHubActors(message, state.room_id);
+        return;
+      case "hub_characters":
+        receiveHubCharacters(message, state.room_id);
         return;
       case "hub_result":
         receiveHubResult(message);
