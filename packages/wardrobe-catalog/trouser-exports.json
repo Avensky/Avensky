@@ -82,5 +82,19 @@
     "url": "/models/characters/female/wardrobe/pants/candidates/pants-01.mobile.glb",
     "sha256": "288f4bdd1b178e406006a240c758a61a11ec34712e2c41f135a9809fcbc23b2c",
     "size": 627692
+  },
+  {
+    "id": "pants-02-seam-garage",
+    "label": "Side-laced trousers (garage)",
+    "url": "/models/characters/female/wardrobe/pants/candidates/pants-02.garage.glb",
+    "sha256": "4bf716d22088e85b9c221c077f46a9c2c49c9008e2b087613894382181dc4bb7",
+    "size": 749252
+  },
+  {
+    "id": "pants-02-seam-mobile",
+    "label": "Side-laced trousers (mobile)",
+    "url": "/models/characters/female/wardrobe/pants/candidates/pants-02.mobile.glb",
+    "sha256": "4f8036ce15c9bfe71af7cb70704c94ad5d685eabc2e370b5ad99c70e006eee3f",
+    "size": 447648
   }
 ]
