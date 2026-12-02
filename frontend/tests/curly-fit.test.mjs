@@ -103,3 +103,54 @@ test("each curl underlayer shares its hairline with the seated curls and follows
   }
   assert.equal(lines.size, 3);
 });
+
+test("Loose Curl Mane binds a persistent front layer to the head in the fitted skeleton's joint order", async () => {
+  const { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh, Vector3 } = await import("three");
+  const { bindFittedHair } = await import("../src/game/characters/fittedHair.ts");
+  const { featherManeFront } = await import("../src/game/characters/fittedWardrobe/maneFront.ts");
+  const neck = new Bone(), head = new Bone();
+  neck.name = "neck"; head.name = "head"; neck.add(head);
+  head.position.y = 1.55;
+  neck.updateMatrixWorld(true);
+  const actor = new Skeleton([neck, head]), sourceRig = new Skeleton([head, neck]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(67500 * 3), 3));
+  geometry.setIndex(new BufferAttribute(new Uint32Array(79502 * 3).fill(37107, 48466 * 3), 1));
+  const map = new Texture();
+  map.channel = 3;
+  const material = new MeshStandardMaterial({ map, alphaTest: .28, side: DoubleSide });
+  const mesh = new SkinnedMesh(geometry, material);
+  mesh.bind(sourceRig);
+  const source = new Group();
+  source.add(mesh);
+  source.name = "Curly_01";
+  const fit = bindFittedHair(source, actor);
+  const front = fit.maneFront;
+  assert.ok(front?.isSkinnedMesh);
+  assert.equal(front.parent, fit);
+  assert.equal(front.skeleton, fit.children[0].skeleton);
+  assert.equal(front.material.map, map);
+  const count = front.geometry.attributes.position.count;
+  assert.equal(front.geometry.attributes.uv3.count, count);
+  front.geometry.computeBoundingBox();
+  const { min, max } = front.geometry.boundingBox;
+  assert.ok(min.x < -.04 && max.x > .04 && min.y > 1.575 && min.z > .03);
+  const sampleIndex = Math.floor(count / 2);
+  const rest = front.getVertexPosition(sampleIndex, new Vector3());
+  for (const yaw of [-.45, .45]) {
+    head.rotation.y = yaw;
+    neck.updateMatrixWorld(true);
+    const expected = rest.clone().sub(head.position).applyQuaternion(head.quaternion).add(head.position);
+    assert.ok(front.getVertexPosition(sampleIndex, new Vector3()).distanceTo(expected) < 1e-6);
+  }
+  const feather = material.clone();
+  featherManeFront(feather);
+  assert.equal(feather.transparent, true);
+  assert.equal(feather.depthWrite, false);
+  assert.equal(material.alphaTest, .28);
+  source.name = "Curly_03";
+  assert.equal(bindFittedHair(source, actor).maneFront, undefined);
+  source.name = "Curly_01";
+  geometry.setIndex([0, 0, 0]);
+  assert.equal(bindFittedHair(source, actor).maneFront, undefined);
+});

@@ -15,7 +15,9 @@ export async function catalogHairImage(
   const rig = encodeURIComponent(job.look.character.id);
   const style = encodeURIComponent(job.look.appearance.hair);
   const slot = `/__wardrobe-thumbnails/${rig}/${style}`;
-  const revision = encodeURIComponent(JSON.stringify([FRAMING, releaseId, portraitKey]));
+  // The mane gained fitted front strands while keeping the same private asset revision.
+  const recipe = style === "Curly_01" ? FRAMING + "-mane-front-v1" : FRAMING;
+  const revision = encodeURIComponent(JSON.stringify([recipe, releaseId, portraitKey]));
   let cache: Cache | undefined;
   try {
     cache = await globalThis.caches?.open(CACHE);

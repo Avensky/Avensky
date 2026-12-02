@@ -12,6 +12,8 @@ The current private exports contain the original ringlets followed by a dense la
 | Curly High Ponytail | 30,776 | 148,960 | Brushed-back front, exposed ears and full tail behind the tie |
 | Side-Swept Curls | 21,080 | 163,880 | Swept forelock above a close-cut asymmetric side |
 
+On Loose Curl Mane, short locks bridge the front curls to the forehead. They follow the head joint and use the curl atlas and the equipped dye. Inspect the centre and both ends of the hairline from a raised three-quarter camera while turning the head.
+
 ## Space Buns & Loose Waves
 
 The seven strand materials share a color-contrast pass and a lighting pass. The fringe sweep keeps its roots seated. The added roots and wisps blend into the crown, while the two buns each follow their own lighting direction. The garage retains shoulder clearance and sway on the free lengths.
