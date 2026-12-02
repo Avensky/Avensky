@@ -1,3 +1,4 @@
+import { prepareLacedTrouserCoverage, type LacedTrouser } from "./lacedTrouserCoverage";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
@@ -138,7 +139,7 @@ const MAX_SHARED_FITTED_MASKS = 8;
 
 type RestoredSkin = {
   upper: boolean; arms: boolean; skirt: boolean; feet: boolean; shortSkirt: boolean; fittedSkirt: boolean; openFrontSkirt: boolean;
-  gownSleeves: boolean; linenNightgown: boolean;
+  gownSleeves: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser;
 };
 type SkinCover = { surface: MeshBVH; piece: ClothingPiece; opening?: (point: Vector3) => boolean };
 type TriangleCoverage = (center: Vector3, a: Vector3, b: Vector3, c: Vector3) => boolean;
@@ -360,6 +361,9 @@ function fitBodyMask(
   let baseline: MeshBVH | null | undefined;
   let baselineMatches: Int8Array | undefined;
   const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  const trousers = restored.lacedTrousers && prepareLacedTrouserCoverage(restored.lacedTrousers,
+    clothes.filter(({ piece }) => piece === "pants").map(({ surface }) => surface));
+  if (trousers) clothes = clothes.filter(({ piece }) => piece !== "pants");
   const surfaces = clothes.map(({ surface }) => surface);
   const covered = prepareWardrobeCoverage(surfaces);
   const coveredWithoutSkirt = restored.openFrontSkirt
@@ -403,9 +407,11 @@ function fitBodyMask(
     const openLeg = restored.openFrontSkirt && Math.abs(point.x) < .20 && point.y > .20 && point.y < .90
       && (point.z > 0 || point.y < .55);
     const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg)
+
       || (restored.skirt && point.y > .075 && point.y < 1.24)
       || (restored.feet && point.y < .16);
-    const replaced = restoredSkin || (upperBody ? top : bottom && point.y > .075);
+    const trouserSkin = trousers && Math.abs(point.x) < .24 && point.y > .085 && point.y < 1.11;
+    const replaced = restoredSkin || trouserSkin || (upperBody ? top : bottom && point.y > .075);
     const openLacing = lacedBodice === "tucked" && showsTuckedLacingSkin(point, restored.fittedSkirt);
     if (!openLacing && !replaced) {
       // Each donor triangle has the same distance to the original cut across outfits.
@@ -435,7 +441,7 @@ function fitBodyMask(
     // The stock bodice can move independently of the short skirt at its waistband.
     const openWaist = restored.shortSkirt && !top && point.y > 1.035 && point.y < 1.14;
     const canMask = !openLacing && !openWaist && replaced;
-    if (canMask && isCovered(point, a, b, c, restoredSkin || (upperBody && checkTopEdges))) continue;
+    if (canMask && (trousers?.(point, a, b, c) || isCovered(point, a, b, c, restoredSkin || (upperBody && checkTopEdges)))) continue;
     if (cloth) cloth[i / 3] = canMask ? CHECK_UNDERWEAR : KEEP_SKIN;
     if (canMask && coveredUnderwear?.(point, a, b, c)) continue;
     fittedIndex.array[visible++] = ai;
@@ -467,7 +473,7 @@ export function prepareWardrobeGarments(
   const exposesBottom = removals.includes("skirt") || removals.includes("village-skirt");
   const removeSleeves = Boolean(full) && removedClothing.includes("sleeves");
   const shortSkirt = sources.some(({ item }) => isShortSkirt(item.id));
-  const restored = {
+  const restored: RestoredSkin = {
     upper: exposesTop,
     arms: removals.includes("dress") || (removeSleeves && (removals.includes("sleeves") || sources.some(({ item }) => item.detachableSleeves))),
     skirt: exposesBottom || removals.includes("underskirt") || shortSkirt,
@@ -566,6 +572,7 @@ export function prepareWardrobeGarments(
     }
     if (!garmentMeshes.length) continue;
     if (item.id === "pants-01") applyFrontLacedTrim(garment);
+    if (item.id === "pants-01" || item.id === "pants-02") restored.lacedTrousers = item.id;
     if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
     if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
       const fit = fitWedgeStraps(garmentMeshes, fullBody);
