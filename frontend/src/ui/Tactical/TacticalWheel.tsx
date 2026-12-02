@@ -6,6 +6,7 @@ import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { MenuShortcuts } from "../../components/controller/MenuShortcuts";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
+import { ChoiceWheel } from "../../components/menus/ChoiceWheel";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { clearScreenNotices } from "../../components/menus/ScreenNotice";
@@ -40,7 +41,7 @@ function TacticalEntryLauncher({ entry, subtitle }: { entry: TacticalEntry; subt
   const pressedSession = useRef<string | null>(null);
   const device = useMenuInputDevice();
   const actions = entry === "actions";
-  return <GameButton {...pressOwner} variant="custom" pressFeedback className="tactical-launcher chamfered-frame"
+  return <GameButton {...pressOwner} variant="custom" pressFeedback className={`tactical-launcher${actions ? " chamfered-frame" : ""}`}
     data-actions-launcher={actions || undefined} data-comms-launcher={!actions || undefined}
     onPointerDownCapture={event => { pressOwner.onPointerDownCapture(event); pressedSession.current = event.button === 0 ? tacticalSession() : null; }}
     onPointerCancelCapture={event => { pressOwner.onPointerCancelCapture(event); pressedSession.current = null; }}
@@ -125,6 +126,30 @@ function useContextActions(session: string | null) {
   return contextualActions(session);
 }
 
+/** General gameplay actions subscribe to their world state only on their own page. */
+function ContextActionsGrid({ session, onActivate }: { session: string | null; onActivate: (id: TacticalActionId, identity?: string) => void }) {
+  const projected = useContextActions(session), device = useMenuInputDevice();
+  const pressedActions = useRef(new Map<TacticalActionId, string>());
+  return <div className="actions-grid" onPointerCancelCapture={() => pressedActions.current.clear()}>{actionOrder.map(id => {
+    const action = projected.find(item => item.id === id);
+    const label = action?.label ?? (id === "comms" ? "Comms" : "Map");
+    const detail = action?.reason ?? (id === "comms" ? "Team callouts" : id === "map" ? "View map · personal marker" : id === "missions" ? "Quests & objectives" : id === "controls" ? "Keyboard, controller & touch" : null);
+    return <GameButton key={id} variant="custom" pressFeedback className="actions-tile chamfered-frame" data-tactical-id={id}
+      disabled={action?.disabled} aria-label={label} aria-describedby={[detail && `actions-detail-${id}`, id === "context" && device !== "touch" && "actions-context-shortcut"].filter(Boolean).join(" ") || undefined}
+      onFocus={() => useTacticalStore.setState({ actionFocus: id })}
+      onPointerDownCapture={() => { if (action) pressedActions.current.set(id, action.identity); }}
+      onPointerCancel={() => pressedActions.current.delete(id)}
+      onPress={event => {
+        const identity = event.type === "pointerup" ? pressedActions.current.get(id) : action?.identity;
+        pressedActions.current.delete(id); onActivate(id, identity);
+      }}>
+      <MenuIcon name={actionIcons[id]} /><span className="actions-tile-copy"><strong>{label}</strong>{detail && <small id={`actions-detail-${id}`}>{detail}</small>}
+        {id === "context" && device !== "touch" && <small className="actions-direct-hint" id="actions-context-shortcut"><ControlGlyph controller="Y" keyboard="F" /><span>In-world shortcut</span></small>}
+      </span>
+    </GameButton>;
+  })}</div>;
+}
+
 export function TacticalWheel() {
   const [openingEntry] = useState(() => useTacticalStore.getState().entry);
   const [page, setPage] = useState<Page>(openingEntry), [notice, setNotice] = useState("");
@@ -132,11 +157,8 @@ export function TacticalWheel() {
   const [openingSession] = useState(() => session ?? tacticalSession());
   const root = useRef<HTMLElement>(null), groupFocus = useRef<Wheel | "map">("movement");
   const [mapParent, setMapParent] = useState<"actions" | "comms">("actions");
-  const device = useMenuInputDevice();
-  const pressedActions = useRef(new Map<TacticalActionId, string>());
   const pointerOwner = useRef<{ target: Element; pointer: number } | null>(null);
   const pressOwner = useMenuPressOwner(".tactical-overlay");
-  const projected = useContextActions(openingSession);
   // TacticalLifecycle expires this store entry. Activation still validates the
   // actual clock in previewTacticalCommand; render follows the live snapshot.
   const hasPing = Boolean(ping && ping.session === openingSession);
@@ -261,7 +283,7 @@ export function TacticalWheel() {
       pointerOwner.current = null;
     }}
     onPointerCancelCapture={event => {
-      pressOwner.onPointerCancelCapture(event); pointerOwner.current = null; pressedActions.current.clear();
+      pressOwner.onPointerCancelCapture(event); pointerOwner.current = null;
     }}
     role="dialog" aria-modal="true" aria-label={title}>
     <div className="tactical-panel menu-panel-frame">
@@ -275,34 +297,16 @@ export function TacticalWheel() {
           aria-label={openingEntry === "comms" ? "Close comms" : "Close actions"} onPress={close}><span>Close</span></GameButton>
       </header>
       <div className="tactical-body" key={page}>
-        {page === "actions" ? <div className="actions-grid">{actionOrder.map(id => {
-          const action = projected.find(item => item.id === id);
-          const label = action?.label ?? (id === "comms" ? "Comms" : "Map");
-          const detail = action?.reason ?? (id === "comms" ? "Team callouts" : id === "map" ? "View map · personal marker" : id === "missions" ? "Quests & objectives" : id === "controls" ? "Keyboard, controller & touch" : null);
-          return <GameButton key={id} variant="custom" pressFeedback className="actions-tile chamfered-frame" data-tactical-id={id}
-            disabled={action?.disabled} aria-label={label} aria-describedby={[detail && `actions-detail-${id}`, id === "context" && device !== "touch" && "actions-context-shortcut"].filter(Boolean).join(" ") || undefined}
-            onFocus={() => useTacticalStore.setState({ actionFocus: id })}
-            onPointerDownCapture={() => { if (action) pressedActions.current.set(id, action.identity); }}
-            onPointerCancel={() => pressedActions.current.delete(id)}
-            onPress={event => {
-              const identity = event.type === "pointerup" ? pressedActions.current.get(id) : action?.identity;
-              pressedActions.current.delete(id); activate(id, identity);
-            }}>
-            <MenuIcon name={actionIcons[id]} /><span className="actions-tile-copy"><strong>{label}</strong>{detail && <small id={`actions-detail-${id}`}>{detail}</small>}
-              {id === "context" && device !== "touch" && <small className="actions-direct-hint" id="actions-context-shortcut"><ControlGlyph controller="Y" keyboard="F" /><span>In-world shortcut</span></small>}
-            </span>
-          </GameButton>;
-        })}</div> : page === "map" ? <div className="tactical-map-panel" data-tactical-map>
+        {page === "actions" ? <ContextActionsGrid session={openingSession} onActivate={activate} /> : page === "map" ? <div className="tactical-map-panel" data-tactical-map>
           <Minimap forceExpanded tacticalMap /><p>Personal marker: tap the map or move the cursor and select. LB/RB or Q/E zooms.</p>
-        </div> : <div className="tactical-wheel" data-wheel-root={page === "comms" || undefined}>
-          {page === "comms" ? WHEELS.map(wheel => <GameButton variant="custom" pressFeedback key={wheel} className="tactical-segment chamfered-frame"
-            data-tactical-id={wheel} onPress={() => open(wheel)}><MenuIcon name={icons[wheel]} /><span>{labels[wheel]}</span></GameButton>) :
-            entries.map(command => <GameButton variant="custom" pressFeedback key={command.intent} className="tactical-segment chamfered-frame" data-tactical-id={command.intent}
-              disabled={command.requiresActivePing && !hasPing} title={command.requiresActivePing && !hasPing ? "Place a personal marker on the map first" : undefined}
-              onPress={() => choose(command.intent)}><MenuIcon name={icons[page as Wheel]} /><span>{command.label}</span></GameButton>)}
-          <GameButton variant="custom" pressFeedback className="tactical-center chamfered-frame" data-tactical-id={page === "comms" ? "map" : "back"}
-            onPress={() => page === "comms" ? open("map") : back()}><MenuIcon name={page === "comms" ? "open_world" : "back"} /><span>{page === "comms" ? "Map" : "Back"}</span></GameButton>
-        </div>}
+        </div> : <ChoiceWheel className="tactical-wheel" aria-label={page === "comms" ? "Comms categories" : `${title} commands`}
+          data-wheel-root={page === "comms" || undefined}
+          choices={page === "comms" ? WHEELS.map(wheel => ({ id: wheel, label: labels[wheel], icon: <MenuIcon name={icons[wheel]} /> })) :
+            entries.map(command => ({ id: command.intent, label: command.label, icon: <MenuIcon name={icons[page as Wheel]} />,
+              disabled: command.requiresActivePing && !hasPing, title: command.requiresActivePing && !hasPing ? "Place a personal marker on the map first" : undefined }))}
+          center={{ id: page === "comms" ? "map" : "back", label: page === "comms" ? "Map" : "Back", icon: <MenuIcon name={page === "comms" ? "open_world" : "back"} /> }}
+          itemProps={id => ({ "data-tactical-id": id })}
+          onChoose={id => page === "comms" ? open(id as Wheel | "map") : id === "back" ? back() : choose(id)} />}
       </div>
       <footer className="tactical-footer">
         {notice && <p className="tactical-notice" role="status">{notice}</p>}

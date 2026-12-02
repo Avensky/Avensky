@@ -7,7 +7,7 @@ import { useGarageEditor } from "../garage/garageEditorState";
 import { finishBuilderEdits, createWorldProject, openWorldProject, removeWorldProject, renameWorldProject, migrateLegacyWorldProjects } from "../state/builderActions";
 import { useWorldProjectStore } from "../state/worldProjectStore";
 import { worldProjectErrorMessage } from "../state/worldProjectErrors";
-import { harborLoopMap, HARBOR_LOOP_ID } from "../generation/harborLoop";
+import { harborLoopMap, HARBOR_LOOP_ID, HARBOR_LOOP_WATER_SPAN } from "../generation/harborLoop";
 import { parseMapText, type MapDocument } from "../document/mapDocument";
 import { HARBOR_LOOP_COVER, WorldEditorHeader, WorldTile, WorldButton, WorldInputHints } from "../components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
@@ -112,7 +112,7 @@ export function WorldProjectsPanel() {
           <p className="ww-note">Drafts are saved on this device. Use Test &amp; Save inside a world for the existing server test and saved-world controls.</p>
         </>}
         {page === "list" && tab === "Library" && <>
-          <WorldTile title="Harbor Loop" detail="3.1 km water and flight space" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>
+          <WorldTile title="Harbor Loop" detail={`${(HARBOR_LOOP_WATER_SPAN / 1000).toFixed(1)} km coast, lake and bridge`} onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>
           <div className="ww-card-grid">{maps.filter(map => map.id !== HARBOR_LOOP_ID).map(map => <WorldTile key={map.id} title={map.name} detail="Installed template" onPress={() => newProject(map.id, map.name)}><WorldPortraitCard map={map}/></WorldTile>)}</div>
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
         </>}
@@ -122,8 +122,8 @@ export function WorldProjectsPanel() {
             : templateMap && <WorldPortraitCard map={templateMap}/>}
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
           <div className="ww-facts"><span>Template</span><strong>{template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
-            {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
-          <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>
+            {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>{HARBOR_LOOP_WATER_SPAN.toLocaleString("en-US")} × {HARBOR_LOOP_WATER_SPAN.toLocaleString("en-US")} m</strong><span>Starting detail</span><strong>Land, water &amp; course</strong></>}</div>
+          <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept. Start with empty city land, a lake, river, tunnel ridge and a complete bridge loop." : "The preview shows the selected template's map geometry."}</p>
           <WorldButton onPress={create} disabled={!name.trim()}>Create World</WorldButton>
         </form>}
         {page === "manage" && project && <>

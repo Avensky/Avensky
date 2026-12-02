@@ -1,5 +1,6 @@
 import { kitOutline, insideOutline } from "../mapKit/plan";
 import { kitAsset } from "../mapKit/catalog";
+import { roadWorldSections } from "../roads/parametricRoad";
 import {
   useCallback,
   useEffect,
@@ -90,6 +91,12 @@ function PieceFootprint({
 }) {
   const kit = kitAsset(item.piece);
   const outline = kitOutline(item);
+  if (item.roadSurface) {
+    if (collisionOnly && !item.solid) return null;
+    const sections = roadWorldSections(item), outline = [...sections.map(s => s[0]), ...sections.slice().reverse().map(s => s[1])];
+    return <polygon points={outline.map(p => `${p[0]},${p[2]}`).join(" ")} fill={collisionOnly ? "none" : item.color}
+      fillOpacity={ghost ? .45 : 1} stroke={collisionOnly ? "#4ce2b0" : "#0b1926"} strokeWidth=".6" vectorEffect="non-scaling-stroke"/>;
+  }
   if (kit) return collisionOnly && !item.solid ? null : <polygon
     points={outline ? outline.map(p=>p.join(",")).join(" ") : pointsFor(item)}
     transform={outline ? `translate(${item.position[0]} ${item.position[2]}) rotate(${-item.yaw})` : undefined}
@@ -449,6 +456,12 @@ export function LayoutPlan() {
             lz = Math.sin(a) * x + Math.cos(a) * z;
           const ring=kitOutline(item);
           if (ring) return insideOutline(lx,lz,ring);
+          if (item.roadSurface) {
+            const stations = item.roadSurface.sections;
+            const boundary = [...stations.map(s => s[0]), ...stations.slice().reverse().map(s => s[1])]
+              .map(p => [p[0] * item.size[0], p[2] * item.size[2]] as [number, number]);
+            return insideOutline(lx, lz, boundary);
+          }
           return (
             lx >= b.min[0] && lx <= b.max[0] && lz >= b.min[2] && lz <= b.max[2]
           );

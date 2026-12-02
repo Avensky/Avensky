@@ -202,13 +202,15 @@ mod tests {
     fn harbor_loop_authored_berths_float_and_move_both_existing_watercraft() {
         for (ship, yaw) in [(RESCUE_SHIP_ID, 0.0), (BATTLESHIP_ID, 90.0)] {
             let mut map = loop_map();
-            map.authored_layout.as_mut().unwrap().objects.iter_mut()
-                .find(|o| o.id == "naval-berth-red").unwrap().yaw = yaw;
+            let berth = map.authored_layout.as_mut().unwrap().objects.iter_mut()
+                .find(|o| o.id == "naval-berth-red").unwrap();
+            berth.yaw = yaw;
+            let position = berth.position;
             let mut world = PhysicsWorld::from_editor_document(map).unwrap();
             let body = world.spawn_vehicle_for_player("captain".into(), [0.;3], ship, "red").unwrap();
             assert!(world.wheels[&body].is_empty());
-            assert_eq!(world.bodies[body].translation().x, 420.0);
-            assert_eq!(world.bodies[body].translation().z, -420.0);
+            assert_eq!(world.bodies[body].translation().x, position[0]);
+            assert_eq!(world.bodies[body].translation().z, position[2]);
             for _ in 0..300 { world.step(crate::physics::SIMULATION_DT); }
             assert!((world.bodies[body].translation().y + 6.0).abs() < 3.0);
             assert!(!world.vehicle_health["captain"].defeated);
@@ -225,18 +227,20 @@ mod tests {
         for case in ["missing", "land", "carrier", "high", "narrow"] {
             let mut map = loop_map();
             let layout = map.authored_layout.as_mut().unwrap();
+            let launch = layout.objects.iter().find(|o| o.id == "naval-berth-red").unwrap().position;
+            let carrier = layout.objects.iter().find(|o| o.id == "harbor-loop-carrier-hull").unwrap().position;
             if case == "missing" {
                 layout.objects.retain(|o| o.id != "naval-berth-red");
             } else if case == "narrow" {
                 layout.objects.retain(|o| o.piece != "coastal-water-visual" || o.id == "sea-0-0");
                 let water = layout.objects.iter_mut().find(|o| o.id == "sea-0-0").unwrap();
-                water.position = [420.0, -8.04, -420.0]; water.size = [30.0, 0.04, 240.0];
+                water.position = [launch[0], -8.04, launch[2]]; water.size = [30.0, 0.04, 240.0];
             } else {
                 let berth = layout.objects.iter_mut().find(|o| o.id == "naval-berth-red").unwrap();
                 berth.position = match case {
-                    "land" => [-450.0, -8.0, -200.0],
-                    "carrier" => [650.0, -8.0, 0.0],
-                    "high" => [420.0, -2.0, -420.0],
+                    "land" => [-900.0, -8.0, -1000.0],
+                    "carrier" => [carrier[0], -8.0, carrier[2]],
+                    "high" => [launch[0], -2.0, launch[2]],
                     _ => unreachable!(),
                 };
             }

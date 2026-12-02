@@ -1,10 +1,13 @@
 import { floorOverlap } from './excavationProfile.ts';
 import { parseLayout, partTransform, type LayoutObject, type LayoutPart, type V3, type WorldLayout } from '../document/layoutDocument.ts';
+import { roadRibbonFromPoints, roadWorldSections } from '../roads/parametricRoad.ts';
 
 export type RouteKind = 'road' | 'tunnel' | 'underpass' | 'canal' | 'canal-tunnel' | 'trolley' | 'trolley-tunnel';
 export type RouteOptions = {
   kind: RouteKind; points: V3[]; width: number; height: number; depth: number;
   shoulder?: number; resolution: number; rails: boolean; waterfall: boolean;
+  /** New editor road cuts use welded surfaces. Old saved slab routes remain valid. */
+  continuousSurface?: boolean;
 };
 export const SEGMENT_PRESETS = { standard: 24, long: 48, extended: 72 } as const;
 export const isExcavatable = (o: LayoutObject) => o.piece.startsWith('mountain-') && !o.piece.includes('waterfall');
@@ -163,7 +166,11 @@ function carveMountain(item: LayoutObject, cuts: Cut[], resolution: number): Lay
   return merged.length ? { ...item, parts: merged } : null;
 }
 export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
-  const length = validateRoute(options), { points, height, depth, kind } = options;
+  const length = validateRoute(options), { height, depth, kind } = options;
+  let points = options.points;
+  let index = 1;
+  while (doc.objects.some(o => o.id.startsWith(`route-${index}-`))) index++;
+  const prefix = `route-${index}`, generated: LayoutObject[] = [], clearance: LayoutObject[] = [];
   const width = options.width + (kind.startsWith('canal') ? 0 : 2*(options.shoulder ?? 0));
   const canal = kind === 'canal' || kind === 'canal-tunnel', covered = ['tunnel', 'underpass', 'canal-tunnel','trolley-tunnel'].includes(kind);
   if (canal && (doc.ground !== false || doc.base !== 'replace' || doc.repeat !== false))
@@ -172,7 +179,26 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   // Includes the outside lining, so terrain never pokes through a wall or roof.
   const wallOffset = width / 2 / Math.cos(Math.PI / 6) + .7;
   const radius = wallOffset + .8;
+  const continuous = options.continuousSurface && !canal && !kind.startsWith('trolley');
+  if (continuous) {
+    const roads = roadRibbonFromPoints(`${prefix}-surface`, 'Continuous road', points, { width: 2 * (wallOffset + .3), thickness: .5 });
+    // Carve and line the actual smooth centerline, so Hermite interpolation of
+    // custom control points never leaves invisible mountain collision in it.
+    points = roads.flatMap((road, i) => roadWorldSections(road).slice(i ? 1 : 0).map(([a, b]) => a.map((n, axis) => (n + b[axis]) / 2) as V3));
+    generated.push(...roads);
+  }
   const cuts = points.slice(1).map((b, i) => ({ a: points[i], b, radius, bottom: Math.min(points[i][1],b[1]) - (canal ? depth : 0) - (Math.abs(b[1]-points[i][1])>.001 ? 1.5 : .5), top: covered ? Math.max(points[i][1],b[1]) + height + (Math.abs(b[1]-points[i][1])>.001 ? 2 : 1) : 100001 }));
+  if (continuous) {
+    // The road's centimetre surface precision must not create hundreds of
+    // tiny, differently-heighted terrain boxes. Conservatively quantize only
+    // the removed rock envelope, never the visible/collision road or lining.
+    // This preserves a clear graded bore within the existing shape budget.
+    const slice = Math.max(.25, options.resolution / 2);
+    for (const cut of cuts) {
+      cut.bottom = Math.floor(cut.bottom / slice) * slice;
+      cut.top = Math.ceil(cut.top / slice) * slice;
+    }
+  }
   let changed = 0;
   const retained = doc.objects.flatMap(item => {
     if (!isExcavatable(item) || item.locked || !item.solid) return [item];
@@ -181,9 +207,6 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
     if (JSON.stringify(next?.parts) !== JSON.stringify(item.parts)) changed++;
     return next ? [next] : [];
   });
-  let index = 1;
-  while (doc.objects.some(o => o.id.startsWith(`route-${index}-`))) index++;
-  const prefix = `route-${index}`, generated: LayoutObject[] = [], clearance: LayoutObject[] = [];
   points.slice(1).forEach((b, i) => {
     const a = points[i], dx = b[0] - a[0], dz = b[2] - a[2], span = Math.hypot(dx, dz);
     const yaw = Math.atan2(dx, dz) / radians, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2;
@@ -201,7 +224,7 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
       generated.push(o); return o;
     };
     const trolley = kind.startsWith('trolley');
-    put('floor', canal ? 'excavated-canal-bed' : trolley ? 'trolley-track' : 'excavated-road', floor - .5, [2 * (wallOffset + .3), .5, span + extension], canal ? '#655f52' : '#414b54');
+    if (!continuous) put('floor', canal ? 'excavated-canal-bed' : trolley ? 'trolley-track' : 'excavated-road', floor - .5, [2 * (wallOffset + .3), .5, span + extension], canal ? '#655f52' : '#414b54');
     if (trolley) for (const side of [-1,1]) {
       put(side<0?'rail-left':'rail-right', 'trolley-rail', floor, [.075,.09,span+.04], '#a6a9a6', side*.7175, false);
     }
@@ -228,6 +251,6 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const result = parseLayout({ ...doc, ...(groups ? { groups } : {}), objects: [...retained, ...generated] });
   return { doc: result, clearance, length, changed,
     obstructions: passageObstructions(retained, clearance),
-    uncheckedAssets: retained.filter(o => o.solid && (o.model || o.road || o.piece.startsWith('kit-'))).length,
-    shapes: result.objects.reduce((n, o) => n + o.parts.filter(p => o.solid && p.solid !== false).length, 0) };
+    uncheckedAssets: retained.filter(o => o.solid && (o.model || o.road || o.roadSurface || o.piece.startsWith('kit-'))).length,
+    shapes: result.objects.reduce((n, o) => n + o.parts.filter(p => o.solid && p.solid !== false).length + Number(o.solid && Boolean(o.roadSurface)), 0) };
 }

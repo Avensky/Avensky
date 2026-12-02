@@ -5,6 +5,7 @@ import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocumen
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
 import { kitAsset } from "../../worldBuilder/mapKit/catalog.ts";
 import { worldSocket } from "../../worldBuilder/mapKit/sockets.ts";
+import { roadWorldSections } from "../../worldBuilder/roads/parametricRoad.ts";
 
 export type LanePoint = {
   x: number;
@@ -55,6 +56,12 @@ function corridors(item: LayoutObject): Corridor[] {
   const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
   const local = (u: number, height: number, v: number) => ({ x: x + u * c + v * s, y: y + height, z: z - u * s + v * c });
   const line = (ux: number, vz: number, height: number, width: number, flow: Flow = "both"): Corridor => ({ road: item.id, a: local(-ux, height, -vz), b: local(ux, height, vz), width, flow });
+  if (item.roadSurface) {
+    const sections = roadWorldSections(item);
+    const centers = sections.map(([left, right]) => point(left.map((n, i) => (n + right[i]) / 2) as V3));
+    return centers.slice(1).map((b, i) => ({ road: item.id, a: centers[i], b,
+      width: Math.min(...sections.slice(i, i + 2).map(([left, right]) => Math.hypot(right[0] - left[0], right[2] - left[2]))), flow: "both" }));
+  }
   if (item.road) {
     const asset = roadAsset(item.road.asset);
     if (!asset || !item.road.collision.surface)

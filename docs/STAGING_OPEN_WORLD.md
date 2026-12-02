@@ -8,16 +8,36 @@ Start on the staging site, select your character, then choose **Enter World** an
 LT brakes/reverses in automatic Drive and B is the held e-brake. Use **C or F6**
 on keyboard, **View** on controller, or **Camera** on screen to cycle Chase,
 Driver and Overhead. Use **F / Y / Actions → Get out** after stopping; the same
-contextual action gets back in beside your own car. The **Camera + Actions** row
-stays available when instrument groups are hidden. A direct **Comms** button
-now sits above the right-side driving equipment, with its own 44px row so it
-does not cover the parking brake or pedals. On foot it sits above the nearby
-action buttons. It stays reachable with hidden widgets and does not move when
-the map expands. Actions also opens Comms, Map, Mission Log and Controls.
+contextual action gets back in beside your own car. **Camera and the Settings /
+Pause cog** share the mirrored angled header in the upper-right corner. The
+header stays available when instrument groups are hidden; walking retains the
+cog and its character camera. **Actions** has its own row above the physical
+driving controls, or beside the on-foot interaction controls.
+
+A single direct **Comms** button stays near the bottom center with a 44px touch
+target. It lifts enough to clear actual instrument, pedal and lever hit areas;
+expanding the map does not reposition it. It opens the rounded communication
+choice wheel. Contextual vehicle actions remain in their own Actions page,
+which also links to Comms, Map, Mission Log and Controls.
 Use Shift+C or controller LB+RB+View to open it; Esc/B returns one level. Comms
 commands remain explicitly local previews. See the
 [full driving controls](DRIVING_CONTROLS.md) for remapping, garage controls and
 the separate latched parking lever.
+
+### Harbor Loop editor course
+
+Create a new **Harbor Loop** project for the expanded land-and-water template:
+4,096 m of water, empty city parcels, a lake and river, a 320 m tunnel and a
+6.2 km continuous driving loop with a 2.04 km high bridge. Existing project
+documents retain their saved geometry. See [Harbor Loop](HARBOR_LOOP.md) for
+scale, budgets and the test routes.
+
+New editor curves share saved edge stations between the visible road, native
+collision and lane navigation. Their 1 cm sampling target replaces overlapping
+road slabs in newly authored curves. The public physics package now measures
+suspension damping and tire forces in the road's actual plane, so steady uphill
+speed does not remove spring support or steering grip. Old saved road slabs
+remain readable; regenerate a route to adopt the continuous surface.
 
 Use **Clear** beside the driving-key hints, or **Actions → Clear popups**, to
 remove that help strip. The choice survives menus and reloads. Restore it via
