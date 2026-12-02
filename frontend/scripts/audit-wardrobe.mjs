@@ -27,7 +27,7 @@ const required = [...new Set([
   ...variants.map(({ path }) => path),
   ...wardrobe.flatMap(({ id }) => tiers.map(tier => `${models}wardrobe/${id}.${tier}.glb`)),
   ...['', '.garage', '.portrait'].map(suffix => `${models}villagers/villager-female/villager-female${suffix}.glb`),
-  ...garments.filter(({ id }) => /^top-0[1-5]$/.test(id) || /^skirt-0[1-4]$/.test(id) || id.startsWith('gothic-skirt-') || id.startsWith('bowtie-'))
+  ...garments.filter(({ id }) => /^top-0[1-5]$/.test(id) || /^skirt-0[1-4]$/.test(id) || id.startsWith('gothic-skirt-') || id.startsWith('bowtie-') || id === 'bracer-01')
     .flatMap(({ url, mobileUrl }) => [url, mobileUrl].filter(Boolean).map(path => path.slice(1))),
 ])].sort();
 
@@ -95,7 +95,7 @@ async function runFullAudit() {
   const { auditWardrobeAssets, auditCurrentCorsetMasks } = await import('./audit-wardrobe-assets.mjs');
   const assetsPass = await auditWardrobeAssets(publicRoot, [...variants, ...generatedVariants]);
   const testsPass = runTests([`--test-name-pattern=${realAssetTests.join('|')}`, 'tests/wardrobe-garment-assets.test.mjs'], true);
-  const topFitPass = runTests(['tests/top03-armhole.test.mjs', 'tests/top05-fit.test.mjs'], true);
+  const topFitPass = runTests(['tests/top03-armhole.test.mjs', 'tests/top05-fit.test.mjs', 'tests/bracer-fit.test.mjs'], true);
   const skirtFitsPass = runTests(['tests/tucked-skirt-pairings.test.mjs', 'tests/tucked-skirt-outfits.test.mjs',
     'tests/short-skirt-fabric.test.mjs', 'tests/wardrobe-hand-clearance.test.mjs', 'tests/gothic-skirt-layers.test.mjs',
     'tests/gothic-handkerchief-panels.test.mjs'], true);
