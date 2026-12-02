@@ -81,13 +81,14 @@ pub enum CharacterVoiceProfile {
     Steady,
     Velvet,
     Poised,
+    Hana,
 }
 
 impl CharacterVoiceProfile {
     pub fn matches_character(self, rig: &str) -> bool {
         match self {
             Self::Grounded | Self::Dry | Self::Quick | Self::Steady => rig == "jules-okafor",
-            Self::Clear | Self::Bright | Self::Velvet | Self::Poised => rig == "mara-vega",
+            Self::Clear | Self::Bright | Self::Velvet | Self::Poised | Self::Hana => rig == "mara-vega",
             Self::Warm => false,
         }
     }

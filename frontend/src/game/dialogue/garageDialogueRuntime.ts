@@ -6,10 +6,13 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { canUseDeviceCharacter, selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { readLocalCharacter } from "../characters/deviceCharacter";
-import type { CharacterChoice } from "../characters/characterCatalog";
+import { ROOK_ID, type CharacterChoice } from "../characters/characterCatalog";
+import { resolveCharacterWardrobe } from "../characters/wardrobe";
 import { readPointBuild } from "../characters/pointBuildStorage";
 import { useGarageParking } from "../preview/garageParkingStore";
-import { garageIdleVoiceSamples, voiceAuditionSamples, workshopVoiceSamples } from "./voiceAudition";
+import { recordedVoiceUrl } from "./voiceAudition";
+import { CHARACTER_VOICES, equippedCharacterVoice, type CharacterVoiceId } from "./characterVoices";
+import { harborBulletin, setStoryMark, storyMark } from "./garageStory";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 
 // The garage actor reports real animation starts. Use an exact text-and-audio
@@ -20,14 +23,15 @@ const idleEntriesByEmote = new Map([
   ["005", "idle.solo.004"],
 ]);
 
-const recordedEntries = new Set([...voiceAuditionSamples, ...garageIdleVoiceSamples, ...workshopVoiceSamples].map(sample => sample.entryId));
-const recordedTriggers = new Set(catalog.entries.filter(entry => recordedEntries.has(entry.id)).map(entry => entry.triggerId));
+const voicedTriggers = new Map(CHARACTER_VOICES.map(({ id }) => [
+  id, new Set(catalog.entries.filter(entry => recordedVoiceUrl(id, entry.id)).map(entry => entry.triggerId)),
+]));
 
 export const GarageIdleAnimation = createContext<((emote: string) => void) | null>(null);
 export const dialogueDirector = createDialogueDirector(catalog, {
   acceptEntry: (event, entryId) => {
-    if (typeof event.fields.idleEmote === "string") return idleEntriesByEmote.get(event.fields.idleEmote) === entryId;
-    return event.fields.recordedVoice !== true || recordedEntries.has(entryId);
+    if (typeof event.fields.idleEmote === "string" && idleEntriesByEmote.get(event.fields.idleEmote) !== entryId) return false;
+    return !event.fields.recordedVoice || Boolean(recordedVoiceUrl(event.fields.equippedVoice as CharacterVoiceId, entryId));
   },
 });
 export type GarageDialogueContext = "garage" | "heroes" | "world_editor";
@@ -35,6 +39,9 @@ type Fields = Record<string, string | number | boolean>;
 let current: DialogueScene | null = null;
 let sequence = 0;
 let idleReadyAt = Infinity;
+let idleSpeaker: string | null = null;
+let idleTurn = 0;
+let lastIdleAt = -Infinity;
 const pokeTracker = createPokeTracker();
 
 // Preserve the existing saved personality enum. These provisional mappings affect
@@ -48,7 +55,7 @@ const legacyTraits: Record<string, Record<string, number>> = {
 export function dialogueActorKey(owner: string | null | undefined, slot: string | null | undefined, rig: string | undefined) {
   return rig ? JSON.stringify([owner ?? "device", slot ?? rig]) : null;
 }
-function readActor(): DialogueActor | null {
+function readActor(): (DialogueActor & { voice: CharacterVoiceId }) | null {
   const state = useSocialStore.getState();
   const choice = selectEquippedCharacter(state) ?? (canUseDeviceCharacter(state) ? readLocalCharacter() : undefined);
   const id = dialogueActorKey(state.view?.profile.id ?? state.profileOwner, selectCharacterSlot(state), choice?.id);
@@ -56,7 +63,8 @@ function readActor(): DialogueActor | null {
   const profile=state.view?.profile;
   const slot=profile?.characters?.find(item=>item.id===profile?.active_character_id);
   const build=profile&&slot ? readPointBuild(profile.id,slot.id,slot.level) : null;
-  return { id, consents: true,
+  const voice = equippedCharacterVoice(choice?.id === ROOK_ID ? "male" : "female", choice?.appearance?.personality, slot?.voice_profile);
+  return { id, consents: true, voice,
     traits: legacyTraits[choice?.appearance?.personality ?? "neutral"] ?? {}, ...(build??{}) };
 }
 function liveContext(): GarageDialogueContext | null {
@@ -69,6 +77,11 @@ function liveContext(): GarageDialogueContext | null {
 export function activateGarageDialogue(speakerId: string, context: GarageDialogueContext) {
   const scene = { key: "garage:" + (++sequence), context, speakerId };
   current = scene;
+  if (idleSpeaker !== speakerId) {
+    idleSpeaker = speakerId;
+    idleTurn = 0;
+    lastIdleAt = -Infinity;
+  }
   pokeTracker.reset();
   deferGarageIdle();
   dialogueDirector.setScene(scene);
@@ -83,29 +96,58 @@ export function activateGarageDialogue(speakerId: string, context: GarageDialogu
 // never accepts arbitrary subtitle text, server messages, pings or enemy data.
 export function emitGarageDialogue(triggerId: string, fields: Fields) {
   const prefs = usePreferencesStore.getState();
-  const recordedVoice = prefs.characterVoices && recordedTriggers.has(triggerId);
-  if (!prefs.dialogueSubtitles && !recordedVoice) return;
-  if (triggerId === "idle.solo" && !prefs.ambientDialogue) return;
+  if (triggerId.startsWith("idle.") && !prefs.ambientDialogue) return;
   const actor = readActor();
   if (!actor || !current || current.speakerId !== actor.id ||
       current.context !== liveContext() || document.hidden) return;
+  const recordedVoice = prefs.characterVoices && voicedTriggers.get(actor.voice)?.has(triggerId) === true;
+  if (!prefs.dialogueSubtitles && !recordedVoice) return;
   const trigger = catalog.triggers.find(t => t.id === triggerId);
   if (!trigger || trigger.scope !== "self" || trigger.source === "server_validated") return;
   const now = performance.now();
   return dialogueDirector.submit({ id: "local:" + (++sequence), sceneKey: current.key, context: current.context,
-    triggerId, event: trigger.event, source: trigger.source, occurredAt: now, fields: { ...fields, recordedVoice }, actors: { self: actor } }, now);
+    triggerId, event: trigger.event, source: trigger.source, occurredAt: now, fields: { ...fields, equippedVoice: actor.voice, recordedVoice }, actors: { self: actor } }, now);
 }
 export function deferGarageIdle() {
   idleReadyAt = performance.now() + 12000;
 }
 
+export function greetGarage() {
+  if (!current || current.context !== "garage") return;
+  const speaker = current.speakerId;
+  if (storyMark(speaker, "opening") === "pending") {
+    if (emitGarageDialogue("garage.origin", { transitionComplete: true, firstStory: true }) === "started")
+      setStoryMark(speaker, "opening", "told");
+    return;
+  }
+  emitGarageDialogue("garage.enter", { transitionComplete: true });
+}
+
 export function notifyGarageIdleAnimation(emote: string) {
-  if (!idleEntriesByEmote.has(emote) || current?.context !== "garage" ||
-      performance.now() < idleReadyAt || dialogueDirector.getSnapshot()) return;
-  const result = emitGarageDialogue("idle.solo", {
-    combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true, idleEmote: emote,
-  });
-  if (result === "started") idleReadyAt = performance.now() + 90000;
+  if (current?.context === "garage" && idleEntriesByEmote.has(emote)) notifyGarageIdle(emote);
+}
+
+export function notifyGarageIdle(emote?: string) {
+  const now = performance.now();
+  if (!current || now < idleReadyAt || now - lastIdleAt < 90000 || dialogueDirector.getSnapshot()) return;
+  if (current.context === "heroes" && useUIStore.getState().workshopEntry !== "wardrobe") return;
+  if (current.context === "world_editor" && useGarageEditor.getState().page !== "room") return;
+  const { speakerId, context } = current;
+  const { day, bulletin } = harborBulletin();
+  const fields = { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true };
+  let result;
+  if (idleTurn % 3 === 1 && storyMark(speakerId, "news") !== day) {
+    result = emitGarageDialogue("idle.story", { ...fields, beat: "news", bulletin });
+    if (result === "started") setStoryMark(speakerId, "news", day);
+  } else if (context === "garage" && idleTurn % 3 === 0 && (idleTurn > 0 || emote === "005")) {
+    result = emitGarageDialogue("idle.solo", { ...fields, ...(emote ? { idleEmote: emote } : {}) });
+  } else {
+    result = emitGarageDialogue("idle.story", { ...fields, beat: "home" });
+  }
+  if (result === "started") {
+    lastIdleAt = now;
+    idleTurn++;
+  }
 }
 
 // Only an active, visible local garage scene can accumulate a poke burst.
@@ -127,13 +169,18 @@ export function notifyWardrobeCommitted(previous: CharacterChoice | null | undef
   if ((previous.appearance?.hair ?? "natural") !== (next.appearance?.hair ?? "natural")) {
     emitGarageDialogue("wardrobe.hair", committed); return;
   }
-  if (previous.outfit !== next.outfit || !same(previous.wardrobe, next.wardrobe) || !same(previous.garments ?? {}, next.garments ?? {})) {
-    const before = previous.garments as Record<string, string> | undefined;
-    const after = next.garments as Record<string, string> | undefined;
-    const category = ["corset", "skirt", "dress", "boots", "coat", "top"].find(k => after?.[k] && after[k] !== before?.[k]);
+  const corset = resolveCharacterWardrobe(next);
+  const corsetChanged = !same(resolveCharacterWardrobe(previous), corset);
+  if (previous.outfit !== next.outfit || corsetChanged || !same(previous.removedClothing ?? [], next.removedClothing ?? []) ||
+      !same(previous.garments ?? {}, next.garments ?? {})) {
+    const slots = ["dress", "shoes", "skirt", "coat", "top"] as const;
+    const category = corsetChanged && corset ? "corset" : slots.find(slot =>
+      next.garments?.[slot] && next.garments[slot] !== previous.garments?.[slot]);
     emitGarageDialogue("wardrobe.item", { ...committed, ...(category ? { garmentCategory: category } : {}) }); return;
   }
-  if ((previous.appearance?.color ?? "original") !== (next.appearance?.color ?? "original") || previous.appearance?.accent !== next.appearance?.accent ||
+  if (previous.appearance?.hair_color !== next.appearance?.hair_color ||
+      !same(previous.appearance?.hair_palette ?? {}, next.appearance?.hair_palette ?? {}) ||
+      (previous.appearance?.color ?? "original") !== (next.appearance?.color ?? "original") || previous.appearance?.accent !== next.appearance?.accent ||
       !same(previous.appearance?.item_colors ?? {}, next.appearance?.item_colors ?? {})) {
     emitGarageDialogue("wardrobe.color", committed);
   }
@@ -145,4 +192,9 @@ export function notifyVehicleCommitted(previousHero: string | null | undefined, 
 export function notifyVehiclePaintCommitted(previous: string | undefined, next: string | undefined) {
   if (previous !== undefined && next !== undefined && previous !== next && liveContext() === "heroes")
     emitGarageDialogue("vehicle.paint", committed);
+}
+
+export function notifyGarageEdit(kind: "layout" | "floor" | "lighting" | "neon" | "theme") {
+  if (useGarageEditor.getState().page === "room")
+    emitGarageDialogue("garage.edit", { ...committed, editKind: kind });
 }

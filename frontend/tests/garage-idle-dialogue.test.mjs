@@ -42,7 +42,7 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
   let realNow;
   try {
     const { GarageDialogueLayer } = await load("game/dialogue/GarageDialogueLayer.tsx");
-    const { dialogueDirector, emitGarageDialogue, notifyGarageIdleAnimation } = await load("game/dialogue/garageDialogueRuntime.ts");
+    const { dialogueDirector, emitGarageDialogue, notifyGarageIdleAnimation, notifyGarageIdle, notifyWardrobeCommitted, notifyGarageEdit, greetGarage } = await load("game/dialogue/garageDialogueRuntime.ts");
     const { usePreferencesStore } = await load("store/preferences/preferencesStore.ts");
     const { useSocialStore } = await load("store/social/socialStore.ts");
     const { useUIStore } = await load("store/menus/uiStore.ts");
@@ -67,14 +67,14 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
 
     await act(async () => emitGarageDialogue("garage.enter", { transitionComplete: true }));
     const greeting = dialogueDirector.getSnapshot();
-    assert.equal(greeting.entryId, "garage.enter.001");
-    assert.match(document.querySelector(".dialogue-subtitle").textContent, /what are we doing today/i);
+    assert.match(greeting.entryId, /^garage\.enter\.00[123]$/);
+    assert.ok(document.querySelector(".dialogue-subtitle").textContent.includes(greeting.subtitle));
     assert.match(document.querySelector(".dialogue-audio-hint").textContent, /hear your character/i);
     assert.equal(starts.length, 0);
     await act(async () => audio.activate());
     assert.equal(document.querySelector(".dialogue-audio-hint"), null);
     assert.equal(starts.length, 1);
-    assert.equal(starts[0].bytes, loaded.find(take => take.url.includes("bright-garage.enter.001.mp3")).bytes);
+    assert.equal(starts[0].bytes, loaded.find(take => take.url.includes(`bright-${greeting.entryId}`)).bytes);
 
     clock = greeting.expiresAt + 1;
     await act(async () => dialogueDirector.tick(clock));
@@ -107,6 +107,65 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
     assert.equal(starts[2].bytes, loaded.find(take => take.url.includes("bright-garage.hero.001.mp3")).bytes);
     await act(async () => usePreferencesStore.getState().update({ characterVoices: false }));
     assert.equal(stops, 3, "muting character voices stops a playing line");
+
+    const { markNewGarageStory, storyMark } = await load("game/dialogue/garageStory.ts");
+    const { useGarageEditor } = await load("worldBuilder/garage/garageEditorState.ts");
+    const speaker = JSON.stringify(["player", "active"]);
+    const advance = async (ms = 100000) => {
+      clock += ms;
+      await act(async () => dialogueDirector.tick(clock));
+    };
+    await act(async () => usePreferencesStore.getState().update({ dialogueSubtitles: true, characterVoices: true }));
+    await act(async () => useUIStore.setState({ screen: "main" }));
+    markNewGarageStory("player", "active");
+    await advance();
+    await act(async () => greetGarage());
+    assert.equal(dialogueDirector.getSnapshot()?.entryId, "garage.origin.shop");
+    assert.equal(storyMark(speaker, "opening"), "told");
+    assert.equal(storyMark(JSON.stringify(["player", "sibling"]), "opening"), undefined);
+    await advance();
+    await act(async () => greetGarage());
+    assert.match(dialogueDirector.getSnapshot()?.entryId, /^garage\.enter\./);
+
+    // The earlier animated idle used turn zero. News gets one successful turn per day.
+    await advance();
+    await act(async () => notifyGarageIdle());
+    const bulletin = dialogueDirector.getSnapshot()?.entryId;
+    assert.ok(["idle.story.ferry", "idle.story.luma", "idle.story.meet"].includes(bulletin));
+    assert.ok(storyMark(speaker, "news"));
+    const home = new Set();
+    for (let turn = 0; turn < 9; turn++) {
+      await advance();
+      await act(async () => notifyGarageIdle());
+      const entry = dialogueDirector.getSnapshot()?.entryId;
+      assert.ok(entry && entry !== bulletin && entry !== "idle.story.brother");
+      if (entry.startsWith("idle.story.")) home.add(entry);
+    }
+    assert.ok(home.size >= 4, "varied family, workshop and humming idles");
+    const beforeAmbientMute = stops;
+    await act(async () => usePreferencesStore.getState().update({ ambientDialogue: false }));
+    assert.equal(stops, beforeAmbientMute + 1, "muting ambient chatter also stops the active idle take");
+    await advance();
+    await act(async () => notifyGarageIdle());
+    assert.equal(dialogueDirector.getSnapshot(), null);
+
+    await act(async () => useUIStore.setState({ screen: "heroes", workshopEntry: "wardrobe" }));
+    await act(async () => notifyWardrobeCommitted({ id: "mara-vega", outfit: "dockwear" }, { id: "mara-vega", outfit: "dockwear" }));
+    assert.equal(dialogueDirector.getSnapshot(), null);
+    await act(async () => notifyWardrobeCommitted({ id: "mara-vega", outfit: "dockwear" },
+      { id: "mara-vega", outfit: "dockwear", appearance: { hair_color: "red" } }));
+    assert.equal(dialogueDirector.getSnapshot()?.triggerId, "wardrobe.color");
+    await act(async () => {
+      useUIStore.setState({ screen: "main" });
+      useGarageEditor.setState({ page: "room" });
+    });
+    await act(async () => notifyGarageEdit("neon"));
+    assert.equal(dialogueDirector.getSnapshot()?.entryId, "garage.edit.neon");
+    await advance();
+    await act(async () => useGarageEditor.setState({ page: "projects" }));
+    await act(async () => notifyGarageEdit("layout"));
+    assert.equal(dialogueDirector.getSnapshot(), null);
+
   } finally {
     await act(async () => root.unmount());
     disposeAudio?.();

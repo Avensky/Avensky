@@ -26,10 +26,10 @@ test("the creator preserves an eight-step appearance through registration, name 
     const { useSocialStore: social, selectEquippedCharacter } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { CHARACTER_STYLES, styleLook } = await vite.ssrLoadModule("/src/game/characters/characterStyles.ts");
     const { CHARACTER_VOICES, voicesForBody, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
-    const { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    const { characterAuditionSamples, garageIdleVoiceSamples, recordedVoiceUrl, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
     assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady"]);
-    assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised"]);
+    assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
     for (const profile of CHARACTER_VOICES) {
@@ -37,6 +37,16 @@ test("the creator preserves an eight-step appearance through registration, name 
         assert.match(voiceAuditionUrl(profile.id, line), new RegExp(`${profile.id}-.*\\.mp3`));
       }
     }
+    const translations = (await vite.ssrLoadModule("/@fs/" + new URL("../../packages/dialogue-catalog/garage-ja.v1.json", import.meta.url).pathname)).default;
+    for (const id of Object.keys(translations)) {
+      for (const voice of CHARACTER_VOICES) {
+        const eligible = id !== "idle.story.brother" || voice.id === "hana";
+        assert.equal(Boolean(recordedVoiceUrl(voice.id, id)), eligible, voice.id + " " + id);
+      }
+    }
+    const brother = sample => sample.entryId === "idle.story.brother";
+    assert.ok(characterAuditionSamples("hana").some(brother));
+    assert.ok(!characterAuditionSamples("bright").some(brother));
     const { isEquippableOutfit, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const { listenForMenuInput, reportMenuDevice }=await vite.ssrLoadModule("/src/controls/activeMenuDevice.ts");
     const { useTextKeyboardStore: keyboard }=await vite.ssrLoadModule("/src/store/text/keyboardStore.ts");

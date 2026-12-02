@@ -8,6 +8,7 @@ import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import type { MenuAction } from "../../controls/inputRouting";
+import { notifyGarageEdit } from "../../game/dialogue/garageDialogueRuntime";
 import { GarageEntryHeader } from "../../game/welcome/GarageEntryHeader";
 import { GarageBrandTab } from "../../game/welcome/GarageBrandTab";
 import { garageSettingsRows } from "../../game/menus/garageSettingsRows";
@@ -133,7 +134,17 @@ function RoomEditor() {
     if (JSON.stringify(previous) === JSON.stringify(usePersonalGarage.getState().layout)) return;
     setHistory(items => ({ past: [...items.past.slice(-23), previous], future: [] }));
   };
-  const rows = garageSettingsRows(settings, contrast, patch => usePreferencesStore.getState().update({ garageEffects: patch }))
+  const rows = garageSettingsRows(settings, contrast, patch => {
+    const prefs = usePreferencesStore.getState();
+    const before = prefs.garageEffects;
+    prefs.update({ garageEffects: patch });
+    const after = usePreferencesStore.getState().garageEffects;
+    const changed = (Object.keys(patch) as (keyof typeof before)[]).some(key => before[key] !== after[key]);
+    if (!changed) return;
+    const panel = view.panel;
+    if (panel === "floor" || (panel === "reflections" && !("environmentReflections" in patch))) notifyGarageEdit("floor");
+    else if (panel === "theme" || panel === "neon" || panel === "lighting") notifyGarageEdit(panel);
+  })
     .filter(row => settingGroups[view.panel]?.includes(row.id.replace("garage-", "")));
   const findFocus = (key: string) => root.current?.querySelector<HTMLElement>(`[data-garage-focus="${key}"]`);
   useEffect(() => {
@@ -190,6 +201,7 @@ function RoomEditor() {
         // Saving is a checkpoint; Back must not subsequently cancel back past it.
         editSession.current = editing ? { layout: usePersonalGarage.getState().layout, history } : null;
         reportPlacement("Garage saved.");
+        notifyGarageEdit("layout");
         if (leave) returnToProjects();
       }
     } catch { /* The store retains the draft and exposes the server error. */ }

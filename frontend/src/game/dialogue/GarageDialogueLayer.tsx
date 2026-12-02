@@ -6,7 +6,7 @@ import { ROOK_ID } from "../characters/characterCatalog";
 import { useLocalCharacter } from "../characters/deviceCharacter";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
-import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, type GarageDialogueContext } from "./garageDialogueRuntime";
+import { activateGarageDialogue, deferGarageIdle, dialogueActorKey, dialogueDirector, emitGarageDialogue, greetGarage, notifyGarageIdle, type GarageDialogueContext } from "./garageDialogueRuntime";
 import { equippedCharacterVoice } from "./characterVoices";
 import { useGarageDialogueAudio } from "./useGarageDialogueAudio";
 import "./dialogueSubtitle.css";
@@ -16,6 +16,8 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   const blocked = useUIStore(s => Boolean(s.overlay || s.isModeLoading || s.mainWorldJoining));
   const parking = useGarageParking(s => Boolean(s.driving || s.departurePhase));
   const editing = useGarageEditor(s => Boolean(s.page));
+  const wardrobe = useUIStore(s => s.workshopEntry === "wardrobe");
+  const room = useGarageEditor(s => s.page === "room");
   const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
   const voices = usePreferencesStore(s => s.characterVoices);
   const ambient = usePreferencesStore(s => s.ambientDialogue);
@@ -48,7 +50,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
     const enter = window.setTimeout(() => {
       if (announced.current === routeKey || document.hidden) return;
       announced.current = routeKey;
-      if (context === "garage") emitGarageDialogue("garage.enter", { transitionComplete: true });
+      if (context === "garage") greetGarage();
       else emitGarageDialogue(context === "heroes" ? "garage.hero" : "garage.editor",
         { station: context, transitionComplete: true });
     }, 300);
@@ -72,7 +74,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
   }, [context]);
 
   useEffect(() => {
-    if (context !== "garage" || !ambient) return;
+    if (!ambient || !(context === "garage" || (context === "heroes" && wardrobe) || (context === "world_editor" && room))) return;
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const still = () => reduced || motion?.matches === true;
     let timer = 0;
@@ -80,8 +82,7 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
       window.clearTimeout(timer);
       if (document.hidden) return;
       timer = window.setTimeout(() => {
-        if (!dialogueDirector.getSnapshot())
-          emitGarageDialogue("idle.solo", { combatActive: false, speechChannelAvailable: true, idleEligible: true, alone: true });
+        notifyGarageIdle();
         schedule(95000);
       }, delay);
     }
@@ -97,10 +98,10 @@ export function GarageDialogueLayer({ workshopReady }: { workshopReady: boolean 
       document.removeEventListener("visibilitychange", activity);
       motion?.removeEventListener("change", activity);
     };
-  }, [context, ambient, reduced, speakerId]);
+  }, [context, ambient, reduced, speakerId, wardrobe, room]);
 
-  const line = context && snapshot?.speakerId === speakerId && (ambient || snapshot.triggerId !== "idle.solo") ? snapshot : null;
-  const waitingForAudio = useGarageDialogueAudio(voices, context ? routeKey : null, voice, line);
+  const line = context && snapshot?.speakerId === speakerId && (ambient || !snapshot.triggerId.startsWith("idle.")) ? snapshot : null;
+  const waitingForAudio = useGarageDialogueAudio(voices, ambient, context ? routeKey : null, voice, line);
   return <div className="dialogue-subtitle-region" data-dialogue-context={context ?? undefined} role="status" aria-live="polite" aria-atomic="true">
     {waitingForAudio && <span className="dialogue-audio-hint menu-panel-frame">Tap or press a key to hear your character</span>}
     {subtitles && line && <div className="dialogue-subtitle menu-panel-frame">
