@@ -1,4 +1,4 @@
-name: Private tennis fit review
+name: Deliver the fitted tennis dress
 on:
   push:
     branches: [main]
@@ -31,49 +31,33 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
-      - name: Resolve the two release assets
+      - name: Read the reviewed dress export
         id: scope
         run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          import { storageKey, storageLayouts } from './deploy/staging-assets/object-store.mjs';
-          const release = JSON.parse(readFileSync('frontend/scripts/staging-fitted-assets.json'));
-          const rows = ['tennis-dress.glb', 'vesper-tennis-dress-body.glb'].map(name => {
-            const path = '/models/characters/female/wardrobe/alpha/' + name;
-            const { sha256, size } = release[path];
-            if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(size) || size < 20) throw Error(name);
-            return { name, sha256, size, keys: storageLayouts(path).map(layout => storageKey(path, sha256, layout)) };
-          });
-          writeFileSync(join(process.env.RUNNER_TEMP, 'inputs.json'), JSON.stringify(rows));
-          const objects = rows.flatMap(row => row.keys.map(key => 'arn:aws:s3:::caring-vegan/' + key));
-          const policy = { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: 's3:GetObject', Resource: objects }] };
-          appendFileSync(process.env.GITHUB_OUTPUT, 'policy=' + JSON.stringify(policy) + '\n');
-          JS
-      - name: Open scoped staging reader
-        id: reader
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+          python - <<'PYTHON'
+          import json, os, sys
+          sys.path.insert(0, 'scripts/assets')
+          from wardrobe_delivery import BUCKET, keys
+          from wardrobe_pack import pack_rows
+          [row] = pack_rows(['local-tennis-dress'])
+          objects = ['arn:aws:s3:::' + BUCKET + '/' + key for key in keys(row)]
+          policy = {'Version':'2012-10-17','Statement':[{'Effect':'Allow','Action':['s3:PutObject','s3:PutObjectAcl','s3:GetObject'],'Resource':objects}]}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+              print('policy=' + json.dumps(policy, separators=(',',':')), file=stream)
+          PYTHON
+      - name: Install the staging publisher client
+        run: python -m pip install --quiet boto3==1.40.76
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           aws-region: us-west-2
           role-to-assume: ${{ needs.staging-role.outputs.arn }}
           role-duration-seconds: 900
-          role-session-name: tennis-fit-${{ github.run_id }}
+          role-session-name: tennis-release-${{ github.run_id }}
           inline-session-policy: ${{ steps.scope.outputs.policy }}
-          output-env-credentials: false
-          output-credentials: true
           mask-aws-account-id: true
-      - name: Verify and seal the dress and its fit body
-        env:
-          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
-          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
-          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
-          AWS_REGION: us-west-2
+      - name: Seal the one-dress upload ticket
         run: |
-          umask 077
-          cd "$RUNNER_TEMP"
-          private=$(mktemp -d)
-          trap 'rm -rf -- "$private"' EXIT
-          cat > "$private/recipient.pem" <<'CERT'
+          cat > "$RUNNER_TEMP/tennis.pem" <<'CERT'
           -----BEGIN CERTIFICATE-----
           MIIEOTCCAqGgAwIBAgIUFDiFd9fXOzDFVsP067pkQApvdkswDQYJKoZIhvcNAQEL
           BQAwLDEqMCgGA1UEAwwhQXZlbnNreSBwcml2YXRlIHdhcmRyb2JlIGRlbGl2ZXJ5
@@ -100,21 +84,10 @@ jobs:
           c/h6orjNYlMHYKz1tKIFWuOMa/16t2g5LCeHZsk=
           -----END CERTIFICATE-----
           CERT
-          for name in tennis-dress.glb vesper-tennis-dress-body.glb; do
-            row=$(jq -c --arg name "$name" '.[] | select(.name==$name)' inputs.json)
-            file="$private/$name"
-            while IFS= read -r key; do
-              if aws s3api get-object --bucket caring-vegan --key "$key" "$file" > /dev/null 2>&1; then break; fi
-              rm -f -- "$file"
-            done < <(jq -r '.keys[]' <<< "$row")
-            test "$(wc -c < "$file")" -eq "$(jq -r .size <<< "$row")"
-            echo "$(jq -r .sha256 <<< "$row")  $file" | sha256sum -c -
-          done
-          tar -C "$private" -czf - tennis-dress.glb vesper-tennis-dress-body.glb |
-            openssl cms -encrypt -binary -aes256 -outform DER -out tennis-fit.cms "$private/recipient.pem"
-      - uses: actions/upload-artifact@v4
+          python scripts/assets/wardrobe_delivery.py issue "$RUNNER_TEMP/tennis.pem" "$RUNNER_TEMP/ticket.cms" --only local-tennis-dress
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: sealed-tennis-fit
-          path: ${{ runner.temp }}/tennis-fit.cms
+          name: wardrobe-ticket
+          path: ${{ runner.temp }}/ticket.cms
           if-no-files-found: error
           retention-days: 1
