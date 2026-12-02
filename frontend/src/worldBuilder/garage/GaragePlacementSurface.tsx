@@ -1,11 +1,10 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { garageEditorDisplayedCamera } from "../../game/preview/garageRoomEditorCamera";
 import { GARAGE_FIXED_OBSTACLES, GARAGE_FLOOR_BOUNDS, GARAGE_PROP_IDS, GARAGE_PROP_LABELS, GARAGE_RESERVED_AREAS,
   garagePropFootprint, type GaragePropId, type GaragePropPose, type GarageRoomLayout, type GarageParkingObstacle } from "../../game/preview/garageServiceLayout";
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { planPoint, snapValue } from "../document/planProjection";
 import { garageFloorPoint, pickGarageProp } from "./garagePlacement";
-import { selectGarageProp } from "./garageEditorState";
 
 const bounds = GARAGE_FLOOR_BOUNDS;
 const view = { x: bounds.minX, z: bounds.minZ, width: bounds.maxX - bounds.minX, depth: bounds.maxZ - bounds.minZ };
@@ -16,14 +15,21 @@ function rect(box: GarageParkingObstacle) {
 
 type ReadPoint = (x: number, y: number) => readonly [number, number] | null;
 type Drag = { pointer: number; id: GaragePropId; pose: GaragePropPose; start: readonly [number, number];
-  layout: GarageRoomLayout; read: ReadPoint; moved: boolean };
+  layout: GarageRoomLayout; owner: string | null; read: ReadPoint; moved: boolean };
 
-export function GaragePlacementSurface({ selected, layout, disabled, move, record }: {
-  selected: GaragePropId; layout: GarageRoomLayout; disabled: boolean;
+export function GaragePlacementSurface({ selected, layout, disabled, editing, showPlan, onSelect, move, record }: {
+  selected: GaragePropId | null; layout: GarageRoomLayout; disabled: boolean; editing: boolean; showPlan: boolean;
+  onSelect: (id: GaragePropId, reframe?: boolean) => void;
   move: (id: GaragePropId, pose: GaragePropPose) => boolean;
   record: (before: GarageRoomLayout) => void;
 }) {
   const drag = useRef<Drag | null>(null);
+  useEffect(() => () => {
+    const pending = drag.current;
+    drag.current = null;
+    if (pending?.moved && pending.owner === usePersonalGarage.getState().owner)
+      usePersonalGarage.getState().setLayout(pending.layout);
+  }, []);
   const start = (event: ReactPointerEvent<Element>, plan: boolean) => {
     if (disabled || drag.current || event.button !== 0) return;
     const host = event.currentTarget, area = host.getBoundingClientRect();
@@ -36,13 +42,14 @@ export function GaragePlacementSurface({ selected, layout, disabled, move, recor
       : pickGarageProp(x, y, area, layout);
     if (!point || !id || !GARAGE_PROP_IDS.includes(id)) return;
     event.preventDefault();
+    if (!editing) { onSelect(id); return; }
     host.setPointerCapture(event.pointerId);
-    selectGarageProp(id, false);
-    drag.current = { pointer: event.pointerId, id, pose: layout[id], layout, start: point, read, moved: false };
+    onSelect(id, false);
+    drag.current = { pointer: event.pointerId, id, pose: layout[id], layout, owner: usePersonalGarage.getState().owner, start: point, read, moved: false };
   };
   const update = (event: ReactPointerEvent<Element>) => {
     const d = drag.current;
-    if (!d || disabled || d.pointer !== event.pointerId) return;
+    if (!d || disabled || !editing || d.owner !== usePersonalGarage.getState().owner || d.pointer !== event.pointerId) return;
     const point = d.read(event.clientX, event.clientY);
     if (!point) return;
     const dx = snapValue(point[0] - d.start[0], .25), dz = snapValue(point[1] - d.start[1], .25);
@@ -52,14 +59,17 @@ export function GaragePlacementSurface({ selected, layout, disabled, move, recor
     const d = drag.current;
     if (d?.pointer !== event.pointerId) return;
     drag.current = null;
+    if (d.owner !== usePersonalGarage.getState().owner) return;
     if (cancel && d.moved) usePersonalGarage.getState().setLayout(d.layout);
     else if (d.moved) record(d.layout);
-    else selectGarageProp(d.id);
+    else if (!cancel) onSelect(d.id);
   };
   const events = { onPointerMove: update, onPointerUp: (event: ReactPointerEvent<Element>) => finish(event),
     onPointerCancel: (event: ReactPointerEvent<Element>) => finish(event, true), onLostPointerCapture: (event: ReactPointerEvent<Element>) => finish(event, true) };
   return <>
-    <div className="garage-edit-stage" aria-label="Move garage furniture in 3D" {...events} onPointerDown={e => start(e, false)} />
+    {editing && <div className="garage-edit-stage" aria-label="Move garage furniture in 3D" {...events} onPointerDown={e => start(e, false)} />}
+    {showPlan && <section className="garage-floor-plan-wrap" aria-label="Garage floor plan">
+    <header>Floor Plan</header>
     <svg className="garage-floor-plan" viewBox={[view.x, view.z, view.width, view.depth].join(" ")}
       role="img" aria-label="Garage floor plan" {...events} onPointerDown={e => start(e, true)}>
       <rect {...{ x: view.x, y: view.z, width: view.width, height: view.depth }} className="garage-plan-floor" />
@@ -75,5 +85,6 @@ export function GaragePlacementSurface({ selected, layout, disabled, move, recor
         </g>;
       })}
     </svg>
+    </section>}
   </>;
 }

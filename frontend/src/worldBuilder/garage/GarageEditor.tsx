@@ -2,21 +2,27 @@ import { ScreenNotice, useScreenNotice } from "../../components/menus/ScreenNoti
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { ControlGlyph, type ControlGlyphProps } from "../../components/controller/ControlGlyph";
+import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
+import { AngledGameTab } from "../../components/menus/MenuTabButton";
+import { trapMenuFocus } from "../../components/menus/menuFocus";
+import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import type { MenuAction } from "../../controls/inputRouting";
 import { GarageEntryHeader } from "../../game/welcome/GarageEntryHeader";
-import { GARAGE_PROP_IDS, GARAGE_PROP_LABELS, garagePlacementError, type GaragePropId, type GaragePropPose, type GarageRoomLayout } from "../../game/preview/garageServiceLayout";
+import { GarageBrandTab } from "../../game/welcome/GarageBrandTab";
+import { garageSettingsRows } from "../../game/menus/garageSettingsRows";
+import { DEFAULT_GARAGE_LAYOUT, GARAGE_PROP_IDS, GARAGE_PROP_LABELS, garagePlacementError, type GaragePropId, type GaragePropPose, type GarageRoomLayout } from "../../game/preview/garageServiceLayout";
 import { isGaragePropOnParkedCar } from "../../game/preview/garageParkingCamera";
 import { useUIStore } from "../../store/menus/uiStore";
 import { usePersonalGarage } from "../../store/social/personalGarage";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { Icon } from "../components/EditorArtwork";
-import { useGarageEditor, selectGarageProp } from "./garageEditorState";
+import { useGarageEditor, selectGarageProp, openGarageRoom } from "./garageEditorState";
 import { GaragePlacementSurface } from "./GaragePlacementSurface";
+import { GarageTileArtwork, type GarageArtworkKind } from "./GarageTileArtwork";
+import "../../components/menus/sceneTabHeader.css";
 import "./garageEditor.css";
 
-const close = () => useGarageEditor.setState({ page: null });
-function openRoom() {
-  useGarageEditor.setState({ page: "room", selected: "toolbox", cameraProp: "toolbox" });
-}
+const close = () => useGarageEditor.setState({ page: null, selected: null, cameraProp: null });
 function openProjects() {
   close();
   useUIStore.getState().setScreen("world_builder");
@@ -30,11 +36,11 @@ function useEditorActions(route: (action: MenuAction) => void) {
   }, [route]);
 }
 
-function Tool({ label, children, press, disabled = false, selected = false, ...glyph }: ControlGlyphProps & {
-  label: string; children: ReactNode; press: () => void; disabled?: boolean; selected?: boolean;
+function Tool({ label, children, press, disabled = false, selected = false, focusKey, ...glyph }: ControlGlyphProps & {
+  label: string; children: ReactNode; press: () => void; disabled?: boolean; selected?: boolean; focusKey?: string;
 }) {
   return <GameButton variant="custom" className="garage-edit-control chamfered-frame" aria-label={label}
-    title={label} disabled={disabled} selected={selected} onPress={press}>
+    title={label} disabled={disabled} selected={selected} data-garage-focus={focusKey} onPress={press}>
     <ControlGlyph {...glyph}/>{children}
   </GameButton>;
 }
@@ -50,7 +56,7 @@ function ProjectPicker() {
       (document.activeElement === backButton() ? root.current : backButton())?.focus({ preventScroll: true });
     else if (a === "activate") {
       if (document.activeElement === backButton()) close();
-      else (choice === 0 ? openRoom : openProjects)();
+      else (choice === 0 ? openGarageRoom : openProjects)();
     }
     else if (["up", "left", "down", "right"].includes(a)) {
       root.current?.focus({ preventScroll: true });
@@ -58,26 +64,57 @@ function ProjectPicker() {
     }
   };
   useEditorActions(route);
-  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor" aria-label="World Editor" onKeyDown={e => { if (e.key === "Tab") e.preventDefault(); }}>
+  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor" aria-label="World Editor" onKeyDown={trapMenuFocus}>
     <GarageEntryHeader showBrand backAction={{ label: "Back to Garage", busy: false, onBack: close }} />
     <section className="garage-project-choices" aria-label="World Editor destinations">
-      <Tool label="Edit garage" press={openRoom} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
+      <Tool label="Edit garage" press={openGarageRoom} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
       <Tool label="World projects" press={openProjects} selected={choice === 1}><Icon name="layers"/>World projects</Tool>
     </section>
   </main>;
 }
 
+const sections = ["Overview", "Objects", "Layout", "Utilities"] as const;
+type Section = typeof sections[number];
+type Panel = Section | "catalog" | "picker" | "placement" | "floor" | "lighting" | "neon" | "reflections" | "theme" | "leave";
+type View = { section: Section; panel: Panel; returnFocus?: string };
+type History = { past: GarageRoomLayout[]; future: GarageRoomLayout[] };
+const settingGroups: Partial<Record<Panel, string[]>> = {
+  floor: ["floorFinish", "floorReflections", "reflectionStrength"],
+  lighting: ["rackBrightness", "workBrightness", "ceilingBrightness", "exposure"],
+  neon: ["accentBrightness", "bloom", "bloomStrength", "bloomRadius", "bloomThreshold"],
+  reflections: ["environmentReflections", "floorReflections", "reflectionStrength"],
+  theme: ["theme"],
+};
+const titles: Partial<Record<Panel, string>> = {
+  catalog: "Add Object", picker: "Edit Object", placement: "Placement", floor: "Floor",
+  lighting: "Lighting", neon: "Neon Sign", reflections: "Reflections", theme: "Garage Theme", leave: "Leave editor?",
+};
+const neutralSelection = () => useGarageEditor.setState({ selected: null, cameraProp: null });
+const usable = (element: HTMLElement) => element.getAttribute("aria-disabled") !== "true" && !element.hasAttribute("disabled");
+function focusControl(element: HTMLElement | null | undefined) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
 function RoomEditor() {
   const { layout, savedLayout, status, error } = usePersonalGarage();
   const selected = useGarageEditor(s => s.selected);
-  const [history, setHistory] = useState<GarageRoomLayout[]>([]);
+  const [trail, setTrail] = useState<View[]>([{ section: "Overview", panel: "Overview" }]);
+  const view = trail[trail.length - 1];
+  const [history, setHistory] = useState<History>({ past: [], future: [] });
+  const [focusKey, setFocusKey] = useState("add");
+  const activationOrigin = useRef<string | null>(null);
+  const editSession = useRef<{ layout: GarageRoomLayout; history: History } | null>(null);
+  const settings = usePreferencesStore(s => s.garageEffects);
+  const contrast = usePreferencesStore(s => s.highContrast);
+  const device = useMenuInputDevice();
+  const pressOwner = useMenuPressOwner(".garage-edit-content, .garage-editor-tabs");
   const reportPlacement = useScreenNotice();
   const historyOwner = usePersonalGarage.getState().owner;
   const active = useRef(true);
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     active.current = true;
-    root.current?.focus({ preventScroll: true });
     return () => {
       active.current = false;
       const state = usePersonalGarage.getState();
@@ -86,34 +123,101 @@ function RoomEditor() {
   }, [historyOwner]);
   const busy = status === "saving";
   const disabled = !savedLayout || busy || status === "loading";
-  const record = (previous: GarageRoomLayout) => setHistory(items => [...items.slice(-23), previous]);
-  function cancel() {
-    if (usePersonalGarage.getState().status !== "saving") usePersonalGarage.getState().revert();
-    close();
+  const dirty = Boolean(savedLayout && JSON.stringify(layout) !== JSON.stringify(savedLayout));
+  const editing = view.panel === "placement" && selected !== null;
+  const withPlan = view.section === "Layout" || editing;
+  const record = (previous: GarageRoomLayout) => {
+    if (JSON.stringify(previous) === JSON.stringify(usePersonalGarage.getState().layout)) return;
+    setHistory(items => ({ past: [...items.past.slice(-23), previous], future: [] }));
+  };
+  const rows = garageSettingsRows(settings, contrast, patch => usePreferencesStore.getState().update({ garageEffects: patch }))
+    .filter(row => settingGroups[view.panel]?.includes(row.id.replace("garage-", "")));
+  const findFocus = (key: string) => root.current?.querySelector<HTMLElement>(`[data-garage-focus="${key}"]`);
+  useEffect(() => {
+    if (focusKey === "stage") root.current?.focus({ preventScroll: true });
+    else focusControl(findFocus(focusKey) ?? root.current?.querySelector<HTMLElement>(".garage-edit-content [data-garage-focus]:not([aria-disabled=true])"));
+  }, [focusKey, view]);
+  function section(section: Section) {
+    if (busy) return;
+    finishPlacement();
+    neutralSelection();
+    setTrail([{ section, panel: section }]);
+    setFocusKey(`tab-${section}`);
+    reportPlacement("");
   }
-  async function save() {
+  function openPanel(section: Section, panel: Panel, focus = "first") {
+    const origin = activationOrigin.current ?? focusKey;
+    neutralSelection();
+    setTrail(items => [...items, { section, panel, returnFocus: origin }]);
+    setFocusKey(focus);
+    reportPlacement("");
+  }
+  function returnToProjects() {
+    useGarageEditor.setState({ page: "projects", selected: null, cameraProp: null });
+  }
+  function finishPlacement(cancel = false) {
+    const before = editSession.current;
+    if (cancel && before && !busy) {
+      usePersonalGarage.getState().setLayout(before.layout);
+      setHistory(before.history);
+    }
+    editSession.current = null;
+  }
+  function back(cancelPlacement = true) {
+    if (busy) return;
+    if (view.panel === "placement") finishPlacement(cancelPlacement);
+    neutralSelection();
+    if (trail.length > 1) {
+      setTrail(items => items.slice(0, -1));
+      setFocusKey(view.returnFocus ?? "first");
+    } else if (view.section !== "Overview") {
+      setTrail([{ section: "Overview", panel: "Overview" }]);
+      setFocusKey(view.section === "Layout" ? "layout" : view.section === "Utilities" ? "utilities" : "edit");
+    } else if (dirty) openPanel("Overview", "leave", "keep-editing");
+    else returnToProjects();
+    reportPlacement("");
+  }
+  async function save(leave = false) {
     if (disabled) return;
+    if (!dirty) { if (leave) returnToProjects(); return; }
     const owner = usePersonalGarage.getState().owner;
     try {
       await usePersonalGarage.getState().save();
-      if (active.current && owner === usePersonalGarage.getState().owner && useGarageEditor.getState().page === "room") close();
+      if (active.current && owner === usePersonalGarage.getState().owner && useGarageEditor.getState().page === "room") {
+        // Saving is a checkpoint; Back must not subsequently cancel back past it.
+        editSession.current = editing ? { layout: usePersonalGarage.getState().layout, history } : null;
+        reportPlacement("Garage saved.");
+        if (leave) returnToProjects();
+      }
     } catch { /* The store retains the draft and exposes the server error. */ }
   }
+  function chooseObject(id: GaragePropId, reframe = true) {
+    if (disabled) return;
+    if (view.panel !== "placement") {
+      const origin = activationOrigin.current ?? focusKey;
+      editSession.current = { layout: usePersonalGarage.getState().layout, history };
+      setTrail(items => [...items, { section: view.section === "Layout" ? "Layout" : "Objects", panel: "placement", returnFocus: origin }]);
+    }
+    selectGarageProp(id, reframe);
+    setFocusKey("stage");
+    reportPlacement("");
+  }
   function changeItem(delta: number) {
-    const i = GARAGE_PROP_IDS.indexOf(useGarageEditor.getState().selected);
+    const id = useGarageEditor.getState().selected;
+    const i = id ? GARAGE_PROP_IDS.indexOf(id) : 0;
     selectGarageProp(GARAGE_PROP_IDS[(i + delta + GARAGE_PROP_IDS.length) % GARAGE_PROP_IDS.length]);
     reportPlacement("");
   }
   function cycleHeader(delta: number) {
-    const back = root.current?.querySelector<HTMLElement>(".garage-entry-brand");
-    const i = document.activeElement === back ? -1 : GARAGE_PROP_IDS.indexOf(useGarageEditor.getState().selected);
-    const next = (i + 1 + delta + GARAGE_PROP_IDS.length + 1) % (GARAGE_PROP_IDS.length + 1) - 1;
-    if (next < 0) back?.focus({ preventScroll: true });
-    else {
-      root.current?.focus({ preventScroll: true });
-      selectGarageProp(GARAGE_PROP_IDS[next]);
-      reportPlacement("");
-    }
+    const controls = [findFocus("back"), ...sections.map(name => findFocus(`tab-${name}`)), findFocus("undo"), findFocus("redo"), findFocus("save")]
+      .filter((element): element is HTMLElement => Boolean(element && usable(element)));
+    let i = controls.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) i = controls.indexOf(findFocus(`tab-${view.section}`)!);
+    const next = controls[(i + delta + controls.length) % controls.length];
+    const target = next?.dataset.garageSection as Section | undefined;
+    if (target) section(target);
+    else if (next) setFocusKey(next.dataset.garageFocus!);
+    focusControl(next);
   }
   const move = useCallback((id: GaragePropId, pose: GaragePropPose) => {
     const state = usePersonalGarage.getState();
@@ -130,64 +234,194 @@ function RoomEditor() {
   }, [reportPlacement]);
   function shift(dx: number, dz: number, turn = 0) {
     const layout = usePersonalGarage.getState().layout, id = useGarageEditor.getState().selected;
+    if (!id || disabled || view.panel !== "placement") return;
     const current = layout[id], angle = current.yaw + turn * Math.PI / 12;
     const yaw = turn ? Math.atan2(Math.sin(angle), Math.cos(angle)) : current.yaw;
     if (move(id, { x: current.x + dx * .25, z: current.z + dz * .25, yaw })) record(layout);
   }
   function undo() {
-    const previous = history.at(-1);
+    const previous = history.past.at(-1);
     if (disabled || !previous) return;
+    const current = usePersonalGarage.getState().layout;
     usePersonalGarage.getState().setLayout(previous);
-    setHistory(items => items.slice(0, -1));
+    setHistory(items => ({ past: items.past.slice(0, -1), future: [current, ...items.future].slice(0, 24) }));
+    reportPlacement("");
+  }
+  function redo() {
+    const next = history.future[0];
+    if (disabled || !next) return;
+    const current = usePersonalGarage.getState().layout;
+    usePersonalGarage.getState().setLayout(next);
+    setHistory(items => ({ past: [...items.past.slice(-23), current], future: items.future.slice(1) }));
     reportPlacement("");
   }
   const needsReload = status === "error";
   function reload() {
     reportPlacement("");
-    void usePersonalGarage.getState().reload().then(() => setHistory([])).catch(() => {});
+    void usePersonalGarage.getState().reload().then(() => {
+      setHistory({ past: [], future: [] }); editSession.current = null;
+    }).catch(() => {});
+  }
+  function resetLayout() {
+    if (disabled) return;
+    if (GARAGE_PROP_IDS.some(id => isGaragePropOnParkedCar(id, DEFAULT_GARAGE_LAYOUT[id]))) {
+      reportPlacement("Move your parked vehicle before restoring the layout."); return;
+    }
+    const previous = usePersonalGarage.getState().layout;
+    usePersonalGarage.getState().setLayout(DEFAULT_GARAGE_LAYOUT);
+    record(previous);
+    reportPlacement("Default layout restored. Undo is available.");
+  }
+  function browse(action: MenuAction) {
+    const controls = Array.from(root.current?.querySelectorAll<HTMLElement>(".garage-edit-content [data-garage-focus]") ?? []).filter(usable);
+    if (!controls.length) return;
+    const current = document.activeElement as HTMLElement;
+    const i = controls.indexOf(current);
+    const columns = current?.closest(".garage-edit-grid") ? 2 : 1;
+    const delta = action === "up" ? -columns : action === "down" ? columns : action === "left" ? -1 : 1;
+    const next = controls[i < 0 ? 0 : (i + delta + controls.length) % controls.length];
+    setFocusKey(next.dataset.garageFocus!);
+    focusControl(next);
   }
   const route = (a: MenuAction) => {
-    if (a === "back") cancel();
-    if (a === "activate") {
-      if (root.current?.querySelector(".garage-entry-brand") === document.activeElement) cancel();
-      else if (needsReload && !savedLayout) reload();
-      else void save();
-    }
     if (busy) return;
-    if (a === "previous_tab" || a === "next_tab") cycleHeader(a === "previous_tab" ? -1 : 1);
-    if (a === "previous_option" || a === "next_option") shift(0, 0, a === "previous_option" ? 1 : -1);
-    if (a === "left" || a === "right" || a === "up" || a === "down") root.current?.focus({ preventScroll: true });
-    if (a === "left" || a === "right") shift(a === "left" ? -1 : 1, 0);
-    if (a === "up" || a === "down") shift(0, a === "up" ? -1 : 1);
+    if (a === "back") { back(); return; }
+    if (a === "previous_tab" || a === "next_tab") { cycleHeader(a === "previous_tab" ? -1 : 1); return; }
+    const focused = document.activeElement as HTMLElement;
+    const header = focused?.closest(".garage-editor-header");
+    if (a === "activate") {
+      if (focused === root.current && editing) back(false);
+      else if (root.current?.contains(focused)) focused.click();
+      return;
+    }
+    if (header) {
+      if (a === "left" || a === "right") cycleHeader(a === "left" ? -1 : 1);
+      else if (a === "up" || a === "down") {
+        if (editing) { setFocusKey("stage"); root.current?.focus({ preventScroll: true }); }
+        else browse("down");
+      }
+      return;
+    }
+    if (editing && (a === "previous_option" || a === "next_option")) {
+      shift(0, 0, a === "previous_option" ? 1 : -1);
+      return;
+    }
+    if (focused === root.current && editing) {
+      if (a === "left" || a === "right") shift(a === "left" ? -1 : 1, 0);
+      if (a === "up" || a === "down") shift(0, a === "up" ? -1 : 1);
+      return;
+    }
+    const row = rows.find(row => row.id === focused?.closest<HTMLElement>("[data-garage-setting]")?.dataset.garageSetting);
+    if (row && (a === "left" || a === "right")) { if (!row.disabled) row.action?.(a === "left" ? -1 : 1); return; }
+    browse(a === "previous_option" ? "left" : a === "next_option" ? "right" : a);
   };
   useEditorActions(route);
-  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor" aria-label="Personal garage editor"
+  function tile(id: string, label: string, artwork: GarageArtworkKind, press: () => void, description?: string, unavailable = false) {
+    return <GameButton key={id} variant="custom" pressFeedback className="garage-edit-tile chamfered-frame"
+      data-garage-focus={id} aria-label={label} selected={focusKey === id} disabled={unavailable || busy}
+      onPress={() => {
+        // Touch does not focus GameButton, so retain the actual opening tile.
+        activationOrigin.current = id;
+        try { press(); } finally { activationOrigin.current = null; }
+      }}>
+      <GarageTileArtwork kind={artwork}/><span className="garage-edit-tile-label"><strong>{label}</strong>{description && <small>{description}</small>}</span>
+    </GameButton>;
+  }
+  const objectChoices = <div className="garage-edit-grid">{GARAGE_PROP_IDS.map(id => tile(`object-${id}`, GARAGE_PROP_LABELS[id], id,
+    () => chooseObject(id), view.panel === "catalog" ? "In garage · Edit placement" : undefined, disabled))}</div>;
+  const title = view.panel === "placement" && selected ? GARAGE_PROP_LABELS[selected] : titles[view.panel] ?? view.panel;
+  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor garage-room-editor" aria-label="Personal garage editor"
+    data-with-plan={withPlan || undefined} data-editing-object={editing || undefined} data-preserve-touch-layout
+    {...pressOwner} onFocusCapture={event => {
+      const key = (event.target as HTMLElement).dataset.garageFocus;
+      if (key) setFocusKey(key);
+    }}
     onKeyDown={e => {
-      if (e.key === "Tab") e.preventDefault();
-      if (e.code === "KeyZ" && !e.repeat) { e.preventDefault(); undo(); }
+      trapMenuFocus(e);
+      if (e.code === "KeyZ" && !e.repeat) { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) redo(); else undo(); }
     }}>
-    <GarageEntryHeader showBrand backAction={{ label: busy ? "Back to Garage" : "Discard changes", busy: false, onBack: cancel }} />
-    <GaragePlacementSurface selected={selected} layout={layout} disabled={disabled} move={move} record={record}/>
-    <section className="garage-edit-tools" aria-label="Furniture placement">
+    <header className="garage-entry-header angled-tab-header garage-editor-header">
+      <GarageBrandTab onPress={() => back()} disabled={busy} aria-label={trail.length > 1 ? "Back" : "Back to World Editor"} data-garage-focus="back"/>
+      <nav className="angled-header-tabs garage-editor-tabs" role="tablist" aria-label="Garage sections">
+        {sections.map(name => <AngledGameTab key={name} id={`garage-tab-${name}`} data-garage-section={name} data-garage-focus={`tab-${name}`}
+          aria-controls="garage-section-panel" selected={view.section === name} disabled={busy} onPress={() => section(name)}>{name}</AngledGameTab>)}
+      </nav>
+      <nav className="garage-entry-actions garage-editor-actions" aria-label="Garage actions" data-garage-undo={!disabled && history.past.length > 0 || undefined}>
+        {([['undo', 'Undo', undo, disabled || !history.past.length], ['redo', 'Redo', redo, disabled || !history.future.length], ['save', busy ? 'Saving…' : 'Save', () => void save(), disabled || !dirty]] as const)
+          .map(([id, label, press, unavailable]) => <GameButton key={id} variant="custom" pressFeedback
+            className="garage-entry-action joined-header-action" aria-label={id === "save" ? "Save layout" : label} title={label}
+            data-garage-focus={id} disabled={unavailable} onPress={press}><Icon name={id}/><span className="garage-edit-action-label">{label}</span></GameButton>)}
+      </nav>
+    </header>
+    <GaragePlacementSurface selected={selected} layout={layout} disabled={disabled} editing={editing} showPlan={withPlan}
+      onSelect={chooseObject} move={move} record={record}/>
+    <aside className="garage-edit-panel" id="garage-section-panel" role="tabpanel" aria-labelledby={`garage-tab-${view.section}`}>
+      <header className="garage-edit-panel-heading"><small>EDIT GARAGE</small><h1>{title}</h1></header>
+      <div className="garage-edit-content">
+      {view.panel === "Overview" && <div className="garage-edit-grid">
+        {tile("add", "Add Object", "add", () => openPanel("Objects", "catalog"))}
+        {tile("edit", "Edit Object", "edit", () => openPanel("Objects", "picker"))}
+        {tile("layout", "Layout", "layout", () => openPanel("Layout", "Layout"))}
+        {tile("utilities", "Utilities", "utilities", () => openPanel("Utilities", "Utilities"))}
+      </div>}
+      {view.panel === "Objects" && <div className="garage-edit-grid">
+        {tile("add", "Add Object", "add", () => openPanel("Objects", "catalog"))}
+        {tile("edit", "Edit Object", "edit", () => openPanel("Objects", "picker"))}
+      </div>}
+      {view.panel === "catalog" && <p className="garage-edit-note">These furnishings are already in your garage. Choose one to edit its placement.</p>}
+      {(view.panel === "catalog" || view.panel === "picker") && objectChoices}
+      {view.panel === "Layout" && <div className="garage-edit-grid">
+        {tile("arrange", "Arrange Objects", "edit", () => openPanel("Layout", "picker"))}
+        {tile("floor", "Floor", "floor", () => openPanel("Layout", "floor"))}
+        {tile("reflections", "Reflections", "reflections", () => openPanel("Layout", "reflections"))}
+        {tile("reset-layout", "Reset Layout", "layout", resetLayout, "Undo available", disabled)}
+      </div>}
+      {view.panel === "Utilities" && <div className="garage-edit-grid">
+        {tile("lighting", "Lighting", "lighting", () => openPanel("Utilities", "lighting"))}
+        {tile("neon", "Neon Sign", "neon", () => openPanel("Utilities", "neon"))}
+        {tile("reflections", "Reflections", "reflections", () => openPanel("Utilities", "reflections"))}
+        {tile("theme", "Garage Theme", "theme", () => openPanel("Utilities", "theme"))}
+      </div>}
+      {rows.length > 0 && <><p className="garage-edit-note">Appearance saves automatically on this device.</p>{rows.map(row => <div key={row.id} className="garage-edit-setting" data-garage-setting={row.id}>
+        <label>{row.label}</label><div>
+          <GameButton variant="custom" className="garage-edit-control chamfered-frame" data-garage-focus={`${row.id}-previous`} aria-label={`Decrease ${row.label}`} disabled={row.disabled || busy} onPress={() => row.action?.(-1)}>‹</GameButton>
+          <output aria-live="polite">{row.value}</output>
+          <GameButton variant="custom" className="garage-edit-control chamfered-frame" data-garage-focus={`${row.id}-next`} aria-label={`Increase ${row.label}`} disabled={row.disabled || busy} onPress={() => row.action?.(1)}>›</GameButton>
+        </div>
+      </div>)}</>}
+      {editing && <section className="garage-edit-tools" aria-label="Furniture placement">
       <div className="garage-edit-item">
-        <Tool label="Previous item" controller="LB" keyboard="Q" press={() => changeItem(-1)} disabled={busy}>‹</Tool>
-        <output aria-live="polite">{GARAGE_PROP_LABELS[selected]}</output>
-        <Tool label="Next item" controller="RB" keyboard="E" press={() => changeItem(1)} disabled={busy}>›</Tool>
+        <Tool label="Previous item" focusKey="tool-previous" press={() => changeItem(-1)} disabled={disabled}>‹</Tool>
+        <Tool label="Move object" focusKey="stage-control" press={() => { setFocusKey("stage"); root.current?.focus({ preventScroll: true }); }} disabled={disabled}>Move · Rotate</Tool>
+        <Tool label="Next item" focusKey="tool-next" press={() => changeItem(1)} disabled={disabled}>›</Tool>
       </div>
       <div className="garage-edit-move">
-        <Tool label="Rotate counterclockwise" controller="LT" keyboard="1" press={() => shift(0, 0, 1)} disabled={disabled}><Icon name="rotate"/></Tool>
-        <Tool label="Move up" press={() => shift(0, -1)} disabled={disabled}>↑</Tool>
-        <Tool label="Rotate clockwise" controller="RT" keyboard="3" press={() => shift(0, 0, -1)} disabled={disabled}><Icon name="rotate"/></Tool>
-        <Tool label="Move left" press={() => shift(-1, 0)} disabled={disabled}>←</Tool>
-        <Tool label="Move down" press={() => shift(0, 1)} disabled={disabled}>↓</Tool>
-        <Tool label="Move right" press={() => shift(1, 0)} disabled={disabled}>→</Tool>
+        <Tool label="Rotate counterclockwise" focusKey="tool-rotate-left" controller="LT" keyboard="1" press={() => shift(0, 0, 1)} disabled={disabled}><Icon name="rotate"/></Tool>
+        <Tool label="Move up" focusKey="tool-up" press={() => shift(0, -1)} disabled={disabled}>↑</Tool>
+        <Tool label="Rotate clockwise" focusKey="tool-rotate-right" controller="RT" keyboard="3" press={() => shift(0, 0, -1)} disabled={disabled}><Icon name="rotate"/></Tool>
+        <Tool label="Move left" focusKey="tool-left" press={() => shift(-1, 0)} disabled={disabled}>←</Tool>
+        <Tool label="Move down" focusKey="tool-down" press={() => shift(0, 1)} disabled={disabled}>↓</Tool>
+        <Tool label="Move right" focusKey="tool-right" press={() => shift(1, 0)} disabled={disabled}>→</Tool>
       </div>
       <div className="garage-edit-footer">
-        <span data-garage-undo><Tool label="Undo placement" keyboard="Z" controller="Y" press={undo} disabled={disabled || !history.length}><Icon name="undo"/></Tool></span>
-        <Tool label="Save layout" controller="A" press={() => void save()} disabled={disabled}>{busy ? "Saving…" : "Save"}</Tool>
-        {needsReload && <Tool label="Reload saved layout" controller={!savedLayout ? "A" : undefined} press={reload}>Reload</Tool>}
+        <Tool label="Cancel placement" focusKey="tool-cancel" controller="B" press={() => back(true)} disabled={busy}>Cancel</Tool>
+        <Tool label="Confirm placement" focusKey="tool-confirm" controller="A" press={() => back(false)} disabled={disabled}>Confirm</Tool>
       </div>
-    </section>
+      </section>}
+      {view.panel === "leave" && <div className="garage-edit-grid">
+        {tile("keep-editing", "Keep Editing", "edit", () => back())}
+        {tile("save-leave", "Save and Leave", "layout", () => void save(true), undefined, disabled)}
+        {tile("discard-leave", "Discard Changes", "layout", () => { usePersonalGarage.getState().revert(); returnToProjects(); }, undefined, busy)}
+      </div>}
+      {needsReload && <GameButton variant="custom" className="garage-edit-control chamfered-frame" data-garage-focus="reload" aria-label="Reload saved layout" onPress={reload}>Reload saved layout</GameButton>}
+      </div>
+    </aside>
+    <footer className="garage-editor-hints" data-input-device={device}>
+      <span><ControlGlyph controller={["LB", "RB"]} keyboard="Q / E"/>Tabs</span>
+      {editing && <span><ControlGlyph controller={["LT", "RT"]} keyboard="1 / 3"/>Rotate</span>}
+      <span><ControlGlyph controller="A"/>{editing ? "Confirm" : "Select"}</span>
+      <span><ControlGlyph controller="B"/>Back</span>
+    </footer>
     <ScreenNotice message={error || (!savedLayout && status !== "error" ? "Loading your garage…" : "")} />
   </main>;
 }
