@@ -116,11 +116,16 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         });
         await flush();
         const button=document.querySelector('[aria-label="Pause menu"]');
-        assert(button);assert.equal(button.getAttribute('role'),'button');assert.equal(button.tabIndex,0);
+        assert(button);assert.equal(button.tagName,'BUTTON');assert.equal(button.tabIndex,0);
         assert.equal(button.getAttribute('aria-keyshortcuts'),'Escape');
         assert(button.querySelector('svg.menu-icon[aria-hidden="true"]'));
         assert.equal(button.textContent,'','the visible control is a discreet glyph');
         assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the map clears the real pause target with an 8px gap');
+        await act(async()=>{
+          const release=new Event('pointerup',{bubbles:true,cancelable:true});
+          Object.defineProperties(release,{pointerType:{value:'mouse'},button:{value:0}});button.dispatchEvent(release);
+        });
+        assert.equal(presses,0,'releasing a pointer that started in the world cannot open Pause');
         await act(async()=>{
           network.setState({playerId:'driver',room_id:2,snapshot:{tick:1,entities:[{id:'driver',kind:'car',vehicle_id:'brz',room_id:2,team:'blue',position:[0,0,0],rotation:[0,0,0,1],speed:0,rpm:0,gear:0,fuel:0,temp:20}]}});
           hub.setState({world:2,actors:{},walkingVehicles:['brz']});

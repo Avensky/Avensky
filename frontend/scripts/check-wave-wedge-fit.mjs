@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
-import { Box3, BufferGeometry, Float32BufferAttribute, Group, Quaternion, Triangle, Vector3 } from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Quaternion, Ray, Triangle, Vector3 } from 'three';
+import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 import { loadWardrobeGeometry } from './load-wardrobe-geometry.mjs';
 import { inputs, verifiedInput } from './wedge-fit-inputs.mjs';
 import { fitWedgeStraps } from '../src/game/characters/fittedWardrobe/wedgeStraps.ts';
@@ -27,31 +27,57 @@ function ankleSurface(body) {
 function clearance(tree, vertices, faces) {
   const { position } = tree.geometry.attributes, index = tree.geometry.index;
   const normal = new Vector3(), delta = new Vector3(), triangle = new Triangle();
-  let minimum = Infinity, inside = 0, samples = 0;
+  const search = new Box3(), face = new ExtendedTriangle();
+  const bounds = new Box3();
+  for (const indices of faces) for (const i of indices) bounds.expandByPoint(vertices[i]);
+  const center = bounds.getCenter(new Vector3()), backRay = new Ray(new Vector3(), new Vector3(0,0,1));
+  const axis = new Ray(new Vector3(), new Vector3(Math.sign(center.x), .037, -.069).normalize());
+  let minimum = Infinity, inside = 0, intersections = 0, samples = 0, posteriorGap = Infinity;
+  let nearestNormalInside = 0;
+  function backGap(a, b) {
+    if ((a.x - center.x) * (b.x - center.x) > 0 || a.x === b.x) return;
+    const mid = a.clone().lerp(b, (center.x - a.x) / (b.x - a.x));
+    if (mid.z > bounds.min.z + (bounds.max.z - bounds.min.z) * .35) return;
+    backRay.origin.set(mid.x, mid.y, bounds.min.z - .2);
+    const heel = tree.raycastFirst(backRay, DoubleSide, 0, .35);
+    if (heel) posteriorGap = Math.min(posteriorGap, heel.point.z - mid.z);
+  }
   function sample(p) {
     const hit = tree.closestPointToPoint(p), i = hit.faceIndex * 3;
     triangle.a.fromBufferAttribute(position, index.getX(i));
     triangle.b.fromBufferAttribute(position, index.getX(i + 1));
     triangle.c.fromBufferAttribute(position, index.getX(i + 2));
     const sign = delta.subVectors(p, hit.point).dot(triangle.getNormal(normal)) < 0 ? -1 : 1;
-    const distance = sign * hit.distance * 1000;
+    if (sign < 0 && hit.distance > .0001) nearestNormalInside++;
+    // Foot surfaces can have a shading seam or a hard edge near the closest
+    // face. Count distinct outward crossings to classify the sample itself.
+    axis.origin.copy(p);
+    const hits = tree.raycast(axis, DoubleSide, 0, .3).sort((a,b) => a.distance - b.distance);
+    const crossings = hits.filter((hit, i) => !i || hit.distance - hits[i-1].distance > 1e-6).length;
+    const distance = (crossings % 2 ? -1 : 1) * hit.distance * 1000;
     minimum = Math.min(minimum, distance);
     if (distance < -.1) inside++;
     samples++;
   }
   for (const [a, b, c] of faces) {
     const p = vertices[a], q = vertices[b], r = vertices[c];
+    face.a.copy(p); face.b.copy(q); face.c.copy(r); face.needsUpdate = true;
+    search.setFromPoints([p, q, r]);
+    if (tree.shapecast({ intersectsBounds: box => box.intersectsBox(search),
+      intersectsTriangle: other => other.intersectsTriangle(face) })) intersections++;
+    backGap(p,q); backGap(q,r); backGap(r,p);
     sample(p); sample(q); sample(r);
     sample(p.clone().add(q).add(r).multiplyScalar(1/3));
     sample(p.clone().lerp(q, .5)); sample(q.clone().lerp(r, .5)); sample(r.clone().lerp(p, .5));
   }
-  return { samples, inside, minimumMm: samples ? Number(minimum.toFixed(2)) : null };
+  return { samples, inside, intersections, nearestNormalInside, minimumMm: samples ? Number(minimum.toFixed(2)) : null,
+    posteriorGapMm: Number.isFinite(posteriorGap) ? Number((1000 * posteriorGap).toFixed(2)) : null };
 }
 
 function shoeVertices(shoes) { return shoes.flatMap(skinnedPositions); }
 
 // Find the separate slingback strips through their triangle connectivity, including
-// duplicate vertices at glTF UV/material seams. This check is independent of the UV fit.
+// duplicate vertices at glTF UV/material seams. Measure the original faces before invoking the fitter.
 function heelFaces(shoes, vertices) {
   const parent = vertices.map((_, i) => i);
   function root(i) {
@@ -130,10 +156,11 @@ export function auditPair(shoeScene, bodyScene) {
   if (bones.some(bone => !bone)) throw Error('Foot bones missing');
   const rest = bones.map(b => b.quaternion.clone());
   const angles = [0, -12, 12];
-  let passed = true;
+  let passed = results?.posts.length === 2;
   console.log(JSON.stringify({ shoeMeshes: originals.map((m, i) => ({
     name: m.name, vertices: m.geometry.attributes.position.count, indexed: !!m.geometry.index,
     uv: !!m.geometry.attributes.uv, edited: fitted[i].geometry !== m.geometry,
+    movedVertices: skinnedPositions(m).filter((p, j) => p.distanceTo(fitted[i].getVertexPosition(j, new Vector3()).applyMatrix4(fitted[i].matrixWorld)) > .00005).length,
   })), morphs: Object.keys(body.morphTargetDictionary ?? {}), posts: results?.posts.length ?? 0 }));
   for (const angle of angles) {
     bones.forEach((bone,i) => bone.quaternion.copy(rest[i]).multiply(
@@ -144,7 +171,7 @@ export function auditPair(shoeScene, bodyScene) {
     for (const [i, selected] of faces.entries()) {
       const current = clearance(tree, after, selected);
       console.log(JSON.stringify({ angle, foot: i ? 'right' : 'left', before: clearance(tree, before, selected), fitted: current }));
-      if (!current.samples || current.inside) passed = false;
+      if (!current.samples || current.inside || current.intersections || current.posteriorGapMm === null || current.posteriorGapMm < 1) passed = false;
     }
     tree.geometry.dispose();
   }

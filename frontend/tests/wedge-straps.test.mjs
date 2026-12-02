@@ -78,3 +78,25 @@ test("the equipped foot morph closes the toe gap without changing the shared don
   assert.equal(fit.posts.length, 0);
   assert.equal(body.geometry.attributes.position, pos);
 });
+
+test("a repacked atlas still routes both heel bands behind the heel and keeps the sole in place", () => {
+  const { shoes, body } = pair();
+  for (const mesh of shoes) {
+    const uv = mesh.geometry.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, .5);
+  }
+  const soles = [shoes[1].geometry, shoes[4].geometry];
+  for (const i of [0, 3]) shoes[i].geometry.translate(0, 0, .025);
+  const result = fitWedgeStraps(shoes, body);
+  assert.equal(result.posts.length, 2);
+  for (const [foot, i] of [0, 3].entries()) {
+    const band = shoes[i].geometry, x = (foot ? 1 : -1) * center;
+    const pos = band.getAttribute("position"), acrossBack = [];
+    for (let j = 0; j < pos.count; j++) {
+      if (Math.abs(pos.getX(j) - x) < .003 && pos.getZ(j) < -.045) acrossBack.push(pos.getZ(j));
+    }
+    assert.ok(acrossBack.length > 0);
+    assert.ok(Math.max(...acrossBack) < -.079);
+    assert.equal(shoes[i + 1].geometry, soles[foot]);
+  }
+});

@@ -34,7 +34,7 @@
   height: 22px;
   display: block;
 }
-.touch-pause-button:is(:hover, :focus-visible, [data-pressing]) {
+.touch-pause-button:is(:hover, :focus-visible, :active) {
   border-color: var(--app-accent);
   background: var(--app-panel);
 }

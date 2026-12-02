@@ -28,7 +28,6 @@ import { useUIStore } from "../store/menus/uiStore";
 import { HubHud } from "../game/hub/HubHud";
 import { useHubStore } from "../game/hub/hubStore";
 import { useNetworkStore } from "../store/session/networkStore";
-import { GameButton } from "../components/GameButton";
 import { MenuIcon } from "../components/menus/MenuIcon";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
@@ -44,11 +43,11 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} />
       {touch && (
-        <GameButton className="touch-pause-button" variant="custom" pressFeedback
+        <button className="touch-pause-button" type="button"
           aria-label="Pause menu" aria-keyshortcuts="Escape" title="Pause menu"
-          onPress={event => { event.stopPropagation(); useUIStore.getState().openPause(); }}>
+          onClick={event => { event.stopPropagation(); useUIStore.getState().openPause(); }}>
           <MenuIcon name="settings" />
-        </GameButton>
+        </button>
       )}
     </>
   );
