@@ -119,8 +119,10 @@ stop/turn clips, retargeted and checked on the same rigs before broader rollout.
 
 ## Vehicle transitions
 
-The implemented articulated world handoff covers the BRZ and Camaro. Exit and
-door close take 5.8 seconds; approach, entry and door close take 5.7 seconds.
+The implemented articulated world handoff covers the BRZ and Camaro. At the
+world's 60 Hz simulation rate, exit and door close take 5.8 seconds; approach,
+entry and door close take 5.7 seconds. These are authoritative simulation
+durations; a debug server missing its real-time tick budget runs more slowly.
 Other supported walking vehicles retain their existing safe handoff. Local
 preparation waits for the current dressed hero and real door rig, with a
 cancellable 15-second bound; a retained older hero is not proof that its
@@ -229,6 +231,15 @@ skirt, heel, sleeve, hair style or future character model.
   passed with 409 tests passed and one ignored. The authority tests cover
   transition admission, timing, rejection, observer state and recovery; this
   is code evidence, not a connected two-player play session.
+- `node --test deploy/staging-access/tech-yard.test.mjs`, with
+  `AVENSKY_TEST_GAME_BIN` pointing to the built debug server, passed its real
+  two-driver protocol test (one passed, none skipped). Both actors must finish
+  their transition and be grounded before walking to the shared Uri turn and
+  loan handoff. Only this simulation-completion wait has a 30-second wall-clock
+  budget: the measured local debug process advanced about 14 ticks per second,
+  below its 60 Hz target. Generic 8-second protocol waits, 12-second route legs
+  and the 100-second test limit remain. This is connected server evidence, not
+  two rendered clients or a physical-device performance measurement.
 - The combined frontend gate covered the required game-boundary, menu-routing
   and pose-import suites plus gait, hero identity/rendering, movement,
   vehicle/garage handoffs, targeting, driving input, quests and contextual
