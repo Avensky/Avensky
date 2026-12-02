@@ -32,6 +32,7 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   for (const [key, value] of Object.entries({ window: windowProxy, document: dom.window.document, navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement, HTMLSelectElement: dom.window.HTMLSelectElement, CustomEvent: dom.window.CustomEvent,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true, __GARAGE_CHUNK_FIXTURE__: fixture })) {
     old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
@@ -39,8 +40,15 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   const vite = await createServer({ root: new URL("..", import.meta.url).pathname,
     appType: "custom", logLevel: "silent", cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false }, plugins: [{ name: "garage-chunk-failure", enforce: "pre",
-      resolveId(id) { if (id.endsWith("/driveIntoOpenWorld")) return "\0virtual:garage-entry-chunk"; },
-      load(id) { if (id === "\0virtual:garage-entry-chunk") return `
+      transform(code, id) {
+        if (id.endsWith("/GarageWorldReveal.tsx")) return code.replace("@react-three/fiber", "virtual:garage-frame");
+      },
+      resolveId(id) {
+        if (id === "virtual:garage-frame") return "\0virtual:garage-frame";
+        if (id.endsWith("/driveIntoOpenWorld")) return "\0virtual:garage-entry-chunk"; },
+      load(id) {
+        if (id === "\0virtual:garage-frame") return "export const useFrame = callback => { globalThis.__GARAGE_CHUNK_FIXTURE__.draw = callback; };";
+        if (id === "\0virtual:garage-entry-chunk") return `
         const fixture = globalThis.__GARAGE_CHUNK_FIXTURE__;
         fixture.started = true;
         await fixture.gate;
@@ -87,7 +95,12 @@ async function setup(t, { blocked = false, failure = null } = {}) {
     assert.equal(loadouts.getState().ownerId, "saved-account");
     assert.equal(localStorage.getItem("saved-test-identity"), "unchanged");
   };
-  return { parking, ui, social, loadouts, loading, profile, fixture, started, mount, preserved,
+  const mountReveal = async () => {
+    const { GarageWorldReveal } = await load("game/preview/GarageWorldReveal.tsx");
+    root = createRoot(document.getElementById("root"));
+    await act(() => root.render(h(GarageWorldReveal, { surface: { current: null } })));
+  };
+  return { load, mountReveal, parking, ui, social, loadouts, loading, profile, fixture, started, mount, preserved,
     reloads: () => reloads, readParkingInput, setParkingInput };
 }
 
@@ -223,4 +236,26 @@ test("only module loading failures request reload; other network and content err
     assert.equal(loading.worldEntryFailure(new TypeError(message)).reloadRequired, true, message);
   for (const message of ["Failed to fetch", "The Harbor is full.", "Staging asset missing from release: /models/decoration.glb"])
     assert.deepEqual(loading.worldEntryFailure(Error(message)), { error: message, reloadRequired: false });
+});
+
+test("the reveal releases manual Drive only after a matching map frame", async t => {
+  const f = await setup(t);
+  const { useWorldStore } = await f.load("store/world/worldStore.ts");
+  const { useWorldCatalog } = await f.load("store/selection/worldCatalog.ts");
+  const { usePreferencesStore } = await f.load("store/preferences/preferencesStore.ts");
+  usePreferencesStore.setState({ reducedMotion: true });
+  f.parking.setState({ driving: true, committingDeparture: true });
+  const map = "harbor_gate";
+  useWorldCatalog.setState({ maps: [{ id: map }] });
+  useWorldStore.getState().setMap({ map_id: "wrong-map" });
+  await f.mountReveal();
+  f.fixture.draw();
+  await new Promise(requestAnimationFrame);
+  assert.equal(f.parking.getState().committingDeparture, true);
+  await act(() => useWorldStore.getState().setMap({ map_id: map }));
+  f.fixture.draw();
+  assert.equal(f.parking.getState().committingDeparture, true);
+  await new Promise(requestAnimationFrame);
+  assert.equal(f.parking.getState().driving, false);
+  assert.equal(f.parking.getState().committingDeparture, false);
 });

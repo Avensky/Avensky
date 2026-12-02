@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
+    "test:garage-exit": "node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs",
     "test:performance": "node --test tests/*.test.mjs",
     "audit:wardrobe": "node scripts/audit-wardrobe.mjs",
     "build:roads": "node ../scripts/build-road-colliders.mjs && node ../scripts/build-road-test-map.mjs",
