@@ -10,6 +10,7 @@ import { garageParkingPose } from "./garageParkingCamera";
 import { brzWalkRoute } from "./brzApproach";
 import type { GarageCarFootprint } from "./GarageParkedVehicle";
 import { garageParkingObstacles, type GarageParkingObstacle } from "./garageServiceLayout";
+import type { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { VehiclePartHinge } from "./vehiclePartRig";
 
 export function prepareBoardingPath(origin: Vector3, car: Group, dimensions: GarageCarFootprint,
@@ -54,7 +55,7 @@ export function prepareBoardingPath(origin: Vector3, car: Group, dimensions: Gar
 
 /** Animate the roster rig that is already on screen. Only the parked car's floor
  * transform moves during the rollout; the seated skeleton needs no per-frame IK. */
-export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleModelId) {
+export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleModelId, audio?: Pick<NonNullable<ReturnType<typeof startGarageDepartureAudio>>, "footstep" | "door" | "buckle">) {
   const home = actor.position.clone(), rotation = actor.quaternion.clone();
   const shadow = actor.getObjectByName("preview-contact-shadow");
   const car = new Group(), motion = new Group();
@@ -85,6 +86,7 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
   car.add(hinge);
   const door: VehiclePartHinge = { part: side > 0 ? "door-left" : "door-right", axis: gullwing ? "z" : "y",
     pivot: hinge, closed: 0, angle: 0, open: side * (gullwing ? 1 : -1.01), handle, interiorPull: pull };
+  let lastFootfall = 0, doorPlayed = false, bucklePlayed = false;
   let cockpit: CockpitPlayback | null = null, seated = false;
   const attached = new Vector3();
   let attachedYaw = 0;
@@ -101,6 +103,13 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
     actor.rotation.y = rotationYaw + turn * Math.atan2(Math.sin(targetYaw - rotationYaw), Math.cos(targetYaw - rotationYaw));
     actor.updateWorldMatrix(true, true);
     gait?.sample(distance);
+    if (gait) {
+      const footfall = gait.footfall(distance);
+      if (footfall > lastFootfall) {
+        lastFootfall = footfall;
+        audio?.footstep((footfall - 1) % 2);
+      }
+    }
   };
   return {
     sample(seconds: number) {
@@ -114,11 +123,21 @@ export function boardGarageCar(actor: Group, driver: Object3D, model: VehicleMod
         attachedYaw = actor.rotation.y - car.rotation.y;
       }
       if (!seated) {
-        const entry = sampleBrzEntry(seconds - walkTime);
+        const sinceArrival = seconds - walkTime;
+        const entry = sampleBrzEntry(sinceArrival);
+        if (!doorPlayed && entry.door > 0) {
+          doorPlayed = true;
+          audio?.door();
+        }
+        // Settle in the seat after the animated latch closes. There is no buckle gesture.
+        if (!bucklePlayed && entry.closeDoor === 1) {
+          bucklePlayed = true;
+          audio?.buckle();
+        }
         boardingDoor.opening = entry.door;
         cockpit?.sample(null, 0, entry);
         if (shadow) shadow.visible = entry.enter < .45;
-        seated = seconds - walkTime >= BRZ_ENTRY_SECONDS;
+        seated = sinceArrival >= BRZ_ENTRY_SECONDS;
         if (!seated) return false;
       }
       frameCar();

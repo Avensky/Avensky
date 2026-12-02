@@ -202,3 +202,33 @@ For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --sourc
 For a batch already uploaded under its full digest keys, the **Organize verified staging wardrobe** workflow copies the model data inside S3. Its input is `scripts/assets/verified-wardrobe-sources.json`. Each entry maps a catalog SHA-256 to the quoted ETag from the same successful full-object GET used to verify its size and SHA-256. An ETag alone cannot establish that the model matches the catalog.
 
 Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above. Both PUT and COPY send the Lightsail ownership setting `bucket-owner-full-control`. The direct upload includes it in the signed headers. See the [Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html) and [Lightsail copy instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-copying-moving-bucket-objects.html).
+
+### Garage departure sound
+
+Run the local import recipe with FFmpeg and Python 3 from the repository root.
+
+```sh
+scripts/assets/prepare-garage-departure-audio.sh /path/to/sonniss/wavs frontend/local-garage-audio
+npm --prefix frontend run dev
+```
+
+The recipe reads the uploaded Sonniss filenames. The two unnamed downloads are
+the 2017 Part 8 asphalt boot footsteps (`download`) and Soundholder's 2019
+Part 6 Harbours of Norway pier recording (`download(1)`). The other three
+recordings are the Audi A4 door, Renault Master belt and Mazda MX-5 NBFL engine.
+The outputs are local development files. Keep source WAVs and these development
+copies out of Git. Review the [Sonniss license](https://sonniss.com/gdc-bundle-license)
+before distributing the game audio.
+
+A release can set `VITE_GARAGE_DEPARTURE_AUDIO_BASE` to an approved game asset URL
+directory that serves the seven named MP3s on demand. The regular model gateway
+does not currently list audio paths. A release with no audio URL makes no
+departure audio requests. Local exports are outside Vite's public directory and
+are not packaged by the default frontend build.
+
+Use Enter World from the Garage. Listen for alternating planted steps, the door
+release, then the belt after the door closes.
+The Miata recording is a temporary stand-in for the equipped car. The recorded
+engine rises as the car moves and fades on the apron. Harbor ambience comes in
+as the shutter opens and fades after the world handoff. Check mute, back or
+failed admission, and a second attempt. The in-world engine mixer is independent.

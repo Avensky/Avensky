@@ -22,3 +22,5 @@ avenlab-server/runtime/
 !.env.development
 !.env.production
 !.env.staging.example
+
+/frontend/local-garage-audio/

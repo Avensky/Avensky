@@ -28,7 +28,12 @@ test("the same character walks to their driver door, boards the seat, and moves 
       const head = () => driver.getObjectByName("head").getWorldPosition(new Vector3());
       const home = hip(), standingHead = head();
       let maxSwing = 0, lastOpenHip, seconds = 0;
-      const boarding = boardGarageCar(actor,driver,model);
+      const cues = [];
+      const boarding = boardGarageCar(actor, driver, model, {
+        footstep: side => cues.push(side),
+        door: () => cues.push("door"),
+        buckle: () => cues.push("belt"),
+      });
       while (seconds < 25) {
         const done = boarding.sample(seconds);
         if (boardingDoor.opening > maxSwing) { maxSwing = boardingDoor.opening; lastOpenHip = hip(); }
@@ -47,6 +52,9 @@ test("the same character walks to their driver door, boards the seat, and moves 
       parked.z += 1.75;
       boarding.sample(seconds + 1);
       assert(hip().distanceTo(seated.add(new Vector3(0,0,1.75))) < .002, "same seated skeleton follows the car");
+      assert(cues.length > 4);
+      assert.deepEqual(cues.slice(-2), ["door", "belt"]);
+      assert(cues.slice(0, -2).every((side, i) => side === i % 2));
       boarding.dispose();
       assert(home.distanceTo(hip()) < .003, "cancellation restores the original roster pose");
 
