@@ -1,6 +1,6 @@
 # Avensky alpha — asset readiness register
 
-Updated 2026-11-29. This is an approval/integration tracker, **not** a statement that every listed asset is released or even installed in the new repository. This tracker belongs to the Avensky game repo and does not imply that previously approved AvenLab assets have been validated here.
+Updated 2026-12-02. This is an approval/integration tracker, **not** a statement that every listed asset is released or even installed in the new repository. This tracker belongs to the Avensky game repo and does not imply that previously approved AvenLab assets have been validated here.
 
 ## Status definitions
 - **Approved**: user accepted the asset's appearance for alpha; individual compatibility issues can still block a combination.
@@ -17,6 +17,7 @@ Updated 2026-11-29. This is an approval/integration tracker, **not** a statement
 | Corsets 01–05 | Approved for alpha | Approved as standalone clothing; Ruffled Corset 03 further accepted after smoothing | Verify installed files and skirt combinations; standalone Gothic Underbust remains distinct from retired full outfit |
 | Regular Skirts 01–04 | Provisional / passable | Most recent fitting and shading revisions merged in AvenLab | 27 contact failures across nine skirt/corset combinations, worst 7.7 mm; final rendering |
 | Gothic Skirts 01–05 | Provisional / nearly passing | PR #35 geometry tests report no Gothic pairing failures | Final fold/cloth/waist visual QA on device |
+| Wave Wedge Sandals (`local-wave-wedges`) | Approved for alpha on 2026-12-02 | The owner accepted the staging fit. Both Vesper bodies cleared the heel and toe straps standing and at ±12° ankle flexion. [Fit check](https://github.com/Avensky/Avensky/actions/runs/46849694976) | A slightly tighter strap fit is optional polish after alpha review. |
 | Socks 01–04 | Provisional pass | Alpha category graded Pass in wardrobe | In-game look and save/restore |
 | Belted tunic (`medieval-06`) | Provisional pass | User accepted the fit. The leather utility belt and pouch have a saved color. | Verify belt color and reload on a physical phone. |
 | Linen nightgown (`linen-nightgown`) | Provisional pass for Sleepwear | User accepted the fit. Both model tiers passed the hem and thigh checks in sampled idle, walk, hop and sit poses. | Verify animation and outfit restore on a physical phone. |
