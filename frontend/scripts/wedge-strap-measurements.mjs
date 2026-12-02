@@ -28,7 +28,7 @@ function charts(mesh) {
 export function measureRegions(originals, fitted, heels, beforePositions) {
   const regions = [1,-1].map(side => {
     const box = new Box3().setFromPoints(beforePositions.filter(p=>Math.sign(p.x)===side));
-    return { side,box,heel:[], front:[],keeper:[], keeperRank:Infinity };
+    return { side,box,heel:[], front:[],forefootAnchors:[],keeper:[], keeperRank:Infinity };
   });
   let offset=0, newOffset=0;
   for (let m=0; m<originals.length;m++) {
@@ -45,6 +45,9 @@ export function measureRegions(originals, fitted, heels, beforePositions) {
         const upper=!isHeel && bounds.min.z>box.min.z+.14*size.z && bounds.max.z<box.min.z+.97*size.z
           && d.z<.65*size.z && bounds.max.z>box.min.z+.63*size.z && bounds.min.y>box.min.y+.04*size.y;
         if (!isHeel && !upper) continue;
+        if (upper) for (const i of indices) {
+          if (beforePositions[offset+i].z > box.min.z+.62*size.z) region.forefootAnchors.push([offset+i,newOffset+i]);
+        }
         const rank=Math.abs(c.x-center.x);
         const keeper=upper && d.x<.25*size.x && d.z<.13*size.z && rank<.19*size.x;
         const info={ isHeel,keeper,rank };
@@ -113,4 +116,20 @@ export function ovalError(vertices, faces) {
     }
   }
   return best && { ellipseRmsMm:+(1000*best.rms).toFixed(2), maximumMirrorErrorMm:+(1000*best.sym).toFixed(2) };
+}
+
+export function referenceProfile(before,after,region) {
+  const shoeCenter=region.box.getCenter(new Vector3()), shoeWidth=region.box.max.x-region.box.min.x;
+  const centerline=region.forefootAnchors.filter(([i])=>Math.abs(before[i].x-shoeCenter.x)<.22*shoeWidth);
+  const centerShift=centerline.map(([i,j])=>Math.hypot(before[i].x-after[j].x,before[i].z-after[j].z));
+  const offsets=region.forefootAnchors.map(([i,j])=>Math.hypot(before[i].x-after[j].x,before[i].z-after[j].z));
+  const heel=new Box3().setFromPoints([...new Set(region.heel.flat())].map(i=>after[i]));
+  const center=heel.getCenter(new Vector3()), width=heel.max.x-heel.min.x;
+  const back=region.heel.flat().map(i=>after[i]).filter(p=>Math.abs(p.x-center.x)<.12*width
+    && p.z<heel.min.z+(heel.max.z-heel.min.z)*.35);
+  return { frontPatternSamples:offsets.length, centerSamples:centerShift.length,
+    centerPatternShiftMm:centerShift.length?+(Math.max(...centerShift)*1000).toFixed(3):null,
+    frontPatternShiftMm:offsets.length?+(Math.max(...offsets)*1000).toFixed(3):null,
+    crownRiseMm:back.length?+((Math.max(...back.map(p=>p.y))-heel.min.y)*1000).toFixed(2):null,
+    archRiseToWidth:back.length?+((Math.max(...back.map(p=>p.y))-heel.min.y)/width).toFixed(3):null };
 }

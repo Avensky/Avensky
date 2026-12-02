@@ -126,7 +126,7 @@ test("a wide rear panel clears the heel between its two outside corners", () => 
   }
 });
 
-test("the visible forefoot keeper follows the first toe gap and the leather clears the big toe", () => {
+test("the authored T stays centered while a separate toe post clears the first toe gap", () => {
   const { shoes, body } = pair();
   for (const [i,side] of [-1,1].entries()) {
     const x=side*center;
@@ -141,7 +141,8 @@ test("the visible forefoot keeper follows the first toe gap and the leather clea
     const midpoint=(Math.min(...xs)+Math.max(...xs))/2;
     const post=result.posts[i].geometry.attributes.position;
     const divider=(post.getX(8)+post.getX(12))/2;
-    assert.ok(Math.abs(midpoint-divider)<.002);
+    assert.ok(Math.abs(midpoint-side*(center+.003))<.00001);
+    assert.ok(side*(divider-midpoint)<-.003);
     const band=shoes[i*3+2].geometry.attributes.position;
     for (let j=0;j<band.count;j++) {
       const x=side*band.getX(j)-center;
