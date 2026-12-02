@@ -4,7 +4,7 @@ import { MenuIcon } from "../../components/menus/MenuIcon";
 import type { CharacterBody } from "../characters/characterStyles";
 import { CHARACTER_VOICES, VOICE_PACES, nextVoicePace, voicesForBody, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { useRecordedVoice } from "../dialogue/useRecordedVoice";
-import { characterAuditionSamples, voiceAuditionUrl } from "../dialogue/voiceAudition";
+import { auditionModes, auditionModeLabel, type AuditionMode, characterAuditionSamples, voiceAuditionUrl } from "../dialogue/voiceAudition";
 import "./creatorVoice.css";
 
 export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, onPace, existingCharacter = false, saved, onEquip, equipFeedback }: {
@@ -22,7 +22,10 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
 }) {
   const [sampleIndex, setSampleIndex] = useState(0);
   const { playing, message, stop, toggle } = useRecordedVoice();
-  const samples = characterAuditionSamples(selected);
+  const [reading, setReading] = useState<AuditionMode>("garage");
+  const modes = auditionModes(selected);
+  const mode = modes.includes(reading) ? reading : "garage";
+  const samples = characterAuditionSamples(selected, mode);
   const sample = samples[sampleIndex % samples.length];
   const url = voiceAuditionUrl(selected, sample);
   const pacing = VOICE_PACES.find(option => option.id === pace) ?? VOICE_PACES[0];
@@ -59,6 +62,12 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
         <span>Pace</span><strong>{pacing.label}</strong>
       </GameButton>
       <div className="creator-voice-actions" data-controller-row={existingCharacter || undefined}>
+        <GameButton variant="custom" className="chamfered-frame creator-voice-action"
+          data-creator-option="voice-language" disabled={busy}
+          aria-label={`Preview language, ${auditionModeLabel(mode)}`}
+          onPress={() => { stop(); if (mode === "garage") setSampleIndex(0); setReading(modes[(modes.indexOf(mode) + 1) % modes.length]); }}>
+          {auditionModeLabel(mode)}
+        </GameButton>
         <GameButton variant="custom" className="chamfered-frame creator-voice-action"
           data-creator-option="voice-play" disabled={busy || (!playing && !url)}
           onPress={() => toggle(url, pacing.rate)}>

@@ -1,0 +1,26 @@
+{
+  "uri": {
+    "en": "Uri is lending the shop car for this run. Speak to him at Avensky Tech, then come back and we'll get you started.",
+    "es": "Uri te va a prestar el coche del taller para esta entrega. Habla con él en Avensky Tech y vuelve para que te explique el trabajo."
+  },
+  "available": {
+    "en": "A customer's car is waiting on a part. Bring the marked crate from the quay to my counter? Five hundred AvenBits for the delivery.",
+    "es": "Tengo el coche de un cliente esperando una pieza. ¿Me traes la caja marcada del muelle al mostrador? Te pago quinientos AvenBits por la entrega."
+  },
+  "collect": {
+    "en": "The marked crate is at the quay. I'll keep the kettle warm.",
+    "es": "La caja marcada está en el muelle. Mientras vuelves, voy poniendo agua para el café."
+  },
+  "waiting": {
+    "en": "Another driver got that shipment. There's another on its way. Take your time.",
+    "es": "Alguien más se llevó ese envío. Ya viene otro. Tómate tu tiempo."
+  },
+  "deliver": {
+    "en": "There it is. Set those parts down and we'll get that car moving again.",
+    "es": "¡Ahí está! Deja las piezas aquí y ponemos ese coche en marcha."
+  },
+  "complete": {
+    "en": "You kept your word. That counts for a lot around here. Thanks for the help.",
+    "es": "Cumpliste tu palabra. Aquí eso vale mucho. Gracias por la ayuda."
+  }
+}

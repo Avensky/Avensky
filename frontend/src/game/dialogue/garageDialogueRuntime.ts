@@ -12,7 +12,7 @@ import { readPointBuild } from "../characters/pointBuildStorage";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { recordedVoiceUrl } from "./voiceAudition";
 import { CHARACTER_VOICES, equippedCharacterVoice, type CharacterVoiceId } from "./characterVoices";
-import { harborBulletin, setStoryMark, storyMark } from "./garageStory";
+import { dialogueActorKey, harborBulletin, setStoryMark, storyMark } from "./garageStory";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 
 // The garage actor reports real animation starts. Use an exact text-and-audio
@@ -52,9 +52,7 @@ const legacyTraits: Record<string, Record<string, number>> = {
   elegant: { socialite: 4 }, racer: { rebel: 4 }, mechanic: { analyst: 3 },
   scientist: { analyst: 4 }, explorer: { dreamer: 4 }, performer: { socialite: 3, joker: 2 },
 };
-export function dialogueActorKey(owner: string | null | undefined, slot: string | null | undefined, rig: string | undefined) {
-  return rig ? JSON.stringify([owner ?? "device", slot ?? rig]) : null;
-}
+export { dialogueActorKey } from "./garageStory";
 function readActor(): (DialogueActor & { voice: CharacterVoiceId }) | null {
   const state = useSocialStore.getState();
   const choice = selectEquippedCharacter(state) ?? (canUseDeviceCharacter(state) ? readLocalCharacter() : undefined);
@@ -116,6 +114,7 @@ export function deferGarageIdle() {
 export function greetGarage() {
   if (!current || current.context !== "garage") return;
   const speaker = current.speakerId;
+  if (storyMark(speaker, "firstDay") == null) setStoryMark(speaker, "firstDay", harborBulletin().day);
   if (storyMark(speaker, "opening") === "pending") {
     if (emitGarageDialogue("garage.origin", { transitionComplete: true, firstStory: true }) === "started")
       setStoryMark(speaker, "opening", "told");

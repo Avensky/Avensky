@@ -1,5 +1,5 @@
-type SpeechKind = "hero" | "npc" | "audition";
-const priorities: Record<SpeechKind, number> = { hero: 1, npc: 2, audition: 3 };
+type SpeechKind = "hero" | "peer" | "npc" | "audition";
+const priorities: Record<SpeechKind, number> = { hero: 1, peer: 1, npc: 2, audition: 3 };
 
 /** Speech has one foreground owner, including a take that is still decoding.
  * Explicit previews and conversations take precedence over ambient hero lines.

@@ -1,7 +1,8 @@
 import type { CharacterVoiceId } from "./characterVoices";
+import { isSocialIntent, socialReading, languageLabel, nativeLanguage, type SpeechLanguage, type SocialIntent } from "./socialSpeech";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 
-type VoiceSample = { entryId: string; label: string; text: string };
+type VoiceSample = { entryId: string; label: string; text: string; language?: SpeechLanguage; intent?: SocialIntent };
 function resolveSamples(samples: { entryId: string; label: string }[]): VoiceSample[] {
   return samples.flatMap(({ entryId, label }) => {
     const entry = catalog.entries.find(candidate => candidate.id === entryId);
@@ -37,7 +38,28 @@ const storySamples = resolveSamples([
   { entryId: "garage.edit.light", label: "Editor · Garage lights" },
 ]);
 
-export function characterAuditionSamples(voice: CharacterVoiceId) {
+const socials = catalog.commands.flatMap(command => {
+  if (!isSocialIntent(command.intent)) return [];
+  const line = catalog.entries.find(entry => entry.id === command.triggerId + ".001")?.lines[0];
+  return line ? [{ intent: command.intent, entryId: command.triggerId + ".001", label: command.label, text: line.subtitle }] : [];
+});
+
+export function socialLine(intent: SocialIntent) { return socials.find(line => line.intent === intent)!; }
+
+export function conversationSamples(voice: CharacterVoiceId, language: SpeechLanguage): VoiceSample[] {
+  return socials.map(sample => ({ ...sample, language, text: socialReading(voice, language, sample.intent, sample.text), label: sample.label + " · " + languageLabel[language] }))
+    .filter(sample => socialVoiceUrl(voice, language, sample.intent));
+}
+
+export type AuditionMode = "garage" | SpeechLanguage;
+export function auditionModes(voice: CharacterVoiceId): AuditionMode[] {
+  const native = nativeLanguage(voice);
+  return native === "en" ? ["garage", "en"] : ["garage", native, "en"];
+}
+export const auditionModeLabel = (mode: AuditionMode) => mode === "garage" ? "Garage" : languageLabel[mode];
+
+export function characterAuditionSamples(voice: CharacterVoiceId, mode: AuditionMode = "garage") {
+  if (mode !== "garage") return conversationSamples(voice, mode);
   return [...voiceAuditionSamples, ...storySamples.filter(sample => recordedVoiceUrl(voice, sample.entryId))];
 }
 
@@ -47,9 +69,23 @@ const takes = import.meta.glob<string>("./takes/*.mp3", { eager: true, query: "?
 
 export function recordedVoiceUrl(voice: CharacterVoiceId, entryId: string) {
   const name = `${voice}-${entryId}.mp3`;
+  if ((entryId === "garage.origin.shop" || entryId === "idle.story.hum") && storyTakes["family-" + name]) return storyTakes["family-" + name];
   return storyTakes[name] ?? takes[`./takes/${name}`];
 }
 
+export function inezVoiceUrl(language: "en" | "es", lineId: string): string | undefined {
+  return storyTakes[`inez-${language}.${lineId}.mp3`];
+}
+
+export function socialVoiceUrl(voice: CharacterVoiceId, language: SpeechLanguage, intent: SocialIntent): string | undefined {
+  return storyTakes[`social-${voice}-${language}.${intent}.mp3`];
+}
+
 export function voiceAuditionUrl(voice: CharacterVoiceId, sample: VoiceSample | undefined) {
+  if (sample?.intent && sample.language) return socialVoiceUrl(voice, sample.language, sample.intent);
   return sample ? recordedVoiceUrl(voice, sample.entryId) : undefined;
+}
+
+export function sisterMessageUrl(language: SpeechLanguage): string | undefined {
+  return storyTakes[`sister-${language}.message.mp3`];
 }
