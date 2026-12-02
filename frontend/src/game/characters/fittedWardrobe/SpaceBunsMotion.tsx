@@ -69,47 +69,6 @@ function waveClearance(material: MeshStandardMaterial, depth: ReturnType<typeof 
   return uniforms;
 }
 
-function softenRoots(material: MeshStandardMaterial) {
-  if (!/Scalp roots|Hairline wisps/.test(material.name)) return;
-  const before=material.onBeforeCompile;
-  const key=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>key+"|soft-hairline";
-  material.onBeforeCompile=(shader,renderer)=>{
-    before.call(material,shader,renderer);
-    // Keep the original root color, but let the weakest cards fade into the skin.
-    shader.fragmentShader=shader.fragmentShader.replace("#include <alphatest_fragment>",
-      "diffuseColor.a *= smoothstep(0.09, 0.66, diffuseColor.a);\n#include <alphatest_fragment>");
-  };
-}
-
-function blendFringeLighting(material: MeshStandardMaterial) {
-  if (!/Main cards|Fringe cards|Back cards|Root strands|Scalp roots|Hairline wisps/.test(material.name)) return;
-  const before = material.onBeforeCompile;
-  const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "|fringe-lighting";
-  material.onBeforeCompile = (shader, renderer) => {
-    before.call(material, shader, renderer);
-    const varying = "varying vec3 fringeSurfaceNormal;\n";
-    shader.vertexShader = varying + shader.vertexShader.replace("#include <skinnormal_vertex>", `
-      #include <skinnormal_vertex>
-      // Give overlapping cards one outward lighting direction at the join.
-      vec3 fringeNormal = (position - vec3(0.0, 1.569, 0.012)) / vec3(0.0064, 0.0106, 0.0119);
-      #ifdef USE_SKINNING
-        fringeNormal = mat3(skinMatrix) * fringeNormal;
-      #endif
-      fringeSurfaceNormal = normalize(normalMatrix * fringeNormal);
-    `);
-    shader.fragmentShader = varying + shader.fragmentShader.replace("#include <normal_fragment_maps>", `
-      #include <normal_fragment_maps>
-      vec3 fromScalp = vAvenskyHairRest - vec3(0.0, 1.569, 0.012);
-      float elevation = normalize(fromScalp).y;
-      float seam = smoothstep(0.46, 0.58, elevation) * (1.0 - smoothstep(0.72, 0.82, elevation));
-      seam *= smoothstep(0.025, 0.050, fromScalp.z) * (1.0 - smoothstep(0.050, 0.073, abs(fromScalp.x)));
-      normal = normalize(mix(normal, normalize(fringeSurfaceNormal), 0.43 * seam));
-    `);
-  };
-}
-
 /** The canonical character renderer already owns these fitted meshes and their palette. */
 export function SpaceBunsMotion({ root, hair }: { root: Object3D; hair: Object3D }) {
   const frame = useRef<((delta: number, renderer: WebGLRenderer) => void) | undefined>(undefined);
@@ -129,8 +88,6 @@ export function SpaceBunsMotion({ root, hair }: { root: Object3D; hair: Object3D
           material.customProgramCacheKey = key;
           material.needsUpdate = true;
         });
-        softenRoots(material);
-        blendFringeLighting(material);
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
         const bounds = mesh.geometry.boundingBox;
         if (bounds && bounds.min.y < 1.52 && bounds.min.z < .012) {

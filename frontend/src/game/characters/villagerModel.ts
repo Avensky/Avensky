@@ -17,8 +17,9 @@ import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
 import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
-import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "./fittedWardrobe/spaceBunsHairline";
+import { prepareSpaceBunsHairline, shapeSpaceBunsFringe, softenSpaceBunsCards } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
+import { isCurlyCut, prepareCurlyScalp } from "./fittedWardrobe/curlyScalp";
 import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -137,8 +138,11 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
-        if (curlyHair) fitCurlyCards(fittedHair.name, copy);
-        if (fittedHair.name === "Space_Buns") shapeSpaceBunsFringe(copy);
+        if (curlyHair) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp));
+        if (fittedHair.name === "Space_Buns") {
+          softenSpaceBunsCards(copy);
+          shapeSpaceBunsFringe(copy);
+        }
         hairMaterials.push(copy);
       }
       else palette.set(material, copy);
@@ -179,9 +183,13 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   }
   const neckBows = female ? prepareNeckBows(root, fullBody?.geometry ?? actorBody?.geometry) : undefined;
   const applyFaceColors = prepareVillagerFaceColors(materials.values(), female);
-  const face = fittedHair?.name === "Space_Buns" ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
-  const spaceBunsHairline = face ? prepareSpaceBunsHairline(face) : undefined;
-  if (face && spaceBunsHairline) hairDyes.set(face, spaceBunsHairline.setPalette);
+  const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
+  const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
+  const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
+  const fittedHairline = face && (curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
+    ? prepareCurlyScalp(curlyScalp, face, curlAtlas)
+    : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
+  if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
   const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
   for (const side of ["l", "r"] as const) {
     const joints = driverArm(root, side);
@@ -223,7 +231,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
   return {
-    root, materials, pieceMaterials, crop, scalpCap, hairDyes, spaceBunsHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
+    root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, neckBows, bundledWaist, applyTattoo, fittedHair, ponySway,
     fitHair() {
       if (mia && actorBody && !releaseMiaFit) {
@@ -327,7 +335,8 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   // The bundled bonnet belongs to the stock braid. Fitted hairstyles cover the scalp themselves.
   if (model.hat) model.hat.visible = !model.fittedHair;
   if (model.fittedHair) model.fittedHair.visible = !cropped && !tucksHair;
-  model.spaceBunsHairline?.setVisible(Boolean(model.fittedHair?.visible));
+  if (model.scalpCap) model.scalpCap.visible = !(model.fittedHair?.visible && model.fittedHair.userData.curlyScalp);
+  model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
   const palette = appearanceHairPalette(look.appearance);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
