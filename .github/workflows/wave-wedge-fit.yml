@@ -1,0 +1,73 @@
+name: Private Wave Wedge fit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/wave-wedge-fit.yml'
+      - 'frontend/scripts/check-wave-wedge-fit.mjs'
+      - 'frontend/scripts/wedge-fit-inputs.mjs'
+      - 'frontend/scripts/staging-fitted-assets.json'
+      - 'frontend/src/game/characters/fittedWardrobe/wedgeStraps.ts'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  measure:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci --ignore-scripts
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+      - id: scope
+        run: printf 'policy=%s\n' "$(node frontend/scripts/wedge-fit-inputs.mjs policy)" >> "$GITHUB_OUTPUT"
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: wedge-fit-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read and verify the three approved GLBs
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+        run: node frontend/scripts/wedge-fit-inputs.mjs read "$RUNNER_TEMP/wedge-fit"
+      - name: Measure left and right heel clearance
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: node frontend/scripts/check-wave-wedge-fit.mjs "$RUNNER_TEMP/wedge-fit"
+      - name: Remove private inputs
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/wedge-fit"
