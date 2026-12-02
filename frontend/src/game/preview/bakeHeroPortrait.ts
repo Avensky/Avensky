@@ -35,7 +35,8 @@ function requireMenu() {
   if (isDrivingScreen(useUIStore.getState().screen)) throw Error("Styled portraits are generated in menus, not during gameplay.");
 }
 
-export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAppearance = FACTORY_APPEARANCE, tone: WindowTone = DEFAULT_WINDOW_TONE): Promise<string> {
+export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAppearance = FACTORY_APPEARANCE, tone: WindowTone = DEFAULT_WINDOW_TONE, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
   requireMenu();
   const decoder = new DRACOLoader().setDecoderPath("/draco/");
   const loader = new GLTFLoader().setDRACOLoader(decoder);
@@ -50,6 +51,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     // An in-flight menu download can finish after entering the world. Release
     // it without creating a second renderer, compiling shaders or baking PMREM.
     requireMenu();
+    signal?.throwIfAborted();
     renderer = new WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
     renderer.setSize(320, 216);
     renderer.setPixelRatio(1);

@@ -25,6 +25,18 @@ root. A sparse checkout can use the normal vehicle loader.
 
 Opening the vehicle garage or Emotes requests the original model. The roster
 car stays visible until the detailed geometry is ready, and the stage keeps that
-car when you return to the same hero. A cold custom header portrait uses the
-existing cached image or factory art until the garage opens. Verify the roster
-and detailed garage at the same angle before enabling another vehicle.
+car when you return to the same hero. Switching vehicles also retains the last
+painted model under a stable Suspense boundary until the current selection loads;
+part interactions must match the requested model, including in Character Emotes.
+The custom header portrait uses the
+existing cached image or factory art throughout editing. Appearance → Portrait
+prepares the current image once; the header and roster reuse that result.
+Changing paint does not start a separate full-model portrait renderer behind
+the live garage. Verify the roster and detailed garage at the same angle before
+enabling another vehicle.
+
+Owned car and platform materials reuse the room-mode `prepareGaragePointLights`
+hook after their paint/dashboard hooks. This skips distant authored lights without
+applying the character's extra bounce. Preserve hook composition and cached-source
+ownership. See the [vehicle latency audit](../../../../docs/performance/audits/2026-12-02-vehicle-workshop/README.md)
+for reproduction, image parity, work counts, and device-measurement limits.

@@ -14,6 +14,7 @@ test("AE86 garage paint retains reflections while reducing white HDR glare witho
   glass.name = "Windows.002";
   scene.add(new Mesh(geometry, [paint, glass]), new Mesh(geometry, paint));
   const preview = prepareVehicleVisual(scene, "ae86");
+  const preparedGlassOpacity = preview.root.children[0].material[1].opacity;
   prepareGarageVehiclePaint(preview.root, "ae86");
   const tuned = preview.root.children[0].material[0];
   assert.equal(tuned.color.r, 0.72);
@@ -26,7 +27,8 @@ test("AE86 garage paint retains reflections while reducing white HDR glare witho
   const state = tuned.toJSON();
   prepareGarageVehiclePaint(preview.root, "ae86");
   assert.deepEqual(tuned.toJSON(), state, "reapplying cannot dim it again");
-  assert.equal(preview.root.children[0].material[1].opacity, 0.25);
+  assert.equal(preview.root.children[0].material[1].opacity, preparedGlassOpacity, "garage calibration preserves the shared glass repair");
+  assert.equal(glass.opacity, 0.25, "the authored glass remains untouched");
   const runtime = prepareVehicleVisual(scene, "ae86");
   assert.equal(runtime.root.children[0].material[0].color.r, 1);
   assert.equal(paint.color.r, 1);

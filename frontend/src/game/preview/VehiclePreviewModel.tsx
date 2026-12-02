@@ -41,6 +41,7 @@ import type { BrzClearance } from "./brzApproach";
 import { useCommittedResource } from "../characters/useCommittedResource";
 
 import { VehicleDragVolume } from "./PreviewTurntable";
+import { prepareGaragePointLights } from "./garagePointLights";
 
 export type VehiclePreviewDriverFit = {
   model: VehicleModelId;
@@ -118,6 +119,9 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       prepareGarageVehiclePaint(visual.root, model);
       const dashboard = prepareGarageDashboard(visual.root, GARAGE_STATIONS[model]);
       const headlightGlass = prepareGarageHeadlightGlass(visual.root, garageMounts(model, "headlights"));
+      // Use the room's bounded-light loop on the owned car materials too.
+      // Room mode preserves their existing paint, dashboard and environment response.
+      prepareGaragePointLights(visual.root);
       return { ...visual, gullwing, dashboard, headlightGlass, brzHardware, brzCabin, dispose: () => {
         brzCabin?.dispose(); brzHardware?.dispose();
         headlightGlass.dispose(); dashboard?.dispose(); gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();

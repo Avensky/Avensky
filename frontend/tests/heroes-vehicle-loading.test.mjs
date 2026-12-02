@@ -117,7 +117,12 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
       alpha.getState().preview('brz');
       studio.getState().setActiveTab(null);
     };
-    const settle = (url, error) => act(async () => assets.settle(url, error));
+    const settle = async (url, error) => {
+      await act(async () => assets.settle(url, error));
+      // A loaded GLTF is not yet a painted preview. Let the production readiness
+      // hook complete its two frames before testing hide/reveal lifetimes.
+      await act(async () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
     const visibleCar = () => {
       let visible;
       store.getState().scene.traverseVisible(object => { if (assets.requests().includes(object.name)) visible = object; });
@@ -164,6 +169,20 @@ test('Heroes loads the showroom car first and keeps vehicle interactions on the 
       assert.equal(chosen?.name, camaro);
       await settle(full);
       assert.equal(visibleCar(), chosen);
+    });
+
+    await t.test('browsing keeps the last painted vehicle until the latest selection loads', async () => {
+      await fresh(); await render(); await settle(showroom);
+      const first = visibleCar();
+      await act(async () => alpha.getState().preview('camaro'));
+      assert.equal(visibleCar(), first, 'the previous vehicle stays visible during the next download');
+      const ae86 = vehicleModelUrl('ae86');
+      await act(async () => alpha.getState().preview('ae86'));
+      assert.equal(visibleCar(), first, 'changing selection again does not blank the stage');
+      await settle(camaro);
+      assert.equal(visibleCar(), first, 'an obsolete response does not replace the displayed vehicle');
+      await settle(ae86);
+      assert.equal(visibleCar()?.name, ae86);
     });
 
     await t.test('unavailable showroom falls back to the full asset', async () => {

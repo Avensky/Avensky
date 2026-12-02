@@ -40,6 +40,11 @@ test("the parked car is driveable from its own grounded exterior while a detaile
     assert.notEqual(paint, factory);
     assert.equal(paint.color.getHexString(), "e40822");
     assert.equal(factory.color.getHexString(), original);
+    assert.match(paint.customProgramCacheKey(), /garage-point-lights-room$/);
+    const shader = { fragmentShader: '#include <emissivemap_fragment>\n#include <lights_fragment_begin>' };
+    paint.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /diffuseColor\.rgb \* vec3\(\.31, \.28, \.24\)/,
+      'bounded lighting retains the parked vehicle finish');
 
     await act(async () => loadouts.adopt("driver", "sierra"));
     assert.equal(car.userData.model, "sierra");

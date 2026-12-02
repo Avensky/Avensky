@@ -7,6 +7,7 @@ import { applyGarageLighting, SELECTION_CRIMSON, tagGarageAccent } from "../../t
 import { GarageFloorReflection } from "./GarageFloorReflection";
 import { GarageGlow } from "./GarageGlow";
 import { DEFAULT_PREVIEW_PLATFORM } from "./previewPlacement";
+import { prepareGaragePointLights } from "./garagePointLights";
 const origin = new Vector3();
 
 function createDisplayPlatform(center: Vector3, floorY: number, radius: number) {
@@ -86,6 +87,7 @@ function createDisplayPlatform(center: Vector3, floorY: number, radius: number) 
   stageGeometries.push(markerGeometry);
   stageMaterials.push(markerMaterial);
   platform.add(markers);
+  prepareGaragePointLights(platform);
   return { platform, dispose() {
     stageGeometries.forEach(geometry => geometry.dispose());
     stageMaterials.forEach(material => material.dispose());

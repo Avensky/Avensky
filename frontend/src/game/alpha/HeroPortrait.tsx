@@ -21,7 +21,7 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   const driving = useUIStore(s => isDrivingScreen(s.screen));
   const deferred = cacheOnly || driving;
   const item = HEROES.find(item => item.id === hero) ?? heroForVehicle(hero);
-  const saved = useHeroLoadouts(s => item ? (s.draft?.vehicle === item.vehicle ? s.draft.appearance : s.loadouts[item.vehicle]) : undefined);
+  const saved = useHeroLoadouts(s => appearance === undefined && item ? (s.draft?.vehicle === item.vehicle ? s.draft.appearance : s.loadouts[item.vehicle]) : undefined);
   const style = normalizeHeroAppearance(appearance === undefined ? saved : appearance);
   const model = item?.vehicle as VehicleModelId | undefined;
   // Keep the subscription keyed to a primitive when the appearance object changes.
@@ -35,14 +35,15 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   useEffect(() => {
     if (deferred || !custom || !model || cached) return;
     let live = true;
+    const controller = new AbortController();
     const [, body, finish, metallic] = JSON.parse(key) as [string, string, HeroAppearance["finish"], number, WindowTone];
     const value = { ...FACTORY_APPEARANCE, body, finish, metallic };
     const timer = window.setTimeout(() => {
       // The store can change before React runs this effect's cleanup.
       if (!live || isDrivingScreen(useUIStore.getState().screen)) return;
-      void getStyledPortrait(model, value, windowTone).then(src => { if (live) setImage({ key, src }); }, () => { if (live) setImage({ key, src: null }); });
+      void getStyledPortrait(model, value, windowTone, controller.signal).then(src => { if (live) setImage({ key, src }); }, () => { if (live) setImage({ key, src: null }); });
     }, 120);
-    return () => { live = false; window.clearTimeout(timer); };
+    return () => { live = false; window.clearTimeout(timer); controller.abort(); };
   }, [deferred, custom, key, model, cached, windowTone]);
   const ready = cached || (custom && image.key === key && image.src);
   const src = ready || (item ? item.vehicle==='louisiana'?'/images/heroes/louisiana.svg':`/images/heroes/${item.vehicle}.webp` : "");

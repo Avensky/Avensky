@@ -9,6 +9,7 @@ import { garagePaintedFinish } from "./garagePaintedFinish";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { applyPaintFinish } from "./garageVehiclePaint";
 import { PreviewContactShadow } from "./PreviewContactShadow";
+import { prepareGaragePointLights } from "./garagePointLights";
 
 import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
 import { installFleetDoor } from "./garageFleetDoor";
@@ -73,6 +74,7 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
       };
       node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
     });
+    prepareGaragePointLights(exterior);
     host.current.add(exterior);
     invalidate();
     return () => {

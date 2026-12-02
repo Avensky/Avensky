@@ -22,6 +22,13 @@ Unavailable readings show a dash; this is not a GPU-time measurement.
 
 ## Current audit — 2026-12-02
 
+The focused [Vehicle station audit](../../../docs/performance/audits/2026-12-02-vehicle-workshop/README.md)
+follows Main → Vehicle → Customize. It compares portrait requests and menu work,
+tests the existing bounded-light shader on car/platform materials, and verifies
+that a pending vehicle switch retains the painted preview. Its browser fixture
+uses actual model assets where stated; it is still not a physical-device FPS
+measurement or the full live garage.
+
 The [current performance audit](../../../docs/performance/audits/2026-12-02/README.md)
 records a staging bundle baseline, deterministic scene/HUD work, isolated native
 server measurements, and their limits at `049b04e67c25b0d481d6ec82c236ff9f674ff96f`.
