@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {createServer} from 'vite';
+import {act, createElement as h, Fragment, useLayoutEffect} from 'react';
+import {createRoot} from 'react-dom/client';
+
+test('vehicle browsing keeps cached references until the matching model is visible and loads character controls only on entry', {timeout:20000}, async () => {
+  const dom=new JSDOM('<aside data-live-garage><canvas></canvas></aside><main id="root"></main>',{url:'http://localhost/',pretendToBeVisual:true});
+  const original=new Map();
+  for(const[key,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,
+    HTMLElement:dom.window.HTMLElement,HTMLSelectElement:dom.window.HTMLSelectElement,Event:dom.window.Event,
+    CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,
+    requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT:true})){
+    original.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  }
+  HTMLElement.prototype.scrollIntoView=()=>{};
+  const canvas=document.querySelector('canvas');
+  const deferred='virtual:deferred-character-controls';
+  const gate=Promise.withResolvers();
+  const moduleReady=Promise.withResolvers();
+  original.set('__vehicleBrowseCharacterReady',Object.getOwnPropertyDescriptor(globalThis,'__vehicleBrowseCharacterReady'));
+  globalThis.__vehicleBrowseCharacterReady=()=>moduleReady.resolve();
+  let characterLoads=0,root,vite;
+  try{
+    vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui',
+      optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false,watch:null},plugins:[{
+        name:'deferred-character-controls',enforce:'pre',
+        transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))
+          return source.replace('import("../characters/CharacterPage")',`import(${JSON.stringify(deferred)})`);},
+        resolveId(id){if(id===deferred)return '\0'+id;},
+        async load(id){if(id==='\0'+deferred){
+          characterLoads++;await gate.promise;
+          return `import {createElement,useLayoutEffect} from 'react';
+            globalThis.__vehicleBrowseCharacterReady();
+            export function CharacterPage({onReady,tab}){
+              useLayoutEffect(()=>{onReady(true);return()=>onReady(false);},[onReady]);
+              return createElement('section',{'data-loaded-character-controls':tab},'Character controls');
+            }`;
+        }},
+      }]});
+    const load=path=>vite.ssrLoadModule('/src/'+path);
+    const {HeroWorkshop}=await load('game/heroes/HeroWorkshop.tsx');
+    const {useUIStore:ui}=await load('store/menus/uiStore.ts');
+    const {useSocialStore:social}=await load('store/social/socialStore.ts');
+    const {useHeroLoadouts:loadouts}=await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {useVehicleStudioStore:studio}=await load('game/heroes/vehicleStudioStore.ts');
+    const {useVehicleBrowsePreview:browse}=await load('game/preview/vehicleBrowsePreviewStore.ts');
+    const {usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
+    const {routeMenuAction}=await load('controls/inputRouting.ts');
+    social.setState({view:{profile:{id:'browse-driver',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
+    loadouts.getState().adopt('browse-driver','brz');
+    prefs.setState({menuHeaderStyle:'angled'});
+    ui.getState().setScreen('heroes','vehicle');
+    root=createRoot(document.getElementById('root'));
+    await act(async()=>root.render(h(HeroWorkshop)));
+    const click=selector=>act(async()=>{const target=document.querySelector(selector);assert.ok(target,selector);target.click();});
+    const key=code=>act(async()=>document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{code,bubbles:true,cancelable:true})));
+    const control=action=>act(async()=>routeMenuAction(action));
+    const reference=()=>document.querySelector('[data-vehicle-reference]');
+    assert.equal(characterLoads,0,'Vehicle entry does not load character or wardrobe controls');
+    assert.equal(reference().dataset.vehicleReference,'brz','the selected car is recognizable before its model loads');
+    assert.match(reference().textContent,/Reference preview/);
+    assert.equal(reference().querySelector('[data-cache-only]').dataset.cacheOnly,'true');
+    assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null);
+    await act(async()=>{studio.getState().setAvailable('gt86',[]);browse.setState({visibleVehicle:'ae86'});});
+    assert.equal(reference().dataset.vehicleReference,'brz','another vehicle becoming available cannot dismiss this reference');
+    await act(async()=>browse.setState({visibleVehicle:'brz'}));
+    assert.equal(reference(),null,'the matching painted browse model replaces the reference');
+    assert.ok(document.querySelector('[aria-label="Zoom vehicle in"]'));
+    await act(async()=>browse.setState({visibleVehicle:null}));
+    assert.equal(reference().dataset.vehicleReference,'brz','releasing the browse model restores the reference');
+
+    for(const[model,src,device]of [['louisiana','/images/heroes/louisiana.svg','keyboard'],['hawaii-rescue','/images/heroes/hawaii-rescue.webp','controller']]){
+      await click(`[data-hero="${model}"]`);
+      assert.equal(reference().dataset.vehicleReference,model);
+      assert.equal(reference().querySelector('img').getAttribute('src'),src);
+      assert.equal(reference().querySelector('[data-cache-only]').dataset.cacheOnly,'true');
+      assert.match(reference().textContent,/Open Customize to inspect this vessel in 3D/);
+      assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null,'a static reference has no misleading 3D zoom');
+      assert.ok(document.querySelector('.garage-hide-toggle'),'Hide interface remains reachable');
+      assert.equal(characterLoads,0);
+      const customize=document.querySelector('.hero-workshop-actions > .controller-action:not(.hero-main-hold)');
+      assert.match(customize.textContent,/Customize/);customize.focus();
+      if(device==='keyboard')await key('Enter');else await control('activate');
+      assert.ok(document.querySelector('.vehicle-studio'),'the existing device action opens the full inspection');
+      assert.equal(reference().closest('.vehicle-studio-preview-area')?.className,'vehicle-studio-preview-area','Customize keeps the cached reference in its uncovered preview area');
+      assert.match(reference().textContent,/Reference preview\. Full detail appears here when available/);
+      assert.equal(document.querySelector('[aria-label="Zoom vehicle in"]'),null);
+      await act(async()=>studio.getState().setAvailable(model,[]));
+      assert.equal(reference(),null,'the matching full model replaces the pending inspection reference');
+      await control('back');
+      assert.ok(document.querySelector('[data-vehicle-picker]'));
+      assert.equal(reference(),null,'Back to an already loaded detailed boat keeps the live preview authoritative');
+      assert.ok(document.querySelector('[aria-label="Zoom vehicle in"]'));
+    }
+    await act(async()=>studio.getState().setAvailable(null));
+    assert.equal(reference().dataset.vehicleReference,'hawaii-rescue','releasing its model restores the cached reference');
+    assert.equal(loadouts.getState().defaultHero,'brz','previewing and inspecting never sets main');
+
+    await click('[data-open-character]');
+    for(let attempt=0;attempt<10&&!characterLoads;attempt++)await act(async()=>new Promise(resolve=>setImmediate(resolve)));
+    assert.equal(characterLoads,1,'only entering Character starts its module request');
+    assert.match(document.querySelector('.hero-workshop-pending').textContent,/Preparing character controls/);
+    assert.ok(document.querySelector('[data-header-back]:not(:disabled)'),'Back remains available while the editor loads');
+    assert.equal(document.querySelector('canvas'),canvas);
+    assert.equal(document.querySelectorAll('canvas').length,1,'the pending controls do not create another garage');
+    await control('back');
+    assert.ok(document.querySelector('[data-vehicle-picker]'),'Back cancels the pending view without waiting for its module');
+    assert.equal(document.querySelector('.hero-workshop-pending'),null);
+    await act(async()=>{gate.resolve();await moduleReady.promise;});
+    assert.equal(document.querySelector('[data-loaded-character-controls]'),null,'a late module cannot reopen the page');
+    await click('[data-open-character]');
+    assert.ok(document.querySelector('[data-loaded-character-controls="attributes"]'));
+    assert.equal(characterLoads,1,'returning reuses the loaded editor');
+    assert.equal(document.querySelector('canvas'),canvas);
+    await control('back');
+    assert.ok(document.querySelector('[data-vehicle-picker]'));
+  }finally{
+    gate.resolve();
+    if(root)await act(async()=>root.unmount());
+    await vite?.close();dom.window.close();
+    for(const[key,value]of original){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}
+  }
+});
+
+test('a rejected character-controls import keeps the garage and Back available and can be retried', {timeout:20000}, async () => {
+  const dom=new JSDOM('<main id="root"></main>',{url:'http://localhost/',pretendToBeVisual:true});
+  const original=new Map();
+  const retry=Promise.withResolvers();
+  let attempts=0,root,vite;
+  for(const[key,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,
+    HTMLElement:dom.window.HTMLElement,HTMLSelectElement:dom.window.HTMLSelectElement,Event:dom.window.Event,
+    CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,
+    requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT:true,__loadCharacterControls:()=>{
+      attempts++;return attempts===1?Promise.reject(Error('Character controls fixture import failed')):retry.promise;
+    }})){
+    original.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  }
+  HTMLElement.prototype.scrollIntoView=()=>{};
+  function Controls({onReady}){
+    useLayoutEffect(()=>{onReady(true);return()=>onReady(false);},[onReady]);
+    return h('section',{'data-recovered-character-controls':true},'Character controls');
+  }
+  try{
+    vite=await createServer({appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-vehicle-browse-ui-error',
+      optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false,watch:null},plugins:[{
+        name:'reject-character-controls-once',enforce:'pre',
+        transform(source,id){if(id.endsWith('/game/heroes/HeroWorkshop.tsx'))
+          return source.replace('import("../characters/CharacterPage")','globalThis.__loadCharacterControls()');},
+      }]});
+    const load=path=>vite.ssrLoadModule('/src/'+path);
+    const {HeroWorkshop}=await load('game/heroes/HeroWorkshop.tsx');
+    const {useUIStore:ui}=await load('store/menus/uiStore.ts');
+    const {useSocialStore:social}=await load('store/social/socialStore.ts');
+    const {useHeroLoadouts:loadouts}=await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {routeMenuAction}=await load('controls/inputRouting.ts');
+    social.setState({view:{profile:{id:'retry-driver',name:'Driver',progression:{default_hero:'brz',hero_loadouts:{}}}}});
+    loadouts.getState().adopt('retry-driver','brz');
+    ui.getState().setScreen('heroes','vehicle');
+    const caught=[];
+    root=createRoot(document.getElementById('root'),{onCaughtError:error=>caught.push(error.message)});
+    await act(async()=>root.render(h(Fragment,null,h('aside',{'data-live-garage':true},h('canvas')),h(HeroWorkshop))));
+    const canvas=document.querySelector('canvas');
+    const click=selector=>act(async()=>{const target=document.querySelector(selector);assert.ok(target,selector);target.click();});
+    const back=()=>act(async()=>routeMenuAction('back'));
+    assert.equal(attempts,0);
+    await click('[data-open-character]');
+    assert.match(document.querySelector('.hero-workshop-pending[role="alert"]').textContent,/Character controls couldn’t load/);
+    assert.ok(document.querySelector('[data-header-back]:not(:disabled)'));
+    assert.equal(document.querySelector('canvas'),canvas,'a rejected controls module does not unmount the shared garage');
+    assert.deepEqual(caught,['Character controls fixture import failed']);
+    await back();
+    assert.ok(document.querySelector('[data-vehicle-picker]'),'Back works after the import fails');
+    await click('[data-open-character]');
+    await click('[data-retry-character]');
+    assert.equal(attempts,2,'Retry starts a fresh lazy import');
+    assert.ok(document.querySelector('.hero-workshop-pending[role="status"]'));
+    assert.equal(document.querySelector('[role="alert"]'),null);
+    await back();
+    await act(async()=>retry.resolve({CharacterPage:Controls}));
+    assert.ok(document.querySelector('[data-vehicle-picker]'),'finishing a retry cannot reopen a view the player left');
+    await click('[data-open-character]');
+    assert.ok(document.querySelector('[data-recovered-character-controls]'));
+    assert.equal(attempts,2);
+    assert.equal(document.querySelector('canvas'),canvas);
+    assert.equal(document.querySelectorAll('canvas').length,1);
+  }finally{
+    retry.resolve({CharacterPage:Controls});
+    if(root)await act(async()=>root.unmount());
+    await vite?.close();dom.window.close();
+    for(const[key,value]of original){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}
+  }
+});

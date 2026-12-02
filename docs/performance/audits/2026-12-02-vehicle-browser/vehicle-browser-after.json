@@ -1,0 +1,612 @@
+{
+  "provenance": {
+    "revision": "1a68a2f3278119a99e6b0fdb50d7e9b17711f97b",
+    "baseline": false,
+    "node": "v24.22.3",
+    "harnessSha256": "b7c310d40bc1c53ccb430624c52217c06dbe81bc34b8424b9dd0040d48b5f223",
+    "fixtureSha256": "4ded0e451daa0d9774f31f3ed0c9a30551704863956476fdf52ed71eaee8d001",
+    "sourceSha256": {
+      "frontend/src/game/preview/VehiclePreview.tsx": "4da9965e04820d2652208e34e612e890c656b016c2dc698c3783c1485a9ef4e2",
+      "frontend/src/game/preview/StagedVehiclePreviewModel.tsx": "e78394c23c6798d6e6852af564852e62d6fa155fbdaf0d629f6ee0bcb754ea50",
+      "frontend/src/game/preview/VehiclePreviewModel.tsx": "b74161aefdbeabef635da4309f0a650a65713af3849a4af91daae38e4501f376",
+      "frontend/src/game/preview/FleetVehiclePreview.tsx": "178ef2ece0e1d3934424ed0546ddd1d1959f509d6f5d4ab9eee2a6a13987c4f6",
+      "frontend/src/game/preview/vehicleBrowsePolicy.ts": "a31f9b70e35093720e4c8fa66477ac2e3027b5515b8eaa33c62bdbd6f3d5713b",
+      "frontend/src/game/preview/vehicleBrowsePreviewStore.ts": "7ed039abf40c817c53b4e46a16f1ed644efd76d3689257ca47d6eb4e6fa31871",
+      "frontend/src/game/preview/VehicleReferencePreview.tsx": "3152857d43a7299b0628db3507072eade52b37246ccbe60cbe572661690947ff",
+      "frontend/src/vehicles/fleetAssets.ts": "53a8597306c4e09aea387266e527c188d7e89a2ab929df8a9f98e3ec16b5d7de",
+      "frontend/src/vehicles/fleetSeeds.json": "2b517ef74b81af2605d9062fa405747bdf173548c7010d43bb3e7503a1be252e",
+      "frontend/src/vehicles/generated/assetCatalog.json": "32af6712e14dd6925e80be433be16aef21694ad3b0e6de82ebfb0593c5414c10"
+    }
+  },
+  "method": "Production VehiclePreview route and stores in R3F/JSDOM, no generated showroom mapping; sequential choices with controlled GLTF completion. Real fleet cache and quality policy; substituted returned GLTF geometry.",
+  "limits": [
+    "These are loader request counts and file-byte budgets, not measured network transfers, load latency, decode duration, browser paint, GPU timing, or physical-device FPS.",
+    "MainMenu/HeroWorkshop click, save, and ownership behavior is covered by the separate audit-vehicle-workshop.mjs route harness. This harness starts at its VehiclePreview scene boundary.",
+    "GLTF responses contain fixture geometry. Seed counts are real but seed/far art is excluded from the chooser after separate visual inspection found damage. Authored full-model counts are read from installed GLB metadata only and are not runtime draw calls.",
+    "Near-tier budgets assume the release includes each optional near LOD; if absent, a cached/factory portrait remains the reference and no full asset is requested.",
+    "Compressed seed sizes describe that source payload alone, not incremental production bundle size or actual HTTP Content-Encoding.",
+    "Baseline restores frontend/src from the named revision; dependencies, Vite configuration and public asset files use this checkout."
+  ],
+  "inventory": [
+    {
+      "model": "tank",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/armored/tank/model.glb",
+        "bytes": 21282820,
+        "sha256": "bb4a5d63a134adfe0eb6d426bd8fa91e3c5a4a4656268b50120f28854d813452",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/armored/tank/lod-near.glb",
+        "bytes": 812404,
+        "sha256": "b4a0d12271de69ba7d2e5f4c3401b1cdc7e8e0946c09c97512fd9fb959e8797b",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 470,
+        "triangles": 1118,
+        "decodedBinaryBytes": 12348
+      }
+    },
+    {
+      "model": "ae86",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/ae86/model.glb",
+        "bytes": 2622332,
+        "sha256": "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8",
+        "evidence": "installed-file",
+        "installed": true,
+        "authoredGeometry": {
+          "meshes": 16,
+          "primitives": 37,
+          "trianglePrimitives": 37,
+          "triangles": 706225,
+          "materials": 21,
+          "images": 1,
+          "extensionsUsed": [
+            "KHR_draco_mesh_compression",
+            "EXT_texture_webp"
+          ]
+        }
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/ae86/lod-near.glb",
+        "bytes": 573172,
+        "sha256": "f252b4e4ee67a732f699e58608e507724bcf5e82b60f335be4acd6929993551a",
+        "evidence": "installed-file",
+        "installed": true,
+        "authoredGeometry": {
+          "meshes": 3,
+          "primitives": 3,
+          "trianglePrimitives": 3,
+          "triangles": 193910,
+          "materials": 3,
+          "images": 0,
+          "extensionsUsed": [
+            "KHR_draco_mesh_compression"
+          ]
+        }
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 2153,
+        "triangles": 3657,
+        "decodedBinaryBytes": 47778
+      }
+    },
+    {
+      "model": "brz",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/brz/model.glb",
+        "bytes": 18193436,
+        "sha256": "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d",
+        "evidence": "installed-file",
+        "installed": true,
+        "authoredGeometry": {
+          "meshes": 237,
+          "primitives": 259,
+          "trianglePrimitives": 259,
+          "triangles": 204815,
+          "materials": 53,
+          "images": 24,
+          "extensionsUsed": [
+            "KHR_draco_mesh_compression",
+            "KHR_materials_clearcoat",
+            "KHR_materials_emissive_strength",
+            "KHR_materials_specular",
+            "EXT_texture_webp",
+            "KHR_texture_transform"
+          ]
+        }
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/brz/lod-near.glb",
+        "bytes": 586208,
+        "sha256": "0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e",
+        "evidence": "installed-file",
+        "installed": true,
+        "authoredGeometry": {
+          "meshes": 3,
+          "primitives": 3,
+          "trianglePrimitives": 3,
+          "triangles": 111698,
+          "materials": 3,
+          "images": 0,
+          "extensionsUsed": [
+            "KHR_draco_mesh_compression"
+          ]
+        }
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 1533,
+        "triangles": 1357,
+        "decodedBinaryBytes": 26538
+      }
+    },
+    {
+      "model": "camaro",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/camaro/model.glb",
+        "bytes": 898140,
+        "sha256": "0e3b722299dc59bc5dacd4d30402acbb67ecb6cb57ea8a4aa1266a4bcd8ebbd3",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/camaro/lod-near.glb",
+        "bytes": 123616,
+        "sha256": "9af42fa8cf750dc571124133010f219e6c072e0767ef70649473aabdf224e7f6",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 527,
+        "triangles": 391,
+        "decodedBinaryBytes": 8670
+      }
+    },
+    {
+      "model": "supra",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/supra/model.glb",
+        "bytes": 9667316,
+        "sha256": "c960da459895ab0ef3ace5d7d37cb6fa5f6e7e4a34c64c9863196e23c5469819",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/supra/lod-near.glb",
+        "bytes": 344660,
+        "sha256": "aa339c6d44c4d1782acdd9a4f18264f7ce66e7b50fd88b65c683624948f4ad3a",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 1036,
+        "triangles": 1270,
+        "decodedBinaryBytes": 20052
+      }
+    },
+    {
+      "model": "mini",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/compact-cars/mini/model.glb",
+        "bytes": 15968192,
+        "sha256": "b4bf7b1a364ce35d1f538b427bdb861935609afad01ac7704b00c6668098d93d",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/compact-cars/mini/lod-near.glb",
+        "bytes": 466788,
+        "sha256": "41c08226f044824baa80a8089da185597eca6d93774b58c47e2e09875dc03bbc",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 580,
+        "triangles": 585,
+        "decodedBinaryBytes": 10470
+      }
+    },
+    {
+      "model": "fortuner",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/suvs/fortuner/model.glb",
+        "bytes": 12518964,
+        "sha256": "d98edec118b571dc6941ca70a499a550b3b88a0ca45ccc307db69387e33815c9",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/suvs/fortuner/lod-near.glb",
+        "bytes": 281400,
+        "sha256": "3fd37df19835b2f19cd32919bd8fc3297cb08f0f99bc0cdb46c6b4db40bdb14b",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 608,
+        "triangles": 579,
+        "decodedBinaryBytes": 10770
+      }
+    },
+    {
+      "model": "landcruiser",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/suvs/landcruiser/model.glb",
+        "bytes": 12709464,
+        "sha256": "bba0a5292b4598023aeab534db22110b3aa6d36bdf5143819b0f2d5944d2fcf1",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/suvs/landcruiser/lod-near.glb",
+        "bytes": 469752,
+        "sha256": "06d35e47665046c3911a04921752e32bb445a7f9afe5472374a3d613668952ee",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 772,
+        "triangles": 1024,
+        "decodedBinaryBytes": 15408
+      }
+    },
+    {
+      "model": "cx30",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/suvs/cx30/model.glb",
+        "bytes": 5604544,
+        "sha256": "59870c22b995bb8140476d35684cb76aa3dc21949907885bdff20dc047159c12",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/suvs/cx30/lod-near.glb",
+        "bytes": 302224,
+        "sha256": "b43fe180afb233aefe837ff06952a097c9b85d5c600b84a9275a385328a3598e",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 591,
+        "triangles": 1045,
+        "decodedBinaryBytes": 13362
+      }
+    },
+    {
+      "model": "sierra",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/pickups/sierra/model.glb",
+        "bytes": 17336676,
+        "sha256": "cdbfcf2ed76a7d0fc6dac5f19e1f6543f863f33afc09bb5bb76cc9323f1191ac",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/pickups/sierra/lod-near.glb",
+        "bytes": 561592,
+        "sha256": "fc3e4ac3e0f8d2e6f06832766290036dd9236fdf336316fc52edd767b5ab566a",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 3,
+        "vertices": 722,
+        "triangles": 995,
+        "decodedBinaryBytes": 14634
+      }
+    },
+    {
+      "model": "enforcer",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/police/enforcer/model.glb",
+        "bytes": 936124,
+        "sha256": "3cf2d79394a1e5b22b0d06744bd8f60f1c8b4da39a5b81efe3936f7183fd8e38",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/police/enforcer/lod-near.glb",
+        "bytes": 190020,
+        "sha256": "c38b8ca5dd3d52593cf6fd9aa4d66c2ba6321e31d9059c737512a3e838042488",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 321,
+        "triangles": 390,
+        "decodedBinaryBytes": 6192
+      }
+    },
+    {
+      "model": "interceptor",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/police/interceptor/model.glb",
+        "bytes": 1086100,
+        "sha256": "8042cf589a6e1cda4d8454729db334cbab5d47e7d5eea8268d37af608424facd",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/police/interceptor/lod-near.glb",
+        "bytes": 92552,
+        "sha256": "4e97f44edb74cd577286cef9e7bb76f3751881fd96e39da31a31e35f03c21d96",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 232,
+        "triangles": 198,
+        "decodedBinaryBytes": 3972
+      }
+    },
+    {
+      "model": "charger70",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/charger70/model.glb",
+        "bytes": 1316404,
+        "sha256": "5e0c410010b90668a57234701117051facd2198f318dfb9f879a3f228a222173",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/charger70/lod-near.glb",
+        "bytes": 214040,
+        "sha256": "d5d885e420b4adc501761c782a9caaeb2d9c3d048f5fd4f12cf9f976fb15b152",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 421,
+        "triangles": 732,
+        "decodedBinaryBytes": 9444
+      }
+    },
+    {
+      "model": "skyline34",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/sports-cars/skyline34/model.glb",
+        "bytes": 1243152,
+        "sha256": "80d8a84346795e59170c3d9bfa1c3f0d2c75a724976c1fac48fdad6559a6d374",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/sports-cars/skyline34/lod-near.glb",
+        "bytes": 244016,
+        "sha256": "d4595df967890d8b28c0e1568b4d9058df34cf621ec4740d6831d8e361e521be",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 361,
+        "triangles": 403,
+        "decodedBinaryBytes": 6750
+      }
+    },
+    {
+      "model": "timecar",
+      "hasSeed": true,
+      "full": {
+        "path": "/models/vehicles/land/specialty/timecar/model.glb",
+        "bytes": 1207624,
+        "sha256": "d721b692f4f3e9171a8c53c71d6f01322a18eaa1ed0349f6843d92a315773e11",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": {
+        "path": "/models/vehicles/land/specialty/timecar/lod-near.glb",
+        "bytes": 339896,
+        "sha256": "f94c5eef3e309c55867ebe57bb3aa17f3ace586043262cb9291798897b85e6f1",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "seed": {
+        "parts": 2,
+        "vertices": 255,
+        "triangles": 286,
+        "decodedBinaryBytes": 4776
+      }
+    },
+    {
+      "model": "hawaii-rescue",
+      "hasSeed": false,
+      "full": {
+        "path": "/models/vehicles/fleet/destroyers/hawaii-rescue/model.glb",
+        "bytes": 22400104,
+        "sha256": "bcce4a80eab6b66f396e995ab3d19f3206f9262aba5a8fc22ccc5093c700cd0a",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": null,
+      "seed": null
+    },
+    {
+      "model": "louisiana",
+      "hasSeed": false,
+      "full": {
+        "path": "/models/vehicles/fleet/carriers/louisiana/model.glb",
+        "bytes": 20346864,
+        "sha256": "78cedddaace5d6727151c0024fa09bb7f31b6ed138b93961b02323b70d7914b3",
+        "evidence": "git-lfs-pointer",
+        "installed": false
+      },
+      "near": null,
+      "seed": null
+    }
+  ],
+  "fleetSeedPayload": {
+    "models": 15,
+    "jsonBytes": 284893,
+    "gzipBytes": 144248,
+    "brotliBytes": 120840,
+    "decodedBinaryBytes": 211164
+  },
+  "budgets": {
+    "routeModels": [
+      "brz",
+      "mini",
+      "ae86",
+      "supra",
+      "sierra",
+      "camaro"
+    ],
+    "routeFullBytes": 64686092,
+    "routeNearBytes": 2656036,
+    "requestedBrowseAssetBytes": 2656036,
+    "allRosterFullBytes": 165338256,
+    "supportedRosterNearBytes": 5602340,
+    "unsupportedFullBytes": 42746968
+  },
+  "rows": [
+    {
+      "action": "enter-vehicle-before-response",
+      "model": "brz",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/sports-cars/brz/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "select-vehicle-before-response",
+      "model": "mini",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/compact-cars/mini/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "select-vehicle-before-response",
+      "model": "ae86",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/sports-cars/ae86/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "select-vehicle-before-response",
+      "model": "supra",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/sports-cars/supra/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "select-vehicle-before-response",
+      "model": "sierra",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/pickups/sierra/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "select-vehicle-before-response",
+      "model": "camaro",
+      "addedRequests": [
+        {
+          "kind": "lod",
+          "url": "/models/vehicles/land/sports-cars/camaro/lod-near.glb"
+        }
+      ],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": null,
+      "availableVehicle": null
+    },
+    {
+      "action": "customize-before-response",
+      "model": "brz",
+      "addedRequests": [
+        {
+          "kind": "full",
+          "url": "/models/vehicles/land/sports-cars/brz/model.glb"
+        }
+      ],
+      "visibleFleet": {
+        "model": "brz",
+        "tier": "near"
+      },
+      "publishedCoherentVehicle": "brz",
+      "visibleLoadedAsset": "/models/vehicles/land/sports-cars/brz/lod-near.glb",
+      "availableVehicle": null
+    },
+    {
+      "action": "back-to-roster",
+      "model": "brz",
+      "addedRequests": [],
+      "visibleFleet": null,
+      "publishedCoherentVehicle": null,
+      "visibleLoadedAsset": "/models/vehicles/land/sports-cars/brz/model.glb",
+      "availableVehicle": "brz"
+    }
+  ],
+  "invariants": {
+    "owner": "browser-audit-owner",
+    "defaultHero": "brz",
+    "backRetainsDetailedObject": true,
+    "backAddedRequests": 0,
+    "browseFullRequests": 0,
+    "browseLodRequests": 6,
+    "customizeAdditionalFullRequests": 1
+  }
+}

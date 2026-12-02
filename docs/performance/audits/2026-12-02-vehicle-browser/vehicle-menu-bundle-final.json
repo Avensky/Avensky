@@ -1,0 +1,161 @@
+{
+  "baseline": "0e920883adbffb87553ac01c5e2322ae747af810",
+  "sourceCheckpoint": "e32fab51f669387bfac77155adb0b88c3736079c",
+  "mode": "staging",
+  "node": "v24.22.3",
+  "command": "VITE_DEPLOY_ENV=staging VITE_RUST_WS_URL=wss://api-staging.avensky.com/ws/ VITE_PLAYER_ONBOARDING=1 node scripts/audit-startup-bundle.mjs --baseline 0e920883adbffb87553ac01c5e2322ae747af810 --mode staging --output /tmp/vehicle-browser-bundle-final.json",
+  "method": "Current Vite configuration and available asset metadata. A baseline, when requested, restores JavaScript, TypeScript, JSON and CSS source before transforms using that same configuration. Static manifest import closures of index.html and GameUI; each optional route reports its own static closure and additional files absent from Main. Dynamic descendants, runtime assets, HTML, fonts and transfer overhead are excluded; CSS is separate. Node zlib default gzip per file. These are build bytes, not startup latency, FPS, decoded memory or GPU residency.",
+  "routeUnionMethod": "Deduplicate emitted JavaScript filenames across the static Main closure and GarageParkedVehicle, then add HeroWorkshop and (for the updated supported-vehicle path) FleetVehiclePreview. This models a Main parked-car visit followed by Vehicle, including the optional preview module. It is an emitted-code budget, not a recorded browser transfer or latency; other dynamic descendants, GLBs, portraits and transfer protocol overhead are excluded.",
+  "result": {
+    "viteCompilations": "Both baseline and current completed successfully.",
+    "auditExitCode": 1,
+    "auditGate": "The same pre-existing roadCatalog world-collider chunk remains in Main in both snapshots; the script writes its report then fails this broader startup gate."
+  },
+  "harnessSha256": "7460b756c7e6b92b73f8db5095e1588eedccd7da73f4573c80c142e9ef8eec64",
+  "currentSourceSha256": {
+    "frontend/src/game/characters/CharacterPage.tsx": "8be1558f94277f0c9f5f519a274c9f31e4f4d887feeba007d3c3796037870426",
+    "frontend/src/game/characters/characterTabs.ts": "9ebc4e08ce188012755b1102f8af457f6f72282cebf4db62d9feaaba1b911585",
+    "frontend/src/game/heroes/HeroWorkshop.tsx": "9e4de0f2bd83cb5c909d1e8ac4675882fa589bb85e5c29dd6d3a6ac53ee22c5b",
+    "frontend/src/game/heroes/VehicleStudio.tsx": "d36b6c5b3a2744949b76b41db2ad35b75046fc4a22cb3ec5a01ef8bbfef226ab",
+    "frontend/src/game/heroes/heroWorkshop.css": "ce5b429f617e0abcbc3261fd5d01e96d0bc8ecb1ba2c636c412e35ad736cb551",
+    "frontend/src/game/preview/FleetVehiclePreview.tsx": "178ef2ece0e1d3934424ed0546ddd1d1959f509d6f5d4ab9eee2a6a13987c4f6",
+    "frontend/src/game/preview/GarageParkedVehicle.tsx": "44db5e884ed4b730d48a9d475af9c9521f43173df1b797cab3237c0255928a68",
+    "frontend/src/game/preview/StagedVehiclePreviewModel.tsx": "e78394c23c6798d6e6852af564852e62d6fa155fbdaf0d629f6ee0bcb754ea50",
+    "frontend/src/game/preview/VehiclePreview.tsx": "4da9965e04820d2652208e34e612e890c656b016c2dc698c3783c1485a9ef4e2",
+    "frontend/src/game/preview/VehicleReferencePreview.tsx": "3152857d43a7299b0628db3507072eade52b37246ccbe60cbe572661690947ff",
+    "frontend/src/game/preview/fleetVehicleLayout.ts": "6623b47de768d808f2cf9edc92ac655701813d0a0cc1dcc18d190a8f2e2c952f",
+    "frontend/src/game/preview/prepareGarageFleetVehicle.ts": "a9c266d325daa97a355b6356d79c9ff4183d13e8e1782392d45e5372e1fb13e5",
+    "frontend/src/game/preview/vehicleBrowsePolicy.ts": "a31f9b70e35093720e4c8fa66477ac2e3027b5515b8eaa33c62bdbd6f3d5713b",
+    "frontend/src/game/preview/vehicleBrowsePreviewStore.ts": "7ed039abf40c817c53b4e46a16f1ed644efd76d3689257ca47d6eb4e6fa31871"
+  },
+  "fullReportSha256": "ef208982dc26a7b4f260b13957222feda777478d4b7ab68861cfee23ee698a77",
+  "intermediateCandidate": {
+    "description": "The first complete candidate statically imported FleetVehiclePreview. The emitted-bundle audit caught the fleet payload moving into Main; the final candidate defers that module with scoped reference fallbacks.",
+    "stagedSourceSha256": "82554783aceb26fb5cd989cc1898874c6141eb1e290b2a76c99a810ded3e637c",
+    "throughMainStaticGzipBytes": 1376394,
+    "deltaFromBaselineGzipBytes": 151505,
+    "limit": "Main already dynamically loads a parked-car module using the fleet cache. Static-closure growth alone does not establish an equal increase in actual session downloads."
+  },
+  "before": {
+    "initialJavaScript": {
+      "bytes": 2706415,
+      "gzipBytes": 722162
+    },
+    "throughMainStaticJavaScript": {
+      "bytes": 4216340,
+      "gzipBytes": 1224889
+    },
+    "worldColliderChunksThroughMain": [
+      "assets/roadCatalog-C_soGAqZ.js"
+    ],
+    "workshop": {
+      "entry": {
+        "path": "assets/HeroWorkshop-DtD_1vJK.js",
+        "bytes": 205450,
+        "gzipBytes": 67916
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 214280,
+        "gzipBytes": 71732
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 70185,
+        "gzipBytes": 13591
+      },
+      "inInitialClosure": false,
+      "inMainClosure": false
+    },
+    "character": null,
+    "fleetPreview": null,
+    "modeledMainWithParkedCarJavaScript": {
+      "bytes": 4507618,
+      "gzipBytes": 1372534
+    },
+    "modeledVehicleAfterParkedMainJavaScript": {
+      "bytes": 214280,
+      "gzipBytes": 71732
+    },
+    "modeledThroughVehicleJavaScript": {
+      "bytes": 4721898,
+      "gzipBytes": 1444266
+    },
+    "characterInWorkshopClosure": false
+  },
+  "after": {
+    "initialJavaScript": {
+      "bytes": 2706795,
+      "gzipBytes": 722315
+    },
+    "throughMainStaticJavaScript": {
+      "bytes": 4227097,
+      "gzipBytes": 1231219
+    },
+    "worldColliderChunksThroughMain": [
+      "assets/roadCatalog-C_soGAqZ.js"
+    ],
+    "workshop": {
+      "entry": {
+        "path": "assets/HeroWorkshop-nA18Cxhs.js",
+        "bytes": 80968,
+        "gzipBytes": 27089
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 94537,
+        "gzipBytes": 33591
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 35074,
+        "gzipBytes": 7590
+      },
+      "inInitialClosure": false,
+      "inMainClosure": false
+    },
+    "character": {
+      "entry": {
+        "path": "assets/CharacterPage-Cz5-wBhe.js",
+        "bytes": 126676,
+        "gzipBytes": 42430
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 133658,
+        "gzipBytes": 46030
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 38594,
+        "gzipBytes": 8176
+      },
+      "inInitialClosure": false,
+      "inMainClosure": false
+    },
+    "fleetPreview": {
+      "entry": {
+        "path": "assets/FleetVehiclePreview-CK89_W5w.js",
+        "bytes": 5814,
+        "gzipBytes": 2876
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 293278,
+        "gzipBytes": 148764
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 0,
+        "gzipBytes": 0
+      },
+      "inInitialClosure": false,
+      "inMainClosure": false
+    },
+    "modeledMainWithParkedCarJavaScript": {
+      "bytes": 4519911,
+      "gzipBytes": 1379764
+    },
+    "modeledVehicleAfterParkedMainJavaScript": {
+      "bytes": 100351,
+      "gzipBytes": 36467
+    },
+    "modeledThroughVehicleJavaScript": {
+      "bytes": 4620262,
+      "gzipBytes": 1416231
+    },
+    "characterInWorkshopClosure": false
+  }
+}

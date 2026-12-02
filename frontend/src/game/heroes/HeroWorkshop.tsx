@@ -1,10 +1,11 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { createWardrobeToolbarNavigation, wardrobeFocusGroup } from "../characters/wardrobeToolbarNavigation";
 import { WardrobeImmersion } from "../characters/WardrobeImmersion";
 import { WardrobeToolbarHints } from "../characters/WardrobeToolbarHints";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
@@ -26,7 +27,8 @@ import {HeroRoster} from "../alpha/HeroRoster";
 import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
-import {GROWTH_TABS,WARDROBE_TABS,CharacterPage,type CharacterTab} from "../characters/CharacterPage";
+import {GROWTH_TABS,WARDROBE_TABS,type CharacterTab} from "../characters/characterTabs";
+import {useVehicleBrowsePreview} from "../preview/vehicleBrowsePreviewStore";
 import {PreviewZoom} from "../preview/PreviewZoom";
 import {PreviewVisibilityToggle} from "../preview/PreviewVisibilityToggle";
 import {GaragePreviewControls} from "../preview/GaragePreviewControls";
@@ -54,6 +56,7 @@ import "./heroAbilities.css";
 import "./heroWorkshop.css";
 import "../../theme/vehicleStudio.css";
 
+const createCharacterPage=()=>lazy(()=>import("../characters/CharacterPage").then(module=>({default:module.CharacterPage})));
 const NO_OWNED_SKINS:string[]=[];
 const NO_VEHICLE_PARTS:VehicleStudioPart[]=[];
 const NO_VEHICLE_MOD_STAGES:Record<string,number>={};
@@ -119,6 +122,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const characterTab:CharacterTab=visibleCharacterTabs.some(tab=>tab.id===selectedCharacterTab)
   ?selectedCharacterTab:visibleCharacterTabs[0].id;
  const [characterReady,setCharacterReady]=useState(false);
+ const [CharacterPage,setCharacterPage]=useState(createCharacterPage);
+ const [characterLoadAttempt,setCharacterLoadAttempt]=useState(0);
  const wardrobeNavigation=useRef<WardrobeNavigation>(null);
  const [wardrobeToolbars]=useState(createWardrobeToolbarNavigation);
  const beforeCharacterClose=useRef<()=>Promise<boolean>>(null);
@@ -155,6 +160,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [studioFooter,setStudioFooter]=useState<ReactNode|null>(null);
  const [vehicleModStages,setVehicleModStages]=useState<Record<string,Record<string,number>>>({});
  const availableParts=useVehicleStudioStore(s=>s.availableVehicle===definition?.vehicle?s.availableParts:NO_VEHICLE_PARTS);
+ const detailedVehicleAvailable=useVehicleStudioStore(s=>s.availableVehicle===vehicle);
+ const browseVehicleVisible=useVehicleBrowsePreview(s=>s.visibleVehicle===vehicle);
+ const referencePreview=Boolean(vehicle&&!detailedVehicleAvailable&&!browseVehicleVisible);
  const openedParts=useVehicleStudioStore(s=>s.parts);
  const wipersReady=useBrzCabinStudio(s=>s.wipersReady);
  const panelsHidden=useGarageDrive(s=>s.panelsHidden);
@@ -343,6 +351,15 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
+ const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${definition.name} reference preview`}>
+  <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
+  <figcaption><strong>{definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":`Reference preview. Open Customize to inspect this ${marine?"vessel":"vehicle"} in 3D.`}</span></figcaption>
+ </figure>;
+ const retryCharacter=()=>{
+  setCharacterReady(false);
+  setCharacterPage(createCharacterPage);
+  setCharacterLoadAttempt(attempt=>attempt+1);
+ };
  return <><section {...pressOwner} ref={root} data-preserve-touch-layout={characterOpen||undefined}
   onFocusCapture={characterOpen?event=>wardrobeToolbars.remember(event.target):undefined}
   onPointerUpCapture={event=>{
@@ -371,8 +388,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
         tablistClassName="hero-pick-tabs" onTabChange={next=>setRole(next as WorkshopFilter)}
         idPrefix="hero-workshop-role" panelId="hero-workshop-role-panel"/>}
   <div className="hero-selection-stage hero-workshop-body">
-   {characterOpen&&<CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab}
-    beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation}/>}
+   {characterOpen&&<AssetBoundary resetKey={JSON.stringify([owner,characterSlot,characterLoadAttempt])}
+    fallback={<div className="hero-workshop-pending menu-panel-frame" role="alert"><p>Character controls couldn’t load.</p><div data-controller-row><GameButton variant="menu" onPress={retryCharacter} data-retry-character>Retry</GameButton></div></div>}>
+    <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame" role="status">Preparing character controls…</p>}>
+     <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab}
+       beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation}/>
+    </Suspense>
+   </AssetBoundary>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker={stationEntry||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview" ref={observeWorkshopViewport} data-workshop-viewport>
@@ -383,12 +405,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
          <p>Hold {inputDevice==="touch"?"Set Main":"X"} to set your favorite.</p>
         </div>
       </section>}
+      {vehicleReference}
         {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
-        {definition&&<PreviewZoom visibilityToggle/>}
+        {definition&&(referencePreview?<div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>:<PreviewZoom visibilityToggle/>)}
     </div>
     <HeroRoster showFilters={false} allowBoats selected={hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}/>
    </div>}
-   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??NO_VEHICLE_MOD_STAGES} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter}>
+   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??NO_VEHICLE_MOD_STAGES} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter} preview={vehicleReference}>
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
     {studioTab==="performance"&&<VehicleMods key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??NO_VEHICLE_MOD_STAGES} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {studioTab==="paint"&&(paintable?<>

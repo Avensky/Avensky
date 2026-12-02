@@ -35,6 +35,7 @@ import { isCompactPreview } from "./previewBudget";
 import { garageCamera, useGarageDrive } from "./garageDriveStore";
 import { GARAGE_STATIONS } from "./garageStations";
 import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
+import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { GaragePanelTarget, garageDoorForEmote, garagePanelForEmote } from "../characters/garageInteractions";
 
 const DRIVER_STAGE_CAMERA: [number, number, number] = [2.8, 2.5, 5.8];
@@ -106,6 +107,8 @@ export function VehiclePreview({
   const favorite = useSelectionStore(s => s.getSelectedVehicle().id);
   const workshop = screen === "heroes";
   const garageTab = useVehicleStudioStore(s => s.activeTab);
+  const detailedVehicle = useVehicleStudioStore(s => s.availableVehicle);
+  const browseVehicle = useVehicleBrowsePreview(s => s.visibleVehicle);
   const garageOpen = workshop && garageTab !== null;
   const garageView = useGarageDrive(s => workshop && !wardrobeOpen ? garageCamera(s) : "Showroom");
   const garageStation = useGarageDrive(s => garageOpen && s.stage !== "idle");
@@ -151,7 +154,12 @@ export function VehiclePreview({
   const settledVehicle = vehicleResult?.id;
   const vehicleReady = useCallback((id: string) => setVehicleResult({ id, available: true }), []);
   const vehicleMissing = useCallback((id: string) => setVehicleResult({ id, available: false }), []);
-  const showPlatform = Boolean(vehicleId && vehicleResult?.available && vehicleId === settledVehicle && !characterOnly);
+  const hasStageVehicle = Boolean(vehicleId && (!workshop || browseVehicle === vehicleId || detailedVehicle === vehicleId));
+  // A failed detail request does not invalidate the painted exterior retained
+  // beneath it. Keep its turntable and framing ready when returning to browse.
+  const stageReady = Boolean(hasStageVehicle && vehicleId === settledVehicle
+    && (vehicleResult?.available || (workshop && browseVehicle === vehicleId)));
+  const showPlatform = stageReady && !characterOnly;
   const [roomReady, setRoomReady] = useState(false);
   useEffect(() => () => onRoomReadyChange?.(false), [onRoomReadyChange]);
   const roomSettled = useCallback(() => {
@@ -159,7 +167,10 @@ export function VehiclePreview({
     onRoomReadyChange?.(true);
   }, [onRoomReadyChange]);
   const waitingForCar = Boolean(vehicleId && vehicleId !== settledVehicle);
-  const loadLabel = waitingForCar && !characterOnly ? "Summoning vehicle" : !roomReady ? "Preparing garage" : null;
+  const waitingForDetails = workshop && (garageOpen || vehicleEmotes) && vehicleId && detailedVehicle !== vehicleId
+    && !(vehicleResult?.id === vehicleId && !vehicleResult.available);
+  const loadLabel = waitingForCar && !characterOnly ? "Summoning vehicle"
+    : waitingForDetails && !characterOnly ? "Preparing vehicle details" : !roomReady ? "Preparing garage" : null;
   const { width, height } = useThree(s => s.size);
   const compact = isCompactPreview(width);
   const requestFrame = useThree(s => s.invalidate);
@@ -399,7 +410,7 @@ export function VehiclePreview({
         position.copy(target).add(offset);
       }
     }
-    if (area?.width && area.height && !wardrobeOpen && garageView === "Showroom" && !stationActive && vehicleId === settledVehicle && vehicleResult?.available) {
+    if (area?.width && area.height && !wardrobeOpen && garageView === "Showroom" && !stationActive && stageReady) {
       const bounds = findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb")?.userData.showroomBounds as ShowroomBounds | undefined;
       if (bounds && bounds.radius > 0) {
         target.y = bounds.centerY;

@@ -1,0 +1,93 @@
+{
+  "baseline": "d100b14766aba158be28242ca180b72c40b6a677",
+  "mode": "staging",
+  "node": "v24.22.3",
+  "command": "VITE_DEPLOY_ENV=staging VITE_RUST_WS_URL=wss://api-staging.avensky.com/ws/ VITE_PLAYER_ONBOARDING=1 node scripts/audit-startup-bundle.mjs --baseline d100b14 --mode staging --output /tmp/vehicle-browser-bundle.json",
+  "scope": "Historical early UI-only snapshot, superseded by vehicle-menu-bundle-final.json. The original baseline transform did not restore changed CSS; do not use its CSS numbers as the final baseline.",
+  "method": "Sequential baseline and working-tree Vite builds using the same installed dependencies, Vite config and local asset environment. Bytes are emitted JavaScript/CSS and separately gzip-compressed files, not browser latency or frame rate.",
+  "result": {
+    "builds": "Both baseline and current Vite compilations succeeded.",
+    "auditGate": "Exit 1 after writing the report: pre-existing roadCatalog world-collider chunk remains in the Main closure in both snapshots."
+  },
+  "uiSourceSha256": {
+    "src/game/heroes/HeroWorkshop.tsx": "84027eb16610b5c449c5859a3343569ddca4b4920aea22509f76dd313c4277e0",
+    "src/game/heroes/heroWorkshop.css": "d658a3df8ac933dc4ca5eab57a3ea3ef3b73a30bdd386e819a6843fc63cbfaea",
+    "src/game/characters/CharacterPage.tsx": "8be1558f94277f0c9f5f519a274c9f31e4f4d887feeba007d3c3796037870426",
+    "src/game/characters/characterTabs.ts": "9ebc4e08ce188012755b1102f8af457f6f72282cebf4db62d9feaaba1b911585"
+  },
+  "before": {
+    "initialJavaScript": {
+      "bytes": 2672754,
+      "gzipBytes": 714315
+    },
+    "throughMainJavaScript": {
+      "bytes": 4189175,
+      "gzipBytes": 1219831
+    },
+    "workshop": {
+      "entry": {
+        "path": "assets/HeroWorkshop-C-amuq4I.js",
+        "bytes": 207858,
+        "gzipBytes": 68857
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 216688,
+        "gzipBytes": 72671
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 71111,
+        "gzipBytes": 13745
+      }
+    },
+    "character": null,
+    "worldColliderChunksThroughMain": [
+      "assets/roadCatalog-C_soGAqZ.js"
+    ]
+  },
+  "after": {
+    "initialJavaScript": {
+      "bytes": 2672841,
+      "gzipBytes": 714362
+    },
+    "throughMainJavaScript": {
+      "bytes": 4189734,
+      "gzipBytes": 1220364
+    },
+    "workshop": {
+      "entry": {
+        "path": "assets/HeroWorkshop-Br6GU9xW.js",
+        "bytes": 80397,
+        "gzipBytes": 26897
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 93966,
+        "gzipBytes": 33398
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 34841,
+        "gzipBytes": 7551
+      }
+    },
+    "character": {
+      "entry": {
+        "path": "assets/CharacterPage-CjYRHkVo.js",
+        "bytes": 126590,
+        "gzipBytes": 42406
+      },
+      "incrementalJavaScriptAfterMain": {
+        "bytes": 133572,
+        "gzipBytes": 46006
+      },
+      "incrementalCssAfterMain": {
+        "bytes": 38594,
+        "gzipBytes": 8176
+      },
+      "inInitialClosure": false,
+      "inMainClosure": false,
+      "inWorkshopClosure": false
+    },
+    "worldColliderChunksThroughMain": [
+      "assets/roadCatalog-C_soGAqZ.js"
+    ]
+  }
+}

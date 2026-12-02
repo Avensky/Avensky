@@ -41,23 +41,12 @@ import { BRZ_GARAGE_ENABLED } from "../preview/brzCabin";
 import { useVehicleStudioStore, type VehicleStudioPart } from "../heroes/vehicleStudioStore";
 import { EmoteCreator } from "./EmoteCreator";
 import { CREATED_EMOTE_ID, readCreatedEmotes } from "./emoteAuthoring";
-
-export const WARDROBE_TABS = [
-  { id: "appearance", label: "Apparel" }, { id: "body", label: "Body" }, { id: "accessories", label: "Accessories" },
-] as const;
-export const GROWTH_TABS = [
-  { id: "attributes", label: "Stats" }, { id: "traits", label: "Traits" },
-  { id: "specialties", label: "Interests" }, { id: "style", label: "Style" },
-  { id: "talents", label: "Talents" }, { id: "voice", label: "Voice" },
-  { id: "body", label: "Body" }, { id: "emotes", label: "Emotes" },
-] as const;
+import type { CharacterTab } from "./characterTabs";
+export { WARDROBE_TABS, GROWTH_TABS, CHARACTER_TABS, type CharacterTab } from "./characterTabs";
 
 function isBuildTab(tab: CharacterTab): tab is CreatorBuildSection {
   return tab === "voice" || BUILD_SECTIONS.some(section => section === tab);
 }
-export const CHARACTER_TABS = [...GROWTH_TABS, ...WARDROBE_TABS.filter(tab => tab.id !== "body")] as const;
-export type CharacterTab = typeof CHARACTER_TABS[number]["id"];
-
 const PREVIEW_CAST = CHARACTERS.map(item => ({ gender: item.gender, choice: { id: item.id, outfit: item.outfits[0].id } }));
 const BODY_CAMERAS = ["Full body", "Hair", "Face", "Eyes", "Makeup", "Hands"] as const;
 const VEHICLE_EMOTE_CAMERAS = [...CHARACTER_CAMERAS, "Whole car"] as const;

@@ -60,6 +60,13 @@ function bodyEditor(click) {
   return { open, active, pick };
 }
 
+// These tests exercise the loaded editor's controls and save behavior. The
+// separately held cold import and Back behavior live in vehicle-browse-ui.
+async function loadCharacterWorkshop(load) {
+  await load('game/characters/CharacterPage.tsx');
+  return load('game/heroes/HeroWorkshop.tsx');
+}
+
 test("Character station opens each growth tab and keeps rank edits when switching views", async () => {
   const { close } = characterTestDom();
   const originalAudio = Object.getOwnPropertyDescriptor(globalThis, "Audio");
@@ -67,7 +74,7 @@ test("Character station opens each growth tab and keeps rank edits when switchin
   try {
     vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
     const load = path => vite.ssrLoadModule("/src/" + path);
-    const { HeroWorkshop } = await load("game/heroes/HeroWorkshop.tsx");
+    const { HeroWorkshop } = await loadCharacterWorkshop(load);
     const { DEFAULT_CHARACTER } = await load("game/characters/characterCatalog.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { useSocialStore: social } = await load("store/social/socialStore.ts");
@@ -196,7 +203,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
       }],
     });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
-    const { HeroWorkshop } = await load('game/heroes/HeroWorkshop.tsx');
+    const { HeroWorkshop } = await loadCharacterWorkshop(load);
     const { readLocalCharacter } = await load('game/characters/localOutfits.ts');
     const { useUIStore: ui } = await load('store/menus/uiStore.ts');
     const { useSocialStore: social } = await load('store/social/socialStore.ts');
@@ -1108,7 +1115,7 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
   try {
     vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
     const load = path => vite.ssrLoadModule('/src/' + path);
-    const { HeroWorkshop } = await load('game/heroes/HeroWorkshop.tsx');
+    const { HeroWorkshop } = await loadCharacterWorkshop(load);
     const { GameController } = await load('controls/GameController.ts');
     const { Keyboard } = await load('controls/Keyboard.ts');
     const { DEFAULT_CHARACTER } = await load('game/characters/characterCatalog.ts');
@@ -1267,7 +1274,7 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
   try {
     vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});
     const load = path => vite.ssrLoadModule('/src/' + path);
-    const {HeroWorkshop} = await load('game/heroes/HeroWorkshop.tsx');
+    const {HeroWorkshop} = await loadCharacterWorkshop(load);
     const {DEFAULT_CHARACTER} = await load('game/characters/characterCatalog.ts');
     const {useSocialStore: social} = await load('store/social/socialStore.ts');
     const {useUIStore: ui} = await load('store/menus/uiStore.ts');
@@ -1334,7 +1341,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
   try {
     vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});
     const load = path => vite.ssrLoadModule('/src/' + path);
-    const {HeroWorkshop} = await load('game/heroes/HeroWorkshop.tsx');
+    const {HeroWorkshop} = await loadCharacterWorkshop(load);
     const {DEFAULT_CHARACTER} = await load('game/characters/characterCatalog.ts');
     const {useUIStore: ui} = await load('store/menus/uiStore.ts');
     const {useSocialStore: social} = await load('store/social/socialStore.ts');
