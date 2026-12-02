@@ -1,6 +1,6 @@
-import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type Object3D } from "three";
+import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, type BufferGeometry, type Object3D } from "three";
 
-import { makeManeFront } from "./fittedWardrobe/maneFront.ts";
+import { seatManeRoots } from "./fittedWardrobe/maneFront.ts";
 import { curlyLocksGeometry, isCurlyCut } from "./fittedWardrobe/curlyScalp.ts";
 
 // Blender and the shipped Vesper GLB serialize the same bind pose in different joint orders.
@@ -25,11 +25,11 @@ export function fitsHairRig(source: Object3D | undefined, actor: Skeleton | unde
   return Boolean(source && actor && hairBindings(source, actor));
 }
 
-export function bindFittedHair(source: Object3D | undefined, actor: Skeleton) {
+export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, face?: BufferGeometry) {
   if (!source) return;
   const bindings = hairBindings(source, actor);
   if (!bindings) return;
-  const group = Object.assign(new Group(), { maneFront: undefined as SkinnedMesh | undefined });
+  const group = new Group();
   group.name = source.name;
   for (const { mesh, bones } of bindings) {
     if (!Array.isArray(mesh.material) && mesh.material.name.endsWith("Crown backing")) continue;
@@ -37,23 +37,14 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton) {
     if (isCurlyCut(source.name) && mesh.material instanceof MeshStandardMaterial && mesh.material.map?.channel === 3) {
       const locks = curlyLocksGeometry(source.name, mesh.geometry);
       if (locks) {
-        bound.geometry = locks;
+        bound.geometry = face && source.name === "Curly_01" ? seatManeRoots(locks, face) : locks;
         group.userData.curlyScalp = source.name;
+        group.userData.maneHairline = bound.geometry.userData.maneHairline;
       }
     }
     bound.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix);
     bound.frustumCulled = false;
     group.add(bound);
-    if (source.name === "Curly_01" && !group.maneFront && bound.geometry !== mesh.geometry) {
-      const headJoint = bones.findIndex(bone => bone.name === "head");
-      if (headJoint >= 0) {
-        const front = bound.clone(false);
-        front.geometry = makeManeFront(headJoint);
-        front.name = front.geometry.name;
-        group.add(front);
-        group.maneFront = front;
-      }
-    }
   }
   return group;
 }

@@ -20,7 +20,6 @@ import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
 import { prepareSpaceBunsHairline, shapeSpaceBunsFringe, softenSpaceBunsCards } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
 import { isCurlyCut, prepareCurlyScalp } from "./fittedWardrobe/curlyScalp";
-import { featherManeFront } from "./fittedWardrobe/maneFront";
 import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -83,7 +82,11 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const hat = root.getObjectByName("ACC_HAT");
   const bonnet = female ? prepareVillageBonnet(hat) : undefined;
   const actorBody = getWardrobeActorBody(root);
-  const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton) : undefined;
+  let scalpSurface: BufferGeometry | undefined;
+  if (hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
+    if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
+  });
+  const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
   if (fittedHair) root.add(fittedHair);
   const mia = fittedHair?.name === "Mia_01" ? fittedHair : undefined;
   const curlyHair = fittedHair?.name.startsWith("Curly_") ?? false;
@@ -139,10 +142,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
-        if (curlyHair) {
-          fitCurlyCards(fittedHair.name, copy, object !== fittedHair.maneFront && Boolean(fittedHair.userData.curlyScalp));
-          if (object === fittedHair.maneFront) featherManeFront(copy);
-        }
+        if (curlyHair) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp), fittedHair.userData.maneHairline);
         if (fittedHair.name === "Space_Buns") {
           softenSpaceBunsCards(copy);
           shapeSpaceBunsFringe(copy);
@@ -191,7 +191,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
   const fittedHairline = face && (curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
-    ? prepareCurlyScalp(curlyScalp, face, curlAtlas)
+    ? prepareCurlyScalp(curlyScalp, face, curlAtlas, fittedHair?.userData.maneHairline)
     : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
   if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
   const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
@@ -246,7 +246,6 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
       releaseMiaFit?.();
-      fittedHair?.maneFront?.geometry.dispose();
       hairMaterials.forEach(material => material.dispose());
       disposeVillageNeckBows?.();
       stockSkin.forEach(geometry => geometry.dispose());

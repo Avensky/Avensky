@@ -104,17 +104,28 @@ test("each curl underlayer shares its hairline with the seated curls and follows
   assert.equal(lines.size, 3);
 });
 
-test("Loose Curl Mane binds a persistent front layer to the head in the fitted skeleton's joint order", async () => {
-  const { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh, Vector3 } = await import("three");
+test("the actual mane roots follow the equipped forehead and retain their rig without a separate fringe", async () => {
+  const { Bone, BufferAttribute, BufferGeometry, DoubleSide, Group, Ray, Skeleton, SkinnedMesh, SphereGeometry, Vector3 } = await import("three");
+  const { MeshBVH } = await import("three-mesh-bvh");
   const { bindFittedHair } = await import("../src/game/characters/fittedHair.ts");
-  const { featherManeFront } = await import("../src/game/characters/fittedWardrobe/maneFront.ts");
+  const { prepareCurlyScalp } = await import("../src/game/characters/fittedWardrobe/curlyScalp.ts");
   const neck = new Bone(), head = new Bone();
-  neck.name = "neck"; head.name = "head"; neck.add(head);
-  head.position.y = 1.55;
+  neck.name = "neck"; head.name = "head"; neck.add(head); head.position.y = 1.55;
   neck.updateMatrixWorld(true);
   const actor = new Skeleton([neck, head]), sourceRig = new Skeleton([head, neck]);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(67500 * 3), 3));
+  const geometry = new BufferGeometry(), count = 67500;
+  const points = new BufferAttribute(new Float32Array(count * 3), 3);
+  const uv = new BufferAttribute(new Float32Array(count * 2), 2);
+  const weights = new BufferAttribute(new Float32Array(count * 4), 4);
+  for (let i = 0; i < count; i++) {
+    points.setXYZ(i, .022, 1.646, .097);
+    uv.setXY(i, (i % 3) / 2, (i % 16) / 15);
+    weights.setX(i, 1);
+  }
+  geometry.setAttribute("position", points);
+  geometry.setAttribute("uv3", uv);
+  geometry.setAttribute("skinIndex", new BufferAttribute(new Uint16Array(count * 4), 4));
+  geometry.setAttribute("skinWeight", weights);
   geometry.setIndex(new BufferAttribute(new Uint32Array(79502 * 3).fill(37107, 48466 * 3), 1));
   const map = new Texture();
   map.channel = 3;
@@ -122,35 +133,39 @@ test("Loose Curl Mane binds a persistent front layer to the head in the fitted s
   const mesh = new SkinnedMesh(geometry, material);
   mesh.bind(sourceRig);
   const source = new Group();
-  source.add(mesh);
-  source.name = "Curly_01";
-  const fit = bindFittedHair(source, actor);
-  const front = fit.maneFront;
-  assert.ok(front?.isSkinnedMesh);
-  assert.equal(front.parent, fit);
-  assert.equal(front.skeleton, fit.children[0].skeleton);
-  assert.equal(front.material.map, map);
-  const count = front.geometry.attributes.position.count;
-  assert.equal(front.geometry.attributes.uv3.count, count);
-  front.geometry.computeBoundingBox();
-  const { min, max } = front.geometry.boundingBox;
-  assert.ok(min.x < -.04 && max.x > .04 && min.y > 1.575 && min.z > .03);
-  const sampleIndex = Math.floor(count / 2);
-  const rest = front.getVertexPosition(sampleIndex, new Vector3());
+  source.add(mesh); source.name = "Curly_01";
+  const face = new SphereGeometry(.083, 48, 32).translate(0, 1.59, .009);
+  const fit = bindFittedHair(source, actor, face);
+  assert.equal(fit.children.length, 1);
+  const locks = fit.children[0];
+  const sample = 8000; // First UV row of the left temple lock.
+  const rest = locks.getVertexPosition(sample, new Vector3());
+  const ray = new Ray(new Vector3(0, rest.y, .009), new Vector3(rest.x, 0, rest.z - .009).normalize());
+  const skin = new MeshBVH(face, { indirect: true }).raycastFirst(ray, DoubleSide);
+  assert.ok(Math.abs(skin.point.distanceTo(rest) - .0008) < .00001);
+  assert.equal(points.getY(sample), Math.fround(1.646));
+  assert.equal(locks.geometry.getAttribute("position").getY(sample + 12), points.getY(sample + 12));
+  const faceShader = { ...ShaderLib.standard, uniforms: {} }, lockShader = { ...ShaderLib.standard, uniforms: {} };
+  const faceMaterial = new MeshStandardMaterial(), lockMaterial = material.clone();
+  prepareCurlyScalp("Curly_01", faceMaterial, map, fit.userData.maneHairline);
+  fitCurlyCards("Curly_01", lockMaterial, true, fit.userData.maneHairline);
+  faceMaterial.onBeforeCompile(faceShader); lockMaterial.onBeforeCompile(lockShader);
+  assert.equal(faceShader.uniforms.curlyEdge.value, lockShader.uniforms.curlyEdge.value);
+  assert.equal(fit.userData.maneHairline.length, 36);
+  assert.equal(bindFittedHair(source, actor, face).children[0].geometry, locks.geometry);
+  const smaller = new SphereGeometry(.076, 48, 32).translate(0, 1.59, .009);
+  const other = bindFittedHair(source, actor, smaller).children[0].getVertexPosition(sample, new Vector3());
+  assert.ok(rest.distanceTo(other) > .005);
   for (const yaw of [-.45, .45]) {
     head.rotation.y = yaw;
     neck.updateMatrixWorld(true);
     const expected = rest.clone().sub(head.position).applyQuaternion(head.quaternion).add(head.position);
-    assert.ok(front.getVertexPosition(sampleIndex, new Vector3()).distanceTo(expected) < 1e-6);
+    assert.ok(locks.getVertexPosition(sample, new Vector3()).distanceTo(expected) < 1e-6);
   }
-  const feather = material.clone();
-  featherManeFront(feather);
-  assert.equal(feather.transparent, true);
-  assert.equal(feather.depthWrite, false);
-  assert.equal(material.alphaTest, .28);
-  source.name = "Curly_03";
-  assert.equal(bindFittedHair(source, actor).maneFront, undefined);
-  source.name = "Curly_01";
+  let disposed = 0;
+  locks.geometry.addEventListener("dispose", () => disposed++);
+  face.dispose(); geometry.dispose();
+  assert.equal(disposed, 1);
   geometry.setIndex([0, 0, 0]);
-  assert.equal(bindFittedHair(source, actor).maneFront, undefined);
+  assert.equal(bindFittedHair(source, actor, smaller).children[0].geometry, geometry);
 });
