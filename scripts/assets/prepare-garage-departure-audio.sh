@@ -24,7 +24,7 @@ done
 clip() {
   local input=$1 start=$2 length=$3 output_name=$4 filters=$5
   ffmpeg -nostdin -hide_banner -loglevel error -y -ss "$start" -i "$input" -t "$length" \
-    -map_metadata -1 -af "$filters" -ar 44100 -ac 1 -c:a libmp3lame -q:a 3 "$output/$output_name.mp3"
+    -map_metadata -1 -af "$filters,alimiter=limit=0.70:level=false:latency=true" -ar 44100 -ac 1 -c:a libmp3lame -q:a 3 "$output/$output_name.mp3"
 }
 
 # Preserve the low end of the exhaust while removing subsonic rumble.
@@ -35,9 +35,9 @@ clip "$belt" 3.70 0.45 belt 'volume=9dB,afade=t=in:d=0.012,afade=t=out:st=0.30:d
 clip "$engine" 41.10 9.50 engine-pull 'highpass=f=29,afade=t=in:d=0.42,afade=t=out:st=8.70:d=0.80'
 
 loop() {
-  local input=$1 start=$2 length=$3 overlap=$4 channels=$5 output_name=$6
+  local input=$1 start=$2 length=$3 overlap=$4 channels=$5 output_name=$6 gain=$7
   ffmpeg -nostdin -hide_banner -loglevel error -y -ss "$start" -i "$input" -t "$length" \
-    -af highpass=f=29 -ar 44100 -ac "$channels" -c:a pcm_s16le "$work/loop.wav"
+    -af "highpass=f=29,volume=${gain}dB" -ar 44100 -ac "$channels" -c:a pcm_s16le "$work/loop.wav"
   python3 - "$work/loop.wav" "$work/seam.wav" "$overlap" <<'PYTHON'
 import array
 import sys
@@ -72,5 +72,5 @@ PYTHON
     -c:a libmp3lame -q:a 3 "$output/$output_name.mp3"
 }
 
-loop "$engine" 52 5 0.4 1 engine-idle
-loop "$harbor" 18 24 1.5 2 harbor
+loop "$engine" 52 5 0.4 1 engine-idle 5
+loop "$harbor" 18 24 1.5 2 harbor 12
