@@ -1,93 +1,112 @@
-import { BufferGeometry, Float32BufferAttribute, MathUtils, type MeshStandardMaterial, Uint16BufferAttribute } from "three";
+import { BufferGeometry, DoubleSide, MathUtils, Ray, Vector3 } from "three";
+import { MeshBVH } from "three-mesh-bvh";
+import { curlyHairlineHeight, curlyEdgeUniform } from "./curlyScalp.ts";
 
-// Vesper's front scalp in bind space, sampled every 15 degrees from the centre.
-// Hairline height above 1.5 m and radii 10 mm below, at, and 20 mm above it, all in mm.
-const forehead = [
-  [119, 89.3, 84.9, 67.8],
-  [118, 87.3, 83.1, 66.8],
-  [111, 83.4, 80.0, 68.5],
-  [94.5, 77.7, 76.4, 71.4],
-  [76, 70.6, 70.5, 70.1],
+// Front lock islands in the verified Curly_01 export. First vertex, vertex count,
+// attachment angle, signed half-width (degrees) and first turn drop (mm).
+const frontLocks = [
+  [7994,174,-52,-8,8], [22340,174,-43,-9,12], [27660,174,-36,9,6], [6950,174,-29,9,8],
+  [7124,174,-21,-8,4], [7298,174,-14,9,6], [30474,156,-8,8,2], [11030,156,-2,8,4],
+  [30799,156,4,8,3], [10562,156,10,9,6], [6254,174,17,8,4], [6428,174,24,-9,7],
+  [6602,174,31,8,8], [10718,156,38,9,11], [11687,189,45,8,8], [11498,189,53,8,12],
 ];
+const surfaceOptions = { indirect: true, setBoundingBox: false };
+const cached = new WeakMap<BufferGeometry, WeakMap<BufferGeometry, BufferGeometry>>();
 
-function scalpPoint(angle: number, height: number, clearance: number) {
-  const step = Math.min(4, Math.abs(angle) / (Math.PI / 12));
-  const index = Math.min(3, Math.floor(step));
-  const [line, below, at, above] = forehead[index].map((value, i) => MathUtils.lerp(value, forehead[index + 1][i], step - index));
-  // Interpolate the actual curvature through all three measured depths.
-  const radius = (below * height * (height - 20) / 300 - at * (height + 10) * (height - 20) / 200
-    + above * height * (height + 10) / 600 + clearance) * .001;
-  return [radius * Math.sin(angle), 1.5 + (line + height) * .001, .009 + radius * Math.cos(angle)];
-}
-
-// The underlying traced scalp supplies continuous coverage. Let the ends of
-// these overlapping locks thin into it instead of cutting a row of solid tips.
-export function featherManeFront(material: MeshStandardMaterial) {
-  material.transparent = true;
-  material.depthWrite = false;
-  material.alphaTest = .012;
-  material.forceSinglePass = true;
-  const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "|mane-front";
-  material.onBeforeCompile = function (shader, renderer) {
-    previous.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <alphatest_fragment>", `
-      float phase = 1190. * vMapUv.x + 2. * sin(18. * vMapUv.y + 27. * vMapUv.x);
-      float fiber = .5 + .5 * cos(phase) * (1. - smoothstep(.6, 2.8, fwidth(phase)));
-      float edges = smoothstep(.092,.113,vMapUv.x) * (1.-smoothstep(.156,.180,vMapUv.x));
-      float ends = 1.-smoothstep(.32,.58,vMapUv.y);
-      diffuseColor.a *= edges * ends * mix(1., fiber, smoothstep(.25,.54,vMapUv.y));
-      #include <alphatest_fragment>
-    `);
-  };
-  material.needsUpdate = true;
-}
-
-export function makeManeFront(headJoint: number) {
-  const position: number[] = [], uv: number[] = [], indices: number[] = [];
-  const joints: number[] = [], weights: number[] = [];
-  const steps = 9;
-  // A few curved wisps cross the edge of the denser root layer at uneven intervals.
-  const curls = [-.68, -.39, -.18, .055, .34, .61];
-  const roots = 39;
-  for (let i = 0; i < roots + curls.length; i++) {
-    const wisp = i >= roots;
-    const wave = Math.sin(i * 2.37);
-    const detail = .5 + .5 * Math.cos(i * 1.73);
-    const tipAngle = wisp ? curls[i - roots] : (i - 19) * .042 + .014 * wave;
-    const temple = MathUtils.smoothstep(Math.abs(tipAngle), .59, .84);
-    const sweep = (tipAngle < -.045 ? -1 : 1) * (.18 + .15 * detail) * (1 - .55 * temple);
-    const tipHeight = (wisp ? -5.8 : -5.3) + 2.7 * wave;
-    const start = position.length / 3;
-    for (let row = 0; row <= steps; row++) {
-      const t = row / steps;
-      const arch = Math.sin(Math.PI * t);
-      const bend = wisp ? .068 * Math.sin(5.5 * t) : (.035 + .024 * detail) * Math.sin(t * 4.4 + i * .37);
-      const angle = tipAngle + sweep * (1 - t) + bend * arch;
-      const height = MathUtils.lerp(21 + 4 * detail, tipHeight, wisp ? 1 - (1 - t) ** 1.4 : t)
-        + (wisp ? 2.0 * Math.sin(t * 2 * Math.PI) : 2.3 * arch * wave);
-      const width = (wisp ? .014 + .006 * detail : .045 + .014 * detail) * (1 - .85 * MathUtils.smoothstep(t, .60, 1));
-      for (let side = -1; side <= 1; side++) {
-        const lift = 1.6 + ((wisp ? 4.6 : 3.8) + 1.6 * detail) * arch + (1 - Math.abs(side)) * .55 * arch;
-        position.push(...scalpPoint(angle + side * width, height, lift));
-        uv.push(.136 + .006 * wave + side * .039, .11 + t * (wisp ? .46 : .475));
-        joints.push(headJoint, 0, 0, 0);
-        weights.push(1, 0, 0, 0);
+// UV3 runs from the attachment to the tip on each island. Seat the original
+// root and the first turn of the lock, then ease back into its authored drape.
+export function seatManeRoots(locks: BufferGeometry, face: BufferGeometry) {
+  const previous = cached.get(face)?.get(locks);
+  if (previous) return previous;
+  const uv = locks.getAttribute("uv3");
+  if (!uv || locks.getAttribute("position").count !== 37107 || !face.index) return locks;
+  const line = curlyEdgeUniform("Curly_01").value;
+  const surface = new MeshBVH(face, surfaceOptions);
+  const ray = new Ray(), original = new Vector3(), fitted = new Vector3();
+  const geometry = locks.clone();
+  const points = geometry.getAttribute("position"), normals = geometry.getAttribute("normal");
+  const normal = new Vector3();
+  const contact = line.map(() => 0);
+  for (const [first, count, degrees, halfWidth, dropMm] of frontLocks) {
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (let i = first; i < first + count; i++) {
+      u0 = Math.min(u0, uv.getX(i)); u1 = Math.max(u1, uv.getX(i));
+      v0 = Math.min(v0, uv.getY(i)); v1 = Math.max(v1, uv.getY(i));
+    }
+    if (u1 === u0 || v1 === v0) { geometry.dispose(); return locks; }
+    const root = new Vector3();
+    let samples = 0;
+    for (let i = first; i < first + count; i++) {
+      if ((uv.getY(i) - v0) / (v1 - v0) > .026) continue;
+      root.add(original.fromBufferAttribute(points, i));
+      samples++;
+    }
+    root.divideScalar(samples);
+    for (let i = first; i < first + count; i++) {
+      const along = (uv.getY(i) - v0) / (v1 - v0);
+      if (along >= .205) continue;
+      const across = 2 * (uv.getX(i) - u0) / (u1 - u0) - 1;
+      original.fromBufferAttribute(points, i);
+      const bend = MathUtils.smoothstep(along, .012, .085);
+      const sweep = MathUtils.clamp((original.x - root.x) * 450, -20, 20);
+      const width = MathUtils.lerp(.55, 1, bend);
+      const angle = MathUtils.degToRad(degrees + halfWidth * width * across + sweep * bend);
+      const curlHeight = MathUtils.clamp((original.y - root.y) * .80, -.001 * dropMm, .022);
+      // The visible first turn sweeps a few millimetres over the forehead
+      // before feeding back into the hanging ringlet.
+      const roll = Math.sin(Math.PI * MathUtils.clamp((along - .012) / .16, 0, 1));
+      const height = curlyHairlineHeight(line, angle) + curlHeight * bend - (.008 + .0015 * across) * roll;
+      ray.direction.set(-Math.sin(angle), 0, -Math.cos(angle));
+      ray.origin.set(0, height, .009).addScaledVector(ray.direction, -.18);
+      const hit = surface.raycastFirst(ray, DoubleSide);
+      if (!hit) { geometry.dispose(); return locks; }
+      const clearance = .00080 + (.003 + .005 * (1 - across * across)) * MathUtils.smoothstep(along, .012, .12);
+      fitted.copy(hit.point).addScaledVector(ray.direction, -clearance);
+      fitted.lerp(original, MathUtils.smoothstep(along, .055, .205));
+      // Interpolation across two points on a rounded head can cut through the skin.
+      // Constrain the blended position at its own angle, including the temples.
+      if (along > .055) {
+        const radius = Math.hypot(fitted.x, fitted.z - .009);
+        ray.direction.set(-fitted.x / radius, 0, (.009 - fitted.z) / radius);
+        ray.origin.set(0, fitted.y, .009).addScaledVector(ray.direction, -.18);
+        const under = surface.raycastFirst(ray, DoubleSide);
+        if (under) {
+          const base = .18 - under.distance;
+          const gap = radius - base;
+          const hugging = 1 - MathUtils.smoothstep(along, .09, .205);
+          const clearance = MathUtils.lerp(Math.max(.0043, gap), MathUtils.clamp(gap, .0043, .006), hugging);
+          fitted.addScaledVector(ray.direction, gap - clearance);
+        }
       }
-      if (row === 0) continue;
-      for (let column = 0; column < 2; column++) {
-        const a = start + (row - 1) * 3 + column;
-        indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
+      points.setXYZ(i, fitted.x, fitted.y, fitted.z);
+      if (along <= .105) {
+        const bearing = Math.atan2(fitted.x, fitted.z - .009);
+        const sector = Math.round(MathUtils.radToDeg(bearing) / 10 + 36) % 36;
+        contact[sector] = Math.max(contact[sector], curlyHairlineHeight(line, bearing) - fitted.y);
+      }
+      if (normals && hit.normal) {
+        const free = MathUtils.smoothstep(along, .055, .205);
+        normal.fromBufferAttribute(normals, i).lerp(hit.normal.normalize(), 1 - free).normalize();
+        normals.setXYZ(i, normal.x, normal.y, normal.z);
       }
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.name = "Loose Curl Mane front strands";
-  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
-  geometry.setAttribute("uv3", new Float32BufferAttribute(uv, 2));
-  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(joints, 4));
-  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
+  // Continue the dyed scalp under the seated first turn. Only that contact band
+  // contributes, so hanging lengths cannot paint the forehead or the ears.
+  geometry.userData.maneHairline = line.map((height, i) => height - Math.max(0,
+    .60 * contact[i] + .20 * (contact[(i + 35) % 36] + contact[(i + 1) % 36]) - .001));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const byLocks = cached.get(face) ?? new WeakMap<BufferGeometry, BufferGeometry>();
+  cached.set(face, byLocks);
+  byLocks.set(locks, geometry);
+  function release() {
+    face.removeEventListener("dispose", release);
+    locks.removeEventListener("dispose", release);
+    byLocks.delete(locks);
+    geometry.dispose();
+  }
+  locks.addEventListener("dispose", release);
+  face.addEventListener("dispose", release);
   return geometry;
 }
