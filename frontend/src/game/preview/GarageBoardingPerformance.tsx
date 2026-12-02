@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
-import { useGarageParking } from "./garageParkingStore";
+import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 import { boardGarageCar } from "./boardGarageCar";
 
 export function GarageBoardingPerformance({ model, characterId }: { model: VehicleModelId; characterId?: string }) {
@@ -44,7 +44,7 @@ export function GarageBoardingPerformance({ model, characterId }: { model: Vehic
       if (!actor?.isGroup || !driver || actorAsset?.rigId !== characterId || !actorAsset?.available ||
           vehicle?.userData.model !== model || !vehicle.children[0]?.children.length) return;
       try {
-        boarding.current = boardGarageCar(actor, driver, model);
+        boarding.current = boardGarageCar(actor, driver, model, garageDepartureAudio());
       } catch (error) {
         session.failDeparture(error instanceof Error ? error.message : "The character could not reach the driver door.");
         return;

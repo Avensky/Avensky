@@ -9,7 +9,7 @@ import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { approachBay, bodySpan, initialGaragePose, moveGarageCar, rearClearOfBays, type CarFootprint } from "./garageParkingPhysics";
 import { GarageDepartureDrive } from "./garageDepartureRoute";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { bindParkingWake, readParkingInput, useGarageParking } from "./garageParkingStore";
+import { bindParkingWake, garageDepartureAudio, readParkingInput, useGarageParking } from "./garageParkingStore";
 
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { garageParkingObstacles } from "./garageServiceLayout";
@@ -113,7 +113,14 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
       if (wanted >= 0) setGarageBayOpen(wanted, true);
       activeBay.current = wanted;
     }
-    if (cleared && phase === "rolling") { parked.speed = 0; session.reachApron(); }
+    if (phase === "rolling") {
+      garageDepartureAudio()?.move(parked.speed, wanted >= 0 && garageBayOpening(wanted) > .06);
+      if (cleared) {
+        garageDepartureAudio()?.apron();
+        parked.speed = 0;
+        session.reachApron();
+      }
+    }
     if (cleared && !outside.current && session.driving) {
       parked.speed = 0;
       void session.depart(vehicle.heroId);

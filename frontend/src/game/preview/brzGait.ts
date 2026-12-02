@@ -53,6 +53,7 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
   const shoe = new Quaternion(), roll = new Quaternion(), carAxis = new Quaternion();
   const reset = () => { root.position.y = height; rest.forEach(({ joint, rotation }) => joint.quaternion.copy(rotation)); };
   return {
+    footfall(distance: number) { return Math.max(0, Math.floor(distance / span + 1e-7)); },
     sample(distance: number) {
       reset();
       const index = Math.min(count - 1, Math.floor(distance / span));

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { loadWorldEntry, reloadGameFiles, worldEntryFailure } from "../alpha/worldEntryLoading";
+import { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { ParkingInput } from "./garageParkingPhysics";
 
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
@@ -33,10 +34,12 @@ export type DeparturePhase = "boarding" | "rolling" | "outside";
 export type GarageParkingView = "chase" | "driver";
 type Cinematic = {
   abort: AbortController;
+  audio?: ReturnType<typeof startGarageDepartureAudio>;
   exit: () => void;
   fail: (reason: Error) => void;
 };
 let cinematic: Cinematic | undefined;
+export const garageDepartureAudio = () => cinematic?.audio;
 
 // Pin identity before the lazy import, not after it finally arrives. A roster
 // switch while code is in flight cannot deploy the old car for a new career.
@@ -76,6 +79,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     void outside.catch(() => {});
     const run: Cinematic = { abort: new AbortController(), exit, fail };
     cinematic = run;
+    run.audio = startGarageDepartureAudio(run.abort.signal);
     const sameChoice = sameGarageChoice();
     const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();
