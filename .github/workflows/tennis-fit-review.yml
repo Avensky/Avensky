@@ -2,7 +2,9 @@ name: Deliver the fitted tennis dress
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/tennis-fit-review.yml']
+    paths:
+      - '.github/workflows/tennis-fit-review.yml'
+      - 'packages/wardrobe-catalog/tennis-export.json'
 permissions: {}
 jobs:
   staging-role:
