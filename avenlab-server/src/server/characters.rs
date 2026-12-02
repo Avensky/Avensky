@@ -191,26 +191,32 @@ mod tests {
 
     #[test]
     fn staging_character_voice_equip_saves_only_the_active_character_voice() {
-        let mut data = SocialData::default();
-        let (owner, _) = data.authenticate(None, "Voice Test").unwrap();
-        let profile = data.profiles.get_mut(&owner).unwrap();
-        let choice = style_choice("street", "female").unwrap();
-        profile.progression.character = Some(choice.clone());
-        profile.active_character = Some(owner.clone());
-        profile.characters.insert(owner.clone(), SavedCharacter {
-            name: "Voice Test".into(), style: "street".into(), voice_profile: None, voice_pace: None, inactive: None,
-        });
-        let request = |voice: &str, pace: &str| json!({ "voice_profile": voice, "voice_pace": pace });
-        assert!(equip_voice(profile, "another-slot", &request("bright", "brisk")).is_err());
-        assert!(equip_voice(profile, &owner, &request("grounded", "brisk")).is_err());
-        assert!(equip_voice(profile, &owner, &request("bright", "unknown")).is_err());
-        equip_voice(profile, &owner, &request("hana", "brisk")).unwrap();
-        assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
-        let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
-        database::save(&path, &data).unwrap();
-        let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
-        assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(CharacterVoiceProfile::Hana));
-        assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
-        std::fs::remove_file(path).unwrap();
+        for (body, voice, previous, other, expected) in [
+            ("female", "yui", "hana", "ren", CharacterVoiceProfile::Yui),
+            ("male", "ren", "grounded", "yui", CharacterVoiceProfile::Ren),
+        ] {
+            let mut data = SocialData::default();
+            let (owner, _) = data.authenticate(None, "Voice Test").unwrap();
+            let profile = data.profiles.get_mut(&owner).unwrap();
+            let choice = style_choice("street", body).unwrap();
+            profile.progression.character = Some(choice.clone());
+            profile.active_character = Some(owner.clone());
+            profile.characters.insert(owner.clone(), SavedCharacter {
+                name: "Voice Test".into(), style: "street".into(), voice_profile: None, voice_pace: None, inactive: None,
+            });
+            let request = |voice: &str, pace: &str| json!({ "voice_profile": voice, "voice_pace": pace });
+            assert!(equip_voice(profile, "another-slot", &request(voice, "brisk")).is_err());
+            assert!(equip_voice(profile, &owner, &request(other, "brisk")).is_err());
+            assert!(equip_voice(profile, &owner, &request(voice, "unknown")).is_err());
+            equip_voice(profile, &owner, &request(previous, "natural")).unwrap();
+            equip_voice(profile, &owner, &request(voice, "brisk")).unwrap();
+            assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
+            let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
+            database::save(&path, &data).unwrap();
+            let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
+            assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(expected));
+            assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
+            std::fs::remove_file(path).unwrap();
+        }
     }
 }

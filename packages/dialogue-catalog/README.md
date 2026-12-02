@@ -31,13 +31,13 @@ The versioned JSON is independent of the voice engine and the runtime.
 
 Open **Settings → Audio** to choose an audition voice and line, then play or
 stop the preview. Character creation and Audio settings use the same fixed
-English takes for four existing garage, wardrobe, vehicle and playful lines.
+voice-specific takes for four existing garage, wardrobe, vehicle and playful lines.
 The clips play on demand and stop when the player changes sample or voice,
 leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
-higher has the highest rank. The creator shows five female or four male voices
+higher has the highest rank. The creator shows six female or five male voices
 based on the current body and remembers each body's draft selection. Players
 can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
 speed while preserving pitch. Audio settings can switch between the two lists and defaults to the equipped
@@ -109,9 +109,11 @@ Harbor radio rotates three fictional items at UTC midnight. A character can comm
 
 Layout reactions follow the server's successful save. Room lights, floor, neon and theme react to actual local preference changes. Wardrobe reactions follow the existing equip acknowledgment. Idle opportunities observe the existing 90-second spacing across these rooms and stop while a menu covers the scene.
 
-Under **Character → Voice**, Hana · Japanese uses Japanese speech and the existing English subtitles. Her line to her older brother is also available in the audition picker under **Family · Big brother**. All character voices have a humming sample, a family memory and an opening-line preview.
+Under **Character → Voice**, Hana (gentle), Yui (playful) and Ren (warm, low) speak Japanese with English captions. Each has a distinct reading of **Family · Big brother** and **Idle · Humming**. Yui says お兄ちゃん and Ren uses the familiar 兄ちゃん. All character voices have a humming sample, a family memory and an opening-line preview.
 
-The original English lines are in the main catalog. The Japanese recording script is in `garage-ja.v1.json`, keyed to the same caption IDs. The new English takes use the stock Pocket and Kokoro voices and versions credited above. Hana uses Kokoro's stock `jf_alpha`, Misaki 0.9.4 Cutlet and UniDic Lite. All new assets are synthetic, mono 24 kHz MP3s mastered to a −19 LUFS target and a −2 dBTP ceiling. The ZIPs in `frontend/src/game/dialogue/packs` hold the new takes by voice. Vite serves and builds a separately hashed MP3 for each line. The browser downloads only individual takes for the equipped voice. Japanese pronunciation and speaker quality still need human listening on physical devices.
+The original English lines are in the main catalog. The Japanese recording script is in `garage-ja.v1.json`, keyed to the same caption IDs. The new English takes use the stock Pocket and Kokoro voices and versions credited above. Hana uses Kokoro's stock `jf_alpha`. Yui blends 68% `jf_tebukuro` with 32% `jf_alpha` at 1.06× speed. Ren uses `jm_kumo` at 1.01×. The Japanese frontend uses Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Regenerate Yui and Ren with `python scripts/generate-garage-ja.py --model <onnx> --voices <bin>`. Their phrasing overrides live in `garage-ja-variants.v1.json`.
+
+[Kokoro's voice credits](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md#japanese) link Yui's and Ren's stock voice sources to the [Koniwa collection](https://github.com/koniwa/koniwa), readings by Television Nishinippon (TNC) announcers of [手袋を買いに](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__tebukurowokaini.txt) and [蜘蛛の糸](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__kumonoito.txt) respectively, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Avensky uses the stock voice embeddings to synthesize its original dialogue. All new assets are synthetic, mono 24 kHz MP3s mastered to a −19 LUFS target and a −2 dBTP ceiling. The ZIPs in `frontend/src/game/dialogue/packs` hold the new takes by voice. Vite serves and builds a separately hashed MP3 for each line. The browser downloads only individual takes for the equipped voice. Japanese pronunciation and speaker quality still need human listening on physical devices.
 
 ## Director and local UI
 
