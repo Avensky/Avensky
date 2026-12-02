@@ -73,14 +73,14 @@
     "id": "pants-01-finish-garage",
     "label": "Front-laced trousers (garage)",
     "url": "/models/characters/female/wardrobe/pants/candidates/pants-01.garage.glb",
-    "sha256": "c4638c07cecf21fe4ee8e15a2f027d85177d643c5ce811e5d286f5296bb1931d",
-    "size": 655504
+    "sha256": "aaf41b046f9dc784bee39a5ae88e5609a8e7584d7c111bddf092f1f110bcc16a",
+    "size": 642892
   },
   {
     "id": "pants-01-finish-mobile",
     "label": "Front-laced trousers (mobile)",
     "url": "/models/characters/female/wardrobe/pants/candidates/pants-01.mobile.glb",
-    "sha256": "e248d7d22336d1f51dbb3db7cfca0b47b4d7e5ca4492471fae6069b7aabb352d",
-    "size": 492628
+    "sha256": "4ac040999893d86a37cebfa7a08bec40e28f9a1cee9b454d5750349ffa355553",
+    "size": 486364
   }
 ]
