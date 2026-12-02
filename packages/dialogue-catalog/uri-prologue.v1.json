@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "speaker": "uri",
+  "voiceProfile": "uri-workshop-v1",
+  "voiceDescription": "Original synthetic male workshop voice from stock Kokoro voices; no user voice clone or portrait likeness is implied.",
+  "lines": [
+    { "id": "uri.offer.001", "text": "Hey, I'm Uri. Welcome to Avensky Tech. If you're looking for a start, I've got a delivery that needs a driver." },
+    { "id": "uri.loan.001", "text": "Catch. That car's on loan for the job. Inez is waiting at the parts shop. Bring it back in one piece." },
+    { "id": "uri.reminder.001", "text": "Inez has the details. Follow the west avenue to her parts shop. And remember, smooth is fast." },
+    { "id": "uri.finished.001", "text": "Nice work. A promise kept is a good start. There's always room for another gearhead at Avensky Tech." },
+    { "id": "uri.legacy.001", "text": "Good to see you. There's always room for another gearhead here. Come and find me when you've caught up with Inez." }
+  ]
+}

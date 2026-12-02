@@ -45,6 +45,7 @@ mod social;
 mod world_sessions;
 mod hub;
 mod harbor_delivery;
+mod uri;
 mod world_scheduler;
 
 use crate::{physics::SIMULATION_HZ, server::Server};

@@ -36,11 +36,11 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
   const room = useNetworkStore(s => s.room_id);
   const vehicle = useNetworkStore(s => s.getMe()?.vehicle_id);
   const walking = useHubStore(s => s.world === room && Boolean(s.actors[player]));
-  const drivingBrz = useHubStore(s => s.world !== null && s.world === room && vehicle === "brz" && !s.actors[player]);
+  const drivingVehicle = useHubStore(s => s.world !== null && s.world === room && Boolean(vehicle && s.walkingVehicles.includes(vehicle)) && !s.actors[player]);
   return (
     <>
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
-      <HubHud drivingBrz={drivingBrz} walking={walking} />
+      <HubHud drivingVehicle={drivingVehicle} walking={walking} />
       {touch && (
         <button className="touch-pause-button" type="button" aria-label="Pause menu" onClick={useUIStore.getState().openPause}>
           Pause

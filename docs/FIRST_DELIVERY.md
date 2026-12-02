@@ -1,17 +1,30 @@
 # Harbor Gate: First Delivery
 
-This is the first playable slice of **Enough for the Weekend**, Q04 in [Borrowed Keys](STORY_PROGRESSION.md). It builds the working neighborhood and shared quest authority before connecting Nico's borrowed car, the rookie race and the full opening chapter. The pilot is available to an existing career in the official Harbor Gate room; it does not mark Q01–Q03 complete or issue a starter car.
+This is the first playable slice of **Enough for the Weekend**, Q04 in [Borrowed Keys](STORY_PROGRESSION.md). It builds the working neighborhood and shared quest authority before connecting Nico's borrowed race car, the rookie race and the full opening chapter. [AVENSKY TECH Yard](TECH_YARD.md) now introduces new careers to this job through Uri's delivery loan. The pilot remains in the official Harbor Gate room; it does not mark Q01–Q03 complete or issue an owned starter car.
 
 ## Play the job
 
-1. Select your character, choose the **BRZ** in the existing garage's Vehicle station and choose **Enter World**. The current on-foot pilot supports the BRZ. Follow the First Delivery objective toward Inez's parts shop on the west avenue.
+1. Select your character and a supported road car in the existing garage's Vehicle station, then choose **Enter World**. A new career meets Uri at the shared AVENSKY TECH Yard and accepts the delivery keys first. The loan records the actual selected car. Follow the First Delivery objective toward Inez's parts shop on the west avenue.
 2. Park on clear ground and get out. Approach Inez on foot, then use **F**, controller **Y**, or the touch interaction button to talk. Accept the delivery during your conversation turn.
 3. Follow the objective to the marked shipment at the quay. Approach on foot and collect it. You can drive or walk between the two stops.
-4. Return to Inez, talk and hand over the parts. The server records completion and pays **$500 Cash once for that character career**. Cash is separate from existing match Credits.
+4. Return to Inez, talk and hand over the parts. The server records completion and pays **500 AVB once for that character career**. AvenBits (AVB) is separate from existing match Credits.
+
+The currency rename preserves every existing amount and receipt at 1:1. The
+serialized `cash` fields continue to store and transmit the same AvenBits
+balance; a previously earned 500 remains 500 AVB and does not become eligible
+for another grant. Match Credits and their prices remain unchanged. Continue
+from [the AvenBits economy](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits)
+for the Bitcoin-inspired identity, progression values and planned store bundles.
+
+Existing accepted or completed deliveries remain valid without replaying Uri's
+new introduction. A loan-backed run requires the recorded road-car model; the
+HUD identifies it if the player switches to another car. Match role kits and
+the saved garage favorite remain independent. The supported on-foot vehicles
+are advertised by the server, so the client must not keep a BRZ-only gate.
 
 The exchange stays in the shared world. If Inez is already talking to another player, wait for the short turn to end. If another driver takes the shipment first, the crate disappears for everyone and returns after **60 seconds**. Waiting does not reserve the next crate. You can leave the stop and return; a late or repeated request cannot take the already-consumed generation.
 
-The job survives leaving and reconnecting to the same compatible Harbor revision. If the admitted world or map revision changes, an unfinished cargo entitlement returns to collection with an instruction to collect a replacement crate; a completed receipt and earned Cash remain intact. Another player's collection does not complete your job, and another player's delivery does not pay you. The current pilot has one personal recipient per successful claim; party credit and repeatable delivery contracts are later work.
+The job survives leaving and reconnecting to the same compatible Harbor revision. If the admitted world or map revision changes, an unfinished cargo entitlement returns to collection with an instruction to collect a replacement crate; a completed receipt and earned AvenBits remain intact. Another player's collection does not complete your job, and another player's delivery does not pay you. The current pilot has one personal recipient per successful claim; party credit and repeatable delivery contracts are later work.
 
 ## Build the environment and quest together
 
@@ -41,9 +54,9 @@ node scripts/sync-world-builder-map.mjs
 node scripts/build-driving-map.mjs
 ```
 
-That rebuild starts from Harbor Canal Blue and the generator; it replaces the generated Harbor Gate file. Keep World Builder edits in their saved/exported draft and use the supported installation path for those edits. Do not run the generator over an edited exported map and assume it preserves those changes. Geometry test drives in personal editor worlds do not authorize the official Harbor's Cash reward.
+That rebuild starts from Harbor Canal Blue and the generator; it replaces the generated Harbor Gate file. Keep World Builder edits in their saved/exported draft and use the supported installation path for those edits. Do not run the generator over an edited exported map and assume it preserves those changes. Geometry test drives in personal editor worlds do not authorize the official Harbor's AvenBits reward.
 
-**Apply & Test Drive** defaults to an isolated editor test session. A user with the existing `edit_main_world` permission can choose **Save World & Test Drive** for the official Harbor only when that target has no connected players. The saved definition is used when the Harbor runtime is next created; an older runtime retained for reconnect must first be released. Leave the editor and enter the official Harbor in the BRZ to test the rewarded job against the admitted revision. A personal copy of the map cannot issue that reward.
+**Apply & Test Drive** defaults to an isolated editor test session. A user with the existing `edit_main_world` permission can choose **Save World & Test Drive** for the official Harbor only when that target has no connected players. The saved definition is used when the Harbor runtime is next created; an older runtime retained for reconnect must first be released. Leave the editor and enter the official Harbor in a supported road car to test the rewarded job against the admitted revision. Use the recorded model for an active Uri loan. A personal copy of the map cannot issue that reward.
 
 For a repository publication, export the map, curate the change into the Harbor source/generator, rebuild the derived files and pass the freshness checks. Installing an exported file alone without reconciling its source will fail the generator check. Source changes, saved-world overrides and an active runtime are distinct states; always verify the revision actually admitted by the server.
 
@@ -53,13 +66,13 @@ The pilot extends the existing social request connection and the existing persis
 
 | Boundary | Required behavior |
 | --- | --- |
-| Career | Quest stage, carried entitlement and Cash follow the stable active career; changing character must not transfer them |
+| Career | Quest stage, carried entitlement and AvenBits follow the stable active career; changing character must not transfer them |
 | World | Actions belong to the currently admitted official Harbor room and compatible anchor revision |
 | Interaction | The server checks its own grounded walker position, proximity and clear reach; client coordinates or a UI button are not evidence |
 | Shared shipment | The server arbitrates the first valid claimant, consumes one generation and persists the next availability time |
 | Conversation | Inez has one 15-second exchange at a time, with explicit cancellation and disconnect/expiry recovery; a short 3-second cooldown gives the next driver an opening |
-| Reward | Completion and the one-time $500 grant commit together through existing persistence; retries return the recorded state |
-| Presentation | The journal, marker, crate and Cash readout reflect confirmed state; an expired local countdown does not itself spawn a crate or pay money |
+| Reward | Completion and the one-time 500 AVB grant commit together through existing persistence; retries return the recorded state |
+| Presentation | The journal, marker, crate and AvenBits readout reflect confirmed state; an expired local countdown does not itself spawn a crate or pay money |
 
 The command family is `quest_get`, `quest_talk`, `quest_accept`, `quest_collect`, `quest_deliver` and `quest_cancel`. Mutations include the current world and map revision; collection also includes the spawn generation. `map_snapshot.data.map_revision` is the SHA-256 of the complete admitted map/collider definition, not just the two anchor positions. Admission commits a sequence advance when that bundle changes. Personalized `social_state.data.quest` and command results carry the viewer's progress plus public NPC/shipment availability. Another career's quest history or balance is not part of that public availability.
 
@@ -72,8 +85,8 @@ Use two independent characters in the same Harbor room:
 1. A talks to Inez; B sees her occupied. Cancel, disconnect or let the turn expire, then let B talk. Each player can accept the delivery.
 2. A and B reach the same available shipment. Submit both collections for the same generation. Exactly one receives cargo; both see the consumed crate.
 3. B remains incomplete, can move away and later sees the new generation after the real respawn. Restart the server or empty the room during the wait; the persisted timer still governs availability.
-4. A returns to Inez and receives $500 Cash. Reconnect and retry the delivery. The balance remains $500 higher, not $1,000 higher.
-5. Switch to another character on A's account. That career has independent progress and Cash. Return to A's original character and recover its completed state.
+4. A returns to Inez and receives 500 AVB. Reconnect and retry the delivery. The balance remains 500 AVB higher, not 1,000 AVB higher.
+5. Switch to another character on A's account. That career has independent progress and AvenBits. Return to A's original character and recover its completed state.
 6. Exercise a failed persistence commit, forged/stale generation, wrong world/revision and out-of-range or airborne interaction. No rejected command consumes cargo or grants money.
 7. Move an anchor in a draft, export/apply through the supported pipeline and verify the actor, target and server interaction move together. Recheck route support and collision at the new location.
 

@@ -1,18 +1,25 @@
 # Staging Open World
 
-Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in a private garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed. The crane and amber start gantry outside the door mark the same avenue you enter in the shared Harbor Gate world. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select the parked BRZ, and approach either side to get back in. Other players can see you on foot.
+Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
 
-| Input | Move | Run | Jump | Enter or exit your BRZ |
+| Input | Move | Run | Jump | Enter or exit your road car |
 | --- | --- | --- | --- | --- |
-| Phone | Left move stick | Push the stick farther | Jump button | Get out / Get in BRZ |
+| Phone | Left move stick | Push the stick farther | Jump button | Get out / Get in |
 | Keyboard | WASD or arrow keys | Hold Shift | Space | F |
 | Controller | Left stick | Press the left stick | A | Y |
 
-Drag the scene or use the controller's right stick to look around. Aim near a car or tap it on a phone to select it. Touch can also select scenery. Other cars and scenery can be selected without opening them. Check that the Get in BRZ button enables near a door and stays disabled while in the air or out of reach.
+Drag the scene or use the controller's right stick to look around. Aim near a car or tap it on a phone to select it. Touch can also select scenery. Other cars and scenery can be selected without opening them. Check that Get in enables beside your own car's door and stays disabled while in the air or out of reach. The server advertises the supported four-wheel road vehicles; tanks and watercraft do not acquire walking support through a UI label.
 
 ## Scope and release
 
-On staging the server provisions one listed Harbor Gate room and identifies it to the garage. The quayside has ten spaced arrival pads. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied lane leaves the departure available to retry. The first visit on each character and device shows a brief direction to the grid.
+On staging the server provisions one listed Harbor Gate room and identifies it to the garage. Three primary arrivals sit outside the Tech Yard bays, with seven overflow positions farther along the apron. The red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry.
+
+The optional `dock-facades.glb` bake is not required for entry. Both the arrival
+preloader and building renderer respect the staging asset manifest and retain
+authored scenery fallbacks when that file is absent. The real room/map/spawn
+acknowledgements remain mandatory. Garage openings are 3.50 m wide and angled
+car clearance uses the finite walls and doorposts, keeping full-size vehicle
+footprints and solid shutters.
 
 Harbor Gate is the free-drive edition of Harbor Canal Blue. The team arena keeps its carrier spawns. The roads, crane, bay shell, grid and signals are editable world placements. To rebuild the installed edition and the lightweight view outside the shutter, run `node scripts/build-harbor-gate.mjs` then `node scripts/sync-world-builder-map.mjs`. The garage can use the admitted snapshot for the approach during departure. `AVENLAB_HUB_WORLD_ID` can restrict on-foot support in other listed free-drive rooms.
 
@@ -26,15 +33,31 @@ Open **Harbor Exchange** for a stacked crossing. The east-bank trolley track pas
 
 The test driver uses a bicycle model. The server checks the installed circuit with a car-sized Rapier clearance sweep and two tire-support probes. Timed races, multiplayer traffic, passenger trolley service and home ownership are future work. The phone ride can use the same directed lanes to choose a reachable pickup, route a car and recover a blocked trip on a clear road segment.
 
+## First steps — Uri at AVENSKY TECH
+
+New careers start **A Place to Start**: park, get out and talk to Uri beside the
+three bays. Accept the job and keys. The server records the selected road car
+as Uri's shop demonstrator for this delivery, then the shared handoff animates
+and plays original synthetic male dialogue with subtitles. Skip, muted audio
+and reduced motion do not alter the loan. A second driver sees the same Uri and
+waits for the bounded conversation/handoff to finish.
+
+The loan leads to Inez's existing job. Careers that already accepted or completed
+that job bypass the new prerequisite. Uri does not issue a vehicle title or an
+extra AvenBits reward; Nico's rookie race and first-car ownership are later campaign
+work. [Tech Yard](TECH_YARD.md) records the anchors, authority and next business-lot goals.
+
 ## First shared job — Inez's delivery
 
-**First Delivery** introduces the working neighborhood on the west avenue. Choose the **BRZ** in the Garage's Vehicle station before entering; the current on-foot pilot supports that car. Follow the objective to Inez's parts shop, park and approach her on foot. Use F, controller Y or the touch action to talk and accept. Collect the marked parts crate from the quay, return to Inez and hand it over for **$500 Cash once per character career**, separate from match Credits. The existing BRZ entry/exit controls remain available.
+**First Delivery** introduces the working neighborhood on the west avenue. Follow the objective to Inez's parts shop in the recorded loaner, park and approach her on foot. Use F, controller Y or the touch action to talk and accept. Collect the marked parts crate from the quay, return to Inez and hand it over for **500 AVB once per character career**, separate from match Credits. Existing legacy deliveries can continue with their supported road car.
 
-Inez has a bounded shared conversation turn. A second player sees that she is occupied; cancellation, departure and expiry release the turn. The crate is also shared: one driver claims the current generation, it disappears for everyone and returns after a persisted **60-second** wait. Waiting does not reserve it. Reconnecting to the same compatible Harbor revision restores the career's accepted job, cargo or completed reward. A changed map/world returns unfinished cargo to a clearly marked collection checkpoint; completed receipts and Cash remain intact.
+**AvenBits (AVB)** is the game currency's current name and Bitcoin-inspired identity. Existing saved `cash` balances and receipts keep the same numeric values; a previously earned 500 remains 500 AVB. Match Credits remain unchanged. [The economy plan](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits) owns future progression prices, while [AVB store bundles](STORY_PROGRESSION.md#future-avenbits-store-bundles) remain planned.
+
+Inez has a bounded shared conversation turn. A second player sees that she is occupied; cancellation, departure and expiry release the turn. The crate is also shared: one driver claims the current generation, it disappears for everyone and returns after a persisted **60-second** wait. Waiting does not reserve it. Reconnecting to the same compatible Harbor revision restores the career's accepted job, cargo or completed reward. A changed map/world returns unfinished cargo to a clearly marked collection checkpoint; completed receipts and AvenBits remain intact.
 
 The repair-shop forecourt, counter, loading approach, walking pads and return lanes are editable world placements. The runtime NPC and crate use the installed `quest-inez` and `quest-inez-shipment` markers, so moving a stop uses the same World Builder source and installation pipeline as the roads. The route avoids the circuit's bridge closures. See [First Delivery](FIRST_DELIVERY.md) for the playtest, authoring contract and verification limits.
 
-This pilot is available before the campaign's opening prerequisites are connected. It does not issue a first car, implement the rookie race, unlock a repeatable work board or complete the larger Q04 roadside-help beat. Inez currently remains at the counter; schedules, romance, housing and historical quest scenes remain planned.
+Uri's job introduction is connected, while the campaign's rookie race and first-car title remain planned. This pilot does not unlock a repeatable work board or complete the larger Q04 roadside-help beat. Uri and Inez currently remain at their work areas; schedules, romance, housing and historical quest scenes remain planned. Mechanics/bodyshop signage establishes the lot without claiming a staffed service or a new repair transaction.
 
 ## Planned next update — queue from the hub
 
@@ -65,7 +88,7 @@ Publish with the game-enabled staging workflow. It builds the Rust image on Vult
 
 ## How the shared room scales
 
-Vehicles and walkers use the same 60 Hz room simulation and static world colliders. The Rust server limits movement speed, checks ground support and clearance at exit, and verifies that the player is grounded beside their own selected BRZ for entry. It stops stale movement and keeps the walker with the vehicle during a reconnect lease. Cars keep their existing packed snapshots. While a room has walkers, a separate coalesced message carries their positions at 15 Hz so the browser can animate between updates. An empty actor update clears walkers when everyone is back in a car.
+Vehicles and walkers use the same 60 Hz room simulation and static world colliders. The Rust server limits movement speed, checks ground support and clearance at exit, and verifies that the player is grounded beside their own supported road car for entry. It stops stale movement and keeps the walker with the vehicle during a reconnect lease. Cars keep their existing packed snapshots. While a room has walkers, a separate coalesced message carries their positions at 15 Hz so the browser can animate between updates. An empty actor update clears walkers when everyone is back in a car.
 
-The browser uses existing driver appearance data and lightweight geometry for on-foot avatars. This avoids a fresh character-model download every time a driver steps out. Staging keeps its existing admission limits across all active worlds. Start with two phones in the same room and measure frame time, WebSocket bytes per second, and server tick duration as each player exits their BRZ.
+The browser uses existing driver appearance data and lightweight geometry for on-foot avatars. This avoids a fresh character-model download every time a driver steps out. Staging keeps its existing admission limits across all active worlds. Start with two phones in the same room and measure frame time, WebSocket bytes per second, and server tick duration as each player exits their car.
 

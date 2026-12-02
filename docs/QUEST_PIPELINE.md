@@ -1,6 +1,6 @@
 # Quest flow pipeline
 
-Status: proposed general implementation contract, December 1, 2026, with the focused [First Delivery](FIRST_DELIVERY.md) adapter now implementing one shared job, NPC turn and one-time Cash receipt. The general authoring schema, wider economy and complete campaign remain planned.
+Status: proposed general implementation contract, December 1, 2026, with the focused [First Delivery](FIRST_DELIVERY.md) adapter now implementing one shared job, NPC turn and one-time AvenBits receipt. The general authoring schema, wider economy and complete campaign remain planned.
 
 Read [World Design](WORLD_DESIGN.md) for shared-world rules, [Story and Progression](STORY_PROGRESSION.md) for Borrowed Keys, [Character Creation](CHARACTER_CREATION_PLAN.md) for career entry, and [World Roadmap](WORLD_ROADMAP.md) for delivery order. Borrowed Keys is the vanilla campaign. Future expansions extend the same career and pipeline.
 
@@ -57,13 +57,17 @@ For parties, decide recipients when the claim or encounter starts and verify con
 
 ### 5. Commit outcomes and rewards atomically
 
-Extend the existing account/character database. Quest state, attempts, relationship milestones, ownership, and the proposed wider Cash ledger belong to the same persistent career. Preserve existing Credits, balances, cosmetic prices, save IDs, and current 3v3 Tank/DPS/Support kits. First Delivery adds a separate Cash balance and one-time receipt; the broader economy and ownership transactions remain planned. Cash does not rescale Credits.
+Extend the existing account/character database. Quest state, attempts, relationship milestones, ownership, and the proposed wider AvenBits ledger belong to the same persistent career. Preserve existing Credits, balances, cosmetic prices, save IDs, and current 3v3 Tank/DPS/Support kits. First Delivery pays **500 AvenBits (AVB)** through the existing career balance and one-time receipt; the broader economy and ownership transactions remain planned.
 
-The server validates actor identity, eligibility, attempt, step, claim, world/phase, map revision, spawn generation, and authoritative completion evidence. In one database transaction it checks the unique reward key, advances the durable step, applies inventory/Cash/relationship changes, consumes the entitlement, and records an outcome for publication. A retried command returns the recorded result. A crash after commit but before notification cannot produce a second grant.
+AvenBits is the player-facing name of the balance previously labelled Cash. Preserve existing serialized `cash` fields and all numeric amounts, receipt IDs and uniqueness rules at 1:1. The rename must not create a second wallet, convert match Credits or replay an earned reward. Display AVB for rewards and eventual prices. [The economy section](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits) owns the Bitcoin-inspired identity and progression targets.
+
+The server validates actor identity, eligibility, attempt, step, claim, world/phase, map revision, spawn generation, and authoritative completion evidence. In one database transaction it checks the unique reward key, advances the durable step, applies inventory/AvenBits/relationship changes, consumes the entitlement, and records an outcome for publication. A retried command returns the recorded result. A crash after commit but before notification cannot produce a second grant.
 
 For a one-time reward, uniqueness follows the career and entitlement, not a particular phase or room. For repeatable work, uniqueness includes the server-issued contract attempt. Consume each shared event and spawn generation once, durably recording its authorized recipients. Grant every eligible career at most once using a recipient-specific idempotency key. Commit the recipient outcomes together, or persist the complete recipient set with recoverable grant records before publishing the result. An explicitly authored party or helper outcome may derive from the same shared event; a later joiner or copied identifier cannot create a new entitlement. Reject reuse by an ineligible career or incompatible step, revision, respawn generation, or phase. Never trust a client-supplied balance, win, timestamp, or “quest complete” message.
 
 Use durable outcome records to reconcile a restart with the live resource state before reopening the resource. A database rollback leaves no reward or completed step. A rolled-forward outcome must not leave the same pickup claimable again. Relationship migration needs an explicit policy; do not accept arbitrary locally edited rapport as authoritative currency or quest eligibility.
+
+[Future AVB store bundles](STORY_PROGRESSION.md#future-avenbits-store-bundles) extend this same authority boundary. A later purchase flow must validate the provider's payment result, bind the intended account/career, and atomically save a unique purchase receipt, grant provenance and the balance change. Retried notifications and refund reconciliation need durable idempotency. Bundle amounts, prices, checkout and the purchase ledger remain future work; a displayed bundle or client receipt is not a grant.
 
 ### 6. Present confirmed progress
 
@@ -121,7 +125,7 @@ This is a **proposed authoring shape**, not a shipped schema or runnable configu
 }
 ```
 
-The delivery inherits the admitted world binding unless explicitly replaced. The server records cargo provenance and eligible party members when collection succeeds; the example's party label still requires an authored participation rule. The 60-second respawn is normal shared time, not an exclusive reservation for the waiting character. The repeatable job unlocked afterward has its own definition and issued contracts.
+The example's `"cash": 500` retains the compatible serialized field name and means **500 AVB**; it does not introduce a separate currency. The delivery inherits the admitted world binding unless explicitly replaced. The server records cargo provenance and eligible party members when collection succeeds; the example's party label still requires an authored participation rule. The 60-second respawn is normal shared time, not an exclusive reservation for the waiting character. The repeatable job unlocked afterward has its own definition and issued contracts.
 
 An exceptional step overrides `audience` to `phase` and supplies `instanceReason`, `requiredWorldState`, `admissionPolicy`, `returnAnchor`, and `returnPolicy`. Validation rejects that override without a concrete reason. Returning to the shared room is part of completing the step, not an unrelated menu operation.
 
@@ -150,9 +154,9 @@ For a necessary phase, snapshot each consenting participant's admitted state and
 
 ## First implementation milestone
 
-The first runtime slice is [First Delivery](FIRST_DELIVERY.md): a stationary public Inez, editable shop/quay anchors, a server-arbitrated finite shipment, a real 60-second respawn and a one-time $500 Cash receipt in the existing career progression. It uses a focused command family; the illustrative declarative schema above remains a design for later generalization. Its personal recipient rule does not implement the example's proposed party-credit behavior.
+The first runtime slice is [First Delivery](FIRST_DELIVERY.md): a stationary public Inez, editable shop/quay anchors, a server-arbitrated finite shipment, a real 60-second respawn and a one-time 500 AVB receipt in the existing career progression. It uses a focused command family; the illustrative declarative schema above remains a design for later generalization. Its personal recipient rule does not implement the example's proposed party-credit behavior.
 
-Implement Q04's shared shipment and delivery before expanding the campaign: authoritative attempt, first claim, normal respawn, NPC occupancy, one-time Cash grant, reconnect, and two-player proof. Add the shared Sol encounter to verify the same pipeline supports social life.
+Implement Q04's shared shipment and delivery before expanding the campaign: authoritative attempt, first claim, normal respawn, NPC occupancy, one-time AvenBits grant, reconnect, and two-player proof. Add the shared Sol encounter to verify the same pipeline supports social life.
 
 Then connect Q01–Q05: Nico's opportunity and the existing garage departure; an authoritative rookie race with retries/restoration; a route-correct, once-only starter handover; Inez's paid work; and a reciprocal shared conversation. Start Q02 as a scheduled public novice heat, with consistent event rules for difficulty/assists and a next-heat retry. The existing private garage remains the established personal room, while the departure arrives in the shared harbor. Review any proposed race phase separately from its public approach and aftermath. Preserve immediate 3v3 entry and its road starter entitlement.
 

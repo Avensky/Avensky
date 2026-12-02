@@ -14,6 +14,8 @@ At baseline `f69272f79491e07dbc1e5a1006819ee79676b474`, the [character catalog a
 
 [Onboarding](PLAYER_ONBOARDING.md#how-the-save-works) distinguishes the account profile from each character's career. The first character retains the legacy profile career ID; later slots have distinct IDs. [The server model](../avenlab-server/src/social/model.rs) owns these saved records. Preserve that compatibility, character names, outfit selections, existing voice choices, and per-character progression.
 
+Preserve each career's **AvenBits (AVB)** and match Credits when changing a model or appearance. The existing serialized `cash` fields carry the same AVB balances and reward amounts at 1:1; the currency rename does not create a new career, wallet or reward entitlement. Continue economy work from [AvenBits and existing Credits](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits). Future store bundles must bind their grant to the intended saved identity independently of the currently displayed model.
+
 The creator, roster, Profile, Wardrobe, and garage reuse the authored garage scene and existing menu controls. Keep the selected actor and camera continuous. An appearance draft is a preview until the relevant save or equip action succeeds. Character creation returns to the roster, and confirming a character opens the Garage so the player can choose their next activity. A world instance is not a replacement for this established menu flow.
 
 ## Build in stages
@@ -68,7 +70,7 @@ Author personality variants as different ways to express intent. Keep essential 
 
 ## Acceptance for an implemented increment
 
-- Two characters using the same base model retain different names, appearance, voices, money and relationship history through saves, reconnects and device changes.
+- Two characters using the same base model retain different names, appearance, voices, AvenBits balances, Credits and relationship history through saves, reconnects and device changes.
 - An established character can preview a candidate, cancel it, fail a load, or equip a supported addition without losing its career or existing wardrobe selections.
 - Roster, creator, Profile, Wardrobe and Garage retain one authored garage and consistent actor continuity. The selected actor and vehicle survive world admission and return.
 - A nearby player sees a shared-world conversation or date consistently with the NPC's current action and occupancy. The observer does not gain the participant's relationship rewards.

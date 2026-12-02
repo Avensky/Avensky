@@ -7,8 +7,12 @@ import { snapshotEntity, useNetworkStore } from "../../store/session/networkStor
 import { useCommittedResource } from "../characters/useCommittedResource";
 import { useHubStore, type HubActor } from "./hubStore";
 import type { DriverAppearance } from "../characters/driverAppearance";
+import { useUriStore } from "./uriPrologueStore";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { useBoundUri } from "./uriPrologueBinding";
 
-export function HubAvatar({ id, geometry, pose, appearance }: { id: string; geometry: ReturnType<typeof createWalkingDriverGeometries>; pose?: HubActor; appearance?: DriverAppearance }) {
+export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
+export function HubAvatar({ id, geometry, pose, appearance, gesture }: { id: string; geometry: ReturnType<typeof createWalkingDriverGeometries>; pose?: HubActor; appearance?: DriverAppearance; gesture?: HubGesture }) {
   const root = useRef<Group>(null), hips = useRef<Group>(null);
   const thighs = useRef<(Group | null)[]>([]), knees = useRef<(Group | null)[]>([]);
   const shoulders = useRef<(Group | null)[]>([]), elbows = useRef<(Group | null)[]>([]);
@@ -42,6 +46,14 @@ export function HubAvatar({ id, geometry, pose, appearance }: { id: string; geom
     }
     hips.current.position.y = (state.grounded ? floor : .78) + .092;
     hips.current.rotation.x = run * .12;
+    if (gesture && state.grounded && state.speed < .2) {
+      const time = Math.max(0, (performance.now() - gesture.startedAt) / 1000);
+      const lift = gesture.kind === "talk" ? .22 + Math.sin(time * 3.8) * .1
+        : gesture.kind === "toss" ? Math.sin(Math.min(1, time / 1.3) * Math.PI) * 1.25
+        : Math.sin(Math.max(0, Math.min(1, (time - .6) / 1.2)) * Math.PI) * 1.1;
+      if (shoulders.current[1]) shoulders.current[1]!.rotation.x = -lift;
+      if (elbows.current[1]) elbows.current[1]!.rotation.x = -.22 - lift * .45;
+    }
   });
   return <group ref={root} name={`hub-avatar-${id}`}><group ref={hips}>
     <mesh geometry={geometry[driver?.body ?? "neutral"]} raycast={() => {}}><meshLambertMaterial color={top} /></mesh>
@@ -78,5 +90,9 @@ export function HubAvatars() {
     return { geometry, dispose() { for (const item of Object.values(geometry)) item.dispose(); } };
   }, []);
   const resources = useCommittedResource(create);
-  return resources ? ids.map(id => <HubAvatar key={id} id={id} geometry={resources.geometry} />) : null;
+  const toss = useUriStore(s => s.toss);
+  const reduced = usePreferencesStore(s => s.reducedMotion);
+  const uri = useBoundUri();
+  return resources ? ids.map(id => <HubAvatar key={id} id={id} geometry={resources.geometry}
+    gesture={uri && !reduced && toss?.event.player_id === id ? { kind: "catch", startedAt: toss.startedAt } : undefined} />) : null;
 }

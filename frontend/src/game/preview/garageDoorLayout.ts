@@ -6,7 +6,7 @@ function doorway(x: number) {
 }
 
 export const GARAGE_BAY_DOORS = [-3.20, .575, 4.35].map(x => ({
-  ...doorway(x), width: 3.15, height: 3.10,
+  ...doorway(x), width: 3.50, height: 3.10,
 }));
 export const GARAGE_PERSONNEL_DOORS = [-5.98, 7.13].map(doorway);
 export const GARAGE_ENTRY_BAY = GARAGE_BAY_DOORS[1];

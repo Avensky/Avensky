@@ -4,22 +4,31 @@
 use super::*;
 use crate::harbor_delivery::{self as delivery, Definition};
 use rapier3d::prelude::*;
+mod uri;
 
 async fn fixture() -> (Server, usize, String, Value, String, Value) {
+    fixture_with_cars("brz", "brz").await
+}
+
+async fn fixture_with_cars(a_car: &str, b_car: &str) -> (Server, usize, String, Value, String, Value) {
     let mut s = server(3, 8);
     s.accounts = Some(AccountAccess::default());
     s.data.lock().await.ensure_garage_hub().unwrap();
     let world = s.data.lock().await.worlds.values().find(|w| w.is_garage_hub()).unwrap().id;
     let (a, a_id, _) = client(&s, "Delivery A").await;
     let (b, b_id, _) = client(&s, "Delivery B").await;
-    join(&s, &a, world).await;
-    join(&s, &b, world).await;
+    join_car(&s, &a, world, a_car).await;
+    join_car(&s, &b, world, b_car).await;
     (s, world, a, a_id, b, b_id)
 }
 
 async fn join(s: &Server, player: &str, world: usize) {
+    join_car(s, player, world, "brz").await;
+}
+
+async fn join_car(s: &Server, player: &str, world: usize, car: &str) {
     s.handle(player, json!({"action":"world_join","world_id":world})).await.unwrap();
-    s.spawn(player, HARBOR_GATE, "brz").await.unwrap();
+    s.spawn(player, HARBOR_GATE, car).await.unwrap();
     let runtime = s.runtime(player).await.unwrap();
     let mut room = runtime.lock().await;
     // Enabling the staging-only walking capability directly keeps tests from
@@ -27,8 +36,10 @@ async fn join(s: &Server, player: &str, world: usize) {
     if room.quest_definition().is_none() { room.enable_hub(); }
     room.physics.step(crate::physics::SIMULATION_DT);
     let definition = room.quest_definition().expect("installed Harbor must contain both editable anchors");
+    let uri = room.uri_definition();
     drop(room);
     s.bind_quest_world(world, &definition).await.unwrap();
+    if let Some(uri) = uri { s.bind_uri_world(world, &uri).await.unwrap(); }
 }
 
 async fn current(s: &Server, player: &str) -> Value {
@@ -55,6 +66,14 @@ async fn anchor(s: &Server, player: &str, npc: bool) -> [f32; 3] {
 }
 
 async fn accept(s: &Server, player: &str) {
+    let uri = s.handle(player, json!({"action":"uri_get"})).await.unwrap()["uri"].clone();
+    if uri["stage"] == "meet" {
+        let feet: [f32; 3] = serde_json::from_value(uri["npc"]["position"].clone()).unwrap();
+        stand(s, player, feet, true).await;
+        s.handle(player, request("uri_talk", &uri)).await.unwrap();
+        s.handle(player, request("uri_accept", &uri)).await.unwrap();
+        s.advance_quests(timestamp() + 4).await;
+    }
     stand(s, player, anchor(s, player, true).await, true).await;
     command(s, player, "quest_talk").await.unwrap();
     assert_eq!(command(s, player, "quest_accept").await.unwrap()["stage"], "collect");
@@ -276,6 +295,7 @@ async fn defaulted_legacy_progression_and_character_slots_preserve_separate_cash
     assert_eq!(legacy.credits, 75);
     assert_eq!(legacy.cash, 0);
     assert!(legacy.harbor_delivery.receipt.is_none());
+    assert!(legacy.uri_loan.is_none());
     let (s, world, a, identity, _, _) = fixture().await;
     let root = identity["profile_id"].as_str().unwrap();
     accept(&s, &a).await;
@@ -291,6 +311,7 @@ async fn defaulted_legacy_progression_and_character_slots_preserve_separate_cash
     join(&s, &a, world).await;
     assert_eq!(current(&s, &a).await["stage"], "available");
     assert_eq!(current(&s, &a).await["career_id"], second_id);
+    assert!(s.data.lock().await.profiles[root].progression.uri_loan.is_none());
     s.handle(&a, json!({"action":"world_leave"})).await.unwrap();
     let first = s.handle(&a, json!({"action":"character_select","character_id":root})).await.unwrap();
     assert_eq!(first["profile"]["progression"]["cash"], 500);
@@ -299,6 +320,8 @@ async fn defaulted_legacy_progression_and_character_slots_preserve_separate_cash
     let snapshot = saved(&s);
     assert_eq!(snapshot.profiles[root].characters[second_id].inactive.as_ref().unwrap().cash, 0);
     assert_eq!(snapshot.profiles[root].progression.cash, 500);
+    assert!(snapshot.profiles[root].progression.uri_loan.is_some());
+    assert!(snapshot.profiles[root].characters[second_id].inactive.as_ref().unwrap().uri_loan.is_none());
     cleanup(s).await;
 }
 

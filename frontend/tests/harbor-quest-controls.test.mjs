@@ -55,7 +55,7 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
     hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 1], yaw: 0, speed: 0, grounded: true } }, nearby: { id: "quest-inez", label: "Inez", kind: "quest", reachable: true } });
     quest.receiveHubQuest(data(), 4, "career-a");
     root = createRoot(document.getElementById("root"));
-    await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController), h(HubHud, { walking: true, drivingBrz: false }))));
+    await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController), h(HubHud, { walking: true, drivingVehicle: false }))));
     await poll();
     const requests = () => sent.filter(row => row.type === "social_request");
     const reply = value => act(async () => client.receiveSocialResult({ request_id: requests().at(-1).request_id, ok: true, data: { quest: value } }));
@@ -68,6 +68,10 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       assert.equal(document.querySelector(".hub-quest-dialogue"), null, "no invented lease while request is pending");
       await reply(data({ sequence: 2, npc: { ...data().npc, busy: true, owned: true, available_at: 115 } }));
       assert.match(document.querySelector(".hub-quest-dialogue").textContent, /Accept delivery/);
+      assert.match(document.querySelector(".hub-quest-dialogue").textContent, /Five hundred AvenBits/);
+      assert.match(document.querySelector(".hub-quest-readout").textContent, /500 AVB · A one-time delivery/);
+      assert.doesNotMatch(document.querySelector(".hub-quest-dialogue").textContent, /\$|\bCash\b/i);
+      assert.doesNotMatch(document.querySelector(".hub-quest-readout").textContent, /\$|\bCash\b/i);
       assert.equal(hub.getState().selected.id, "quest-inez", "a second action retains the chosen NPC, even with a car nearby");
     });
     await t.test("touch offer acceptance waits for server progress; controller Y then collects a specific generation", async () => {
@@ -88,7 +92,7 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       await reply(data({ stage: "deliver", sequence: 4, shipment: { ...data().shipment, available: false, available_at: 160 } }));
       assert.match(document.querySelector(".hub-quest-readout").textContent, /Bring the parts crate back/);
     });
-    await t.test("busy and taken are shared waiting states; no local timer grants cargo or Cash", async () => {
+    await t.test("busy and taken are shared waiting states; no local timer grants cargo or AvenBits", async () => {
       await act(async () => quest.receiveHubQuest(data({ stage: "collect", sequence: 5, npc: { ...data().npc, busy: true }, shipment: { ...data().shipment, available: false, available_at: 0 } }), 4, "career-a"));
       const count = requests().length;
       await key("KeyF");
@@ -122,6 +126,15 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       await key("KeyF");
       assert.equal(sent.at(-1).type, "hub_interact");
       assert.equal(sent.at(-1).target, "me");
+    });
+    await t.test("existing cash balances and delivery receipts display AvenBits without changing saved amounts", async () => {
+      await act(async () => quest.receiveHubQuest(data({ stage: "complete", cash: 12500, reward: 500, sequence: 9, revision: "harbor-r2" }), 4, "career-a"));
+      const readout = document.querySelector(".hub-quest-readout");
+      assert.match(readout.querySelector(".hub-quest-heading").textContent, /12,500 AVB/);
+      assert.match(readout.textContent, /500 AVB earned/);
+      assert.doesNotMatch(readout.textContent, /\$|\bCash\b/i);
+      assert.equal(quest.useHubQuestStore.getState().view.cash, 12500, "the existing persisted/network balance is unchanged");
+      assert.equal(quest.useHubQuestStore.getState().view.reward, 500);
     });
   } finally {
     if (root) await act(async () => root.unmount());

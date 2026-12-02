@@ -83,7 +83,8 @@ test("quest projection preserves GPS, baselines restored rewards and ignores sta
     receiveHubQuest(view({ stage: "collect", sequence: 8 }), 4, "career-a");
     assert.equal(useHubQuestStore.getState().view.stage, "complete");
     assert.equal(useMissionRadioStore.getState().history.length, 1);
-    assert.match(useMissionRadioStore.getState().history[0].message, /\$500 Cash/);
+    assert.match(useMissionRadioStore.getState().history[0].message, /500 AVB/);
+    assert.doesNotMatch(useMissionRadioStore.getState().history[0].message, /\$|\bCash\b/i);
     receiveHubQuest(view({ cash: 9000, sequence: 11 }), 9, "career-a");
     receiveHubQuest(view({ cash: 9000, sequence: 11 }), 4, "career-b");
     assert.equal(useHubQuestStore.getState().view.cash, 500);

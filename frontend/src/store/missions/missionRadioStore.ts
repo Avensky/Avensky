@@ -6,14 +6,14 @@ export type MissionRadioNotice = {
   title: string;
   message: string;
   kind: "briefing" | "complete" | "update";
-  source?: "ctf" | "quest";
+  source?: "ctf" | "quest" | "uri";
 };
 export const useMissionRadioStore = create<{
   current: MissionRadioNotice | null;
   history: MissionRadioNotice[];
   publish: (notice: MissionRadioNotice) => void;
   clear: () => void;
-  clearSource: (source: "ctf" | "quest") => void;
+  clearSource: (source: "ctf" | "quest" | "uri") => void;
 }>((set) => ({
   current: null,
   history: [],

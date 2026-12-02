@@ -4,10 +4,12 @@ import { Raycaster, Vector2, Vector3, type Group, type Object3D } from "three";
 import { useNetworkStore, type PhysicsEntitySnapshot } from "../../store/session/networkStore";
 import { canDrive } from "../../controls/inputRouting";
 import { getHubCameraYaw, setHubCameraYaw, turnHubCamera } from "./hubControls";
-import { updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
+import { supportsHubWalking, updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
 import { canReachHubCar, pickHubCar } from "./hubTargeting";
 import { getBoundHubQuest } from "./hubQuestBinding";
 import { nearbyQuestTarget, pickQuestTarget, questTarget } from "./hubQuestTargeting";
+import { getBoundUri } from "./uriPrologueBinding";
+import { URI_ANCHOR } from "./uriPrologueModel";
 
 function carTarget(car: PhysicsEntitySnapshot, feet: number[]): HubTarget {
   return { id: car.id, label: car.vehicle_id === "brz" ? "BRZ" : (car.vehicle_id ?? "Vehicle").toUpperCase(),
@@ -57,7 +59,8 @@ export function HubCamera({ player }: { player: string }) {
       ray.current.setFromCamera(ndc.current, camera);
       const chosen = pickHubCar(ray.current.ray, useNetworkStore.getState().snapshot?.entities ?? []);
       const quest = getBoundHubQuest();
-      const questHit = quest && pickQuestTarget(ray.current.ray, quest, actor.feet);
+      const uri = getBoundUri();
+      const questHit = pickQuestTarget(ray.current.ray, quest, actor.feet, 12, uri);
       if (questHit && (!chosen || questHit.distance < chosen.distance)) {
         updateHubTarget("selected", questHit.target);
         return;
@@ -117,20 +120,21 @@ export function HubCamera({ player }: { player: string }) {
     elapsed.current = 0;
     if (hub.selected?.kind === "vehicle") updateHubTarget("selected", car ? carTarget(car, actor.feet) : null);
     const quest = getBoundHubQuest();
+    const uri = getBoundUri();
     if (hub.selected?.kind === "quest") {
-      const selected = quest && questTarget(quest, hub.selected.id, actor.feet);
+      const selected = questTarget(quest, hub.selected.id, actor.feet, uri);
       // Leave an old focus behind when walking away, so a tapped crate cannot
       // block the next conversation or the player's parked car.
-      const p = quest && (hub.selected.id === "quest-inez" ? quest.npc.position : quest.shipment.position);
+      const p = hub.selected.id === URI_ANCHOR ? uri?.npc.position : quest && (hub.selected.id === "quest-inez" ? quest.npc.position : quest.shipment.position);
       updateHubTarget("selected", selected && p && Math.hypot(actor.feet[0] - p[0], actor.feet[2] - p[2]) < 6 ? selected : null);
     }
     ray.current.ray.origin.fromArray(actor.feet).addScaledVector(camera.up, .66);
     ray.current.ray.direction.set(Math.sin(yaw), 0, Math.cos(yaw));
     const aimed = pickHubCar(ray.current.ray, vehicles, 5);
-    const aimedQuest = quest && pickQuestTarget(ray.current.ray, quest, actor.feet, 5);
-    const own = vehicles.find(row => row.id === player && row.vehicle_id === "brz");
+    const aimedQuest = pickQuestTarget(ray.current.ray, quest, actor.feet, 5, uri);
+    const own = vehicles.find(row => row.id === player && supportsHubWalking(row.vehicle_id));
     const nearby = aimed?.car ?? (own && canReachHubCar(actor.feet, own) ? own : undefined);
-    const questNearby = quest && nearbyQuestTarget(quest, actor.feet);
+    const questNearby = nearbyQuestTarget(quest, actor.feet, uri);
     if (hub.selected?.kind === "object" && (questNearby || nearby && canReachHubCar(actor.feet, nearby))) updateHubTarget("selected", null);
     updateHubTarget("nearby", aimedQuest && (!aimed || aimedQuest.distance < aimed.distance) ? aimedQuest.target
       : nearby ? carTarget(nearby, actor.feet) : questNearby ?? null);

@@ -6,6 +6,8 @@ import { playerDisplayName, useSocialStore, type PlayerProfile } from "../store/
 import { useChatStore } from "../store/chat/chatStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { receiveHubQuest, resetHubQuest, useHubQuestStore } from "../game/hub/hubQuestStore";
+import { receiveUri, resetUri, useUriStore } from "../game/hub/uriPrologueStore";
+import { receiveWalkingVehicles } from "../game/hub/hubStore";
 
 type Identity = { id: string; token: string; name: string };
 type IdentityScope = "device" | "tab";
@@ -75,6 +77,8 @@ export function setSocialConnection(next: WebSocket | null) {
   pageIdentity = null;
   identityKey = "";
   resetHubQuest();
+  resetUri();
+  receiveWalkingVehicles(undefined);
   useSocialStore.getState().reset();
   useChatStore.getState().reset();
   usePresenceStore.getState().reset();
@@ -252,6 +256,7 @@ export async function signOutPlayerProfile() {
   } catch { /* Private browsing may disallow storage access. */ }
   pageIdentity = null;
   resetHubQuest();
+  resetUri();
   useSocialStore.setState({profileOwner:null,cachedCharacterSlot:null,cachedCosmetics:null,view:null,profileScope:null,registeredProfile:false});
 }
 /** Explicitly create another authenticated player without changing the saved
@@ -284,6 +289,12 @@ export function receiveSocialState(value: unknown) {
   if (quest && (quest.career_id !== (view?.profile.active_character_id ?? view?.profile.id) || quest.world_id !== useNetworkStore.getState().room_id)) resetHubQuest();
   if (view && value && typeof value === "object" && "quest" in value) {
     receiveHubQuest(value.quest, useNetworkStore.getState().room_id, view.profile.active_character_id ?? view.profile.id);
+  }
+  const uri = useUriStore.getState().view;
+  if (uri && (uri.career_id !== (view?.profile.active_character_id ?? view?.profile.id) || uri.world_id !== useNetworkStore.getState().room_id)) resetUri();
+  if (view && value && typeof value === "object") {
+    receiveWalkingVehicles("walking_vehicles" in value ? value.walking_vehicles : undefined);
+    if ("uri" in value) receiveUri(value.uri, useNetworkStore.getState().room_id, view.profile.active_character_id ?? view.profile.id);
   }
   useChatStore
     .getState()

@@ -17,6 +17,7 @@ pub struct Progression {
     /// World job money is separate from existing milestone Credits.
     pub cash: u64,
     pub harbor_delivery: crate::harbor_delivery::Career,
+    pub uri_loan: Option<crate::uri::Loan>,
     pub owned: BTreeSet<String>,
     pub equipped: String,
     pub default_hero: String,
@@ -42,6 +43,7 @@ impl Default for Progression {
             credits: 0,
             cash: 0,
             harbor_delivery: Default::default(),
+            uri_loan: None,
             owned: BTreeSet::from(["factory".into()]),
             equipped: "factory".into(),
             default_hero: "brz".into(), hero_loadouts: Default::default(),

@@ -1059,6 +1059,19 @@ impl PhysicsWorld {
         })
     }
 
+    /// The shared starter yard has adjacent bays, not combat spawn circles.
+    /// Test actual chassis clearance and all four wheel supports before adding
+    /// a body; both teams see the same occupied bays and parked vehicles.
+    pub(crate) fn road_spawn_clear(&self, config: crate::vehicle_state::VehicleConfig, pose: Isometry<Real>, road: f32) -> bool {
+        let [hx, hy, hz] = config.chassis_half_extents;
+        let [cx, cy, cz] = config.chassis_com_offset;
+        let shape = SharedShape::cuboid(hx + 0.12, hy, hz + 0.18);
+        self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
+            &(pose * Isometry::translation(cx, cy, cz)), &*shape,
+            QueryFilter::default().exclude_sensors().groups(vehicle_collision_groups(false))).is_none()
+            && self.vehicle_recovery_support(config, pose, road)
+    }
+
     /// A medic cannot revive a disabled vehicle inside another vehicle/wall, below
     /// the map or suspended high above support. No teleport or healing occurs
     /// on a failed validation.
@@ -1097,8 +1110,10 @@ impl PhysicsWorld {
             format!("Unknown vehicle id '{vehicle_id}'")
         })?;
         let [hx, hy, hz] = config.chassis_half_extents;
-
-
+        // A second admission may arrive before the next physics tick. Include
+        // the first new body in queries instead of spawning on its stale pose.
+        self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
+        self.query_pipeline.update(&self.colliders);
         let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.wheels == 0 {
             let map = self.active_map.as_ref().ok_or("No map selected")?;
             if !map.map_id.starts_with("harbor_canal_") {
@@ -1142,6 +1157,11 @@ impl PhysicsWorld {
                 .iter()
                 .find(|spawn| {
                     let [candidate_x,candidate_z] = spawn.world_xz(map.cell);
+                    if map.map_id == crate::social::model::HARBOR_GATE {
+                        let road = spawn.surface_y.unwrap_or(map.surface.road_y);
+                        let pose = Isometry::new(vector![candidate_x, config.spawn_height(road), candidate_z], vector![0.0, spawn.yaw, 0.0]);
+                        return self.road_spawn_clear(config, pose, road);
+                    }
                     self.vehicles.values().all(|vehicle| {
                         self.bodies
                             .get(vehicle.body)
@@ -1157,6 +1177,9 @@ impl PhysicsWorld {
                     })
                 })
                 .ok_or_else(|| {
+                    if map.map_id == crate::social::model::HARBOR_GATE {
+                        return "The AVENSKY TECH arrivals are occupied or obstructed. Wait for a bay to clear and try again.".into();
+                    }
                     format!(
                         "No free spawn point available for team '{}' on map '{}'",
                         team,
