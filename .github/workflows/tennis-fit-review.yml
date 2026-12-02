@@ -5,10 +5,23 @@ on:
     paths: ['.github/workflows/tennis-fit-review.yml']
 permissions: {}
 jobs:
-  review:
+  staging-role:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: staging
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  review:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
       contents: read
@@ -42,7 +55,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           aws-region: us-west-2
-          role-to-assume: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
           role-duration-seconds: 900
           role-session-name: tennis-fit-${{ github.run_id }}
           inline-session-policy: ${{ steps.scope.outputs.policy }}
