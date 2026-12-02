@@ -37,7 +37,7 @@ leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
-higher has the highest rank. The creator shows six female or five male voices
+higher has the highest rank. The creator shows ten female or ten male voices
 based on the current body and remembers each body's draft selection. Players
 can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
 speed while preserving pitch. Audio settings can switch between the two lists and defaults to the equipped
@@ -109,11 +109,40 @@ Harbor radio rotates three fictional items at UTC midnight. A character can comm
 
 Layout reactions follow the server's successful save. Room lights, floor, neon and theme react to actual local preference changes. Wardrobe reactions follow the existing equip acknowledgment. Idle opportunities observe the existing 90-second spacing across these rooms and stop while a menu covers the scene.
 
-Under **Character → Voice**, Hana (gentle), Yui (playful) and Ren (warm, low) speak Japanese with English captions. Each has a distinct reading of **Family · Big brother** and **Idle · Humming**. Yui says お兄ちゃん and Ren uses the familiar 兄ちゃん. All character voices have a humming sample, a family memory and an opening-line preview.
+### Japanese and Spanish casting
 
-The original English lines are in the main catalog. The Japanese recording script is in `garage-ja.v1.json`, keyed to the same caption IDs. The new English takes use the stock Pocket and Kokoro voices and versions credited above. Hana uses Kokoro's stock `jf_alpha`. Yui blends 68% `jf_tebukuro` with 32% `jf_alpha` at 1.06× speed. Ren uses `jm_kumo` at 1.01×. The Japanese frontend uses Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Regenerate Yui and Ren with `python scripts/generate-garage-ja.py --model <onnx> --voices <bin>`. Their phrasing overrides live in `garage-ja-variants.v1.json`.
+**Character → Voice** and **Settings → Audio** share the recordings. Each Japanese and Spanish profile covers the same 39 garage, wardrobe, editor and family lines, including **Family · Big brother** and **Idle · Humming**. **Wardrobe · Ready for the shop** previews the Spanish feminine or masculine agreement. Captions use the original English text. Each recording is a separate on-demand MP3.
 
-[Kokoro's voice credits](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md#japanese) link Yui's and Ren's stock voice sources to the [Koniwa collection](https://github.com/koniwa/koniwa), readings by Television Nishinippon (TNC) announcers of [手袋を買いに](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__tebukurowokaini.txt) and [蜘蛛の糸](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__kumonoito.txt) respectively, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Avensky uses the stock voice embeddings to synthesize its original dialogue. All new assets are synthetic, mono 24 kHz MP3s mastered to a −19 LUFS target and a −2 dBTP ceiling. The ZIPs in `frontend/src/game/dialogue/packs` hold the new takes by voice. Vite serves and builds a separately hashed MP3 for each line. The browser downloads only individual takes for the equipped voice. Japanese pronunciation and speaker quality still need human listening on physical devices.
+| Spoken variety | Female | Male |
+| --- | --- | --- |
+| Japanese | Hana (gentle), Yui (playful), Mio (very high, lilting) | Ren (warm), Sora (brighter, easygoing), Daichi (deep, measured) |
+| Latin American Spanish | Luz (general Latin American), Alma (Rioplatense) | Mateo (Mexico), Gael (general Latin American) |
+| Spanish from Spain | Irene | Pablo |
+
+The Japanese script is in `garage-ja.v1.json`. Character readings in `garage-ja-variants.v1.json` vary familiarity and register within each gender. Mio asks her brother about her seat with お兄ちゃん. Sora often drops the pronoun and Daichi calls his brother 兄貴. Spanish uses `garage-es.v1.json` with regional wording and explicit alternatives for gender agreement when it applies. The speaker alone changes *peinada/peinado*. An object's grammatical gender stays with the object.
+
+#### Recording recipes and credits
+
+The Japanese recordings use the pinned Kokoro files above, Misaki 0.9.4 Cutlet and UniDic Lite 1.0.8. Hana uses `jf_alpha`. Yui uses 68% `jf_tebukuro` and 32% `jf_alpha` at 1.06×, and Ren uses `jm_kumo` at 1.01×. Mio uses `jf_tebukuro` with a 3.5-semitone lift. Sora blends 82% `jm_kumo` with 18% `jf_alpha` and adds 2.5 semitones. Daichi uses `jm_kumo` three semitones lower at 0.94×. The offline pitch changes preserve formants. The audition pace setting remains independent.
+
+[Kokoro's voice credits](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md#japanese) identify Television Nishinippon announcers' readings of [手袋を買いに](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__tebukurowokaini.txt) and [蜘蛛の糸](https://github.com/koniwa/koniwa/blob/master/source/tnc/tnc__kumonoito.txt) in the Koniwa collection, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). These recordings synthesize original Avensky lines.
+
+| Spanish profile | Recording source |
+| --- | --- |
+| Luz and Gael | Kokoro stock `ef_dora` and `em_alex`, with the `es-419` pronunciation frontend. The stock voices carry no documented Mexican state of origin. |
+| Mateo | Piper `es_MX-ald-medium`. Aldo's [Mexican Spanish corpus](https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset) uses the Unlicense. The model card gives Mexico as the locale. |
+| Alma | Piper `es_AR-daniela-high`, trained by Larcanio. The source is the Argentine volunteer recordings in [OpenSLR 61](https://openslr.org/61/), © 2018–2019 Google, Inc., described by Guevara-Rukoz et al. (2020). Alma's synthesized Avensky takes are offered under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). |
+| Irene | Piper `es_ES-sharvard-medium`, speaker F (1), from the [SHARVARD corpus](https://datashare.ed.ac.uk/handle/10283/574) by Vincent Aubanel, María Luisa García Lecumberri and Martin Cooke, LISTA Consortium, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings are synthesized dialogue. |
+| Pablo | Piper `es_ES-davefx-medium`, single speaker, [CC0 source corpus](https://huggingface.co/rhasspy/piper-voices/blob/a60bfb1358818a92675b3a2d9d48fb8ea47035c1/es/es_ES/davefx/medium/MODEL_CARD). |
+
+The Piper files for Spain and Mexico use [revision a60bfb1](https://huggingface.co/rhasspy/piper-voices/tree/a60bfb1358818a92675b3a2d9d48fb8ea47035c1/es). Daniela uses [revision 670c4b3](https://huggingface.co/rhasspy/piper-voices/tree/670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05/es/es_AR/daniela/high). Place the named ONNX files and matching JSON configs alongside the two pinned Kokoro files. Use Piper 1.3.0, kokoro-onnx 0.4.9 and ffmpeg. Both generators accept `--only` with profile IDs. The pack writer normalizes mono 24 kHz, 64 kbps MP3s to a −19 LUFS target and −2 dBTP ceiling. Vite publishes each take with its content hash.
+
+```sh
+python scripts/generate-garage-ja.py --model /path/to/kokoro-v1.0.int8.onnx --voices /path/to/voices-v1.0.bin --only mio sora daichi
+python scripts/generate-garage-es.py --models /path/to/models
+```
+
+The separate Mexican casting reel opens with Mateo, then uses [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) to try three original adult male readings directed toward rural Sonora, Los Altos de Jalisco and Yucatán. Each reads “Mamá dejó la llave en la mesa. Si alcanzo el camión, llego al taller antes de las ocho.” The model used text directions alone. These regional targets are auditions outside the game roster. Native-speaker casting review and physical-device listening remain open.
 
 ## Director and local UI
 

@@ -170,7 +170,7 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
       useGarageEditor.setState({ page: null });
       usePreferencesStore.getState().update({ ambientDialogue: true });
     });
-    for (const [voice, rig] of [["yui", "mara-vega"], ["ren", "jules-okafor"]]) {
+    for (const [voice, rig] of [["mio", "mara-vega"], ["ren", "jules-okafor"], ["irene", "mara-vega"], ["mateo", "jules-okafor"]]) {
       await act(async () => useSocialStore.setState({ view: { profile: {
         id: "player", active_character_id: voice,
         characters: [{ id: voice, name: "Driver", voice_profile: voice, appearance: { id: rig } }],

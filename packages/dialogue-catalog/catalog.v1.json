@@ -16990,9 +16990,9 @@
             "value": "home"
           },
           {
-            "field": "voiceLocale",
+            "field": "windowSeatMemory",
             "op": "eq",
-            "value": "ja-JP"
+            "value": true
           }
         ]
       },

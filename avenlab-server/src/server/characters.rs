@@ -194,6 +194,15 @@ mod tests {
         for (body, voice, previous, other, expected) in [
             ("female", "yui", "hana", "ren", CharacterVoiceProfile::Yui),
             ("male", "ren", "grounded", "yui", CharacterVoiceProfile::Ren),
+            ("male", "sora", "ren", "yui", CharacterVoiceProfile::Sora),
+            ("male", "daichi", "ren", "yui", CharacterVoiceProfile::Daichi),
+            ("male", "mateo", "ren", "yui", CharacterVoiceProfile::Mateo),
+            ("male", "gael", "ren", "yui", CharacterVoiceProfile::Gael),
+            ("male", "pablo", "ren", "yui", CharacterVoiceProfile::Pablo),
+            ("female", "mio", "hana", "ren", CharacterVoiceProfile::Mio),
+            ("female", "luz", "hana", "ren", CharacterVoiceProfile::Luz),
+            ("female", "alma", "hana", "ren", CharacterVoiceProfile::Alma),
+            ("female", "irene", "hana", "ren", CharacterVoiceProfile::Irene),
         ] {
             let mut data = SocialData::default();
             let (owner, _) = data.authenticate(None, "Voice Test").unwrap();

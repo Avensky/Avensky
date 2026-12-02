@@ -11,7 +11,7 @@ import { resolveCharacterWardrobe } from "../characters/wardrobe";
 import { readPointBuild } from "../characters/pointBuildStorage";
 import { useGarageParking } from "../preview/garageParkingStore";
 import { recordedVoiceUrl } from "./voiceAudition";
-import { CHARACTER_VOICES, equippedCharacterVoice, voiceLocale, type CharacterVoiceId } from "./characterVoices";
+import { CHARACTER_VOICES, equippedCharacterVoice, type CharacterVoiceId } from "./characterVoices";
 import { harborBulletin, setStoryMark, storyMark } from "./garageStory";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 
@@ -107,7 +107,7 @@ export function emitGarageDialogue(triggerId: string, fields: Fields) {
   const now = performance.now();
   return dialogueDirector.submit({ id: "local:" + (++sequence), sceneKey: current.key, context: current.context,
     triggerId, event: trigger.event, source: trigger.source, occurredAt: now,
-    fields: { ...fields, equippedVoice: actor.voice, voiceLocale: voiceLocale(actor.voice), recordedVoice }, actors: { self: actor } }, now);
+    fields: { ...fields, equippedVoice: actor.voice, windowSeatMemory: Boolean(recordedVoiceUrl(actor.voice, "idle.story.brother")), recordedVoice }, actors: { self: actor } }, now);
 }
 export function deferGarageIdle() {
   idleReadyAt = performance.now() + 12000;
