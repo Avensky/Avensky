@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Triangle, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { tennisContactNormals } from './tennisContactNormals.mjs';
 import { contactPose } from './contactPose.mjs';
 
 const clearance = .0015;
@@ -166,6 +167,14 @@ export function prepareDressContactFit(root, bodySource, roundedLeftCuff = false
   const geometry = source.clone();
   opaque.geometry = geometry;
   const fit = geometry.attributes.position;
+  const clothNormals = tennisContactNormals(source, geometry);
+  const sheerNormals = tennisContactNormals(sheerSource, sheerGeometry);
+  function finishContact() {
+    if (!corrected.length) return;
+    fit.needsUpdate = sheerFit.needsUpdate = true;
+    clothNormals?.apply(corrected);
+    sheerNormals?.apply(corrected);
+  }
   const worldToRoot = new Matrix4(), bodyToRoot = new Matrix4(), clothToRoot = new Matrix4(), inverseSkin = new Matrix4();
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), point = new Vector3(), normal = new Vector3(), delta = new Vector3();
   const axisX = new Vector3(), axisY = new Vector3(), axisZ = new Vector3(), base = new Vector3(), posedBase = new Vector3();
@@ -237,12 +246,14 @@ export function prepareDressContactFit(root, bodySource, roundedLeftCuff = false
       write(index, cloth.getX(index) + bakedMoves[offset], cloth.getY(index) + bakedMoves[offset + 1], cloth.getZ(index) + bakedMoves[offset + 2]);
       corrected.push(index);
     }
-    if (corrected.length) fit.needsUpdate = sheerFit.needsUpdate = true;
+    finishContact();
   }
 
   function reset() {
     for (const index of corrected) write(index, cloth.getX(index), cloth.getY(index), cloth.getZ(index));
     if (corrected.length) fit.needsUpdate = sheerFit.needsUpdate = true;
+    clothNormals?.reset();
+    sheerNormals?.reset();
     corrected = [];
   }
 
@@ -487,8 +498,7 @@ export function prepareDressContactFit(root, bodySource, roundedLeftCuff = false
         corrected.push(index);
       }
     }
-    if (corrected.length) fit.needsUpdate = sheerFit.needsUpdate = true;
-
+    finishContact();
   }
 
   return { apply, dispose() { fitSkin(); opaque.geometry = source; sheer.geometry = sheerSource; geometry.dispose(); sheerGeometry.dispose(); posed.dispose(); } };

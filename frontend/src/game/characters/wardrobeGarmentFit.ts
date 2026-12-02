@@ -1,3 +1,4 @@
+import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
 import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
@@ -492,7 +493,7 @@ export function prepareWardrobeGarments(
   const replacements = new Set<ClothingPiece>(removals.flatMap(slot => wardrobeRemovalPieces[slot]));
   const group = new Group();
   group.name = "fitting-room-garments";
-  const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean }[]>();
+  const materials = new Map<ClothingPiece, { base: Color; color: Color; accent: boolean; tennisDye?: { value: number } }[]>();
   const utilityBeltLeather: { itemId: string; base: Color; color: Color }[] = [];
   const ownedMaterials = new Set<Material>();
   const fittedGarments: BufferGeometry[] = [];
@@ -564,7 +565,9 @@ export function prepareWardrobeGarments(
           } else if ((!isHoodedGown || lining) && !(isTailoredDress && (channel === "hardware" || /(?:belt|bag)/i.test(source.name)))) {
             let palette = materials.get(item.piece);
             if (!palette) materials.set(item.piece, palette = []);
-            palette.push({ base, color: material.color, accent: !lining && channel !== "fabric" });
+            const tennisDye = item.id === "local-tennis-dress" && material instanceof MeshStandardMaterial
+              ? prepareTennisFabric(material) : undefined;
+            palette.push({ base, color: material.color, accent: !lining && channel !== "fabric", tennisDye });
           }
         }
         return material;
@@ -964,8 +967,9 @@ export function prepareWardrobeGarments(
         const dye = clothingColors(look, piece);
         const fabric = dye?.color ?? outfitColor;
         const trim = dye?.accent ?? look.appearance.accent;
-        for (const { color, base, accent } of palette) {
+        for (const { color, base, accent, tennisDye } of palette) {
           const tint = accent ? trim : fabric;
+          if (tennisDye) tennisDye.value = tint ? 1 : 0;
           color.copy(base);
           if (tint) color.set(tint);
         }
