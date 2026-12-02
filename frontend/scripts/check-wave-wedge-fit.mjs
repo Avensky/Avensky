@@ -32,7 +32,15 @@ function clearance(tree, vertices, faces) {
   const bounds = new Box3();
   for (const indices of faces) for (const i of indices) bounds.expandByPoint(vertices[i]);
   const center = bounds.getCenter(new Vector3()), backRay = new Ray(new Vector3(), new Vector3(0,0,1));
-  const axis = new Ray(new Vector3(), new Vector3(Math.sign(center.x), .037, -.069).normalize());
+  const directions = [new Vector3(Math.sign(center.x), .037, -.069), new Vector3(.071, -.997, .043),
+    new Vector3(-.053, -.081, .995)].map(v => v.normalize());
+  const axis = new Ray();
+  let disputedRays = 0;
+  function insideAlong(point, direction) {
+    axis.set(point, direction);
+    const hits = tree.raycast(axis, DoubleSide, 0, .8).sort((a,b) => a.distance - b.distance);
+    return hits.filter((hit,i) => !i || hit.distance-hits[i-1].distance>1e-7).length%2;
+  }
   let minimum = Infinity, inside = 0, intersections = 0, samples = 0, posteriorGap = Infinity;
   let nearestNormalInside = 0, insideVertices = 0, insideEdges = 0, insideCenters = 0;
   const bad = new Box3();
@@ -51,12 +59,12 @@ function clearance(tree, vertices, faces) {
     triangle.c.fromBufferAttribute(position, index.getX(i + 2));
     const sign = delta.subVectors(p, hit.point).dot(triangle.getNormal(normal)) < 0 ? -1 : 1;
     if (sign < 0 && hit.distance > .0001) nearestNormalInside++;
-    // Foot surfaces can have a shading seam or a hard edge near the closest
-    // face. Count distinct outward crossings to classify the sample itself.
-    axis.origin.copy(p);
-    const hits = tree.raycast(axis, DoubleSide, 0, .3).sort((a,b) => a.distance - b.distance);
-    const crossings = hits.filter((hit, i) => !i || hit.distance - hits[i-1].distance > 1e-6).length;
-    const distance = (crossings % 2 ? -1 : 1) * hit.distance * 1000;
+    // A ray grazing a toe seam may see a single tangential crossing. Use
+    // independent directions from the same point to disambiguate the sign.
+    const side = insideAlong(p,directions[0]), down = insideAlong(p,directions[1]);
+    if (side !== down) disputedRays++;
+    const enclosed = side === down ? side : insideAlong(p,directions[2]);
+    const distance = (enclosed ? -1 : 1) * hit.distance * 1000;
     minimum = Math.min(minimum, distance);
     if (distance < -.1) {
       inside++;
@@ -80,7 +88,7 @@ function clearance(tree, vertices, faces) {
   }
   const badRange = bad.isEmpty() ? undefined : [bad.min, bad.max].map(point =>
     point.clone().sub(bounds.min).divide(bounds.getSize(new Vector3())).toArray().map(value => Math.round(100 * value)));
-  return { samples, inside, intersections, nearestNormalInside, ...(inside ? {
+  return { samples, inside, intersections, disputedRays, nearestNormalInside, ...(inside ? {
     insideVertices, insideEdges, insideCenters, affectedBandPercent: badRange,
   } : {}), minimumMm: samples ? Number(minimum.toFixed(2)) : null,
     posteriorGapMm: Number.isFinite(posteriorGap) ? Number((1000 * posteriorGap).toFixed(2)) : null };
@@ -198,7 +206,7 @@ export function auditPair(shoeScene, bodyScene) {
       const oval=angle===0 && ovalError(after,region.heel);
       const profile=angle===0 && referenceProfile(before,after,region);
       console.log(JSON.stringify({ angle, side:region.side, toeTriangles:toeFaces.length,
-        toeIntersections:front.intersections, toeInside:front.inside, toeMinimumMm:front.minimumMm, toeHitRegion:front.affectedBandPercent,
+        toeIntersections:front.intersections, toeInside:front.inside, toeDisputedRays:front.disputedRays, toeMinimumMm:front.minimumMm, toeHitRegion:front.affectedBandPercent,
         postIntersections:divider?.intersections, postInside:divider?.inside, alignment, oval, profile }));
       if (!front.samples || front.intersections || front.inside || !divider?.samples || divider.intersections || divider.inside) passed=false;
       if (angle===0 && (!alignment?.keeperSamples || !alignment.gapOpen || alignment.medialToes!==1
