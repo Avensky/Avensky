@@ -53,7 +53,13 @@
     },
     "pablo": {
       "en": {
-        "hello": "Hey, how are you?"
+        "hello": "Hey, how are you?",
+        "thanks": "Thanks a lot!"
+      }
+    },
+    "mateo": {
+      "en": {
+        "good_luck": "Good luck out there!"
       }
     }
   },

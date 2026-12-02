@@ -20,7 +20,8 @@ POCKET = {"clear": "alba", "dry": "javert", "quick": "marius", "poised": "azelma
 # The script and caption retain the ordinary English spelling.
 PRACTICE_PHONES = {"Hey, hello!": "ˈei, xelˈou!", "Hey, how are you?": "ˈei, ˈau aɾ ju?",
                   "I’m sorry.": "ˈaim sˈoɾi.", "Yes, yes.": "jˈes, jˈes.", "No, no.": "nˈou, nˈou.",
-                  "Good luck!": "ɡˈud lˈak!", "Bye-bye!": "bˈai bˈai!"}
+                  "Good luck!": "ɡˈud lˈak!", "Bye-bye!": "bˈai bˈai!",
+                  "Thanks a lot!": "θˈaŋks a lˈot!"}
 
 
 def main():
@@ -69,8 +70,10 @@ def main():
             renderers = {lang: spanish_renderer(args.models, model_name, speaker, lang_arg)
                          for lang, lang_arg in [("es", None), ("en", "en-us")]}
             def render(text, lang):
-                if lang == "en" and name in script["practice"]["voices"] and text in PRACTICE_PHONES:
-                    return renderers["es"]("[[" + PRACTICE_PHONES[text] + "]]")
+                if lang == "en" and name in script["practice"]["voices"]:
+                    phones = "nˈais wˈeɾk!" if (name, text) == ("alma", "Nice work!") else PRACTICE_PHONES.get(text)
+                    if phones:
+                        return renderers["es"]("[[" + phones + "]]")
                 return renderers[lang](text)
         elif name in {"grounded", "warm"}:
             style = (.8 * k.get_voice_style("am_onyx") + .2 * k.get_voice_style("am_michael") if name == "grounded"
