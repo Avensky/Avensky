@@ -39,7 +39,6 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, fa
       if (locks) {
         bound.geometry = face && source.name === "Curly_01" ? seatManeRoots(locks, face) : locks;
         group.userData.curlyScalp = source.name;
-        group.userData.maneHairline = bound.geometry.userData.maneHairline;
       }
     }
     bound.bind(new Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix);

@@ -76,12 +76,12 @@ export function curlyHairlineHeight(line: number[], angle: number) {
 }
 
 // Pigment lives on the animated Face4 skin, so the roots follow the head at each expression and turn.
-export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atlas: Texture, contact?: number[]) {
+export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atlas: Texture) {
   const visible = { value: 0 };
   const base = { value: new Color() }, roots = { value: new Color() };
-  const heights = contact ? { value: contact } : curlyEdgeUniform(cut);
+  const heights = curlyEdgeUniform(cut);
   const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "|curly-scalp-" + cut + (contact ? "-contact" : "");
+  material.customProgramCacheKey = () => key + "|curly-scalp-" + cut;
   material.onBeforeCompile = function (shader, renderer) {
     previous.call(this, shader, renderer);
     Object.assign(shader.uniforms, { curlyBase: base, curlyRoots: roots, curlyEdge: heights, curlyVisible: visible, curlyFiberMap: { value: atlas } });
@@ -126,12 +126,6 @@ export function prepareCurlyScalp(cut: Cut, material: MeshStandardMaterial, atla
       float tips = stroke * smoothstep(strandStart,strandStart+.0018,inside);
       float bodyStart = .003 + .0016*bank + .0014*(1.-strand.a);
       float body = smoothstep(bodyStart,bodyStart+.007,inside);
-      ${cut === "Curly_01" && contact ? `
-      float front = smoothstep(.30,.64,cos(angle));
-      // The narrow feather meets the seated lock roots, even between their atlas cutouts.
-      body = mix(body, smoothstep(-.0022,.0024,inside),front);
-      tips = max(tips, front*stroke*smoothstep(-.0045,-.001,inside));
-      ` : ""}
       float coverage = curlyVisible * mix(tips,1.,body);
       vec3 pigment = mix(curlyRoots, curlyBase, .57 + .14 * bank);
       diffuseColor.rgb = mix(diffuseColor.rgb, pigment * (1.03 + .19*relief + .18*fibers + .09*bank), coverage);

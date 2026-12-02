@@ -25,13 +25,13 @@ const freeLocks: Readonly<Record<string, string | undefined>> = {
   `,
 };
 
-export function fitCurlyCards(cut: string, material: MeshStandardMaterial, newScalp = false, contact?: number[]) {
+export function fitCurlyCards(cut: string, material: MeshStandardMaterial, newScalp = false) {
   const drape = Object.hasOwn(freeLocks, cut) ? freeLocks[cut] : undefined;
   if (!drape || !isCurlyCut(cut) || material.map?.channel !== 3) return;
   const shortSides = !newScalp && cut !== "Curly_01";
   const previous = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => cacheKey + "|curly-fit-" + cut + (newScalp ? "-traced" : "") + (contact ? "-contact" : "");
+  material.customProgramCacheKey = () => cacheKey + "|curly-fit-" + cut + (newScalp ? "-traced" : "");
   material.roughness = newScalp ? Math.min(material.roughness, 0.60) : Math.max(material.roughness, 0.78);
   material.onBeforeCompile = function (shader, renderer) {
     previous.call(this, shader, renderer);
@@ -65,7 +65,7 @@ export function fitCurlyCards(cut: string, material: MeshStandardMaterial, newSc
         normal = normalize(normal + envelope * (0.22 + 0.62 * inward));
       `);
     if (newScalp) {
-      shader.uniforms.curlyEdge = contact ? { value: contact } : curlyEdgeUniform(cut);
+      shader.uniforms.curlyEdge = curlyEdgeUniform(cut);
       shader.fragmentShader = curlyBorder + shader.fragmentShader.replace("#include <alphatest_fragment>", `
         // Fade the seated ends into the traced base; standing ringlets keep their full silhouette.
         vec3 headOffset = vAvenskyHairRest - vec3(0.,1.565,.009);
@@ -81,14 +81,10 @@ export function fitCurlyCards(cut: string, material: MeshStandardMaterial, newSc
         float fiber = sin(192.*atan(headOffset.x,headOffset.y-.58*headOffset.z+.004));
         float transition = smoothstep(.024,.061,depth + .003*fiber);
         diffuseColor.a *= 1. - .99*max(seated*rim,pull*lift*(1.-transition));
-        ` : cut === "Curly_01" && contact ? `
-        // The mane's front roots touch the skin. Retain their authored opacity at contact.
-        float front = smoothstep(.27,.47,normalize(headOffset.xz).y);
+        ` : cut === "Curly_01" ? `
+        // Let the artist's opacity texture describe each front curl all the way to its root.
+        float front = smoothstep(.27,.47,cos(atan(headOffset.x,headOffset.z+.000001)));
         diffuseColor.a *= 1. - .76 * seated * rim * (1. - front);
-        // Feather along the strand atlas so the first curl can cross the forehead.
-        float fiber = .5 + .5*cos(950.*vMapUv.x + 4.*sin(19.*vMapUv.y));
-        float emergence = smoothstep(.068+.026*fiber,.113+.028*fiber,vMapUv.y);
-        diffuseColor.a *= mix(1.,emergence,seated*front);
         ` : "diffuseColor.a *= 1. - .76 * seated * rim;"}
         #include <alphatest_fragment>
       `);
