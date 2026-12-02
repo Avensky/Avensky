@@ -1,0 +1,174 @@
+# Harbor physics: buoyancy and first flight
+
+Prepared December 1, 2026 (America/Los_Angeles). Inspected Avensky base: `0dc34c50f83c2a37122abc43f3622d03ef6d2fc1`, with the candidate `feat/harbor-world-editor` changes described in [Harbor Loop](HARBOR_LOOP.md).
+
+**Keep the existing `avenlab-physics` boundary and one server Rapier simulation.** Use Harbor Loop to prove the repaired watercraft baseline, improve buoyancy through the public physics crate, then add one assisted helicopter. Use JSBSim as an independent reference runner first. A runtime JSBSim adapter is a later engineering choice that must demonstrate force ownership, contact behavior and a suitable distribution arrangement.
+
+This document is a proposed implementation sequence. It adds no solver, aircraft configuration, dependency or deployment. It follows the [world roadmap](WORLD_ROADMAP.md), [shared-world design](WORLD_DESIGN.md) and repository [public/private boundary](../AGENTS.md).
+
+## 1. Repository access and the existing boundary
+
+The actual physics repository is **[Avensky/avenlab-physics][physics-repo]**. Its identity comes from the published crate's `repository` field, independently confirmed through the GitHub connector.
+
+| Check | Observed result |
+| --- | --- |
+| Repository metadata | Public repository, ID `1452118700`, default branch `main`, not archived. Connector metadata reports pull, push, maintain and admin permissions. |
+| Read access | Successful reads of `README.md`, `Cargo.toml`, `LICENSE` and `src/lib.rs`. The inspected revision is [`0d18b243a86811e0975b6c367130d315e5656f67`][physics-revision]. |
+| Reproducible content identity | At that revision, `Cargo.toml` blob is `b0b84b54ba129eb58b6b19d100caf67890acdd10`; `LICENSE` blob is `df0b61e047379a3f2843171a9232dbd47ea14c34`. |
+| Avensky dependency today | [`avenlab-server/Cargo.toml`](../avenlab-server/Cargo.toml) requests `avenlab-physics = "0.1.0"`; the [lockfile](../avenlab-server/Cargo.lock) resolves the published crates.io package, alongside Rapier `0.22.0`. This is not a private Git checkout or a local path dependency. |
+| Permissions not exercised | No push, branch creation, publication or credential change was attempted in the physics repository. Connector metadata does not establish GitHub Actions cross-repository permissions or crates.io publishing access. |
+
+The current game build already consumes the public package. It does not need a new private-repository token to read that dependency. A future physics release still needs its normal maintainer review and verified publishing path. Make the library change and tests there, publish a version, then update Avensky's manifest and lockfile in a focused integration change. Preserve the old version's behavior until the new model is explicitly selected.
+
+The [game README](../README.md) places reusable dynamics in the versioned crate and server gameplay in Avensky. Continue that division: public force models and their tests belong in `avenlab-physics`; admission, craft ownership, damage, environment queries and network snapshots belong in `avenlab-server`; presentation and input affordances belong in the browser. Private soft-body, CAN-bus and research implementations remain outside this project.
+
+## 2. What works now, and what the world only prepares for
+
+| Area | Inspected implementation | Next gap |
+| --- | --- | --- |
+| Rigid bodies and contacts | [`physics.rs`](../avenlab-server/src/physics.rs) runs one Rapier pipeline. The server tick is 60 Hz; physics steps are divided into substeps no larger than 1/120 s. | Preserve this authority and contact world for vessels, road vehicles and aircraft. |
+| Reusable dynamics | The published [module list][physics-modules] includes chassis, drivetrain, suspension, tire, tracked drive and watercraft. | There is no exported flight model in the inspected release. |
+| Buoyancy | [`apply_hull_forces`][physics-watercraft] supplies a simplified vertical spring/damper, drag, thrust, rudder and restoring torque to a Rapier body. Its reference height is two metres above the supplied water surface. | Draft does not come from distributed displaced volume. Waves, currents and a calibrated hull response remain future work. |
+| Naval integration | Candidate [`naval.rs`](../avenlab-server/src/naval.rs) clears persistent forces and torques before applying the existing hull model each substep. It validates the authored Harbor Loop berths against water and collision. | Longer runs, shared-client handling and device controls still need observation. |
+| Harbor Loop | [The authored map](HARBOR_LOOP.md) provides a 3,072 m square water envelope, deep seabed, two vessel berths, a 42 m square land helipad and offshore approach space. | The geometry provides a test location; it does not implement flight. |
+| Carrier | Big E is a static map object with deck collision and an underwater hull proxy. | No carrier propulsion, pitching deck or aircraft attachment system exists in this increment. |
+| Aircraft naming | [`state.rs`](../avenlab-server/src/state.rs) has a `Helicopter` entity variant. | A named variant is not a pilotable configuration, input protocol or flight controller. |
+
+**Classify motion explicitly before adding an aircraft.** Existing spawn routing, watercraft forces and deck assist identify ships through `config.wheels == 0` in [`physics.rs`](../avenlab-server/src/physics.rs), [`vehicle_setup.rs`](../avenlab-server/src/vehicle_setup.rs) and [`naval.rs`](../avenlab-server/src/naval.rs). A helicopter with no wheels would otherwise enter naval handling. Introduce a small, tested motion-class field covering the supported road/tracked/vessel/rotorcraft cases; extend it when fixed-wing support actually arrives. Keep existing craft IDs and saved ownership intact.
+
+## 3. Reuse choices
+
+| Software | Useful existing capability | Recommended role |
+| --- | --- | --- |
+| `avenlab-physics` + Rapier | The game already shares Rapier bodies with reusable vehicle and watercraft models. Rapier supplies contacts, constraints and rigid-body integration. | Runtime foundation. Add bounded model improvements through this existing crate rather than another game physics world. |
+| [JSBSim][jsbsim-repo] | Its official source includes a [rotor model][jsbsim-rotor] with collective/cyclic controls, rotor state and force/moment calculations. It can run flight models independently of the game. | Reference runs and calibration experiments first. Consider a runtime adapter only after a small test proves the exact integration contract. |
+| [Salva][salva-repo] | Particle-based fluid simulation with optional two-way Rapier coupling. | Optional later experiment in a bounded tank or small local region when particle-fluid behavior is required. Compatibility with our Rapier version and performance have not been measured. |
+
+The first boat and helicopter milestones do not require a simulated particle ocean. That is an engineering scope decision: establish the craft's force response, contacts and controls on known water before adding another costly system to the entire bay. Likewise, an existing JSBSim aircraft definition is a starting model to evaluate; it is not evidence that Avensky reproduces a particular real aircraft.
+
+### One integrator owns each craft
+
+[JSBSim's propagation class][jsbsim-propagate] integrates position, orientation and velocities. Running that propagation and Rapier's integration on the same craft would create two owners of the same state. Setting a Rapier body to JSBSim's pose each frame also needs a deliberate contact solution; it cannot be assumed to preserve deck landings or collisions.
+
+The proposed runtime contract is:
+
+1. The server accepts bounded controls for the craft the player currently owns or occupies, and samples authoritative body and environment state.
+2. At the start of a substep, one owner clears the body's transient force/torque accumulators. Models then accumulate their contributions without erasing one another.
+3. A vessel or rotor model receives body state, environment, controls and `dt`. It returns forces/torques or applies them through a narrow Rapier adapter. Internal state such as rotor speed may evolve here; rigid-body pose does not.
+4. Rapier integrates gravity, the accumulated loads and contacts once. The model must not add gravity a second time. A force is in newtons; an impulse is in newton-seconds. Apply `dt` only at the appropriate integration boundary.
+5. Existing server snapshots publish the resulting craft state. The client interpolates presentation and sends intent; it does not grant authoritative lift, altitude, ownership or landing success.
+
+Rapier documents persistent force accumulation and the distinction between forces and impulses in its [rigid-body guide][rapier-bodies]. The online guide currently targets a newer Rapier release than our `0.22.0`; confirm every chosen API against the locked version before implementation. The current naval reset fixes its existing single force owner. Generalizing it should create one accumulation phase, so later aerodynamic or gameplay contributions cannot be cleared by a second subsystem.
+
+A future JSBSim adapter must prove it can obtain the needed forces/moments while Rapier retains pose and contact authority. Freezing a JSBSim integrator alone is insufficient evidence: environment state, model time, gravity, mass/inertia and feedback after a collision must remain consistent. Keep that experiment outside the live room until it passes isolated tests.
+
+### Units, frames and data
+
+Use metres, kilograms, seconds, newtons and radians at the proposed runtime boundary. Existing watercraft uses +Y up and +Z forward. JSBSim's documented [body frame][jsbsim-frames] uses a different axis convention; its [unit conventions][jsbsim-units] also require explicit conversions at an adapter boundary.
+
+Write conversion tests for basis vectors, angular velocity, torque, offsets from the centre of mass and a known orientation. A valid rotation must preserve handedness; a convenient axis swap must not silently mirror yaw or cyclic control. Test positive collective, left/right turn and forward acceleration with visual markers in Harbor Loop. Keep model coefficients and their provenance versioned separately from vehicle art.
+
+## 4. Buoyancy increment
+
+Start by preserving the repaired Hawaii and Louisiana behavior as regression fixtures. The first improvement should be a small hull model with several submerged-volume samples, not a replacement contact engine.
+
+Proposed model behavior:
+
+- Define hull samples, their represented volumes, the centre of mass and a consistent inertia model per vessel. Compute lift from displaced volume and fluid density; sum forces at the sample locations so pitch and roll follow the distribution of support.
+- Compute drag from water-relative velocity at each sample, including the body's angular velocity. Keep propulsion and rudder forces separate from lift. Avoid combining a new physical restoring moment with an unexplained second upright torque from the old model.
+- Query water consistently across the hull, including partial shore overlap and leaving the water. Dry samples supply no buoyancy. Keep grounded collisions with the seabed and quay in Rapier.
+- Begin with the map's flat water datum. Add currents or waves later through a shared, time-based environment function used by the server and client water presentation. A visual shader alone must not decide buoyancy.
+- Expose small diagnostic traces: submerged volume, vertical lift, drag, thrust, roll/pitch and water height. Keep these in a developer overlay or captured test output, outside the ordinary player's controls.
+
+These are proposed calculations and data, not fields already supported by `HullConfig`. Add them in the physics repository with tests, then adopt the released version in Avensky. The stable installed map and berth markers make comparisons repeatable.
+
+## 5. First flight increment
+
+Use one generic, clearly experimental helicopter configuration on the land helipad. Give it a measured collision footprint, mass, centre of mass, inertia and rotor location before tuning how it feels. Reuse Rapier for its skids, hull and contacts.
+
+The first model needs bounded collective, pitch/roll cyclic and yaw response, rotor spin-up/down, thrust through the rotor location, drag and angular damping. An optional assisted mode may stabilize attitude or altitude by producing bounded control demands. It must still produce forces and respect contact; it should not lock the craft's transform in the air. Add more detailed inflow, torque coupling and ground effect only when a recorded comparison justifies the complexity.
+
+An independent JSBSim runner is useful here: select a redistributable reference definition, pin the software/model revision and compare trends for hover trim, control sign, response and power changes. Do not require numerical equality between differently detailed models. Record which coefficients were measured, sourced or chosen for gameplay. A future force-only JSBSim integration can replace the internal force producer if its fidelity and maintenance cost warrant it.
+
+Flight controls need a dedicated mapping rather than relabeling a ship's throttle. The touch surface should allow simultaneous cyclic, collective and yaw; camera movement must not steal those inputs. Controller bindings need dead zones, clear prompts and a deliberate assist toggle. On controller disconnect, focus loss or expired input, use an explicit server policy: discard stale cyclic/yaw commands and enter a bounded assisted descent/hold policy where available. Abruptly treating every lost packet as zero collective would itself create a handling defect.
+
+The first landing target is the fixed land pad, followed by Big E's stationary deck. A moving carrier is a separate stage: deck contact velocity includes both linear motion and angular motion at the contact point, and any landing assist must remain server-owned. The current naval deck brake is not evidence that helicopter capture, rolling decks or reconnect while aboard already work.
+
+Before enabling flight, audit the existing road-oriented camera, draw distance, map boundaries, recovery and respawn rules. Define a visible test-airspace boundary and a supported altitude range; verify that a valid airborne craft is not treated as an unsupported road car. Harbor Loop's horizontal envelope is a starting space for hover and short approaches. High-speed fixed-wing routes, long-range navigation and world streaming need their own measured scale decision.
+
+## 6. Small implementation milestones
+
+Each runtime increment should have a focused physics-library or Avensky change, recorded tests and a reviewable Harbor Loop scenario. Keep the shared-world authority and existing career identifiers throughout.
+
+| Milestone | Concrete work | Exit evidence |
+| --- | --- | --- |
+| P0 — Repaired naval baseline | Land the scoped force reset, valid berths and Harbor Loop map through normal review. Freeze source/map revisions and record existing vessel traces. | Existing naval and map checks pass; a two-client session shows both ships floating and moving in the same room. Record controller and phone observations separately. |
+| P1 — Motion and force ownership | Add explicit craft motion class; define the accumulation phase, model units and diagnostic capture. Preserve old vehicle behavior. | A zero-wheel rotorcraft test never enters naval spawn/buoyancy. Road and ship regression traces remain within declared tolerances. Tests prove two simultaneous force contributors survive the substep. |
+| P2 — Distributed buoyancy | Add and release the small hull-sample model in `avenlab-physics`; integrate it behind explicit vessel configuration. | Equilibrium, draft, roll recovery, thrust, dry/partially wet hull and quay-contact fixtures pass. Both existing vessels complete the same Harbor Loop route without accumulated-force drift. |
+| P3 — One assisted helicopter | Add one rotorcraft model/configuration, input mapping and server state; use the land helipad. Run a separate JSBSim comparison where useful. | Takeoff, bounded hover, yaw, forward transit, landing and input-loss recovery pass before making the craft selectable outside the test flow. |
+| P4 — Shared stationary-deck landing | Use the existing static Big E deck with real craft collision, occupied-pad rules and two clients. | Both clients agree on touchdown, deck occupancy, ownership, damage and departure; reconnect does not duplicate or reposition the craft into another player. |
+| P5 — Decide the next fidelity step | Evaluate moving-vessel deck contact, a JSBSim force adapter or fixed-wing flight as separate experiments with measured benefit. | Choose a next change from evidence. No moving-carrier, full-wave or fixed-wing claim follows automatically from P4. |
+
+Use Harbor Loop's current isolated editor test-world flow for rapid development. Shared-client proof must additionally show that both participants were admitted to the same room and compatible map revision; two separate editor previews do not establish multiplayer behavior.
+
+## 7. Acceptance tests
+
+The thresholds below are **proposed initial acceptance targets**, not measured performance or promises about real-aircraft fidelity. Store the chosen craft data, environment, input trace and software/map revision with each result.
+
+| Area | Required evidence |
+| --- | --- |
+| Force ownership | Repeated steady input does not increase accumulated load across substeps. A gravity-only drop, a known thrust impulse and two concurrent load contributors give the expected change in velocity. No NaN/Infinity or negative mass/inertia enters the model. |
+| Buoyancy | At the configured design waterline, summed static lift balances weight within 2%. A ten-minute still-water run remains bounded; draft and roll/pitch tolerances are declared per vessel. Changing load changes draft in the expected direction. A dry hull receives no water lift. |
+| Water boundaries | Rotated, partly dry, obstructed and occupied berths reject safely. Grounding, leaving water and entering a different water tile do not teleport, create a hidden support floor or leave a failed spawn alive. |
+| Rotorcraft | With the stated assist mode, a 60-second hover stays within a proposed 2 m horizontal/1 m vertical envelope after settling. Positive control commands have the correct signs. Spool-down, engine-off descent, excessive commands and landing contacts remain finite and recoverable. Tune and record thresholds before accepting the model. |
+| Contact | Land on the pad and static carrier deck; approach the edge, lift off and contact a wall. No pose overwrite cancels collision response. Reserve moving-deck tests for that later milestone, including angular contact-point velocity. |
+| Replay and timing | Replay the same inputs on the same build, initial state and insertion order. Compare trajectories and model state. Client rendering at 30/60/120 fps must not change authoritative craft forces. Do not claim cross-platform lockstep from this test. |
+| Controller | Complete takeoff/landing and vessel docking with controller alone. Verify dead zones, reconnect, unplug, menu/back behavior, focus and assist prompts. A menu action must not leave a held command active. |
+| Mobile touch | On a physical landscape iPhone, use cyclic plus collective/yaw simultaneously, then open/close an overlay and rotate the phone. Check safe areas, reachable controls, readable status, pointer cancellation and camera separation. Follow shared menu touch sizing; record actual device/browser and frame time. |
+| Multiplayer | Two clients operate different craft and a third observes the same roll, heading, rotor state and contact result. A second player cannot commandeer the craft through an ID in an input packet. Reject stale/reordered control ownership, test occupied launch/landing areas, disconnect and rejoin. |
+| Persistence and recovery | Existing career/vehicle identities survive the new motion classification. Respawn and failed admission follow the established authority path. No duplicated craft or reward is granted by a client reset or reconnect. |
+| Performance | Measure an empty Harbor Loop, two vessels, then two vessels plus one helicopter on the same server build and machine. Record p50/p95/p99 server tick/substep time, contact counts and bytes/sec; report client frame time separately. At the existing 60 Hz schedule, the total tick has a 16.67 ms interval. Choose room capacity from the measurements rather than from a passing unit test. |
+
+Rapier's [determinism guidance][rapier-determinism] distinguishes repeatability on the same setup from cross-platform determinism. Keep server authority as the multiplayer contract; changing feature flags or compilers is not a substitute for replay and reconciliation tests.
+
+## 8. License and release implications
+
+| Component | Primary license evidence | Consequence for this plan |
+| --- | --- | --- |
+| `avenlab-physics` | Pinned [manifest][physics-manifest] and [MIT license][physics-license]. | Extend the public library with appropriately licensed work; retain its copyright and permission notices when distributing copies or substantial portions. |
+| Rapier | Published `0.22.0` package metadata and the project's [Apache-2.0 license][rapier-license]. | Keep required license/notices and mark distributed modifications where applicable. Reusing its rigid-body engine does not require copying unrelated private research. |
+| JSBSim | Repository [COPYING][jsbsim-license] contains LGPL-2.1; individual source headers, including the rotor/propagation files, have their own LGPL version wording. | Preserve the selected version's exact notices. Before distributing a linked runtime, document the applicable source and replacement/relinking obligations. Do not copy its implementation into an MIT module or assume an MIT integration plugin relicenses the core. A separate reference executable is the initial use, not a claim that process separation removes all license duties. |
+| Salva | Project [Apache-2.0 license][salva-license]. | Keep notices if used, and separately prove version compatibility and cost before adding it. |
+| Aircraft/hull data and art | Each selected asset or model definition's own terms. | A software license does not grant rights to every third-party aircraft dataset, brand or mesh. Record provenance for the exact reusable content. |
+
+## 9. Evidence and next executable checks
+
+The candidate [Harbor Loop validation record](HARBOR_LOOP.md#validation-and-remaining-evidence) reports five map tests plus five installed-catalog tests passing, and all five naval tests passing. The naval suite covers the existing Canal regression, safe legacy fallback, both current vessels settling/propelling on Harbor Loop, rotated berths and unsafe launch rejection. These are code-test results from this workstream, not deployed multiplayer or physical-device evidence. The existing settle/propel fixture runs short simulated intervals; it does not satisfy the proposed ten-minute endurance test.
+
+For subsequent implementation, retain these focused gates from the repository root:
+
+```bash
+node --test frontend/tests/harbor-loop.test.mjs
+node scripts/build-harbor-loop.mjs --check
+cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
+```
+
+Add model tests in the physics repository and meaningful server integration tests alongside each new capability. Run the repository's broader required gates before integration and record any unrelated baseline failures separately. For this document-only research, source inspection, repository read access and external documentation were checked; no new physics runtime or device test was performed.
+
+[physics-repo]: https://github.com/Avensky/avenlab-physics
+[physics-revision]: https://github.com/Avensky/avenlab-physics/commit/0d18b243a86811e0975b6c367130d315e5656f67
+[physics-manifest]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/Cargo.toml
+[physics-license]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/LICENSE
+[physics-modules]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/src/lib.rs
+[physics-watercraft]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/src/watercraft.rs
+[rapier-bodies]: https://rapier.rs/docs/user_guides/rust/rigid_bodies/
+[rapier-determinism]: https://rapier.rs/docs/user_guides/templates/determinism/
+[rapier-license]: https://github.com/dimforge/rapier/blob/master/LICENSE
+[jsbsim-repo]: https://github.com/JSBSim-Team/jsbsim
+[jsbsim-rotor]: https://github.com/JSBSim-Team/jsbsim/blob/master/src/models/propulsion/FGRotor.cpp
+[jsbsim-propagate]: https://github.com/JSBSim-Team/jsbsim/blob/master/src/models/FGPropagate.h
+[jsbsim-frames]: https://jsbsim-team.github.io/jsbsim-reference-manual/user/concepts/frames-of-reference/
+[jsbsim-units]: https://jsbsim-team.github.io/jsbsim-reference-manual/user/concepts/units/
+[jsbsim-license]: https://github.com/JSBSim-Team/jsbsim/blob/master/COPYING
+[salva-repo]: https://github.com/dimforge/salva
+[salva-license]: https://github.com/dimforge/salva/blob/master/LICENSE

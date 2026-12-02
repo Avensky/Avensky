@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { activeWorldProjectId, persistProjectSource } from "./worldProjectStore";
+import { configureWorldProjectPreview, readStoredWorldProject } from "./worldProjectStorage";
 import {
   addBox,
   editableBoxes,
@@ -15,6 +17,7 @@ type BuilderState = {
   workspace: "layout" | "colliders" | "vehicle";
   presentation: "workspace" | "hud";
   doc: MapDocument | null;
+  projectId: string | null;
   saved: MapDocument | null;
   past: MapDocument[];
   future: MapDocument[];
@@ -44,12 +47,14 @@ type BuilderState = {
 let storagePrefix = "avenlab-world-builder-v1";
 export const configurePreviewStorage = () => {
   storagePrefix = "avenlab-world-builder-preview-v1";
+  configureWorldProjectPreview();
 };
 export const builderStorageKey = (map: string) => `${storagePrefix}:${map}`;
 export const useBuilderStore = create<BuilderState>((set, get) => ({
   workspace: "layout",
   presentation: "workspace",
   doc: null,
+  projectId: null,
   saved: null,
   past: [],
   future: [],
@@ -66,6 +71,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   load: (doc, source, saved = false) =>
     set({
       doc,
+      projectId: activeWorldProjectId(doc.map_id),
       saved: saved ? doc : null,
       past: [],
       future: [],
@@ -167,7 +173,8 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     const s = get();
     if (!s.doc) return;
     try {
-      localStorage.setItem(builderStorageKey(s.doc.map_id), mapExport(s.doc));
+      if (!persistProjectSource(s.doc))
+        localStorage.setItem(builderStorageKey(s.doc.map_id), mapExport(s.doc));
       set({
         saved: s.doc,
         status: "Saved in this browser · Export JSON to update the server.",
@@ -182,9 +189,13 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     const s = get();
     if (!s.doc) return;
     try {
-      const text = localStorage.getItem(builderStorageKey(s.doc.map_id));
-      if (!text) throw Error("No saved draft for this map");
-      s.commit(parseMapText(text, s.doc.map_id));
+      const projectId = activeWorldProjectId(s.doc.map_id);
+      if (projectId) s.commit(readStoredWorldProject(projectId).document);
+      else {
+        const text = localStorage.getItem(builderStorageKey(s.doc.map_id));
+        if (!text) throw Error("No saved draft for this map");
+        s.commit(parseMapText(text, s.doc.map_id));
+      }
       set({
         saved: get().doc,
         status: "Restored browser draft · Undo remains available.",

@@ -9,6 +9,7 @@ import {
   useSelectionStore,
 } from "../../store/selection/selectionStore";
 import { useWorldCatalog } from "../../store/selection/worldCatalog";
+import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore";
 
 /** Explicit apply, not pointer-move uploads. Rust validates/builds a complete
  * replacement before swapping only the editor runtime and resetting its car. */
@@ -21,7 +22,11 @@ export function EditorTestAction() {
     [busy, setBusy] = useState(false);
   const worlds = useSocialStore(s => s.view?.worlds);
   const targets = worlds?.filter(w => w.can_edit && w.map === source?.map_id) ?? [];
-  const [target, setTarget] = useState<number>();
+  const projectId = useWorldProjectStore(state => state.activeProjectId);
+  const savedWorldId = useWorldProjectStore(state => state.activeSavedWorldId);
+  const context = `${projectId ?? `map:${source?.map_id ?? ""}`}:${savedWorldId ?? ""}`;
+  const [destination, setDestination] = useState<{ context: string; id?: number }>();
+  const target = destination?.context === context ? destination.id : savedWorldId ?? undefined;
   const chosen = targets.find(w => w.id === target);
   const liveEditor = inLiveWorld && active?.mode === "editor";
   const pending = useRef(false);
@@ -29,7 +34,10 @@ export function EditorTestAction() {
     if (pending.current) return;
     if (!liveEditor) {
       const map = useWorldCatalog.getState().maps.findIndex((m) => m.id === source?.map_id);
-      finishBuilderEdits();
+      if (!finishBuilderEdits()) {
+        setStatus(useWorldProjectStore.getState().status);
+        return;
+      }
       if (map >= 0) useSelectionStore.setState({ mapIndex: map });
       useAlphaStore.getState().chooseMode("editor");
       useUIStore.getState().setScreen("mode_select");
@@ -40,8 +48,9 @@ export function EditorTestAction() {
     setStatus("");
     try {
       await applyEditorDraft(chosen?.id);
-      closeWorldBuilder();
-      useUIStore.getState().closeOverlay();
+      if (useWorldProjectStore.getState().activeProjectId !== projectId ||
+          useBuilderStore.getState().doc?.map_id !== source?.map_id) return;
+      if (closeWorldBuilder()) useUIStore.getState().closeOverlay();
     } catch (e) {
       setStatus((e as Error).message);
     } finally {
@@ -53,7 +62,7 @@ export function EditorTestAction() {
     <div className="le-live-test">
       {liveEditor && targets.length > 0 && <>
         <label>Save destination<select value={chosen?.id ?? ""} disabled={busy} onChange={e =>
-          setTarget(e.target.value ? Number(e.target.value) : undefined)}>
+          setDestination({ context, id: e.target.value ? Number(e.target.value) : undefined })}>
           <option value="">Test session only</option>
           {targets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select></label>

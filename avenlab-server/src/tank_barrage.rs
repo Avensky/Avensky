@@ -210,7 +210,10 @@ mod tests {
     #[test]
     fn every_deployable_vehicle_can_spend_charge_and_fire_without_targets() {
         for hero in crate::alpha::policy::HEROES {
+            // Naval heroes obey the same supported-map admission as gameplay;
+            // the land-only support range cannot host their physical hulls.
             let mut w=blank_world();
+            if crate::naval::is_ship(hero.vehicle) { w.select_map("harbor_loop").unwrap(); }
             w.spawn_vehicle_for_player("solo".into(),[0.;3],hero.vehicle,"blue").unwrap();
             w.set_assigned_hero("solo",hero.id);
             w.vehicles.get_mut("solo").unwrap().powertrain.ultimate_fraction=1.;

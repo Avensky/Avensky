@@ -18,6 +18,7 @@ import { usePersonalGarage } from "../../store/social/personalGarage";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { Icon } from "../components/EditorArtwork";
 import { useGarageEditor, selectGarageProp, openGarageRoom } from "./garageEditorState";
+import { useWorldProjectStore } from "../state/worldProjectStore";
 import { GaragePlacementSurface } from "./GaragePlacementSurface";
 import { GarageTileArtwork, type GarageArtworkKind } from "./GarageTileArtwork";
 import "../../components/menus/sceneTabHeader.css";
@@ -26,6 +27,7 @@ import "./garageEditor.css";
 const close = () => useGarageEditor.setState({ page: null, selected: null, cameraProp: null });
 function openProjects() {
   close();
+  useWorldProjectStore.setState({ view: "projects" });
   useUIStore.getState().setScreen("world_builder");
 }
 

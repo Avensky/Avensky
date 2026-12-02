@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
+import { createServer } from "vite";
+
+test("the world workspace keeps navigation, edits and draft decisions in their active layer", async t => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
+  const unexpectedRequests = [];
+  class OffscreenObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  const fetchCatalog = async url => {
+    const path = new URL(String(url), "http://localhost/").pathname;
+    if (path === "/world-builder/catalog.json") return {
+      ok: true, json: async () => ({ maps: [{ map_id: "harbor_loop", file: "harbor_loop_colliders.json", name: "Harbor Loop", desc: "Installed test template" }] }),
+    };
+    unexpectedRequests.push(path);
+    throw Error("Unexpected network request in local authoring test: " + path);
+  };
+  const globals = {
+    window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
+    localStorage: dom.window.localStorage, IntersectionObserver: OffscreenObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    fetch: fetchCatalog, IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  // JSDOM does not draw or lay out elements. Keep real picture components, but
+  // leave GLB portraits offscreen and expose the actual controls to focus routing.
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.HTMLElement.prototype.getClientRects = function () {
+    return this.closest("[hidden]") ? [] : [new dom.window.DOMRect(0, 0, 120, 60)];
+  };
+  let vite, root;
+  try {
+    const { createRoot } = await import("react-dom/client");
+    vite = await createServer({ appType: "custom", logLevel: "error",
+      server: { middlewareMode: true, hmr: false, ws: false } });
+    const load = path => vite.ssrLoadModule("/src/" + path);
+    const { WorldBuilderPanel } = await load("worldBuilder/panels/WorldBuilderPanel.tsx");
+    const { useWorldProjectStore: projects, readWorldProject } = await load("worldBuilder/state/worldProjectStore.ts");
+    const { useWorldEditorNavigation: navigation } = await load("worldBuilder/state/worldEditorNavigation.ts");
+    const { useLayoutStore: layout } = await load("worldBuilder/state/layoutStore.ts");
+    const { useBuilderStore: builder } = await load("worldBuilder/state/builderStore.ts");
+    const { useUIStore: ui } = await load("store/menus/uiStore.ts");
+    const { routeMenuAction } = await load("controls/inputRouting.ts");
+    const actions = await load("worldBuilder/state/builderActions.ts");
+    const { harborLoopMap } = await load("worldBuilder/generation/harborLoop.ts");
+    const { scopeObjects } = await load("worldBuilder/document/layoutScopes.ts");
+    const { layoutJSON } = await load("worldBuilder/document/layoutDocument.ts");
+    // Mount the real wrapper/panels and stores without the game's WebGL scene.
+    root = createRoot(document.getElementById("root"));
+    const heading = () => document.querySelector(".ww-panel-heading h2")?.textContent;
+    const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+    const named = (name, within = document) => [...within.querySelectorAll('[role="button"],[role="tab"],button')]
+      .find(element => (element.getAttribute("aria-label") ?? element.textContent.replace(/\s+/g, " ").trim()) === name);
+    const tile = name => [...document.querySelectorAll(".ww-tile")].find(element => element.getAttribute("aria-label") === name);
+    const click = async element => {
+      assert.ok(element, "the requested control is present");
+      assert.notEqual(element.getAttribute("aria-disabled"), "true", "the requested control is enabled");
+      await act(async () => element.click());
+    };
+    const route = action => act(async () => routeMenuAction(action));
+    const type = async (input, value) => {
+      assert.ok(input, "the expected input is present");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(input, value);
+        input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      });
+    };
+    const reset = async () => {
+      await act(async () => root.render(null));
+      localStorage.clear();
+      await act(async () => {
+        ui.setState({ screen: "world_builder", overlay: null, isModeLoading: false });
+        projects.setState({ projects: [], activeProjectId: null, activeMapId: null, activeSavedWorldId: null, view: "projects", status: "" });
+        builder.setState({ doc: null, saved: null, projectId: null, past: [], future: [], selected: null, bounds: null, loadingMap: null, workspace: "layout", presentation: "workspace" });
+        layout.setState({ doc: null, saved: null, projectId: null, past: [], future: [], selected: null, selectedSpawn: null, placing: null, view: "3d", tool: "select", cursor: [0, 0, 0], status: "" });
+        navigation.getState().reset();
+        root.render(h(WorldBuilderPanel));
+      });
+    };
+    const createUI = async name => {
+      await click(tile("Create World"));
+      assert.equal(heading(), "Create World");
+      await type(document.querySelector(".ww-field input"), name);
+      await click(named("Create World", document.querySelector("form")));
+      assert.equal(projects.getState().view, "editor");
+      assert.equal(layout.getState().doc.title, name);
+      return projects.getState().activeProjectId;
+    };
+    const createAPI = async (name = "Harbor workbench") => {
+      await reset();
+      await act(async () => actions.createWorldProject({ name, source: harborLoopMap(), template: "harbor-loop" }));
+      assert.equal(heading(), "World Overview");
+      return projects.getState().activeProjectId;
+    };
+    const enter = async id => {
+      const group = layout.getState().doc.groups.find(group => group.id === id);
+      assert.ok(group, "the authored group exists");
+      await click(tile(group.name));
+      assert.equal(navigation.getState().scopeId, id);
+      assert.equal(heading(), group.name);
+    };
+    const enterWorkshop = async () => {
+      for (const id of ["harbor-district", "workshop-block", "harbor-workshop"]) await enter(id);
+    };
+    const renameArea = async name => {
+      await click(named("Manage Area"));
+      const dialog = document.querySelector('[role="dialog"]');
+      await type(dialog.querySelector("input"), name);
+      await click(named("Save Name", dialog));
+      assert.equal(heading(), name);
+    };
+    const back = () => click(named("Back one world editing level"));
+    const pointer = (target, type, x, y) => target.dispatchEvent(new dom.window.PointerEvent(type, {
+      bubbles: true, cancelable: true, button: 0, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: x, clientY: y,
+    }));
+
+    await t.test("Create World opens real Harbor Loop groups and Back walks building → block → district → projects", async () => {
+      await reset();
+      assert.equal(heading(), "World Projects");
+      const id = await createUI("Harbor workshop plan");
+      assert.equal(layout.getState().doc.map_id, "harbor_loop");
+      assert.equal(layout.getState().selected, null);
+      assert.equal(navigation.getState().scopeId, null);
+      assert.ok(layout.getState().doc.objects.some(object => object.id === "workshop-floor"));
+      await enterWorkshop();
+      const location = document.querySelector('[aria-label="Editing location"]');
+      assert.equal(location.querySelectorAll('[role="button"]').length, 4);
+      assert.match(location.textContent, /Harbor workshop plan.*Harbor district.*Harbor workshop block.*Harbor workshop/);
+      for (const parent of ["workshop-block", "harbor-district", null]) {
+        const child = navigation.getState().scopeId;
+        await back(); assert.equal(navigation.getState().scopeId, parent);
+        assert.equal(document.activeElement.id, "world-scope-" + child, "Back restores focus to the area card just exited");
+      }
+      assert.equal(heading(), "World Overview");
+      await back();
+      assert.equal(heading(), "World Projects");
+      assert.equal(projects.getState().activeProjectId, id);
+      assert.equal(readWorldProject(id).document.authored_layout.title, "Harbor workshop plan");
+    });
+
+    await t.test("two UI-created worlds sharing a map retain independent names, groups and reopen behavior", async () => {
+      await reset();
+      const north = await createUI("North Harbor");
+      await enter("harbor-district");
+      await renameArea("North quay");
+      await back(); await back();
+      const south = await createUI("South Harbor");
+      assert.notEqual(north, south);
+      assert.equal(layout.getState().doc.groups.find(group => group.id === "harbor-district").name, "Harbor district");
+      await enter("harbor-district");
+      await renameArea("South quay");
+      await back(); await back();
+      assert.equal(projects.getState().projects.length, 2);
+      await click(tile("North Harbor"));
+      await click(named("Open"));
+      assert.equal(projects.getState().activeProjectId, north);
+      assert.equal(layout.getState().doc.title, "North Harbor");
+      assert.equal(layout.getState().doc.groups.find(group => group.id === "harbor-district").name, "North quay");
+      assert.equal(navigation.getState().scopeId, null, "opening a project starts at its world scope");
+      assert.equal(readWorldProject(south).document.authored_layout.groups.find(group => group.id === "harbor-district").name, "South quay");
+      assert.equal(readWorldProject(north).project.mapId, readWorldProject(south).project.mapId);
+    });
+
+    await t.test("placing a catalog piece in a building adds ownership and geometry in one undo step", async () => {
+      await createAPI(); await enterWorkshop();
+      const before = layout.getState().doc, history = layout.getState().past.length;
+      await click(named("Add Object"));
+      await click(tile("Wall panel"));
+      assert.equal(layout.getState().placing, "wall");
+      assert.equal(layout.getState().doc, before, "choosing a picture only starts placement");
+      await click(named("Place Here"));
+      const placed = layout.getState().doc, added = placed.objects.filter(object => !before.objects.some(old => old.id === object.id));
+      assert.equal(added.length, 1);
+      assert.equal(layout.getState().past.length, history + 1);
+      assert.ok(scopeObjects(placed, "harbor-workshop").some(object => object.id === added[0].id));
+      await click(named("Undo"));
+      assert.deepEqual(layout.getState().doc, before, "one Undo removes both the object and its membership");
+      assert.equal(layout.getState().past.length, history);
+      await click(named("Redo"));
+      assert.deepEqual(layout.getState().doc, placed);
+    });
+
+    await t.test("controller tab, directional focus, activation and Back each have one active owner", async () => {
+      await createAPI();
+      const before = layoutJSON(layout.getState().doc);
+      for (const [action, tab] of [["next_tab", "Landscape"], ["next_tab", "Routes"], ["previous_tab", "Landscape"], ["back", "Overview"], ["previous_tab", "Tools"], ["back", "Overview"]]) {
+        await route(action); assert.equal(selectedTab(), tab);
+      }
+      const district = tile("Harbor district");
+      await act(async () => district.focus());
+      await route("right");
+      assert.equal(document.activeElement.getAttribute("aria-label"), "Add district");
+      assert.equal(navigation.getState().scopeId, null, "focus movement does not enter an area");
+      await route("left"); await route("activate");
+      assert.equal(navigation.getState().scopeId, "harbor-district");
+      for (const id of ["workshop-block", "harbor-workshop"]) {
+        const group = layout.getState().doc.groups.find(group => group.id === id);
+        await act(async () => tile(group.name).focus());
+        await route("activate"); assert.equal(navigation.getState().scopeId, id);
+      }
+      await route("next_tab");
+      await route("back");
+      assert.equal(selectedTab(), "Overview");
+      assert.equal(navigation.getState().scopeId, "harbor-workshop", "Back exits the section before its geographic parent");
+      await route("back");
+      assert.equal(navigation.getState().scopeId, "workshop-block");
+      assert.equal(layoutJSON(layout.getState().doc), before, "navigation does not edit the document");
+    });
+
+    await t.test("scrolling a picture tile cannot activate it and a following intentional tap enters once", async () => {
+      await createAPI();
+      const before = layout.getState().doc, card = tile("Harbor district"), picture = card.querySelector("canvas");
+      assert.ok(picture, "the scope tile uses a real geometry picture");
+      await act(async () => {
+        pointer(picture, "pointerdown", 40, 60);
+        pointer(picture, "pointermove", 40, 72);
+        card.closest(".ww-panel-scroll").dispatchEvent(new dom.window.Event("scroll", { bubbles: true }));
+        pointer(picture, "pointerup", 40, 72);
+        pointer(picture, "click", 40, 72);
+      });
+      assert.equal(navigation.getState().scopeId, null);
+      assert.equal(card.hasAttribute("data-pressing"), false);
+      assert.equal(layout.getState().doc, before);
+      let entries = 0;
+      const unsubscribe = navigation.subscribe((next, previous) => { if (next.scopeId !== previous.scopeId) entries++; });
+      try {
+        await act(async () => {
+          pointer(picture, "pointerdown", 40, 60);
+          pointer(picture, "pointerup", 42, 61);
+          pointer(picture, "click", 42, 61);
+        });
+        assert.equal(navigation.getState().scopeId, "harbor-district");
+        assert.equal(entries, 1);
+        assert.equal(layout.getState().doc, before);
+      } finally { unsubscribe(); }
+    });
+
+    await t.test("cancelling area and object deletion retains membership, geometry and undo history", async () => {
+      await createAPI(); await enterWorkshop();
+      await act(async () => layout.getState().commit({ ...layout.getState().doc, title: "Deletion guard" }, "World renamed"));
+      const before = layoutJSON(layout.getState().doc), history = layout.getState().past.length;
+      await click(named("Manage Area"));
+      await click(named("Remove Area", document.querySelector('[role="dialog"]')));
+      assert.equal(document.querySelector('[role="dialog"] h2').textContent, "Remove Area");
+      assert.equal(document.querySelector(".ww-panel-scroll").hasAttribute("inert"), true);
+      for (const [key, code] of [["z", "KeyZ"], ["y", "KeyY"], ["s", "KeyS"]]) {
+        await act(async () => named("Cancel", document.querySelector('[role="dialog"]')).dispatchEvent(
+          new dom.window.KeyboardEvent("keydown", { key, code, ctrlKey: true, bubbles: true, cancelable: true })));
+        assert.equal(layoutJSON(layout.getState().doc), before, "editor shortcuts cannot change a pending deletion target");
+        assert.equal(layout.getState().past.length, history);
+      }
+      await click(named("Cancel", document.querySelector('[role="dialog"]')));
+      assert.equal(document.querySelector('[role="dialog"]'), null);
+      assert.equal(navigation.getState().scopeId, "harbor-workshop");
+      await click(named("Workshop floor"));
+      await click(named("Edit Object"));
+      await click(named("Delete"));
+      assert.equal(document.querySelector('[role="dialog"] h2').textContent, "Delete object?");
+      await route("back");
+      assert.equal(document.querySelector('[role="dialog"]'), null, "controller Back cancels the pending deletion");
+      assert.equal(layout.getState().selected, "workshop-floor");
+      assert.equal(layoutJSON(layout.getState().doc), before);
+      assert.equal(layout.getState().past.length, history);
+    });
+    assert.deepEqual(unexpectedRequests, [], "local navigation and edits never request a live-server operation or GLB");
+  } finally {
+    await act(async () => root?.unmount());
+    await vite?.close();
+    dom.window.close();
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else delete globalThis[key];
+    }
+  }
+});

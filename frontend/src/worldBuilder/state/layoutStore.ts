@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { activeWorldProjectId, persistProjectLayout } from "./worldProjectStore";
+import { configureWorldProjectPreview, readStoredWorldProject } from "./worldProjectStorage";
 import {
   addPiece,
   degrees,
@@ -17,8 +19,11 @@ import {
 import { updateSpawn, type LayoutSpawn } from "../document/spawnDocument";
 import { snapLayoutPosition } from "../roads/layoutSnapping";
 import { layoutLevel, type LayoutLevel } from "../document/layoutLevels";
+import { addScopeMembers } from "../document/layoutScopes";
+import { useWorldEditorNavigation } from "./worldEditorNavigation";
 type LayoutState = {
   doc: WorldLayout | null;
+  projectId: string | null;
   saved: WorldLayout | null;
   past: WorldLayout[];
   future: WorldLayout[];
@@ -69,6 +74,7 @@ type LayoutState = {
 let prefix = "avenlab-layout-v1";
 export const configureLayoutPreview = () => {
   prefix = "avenlab-layout-preview-v1";
+  configureWorldProjectPreview();
 };
 export const layoutStorageKey = (mapId: string) => `${prefix}:${mapId}`;
 const chosen = (doc: WorldLayout, selected: string | null) =>
@@ -111,6 +117,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     }
   },
   doc: null,
+  projectId: null,
   saved: null,
   past: [],
   future: [],
@@ -140,13 +147,15 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   wireframe: true,
   status: "Choose a piece, then click the ground to place it.",
   initialize: (mapId, source, sourceSpawns) => {
-    if (get().doc?.map_id === mapId) return;
+    const projectId = activeWorldProjectId(mapId);
+    if (get().doc?.map_id === mapId && get().projectId === projectId) return;
     let doc = source ? parseLayout(source, mapId) : emptyLayout(mapId),
       saved: WorldLayout | null = null;
     try {
-      const text = localStorage.getItem(layoutStorageKey(mapId));
-      if (text) {
-        doc = parseLayoutText(text, mapId);
+      const text = projectId ? null : localStorage.getItem(layoutStorageKey(mapId));
+      if (projectId || text) {
+        doc = projectId ? parseLayout(readStoredWorldProject(projectId).document.authored_layout, mapId)
+          : parseLayoutText(text!, mapId);
         saved = doc;
       }
     } catch {
@@ -157,6 +166,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     set({
       selectedSpawn: null,
       doc,
+      projectId,
       saved,
       past: [],
       future: [],
@@ -210,6 +220,11 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       placed.position = result.position;
       placed.yaw = result.yaw;
       doc = parseLayout(doc);
+    }
+    const scopeId = useWorldEditorNavigation.getState().scopeId;
+    if (scopeId && doc.groups?.some(group => group.id === scopeId)) {
+      const previousIds = new Set(s.doc.objects.map(object => object.id));
+      doc = addScopeMembers(doc, scopeId, doc.objects.filter(object => !previousIds.has(object.id)).map(object => object.id));
     }
     s.commit(doc, "Piece placed. Click again to place another; Esc finishes.");
     set({ selected: doc.objects.at(-1)!.id, cursor: position });
@@ -266,7 +281,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     const s = get();
     if (!s.doc) return false;
     try {
-      localStorage.setItem(layoutStorageKey(s.doc.map_id), layoutJSON(s.doc));
+      if (!persistProjectLayout(s.doc))
+        localStorage.setItem(layoutStorageKey(s.doc.map_id), layoutJSON(s.doc));
       set({
         saved: s.doc,
         status: "Saved in this browser. Export a file to keep a portable copy.",
@@ -282,9 +298,11 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   restore: () => {
     const s = get();
     if (!s.doc) return;
-    const text = localStorage.getItem(layoutStorageKey(s.doc.map_id));
-    if (!text) throw Error("No saved layout for this map");
-    const doc = parseLayoutText(text, s.doc.map_id);
+    const projectId = activeWorldProjectId(s.doc.map_id);
+    const text = projectId ? null : localStorage.getItem(layoutStorageKey(s.doc.map_id));
+    if (!projectId && !text) throw Error("No saved layout for this map");
+    const doc = projectId ? parseLayout(readStoredWorldProject(projectId).document.authored_layout, s.doc.map_id)
+      : parseLayoutText(text!, s.doc.map_id);
     s.commit(doc, "Restored saved layout. Undo is available.");
     set({ saved: get().doc, cameraRevision: s.cameraRevision + 1 });
   },

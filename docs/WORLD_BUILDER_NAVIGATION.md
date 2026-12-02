@@ -1,86 +1,108 @@
-# World Builder — Layered navigation and 13-screen plan
+# World Builder — Layered navigation and implementation map
 
-**Status: approved-style design proposal, not implemented runtime UI.** This extends [mobile UI plan](WORLD_BUILDER_MOBILE_UI.md), [world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), [menu design](MENU_DESIGN.md) and [staging world guide](STAGING_OPEN_WORLD.md). Keep one authored private garage, the same world source/derived-artifact pipeline, and saved object identities.
+**Status: the first project and geographic editing slice is implemented in source. The complete 13-screen vision remains partly planned.** The current slice includes Projects/Library/Create, independent browser drafts and real World → District → Block → Building editing groups. It does not implement the complete terrain, water, city, interior or publishing systems described below. This document does not establish a staging deployment or physical-device verification.
 
-## Navigation tree
+Use this with the [mobile UI guide](WORLD_BUILDER_MOBILE_UI.md), [world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), [menu design](MENU_DESIGN.md) and [staging world guide](STAGING_OPEN_WORLD.md). [Harbor Loop](HARBOR_LOOP.md) owns that template's dimensions, geometry and current physical capabilities. Keep one authored private garage, the existing source-to-derived-artifact pipeline and stable saved object identities.
+
+## Implemented navigation
 
 ```mermaid
 flowchart TD
- A[Garage Main Menu] --> B[01 World Editor Hub]
- B --> C[02 Edit Garage]
- B --> D[03 World Projects]
- D --> E[04 World Selection]
- E --> F[05 Create World]
- E --> G[06 World Overview]
- F --> G
- G --> H[07 Terrain Editor]
- G --> I[08 Water Editor]
- G --> J[09 Region and Section]
+ A[World Editor hub] --> B[Edit Garage]
+ A --> C[Projects and Library]
+ C --> D[Create draft]
+ C --> E[Open draft]
+ D --> F[World Overview]
+ E --> F
+ F --> G[District]
+ G --> H[Block]
+ H --> I[Building]
+ I --> H
  H --> G
- I --> G
- J --> K[10 City and District]
- K --> L[11 Block Editor]
- L --> M[12 Building Selection]
- M --> N[13 Building Editor]
- N --> O[Floors Rooms Roof Elevators]
- O --> N
+ G --> F
+ F --> C
+ B --> A
 ```
 
-## Screen contracts
+Projects shows local drafts and their details; Library supplies installed templates. Create chooses a name and template, then opens an independently saved copy of the actual source and layout. Its footprint comes from that template. It does not register a new installed map or create a new server world. An admitted sandbox/editor session can still open the editor directly; visiting World Projects does not release its underlying session.
 
-| # | Screen | Primary interaction | Next layer / preserve |
-| --- | --- | --- | --- |
-| 01 | World Editor Hub | Choose **Edit Garage** or **World Projects** | Both return here; keep current actor and garage asset |
-| 02 | Edit Garage | Select existing props/stations; add, edit, move, delete, undo | Reuse current canonical garage editor and real 3D scene |
-| 03 | World Projects | Show authored expansion projects, community candidates, drafts, recents | New Project, Open, Duplicate Draft, details |
-| 04 | World Selection | Choose installed world for project or choose Create World | Distinguish playable installed world from uninstalled local drafts |
-| 05 | Create World | Name, template, baseline extents, flat starter or existing compatible template, world ownership | No world is actually installed until validated and published |
-| 06 | World Overview | Orbit/plan camera, select region, open Terrain, Water, or Sections | Overview is persistent canvas; editing layers return without reload |
-| 07 | Terrain Editor | Flat base, raise/lower, smooth, hills, mountains, valleys, grade brush | Undoable source data; preview derived collision before apply |
-| 08 | Water Editor | Man-made lake, natural lake, freeform shape, river, canal, shore | Separate water surface/volume, shore contour, navigation & flood validation |
-| 09 | Region / Section | Select geographic region, create named sections, zoom/focus and scope | Zoom to city or district; breadcrumb return |
-| 10 | City / District | District parcels, zoning, streets, AI lanes, public transit, landmarks | Enter block; grouped templates stay editable |
-| 11 | Block Editor | Select empty block or populated lot; add/resize lots, edit street edges | Enter lot or building selection; preserve pedestrian/driving access |
-| 12 | Building Selection | Place new building, select old building, replace model, duplicate, remove | Confirm deletion; focus the building editor |
-| 13 | Building Editor | Edit shell, structural levels, floor plan, rooms, facade, roof, entrances, elevators | Floor/room nested editing; vertical access and collision validated |
+The geographic hierarchy is persisted in optional `WorldLayout.groups`. A district belongs to the world, a block to a district, and a building to a block. Groups have stable IDs, parent IDs, direct object membership and optional bounds for empty areas. Ancestor views include descendants. Old layouts without groups remain editable at world level.
 
-Lake and river are geographical feature types available at any world scale, not strictly sub-worlds. Scope is World > Region > City > District > Block > Lot > Building > Floor > Room. Landscape is a parallel choice: flat, rolling hills, mountains, valley, shore, etc.
+Entering an area changes the breadcrumb, camera fit and editing scope within the same authored world. The user can add and rename areas, place objects inside the active group, edit existing objects, or remove an area while keeping its objects. Adding a piece and its group membership is one undo step. Removing an area and its contents reports the affected objects; locked contents remain protected. Plan view and the 3D camera use the same scope data. These are real saved relationships, rather than the former scope picker's temporary labels.
+
+### Current editing sections
+
+| Section | Available work |
+| --- | --- |
+| Overview | Browse child areas and their geometry pictures; enter a district, block or building; select existing contents; add or manage an area |
+| Landscape | Place supported landform, water and planting pieces; open the existing canal/carving tools |
+| Routes | Place road and bridge pieces; open existing tunnel, cutting and trolley route tools |
+| Build | Browse building, structure, prop and boat/carrier catalogs; choose a picture, then place the object |
+| Tools | Test & Save, Detailed Tools, import/export and collision view |
+
+Detailed Tools retains precise measurements, selection/transform modes, pan, grid/rotation snapping, construction levels, object locking, spawns, lanes, scene and file tools. The coastal generator remains under Detailed Tools → Files. Test & Save retains the installed-world selector and existing isolated test-drive/saved-world controls. Construction levels are placement planes; they are not semantic building-floor or room nodes.
 
 ## Shared in-game UI grammar
 
-- **Left angled header:** existing shared Avensky Back tab, current screen, optionally collapsed breadcrumb; same accepted chrome as character creation.
-- **Right angled header:** save/draft state, undo/redo, layers, settings; one or two visible actions on small phones, remainder in More.
-- **Contextual work area:** actual 3D map remains mounted. Selecting a section changes camera target / filtered selection, not arbitrary world loading.
-- **Bottom controller bar:** A select/open, B back/cancel, X edit, Y add, shoulder buttons change sub-tabs. A contextual trash action appears only when a selection supports deletion; require confirmation for irreversible operations.
-- **Panel hierarchy:** choose scope > category > item > details. At most one details sheet open on phone. Never place, edit, or open detail merely from a scrolling gesture.
-- **Add/edit/delete lifecycle:** list/selection view with Add; tap object to preview; Edit enters property/shape controls; Duplicate creates a new stable ID; Delete requires confirmation and shows impact count; Save remains draft until explicit validated publish.
-- **Reusable cards:** large thumbnail, short name, optional size/compatibility badge, selection highlight and color chip. Reuse accepted angled/amber/brown styling, not an alternative blue editor theme.
-- **Responsive layout:** 320–430 px portrait: full world viewport with a single bottom sheet (collapsed/half/full); landscape uses compact left drawer; desktop supports optional asset library and inspector side by side. Safe areas, minimum 44 px touch targets, readable text, gamepad focus ring.
-- **Persistent canvas:** preserve camera/view, current selection, undo/history and source map across most drill-down transitions. Back unwinds one nested layer before exiting screen.
+- **Left header:** the shared branded Avensky Back tab and the smaller Overview / Landscape / Routes / Build / Tools tabs occupy one row. The inner strip scrolls horizontally when needed. Projects uses Projects / Library in the same composition.
+- **Right header:** mirrored, reverse-angle Undo / Redo / Save actions stay at the right edge. Project selection uses New and Open/Create. Narrow layouts compact the painted faces and action labels while retaining the touch targets; no second row of inner tabs is introduced.
+- **Contextual panel:** one right-hand work panel in landscape and desktop, or one bottom sheet in narrow portrait. The same panel changes from category pictures to placement, selection or detailed tools. Hide/Show returns space to the canvas; draggable collapsed/half/full sheet states are not part of this slice.
+- **Cards and controls:** use the accepted themed chrome, large picture tiles, short labels, selected/focused states and at least 44 px controls. Scrolling a tile rail must not select, open or place its item.
+- **Input:** A activates the focused control; B unwinds the active layer; LB/RB changes sections. Object/placement rotation uses the existing option/trigger actions. Focused select controls and precise numeric fields remain usable through the shared controller routing. Do not advertise unimplemented X/Y shortcuts.
+- **Persistent work:** geographic navigation uses the same source and object identities. Project switching keeps separate in-session histories; reopening a stored project restores its source, layout, groups and spawns. The application does not serialize undo history across browser reloads.
 
-## World projects and community contributions
+Back closes a preview or dialog first, cancels an active manipulation/placement, returns from a detail panel, and then returns from a non-Overview section. It next moves up the geographic breadcrumb. At world level, standalone editing returns to Projects; closing the outer live-world editor returns to its existing overlay flow. The project picker then returns to the World Editor hub and the same authored garage.
 
-One flagship authored **world per expansion pack** is a reasonable content packaging default, not a technical restriction on zones, instances or persistent city content. Worlds have stable `world_id`, revision, provenance/license, minimum version, validated road/collision/nav bundle, and an expansion association. Player-created worlds are untrusted submissions, not automatically deployed or shared. Community submissions require creator rights confirmation, content/safety moderation, asset/license validation, mobile budget review, technical pipeline validation, gameplay anchor checks and opt-in editorial curation before being promoted as playable expansion content. Never overwrite existing player progression if a newer world revision is installed. This is a design proposal, not a claim of existing UGC publishing tools.
+## Drafts, installed maps and saved worlds
 
-## Terrain and water generation phases
+The identities have distinct jobs:
 
-1. **Phase A UI:** screens and routing, persisted focus only; no false claim of procedural runtime geometry.
-2. **Phase B world source:** real footprint presets backed by supported map constraints and safe world draft creation, plus tile/region source schema. Do not treat labels alone as resizes.
-3. **Phase C terrain:** versioned heightfield/mesh sculpt source, flatten/raise/lower/smooth, hills/mountain/valley tools; reconcile ground, holes, static collision and route elevation, with preview and undo.
-4. **Phase D hydrology:** polygon/curve water sources, irregular natural and engineered shorelines, lake/river/canal profiles, flow/elevation policy and validated shore/collision/walking effects.
-5. **Phase E city detail:** editable district/block/parcel hierarchy, streets and lane-generation compatibility, stable anchor IDs and section-level budget measurements.
-6. **Phase F building internals:** real floors, doors, stairs, elevators, accessible navigation and vertical collision; make changes as child data attached to the building identity.
-7. **Phase G publication:** derive lane graph, walk nav, collision, object/catalog placement, world revisions and quest anchors together; validate server install, recovery, multiplayer parity, and iPhone performance.
+| Identity | Owner and effect |
+| --- | --- |
+| Local project ID | A unique browser draft, including its full source and authored layout; multiple projects can share a map |
+| `map_id` | An installed source environment and its catalog/export identity |
+| Numeric `world_id` | An existing server-owned saved world, with server-checked editing permission |
 
-The current editor already contains a garage editor, palette, layout/scene/inspector, coastal generation and route excavation. Reuse those capabilities. Do not mistake preview wireframes and UI selections for real generated worlds or completed backend authority.
+The header Save action saves locally. Test & Save exposes the existing explicit server operations; loading a saved world retains its `world_id` reference. Opening a separate local project resets the destination to Test session only. Server document loading and live application still require the editor session, and saving to an existing world remains permission checked. Browsing, renaming or deleting a local draft does not publish or delete a server world.
 
-## Screen acceptance
+Legacy map-keyed browser drafts are copied without removing their originals. Failed project writes keep the prior complete record and retain unsaved work in the editor. See the [World Builder implementation guide](../frontend/src/worldBuilder/README.md) for persistence APIs, migration behavior and current server limits.
 
-- From garage to the editor, Back returns to the same live garage without spawning a second garage or resetting selection.
-- User can open an existing project, choose an installed world, enter a section, city, block, selected building and floor, then navigate back through exactly one level at a time.
-- Phone 320/375/390/430 px portrait and landscape: content is usable and at most one editing sheet obscures the canvas; right/left angled tabs remain reachable around safe areas; scrolling the library does not select items.
-- Controller focus traverses every card/action and tab; B closes modal, then inspector, then parent level; focus restores to the previous selected card.
-- Add, Edit, Duplicate, Delete and Undo exercise stable IDs and save consistency; deletions show a dependent-object warning when appropriate.
-- New world is not advertised as playable until the installed server bundle and runtime revision are validated.
-- Real terrain changes update all dependent collider/lane/nav/map data (after these generators are implemented); multilevel roads and tunnels remain navigable and levels consistent.
-- Record build/typecheck/unit tests, in-browser visual comparisons, two-client evidence where relevant, and physical iPhone test separately.
+## Original 13-screen vision: implemented and remaining
+
+The numbered plan remains useful for the complete product, but its rows are not thirteen independent completed runtime screens. Several are combined in the current contextual panel.
+
+| # | Planned screen | Current implementation | Remaining work |
+| --- | --- | --- | --- |
+| 01 | World Editor Hub | Edit Garage / World Projects entry and return | Keep the canonical garage and actor handoff as other layers expand |
+| 02 | Edit Garage | Existing layered picture menus and object editing in the real garage | Separate garage-specific improvements; do not generate a replacement private garage |
+| 03 | World Projects | List, open, rename and delete independent local drafts | Expansion associations, community candidates and broader project management |
+| 04 | World Selection | Combined into Projects and Library; installed templates remain discoverable | Any dedicated expansion/community selection flow |
+| 05 | Create World | Name plus a real template-backed local copy | Additional creation choices, arbitrary extent controls and broader ownership flows |
+| 06 | World Overview | Persistent canvas, plan/3D view, geographic cards, breadcrumbs and camera focus | Additional world-scale presentation as new source systems arrive |
+| 07 | Terrain Editor | Landscape catalog and existing supported landform/excavation pieces | Freeform flatten/raise/lower/smooth brushes, continuous hills/mountains/valleys and road grading |
+| 08 | Water Editor | Water pieces and existing canal/route excavation | Natural/man-made lake outlines, editable river/shore curves, water volume/flow policy and coordinated shoreline validation |
+| 09 | Region / Section | Saved district/block/building groups, scoped editing and bounds | Region nodes, streamed-region authoring and region-specific budgets |
+| 10 | City / District | District groups plus existing road, lane and infrastructure tools | City nodes, zoning/parcels and passenger transit systems |
+| 11 | Block Editor | Block groups; enter buildings and place/edit their contents | Lot nodes, parcel subdivision and semantic street-edge editing |
+| 12 | Building Selection | Existing objects and building-group cards; Build catalog; add/edit/duplicate/delete | Broader building-library and replacement workflows |
+| 13 | Building Editor | Building groups, editable structure pieces, construction planes and plan view | Floor/room nodes, authored structural levels, doors/stairs/roof systems, elevators and vertical navigation |
+
+The longer-term hierarchy is **World → Region → City → District → Block → Lot → Building → Floor → Room**. Only World → District → Block → Building is currently modeled as geographic editing scope. Lakes and rivers are feature types that may cross or sit within scopes. Flat land, hills, mountains and shorelines are landscape choices, independent of map size.
+
+## Remaining source and publication work
+
+1. **World extent and region authoring:** extend actual supported templates/footprints and add region/tile data with explicit budgets. Do not turn a label into an implied resize or multiply a whole city prefab to simulate unlimited geography.
+2. **Terrain and water sources:** implement versioned sculpt data, editable shore/river profiles and their derived geometry/collision/navigation. The current prefab and excavation tools remain available during this work.
+3. **City and building structure:** extend the implemented district/block/building relationships to city/lot and floor/room data only when their behavior, access and validation are defined. Construction height alone is not a completed interior system.
+4. **Coherent publication:** derive transport lanes, walking access, collision, catalogs, world revisions and quest anchors together. Validate server installation, recovery, multiplayer parity and device budgets before promoting a new world revision.
+
+One flagship world per expansion pack remains an intended content-packaging default, not a runtime restriction. Expansion metadata, community submission/review and UGC publishing are not supplied by this slice. Their proposed workflow still needs provenance/license checks, technical and gameplay validation, moderation and editorial selection. A newer world revision must preserve existing career progression. These are future contracts, not existing publishing APIs.
+
+## Acceptance and evidence boundaries
+
+- Exercise the implemented path: hub → Projects/Library → create/open → World → District → Block → Building, then Back through each active layer. Test city, lot, floor and room paths only when those nodes exist.
+- Create two drafts from the same installed map; edit, rename, save, switch and reopen them independently. Include storage failure, legacy migration and a saved-world destination change.
+- Retain placement, locking, exact transforms, duplication, undo/redo, export, spawns, existing route/coastal tools and explicit test-drive paths. Geographic membership must round-trip with geometry.
+- Check narrow portrait and short landscape layouts, both header groups, safe areas, text scaling, controller focus and scrolling without activation. At most one normal editing panel should cover the canvas; confirmation dialogs are temporary layers.
+- Keep local draft success, isolated test success, installed/shared-world publication and device verification separate. Relevant headless suites include `world-projects.test.mjs`, `layout-scopes.test.mjs`, `world-workspace.test.mjs`, `world-layout.test.mjs` and `coastal-district.test.mjs`.
+- Record build/CI, in-browser visual checks, multiplayer evidence and physical iPhone testing separately. Their completion is not implied by this implementation map.

@@ -1,6 +1,6 @@
 //! Explicit runtime-space shapes authored by World workshop. Positions are Y-up
 //! metres, yaw is degrees around +Y, and object origins are at their base.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use rapier3d::prelude::*;
 use serde::{Deserialize, Serialize};
 use super::road_colliders::RoadPlacement;
@@ -17,6 +17,9 @@ pub struct AuthoredLayout {
     pub objects: Vec<LayoutObject>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spawns: Option<Vec<LayoutSpawn>>,
+    /// Geographic editor ownership only. Physics still uses the flat objects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<LayoutGroup>>,
     #[serde(default = "default_solid")]
     pub ground: bool,
     #[serde(default = "default_solid")]
@@ -29,6 +32,27 @@ pub struct LayoutSpawn {
     pub team: String,
     pub position: [f32; 3],
     pub yaw: f32,
+}
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct LayoutGroup {
+    pub id: String,
+    pub name: String,
+    pub kind: LayoutGroupKind,
+    #[serde(rename = "parentId", deserialize_with = "required_parent")]
+    pub parent_id: Option<String>,
+    #[serde(rename = "objectIds")]
+    pub object_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<LayoutScopeBounds>,
+}
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutGroupKind { District, Block, Building }
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct LayoutScopeBounds { pub min: [f32; 3], pub max: [f32; 3] }
+// Null explicitly denotes the world; a missing field is a malformed group.
+fn required_parent<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(deserializer)
 }
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -142,6 +166,45 @@ impl AuthoredLayout {
             }
         }
         anyhow::ensure!(count <= 16384, "Authored layout exceeds 16384 shapes");
+        self.validate_groups(&ids)?;
+        Ok(())
+    }
+    fn validate_groups(&self, object_ids: &HashSet<String>) -> anyhow::Result<()> {
+        let Some(groups) = &self.groups else { return Ok(()); };
+        anyhow::ensure!(groups.len() <= 512, "Authored layout exceeds 512 geographic groups");
+        let mut lookup = HashMap::new();
+        let mut members = HashSet::new();
+        for group in groups {
+            anyhow::ensure!(identifier(&group.id, 96) && lookup.insert(group.id.as_str(), group).is_none(), "Invalid or duplicate geographic group ID");
+            anyhow::ensure!(!group.name.trim().is_empty() && group.name.encode_utf16().count() <= 80, "Invalid geographic group name");
+            anyhow::ensure!(group.parent_id.as_ref().is_none_or(|id| identifier(id, 96)), "Invalid geographic group parent");
+            anyhow::ensure!(group.object_ids.len() <= object_ids.len(), "Invalid geographic group members");
+            for id in &group.object_ids {
+                anyhow::ensure!(object_ids.contains(id), "Geographic group references a missing object");
+                anyhow::ensure!(members.insert(id), "An object can belong to only one geographic group");
+            }
+            if let Some(bounds) = &group.bounds {
+                anyhow::ensure!(vector_ok(&bounds.min, -100000.0, 100000.0) && vector_ok(&bounds.max, -100000.0, 100000.0)
+                    && (0..3).all(|i| bounds.min[i] <= bounds.max[i]) && bounds.min[0] < bounds.max[0] && bounds.min[2] < bounds.max[2],
+                    "Invalid geographic group bounds");
+            }
+        }
+        for group in groups {
+            let mut visited = HashSet::from([group.id.as_str()]);
+            let mut ancestor = group.parent_id.as_deref();
+            while let Some(id) = ancestor {
+                anyhow::ensure!(visited.insert(id), "Geographic groups cannot form a cycle");
+                let parent = lookup.get(id).ok_or_else(|| anyhow::anyhow!("Geographic group references a missing parent"))?;
+                ancestor = parent.parent_id.as_deref();
+            }
+            let parent_kind = group.parent_id.as_deref().and_then(|id| lookup.get(id)).map(|parent| parent.kind);
+            let expected = match group.kind {
+                LayoutGroupKind::District => None,
+                LayoutGroupKind::Block => Some(LayoutGroupKind::District),
+                LayoutGroupKind::Building => Some(LayoutGroupKind::Block),
+            };
+            anyhow::ensure!(parent_kind == expected, "Geographic hierarchy must be world, district, block, building");
+        }
         Ok(())
     }
     pub fn spawn(&self, bodies: &mut RigidBodySet, colliders: &mut ColliderSet, origin: [f32; 3], groups: InteractionGroups) -> Vec<RigidBodyHandle> {
@@ -207,6 +270,58 @@ impl LayoutPart {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn geographic_groups_survive_snapshot_without_changing_physics() {
+        let plain = sample();
+        assert!(serde_json::to_value(&plain).unwrap().get("groups").is_none());
+        let mut value = serde_json::to_value(&plain).unwrap();
+        value["groups"] = serde_json::json!([
+            {"id":"harbor","name":"Harbor","kind":"district","parentId":null,"objectIds":[]},
+            {"id":"quay","name":"Quay","kind":"block","parentId":"harbor","objectIds":[],"bounds":{"min":[0.0,0.0,0.0],"max":[40.0,0.0,40.0]}},
+            {"id":"workshop","name":"Workshop","kind":"building","parentId":"quay","objectIds":["ramp-1"]}
+        ]);
+        let doc: AuthoredLayout = serde_json::from_value(value).unwrap();
+        doc.validate("test").unwrap();
+        let snapshot = serde_json::to_value(&doc).unwrap();
+        assert_eq!(snapshot["groups"][0]["parentId"], serde_json::Value::Null);
+        let restored: AuthoredLayout = serde_json::from_value(snapshot).unwrap();
+        assert_eq!(restored.groups, doc.groups);
+        let mut plain_bodies = RigidBodySet::new(); let mut plain_colliders = ColliderSet::new();
+        plain.spawn(&mut plain_bodies, &mut plain_colliders, [0.0; 3], InteractionGroups::all());
+        let mut bodies = RigidBodySet::new(); let mut colliders = ColliderSet::new();
+        doc.spawn(&mut bodies, &mut colliders, [0.0; 3], InteractionGroups::all());
+        assert_eq!((bodies.len(), colliders.len()), (plain_bodies.len(), plain_colliders.len()));
+        assert_eq!(colliders.iter().next().unwrap().1.position(), plain_colliders.iter().next().unwrap().1.position());
+    }
+    #[test]
+    fn geographic_groups_reject_cycles_orphans_duplicates_and_invalid_extents() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["groups"] = serde_json::json!([
+            {"id":"harbor","name":"Harbor","kind":"district","parentId":null,"objectIds":[]},
+            {"id":"quay","name":"Quay","kind":"block","parentId":"harbor","objectIds":["ramp-1"]}
+        ]);
+        let original: AuthoredLayout = serde_json::from_value(value).unwrap();
+        original.validate("test").unwrap();
+        let mut missing_parent = serde_json::to_value(&original).unwrap();
+        missing_parent["groups"][0].as_object_mut().unwrap().remove("parentId");
+        assert!(serde_json::from_value::<AuthoredLayout>(missing_parent).is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[0].parent_id = Some("quay".into());
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[1].parent_id = Some("missing".into());
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[0].object_ids.push("ramp-1".into());
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[1].object_ids = vec!["missing".into()];
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[1].kind = LayoutGroupKind::Building;
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); doc.groups.as_mut().unwrap()[1].bounds = Some(LayoutScopeBounds { min: [2.0, 0.0, 0.0], max: [1.0, 0.0, 1.0] });
+        assert!(doc.validate("test").is_err());
+        let mut doc = original.clone(); let duplicate = doc.groups.as_ref().unwrap()[0].clone(); doc.groups.as_mut().unwrap().push(duplicate);
+        assert!(doc.validate("test").is_err());
+        let mut doc = original; let group = doc.groups.as_ref().unwrap()[0].clone(); doc.groups = Some(vec![group; 513]);
+        assert!(doc.validate("test").is_err());
+    }
     #[test]
     fn background_vehicle_survives_snapshot_without_a_physics_body() {
         let mut value=serde_json::to_value(sample()).unwrap();
@@ -337,11 +452,20 @@ mod tests {
     fn boarding_rail_collision_tracks_the_ramp_on_both_banks() {
         let map: serde_json::Value=serde_json::from_str(include_str!("../assets/blocks/harbor_canal_fleet_colliders.json")).unwrap();
         let mut layout: AuthoredLayout=serde_json::from_value(map["authored_layout"].clone()).unwrap();
-        layout.objects.retain(|o|o.id=="boarding-rail-east-1-r2" || o.id=="boarding-rail-west-1-r2");
-        assert_eq!(layout.objects.len(),2);
+        // Each bank's r2 rail now has two authored collision segments.
+        let expected = [
+            "boarding-rail-east-1-r2-1", "boarding-rail-east-1-r2-2",
+            "boarding-rail-west-1-r2-1", "boarding-rail-west-1-r2-2",
+        ];
+        layout.objects.retain(|o| expected.contains(&o.id.as_str()));
+        assert_eq!(layout.objects.len(), expected.len());
+        for id in expected {
+            assert!(layout.objects.iter().any(|o| o.id == id), "missing rail segment {id}");
+        }
         let mut bodies=RigidBodySet::new();
         let mut colliders=ColliderSet::new();
         layout.spawn(&mut bodies,&mut colliders,[0.;3],InteractionGroups::all());
+        assert_eq!(colliders.len(), expected.len(), "one collision beam per rail segment");
         for (_,c) in colliders.iter() {
             let rail=&layout.objects[(bodies[c.parent().unwrap()].user_data-1) as usize];
             let beam=&rail.parts[0];

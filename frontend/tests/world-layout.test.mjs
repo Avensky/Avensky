@@ -91,14 +91,31 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
       pretendToBeVisual: true,
     }),
     old = new Map();
+  const installed = JSON.parse(readFileSync(new URL("../src/store/selection/generated/maps.json", import.meta.url)));
+  const requests = [];
+  class OffscreenObserver { observe() {} unobserve() {} disconnect() {} }
+  const fetchCatalog = async url => {
+    const path = new URL(String(url), "http://localhost/").pathname;
+    requests.push(path);
+    if (path === "/world-builder/catalog.json") return { ok: true, json: async () => ({
+      maps: installed.map(map => ({ map_id: map.id, file: map.id + "_colliders.json", name: map.name, desc: map.desc })),
+    }) };
+    throw Error("Unexpected request in local editor test: " + path);
+  };
   for (const [key, value] of Object.entries({
     window: dom.window,
     document: dom.window.document,
     navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element,
     Event: dom.window.Event,
     CustomEvent: dom.window.CustomEvent,
     localStorage: dom.window.localStorage,
+    IntersectionObserver: OffscreenObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    fetch: fetchCatalog,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
     old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -109,6 +126,8 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
     });
   }
   document.hasFocus = () => true;
+  // Keep real portrait components, but do not start a GLB renderer in JSDOM.
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   // JSDOM has no layout engine; model visible controls for controller routing.
   dom.window.HTMLElement.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
@@ -131,41 +150,57 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
     const { useUIStore: ui } = await load("store/menus/uiStore.ts"),
       { useWorldStore: world } = await load("store/world/worldStore.ts"),
       { canDrive, routeMenuAction } = await load("controls/inputRouting.ts");
+    const { useWorldProjectStore: projects } = await load("worldBuilder/state/worldProjectStore.ts");
+    const { configureBuilderMapSources, switchBuilderWorld } = await load("worldBuilder/state/builderActions.ts");
+    const { refreshInstalledWorlds } = await load("store/selection/worldCatalog.ts");
     const { WorldBuilderPanel } = await load(
       "worldBuilder/panels/WorldBuilderPanel.tsx",
     );
-    builder.getState().load(parseMapDocument({ ...source, authored_layout: emptyLayout(source.map_id) }), "Test map");
     ui.setState({
       screen: "world_builder",
       overlay: null,
       isModeLoading: false,
     });
+    projects.setState({ view: "editor" });
+    await refreshInstalledWorlds();
+    configureBuilderMapSources([parseMapDocument({ ...source, authored_layout: emptyLayout(source.map_id) })]);
+    await switchBuilderWorld(source.map_id);
+    assert.equal(builder.getState().doc.map_id, source.map_id);
     const live = { map_id: "live" };
     world.setState({ map: live });
     root = createRoot(document.getElementById("root"));
     await act(async () =>
       root.render(h(WorldBuilderPanel, { planOnly: true })),
     );
-    const button = (text) =>
-        [...document.querySelectorAll("button")].find(
-          (b) => b.textContent === text,
+    const button = (text, within = document) =>
+        [...within.querySelectorAll('[role="button"],[role="tab"],button')].find(
+          (b) => (b.getAttribute("aria-label") ?? b.textContent.replace(/\s+/g, " ").trim()) === text,
         ),
       by = (label) => document.querySelector(`[aria-label="${label}"]`);
-    const click = async (node) => act(async () => node.click());
+    const click = async (node) => {
+      assert.ok(node, "the expected editor control is present");
+      await act(async () => node.click());
+    };
+    const route = action => act(async () => routeMenuAction(action));
+    const details = async () => { await click(button("Tools")); await click(button("Detailed Tools")); };
     const revision=layout.getState().cameraRevision;
-    await click(by("Fit layout"));assert.equal(layout.getState().cameraRevision,revision+1);
+    await click(by("Fit current area"));assert.equal(layout.getState().cameraRevision,revision+1);
+    await details();
     await click(by("Pan view"));assert.equal(layout.getState().navigation,"pan");
     await click(by("Move tool"));assert.equal(layout.getState().navigation,"orbit");assert.equal(layout.getState().tool,"translate");
     await click(by("Select tool"));
-    await click(by("Place Stone bridge · 120 m"));
-    await click(button("+ Place at cursor"));
+    await click(button("Routes"));
+    await click(button("Bridges"));
+    await click(button("Stone bridge · 120 m"));
+    await click(button("Place Here"));
     assert.equal(layout.getState().doc.objects.length, 1);
     assert.equal(layout.getState().doc.objects[0].piece, "kit-stone_bridge_120m");
     assert.equal(layout.getState().doc.objects[0].position[1], source.surface.road_y);
     assert.equal(canDrive(), false);
-    await click(button("Finish placing · Esc"));
+    await click(button("Done"));
     const id = layout.getState().selected;
     assert.ok(id);
+    await details();
     const input = by("Position X");
     await act(async () => {
       input.focus();
@@ -173,17 +208,23 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
       input.blur();
     });
     assert.equal(layout.getState().doc.objects[0].position[0], 8.5);
+    const lock = [...document.querySelectorAll("label")].find(label => label.textContent.includes("Lock this piece"))?.querySelector("input");
+    await click(lock);
+    assert.equal(layout.getState().doc.objects[0].locked, true);
+    assert.equal(by("Position X").disabled, true);
+    assert.equal(button("Delete").disabled, true);
+    await click(lock);
+    assert.equal(layout.getState().doc.objects[0].locked, false);
     await click(button("Duplicate"));
     assert.equal(layout.getState().doc.objects.length, 2);
-    await click(by("Undo layout edit"));
+    await click(by("Undo"));
     assert.equal(layout.getState().doc.objects.length, 1);
-    await click(by("Redo layout edit"));
+    await click(by("Redo"));
     assert.equal(layout.getState().doc.objects.length, 2);
-    await click(button("TOOLS"));
-    assert.ok(by("World editor tools"));
-    await click(button("Save"));
-    await act(async () => routeMenuAction("back"));
-    assert.equal(by("World editor tools"), null);
+    assert.ok(document.querySelector("#world-inspector"));
+    await click(by("Save"));
+    await route("back");
+    assert.equal(document.querySelector("#world-inspector"), null);
     assert.equal(ui.getState().screen, "world_builder");
     assert.equal(
       JSON.parse(localStorage.getItem(`avenlab-layout-v1:${source.map_id}`))
@@ -191,8 +232,15 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
       2,
     );
     const selected = layout.getState().selected;
-    await act(async () => routeMenuAction("previous_tab"));
-    assert.notEqual(layout.getState().selected, selected);
+    await route("previous_tab");
+    assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Build");
+    assert.equal(layout.getState().selected, selected, "shoulder navigation changes sections without selecting another object");
+    await details();
+    await click(button("scene"));
+    const original = layout.getState().doc.objects.find(object => object.id === id);
+    const sceneItem = [...document.querySelectorAll(".le-scene-list button")].find(element => element.querySelector("span:nth-of-type(2)")?.textContent === original.name);
+    await click(sceneItem);
+    assert.equal(layout.getState().selected, id, "the scene list selects the original placed object");
     const beforeNudge = layout
       .getState()
       .doc.objects.find((o) => o.id === layout.getState().selected).position[0];
@@ -207,6 +255,7 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
         .position[0],
       beforeNudge + 0.5,
     );
+    await click(button("snapping"));
     await act(async () => {
       by("Grid snap").focus();
       routeMenuAction("right");
@@ -214,15 +263,24 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
     assert.equal(layout.getState().snap, 1);
     await act(async () => routeMenuAction("left"));
     assert.equal(layout.getState().snap, 0.5);
+    await click(button("selection"));
     await act(async () => {
       button("Duplicate").focus();
       routeMenuAction("activate");
     });
     assert.equal(layout.getState().doc.objects.length, 3);
     assert.equal(world.getState().map, live);
-    await act(async () => routeMenuAction("back"));
+    await route("back");
+    assert.equal(document.querySelector("#world-inspector"), null);
+    await route("back");
+    assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Overview");
+    await route("back");
+    assert.equal(projects.getState().view, "projects", "Back returns to projects before leaving authoring");
+    assert.equal(world.getState().map, live);
+    await route("back");
     assert.equal(ui.getState().screen, "main");
     assert.equal(world.getState().map, live);
+    assert.ok(requests.every(path => path === "/world-builder/catalog.json"), "local editing never requests a live physics update");
   } finally {
     if (root) await act(async () => root.unmount());
     await server.close();

@@ -28,6 +28,7 @@ import {
 } from "../vehicles/vehicleCatalog.ts";
 import { EXTRA_PIECES, isServiceGarage } from "./libraryCatalog.ts";
 import { validateSpawns, type LayoutSpawn } from "./spawnDocument.ts";
+import { validateLayoutGroups } from "./layoutScopes.ts";
 // Layouts use runtime metres and Y-up throughout. Unlike the legacy map boxes,
 // these transforms never pass through the Blender-axis conversion.
 export type V3 = [number, number, number];
@@ -56,6 +57,19 @@ export type LayoutObject = {
   model?: ModelPlacement;
   vehicle?: VehiclePlacement;
 };
+export type LayoutGroupKind = "district" | "block" | "building";
+export type LayoutScopeBounds = { min: V3; max: V3 };
+/** Saved geographic ownership, independent of an object's transform. The world
+ * is the document itself; null parents belong directly to that world. */
+export type LayoutGroup = {
+  id: string;
+  name: string;
+  kind: LayoutGroupKind;
+  parentId: string | null;
+  objectIds: string[];
+  /** Optional authored extent keeps an empty planned block navigable. */
+  bounds?: LayoutScopeBounds;
+};
 export type WorldLayout = {
   format: "avenlab-world-layout";
   version: 1;
@@ -65,6 +79,8 @@ export type WorldLayout = {
   ground?: boolean;
   repeat?: boolean;
   spawns?: LayoutSpawn[];
+  /** Absent in legacy flat layouts. Objects without membership stay at world level. */
+  groups?: LayoutGroup[];
   objects: LayoutObject[];
 };
 export type Piece = {
@@ -428,6 +444,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   }
   if (parts > MAX_LAYOUT_PARTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
+  if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
   return structuredClone(doc) as WorldLayout;
 }
 export function parseLayoutText(text: string, mapId?: string) {
@@ -545,13 +562,16 @@ export function duplicatePiece(doc: WorldLayout, id: string, step: number) {
   const ids = new Set(doc.objects.map((o) => o.id));
   let n = 1;
   while (ids.has(`${source.piece}-copy-${n}`)) n++;
+  const copyId = `${source.piece}-copy-${n}`;
   return parseLayout({
     ...doc,
+    ...(doc.groups ? { groups: doc.groups.map(group => group.objectIds.includes(id)
+      ? { ...group, objectIds: [...group.objectIds, copyId] } : group) } : {}),
     objects: [
       ...doc.objects,
       {
         ...structuredClone(source),
-        id: `${source.piece}-copy-${n}`,
+        id: copyId,
         name: `${source.name.slice(0, 71)} copy`,
         locked: false,
         position: [
@@ -566,7 +586,12 @@ export function duplicatePiece(doc: WorldLayout, id: string, step: number) {
 export function removePiece(doc: WorldLayout, id: string) {
   if (doc.objects.find((o) => o.id === id)?.locked)
     throw Error("Unlock this piece before deleting");
-  return { ...doc, objects: doc.objects.filter((o) => o.id !== id) };
+  return {
+    ...doc,
+    objects: doc.objects.filter((o) => o.id !== id),
+    ...(doc.groups ? { groups: doc.groups.map(group => group.objectIds.includes(id)
+      ? { ...group, objectIds: group.objectIds.filter(member => member !== id) } : group) } : {}),
+  };
 }
 // World-space part transforms are shared by the instanced renderer and tests.
 export function partTransform(

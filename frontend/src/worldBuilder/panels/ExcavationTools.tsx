@@ -6,10 +6,10 @@ import { switchBuilderWorld } from '../state/builderActions';
 import { HARBOR_EXCHANGE_ID } from '../generation/harborExchange';
 import type { V3 } from '../document/layoutDocument';
 
-export function ExcavationTools() {
+export function ExcavationTools({ initialKind = 'tunnel' }: { initialKind?: RouteKind } = {}) {
   const doc = useLayoutStore(s => s.doc), cursor = useLayoutStore(s => s.cursor);
   const preview = useExcavationPreview(s => s.preview);
-  const [kind, setKind] = useState<RouteKind>('tunnel'), [length, setLength] = useState(24), [bend, setBend] = useState(0);
+  const [kind, setKind] = useState<RouteKind>(initialKind), [length, setLength] = useState(24), [bend, setBend] = useState(0);
   const [origin, setOrigin] = useState<V3>([...cursor]), [yaw, setYaw] = useState(0);
   const [width, setWidth] = useState(12), [height, setHeight] = useState(7), [depth, setDepth] = useState(6), [resolution, setResolution] = useState(2);
   const [grade,setGrade]=useState(0), [shoulder,setShoulder]=useState(1.5);
