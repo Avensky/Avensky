@@ -114,7 +114,7 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
       activeBay.current = wanted;
     }
     if (phase === "rolling") {
-      garageDepartureAudio()?.move(parked.speed, wanted >= 0 && garageBayOpening(wanted) > .06);
+      garageDepartureAudio()?.move(parked.speed);
       if (cleared) {
         garageDepartureAudio()?.apron();
         parked.speed = 0;

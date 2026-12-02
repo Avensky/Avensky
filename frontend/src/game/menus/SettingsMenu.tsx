@@ -77,7 +77,7 @@ export function SettingsMenu() {
   );
   const setNotice = useScreenNotice();
   const [bindingIssue, setBindingIssue] = useState("");
-  const audioVolume=(key:keyof Pick<VehicleAudioSettings,'master'|'engines'|'tires'|'tracks'|'turbo'|'nitrous'|'echo'>,label:string):MenuRow=>({
+  const audioVolume=(key:keyof Pick<VehicleAudioSettings,'master'|'ambience'|'engines'|'tires'|'tracks'|'turbo'|'nitrous'|'echo'>,label:string):MenuRow=>({
     id:'audio-'+key,label,value:`${Math.round(audio[key]*100)}%`,adjustable:true,
     action:direction=>audio.update({[key]:Math.round((audio[key]+direction*.05)*100)/100}),
   });
@@ -437,8 +437,9 @@ export function SettingsMenu() {
               ...voiceAudition.rows,
               {id:'tire-volume',label:'Tire squeal volume',value:`${Math.round(tireEffects.volume*100)}%`,adjustable:true,action:direction=>tireEffects.setVolume(Math.round((tireEffects.volume+direction*.05)*100)/100)},
               {id:'tire-marks',label:'Skid marks',value:tireEffects.marks?'On':'Off',action:()=>tireEffects.setMarks(!tireEffects.marks)},
-              {id:'vehicle-audio',label:'Vehicle sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
-              audioVolume('master','Vehicle sound master'),
+              {id:'vehicle-audio',label:'Vehicle and environment sounds',value:audio.enabled?'On':'Off',action:()=>audio.update({enabled:!audio.enabled})},
+              audioVolume('master','Effects master'),
+              audioVolume('ambience','Garage and Harbor ambience'),
               audioVolume('engines','Engine and intake'),
               audioVolume('tires','Tires and road noise'),
               audioVolume('tracks','Tank tracks and hull wash'),

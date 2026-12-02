@@ -26,8 +26,8 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
   const family = vehicleAudioProfile(vehicleId);
   const needsFallback = !recorded && hasVehicleAudioProfile(vehicleId) && !family.marine && !family.tracks;
   let fallback: ReturnType<typeof createVehicleAudioEngine> | undefined, loadingFallback = false;
-  let buckled = false, moved = false, shutter = false, outside = false;
-  let harbor: Voice | undefined, pull: Voice | undefined;
+  let buckled = false, moved = false, outside = false;
+  let pull: Voice | undefined;
   let rpm = 900, load = 0, lastEngineTick = -1;
   const allowed = () => !signal.aborted && context.state === "running" && !document.hidden &&
     useGameStore.getState().sound && useVehicleAudioSettings.getState().enabled && useVehicleAudioSettings.getState().master > 0;
@@ -51,28 +51,24 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
     }], { position: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0] }, settings);
   };
 
-  const play = (clip: GarageAudioClip, level: number, loop = false, fade = 0) => {
+  const play = (clip: GarageAudioClip, level: number) => {
     const buffer = ready.get(clip);
     if (!allowed() || !buffer) return;
     const source = context.createBufferSource(), gain = context.createGain();
-    source.buffer = buffer; source.loop = loop; gain.gain.value = fade ? 0 : level;
+    source.buffer = buffer; source.loop = false; gain.gain.value = level;
     source.connect(gain).connect(output);
     const voice = { source, gain };
     voices.add(voice);
     source.onended = () => { voices.delete(voice); source.disconnect(); gain.disconnect(); };
     source.start();
-    if (fade) gain.gain.linearRampToValueAtTime(level, context.currentTime + fade);
     return voice;
   };
 
-  const layers = () => {
-    updateEngine();
-    if (shutter && !harbor) harbor = play("harbor", .42, true, 1.3);
-  };
   for (const clip of GARAGE_AUDIO_CLIPS) {
+    if (clip === "harbor") continue; // The scene mixer carries this bed into gameplay.
     if (!recorded && (clip === "engine-idle" || clip === "engine-pull")) continue;
     void loadGarageAudioClip(clip, context).then(buffer => {
-      if (buffer && !signal.aborted) { ready.set(clip, buffer); layers(); }
+      if (buffer && !signal.aborted) { ready.set(clip, buffer); updateEngine(); }
     });
   }
 
@@ -86,14 +82,14 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
   };
   const quiet = () => {
     for (const voice of voices) fadeOut(voice, document.hidden ? 0 : .06);
-    harbor = undefined; pull = undefined;
+    pull = undefined;
     recorded?.pause(); fallback?.silence();
   };
   const syncSettings = () => {
     if (!allowed()) quiet();
     else {
       if (pull && pull.stopAt === undefined) smoothAudioParam(pull.gain.gain, .88 * useVehicleAudioSettings.getState().engines, context.currentTime, .04);
-      layers();
+      updateEngine();
     }
   };
   const removeSoundListener = useGameStore.subscribe((state, previous) => { if (state.sound !== previous.sound) syncSettings(); });
@@ -108,8 +104,8 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
   return {
     footstep(side: number) { play(side === 0 ? "step-left" : "step-right", .52); },
     door() { play("door", .72); },
-    buckle() { play("belt", .64); buckled = true; layers(); },
-    move(speed: number, opening: boolean) {
+    buckle() { play("belt", .64); buckled = true; updateEngine(); },
+    move(speed: number) {
       if (!moved && Math.abs(speed) > .45) {
         moved = true;
         // This accelerating recording remains a departure-only one-shot.
@@ -120,11 +116,10 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
         rpm = 900 + Math.min(2500, Math.abs(speed) * 250); load = Math.min(.65, Math.abs(speed) / 8);
         updateEngine(); lastEngineTick = context.currentTime;
       }
-      if (opening && !shutter) { shutter = true; layers(); }
     },
     apron() {
       outside = true; rpm = 900; load = 0;
-      for (const voice of voices) if (voice !== harbor) fadeOut(voice, .65);
+      for (const voice of voices) fadeOut(voice, .65);
       // Hold the same idle source while the world paints, even on a slow join.
       updateEngine();
     },
