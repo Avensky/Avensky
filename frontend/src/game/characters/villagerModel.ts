@@ -19,6 +19,7 @@ import { prepareHairDye } from "./fittedWardrobe/hairDye";
 import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
 import { prepareSpaceBunsHairline, shapeSpaceBunsFringe } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
+import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
 import { bindFittedHair } from "./fittedHair";
@@ -136,6 +137,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
+        if (curlyHair) fitCurlyCards(fittedHair.name, copy);
         if (fittedHair.name === "Space_Buns") shapeSpaceBunsFringe(copy);
         hairMaterials.push(copy);
       }
