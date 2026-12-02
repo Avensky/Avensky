@@ -1,4 +1,4 @@
-import { prepareLacedTrouserCoverage, type LacedTrouser } from "./lacedTrouserCoverage";
+import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
@@ -139,7 +139,7 @@ const MAX_SHARED_FITTED_MASKS = 8;
 
 type RestoredSkin = {
   upper: boolean; arms: boolean; skirt: boolean; feet: boolean; shortSkirt: boolean; fittedSkirt: boolean; openFrontSkirt: boolean;
-  gownSleeves: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser;
+  gownSleeves: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser; openWaistLacing?: boolean;
 };
 type SkinCover = { surface: MeshBVH; piece: ClothingPiece; opening?: (point: Vector3) => boolean };
 type TriangleCoverage = (center: Vector3, a: Vector3, b: Vector3, c: Vector3) => boolean;
@@ -384,6 +384,8 @@ function fitBodyMask(
   const coveredOpenings = opening
     ? prepareWardrobeCoverage(torsoClothes.filter(cover => cover.opening !== opening).map(({ surface }) => surface))
     : undefined;
+  const hipSkin = restored.openWaistLacing && waistLacingSkinVertices(full, body.skeleton);
+  const coveredHip = hipSkin && prepareWardrobeCoverage(clothes.filter(cover => cover.piece !== "pants").map(cover => cover.surface));
   const arms = restored.arms || restored.gownSleeves ? armVertices(body, full) : undefined;
   let visible = 0;
   for (let i = 0; i < index.count; i += 3) {
@@ -406,7 +408,8 @@ function fitBodyMask(
     // the backs of the knees, while the lower calves clear its hem.
     const openLeg = restored.openFrontSkirt && Math.abs(point.x) < .20 && point.y > .20 && point.y < .90
       && (point.z > 0 || point.y < .55);
-    const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg)
+    const openHip = hipSkin && (hipSkin[ai] || hipSkin[bi] || hipSkin[ci]);
+    const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg || openHip)
 
       || (restored.skirt && point.y > .075 && point.y < 1.24)
       || (restored.feet && point.y < .16);
@@ -434,7 +437,8 @@ function fitBodyMask(
     // A lowered waistband also exposes the bottom of the rear opening during a step.
     const ruffledRim = ruffledWaist && (Math.max(a.y, b.y, c.y) >= 1.15
       || (ruffledWaist === "tucked" && restored.fittedSkirt && point.y > 1.11 && point.z < -.025 && Math.abs(point.x) < .04));
-    const isCovered = openLeg && coveredWithoutSkirt ? coveredWithoutSkirt
+    const isCovered = openHip && coveredHip ? coveredHip
+      : openLeg && coveredWithoutSkirt ? coveredWithoutSkirt
       : coveredWithoutCorset && (ruffledRim || strapOpening?.(point)) ? coveredWithoutCorset
       : coveredOpenings && opening?.(point) ? coveredOpenings
       : coveredShoulder && isLacedShoulder(point) ? coveredShoulder : restoredTorso && !restoredArms ? coveredTorso : covered;
@@ -573,6 +577,7 @@ export function prepareWardrobeGarments(
     if (!garmentMeshes.length) continue;
     if (item.id === "pants-01") applyFrontLacedTrim(garment);
     if (item.id === "pants-01" || item.id === "pants-02") restored.lacedTrousers = item.id;
+    if (item.id === "pants-03") restored.openWaistLacing = garmentMeshes.some(mesh => mesh.geometry.userData.openWaistLacing === true);
     if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
     if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
       const fit = fitWedgeStraps(garmentMeshes, fullBody);
