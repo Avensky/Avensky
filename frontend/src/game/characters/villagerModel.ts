@@ -20,6 +20,7 @@ import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
 import { prepareSpaceBunsHairline, shapeSpaceBunsFringe, softenSpaceBunsCards } from "./fittedWardrobe/spaceBunsHairline";
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
 import { isCurlyCut, prepareCurlyScalp } from "./fittedWardrobe/curlyScalp";
+import { featherManeFront } from "./fittedWardrobe/maneFront";
 import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
@@ -138,7 +139,10 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
-        if (curlyHair) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp));
+        if (curlyHair) {
+          fitCurlyCards(fittedHair.name, copy, object !== fittedHair.maneFront && Boolean(fittedHair.userData.curlyScalp));
+          if (object === fittedHair.maneFront) featherManeFront(copy);
+        }
         if (fittedHair.name === "Space_Buns") {
           softenSpaceBunsCards(copy);
           shapeSpaceBunsFringe(copy);
@@ -242,6 +246,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
       releaseMiaFit?.();
+      fittedHair?.maneFront?.geometry.dispose();
       hairMaterials.forEach(material => material.dispose());
       disposeVillageNeckBows?.();
       stockSkin.forEach(geometry => geometry.dispose());

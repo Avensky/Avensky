@@ -6,7 +6,7 @@ import type { HairPalette } from "./hairColors";
 // Each line gives millimetres above 1.5 m in Vesper bind space, every 10° from her forehead.
 const profiles = {
   Curly_01: { vertices: 67500, triangles: 79502, locks: 37107, lockTriangles: 48466,
-    line: [119,119,117,111,101,88,76,65,64,79,77,61,46,39,34,31,29,28,28,28,29,31,34,39,46,61,77,79,65,67,78,91,103,112,117,119] },
+    line: [114,114,113,108,100,88,76,65,64,79,77,61,46,39,34,31,29,28,28,28,29,31,34,39,46,61,77,79,65,67,78,91,102,109,113,114] },
   Curly_02: { vertices: 180699, triangles: 179736, locks: 23502, lockTriangles: 30776,
     line: [118,119,116,111,99,86,71,61,66,79,77,58,40,29,23,20,19,20,22,20,19,20,23,29,40,58,77,79,66,61,71,86,99,111,116,119] },
   Curly_03: { vertices: 196498, triangles: 184960, locks: 16065, lockTriangles: 21080,
