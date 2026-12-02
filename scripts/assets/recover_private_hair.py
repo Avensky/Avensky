@@ -21,7 +21,6 @@ from urllib.request import Request, build_opener
 from staging_upload import AssetError
 from wardrobe_delivery import NoRedirect, checked_url, error_code
 
-DEFAULT_IDS = [f'hair-{i:02}' for i in range(1,13) if i != 7] + ['Flora_01','Curly_01','Curly_02','Curly_03','Space_Buns']
 GET_TIMEOUT = 30
 
 
@@ -126,7 +125,7 @@ def run(argv=None):
     rows={row['id']:row for row in catalog}
     if len(rows)!=len(catalog):
         parser.error('Duplicate catalog IDs')
-    ids=list(dict.fromkeys(args.only or DEFAULT_IDS))
+    ids=list(dict.fromkeys(args.only or rows))
     unknown=[i for i in ids if i not in rows]
     if unknown:
         parser.error('IDs not in checked-out catalog: '+', '.join(unknown))

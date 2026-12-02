@@ -171,6 +171,14 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     assert.notEqual(racer.outfit, edited.outfit);
     for (const [field, value] of Object.entries(edits)) assert.deepEqual(racer.appearance[field], field === "hair" ? "Flora_01" : value, field);
     assert.deepEqual(racer.appearance.hair_groom, { pieces: {}, volume: 0, thickness: 0, bangs: false, crown_braid: false });
+    const { restoreLocalOutfitHair } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/localOutfitHair.ts');
+    const oldCards = { ...edited, appearance: { ...edited.appearance, hair: 'hair-12' } };
+    for (const choice of [creatorChoice('street', 'female', oldCards), restoreLocalOutfitHair(oldCards),
+      restoreLocalOutfitHair({ ...racer, localHair: { id: 'hair-12', palette: edits.hair_palette, original: false } })]) {
+      assert.equal(choice.appearance.hair, 'natural');
+      assert.deepEqual(choice.appearance.hair_palette, edits.hair_palette);
+      assert.equal(choice.appearance.hair_groom, undefined);
+    }
     const restored = applyCreatorWardrobe(fresh, racer);
     assert.equal(restored.outfit, fresh.outfit);
     for (const [field, value] of Object.entries(edits)) assert.deepEqual(restored.appearance[field], field === "hair" ? "Flora_01" : value, field);

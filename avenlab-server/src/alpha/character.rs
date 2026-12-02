@@ -219,10 +219,12 @@ struct HairGroom {
 
 fn read_appearance<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<CharacterAppearance>, D::Error> {
     let mut appearance = Option::<CharacterAppearance>::deserialize(deserializer)?;
-    if let Some(look) = appearance.as_mut().filter(|a| a.hair == "hair-07") {
-        look.hair = "Flora_01".into();
-        look.hair_groom = Some(HairGroom { pieces: BTreeMap::new(), volume: 0.into(), thickness: 0.into(),
-            bangs: Some(false), crown_braid: Some(false) });
+    if let Some(look) = appearance.as_mut() {
+        if let Some(replacement) = RETIRED_HAIR.get(&look.hair) {
+            look.hair_groom = (look.hair == "hair-07").then(|| HairGroom { pieces: BTreeMap::new(),
+                volume: 0.into(), thickness: 0.into(), bangs: Some(false), crown_braid: Some(false) });
+            look.hair = replacement.clone();
+        }
     }
     Ok(appearance)
 }
@@ -304,6 +306,11 @@ struct FittedHair {
     #[serde(rename = "editableGroom", default)]
     editable_groom: bool,
 }
+
+static RETIRED_HAIR: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/retired-hair.json"))
+        .expect("the retired hairstyle replacements are valid")
+});
 
 static FITTED_HAIR: LazyLock<Vec<FittedHair>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../packages/wardrobe-catalog/fitted-hair.json"))
@@ -516,7 +523,7 @@ mod wardrobe_tests {
     #[test]
     fn fitted_hair_saves_only_on_vespers_rig() {
         let mut value = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
-            "hair":"hair-12","hair_color":"original","skin":"original","headwear":"none","color":"original"
+            "hair":"Amber_01","hair_color":"original","skin":"original","headwear":"none","color":"original"
         }});
         let equippable = |v| serde_json::from_value::<CharacterChoice>(v).unwrap().is_equippable();
         assert!(equippable(value.clone()));
@@ -524,10 +531,27 @@ mod wardrobe_tests {
         assert!(!equippable(value.clone()));
         value["id"] = json!("jules-okafor");
         value["outfit"] = json!("night-run");
-        value["appearance"]["hair"] = json!("hair-12");
+        value["appearance"]["hair"] = json!("Amber_01");
         assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("natural");
         assert!(equippable(value));
+    }
+
+    #[test]
+    fn retired_hair_loads_on_existing_characters_and_preserves_their_dye() {
+        for (old, replacement) in RETIRED_HAIR.iter() {
+            assert!(!FITTED_HAIR.iter().any(|cut| cut.id == *old));
+            let saved: CharacterChoice = serde_json::from_value(json!({
+                "id":"mara-vega","outfit":"dockwear","appearance":{
+                    "hair":old,"hair_color":"copper","skin":"deep","headwear":"hat","color":"original"
+                }
+            })).unwrap();
+            assert!(saved.is_equippable(), "{old}");
+            let look = saved.appearance.unwrap();
+            assert_eq!(&look.hair, replacement);
+            assert_eq!(look.hair_color, "copper");
+            assert_eq!(look.hair_groom.is_some(), old == "hair-07");
+        }
     }
 
     #[test]

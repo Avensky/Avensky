@@ -14,10 +14,10 @@ const serverOptions = {
     __VILLAGER_MODEL_URL__: JSON.stringify("/character-portrait-test/vega-full.glb"),
     __VILLAGER_PORTRAIT_URL__: JSON.stringify('/character-portrait-test/vega.glb'),
     __CHARACTER_MODEL_FALLBACKS__: JSON.stringify({ 'http://localhost/packed.gltf': 'http://localhost/cut-driver.gltf' }),
-    __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['linen-nightgown']),
+    __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['linen-nightgown', 'top-05']),
     __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(['linen-nightgown']),
     __DRESSING_ROOM_REVISION_IDS__: '[]',
-    __FITTED_HAIR_IDS__: JSON.stringify(['hair-01']),
+    __FITTED_HAIR_IDS__: JSON.stringify(['Space_Buns']),
     __WARDROBE_SET_IDS__: JSON.stringify(['gothic-03']),
     __BUNDLED_WARDROBE_LODS__: JSON.stringify({ 'gothic-03': { mobile: true } }),
     __STANDALONE_CORSET_LODS__: '{}',
@@ -272,7 +272,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     assert.equal(workers.length, 8, 'revisiting the roster reuses all three pictures');
     await screen('heroes');
     const renderCut = (color) => act(async () => root.render(h(ProfilePortrait, {
-      choice: { ...choice, appearance: { ...choice.appearance, hair: 'hair-01', hair_color: color } },
+      choice: { ...choice, appearance: { ...choice.appearance, hair: 'Space_Buns', hair_color: color } },
       welcomePreview: 'catalog', hairstylePreview: true,
     })));
     await renderCut('original');
@@ -287,7 +287,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     assert.ok(hairImage);
     await screen('welcome');
     await act(async () => root.render(h(ProfilePortrait, {
-      choice: { ...choice, appearance: { ...choice.appearance, hair: 'hair-01', hair_color: 'copper' } },
+      choice: { ...choice, appearance: { ...choice.appearance, hair: 'Space_Buns', hair_color: 'copper' } },
       welcomePreview: 'roster', hairstylePreview: true,
     })));
     await step(900);
@@ -343,7 +343,9 @@ test('portrait worker renders authored GLTF assets and skips missing character m
   });
   const dedicated = '/models/characters/female/wardrobe/vesper-body.glb';
   const legacy = '/models/characters/wardrobe/gothic-02.mobile.glb';
+  const portraitTop = '/models/characters/female/wardrobe/tops/pack7-top-05.glb';
   const files = new Map([
+    [portraitTop, skinnedModel('CLOTH_TOP_PACK7_05')],
     ['/full-driver.gltf', fullBody],
     ['/cut-driver.gltf', cutBody],
     ['/dress.gltf', dressModel],
@@ -448,23 +450,23 @@ test('portrait worker renders authored GLTF assets and skips missing character m
       assert.deepEqual(requests, expected);
     }
 
-    const fittedLook = { ...vega, appearance: { ...vega.appearance, hair: 'hair-01' } };
+    const fittedLook = { ...vega, appearance: { ...vega.appearance, hair: 'Space_Buns' } };
     const styleJob = { look: fittedLook, modelUrl: 'http://localhost/full-driver.gltf' };
-    const hairUrl = '/models/characters/female/hair/Hair_01_espresso.glb';
+    const hairUrl = '/models/characters/female/wardrobe/alpha/space-buns.glb';
     const beforeHair = renderedModels.length;
     await handler({ data: { ...styleJob, hairstylePreview: true } });
     assert.match(response.error, /hairstyle preview is unavailable/);
     assert.equal(renderedModels.length, beforeHair, 'a missing hairstyle never gets a duplicate stock preview');
     await handler({ data: styleJob });
     assert.equal(response.image?.type, 'image/webp', 'a roster portrait retains the stock fallback');
-    files.set(hairUrl, skinnedModel('Hair_01'));
+    files.set(hairUrl, skinnedModel('Space_Buns'));
     requests.length = 0;
     await handler({ data: { ...styleJob, hairstylePreview: true } });
     assert.equal(response.image?.type, 'image/webp', response.error);
-    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl], 'a fitted style uses its cut and the dressed portrait rig without loading a wardrobe catalog');
+    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl, portraitTop].sort(), 'a fitted style loads its cut, portrait rig and shared Top 05');
 
-    assert.ok(renderedMeshes.at(-1).includes('Hair_01'), 'the fitted hairstyle is visible');
-    assert.ok(renderedMeshes.at(-1).includes('BODY_WARDROBE'), 'the wearer is visible behind the fitted style');
+    assert.ok(renderedMeshes.at(-1).includes('Space_Buns'), 'the fitted hairstyle is visible');
+    assert.ok(renderedMeshes.at(-1).includes('fitting-room-body'), 'the assembled wearer is visible behind the fitted style');
 
     const dress = { url: 'http://localhost/dress.gltf', item: getWardrobeGarment('linen-nightgown') };
     for (const { label, actor, primary, fallback, donorRequests, fitted } of [

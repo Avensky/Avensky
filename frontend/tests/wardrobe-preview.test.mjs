@@ -262,16 +262,16 @@ test("the wardrobe resolver requests donors and authored tiers in order", async 
     }).preview;
     assert(previous);
 
-    const hairUrl = "/models/characters/female/hair/Hair_12_espresso.glb";
-    const hairLook = characterLook({ ...DEFAULT_CHARACTER, appearance: { ...previous.look.appearance, hair: "hair-12" } });
+    const hairUrl = "/models/characters/female/wardrobe/alpha/space-buns.glb";
+    const hairLook = characterLook({ ...DEFAULT_CHARACTER, appearance: { ...previous.look.appearance, hair: "Space_Buns" } });
     const hairPreview = sources => resolveWardrobePreview({ ...defaultRequest, look: hairLook, sources: { village, ...sources }, previous });
     assert.deepEqual(hairPreview({}).pendingUrls, [hairUrl]);
-    const compatibleHair = makeGarmentAvailable(hairUrl, { name: "Hair_12" });
-    assert.equal(hairPreview({ [hairUrl]: compatibleHair }).preview.hairSource, compatibleHair.getObjectByName("Hair_12"));
-    const reordered = makeGarmentAvailable(hairUrl, { name: "Hair_12", shape: "reordered" });
-    assert.equal(hairPreview({ [hairUrl]: reordered }).preview.hairSource, reordered.getObjectByName("Hair_12"));
-    const incompatible = makeGarmentAvailable(hairUrl, { name: "Hair_12" });
-    incompatible.getObjectByName("Hair_12").skeleton.bones[0].name = "different-rig";
+    const compatibleHair = makeGarmentAvailable(hairUrl, { name: "Space_Buns" });
+    assert.equal(hairPreview({ [hairUrl]: compatibleHair }).preview.hairSource, compatibleHair.getObjectByName("Space_Buns"));
+    const reordered = makeGarmentAvailable(hairUrl, { name: "Space_Buns", shape: "reordered" });
+    assert.equal(hairPreview({ [hairUrl]: reordered }).preview.hairSource, reordered.getObjectByName("Space_Buns"));
+    const incompatible = makeGarmentAvailable(hairUrl, { name: "Space_Buns" });
+    incompatible.getObjectByName("Space_Buns").skeleton.bones[0].name = "different-rig";
     for (const missing of [null, incompatible]) {
       const fallback = hairPreview({ [hairUrl]: missing });
       assert.equal(fallback.unavailable, true);
@@ -299,7 +299,7 @@ test("the wardrobe resolver requests donors and authored tiers in order", async 
       assert.equal(result.preview.scene, village);
       assert.equal(result.preview.hairSource, undefined);
     }
-    assert.equal(rosterHair({ [hairUrl]: compatibleHair }).preview.hairSource, compatibleHair.getObjectByName("Hair_12"));
+    assert.equal(rosterHair({ [hairUrl]: compatibleHair }).preview.hairSource, compatibleHair.getObjectByName("Space_Buns"));
 
     const stockSkirt = characterLook({ ...DEFAULT_CHARACTER, garments: { skirt: "village-skirt" } });
     const originalPortrait = makeVillageAvailable("village-raw");
@@ -489,10 +489,10 @@ test("hairstyle swaps cycle head gestures and skip superseded previews", async (
     const { usePreferencesStore: preferences } = await vite.ssrLoadModule("/src/store/preferences/preferencesStore.ts");
     const fixture = await vite.ssrLoadModule("virtual:wardrobe-preview");
     const hair = installedHairStyles(DEFAULT_CHARACTER.id);
-    for (const style of hair.filter(style => ["hair-11", "hair-12"].includes(style.id))) {
+    for (const style of hair.filter(style => ["Hazel_01", "Space_Buns"].includes(style.id))) {
       fixture.makeGarmentAvailable(style.url, { name: style.mesh });
     }
-    const latest = hair.find(style => style.id === "hair-10");
+    const latest = hair.find(style => style.id === "Mia_01");
     const finishLoad = fixture.delayAsset(latest.url, () => fixture.makeGarmentAvailable(latest.url, { name: latest.mesh }));
     fixture.makeVillageAvailable("village");
     view.setState({ camera: "Hair", playbackPaused: false, emote: null, insideCar: false });
@@ -513,12 +513,12 @@ test("hairstyle swaps cycle head gestures and skip superseded previews", async (
 
     await choose("natural");
     assert(atRest());
-    await choose("hair-11");
+    await choose("Hazel_01");
     await step(1, 3); // First frame after sleeping in demand mode.
     assert.equal(cut(), "natural");
     assert(head().quaternion.y > .01, "the outgoing cut starts with a side glance");
 
-    await choose("hair-10");
+    await choose("Mia_01");
     await step(30);
     assert.equal(cut(), "natural", "an older ready cut cannot replace the visible hair while the latest one loads");
     assert(atRest(), "the abandoned gesture returns to rest");
@@ -527,16 +527,16 @@ test("hairstyle swaps cycle head gestures and skip superseded previews", async (
     await step(6);
     assert.equal(cut(), "natural");
     await step(4);
-    assert.equal(cut(), "hair-10");
+    assert.equal(cut(), "Mia_01");
     await step(1);
     assert(head().quaternion.x > .06, "the new rig takes over near the peak of a nod");
-    assert(!fixture.appliedLooks.some(look => look.appearance.hair === "hair-11"));
+    assert(!fixture.appliedLooks.some(look => look.appearance.hair === "Hazel_01"));
 
-    await choose("hair-12");
+    await choose("Space_Buns");
     await step(17);
-    assert.equal(cut(), "hair-10", "finish settling the nod before starting the next gesture");
+    assert.equal(cut(), "Mia_01", "finish settling the nod before starting the next gesture");
     await step(11);
-    assert.equal(cut(), "hair-12");
+    assert.equal(cut(), "Space_Buns");
     await step(1);
     assert(head().quaternion.y < -.10, "the next cut glances to the other side");
     await step(24);
@@ -548,18 +548,18 @@ test("hairstyle swaps cycle head gestures and skip superseded previews", async (
     await step(1);
     assert(head().quaternion.z < -.06, "the fourth response is a head tilt");
     await step(24);
-    await choose("hair-11");
+    await choose("Hazel_01");
     await step(9);
-    assert.equal(cut(), "hair-11");
+    assert.equal(cut(), "Hazel_01");
     await step(1);
     assert(head().quaternion.y > .10, "the cycle returns to the first response");
     await step(24);
 
-    await choose("hair-12");
+    await choose("Space_Buns");
     await step(3);
-    assert.equal(cut(), "hair-11");
+    assert.equal(cut(), "Hazel_01");
     await act(async () => preferences.setState({ reducedMotion: true }));
-    assert.equal(cut(), "hair-12", "reduced motion commits the pending cut immediately");
+    assert.equal(cut(), "Space_Buns", "reduced motion commits the pending cut immediately");
     await step(1);
     assert(atRest());
   } finally {

@@ -1,4 +1,6 @@
-# 12 fitted hairstyles on staging
+# Fitted hairstyles on staging
+
+The staging wardrobe has 20 fitted cuts. The 15 native Pomiya styles, Braided Ponytail and Space Buns & Loose Waves make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are available for a final fit review. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Braided Ponytail
 

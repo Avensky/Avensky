@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { restoreRetiredHair } from "./savedHair";
 import catalog from "../../../../packages/wardrobe-catalog/characters.json";
 import type { CharacterChoice } from "./characterCatalog";
 
@@ -27,7 +28,7 @@ export function readLocalCharacter(): CharacterChoice | undefined {
     const raw = window.localStorage.getItem(LOCAL_CHARACTER_KEY);
     if (localCharacter?.raw !== raw) {
       const value = parseStoredValue(raw);
-      localCharacter = { raw, choice: isSavedChoice(value) ? value : undefined };
+      localCharacter = { raw, choice: isSavedChoice(value) ? restoreRetiredHair(value) : undefined };
     }
     return localCharacter.choice;
   } catch {

@@ -178,7 +178,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
   const { close } = characterTestDom();
   let vite, root;
   try {
-    vite = await createServer({ define: { __FITTED_HAIR_IDS__: JSON.stringify(['hair-01', 'Mia_01']), __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['gothic-skirt-04', 'top-01', 'medieval-05']) },
+    vite = await createServer({ define: { __FITTED_HAIR_IDS__: JSON.stringify(['Space_Buns', 'Mia_01']), __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['gothic-skirt-04', 'top-01', 'medieval-05']) },
       server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error',
       plugins: [{
         name: 'count-fit-review-keys',
@@ -928,8 +928,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(document.activeElement.dataset.creatorChannel, 'eyeliner');
     await move('back');
     assert.equal(document.activeElement.dataset.bodySection, 'makeup');
-    await body.pick('hairstyle', 'hair-01');
-    assert.equal(drafts.at(-1).appearance.hair, 'hair-01');
+    await body.pick('hairstyle', 'Space_Buns');
+    assert.equal(drafts.at(-1).appearance.hair, 'Space_Buns');
     assert.equal(drafts.at(-1).appearance.hair_groom, undefined, 'another hairstyle cannot carry a Mia groom to the server');
     assert.equal(drafts.at(-1).appearance.item_colors['top-01:shirt'].accent, '#ff2d95', 'identity edits preserve trial garment colors');
     await click('#character-editor-tab-emotes');
@@ -963,7 +963,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
       'medieval-05:hat': { color: '#4b79a4' },
     });
     assert.equal(requests[4].character.garments, undefined, 'equipping another complete outfit discards the previous trial');
-    assert.equal(requests[4].character.appearance.hair, 'hair-01');
+    assert.equal(requests[4].character.appearance.hair, 'Space_Buns');
     await acknowledge(requests[4], requests[4].character);
     await click('#character-editor-tab-style');
     await switchCareer(serverProgression.character_presets['jules-okafor']);
