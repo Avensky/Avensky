@@ -30,7 +30,7 @@ test('only the masked front-laced cloth shares the live button dye', () => {
 test('laced trousers retain skin at cuffs and through the side pair’s open lacing', async () => {
   const { createServer } = await import('vite');
   const { Vector3, BufferGeometry, Float32BufferAttribute } = await import('three');
-  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { prepareLacedTrouserCoverage } = await vite.ssrLoadModule('/src/game/characters/lacedTrouserCoverage.ts');
     const { wardrobeCoverageSurface } = await vite.ssrLoadModule('/src/game/characters/wardrobeCoverage.ts');
@@ -69,6 +69,28 @@ test('laced trousers retain skin at cuffs and through the side pair’s open lac
       panel.dispose();
     }
   } finally {
+    await vite.close();
+  }
+});
+
+test('open waist lacing restores both hips and excludes the resting hand and closed cloth', async () => {
+  const { createServer } = await import('vite');
+  const { Bone, BufferGeometry, Float32BufferAttribute, Skeleton, Uint16BufferAttribute } = await import('three');
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true }, appType: 'custom' });
+  const geometry = new BufferGeometry();
+  try {
+    const { waistLacingSkinVertices } = await vite.ssrLoadModule('/src/game/characters/lacedTrouserCoverage.ts');
+    const bones = ['pelvis', 'thigh_l', 'hand_r'].map(name => Object.assign(new Bone(), { name }));
+    const points = [[-.14, .97, .02], [.14, .97, .02], [.14, .97, .02],
+      [.14, .97, -.11], [.14, .80, .02], [.14, .855, .080]];
+    geometry.setAttribute('position', new Float32BufferAttribute(points.flat(), 3));
+    geometry.setAttribute('skinIndex', new Uint16BufferAttribute(points.flatMap((_, i) => i === 2
+      ? [2, 0, 1, 0] : [0, 1, 2, 0]), 4));
+    geometry.setAttribute('skinWeight', new Float32BufferAttribute(points.flatMap((_, i) => i === 2
+      ? [.8, .1, .1, 0] : [.4, .4, .2, 0]), 4));
+    assert.deepEqual([...waistLacingSkinVertices(geometry, new Skeleton(bones))], [1, 1, 0, 0, 0, 0]);
+  } finally {
+    geometry.dispose();
     await vite.close();
   }
 });
