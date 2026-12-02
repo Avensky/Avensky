@@ -89,6 +89,20 @@ test("manual garage controls share camera and park actions without confusing bra
       await key("Digit6", false); await key("Digit1", false);
       await act(async () => prefs.getState().update({ bindings: DEFAULT_BINDINGS }));
     });
+    await t.test("Clear removes garage driving help while preserving brake and Park controls", async () => {
+      await key("KeyW");
+      await click("Clear driving hints");
+      assert.equal(document.querySelector(".garage-drive-hints"), null);
+      assert(button("Park")); assert(button("Camera: Chase"));
+      assert.equal(readParkingInput().throttle, 1);
+      await key("Space"); assert.equal(readParkingInput().brake, 1);
+      await key("Space", false); await key("KeyW", false);
+      await act(async () => { parking.getState().park(); });
+      await act(async () => parking.getState().start());
+      assert.equal(document.querySelector(".garage-drive-hints"), null, "returning to Drive keeps the hint preference");
+      await act(async () => prefs.getState().update({ drivingHints: true }));
+      assert(document.querySelector(".garage-drive-hints"));
+    });
 
     await t.test("C, F6 and clicking Camera keep held movement and never change the live-world camera", async () => {
       game.setState({ camera: "BIRDS_EYE" });

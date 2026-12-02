@@ -29,6 +29,7 @@ import { HubHud } from "../game/hub/HubHud";
 import { useHubStore } from "../game/hub/hubStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { MenuIcon } from "../components/menus/MenuIcon";
+import { CommsLauncher } from "./Tactical/TacticalWheel";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
   const device = useMenuInputDevice();
@@ -36,11 +37,16 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
   const player = useNetworkStore(s => s.playerId);
   const room = useNetworkStore(s => s.room_id);
   const vehicle = useNetworkStore(s => s.getMe()?.vehicle_id);
+  const inspector = usePerformanceOverlayStore(s => s.focused);
   const walking = useHubStore(s => s.world === room && Boolean(s.actors[player]));
   const drivingVehicle = useHubStore(s => s.world !== null && s.world === room && Boolean(vehicle && s.walkingVehicles.includes(vehicle)) && !s.actors[player]);
   return (
     <>
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
+      {!walking && !hud && !touch && <div className="drive-comms-fallback" data-driving-controls inert={inspector}
+        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+        <CommsLauncher />
+      </div>}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
       {(touch || isMobileBrowser()) && (
         <button className="touch-pause-button" type="button"

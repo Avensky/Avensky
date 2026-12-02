@@ -32,6 +32,29 @@
   flex: none;
   min-width: 0;
 }
+.drive-comms-slot {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  min-height: 44px;
+  padding-bottom: 4px;
+  pointer-events: none;
+}
+.drive-comms-slot [data-comms-launcher],
+.drive-comms-fallback [data-comms-launcher] {
+  box-sizing: border-box;
+  min-width: 96px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: .55rem .75rem;
+}
+.drive-comms-fallback {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 22;
+  pointer-events: none;
+}
 .dock-equipment {
   display: flex;
   flex-direction: column;

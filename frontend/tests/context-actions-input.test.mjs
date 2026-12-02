@@ -52,7 +52,7 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
-    const { TacticalWheel, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
+    const { TacticalWheel, TacticalLifecycle, TacticalLauncher, CommsLauncher } = await load("ui/Tactical/TacticalWheel.tsx");
     const { MissionsMenu } = await load("game/menus/MissionsMenu.tsx"), { SettingsMenu } = await load("game/menus/SettingsMenu.tsx");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
@@ -68,7 +68,7 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
     refresh = () => network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
     function Harness() {
       const overlay = ui(state => state.overlay);
-      const panel = overlay === "tactical" ? h(TacticalWheel) : overlay === "missions" ? h(MissionsMenu) : overlay === "settings" ? h(SettingsMenu) : null;
+      const panel = overlay === "tactical" ? h(TacticalWheel) : overlay === "missions" ? h(MissionsMenu) : overlay === "settings" ? h(SettingsMenu) : h(Fragment, null, h(TacticalLauncher), h(CommsLauncher));
       return h(Fragment, null, h(Keyboard), h(GameController), h(TacticalLifecycle), panel);
     }
     root = createRoot(document.getElementById("root"));
@@ -174,6 +174,24 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       await stroke("Escape");
       assert.equal(ui.getState().overlay, null);
       assert.equal(input.getState().input.handbrake, 0); assert.equal(game.getState().camera, "DEFAULT");
+    });
+    await check("direct Comms retains held-button rearm and Back returns to its world launcher", async () => {
+      await button(7, true); assert.equal(input.getState().input.throttle, 1);
+      await button(0, true);
+      await act(async () => { refresh(); document.querySelector('[data-comms-launcher]').click(); });
+      await poll(); assert(document.querySelector('[data-actions-page="comms"]'));
+      assert.equal(focusId(), "movement"); assert.equal(input.getState().input.throttle, 0);
+      await poll(); assert(document.querySelector('[data-actions-page="comms"]'), "the held A cannot select a category on entry");
+      await button(0, false); await tap(0);
+      assert(document.querySelector('[data-actions-page="comms"]'), "a held accelerator still requires full neutral rearm");
+      await button(7, false); await tap(0); assert(document.querySelector('[data-actions-page="movement"]'));
+      await tap(1); assert(document.querySelector('[data-actions-page="comms"]'));
+      await button(7, true);
+      await tap(1); assert.equal(ui.getState().overlay, null);
+      assert.equal(document.activeElement, document.querySelector('[data-comms-launcher]'));
+      assert.equal(input.getState().input.handbrake, 0); assert.equal(input.getState().input.throttle, 0);
+      await button(7, false); await button(7, true); assert.equal(input.getState().input.throttle, 1);
+      assert.equal(game.getState().camera, "DEFAULT");
     });
     await check("Map, Mission Log and Controls return through their real parents with the originating Actions tile focused", async () => {
       await openByController();

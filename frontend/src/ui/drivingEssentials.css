@@ -21,7 +21,8 @@
   font: 500 .75rem/1.3 system-ui, sans-serif;
 }
 .driving-essential-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: .35rem; }
-.driving-essentials button {
+.driving-essentials button,
+.driving-essentials .driving-hints-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -39,7 +40,7 @@
   cursor: pointer;
 }
 .driving-essentials button:disabled { opacity: .6; cursor: default; }
-.driving-essentials button:focus-visible { outline: 2px solid var(--app-accent, #ecc27a); outline-offset: 2px; }
+.driving-essentials :is(button, [role="button"]):focus-visible { outline: 2px solid var(--app-accent, #ecc27a); outline-offset: 2px; }
 .driving-essentials [data-actions-launcher] {
   min-width: 0;
   padding: .3rem .45rem;
@@ -49,11 +50,13 @@
   font-size: inherit;
 }
 .driving-essentials button small { display: block; color: var(--app-muted, #b9d1c8); font-size: .65rem; }
-.driving-brake-hints { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .5rem; margin-top: .35rem; }
-.driving-brake-hints > span { display: inline-flex; align-items: center; gap: .3rem; }
+.driving-brake-hints { display: flex; align-items: center; gap: .3rem .5rem; margin-top: .35rem; }
+.driving-brake-hints-copy { display: flex; flex: 1; flex-wrap: wrap; gap: .3rem .5rem; }
+.driving-brake-hints-copy > span { display: inline-flex; align-items: center; gap: .3rem; }
+.driving-essentials .driving-hints-clear { min-width: 44px; flex: none; }
 .hub-driving-stack .hub-quest-dialogue { position: fixed; }
 @media (max-width: 600px) {
   .driving-essentials { padding: .3rem; font-size: .7rem; }
   .driving-brake-hints { gap: .3rem; }
-  .driving-brake-hints > span { font-size: .65rem; }
+  .driving-brake-hints-copy > span { font-size: .65rem; }
 }

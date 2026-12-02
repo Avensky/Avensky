@@ -11,6 +11,7 @@ import { useConnectionView, useMotionView } from "../store/session/networkViews"
 import { useTextKeyboardStore } from "../store/text/keyboardStore";
 import { layoutDrivingEssentials } from "./drivingEssentialsLayout";
 import { TacticalLauncher } from "./Tactical/TacticalWheel";
+import { DrivingHintDismiss } from "./DrivingHintDismiss";
 import "./drivingEssentials.css";
 
 const keyLabel = (code: string) => code === "Space" ? "Space" : code.replace(/^Key|^Digit/, "");
@@ -19,6 +20,7 @@ const keyLabel = (code: string) => code === "Space" ? "Space" : code.replace(/^K
 export function DrivingEssentials() {
   const device = useMenuInputDevice();
   const bindings = usePreferencesStore(state => state.bindings);
+  const hints = usePreferencesStore(state => state.drivingHints);
   const camera = useGameStore(state => state.camera);
   const editor = useGameStore(state => state.editor);
   const connected = useConnectionView(state => state.connected);
@@ -47,9 +49,12 @@ export function DrivingEssentials() {
       </button>
       <TacticalLauncher subtitle="Get out · Comms" />
     </div>
-    {device !== "touch" && <div className="driving-brake-hints">
+    {device !== "touch" && hints && <div className="driving-brake-hints">
+      <div className="driving-brake-hints-copy">
       <span><ControlGlyph controller="LT" keyboard={keyLabel(bindings.brake)} />Service brake</span>
       <span><ControlGlyph controller="B" keyboard={keyLabel(bindings.handbrake)} />E-brake · hold</span>
+      </div>
+      <DrivingHintDismiss />
     </div>}
   </section>;
 }

@@ -36,7 +36,8 @@ Currently, the compact mission summary opens the same Mission Log route used by
 `L` and Actions. Its **Clear** control dismisses the current bulletin while retaining
 the deduplicated radio history and confirmed quest state. Mission Log also offers
 **Dismiss update**; **Actions → Clear popups** additionally clears transient hints
-and hit/status messages. Clear never sends an abandon, claim, loan or payment
+and hit/status messages, and hides the persistent driving-key help strip until
+the player restores Driving hints in Controls. Clear never sends an abandon, claim, loan or payment
 command. Repeated snapshots do not restore a dismissed bulletin; genuinely new
 updates may appear. A completed delivery leaves the active objective while its
 details and earned AVB remain readable. Opening and closing the reader preserves

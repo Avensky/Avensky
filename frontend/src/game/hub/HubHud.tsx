@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { DrivingEssentials } from "../../ui/DrivingEssentials";
-import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
+import { CommsLauncher, TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
+import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -56,6 +57,7 @@ function MoveStick() {
 }
 
 export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivingVehicle: boolean; walking: boolean; showMissions?: boolean }) {
+  const actions = useRef<HTMLDivElement>(null);
   const player = useNetworkStore(s => s.playerId);
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
@@ -72,6 +74,18 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
   const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
   const waiting = questPending || uriPending;
+  useLayoutEffect(() => {
+    const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls"), comms = rail?.querySelector(".hub-comms-slot");
+    if (!walking || !rail || !root || !comms) return;
+    // A wrapped interaction label or device switch can change the rail height.
+    // Dialogue clears the real controls, without polling actor snapshots.
+    const measure = () => {
+      const top = Math.min(rail.getBoundingClientRect().top, comms.getBoundingClientRect().top);
+      setHudStyle(root, "--hub-action-clearance", `${Math.max(0, root.getBoundingClientRect().bottom - top) + 8}px`);
+    };
+    measure();
+    return observeHudLayout(root, () => [rail, comms], measure);
+  }, [walking]);
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
       <DrivingEssentials />
@@ -93,7 +107,8 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       {device !== "controller" && <span><ControlGlyph keyboard="A / D" />Turn</span>}
       <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
     </div>}
-    <div className="hub-actions" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+    <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+      <div className="hub-comms-slot"><CommsLauncher /></div>
       <button type="button" className="hub-run-action" disabled={locked} aria-pressed={runMode} data-running={runMode || runHeld}
         aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}

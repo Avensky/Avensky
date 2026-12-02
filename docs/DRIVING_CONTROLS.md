@@ -17,6 +17,7 @@ lever has its own latch.
 | Get out | F | Y | Actions → Get out |
 | Get back in / interact | F | Y | Get in / contextual action |
 | Open Actions | Shift+C | LB + RB + View | Actions |
+| Open Comms | Actions → Comms, or select the Comms button | Actions → Comms | Comms beside the physical driving controls |
 | Pause | Esc | Start | Upper-right cog (Pause menu) |
 
 Driving-key hints follow the saved bindings. C is reserved for camera and F for
@@ -44,11 +45,14 @@ remain available. Competitive rooms retain their separate combat policy.
 
 ### Actions and Comms
 
-The persistent driving row contains **Camera** and **Actions**. The Actions
-launcher replaces the Comms button that used to move with the map/radio stack;
-it remains available when optional cockpit widgets are hidden. On foot, Actions
-sits with the nearby interaction controls. F/Y still performs the direct
-contextual action without opening a menu.
+The persistent driving row contains **Camera** and **Actions**. A separate
+**Comms** button sits immediately above the physical driving controls on the
+right, within reach of the right thumb. Its reserved row does not cover the
+handbrake's transparent press area, shifter or pedals. Opening or collapsing
+the map does not move it. With the optional HUD hidden on keyboard/controller,
+Comms uses a lower-right fallback. On foot, Comms sits just above the nearby
+interaction controls. F/Y still performs the direct contextual action without
+opening a menu.
 
 Actions opens six choices: the current **Get out / Get in / interaction**,
 **Camera**, **Comms**, **Map**, **Mission Log** and **Controls**. The contextual
@@ -57,7 +61,11 @@ pending confirmation and being out of reach. It uses the same world/quest
 requests as direct interaction; choosing a tile never creates a walker, grants
 keys or completes a job locally. Camera is unavailable while walking or scoped.
 
-Comms opens the existing tactical categories. Those commands are **local
+The direct Comms button opens the existing tactical categories in one press;
+Back closes to the world and restores focus to Comms. A category or its Map
+returns to Comms first. Comms opened from Actions still returns to Actions.
+The existing keyboard/controller Actions shortcuts remain unchanged.
+Those commands are **local
 previews**, not messages sent to other players; this limitation is shown inside
 Comms. The Map keeps the existing personal ping behavior. Mission Log and
 Controls use their established pages, with Back returning to Actions and its
@@ -65,10 +73,19 @@ originating tile. Controls opens the page for the active input device.
 
 The Actions header also has **Clear popups**, reachable with menu navigation and
 Enter/A. It clears general hints, hit/status notices and the current mission
-update. The quest's history, stage, payment and active GPS route are preserved.
+update, and hides the persistent driving-key help strip. The quest's history,
+stage, payment and active GPS route are preserved.
 Individual hints and hit notices have a visible Clear control; the compact
 mission area also lets the player clear its update. New confirmed events can
 still appear afterward. A dismissed old event does not restart its popup.
+
+The brake/e-brake help strip also has its own **Clear** button. Its visibility
+is saved on this device, so menus, reconnects and reloads do not bring it back.
+Restore it with **Actions → Controls → Driving hints → Show**; the same option
+appears in Settings' Keyboard, Controller and HUD tabs. The preference also
+applies to the private garage's Steer/Gas/Brake hint strip. It does not hide
+Camera, Actions, Comms, functional pedal labels or admission errors, and does
+not change bindings, braking or the separate on-foot help.
 
 Open **Mission Log** with L, its compact Missions entry or Actions. It keeps
 quest details and completion receipts in the existing reader, with short

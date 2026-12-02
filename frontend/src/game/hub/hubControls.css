@@ -69,7 +69,8 @@
   box-sizing: border-box;
 }
 .hub-actions button:disabled { opacity: .52; }
-.hub-actions [data-actions-launcher] {
+.hub-actions [data-actions-launcher],
+.hub-actions [data-comms-launcher] {
   min-height: 44px;
   min-width: 0;
   box-sizing: border-box;
@@ -78,6 +79,16 @@
   border-radius: .4rem;
   background: var(--app-panel, #142624ef);
 }
+.hub-comms-slot {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .4rem);
+  display: flex;
+  justify-content: flex-end;
+  min-height: 44px;
+  pointer-events: none;
+}
+.hub-comms-slot [data-comms-launcher] { min-width: 96px; }
 .hub-actions button:focus-visible { outline: 2px solid #ecc27a; outline-offset: 3px; }
 .hub-actions .hub-interact-action { max-width: 14.5rem; }
 .hub-run-action span { display: grid; gap: .1rem; text-align: left; }
@@ -187,4 +198,8 @@
   .hub-controls[data-walking="true"] .hub-interact-action,
   .hub-controls[data-walking="true"] .hub-actions [data-actions-launcher] { grid-column: 1 / -1; }
   .hub-controls[data-walking="true"] .hub-quest-dialogue { bottom: max(15rem, calc(env(safe-area-inset-bottom) + 13.5rem)); }
+}
+/* The new Comms slot and existing wrapped actions own space before dialogue. */
+.hub-controls[data-walking="true"] .hub-quest-dialogue {
+  bottom: var(--hub-action-clearance, max(12.4rem, calc(env(safe-area-inset-bottom) + 11.1rem)));
 }

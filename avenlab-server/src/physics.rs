@@ -1641,14 +1641,18 @@ impl PhysicsWorld {
                 if self.barrier_impacts.contains_key(&(v.body,target)){continue;}
                 let Some(object)=self.bodies[target].user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).filter(|o|matches!(o.piece.as_str(), "barrier" | "highway-guardrail" | "breakaway-glass" | "downtown-metal-barrier"))else{continue};
                 let pane = object.piece == "breakaway-glass";
-                let rail = matches!(object.piece.as_str(),"highway-guardrail"|"downtown-metal-barrier") || pane;
+                let metal_rail = matches!(object.piece.as_str(),"highway-guardrail"|"downtown-metal-barrier");
+                let rail = metal_rail || pane;
                 if pair.total_impulse_magnitude() < (if rail {140.0} else {1000.0}) {continue;}
                 let Some(d)=object.destruction.as_ref().filter(|d|d.enabled)else{continue};
                 let normal = self.bodies[target].rotation() * Vector::z();
                 let normal_speed = velocity.dot(&normal);
                 if rail && normal_speed.abs() < 3.0 { continue; }
                 let impact_speed = if rail { normal_speed.abs() } else { speed };
-                let damage = (0.5 * body.mass() * impact_speed.powi(2) / 5000.0).min(400.0);
+                // Metal panels yield a little sooner; glass, concrete, the
+                // independent grazing floor and the contact impulse gate stay unchanged.
+                let joules_per_hp = if metal_rail { 4000.0 } else { 5000.0 };
+                let damage = (0.5 * body.mass() * impact_speed.powi(2) / joules_per_hp).min(400.0);
                 hits.insert((v.body,target),(object.id.clone(),d.hp,damage,rail,pane));
             }}
         }
@@ -2906,3 +2910,7 @@ mod combat_structure_tests {
   assert_eq!(impact("brz",true,10.0,"highway-guardrail"),Some(0.0));
  }
 }
+
+#[cfg(test)]
+#[path = "rail_impact_tests.rs"]
+mod rail_impact_tests;
