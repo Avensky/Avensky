@@ -10,6 +10,7 @@ const frontLocks = [
   [30799,156,4], [10562,156,10], [6254,174,17], [6428,174,24],
   [6602,174,31], [10718,156,38], [11687,189,45], [11498,189,53],
 ];
+const surfaceOptions = { indirect: true, setBoundingBox: false };
 const cached = new WeakMap<BufferGeometry, WeakMap<BufferGeometry, BufferGeometry>>();
 
 // Only the root centre is fitted. The entire first turn moves with it, keeping
@@ -21,7 +22,7 @@ export function seatManeRoots(locks: BufferGeometry, face: BufferGeometry) {
   const authored = locks.getAttribute("position");
   if (!uv || authored.count !== 37107 || !face.index) return locks;
   const line = curlyEdgeUniform("Curly_01").value;
-  const surface = new MeshBVH(face, { indirect: true, setBoundingBox: false });
+  const surface = new MeshBVH(face, surfaceOptions);
   const ray = new Ray(), root = new Vector3(), point = new Vector3(), shift = new Vector3();
   const geometry = locks.clone();
   const fitted = geometry.getAttribute("position");
