@@ -1,8 +1,9 @@
-import { memo, useState } from "react";
+import { memo } from "react";
 import { MissionApps } from "./MissionApps";
 import { RadioPanel } from "./RadioPanel";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useMomentaryFeedback } from "./useMomentaryFeedback";
+import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
 /** The driving head unit contains media and mission tools. Settings live in their own menu, so idle cabin masks never subscribe this whole panel. */
 export const ConsoleDisplay = memo(function ConsoleDisplay({
   onMinimize,
@@ -14,7 +15,8 @@ export const ConsoleDisplay = memo(function ConsoleDisplay({
   showMissions?: boolean;
 }) {
   const style = usePreferencesStore((s) => s.radioHudStyle);
-  const [tab, setTab] = useState<"radio" | "missions">("radio");
+  const tab = useHudPanelsStore(state => state.displayTab);
+  const setTab = (displayTab: "radio" | "missions") => useHudPanelsStore.setState({ displayTab });
   const feedback = useMomentaryFeedback();
   const missionsOpen = showMissions && (!showRadio || tab === "missions");
   if (!showRadio && !showMissions) return null;
@@ -33,7 +35,7 @@ export const ConsoleDisplay = memo(function ConsoleDisplay({
         onMinimize={onMinimize}
         missionsOpen={missionsOpen}
         onMissionsToggle={showMissions ? () =>
-          setTab((current) => (current === "missions" ? "radio" : "missions"))
+          setTab(tab === "missions" ? "radio" : "missions")
         : undefined}
       />}
       {!showRadio && <header className="missions-only-heading"><strong>MISSIONS</strong>{onMinimize && <button type="button" aria-label="Minimize missions" onClick={onMinimize}>−</button>}</header>}

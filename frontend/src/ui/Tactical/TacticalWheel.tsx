@@ -8,11 +8,14 @@ import { useMenuInputDevice } from "../../components/controller/useMenuInputDevi
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
+import { clearScreenNotices } from "../../components/menus/ScreenNotice";
 import { useCombatStore } from "../../combat/combatStore";
+import { dismissCombatNotices } from "../../combat/combatNoticeStore";
 import { useHubStore } from "../../game/hub/hubStore";
 import { useHubQuestStore } from "../../game/hub/hubQuestStore";
 import { useUriStore } from "../../game/hub/uriPrologueStore";
 import { useUIStore } from "../../store/menus/uiStore";
+import { useMissionRadioStore } from "../../store/missions/missionRadioStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useMotionView } from "../../store/session/networkViews";
@@ -144,6 +147,12 @@ export function TacticalWheel() {
     if (valid() && previewTacticalCommand(intent)) { close(); return; }
     setNotice("Command unavailable. Check your personal map marker or wait briefly.");
   }
+  function clearPopups() {
+    if (!valid()) return;
+    clearScreenNotices(); dismissCombatNotices();
+    useMissionRadioStore.getState().dismissCurrent();
+    setNotice("Popups cleared. Quest details remain in Mission Log.");
+  }
 
   useLayoutEffect(() => {
     if (session !== openingSession) { close(); return; }
@@ -236,6 +245,8 @@ export function TacticalWheel() {
         {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent.current === "comms") ? "Back to Comms" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
         <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>LOCAL PREVIEW · NOT SENT</small>}</div>
+        {page === "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
+          data-tactical-header="clear-popups" aria-label="Clear popups" onPress={clearPopups}><span>Clear popups</span></GameButton>}
         <GameButton variant="custom" pressFeedback className="tactical-header-action tactical-close chamfered-frame" data-tactical-header="close"
           aria-label="Close actions" onPress={close}><span>Close</span></GameButton>
       </header>

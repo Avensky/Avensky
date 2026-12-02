@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {act,createElement as h} from 'react';import {createRoot} from 'react-dom/client';
 
 test('recovery timers and Mechanic actions use authoritative windows and actor ownership',async t=>{
@@ -7,12 +8,13 @@ test('recovery timers and Mechanic actions use authoritative windows and actor o
  const hp=(extra={})=>({hp:500,max_hp:500,defeated:false,respawn_remaining_s:0,spawn_protection_s:0,damage_seq:0,kills:0,deaths:0,recovery_window_s:12,disabled_reason:'',revive_cooldown_s:0,...extra});
  const vehicle=(id,x,extra={})=>({id,vehicle_id:'brz',team:'red',room_id:1,position:[x,1,0],rotation:[0,0,0,1],speed:0,health:hp(),...extra});
  try{
-  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-recovery-hud-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  const combatWorld=await admitArmedRoom(vite,1);
   const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useChatStore:chat}=await load('store/chat/chatStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts'),{useVehicleTelemetryStore:telemetry}=await load('store/telemetry/vehicleTelemetryStore.ts');
   const actions=await load('combat/reviveTargets.ts'),status=await load('combat/recoveryStatus.ts'),{RecoveryCountdown}=await load('combat/RecoveryCountdown.tsx'),{ReviveAction}=await load('combat/ReviveAction.tsx'),{VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx');client=await load('net/socialClient.ts');root=createRoot(document.getElementById('root'));
   const {CombatNotices}=await load('combat/CombatNotices.tsx');
   const me=vehicle('me',0,{vehicle_id:'fortuner'}),ally=vehicle('ally',5,{health:hp({hp:0,defeated:true,disabled_reason:'combat',respawn_remaining_s:10})});
-  const stage=(world=1,profile='owner',hero='mechanic')=>{network.setState({connected:true,playerId:'me',room_id:world,snapshot:{tick:1,received_at_ms:performance.now(),entities:[{...me,room_id:world},{...ally,room_id:world}]}});social.setState({view:{profile:{id:profile,name:'MECHANIC'},alpha:{active:{hero,world_id:world,team:'red'}},worlds:[]}});ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});};
+  const stage=(world=1,profile='owner',hero='mechanic')=>{combatWorld.setState({map:{...combatWorld.getState().map,combat_world_id:world}});network.setState({connected:true,playerId:'me',room_id:world,snapshot:{tick:1,received_at_ms:performance.now(),entities:[{...me,room_id:world},{...ally,room_id:world}]}});social.setState({view:{profile:{id:profile,name:'MECHANIC'},alpha:{active:{hero,world_id:world,team:'red'}},worlds:[]}});ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});};
   stage();
   await t.test('target selection excludes other rooms, enemies, expired windows and moving/downed mechanics',()=>{
    const snapshot={entities:[me,{...ally,id:'far',position:[8.01,1,0]},{...ally,id:'high',position:[1,5.01,0]},{...ally,id:'enemy',team:'blue',position:[1,1,0]},{...ally,id:'otherworld',room_id:2,position:[1,1,0]},{...ally,id:'expired',health:hp({defeated:true,respawn_remaining_s:0})},ally]};

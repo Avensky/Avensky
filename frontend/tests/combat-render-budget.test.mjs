@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -12,8 +13,9 @@ test('weapon display work follows visible controls and display precision',async 
   old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
  }
  try{
-  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});
+  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-combat-render-budget-test',optimizeDeps:{noDiscovery:true,include:[]}});
   const load=p=>vite.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(vite,1);
   const {useNetworkStore:net}=await load('store/session/networkStore.ts');
   const {useUIStore:ui}=await load('store/menus/uiStore.ts');
   const {usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');

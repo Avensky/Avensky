@@ -57,6 +57,13 @@ Comms. The Map keeps the existing personal ping behavior. Mission Log and
 Controls use their established pages, with Back returning to Actions and its
 originating tile. Controls opens the page for the active input device.
 
+The Actions header also has **Clear popups**, reachable with menu navigation and
+Enter/A. It clears general hints, hit/status notices and the current mission
+update. The quest's history, stage, payment and active GPS route are preserved.
+Individual hints and hit notices have a visible Clear control; the compact
+mission area also lets the player clear its update. New confirmed events can
+still appear afterward. A dismissed old event does not restart its popup.
+
 Navigate with arrows/D-pad, confirm with Enter/A and return one level with
 Esc/B. Closing Actions restores play; opening it does not pause the shared
 world. It uses the existing single-overlay input policy and release/rearm

@@ -80,7 +80,7 @@ function transmitInput(allowQueuedNeutral = false) {
       // Device holds, debounce deadlines and scope state stay local.
       return {yaw:combatIntent.yaw,pitch:combatIntent.pitch,hull_locked:combatIntent.orientationLocked,
         lock_target:combatIntent.orientationLocked?combatIntent.lock_target:undefined,
-        ram:ui.overlay===null&&(combatIntent.ram||combatIntent.gamepadRam||combatIntent.keyboardRam||now<combatIntent.ramPulseUntil),
+        ram:enabled&&ui.overlay===null&&(combatIntent.ram||combatIntent.gamepadRam||combatIntent.keyboardRam||now<combatIntent.ramPulseUntil),
         weapon:firing.weapon,fire:!healer&&supported&&enabled&&ui.overlay===null&&firing.fire,enabled,
         ...(state.mounts[me?.vehicle_id??'']??DEFAULT_MOUNT)};
     })(),

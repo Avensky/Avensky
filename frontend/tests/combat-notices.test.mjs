@@ -11,7 +11,7 @@ test('one transient notification lane stays fresh, bounded and separate from cha
     original.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
   }
   Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
-  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});
+  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
   const load = name => vite.ssrLoadModule('/src/' + name);
   const root = createRoot(document.getElementById('root'));
   try {
@@ -20,6 +20,7 @@ test('one transient notification lane stays fresh, bounded and separate from cha
     const {ActiveEffectsBar} = await load('combat/ActiveEffectsBar.tsx');
     const {useUIStore} = await load('store/menus/uiStore.ts');
     const {useNetworkStore: network} = await load('store/session/networkStore.ts');
+    const {useWorldStore: world} = await load('store/world/worldStore.ts');
     const {useChatStore: chat} = await load('store/chat/chatStore.ts');
     const {usePreferencesStore:prefs} = await load('store/preferences/preferencesStore.ts');
     const {updateVehicleTelemetry:sampleTelemetry,HUD_STALE_MS} = await load('store/telemetry/vehicleTelemetryStore.ts');
@@ -29,6 +30,7 @@ test('one transient notification lane stays fresh, bounded and separate from cha
       health:{hp:500,max_hp:500,defeated:false,spawn_protection_s:0,stats:{damage_dealt:40}}},tick=0,commits=0;
     const frame = (patch={},received=performance.now()) => {
       me={...me,...patch};network.setState({connected:true,playerId:'me',room_id:me.room_id});
+      if(world.getState().map?.combat_world_id!==me.room_id)world.setState({map:{combat_allowed:true,combat_world_id:me.room_id}});
       network.getState().setSnapshot({tick:++tick,entities:[me]},received);sampleTelemetry();
     };
     const lines=()=>useCombatNotices.getState().lines;
@@ -42,7 +44,7 @@ test('one transient notification lane stays fresh, bounded and separate from cha
         frame({resource_mask:ResourceFlags.HOT});
         announceCombat('Engine hot'); announceCombat('Engine hot');
       });
-      assert.equal(document.querySelector('.combat-notices').textContent,'Engine hot');
+      assert.equal(document.querySelector('.combat-notice-line').textContent,'Engine hot');
       await act(async () => {
         frame({health:{...me.health,stats:{damage_dealt:50}}});
         frame({health:{...me.health,stats:{damage_dealt:58}}});
@@ -53,6 +55,21 @@ test('one transient notification lane stays fresh, bounded and separate from cha
       const stable=commits;
       for(let i=0;i<20;i++)await act(()=>frame({position:[i,1,0]}));
       assert.equal(commits,stable,'pose-only snapshots never redraw the notice lane');
+    });
+    await t.test('Clear dismisses visible and pending hits without suppressing a new event',async()=>{
+      const old=captureNoticeEvent();assert(old);
+      await act(()=>frame({health:{...me.health,stats:{damage_dealt:60}}}));
+      const clear=document.querySelector('[aria-label="Clear hit and status popups"]');assert(clear);
+      const brake=new window.KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true,cancelable:true});brake.preventDefault();
+      await act(()=>clear.dispatchEvent(brake));
+      assert.notEqual(lines().length,0,'a Space press already owned by driving must not clear the popup');
+      await act(()=>clear.click());
+      assert.equal(lines().length,0);
+      assert.equal(document.querySelector('.combat-notice-clear'),null);
+      await act(async()=>{announceCombat('Dismissed async hit','warning',old);await new Promise(done=>setTimeout(done,280));});
+      assert.equal(lines().length,0,'the dismissed burst and prior reply cannot reappear');
+      await act(async()=>{frame({health:{...me.health,stats:{damage_dealt:63}}});await new Promise(done=>setTimeout(done,280));});
+      assert.equal(lines().at(-1).text,'3 DAMAGE','new confirmed damage is still announced');
     });
     await t.test('world changes and pause epochs invalidate queued damage and late async replies',async()=>{
       const old=captureNoticeEvent();assert(old);

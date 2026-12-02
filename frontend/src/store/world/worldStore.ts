@@ -76,6 +76,10 @@ export type MapSpawnPoint = {
 
 export type WorldSkyPreset = "starry_night" | "foggy_day";
 export type MapSnapshot = {
+  /** Server room policy, not an editable layout or saved weapon entitlement. */
+  combat_allowed?: boolean;
+  /** Bound from the accepted map_snapshot envelope, never authored map data. */
+  combat_world_id?: number;
   /** Hash of the installed server bundle, used to bind shared quest anchors. */
   map_revision?: string;
   sky?: WorldSkyPreset;

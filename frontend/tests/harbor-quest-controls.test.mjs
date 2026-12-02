@@ -36,9 +36,10 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
     npc: { id: "inez", position: [0, 0, 0], yaw: 0, busy: false, owned: false, available_at: 0 },
     shipment: { position: [4, 0, 0], generation: 7, available_at: 0, available: true }, ...extra });
   try {
-    vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+    vite = await createServer({ mode: "staging", publicDir: new URL("../public", import.meta.url).pathname, define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { HubHud } = await load("game/hub/HubHud.tsx"), { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
+    const { MissionsMenu } = await load("game/menus/MissionsMenu.tsx");
     transport = await load("net/rustSocket.ts");
     const client = await load("net/socialClient.ts"), quest = await load("game/hub/hubQuestStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts"), { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useSocialStore: social } = await load("store/social/socialStore.ts"), { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
@@ -49,7 +50,7 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
     world.setState({ map: { map_id: "harbor_gate", map_revision: "harbor-r1", cell: [360, 360], layout: { kind: "fixed_grid", origin: [0, 0] }, authored_layout: { objects: [
       { id: "quest-inez", position: [0, 0, 0], yaw: 0 }, { id: "quest-inez-shipment", position: [4, 0, 0], yaw: 0 },
     ] } } });
-    social.setState({ available: true, view: { profile: { id: "account-a", active_character_id: "career-a" } } });
+    social.setState({ available: true, view: { profile: { id: "account-a", name: "Harbor Driver", active_character_id: "career-a" } } });
     ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
     preferences.getState().update({ inputDevice: "keyboard" });
     hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 1], yaw: 0, speed: 0, grounded: true } }, nearby: { id: "quest-inez", label: "Inez", kind: "quest", reachable: true } });
@@ -69,9 +70,9 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       await reply(data({ sequence: 2, npc: { ...data().npc, busy: true, owned: true, available_at: 115 } }));
       assert.match(document.querySelector(".hub-quest-dialogue").textContent, /Accept delivery/);
       assert.match(document.querySelector(".hub-quest-dialogue").textContent, /Five hundred AvenBits/);
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /500 AVB · A one-time delivery/);
+      assert.equal(document.querySelector(".hub-quest-readout"), null, "the offer does not add a permanent quest card");
       assert.doesNotMatch(document.querySelector(".hub-quest-dialogue").textContent, /\$|\bCash\b/i);
-      assert.doesNotMatch(document.querySelector(".hub-quest-readout").textContent, /\$|\bCash\b/i);
+      assert.doesNotMatch(document.querySelector(".mission-summary").textContent, /\$|\bCash\b/i);
       assert.equal(hub.getState().selected.id, "quest-inez", "a second action retains the chosen NPC, even with a car nearby");
     });
     await t.test("touch offer acceptance waits for server progress; controller Y then collects a specific generation", async () => {
@@ -90,14 +91,14 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       assert.equal(requests().length, 3, "held Y does not create repeated collection requests");
       await press(3, false);
       await reply(data({ stage: "deliver", sequence: 4, shipment: { ...data().shipment, available: false, available_at: 160 } }));
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /Bring the parts crate back/);
+      assert.match(document.querySelector(".mission-summary").textContent, /Bring the parts crate back/);
     });
     await t.test("busy and taken are shared waiting states; no local timer grants cargo or AvenBits", async () => {
       await act(async () => quest.receiveHubQuest(data({ stage: "collect", sequence: 5, npc: { ...data().npc, busy: true }, shipment: { ...data().shipment, available: false, available_at: 0 } }), 4, "career-a"));
       const count = requests().length;
       await key("KeyF");
       assert.equal(requests().length, count);
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /Waiting for the next shipment to arrive/);
+      assert.match(document.querySelector(".mission-summary").textContent, /Shipment taken.*next crate/);
       assert.equal(quest.useHubQuestStore.getState().view.cash, 0);
       assert.equal(quest.useHubQuestStore.getState().view.shipment.available, false);
     });
@@ -111,17 +112,17 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
       await reply(data({ sequence: 7 }));
       const previousMap = world.getState().map;
       await act(async () => world.setState({ map: { ...previousMap, map_revision: "harbor-r2" } }));
-      assert.equal(document.querySelector(".hub-quest-readout"), null, "a newly installed bundle hides the old quest positions");
+      assert.equal(document.querySelector(".mission-open").getAttribute("aria-label"), "Open Mission Log · Free drive", "a newly installed bundle hides the old quest objective while retained updates remain history");
       const beforeRefresh = requests().length;
       await key("KeyF");
       assert.equal(requests().length, beforeRefresh, "old map anchors cannot send an interaction while refreshing");
       await act(async () => quest.receiveHubQuest(data({ sequence: 8, revision: "harbor-r2" }), 4, "career-a"));
-      assert(document.querySelector(".hub-quest-readout"));
+      assert.match(document.querySelector(".mission-summary").textContent, /First Delivery/);
       await act(async () => quest.receiveHubQuest(data({ sequence: 7 }), 4, "career-a"));
       assert.equal(quest.useHubQuestStore.getState().view.revision, "harbor-r2", "late old response cannot reinstall the previous bundle");
       await act(async () => quest.receiveHubQuest(data({ sequence: 8 }), 4, "career-a"));
       assert.equal(quest.useHubQuestStore.getState().view.revision, "harbor-r2", "equal sequence cannot replace the confirmed content revision");
-      assert(document.querySelector(".hub-quest-readout"));
+      assert.match(document.querySelector(".mission-summary").textContent, /First Delivery/);
       await act(async () => hub.setState({ selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
       await key("KeyF");
       assert.equal(sent.at(-1).type, "hub_interact");
@@ -129,9 +130,11 @@ test("Inez uses the existing F, controller Y and touch action without replacing 
     });
     await t.test("existing cash balances and delivery receipts display AvenBits without changing saved amounts", async () => {
       await act(async () => quest.receiveHubQuest(data({ stage: "complete", cash: 12500, reward: 500, sequence: 9, revision: "harbor-r2" }), 4, "career-a"));
-      const readout = document.querySelector(".hub-quest-readout");
-      assert.match(readout.querySelector(".hub-quest-heading").textContent, /12,500 AVB/);
-      assert.match(readout.textContent, /500 AVB earned/);
+      assert.equal(document.querySelector(".hub-quest-readout"), null);
+      await act(async () => { ui.getState().setOverlay("missions"); root.render(h(MissionsMenu)); });
+      const readout = document.querySelector('[aria-label="First Delivery details"]');
+      assert.match(readout.textContent, /12,500 AVB/);
+      assert.match(readout.textContent, /Earned500 AVB/);
       assert.doesNotMatch(readout.textContent, /\$|\bCash\b/i);
       assert.equal(quest.useHubQuestStore.getState().view.cash, 12500, "the existing persisted/network balance is unchanged");
       assert.equal(quest.useHubQuestStore.getState().view.reward, 500);

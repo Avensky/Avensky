@@ -149,6 +149,7 @@ impl Server {
         if remaining > 0.0 { return Err(format!("Mechanic recovery is cooling down ({remaining:.1}s).")); }
         let runtime = self.runtime(player).await?;
         let mut room = runtime.lock().await;
+        room.physics.require_combat_allowed()?;
         if room.round.as_ref().is_some_and(|round| round.phase == crate::ctf::CtfPhase::Ended) {
             return Err("This match has ended. Start another match to use abilities.".into());
         }

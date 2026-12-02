@@ -12,8 +12,8 @@ test("screen notices replace a source, expire independently, and release a close
   }
   let vite, root, act;
   try {
-    vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
-    const { createScreenNotice, SCREEN_NOTICE_MS, useScreenNotice } = await vite.ssrLoadModule("/src/components/menus/ScreenNotice.tsx");
+    vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+    const { createScreenNotice, clearScreenNotices, SCREEN_NOTICE_MS, useScreenNotice } = await vite.ssrLoadModule("/src/components/menus/ScreenNotice.tsx");
     const { createElement, act: reactAct } = await import("react");
     const { createRoot } = await import("react-dom/client");
     act = reactAct;
@@ -41,7 +41,7 @@ test("screen notices replace a source, expire independently, and release a close
     assert.equal(saving.timing.fill, "forwards");
     assert.ok(Number.isFinite(saving.startTime));
     assert.equal(arrival.timing.easing, "steps(1, end)");
-    assert.equal(document.querySelector(".screen-notice > small").textContent, "Fitting room");
+    assert.equal(document.querySelector(".screen-notice-copy > small").textContent, "Fitting room");
     assert.deepEqual(texts(), ["Saving…", "Fitting room Ava"]);
     t.mock.timers.tick(SCREEN_NOTICE_MS - 100);
     publish("Saved");
@@ -63,8 +63,37 @@ test("screen notices replace a source, expire independently, and release a close
     assert.equal(document.querySelector(".screen-notices"), null);
     delete dom.window.Element.prototype.animate;
     publish("<b>New result</b>", "alert", "<b>Update</b>");
-    assert.equal(document.querySelector(".screen-notice").getAttribute("role"), "alert");
+    assert.equal(document.querySelector(".screen-notice-copy").getAttribute("role"), "alert");
     assert.equal(document.querySelector(".screen-notices b"), null);
+    await t.test("Clear consumes confirmation, restores focus, and does not repeat old hints", () => {
+      let leaked = 0;
+      const observe = () => leaked++;
+      window.addEventListener("keydown", observe);
+      input.focus();
+      const clear = document.querySelector(".screen-notice-clear");
+      assert.equal(clear.textContent, "Clear");
+      assert.equal(clear.getAttribute("aria-label"), "Clear notification");
+      clear.focus();
+      clear.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+      assert.equal(leaked, 0, "the clear press must not reach gameplay or another menu");
+      assert.equal(document.activeElement, input);
+      assert.equal(document.querySelector(".screen-notices"), null);
+      t.mock.timers.tick(SCREEN_NOTICE_MS);
+      assert.equal(document.querySelector(".screen-notices"), null);
+      window.removeEventListener("keydown", observe);
+    });
+    await t.test("Clear all removes each source and its expiry, while a new event can appear", () => {
+      const sources = Array.from({ length: 4 }, () => createScreenNotice());
+      sources.forEach((source, index) => source.show(`Hint ${index}`));
+      assert.deepEqual(texts(), ["Hint 1", "Hint 2", "Hint 3"]);
+      clearScreenNotices();
+      assert.equal(document.querySelector(".screen-notices"), null);
+      t.mock.timers.tick(SCREEN_NOTICE_MS);
+      publish("New update");
+      assert.deepEqual(texts(), ["New update"]);
+      document.querySelector(".screen-notice-clear").click();
+      assert.equal(document.querySelector(".screen-notices"), null);
+    });
     await act(async () => root.render(null));
     publish("Late result");
     assert.deepEqual(texts(), []);

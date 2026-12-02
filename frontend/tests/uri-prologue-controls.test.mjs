@@ -56,8 +56,8 @@ test("Uri's actual HUD takes keys only after confirmation and works without brow
     const reply = state => act(async () => client.receiveSocialResult({ request_id: requests().at(-1).request_id, ok: true, data: { uri: state } }));
     const button = label => [...document.querySelectorAll("button")].find(element => element.textContent.includes(label));
     await t.test("F opens only the confirmed shared turn, and the offer has subtitles without AudioContext", async () => {
-      assert.equal(document.querySelectorAll(".hub-quest-readout").length, 1);
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /A Place to Start/);
+      assert.equal(document.querySelectorAll(".hub-quest-readout").length, 0, "permanent quest cards no longer cover the shared world");
+      assert.match(document.querySelector(".mission-summary").textContent, /A Place to Start/);
       await key("KeyF");
       assert.equal(requests().at(-1).action, "uri_talk");
       assert.equal(document.querySelector(".hub-uri-dialogue"), null);
@@ -79,7 +79,8 @@ test("Uri's actual HUD takes keys only after confirmation and works without brow
       const loan = { id: "loan-a", vehicle_id: "camaro", lender: "uri", issued_at: 100, active: true, provenance: "shop_demonstrator" };
       await reply(uri({ sequence: 3, stage: "loaned", loan, handoff: { id: "loan-a", player_id: "me", started_at: 100, expires_at: 102, from: [0, 1.25, 0], to: [2, 1.1, 0] } }));
       assert.match(document.querySelector(".hub-uri-dialogue").textContent, /Keys received.*CAMARO/);
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /Uri's loaner · CAMARO/);
+      assert.equal(document.querySelector(".hub-quest-readout"), null);
+      assert.equal(document.querySelector(".mission-open").getAttribute("aria-label"), "Open Mission Log · First Delivery");
       assert(uriStore.useUriStore.getState().toss);
       const count = requests().length;
       await key("Escape");
@@ -89,7 +90,7 @@ test("Uri's actual HUD takes keys only after confirmation and works without brow
     });
     await t.test("a different selected car gives an explicit recovery objective", async () => {
       await act(async () => network.setState({ snapshot: { tick: 2, entities: [vehicle("brz")] } }));
-      assert.match(document.querySelector(".hub-quest-readout").textContent, /Return to Uri's CAMARO to continue/);
+      assert.match(document.querySelector(".mission-summary").textContent, /Return to Uri's CAMARO to continue/);
       assert.equal(questStore.useHubQuestStore.getState().view.stage, "available");
       assert.equal(questStore.useHubQuestStore.getState().view.cash, 0);
     });

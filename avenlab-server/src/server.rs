@@ -381,6 +381,7 @@ impl Server {
                 .await
                 .map_err(|_| "Could not load the world.")??;
             loaded.physics.set_tire_thermals(world.tire_thermals);
+            loaded.physics.set_combat_allowed(!world.is_garage_hub());
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };

@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {createElement as h,act,Profiler} from 'react';import {createRoot} from 'react-dom/client';
 
@@ -6,7 +7,8 @@ test('futuristic HUD mixes with classic gauges and filters teammate resources',a
  for(const[key,value]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,Node:dom.window.Node,Event:dom.window.Event,CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true})){originals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});}
  Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
  try{
-  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-futuristic-hud-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>server.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(server,2);
   const {usePreferencesStore:prefs,sanitizePreferences}=await load('store/preferences/preferencesStore.ts'),{useNetworkStore:network}=await load('store/session/networkStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts');
   const {useVehicleTelemetryStore:telemetry,updateVehicleTelemetry}=await load('store/telemetry/vehicleTelemetryStore.ts'),{useVehicleConfigStore:configs,DEFAULT_GAUGE_CONFIG}=await load('store/session/vehicleConfigStore.ts');
   const {FuturisticHUD}=await load('ui/FuturisticHUD/FuturisticHUD.tsx'),{VehicleHealthHUD}=await load('combat/VehicleHealthHUD.tsx'),{TeammateHUD}=await load('ui/FuturisticHUD/TeammateHUD.tsx'),{HudGroup}=await load('ui/HudGroup.tsx');

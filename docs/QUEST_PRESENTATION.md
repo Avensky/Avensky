@@ -4,7 +4,7 @@ This is the canonical presentation contract for quest details, work apps, text m
 
 **Build on the existing dialogue, mission, navigation and HUD areas. Keep the exact label `Mission Log`, retain the compact UI option, and provide a readable expanded phone presentation that occupies approximately 50–80% of the visible game viewport.** Quest UI must respect the bottom-center instrumentation and top-left team-portrait areas. Uri normally communicates by text or voicemail and only answers live calls from close friends.
 
-Status: documented direction, not a runtime phone implementation. Source audit: `9ba9505298a8a61e2b64bd735f72c9c9d29403d1`, December 1, 2026. The components below exist; the expanded phone/work/message flow and contact eligibility described afterward are proposed.
+Status: the compact Harbor work summary and deliberate expanded **Mission Log** reader are implemented. Uri's loan, Inez's delivery, shared availability, pending/error feedback, confirmed AVB rewards and radio history use the existing stores and menu owner. Permanent Harbor job cards have been removed. A durable phone inbox, text threads, voicemail playback, close-friend calling and nested map return paths remain proposed. The broader contract below distinguishes those future features from the current reader.
 
 ## Existing owners and designated places
 
@@ -17,7 +17,7 @@ Status: documented direction, not a runtime phone implementation. Source audit: 
 | Mission Log | [MissionsMenu](../frontend/src/game/menus/MissionsMenu.tsx), including `LiveMissionLog`, displays the current objective and radio history. Its in-game title/tab is **Mission Log**. [Keyboard](../frontend/src/controls/Keyboard.ts) routes `L` here; `missionLogParent` supports returning to the cockpit or pause entry. | Keep this label and entry path. Extend the existing detail/history surface for quest information; do not create a competing journal with the same responsibilities. |
 | Contextual Actions | The [Actions menu](../frontend/src/ui/Tactical/TacticalWheel.tsx) reuses the tactical overlay route. Its persistent launcher lives beside Camera while driving and beside nearby interaction controls on foot, outside optional map/radio widgets. It offers the current world interaction, camera, Comms, Map, Mission Log and Controls. | Use the existing guarded interaction adapters. Keep one foreground owner, require a fresh activation, and return from Mission Log/Controls to the originating Actions tile. Comms commands remain explicitly local previews; this menu is not the proposed phone inbox. |
 | Maps | [Minimap](../frontend/src/ui/Minimap/Minimap.tsx) owns map range, GPS destination, route and objective display. Its `forceExpanded` form is used by [CockpitPanel](../frontend/src/ui/Cockpit/CockpitPanel.tsx) and the tactical map. [SurveyMap](../frontend/src/ui/Minimap/SurveyMap.tsx) is the separate surveyed-world overlay, opened with `M`. | Reuse these map/render/data owners. Add an intentional expanded map return path from the phone or quest detail; keep personal waypoints separate from quest progress. |
-| Current Harbor quest cards | [HubQuestHud](../frontend/src/game/hub/HubQuestHud.tsx) and [HubUriHud](../frontend/src/game/hub/HubUriHud.tsx) currently render custom readouts and dialogue panels through [HubHud](../frontend/src/game/hub/HubHud.tsx). Their [CSS](../frontend/src/game/hub/hubControls.css) positions them independently, with different driving/walking and short-landscape placements. | These are the migration sources, not a pattern for more permanent cards. Move their information into the established objective, dialogue and app areas while preserving the existing confirmed state and actions. |
+| Harbor quest details and nearby dialogue | [HarborMissionLog](../frontend/src/game/hub/HarborMissionLog.tsx) renders confirmed Uri/Inez work details inside the existing reader. [HubQuestHud](../frontend/src/game/hub/HubQuestHud.tsx) and [HubUriHud](../frontend/src/game/hub/HubUriHud.tsx) retain nearby conversation and bounded subtitles through [HubHud](../frontend/src/game/hub/HubHud.tsx). | Keep routine work information in Mission Log and the compact utility area. Only the current conversation owns the dialogue area; Inez's active nearby turn takes priority over a lingering Uri handoff subtitle. Preserve the existing in-person actions. |
 | Dialogue and recorded speech | [GarageDialogueLayer](../frontend/src/game/dialogue/GarageDialogueLayer.tsx) owns garage-only captions and timing, with [shared subtitle styling](../frontend/src/game/dialogue/dialogueSubtitle.css). World NPC speech uses [useWorldDialogueAudio](../frontend/src/game/dialogue/useWorldDialogueAudio.ts). | Reuse the subtitle visual language, catalogue identities and existing audio context. Keep garage and world lifecycles distinct; a garage-only component is not already a general world conversation surface. |
 
 The current source has a vehicle head unit and mission display, not a complete text-message/voicemail phone application. The [mission radio store](../frontend/src/store/missions/missionRadioStore.ts) is a deduplicated, 12-entry presentation history with short messages; it is not a durable inbox or quest authority. The [HUD defaults](../frontend/src/store/preferences/hudVisibility.ts) also still enable classic gauges and disable the futuristic resource HUD by default. This contract records the intended protected screen areas without claiming all existing layouts already match the future presentation.
@@ -31,6 +31,23 @@ An expanded reader may hide or cover passive HUD regions under the shared overla
 ## Compact to expanded flow
 
 The compact presentation remains available. Receiving a job update, text or voicemail adds a brief notice or unread state in the existing area; it does not automatically take over the screen. The player deliberately opens details or selects **Expand**. Minimize restores the compact layout without forgetting the selected quest, thread, scroll position or playback state.
+
+Currently, the compact mission summary opens the same Mission Log route used by
+`L` and Actions. Its **Clear** control dismisses the current bulletin while retaining
+the deduplicated radio history and confirmed quest state. Mission Log also offers
+**Dismiss update**; **Actions → Clear popups** additionally clears transient hints
+and hit/status messages. Clear never sends an abandon, claim, loan or payment
+command. Repeated snapshots do not restore a dismissed bulletin; genuinely new
+updates may appear. A completed delivery leaves the active objective while its
+details and earned AVB remain readable. Opening and closing the reader preserves
+the compact Missions tab and restores its entry focus. The compact widget also
+appears on foot when mission HUD visibility is enabled.
+
+On a short screen, a deliberately selected Missions app takes the first row of
+the existing utility column so its opener and Clear remain reachable. The map
+and radio keep their settings and remain available in that column. Transient
+world feedback has a session owner outside the HUD/menu swap; opening a menu
+and returning cannot replay an expired or cleared hint.
 
 | Entry or action | Foreground content | Return behavior |
 | --- | --- | --- |
@@ -99,7 +116,7 @@ Phone messages, transcripts and relationship detail retain their intended career
 
 New persistent message history, delivery/read state, voicemail records and close-friend calling eligibility require an explicit data contract; they do not already exist in the 12-entry radio history. Keep presentation/read state separate from authoritative quest acceptance and completion. Display rewards as AvenBits/AVB while preserving the existing serialized balance and receipts. Follow [the quest pipeline](QUEST_PIPELINE.md) for server validation, deduplication, occupancy and career persistence.
 
-## Migration from the current cards
+## Implemented migration and remaining phone work
 
 1. **Project existing state into shared areas.** Keep the Inez/Uri models, binding guards, stable IDs, command adapters and mission-radio events. Define the shared detail view from those sources before removing any current action.
 2. **Consolidate compact presentation.** Move the permanent `hub-quest-readout` content into the established mission/utility area. Keep only the necessary nearby interaction cue in `HubHud`; do not add another always-visible card for each new NPC or job.
@@ -107,9 +124,27 @@ New persistent message history, delivery/read state, voicemail records and close
 4. **Connect the map and return path.** Use existing navigation/map components, preserve the originating selection and respect unavailable routes. Test both an ordinary detail return and entry from the current cockpit/pause path.
 5. **Retire duplicate panels after parity.** Remove the bespoke Inez/Uri presentation only after every accept/leave/track/pending/retry action and relevant dialogue line has a reachable replacement. Preserve the public NPC and shared-world behavior throughout.
 
-No runtime migration is included in this documentation change. Implementation should proceed in a focused follow-up rather than combining a new phone, quest engine, save schema and world interaction model.
+The Harbor migration now covers shared details, the compact entry, intentional
+reader expansion, dismissible updates and removal of duplicate permanent cards.
+Accept/leave and key handoff remain at the nearby NPC; Mission Log cannot accept
+work remotely. Track uses the existing navigation store and does not claim a
+shipment. Full thread/playback restoration, a durable inbox and the nested map
+flow above still need their own implementation and evidence; the radio's bounded
+history is not a substitute for those systems.
 
 ## Acceptance evidence for that implementation
+
+The current Harbor reader and compact migration were checked with the actual
+components in headless Chromium at 1440×900, 390×844, 844×390 and 320×568, plus
+controller input mode on the portrait phone viewport and 120% menu text. The
+reader occupies about 65–74% of those viewports; its content remains inside the
+frame, key controls retain 44px targets, the driving view has no permanent quest
+card, and Clear preserves history/progress across menu returns. These are local
+UI fixtures with simulated confirmed state, not physical-device or live
+multiplayer playthrough evidence. Automated quest/input tests separately cover
+authority binding, cancellation and updates while the reader is open. The table
+below remains the acceptance contract for the broader phone features as they
+are implemented.
 
 | Check | Required observation |
 | --- | --- |

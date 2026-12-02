@@ -1,22 +1,21 @@
 import { observeHudLayout, setHudStyle } from "./hud/observeHudLayout";
 
 const layouts = ".hud-top-left,.hud-utilities,.ctf-match-hud,.touch-pause-button";
-const physicalControls = ".wheel-hud,.driving-pedals,.mechanical-shifter,.mechanical-handbrake,.ignition-hud,.hud-assists,.center-combat-dock";
 
 /** Layout-only observations: physics packets never measure or move the rail. */
 export function layoutDrivingEssentials(rail: HTMLElement) {
   const stack = rail.closest<HTMLElement>(".hub-driving-stack");
   if (!stack) return;
-  let safe = { left: 12, right: 12, top: 8, bottom: 12 };
+  let safe = { left: 12, right: 12, top: 8 };
   const resetBaseline = () => {
     for (const property of ["left", "right", "top", "width"]) stack.style.removeProperty(property);
     const css = window.getComputedStyle(stack);
     safe = { left: Number.parseFloat(css.left) || 12, right: Number.parseFloat(css.right) || 12,
-      top: Number.parseFloat(css.top) || 8, bottom: Number.parseFloat(css.marginBottom) || 12 };
+      top: Number.parseFloat(css.top) || 8 };
   };
-  const readTargets = () => [rail, ...stack.querySelectorAll(".hub-quest-readout"), ...document.querySelectorAll(`${layouts},${physicalControls}`)];
+  const readTargets = () => [rail, ...document.querySelectorAll(layouts)];
   const measure = () => {
-    const width = window.innerWidth, height = window.innerHeight;
+    const width = window.innerWidth;
     const portrait = width <= 600;
     const boxes = (selector: string) => [...document.querySelectorAll(selector)].map(node => node.getBoundingClientRect()).filter(box => box.width > 0 && box.height > 0);
     const instruments = boxes(".hud-top-left"), utilities = boxes(".hud-utilities");
@@ -43,19 +42,6 @@ export function layoutDrivingEssentials(rail: HTMLElement) {
     setHudStyle(stack, "right", "auto");
     setHudStyle(stack, "top", `${top}px`);
     setHudStyle(stack, "width", `${railWidth}px`);
-    const detailsWidth = portrait && utilities.length
-      ? Math.max(104, Math.min(railWidth, ...utilities.map(box => box.left - left - gap))) : railWidth;
-    setHudStyle(stack, "--driving-details-width", `${detailsWidth}px`);
-    const contentTop = top + rail.getBoundingClientRect().height + gap;
-    let bottom = height - safe.bottom;
-    for (const box of boxes(physicalControls)) {
-      if (box.top > contentTop && box.right > left && box.left < left + detailsWidth) bottom = Math.min(bottom, box.top - gap);
-    }
-    const detailsHeight = Math.max(88, bottom - contentTop);
-    setHudStyle(stack, "--driving-details-height", `${detailsHeight}px`);
-    for (const details of stack.querySelectorAll<HTMLElement>(".hub-quest-readout")) {
-      details.dataset.scrollLimited = String(details.scrollHeight > detailsHeight + 1);
-    }
   };
   resetBaseline();
   measure();

@@ -1,14 +1,16 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {act,createElement as h} from 'react';import {createRoot} from 'react-dom/client';
 test('tank console uses authoritative gauges, gear slots, cooldowns and shared HUD visibility',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),old=new Map();let server,root;
  for(const [k,v]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,HTMLCanvasElement:dom.window.HTMLCanvasElement,Event:dom.window.Event,CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),IS_REACT_ACT_ENVIRONMENT:true})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});}
  document.hasFocus=()=>true;Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
  try{
-  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>server.ssrLoadModule('/src/'+p);
+  server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-tank-console-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>server.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(server,1);
   const {useCombatStore:combat,combatIntent}=await load('combat/combatStore.ts');const {syncTurretOrientation}=await load('combat/turretControls.ts');const {useNetworkStore:network}=await load('store/session/networkStore.ts');const {useUIStore:ui}=await load('store/menus/uiStore.ts');const {usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');const {parseGaugeConfig,useVehicleConfigStore:configs}=await load('store/session/vehicleConfigStore.ts');const {useVehicleTelemetryStore:telemetry,updateVehicleTelemetry}=await load('store/telemetry/vehicleTelemetryStore.ts');const {DrivingHUD}=await load('ui/DrivingHUD.tsx');const {ClimatePanel}=await load('ui/Cockpit/ClimatePanel.tsx');const {CooldownClock}=await load('combat/CooldownClock.tsx');const {cooldownProgress}=await load('combat/weaponCooldown.ts');const {GearSelector}=await load('ui/Cockpit/mechanical/GearSelector.tsx');const {manualShiftPattern}=await load('ui/Cockpit/mechanical/shiftPattern.ts');
   ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});prefs.getState().update({showDriveControls:true,showTouchControls:true,speedUnit:'kmh',hudGroups:{climate:true,display:false,turret:true,shifter:true,minimap:false}});combat.getState().setEnabled(true);
   const config={max_speed:30,hud:{max_rpm:4200,redline_rpm:3800,forward_gears:6,cockpit_controls:true,cockpit_version:8,telemetry_mask:63,fuel_capacity_liters:1100}};
-  const entity={id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],position:[0,1,0],vehicle_mask:1,player_mask:0,speed:20,rpm:3200,gear:4,telemetry_mask:63,fuel:1000,temp:80,cockpit_mask:0,combat:{enabled:true,weapon:'cannon',role:'tank',yaw:Math.PI,pitch:.1,reload:1.5,cannon_reload:1.5,coax_reload:0}};
+  const entity={room_id:1,id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],position:[0,1,0],vehicle_mask:1,player_mask:0,speed:20,rpm:3200,gear:4,telemetry_mask:63,fuel:1000,temp:80,cockpit_mask:0,combat:{enabled:true,weapon:'cannon',role:'tank',yaw:Math.PI,pitch:.1,reload:1.5,cannon_reload:1.5,coax_reload:0}};
   network.setState({playerId:'tank',connected:true});configs.getState().receive('tank',config);network.getState().setSnapshot({tick:1,entities:[entity]},performance.now());updateVehicleTelemetry();root=createRoot(document.getElementById('root'));
   await t.test('server calibration draws a tank speed face, RPM range and six real forward slots',async()=>{
    assert.equal(parseGaugeConfig(config).forwardGears,6);await act(async()=>root.render(h(DrivingHUD)));
@@ -18,7 +20,7 @@ test('tank console uses authoritative gauges, gear slots, cooldowns and shared H
   });
   await t.test('world HUD opens vehicle editor without a pause-menu entry',async()=>{
    const {useSocialStore:social}=await load('store/social/socialStore.ts');const {useBuilderStore:builder}=await load('worldBuilder/state/builderStore.ts');
-   await act(async()=>social.setState({view:{alpha:{active:{mode:'editor',hero:'tank'}}}}));
+   await act(async()=>social.setState({view:{profile:{id:'tank-driver',name:'Tank driver'},alpha:{active:{mode:'editor',hero:'tank'}}}}));
    const button=document.querySelector('.driving-hud .world-edit-tools button');assert.equal(button.textContent,'EDIT VEHICLE');await act(async()=>button.click());assert.equal(ui.getState().overlay,'world_builder');assert.equal(builder.getState().workspace,'vehicle');
    await act(async()=>{ui.setState({overlay:null});social.setState({view:null});});
   });

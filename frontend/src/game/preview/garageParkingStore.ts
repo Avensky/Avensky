@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { useSocialStore } from "../../store/social/socialStore";
+import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
+import { loadWorldEntry, reloadGameFiles, worldEntryFailure } from "../alpha/worldEntryLoading";
 import type { ParkingInput } from "./garageParkingPhysics";
 
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
@@ -35,6 +38,18 @@ type Cinematic = {
 };
 let cinematic: Cinematic | undefined;
 
+// Pin identity before the lazy import, not after it finally arrives. A roster
+// switch while code is in flight cannot deploy the old car for a new career.
+function sameGarageChoice() {
+  const profile = useSocialStore.getState().view?.profile;
+  const owner = profile?.id, career = profile?.active_character_id;
+  const favorite = useHeroLoadouts.getState().defaultHero;
+  return () => {
+    const now = useSocialStore.getState().view?.profile;
+    return now?.id === owner && now?.active_character_id === career && useHeroLoadouts.getState().defaultHero === favorite;
+  };
+}
+
 type Parking = {
   departurePhase: DeparturePhase | null;
   committingDeparture: boolean;
@@ -44,14 +59,14 @@ type Parking = {
   failDeparture(message: string): void;
   cancelDeparture(): void;
   completeDeparture(): void;
-  driving: boolean; joining: boolean; error: string;
+  driving: boolean; joining: boolean; error: string; reloadRequired: boolean;
   cameraView: GarageParkingView;
   cycleCamera(): void;
-  start(): void; park(): void; leave(): void; clearError(): void; depart(heroId: string): Promise<void>;
+  start(): void; park(): void; leave(): void; clearError(): void; depart(heroId: string): Promise<void>; retryDeparture(heroId: string): void;
 };
 let attempt = 0;
 export const useGarageParking = create<Parking>()((set, get) => ({
-  driving: false, joining: false, error: "", cameraView: "chase",
+  driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
   departurePhase: null, committingDeparture: false,
   async startDeparture(heroId, current) {
     if (get().driving || cinematic) return;
@@ -61,20 +76,24 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     void outside.catch(() => {});
     const run: Cinematic = { abort: new AbortController(), exit, fail };
     cinematic = run;
-    const active = () => cinematic === run && current();
+    const sameChoice = sameGarageChoice();
+    const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();
-    set({ departurePhase: "boarding", committingDeparture: false, error: "" });
+    set({ departurePhase: "boarding", committingDeparture: false, error: "", reloadRequired: false });
     invalidate?.();
     try {
-      const { driveIntoOpenWorld } = await import("../alpha/driveIntoOpenWorld");
-      if (!active()) return;
-      const cancelled = new Promise<void>(resolve => {
-        run.abort.signal.addEventListener("abort", () => resolve(), { once: true });
+      const cancelled = new Promise<undefined>(resolve => {
+        run.abort.signal.addEventListener("abort", () => resolve(undefined), { once: true });
       });
+      const runtime = await Promise.race([cancelled, loadWorldEntry(run.abort.signal)]);
+      if (!runtime || !active()) return;
+      const { driveIntoOpenWorld } = runtime;
       await Promise.race([cancelled, driveIntoOpenWorld(heroId, active, {
         signal: run.abort.signal, outside,
         commit: () => set({ committingDeparture: true }),
       })]);
+    } catch (error) {
+      if (active()) throw error;
     } finally {
       // The first painted live world releases the final garage shot.
       if (cinematic === run && (!get().committingDeparture || current())) get().completeDeparture();
@@ -107,7 +126,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   start() {
     if (get().driving || cinematic) return;
     clearParkingInput();
-    set({ driving: true, joining: false, error: "", cameraView: "chase" });
+    set({ driving: true, joining: false, error: "", reloadRequired: false, cameraView: "chase" });
     invalidate?.();
   },
   cycleCamera() {
@@ -122,24 +141,31 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   leave() {
     ++attempt;
     clearParkingInput();
-    set({ driving: false, joining: false, committingDeparture: false, error: "", cameraView: "chase" });
+    set({ driving: false, joining: false, committingDeparture: false, error: "", reloadRequired: false, cameraView: "chase" });
     invalidate?.();
   },
-  clearError() { set({ error: "" }); },
+  clearError() { set({ error: "", reloadRequired: false }); },
+  retryDeparture(heroId) {
+    if (!get().driving || get().joining || !get().error) return;
+    if (get().reloadRequired) { clearParkingInput(); reloadGameFiles(); }
+    else void get().depart(heroId);
+  },
   async depart(heroId) {
     if (!get().driving || get().joining) return;
     const ticket = ++attempt;
-    const current = () => attempt === ticket && get().driving;
-    set({ joining: true, error: "" });
+    const sameChoice = sameGarageChoice();
+    const ownsAttempt = () => attempt === ticket && get().driving;
+    const current = () => ownsAttempt() && sameChoice();
+    set({ joining: true, error: "", reloadRequired: false });
     clearParkingInput();
     try {
-      const { driveIntoOpenWorld } = await import("../alpha/driveIntoOpenWorld");
+      const { driveIntoOpenWorld } = await loadWorldEntry();
       if (current()) await driveIntoOpenWorld(heroId, current, undefined,
         () => set({ committingDeparture: true }));
     } catch (error) {
-      if (current()) set({ error: error instanceof Error ? error.message : "Could not enter the shared world." });
+      if (current()) set(worldEntryFailure(error));
     } finally {
-      if (current()) set({ joining: false });
+      if (ownsAttempt()) set({ joining: false });
       invalidate?.();
     }
   },

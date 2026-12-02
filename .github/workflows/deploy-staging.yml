@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: avensky-staging-frontend-${{ github.ref }}
@@ -37,6 +38,11 @@ jobs:
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
           VITE_PLAYER_ONBOARDING: ${{ vars.STAGING_PLAYER_ONBOARDING }}
           VITE_OPEN_WORLD_ID: ${{ vars.STAGING_OPEN_WORLD_ID }}
+      - name: Preserve recently published frontend chunks
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 deploy/frontend/retain_assets.py --web frontend/dist-staging --commit "$GITHUB_SHA"
       - name: Package the staging frontend
         run: |
           test -s frontend/dist-staging/index.html
@@ -51,6 +57,7 @@ jobs:
             writeFileSync("snapshot/bundle.json", JSON.stringify({
               environment: "staging", commit: process.env.GITHUB_SHA,
               assetRelease: release.id,
+              frontendAssets: "frontend-assets.json",
             }));'
           tar --create --gzip --file staging.tar.gz -C snapshot bundle.json asset-release.json web
       - uses: actions/upload-artifact@v4
@@ -75,6 +82,7 @@ jobs:
         with:
           name: staging-frontend
       - name: Check branch head and publish staging
+        id: publish
         env:
           RELEASE_HOST: ${{ vars.RELEASE_HOST }}
           RELEASE_USER: ${{ vars.RELEASE_USER }}
@@ -88,3 +96,14 @@ jobs:
             exit 0
           fi
           bash deploy/frontend/ssh-publish.sh "$GITHUB_SHA" staging.tar.gz
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));'
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.publish.outputs.published == 'true'
+        with:
+          name: staging-published
+          path: published.json
+          if-no-files-found: error
+          retention-days: 7

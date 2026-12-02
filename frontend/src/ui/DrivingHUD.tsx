@@ -41,7 +41,7 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
   return (
     <>
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
-      <HubHud drivingVehicle={drivingVehicle} walking={walking} />
+      <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
       {(touch || isMobileBrowser()) && (
         <button className="touch-pause-button" type="button"
           aria-label="Pause menu" aria-keyshortcuts="Escape" title="Pause menu"

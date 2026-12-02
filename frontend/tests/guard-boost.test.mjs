@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -11,14 +12,15 @@ test('BRZ guarded boost uses confirmed hero, resources, cooldown and shield stat
   original.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
  }
  Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.hasFocus=()=>true;
- const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}}),load=path=>vite.ssrLoadModule('/src/'+path),root=createRoot(document.getElementById('root'));let client;
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-guard-boost-test',optimizeDeps:{noDiscovery:true,include:[]}}),load=path=>vite.ssrLoadModule('/src/'+path),root=createRoot(document.getElementById('root'));let client;
  try{
+  const combatWorld=await admitArmedRoom(vite,3);
   const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useChatStore:chat}=await load('store/chat/chatStore.ts');
   const actions=await load('combat/guardBoost.ts'),{GuardBoostAction}=await load('combat/GuardBoostAction.tsx'),{TankBarrierAction}=await load('combat/TankBarrierAction.tsx'),{readEffectSignals:read,activeVehicleEffects:effects}=await load('combat/activeEffects.ts'),{sampleGuardBreak:flash,guardShieldTransform,GUARD_ARC_HALF_ANGLE,TANK_BARRIER_GLASS}=await load('combat/guardShieldVisual.ts');
   client=await load('net/socialClient.ts');const sent=[];client.setSocialConnection({readyState:WebSocket.OPEN,send:body=>sent.push(JSON.parse(body))});
   const guard={remaining_s:0,cooldown_s:0,shield_hp:0,shield_max_hp:200,break_seq:0};
   const me={id:'me',kind:'vehicle',vehicle_id:'brz',team:'blue',room_id:3,position:[0,1,0],rotation:[0,0,0,1],speed:0,gear:1,fuel:20,vehicle_mask:1,player_mask:0,guard,health:{hp:500,max_hp:500,defeated:false},wheels:[{grounded:true},{grounded:true},{grounded:true},{grounded:true}]};
-  const stage=(hero='brz',world=3,profile='driver',patch={})=>{network.setState({connected:true,playerId:'me',room_id:world,snapshot:{tick:1,received_at_ms:performance.now(),entities:[{...me,room_id:world,...patch}]}});social.setState({view:{profile:{id:profile,name:'Driver'},alpha:{active:{hero,world_id:world,team:'blue'}},worlds:[]}});ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});};stage();
+  const stage=(hero='brz',world=3,profile='driver',patch={})=>{combatWorld.setState({map:{...combatWorld.getState().map,combat_world_id:world}});network.setState({connected:true,playerId:'me',room_id:world,snapshot:{tick:1,received_at_ms:performance.now(),entities:[{...me,room_id:world,...patch}]}});social.setState({view:{profile:{id:profile,name:'Driver'},alpha:{active:{hero,world_id:world,team:'blue'}},worlds:[]}});ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});};stage();
   await t.test('a shared BRZ chassis cannot grant another hero a guard',()=>{
    assert(actions.isGuardDpsPlayer());stage('mechanic');assert.equal(actions.isGuardDpsPlayer(),false);stage('brz',3,'driver',{vehicle_id:'tank'});assert.equal(actions.isGuardDpsPlayer(),false);stage();network.setState({room_id:9});assert.equal(actions.isGuardDpsPlayer(),false);stage();
   });

@@ -12,6 +12,7 @@ export const useMissionRadioStore = create<{
   current: MissionRadioNotice | null;
   history: MissionRadioNotice[];
   publish: (notice: MissionRadioNotice) => void;
+  dismissCurrent: (id?: string) => void;
   clear: () => void;
   clearSource: (source: "ctf" | "quest" | "uri") => void;
 }>((set) => ({
@@ -38,9 +39,12 @@ export const useMissionRadioStore = create<{
         : { current: clean, history: [clean, ...state.history].slice(0, 12) },
     );
   },
+  // Acknowledging a popup is presentation only. Keeping its event in history
+  // also prevents a duplicate confirmed snapshot from reopening the notice.
+  dismissCurrent: (id) => set(state => !id || state.current?.id === id ? { current: null } : state),
   clear: () => set({ current: null, history: [] }),
   clearSource: (source) => set((state) => {
     const history = state.history.filter((notice) => notice.source !== source);
-    return { history, current: history[0] ?? null };
+    return { history, current: state.current?.source === source ? null : state.current };
   }),
 }));

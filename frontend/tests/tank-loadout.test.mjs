@@ -1,10 +1,12 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {act,createElement as h} from 'react';import {createRoot} from 'react-dom/client';
 test('tank slots request independent factory weapons, while unavailable guns and empty lock rings remain honest',async t=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),old=new Map();let vite,root;
  for(const[k,v]of Object.entries({window:dom.window,document:dom.window.document,navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),IS_REACT_ACT_ENVIRONMENT:true})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});}
  document.hasFocus=()=>true;Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
  try{
-  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});const load=p=>vite.ssrLoadModule('/src/'+p);
+  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-tank-loadout-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(vite,1);
   const {createTankFireInputs,clearTankFireInputs,sampleTankFire}=await load('combat/tankLoadout.ts');
   await t.test('ready cannon has priority; roof MG fills its independent reload; one device release preserves another',()=>{
    const fire=createTankFireInputs();fire.keyboard.primary=true;fire.gamepad.secondary=true;
@@ -16,7 +18,7 @@ test('tank slots request independent factory weapons, while unavailable guns and
    clearTankFireInputs(fire);assert.equal(sampleTankFire(fire,'roof-mg',100,0).fire,false);
   });
   const {useCombatStore:combat,tankFireInputs:fire}=await load('combat/combatStore.ts'),{useNetworkStore:network}=await load('store/session/networkStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),actions=await load('combat/turretControls.ts');
-  const entity={id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],combat:{weapon:'cannon',yaw:1,pitch:.1,cannon_reload:0,coax_reload:0,basket_reload:0},health:{defeated:false}};
+  const entity={room_id:1,id:'tank',vehicle_id:'tank',rotation:[0,0,0,1],combat:{weapon:'cannon',yaw:1,pitch:.1,cannon_reload:0,coax_reload:0,basket_reload:0},health:{defeated:false}};
   network.setState({connected:true,playerId:'tank',snapshot:{entities:[entity]}});ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});combat.getState().setEnabled(true);combat.getState().selectSecondary('roof-mg');
   const {useChatStore:chat}=await load('store/chat/chatStore.ts');
   const {useRadioStore:radio}=await load('store/radio/radioStore.ts');
