@@ -375,7 +375,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                                 let mut room = runtime.lock().await;
                                 let allowed = server.validate_alpha_vehicle(&player, vehicle).await;
                                 match allowed.and_then(|_| {
-                                    if room.hub_walking(&player) { return Err("Get back into your BRZ before changing vehicles.".into()); }
+                                    if room.hub_walking(&player) { return Err("Get back into your car before changing vehicles.".into()); }
                                     room.validate_hero_change_location(&player)?;
                                     room.physics.change_vehicle_for_player(&player, vehicle)
                                 }) {

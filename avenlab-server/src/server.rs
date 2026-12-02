@@ -394,6 +394,8 @@ impl Server {
         if world.is_garage_hub() {
             let definition = runtime.lock().await.quest_definition();
             if let Some(definition) = definition { self.bind_quest_world(world_id, &definition).await?; }
+            let uri = runtime.lock().await.uri_definition();
+            if let Some(uri) = uri { self.bind_uri_world(world_id, &uri).await?; }
         }
         // Build/validate the destination before releasing the original room.
         // operations serializes admission; physics continues while a map loads.
@@ -571,6 +573,9 @@ impl Server {
         }
         if matches!(action, "quest_get" | "quest_talk" | "quest_accept" | "quest_collect" | "quest_deliver" | "quest_cancel") {
             return self.handle_quest(player, action, &value).await;
+        }
+        if matches!(action, "uri_get" | "uri_talk" | "uri_accept" | "uri_cancel") {
+            return self.handle_uri(player, action, &value).await;
         }
         let string = |key: &str| {
             value
@@ -789,6 +794,7 @@ mod guard;
 mod support;
 mod chat;
 mod quests;
+mod uri;
 #[cfg(test)]
 mod tests;
 mod views;

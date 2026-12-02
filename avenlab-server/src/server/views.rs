@@ -24,9 +24,11 @@ impl Server {
         let runtimes = self.runtimes.lock().await.clone();
         let mut phases = HashMap::new();
         let mut quest_definitions = HashMap::new();
+        let mut uri_definitions = HashMap::new();
         for (world, runtime) in &runtimes {
             let room = runtime.lock().await;
             if let Some(definition) = room.quest_definition() { quest_definitions.insert(*world, definition); }
+            if let Some(definition) = room.uri_definition() { uri_definitions.insert(*world, definition); }
             if let Some(round) = room.round.as_ref() {
                 phases.insert(*world, (round.match_id.clone(), round.phase));
             }
@@ -63,6 +65,9 @@ impl Server {
             let quest = client.world_id.filter(|world| data.worlds.get(world).is_some_and(World::is_garage_hub))
                 .and_then(|world| quest_definitions.get(&world).map(|definition|
                     super::quests::view(&data, profile, player, world, definition, now)));
+            let uri = client.world_id.filter(|world| data.worlds.get(world).is_some_and(World::is_garage_hub))
+                .and_then(|world| uri_definitions.get(&world).map(|definition|
+                    super::uri::view(&data, profile, player, world, definition, now)));
             let person = |id: &String| {
                 let online = by_profile.get(id.as_str()).copied();
                 json!({"id":id,"name":data.profiles.get(id).map(|p|p.display_name()).unwrap_or("Unavailable player"),"online":online.is_some(),"team":online.filter(|peer|peer.world_id==client.world_id && client.world_id.is_some()).map(|peer|peer.team.as_str())})
@@ -83,7 +88,7 @@ impl Server {
                 let walkable = crate::hub::available(world);
                 json!({"can_edit":data.can_edit_world(world,actor,permissions),"mode_approved":data.authored.approved.contains_key(&world.id),"id":world.id,"name":world.name,"map":world.map,"owner_id":world.owner_id,"listed":world.listed,"mode":world.mode,"team_size":world.mode.map(|mode|crate::alpha::MatchFormat::for_world(mode,world.max_players).team_size),"max_players":if walkable{world.max_players.min(self.max_players)}else if alpha.enabled&&world.mode.is_none(){1}else{world.max_players},"players":members.len(),"active":runtimes.contains_key(&world.id),"tire_thermals":world.tire_thermals,"walkable":walkable,"locked":world.password_hash.is_some(),"invite_code":if can_share{Some(&world.invite_code)}else{None},"members":if can_share { members } else { &[] }})
             }).collect();
-            let view=json!({"type":"social_state","data":{"quest":quest,"permissions":permissions,"main_world_id":data.authored.main_world,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
+            let view=json!({"type":"social_state","data":{"quest":quest,"uri":uri,"walking_vehicles":crate::hub::WALKING_VEHICLES,"permissions":permissions,"main_world_id":data.authored.main_world,"garage_world_id":data.worlds.values().find(|w| w.is_garage_hub()).map(|w| w.id),"roster":data.authored.drivers.values().collect::<Vec<_>>(),"profile":profile.player_view(self.player_accounts_enabled()),"alpha":Self::alpha_view_for_phases(&alpha,actor,player,&clients,&data,self.max_active_worlds,&phases),"players":players,"teammates":teammates,"requests":requests,"groups":groups,"worlds":worlds,"world_invites":invitations,"current_world_id":client.world_id,"limits":{"active_worlds":runtimes.len(),"max_active_worlds":self.max_active_worlds,"active_players":active_players,"max_players":self.max_players},"maps":maps}}).to_string();
             client.social.send_if_modified(|current| {
                 if current.as_ref() == Some(&view) {
                     false

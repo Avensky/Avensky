@@ -102,6 +102,19 @@ impl Server {
         if already_applied {
             return Ok(json!({"quest":view(&data, profile, player, world, &definition, timestamp())}));
         }
+        // Earlier saved staff layouts can still run the existing Inez job.
+        // Never require an NPC that is absent from the admitted content bundle.
+        if action == "quest_accept" && career.attempt.is_none() && progression.uri_loan.is_none()
+            && room.uri_definition().is_some() {
+            return Err("Meet Uri at AVENSKY TECH and accept the shop car keys before starting Inez's delivery.".into());
+        }
+        if matches!(action, "quest_accept" | "quest_collect" | "quest_deliver")
+            && let Some(loan) = &progression.uri_loan {
+            if room.game.entities.get(player).and_then(|entity|entity.vehicle_id.as_deref()) != Some(loan.vehicle_id.as_str())
+                || !room.physics.vehicles.contains_key(player) {
+                return Err(format!("Use Uri's borrowed {} for this delivery. Select it in the garage and return.", loan.vehicle_id.to_uppercase()));
+            }
+        }
         if action != "quest_cancel" {
             room.validate_quest_reach(player, world,
                 if action == "quest_collect" { definition.shipment } else { definition.npc })?;
@@ -161,7 +174,7 @@ impl Server {
                 if !owns_turn { return Err("Speak with Inez before handing over the shipment.".into()); }
                 let cargo = progression.harbor_delivery.cargo.as_ref().ok_or("Collect the shared shipment first.")?;
                 let attempt = progression.harbor_delivery.attempt.as_ref().ok_or("Accept Inez's delivery first.")?;
-                progression.cash = progression.cash.checked_add(delivery::REWARD).ok_or("The Cash balance is full.")?;
+                progression.cash = progression.cash.checked_add(delivery::REWARD).ok_or("The AvenBits balance is full.")?;
                 progression.harbor_delivery.receipt = Some(Receipt {
                     key: delivery::REWARD_KEY.into(), attempt: attempt.clone(), world_id: cargo.world_id,
                     revision: cargo.revision.clone(), generation: cargo.generation,
@@ -178,6 +191,9 @@ impl Server {
         }
         shared.bump();
         let previous = data.clone();
+        if action == "quest_deliver" && progression.uri_loan.is_some() {
+            if let Some(uri) = data.uri_encounters.get_mut(&world) { uri.bump(); }
+        }
         data.profiles.get_mut(actor).expect("validated profile").progression = progression;
         data.harbor_shipments.insert(world, shared);
         drop(data);
@@ -189,10 +205,14 @@ impl Server {
     /// Called with operations held by the existing departure/disconnect path.
     pub(super) async fn release_quest_turn(&self, player: &str) {
         let mut data = self.data.lock().await;
-        if !data.harbor_shipments.values().any(|shared| shared.turn.as_ref().is_some_and(|turn| turn.player == player)) { return; }
+        if !data.harbor_shipments.values().any(|shared| shared.turn.as_ref().is_some_and(|turn| turn.player == player))
+            && !data.uri_encounters.values().any(|shared| shared.turn.as_ref().is_some_and(|turn| turn.player == player)) { return; }
         let previous = data.clone();
         for shared in data.harbor_shipments.values_mut() {
             if shared.turn.as_ref().is_some_and(|turn| turn.player == player) { shared.release_turn(timestamp()); }
+        }
+        for shared in data.uri_encounters.values_mut() {
+            if shared.turn.as_ref().is_some_and(|turn| turn.player == player) { shared.release(timestamp()); }
         }
         drop(data);
         if let Err(error) = self.commit(previous).await {
@@ -211,10 +231,12 @@ impl Server {
         let due = data.harbor_shipments.values().any(|shared|
             shared.available_at != 0 && shared.available_at <= now
             || shared.turn.as_ref().is_some_and(|turn| turn.expires <= now)
-            || shared.turn_cooldowns.values().any(|until| *until <= now));
+            || shared.turn_cooldowns.values().any(|until| *until <= now))
+            || data.uri_encounters.values().any(|shared| shared.due(now));
         if !due { return; }
         let previous = data.clone();
         for shared in data.harbor_shipments.values_mut() { shared.advance(now); }
+        for shared in data.uri_encounters.values_mut() { shared.advance(now); }
         drop(data);
         if self.commit(previous).await.is_ok() { self.publish().await; }
     }

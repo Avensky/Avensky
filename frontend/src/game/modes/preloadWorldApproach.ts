@@ -1,4 +1,5 @@
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
+import { assetAvailable } from "../../assets/runtimeAssets";
 import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 import type { MapSnapshot } from "../../store/world/worldStore";
 import { useEditorPreferences } from "../../worldBuilder/state/editorPreferences";
@@ -13,7 +14,9 @@ export function preloadWorldApproach(map: MapSnapshot) {
   const detail = useEditorPreferences.getState().detail;
   const urls = new Set<string>();
   for (const item of map.authored_layout?.objects ?? []) {
-    if (item.piece === "coastal-building") urls.add(HARBOR_FACADES);
+    // Facade bakes are optional in a staging release. Gameplay already has
+    // authored scenery fallbacks; warming that art must not reject a valid room.
+    if (item.piece === "coastal-building" && assetAvailable(HARBOR_FACADES)) urls.add(HARBOR_FACADES);
     const road = item.road?.asset ?? (item.piece === "coastal-road"
       ? (Math.min(item.size[0], item.size[2]) >= 12 ? "road_wide" : "road_narrow") : undefined);
     if (road) {
@@ -21,7 +24,7 @@ export function preloadWorldApproach(map: MapSnapshot) {
       const automatic = typeof lod === "number" ? lod : cityQuality === "fast" ? 1 : 0;
       const level = detail === "low" ? 2 : detail === "high" ? 0 : automatic;
       const url = roadAsset(road)?.lods[level]?.url;
-      if (url) urls.add(url);
+      if (url && assetAvailable(url)) urls.add(url);
     }
     if (urls.size >= 3) break;
   }

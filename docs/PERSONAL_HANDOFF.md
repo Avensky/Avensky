@@ -8,9 +8,22 @@ starting over or attempting a universal geometry optimizer.
 
 ## World and quest continuation — December 1, 2026
 
+The next starter-zone increment is [AVENSKY TECH Yard](TECH_YARD.md): Uri's shared introduction and delivery loan, three neighboring garage bays, wider angled departure clearance and optional Harbor asset preloading. Preserve both NPCs' authored anchors, stable career receipts and the same menu garage. The keys/voice presentation follows confirmed server state. It does not grant an owned starter or implement Nico's race. Check the focused validation record before claiming device performance or a live staging playthrough.
+
 For living-world, campaign, creator or quest work, start with [the world roadmap](WORLD_ROADMAP.md), [world design](WORLD_DESIGN.md), [quest pipeline](QUEST_PIPELINE.md), [character creation plan](CHARACTER_CREATION_PLAN.md), and [story/progression treatment](STORY_PROGRESSION.md). They record the newer shared-world-first direction: ordinary questing and NPC romance remain visible to nearby players, some objectives have real competition and respawn waits, and only justified story steps use an instance or earlier narrative world state. This supersedes blanket personal/party isolation in the earlier campaign draft.
 
-The first concrete addition is [First Delivery](FIRST_DELIVERY.md): Inez's editable parts-shop forecourt and quay collection point, a shared contested shipment with a real respawn, a bounded conversation turn and a one-time Cash grant stored in the existing career. Preserve the stable marker IDs and map/reward authority when continuing. It is the Q04 pilot, not completion of the full opening chapter or W1's NPC-routine work. Check its verification record and [staging guide](STAGING_OPEN_WORLD.md) before reporting device or multiplayer evidence. Use this real delivery block to guide the next mobile and cinematic editor increment; new models and city expansions follow later milestones.
+The first concrete addition is [First Delivery](FIRST_DELIVERY.md): Inez's editable parts-shop forecourt and quay collection point, a shared contested shipment with a real respawn, a bounded conversation turn and a one-time AvenBits grant stored in the existing career. Preserve the stable marker IDs and map/reward authority when continuing. It is the Q04 pilot, not completion of the full opening chapter or W1's NPC-routine work. Check its verification record and [staging guide](STAGING_OPEN_WORLD.md) before reporting device or multiplayer evidence. Use this real delivery block to guide the next mobile and cinematic editor increment; new models and city expansions follow later milestones.
+
+## Currency continuation — December 2, 2026
+
+Use **AvenBits (AVB)** for the game's Bitcoin-inspired currency identity. First
+Delivery pays **500 AVB** once per career. Existing serialized `cash` fields,
+numeric balances, reward receipts and uniqueness rules remain intact at 1:1;
+match Credits are unchanged. A rename must not repeat a reward or create a
+parallel wallet. Resume from [the AvenBits economy](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits)
+and [future store bundles](STORY_PROGRESSION.md#future-avenbits-store-bundles).
+The store's bundle amounts, prices, checkout and purchase grants remain planned;
+the next implementation must validate payments and persist each grant once.
 
 ## First session
 

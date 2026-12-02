@@ -4,6 +4,7 @@ import { FirstFrameReady } from "../tools/FirstFrameReady";
 import { HubAvatars } from "../../hub/HubAvatars";
 import { useHubStore } from "../../hub/hubStore";
 import { HubQuestWorld } from "../../hub/HubQuestWorld";
+import { HubUriWorld } from "../../hub/HubUriWorld";
 
 export function Sandbox() {
   const hub = useHubStore(s => s.world !== null);
@@ -14,6 +15,7 @@ export function Sandbox() {
       <CityScene />
       {hub && <HubAvatars />}
       {hub && <HubQuestWorld />}
+      {hub && <HubUriWorld />}
     </>
   );
 }

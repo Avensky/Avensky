@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useNavigationStore } from "../../store/world/navigationStore";
 import { useMissionRadioStore } from "../../store/missions/missionRadioStore";
-import { decodeHubQuest, DELIVERY_TITLE, newerQuest, questDestination, questObjective, type HubQuestView } from "./hubQuestModel";
+import { decodeHubQuest, DELIVERY_TITLE, formatAvenBits, newerQuest, questDestination, questObjective, type HubQuestView } from "./hubQuestModel";
 
 type QuestState = {
   view: HubQuestView | null;
@@ -31,7 +31,7 @@ export function receiveHubQuest(value: unknown, world: number | null | undefined
     useMissionRadioStore.getState().publish({
       id: `quest:${next.career_id}:${next.id}:${next.stage}`, source: "quest", title: DELIVERY_TITLE,
       kind: complete ? "complete" : next.stage === "collect" ? "briefing" : "update",
-      message: complete ? `Inez paid $${next.reward.toLocaleString()} Cash. Delivery complete.` : questObjective(next),
+      message: complete ? `Inez paid ${formatAvenBits(next.reward)}. Delivery complete.` : questObjective(next),
     });
   }
 }

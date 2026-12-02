@@ -2,13 +2,13 @@
 
 Direction recorded December 1, 2026. The owner wants a world that feels inhabited: players see each other working, racing, meeting people and pursuing NPC relationships. Some objectives are genuinely contested, and arriving second can mean waiting for a respawn. Use an instance only for the part of a quest that needs a different story state or incompatible scene.
 
-This is the entry point for the new world plan. It records intended behavior and a sequence for implementation. [First Delivery](FIRST_DELIVERY.md) implements the initial shared-job slice; population schedules, new character models, the full campaign and historical world instances remain planned.
+This is the entry point for the new world plan. It records intended behavior and a sequence for implementation. [AVENSKY TECH Yard](TECH_YARD.md) adds Uri's shared starter business and delivery loan before [First Delivery](FIRST_DELIVERY.md), the initial shared-job slice. Population schedules, new character models, the full campaign and historical world instances remain planned.
 
 ## Read the right plan before editing
 
 | Document | Owns |
 | --- | --- |
-| [Story and progression](STORY_PROGRESSION.md) | Complete Borrowed Keys vanilla campaign, characters, racing references, Cash and housing proposals, and future city expansions |
+| [Story and progression](STORY_PROGRESSION.md) | Complete Borrowed Keys vanilla campaign, characters, racing references, AvenBits and housing proposals, and future city expansions |
 | [World design](WORLD_DESIGN.md) | Shared-world defaults, justified instances, NPC occupancy, contested objectives, world life, map goals and revision consistency |
 | [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
 | [Character creation](CHARACTER_CREATION_PLAN.md) | Preserve the current creator and careers; extend model and rig capabilities as additional assets arrive |
@@ -23,15 +23,22 @@ Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79
 
 | Area | Existing foundation | Work to prove next |
 | --- | --- | --- |
-| Character creation and career | [Onboarding](PLAYER_ONBOARDING.md) and [catalog adapter](../frontend/src/game/characters/characterCatalog.ts) describe the creator and saved character slots | Use the same career in new quest, Cash and relationship systems; expand models later |
+| Character creation and career | [Onboarding](PLAYER_ONBOARDING.md) and [catalog adapter](../frontend/src/game/characters/characterCatalog.ts) describe the creator and saved character slots | Use the same career in new quest, AvenBits and relationship systems; expand models later |
 | Garage to Harbor | [Staging guide](STAGING_OPEN_WORLD.md) documents admission, boarding, spawn confirmation and other players on foot | Measure and preserve continuity while adding quest actors and interactions |
 | Map authoring | [World Builder](../frontend/src/worldBuilder/README.md) and the staging guide describe editable maps, directed lanes, multi-level crossings and installation | Stable quest anchors, NPC routes, event occupancy and consistent published map bundles |
 | NPC conversations | [Social menus](../frontend/src/game/social/README.md) have per-character local relationship history and stable contacts | Server-owned relationship milestones and a coherent shared NPC actor/schedule |
 | Dialogue and mission presentation | [Dialogue catalog](../packages/dialogue-catalog/README.md) and [mission radio](../frontend/src/store/missions/README.md) supply presentation contracts | Authority-confirmed world events, quest state and rewards; UI notices do not grant progress |
-| World economy | [Existing progression](../avenlab-server/src/alpha/progression.rs) supplies milestone Credits | Add proposed Cash and ownership transactions without replacing earned Credits |
+| World economy | [Current progression](../avenlab-server/src/alpha/progression.rs) supplies milestone Credits and a persistent per-career AvenBits (AVB) balance with the one-time 500 AVB First Delivery receipt | A generalized ledger, store bundles and ownership transactions remain future work; preserve existing serialized `cash` amounts, receipts and earned Credits |
 | New campaign and expansions | Authored design in this document set | Implement and validate in focused milestones; a written quest is not a playable quest |
 
 Do not mark a feature complete because its UI, catalog entry or mock scene exists. Record what the server accepts, what survives reconnecting, what another player sees, and what actual hardware has demonstrated.
+
+The currency direction is **AvenBits (AVB)** with a Bitcoin-inspired identity.
+Existing saved `cash` balances and reward receipts retain the same amounts at
+1:1. Continue economy work from [AvenBits and existing Credits](STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits).
+[Store bundles](STORY_PROGRESSION.md#future-avenbits-store-bundles) are a later
+increment with validated purchases and durable grant records; they do not
+replace the shared job and campaign milestones below.
 
 The first implementation builds on main `6c5ac616bcf7a7fc10cc32af1741113f02ea5724`, including the existing World Builder mobile panels and subsequent layered-navigation plan. It adds Inez's shared delivery and an editable workshop/quay route. This is a partial W1 milestone: the NPC is stationary at her counter, and autonomous routines, the Sol encounter and broader population are still outstanding. See [the pilot and verification record](FIRST_DELIVERY.md) for the runtime boundary and remaining evidence.
 
@@ -53,9 +60,11 @@ Exit evidence: the competing requests produce one valid claim, the losing attemp
 
 ### W2 — Borrowed Keys opening chapter
 
+The current entry increment is **A Place to Start** at AVENSKY TECH Yard: Uri's introduction, synthetic voice/subtitles, a short shared keys handoff and a loan record for the selected road car. It connects to the existing Inez job while preserving legacy delivery careers. A loan does not implement first ownership; keep the following race/title milestone explicit.
+
 Implement Q01–Q05: Nico's borrowed car, a novice race, route-aware first ownership, Inez's legitimate paid work, and a relationship introduction. Make ordinary travel, work and social beats shared. Specify the race's event membership, course occupancy, credit and retry behavior; a public event does not acquire different physics or difficulty for different entrants.
 
-Retain the 3v3-first route and its single starter grant. Prove the first car and the first Cash reward as authoritative transactions tied to the correct career. Target the earlier 45–75-minute chapter length only as a playtest hypothesis.
+Retain the 3v3-first route and its single starter grant. Prove first-car ownership as an authoritative transaction tied to the correct career, and preserve the existing one-time 500 AVB delivery receipt. Target the earlier 45–75-minute chapter length only as a playtest hypothesis.
 
 Exit evidence: win, loss, restoration, 3v3-first, disconnect-at-reward and return-to-origin paths preserve one starter entitlement and the correct history. The shared-job slice from W1 remains part of the same world.
 

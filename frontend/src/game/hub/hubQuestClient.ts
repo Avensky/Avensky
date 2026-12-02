@@ -5,6 +5,8 @@ import { useHubStore } from "./hubStore";
 import { canReachQuest, INEZ_ANCHOR, questAction, SHIPMENT_ANCHOR } from "./hubQuestModel";
 import { receiveHubQuest, useHubQuestStore } from "./hubQuestStore";
 import { getBoundHubQuest } from "./hubQuestBinding";
+import { cancelUriConversation } from "./uriPrologueClient";
+import { getBoundUri } from "./uriPrologueBinding";
 
 export async function requestHubQuest(action: string) {
   const state = useHubQuestStore.getState();
@@ -43,7 +45,7 @@ export function interactWithQuest(anchor: string): boolean {
   const actor = useHubStore.getState().actors[net.playerId];
   if (!view || !actor || quest.pending) return true;
   const position = anchor === INEZ_ANCHOR ? view.npc.position : view.shipment.position;
-  const action = questAction(view, anchor);
+  const action = questAction(view, anchor, getBoundUri()?.stage === "meet");
   if (!actor.grounded || !canReachQuest(actor.feet, position)) {
     useHubQuestStore.setState({ message: "Walk closer to interact." });
   } else if (action.action) {
@@ -55,6 +57,7 @@ export function interactWithQuest(anchor: string): boolean {
 }
 
 export function cancelHubConversation(): boolean {
+  if (cancelUriConversation()) return true;
   const state = useHubQuestStore.getState();
   if (!state.view?.npc.owned) return false;
   if (!state.pending) void requestHubQuest("quest_cancel");

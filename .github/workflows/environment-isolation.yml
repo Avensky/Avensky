@@ -9,11 +9,20 @@ on:
       - "frontend/src/store/world/worldStore.ts"
       - "frontend/tests/harbor-quest*.test.mjs"
       - "frontend/tests/harbor-first-delivery-map.test.mjs"
+      - "frontend/tests/harbor-tech-yard-map.test.mjs"
+      - "frontend/tests/uri-prologue*.test.mjs"
       - "frontend/tests/deployment-environment.test.mjs"
       - "frontend/tests/session-recovery.test.mjs"
       - "frontend/tests/staging-session-close.test.mjs"
       - "frontend/tests/garage-session-navigation.test.mjs"
       - "frontend/tests/garage-drive-admission.test.mjs"
+      - "frontend/tests/garage-world-preload.test.mjs"
+      - "frontend/tests/garage-angled-clearance.test.mjs"
+      - "frontend/src/game/preview/garageDoorLayout.ts"
+      - "frontend/src/game/preview/garageParkingPhysics.ts"
+      - "frontend/src/game/dialogue/**"
+      - "frontend/src/game/modes/preloadWorldApproach.ts"
+      - "frontend/src/world/props/HarborStructures.tsx"
       - "deploy/staging-access/*.mjs"
       - "frontend/.env*"
       - "frontend/src/navigation/lanes/**"
@@ -34,6 +43,7 @@ on:
       - "avenlab-server/src/alpha/character.rs"
       - "avenlab-server/src/alpha/progression.rs"
       - "avenlab-server/src/harbor_delivery.rs"
+      - "avenlab-server/src/uri.rs"
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
       - "avenlab-server/src/world_sessions.rs"
@@ -45,6 +55,7 @@ on:
       - "avenlab-server/Cargo.*"
       - "packages/wardrobe-catalog/vehicle-drivers.json"
       - "packages/wardrobe-catalog/character-appearance.json"
+      - "packages/dialogue-catalog/uri*.json"
       - "compose.staging.yaml"
       - ".github/workflows/environment-isolation.yml"
   workflow_dispatch:
@@ -71,15 +82,15 @@ jobs:
           node scripts/build-harbor-gate.mjs --check
           node scripts/sync-world-builder-map.mjs
           cd frontend
-          node --test --test-concurrency=1 tests/garage-drive-admission.test.mjs tests/garage-departure-route.test.mjs
+          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-exchange.mjs --check
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
           node --test frontend/tests/driving-lanes.test.mjs frontend/tests/excavation.test.mjs
-      - name: Verify the shared delivery map and player controls
-        run: node --test --test-concurrency=1 tests/harbor-first-delivery-map.test.mjs tests/harbor-quest.test.mjs tests/harbor-quest-controls.test.mjs tests/hub-targeting.test.mjs
+      - name: Verify the shared Tech Yard, delivery and player controls
+        run: node --test --test-concurrency=1 tests/harbor-first-delivery-map.test.mjs tests/harbor-tech-yard-map.test.mjs tests/harbor-quest.test.mjs tests/harbor-quest-controls.test.mjs tests/uri-prologue.test.mjs tests/uri-prologue-controls.test.mjs tests/hub-targeting.test.mjs
         working-directory: frontend
       - name: Verify game recovery after reconnect and fresh sign-in
         run: node --test tests/session-recovery.test.mjs tests/staging-session-close.test.mjs tests/garage-session-navigation.test.mjs
@@ -107,6 +118,8 @@ jobs:
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml
           AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
+      - name: Meet Uri with two connected drivers in the shared yard
+        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/tech-yard.test.mjs
       - name: Verify game master permissions and world selection
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml game_master_
       - name: Verify saved body customization

@@ -9,6 +9,10 @@ import { HubQuestHud } from "./HubQuestHud";
 import { useHubQuestStore } from "./hubQuestStore";
 import { questAction } from "./hubQuestModel";
 import { useBoundHubQuest } from "./hubQuestBinding";
+import { useBoundUri } from "./uriPrologueBinding";
+import { URI_ANCHOR, uriAction } from "./uriPrologueModel";
+import { useUriStore } from "./uriPrologueStore";
+import { HubUriHud } from "./HubUriHud";
 import "./hubControls.css";
 
 function MoveStick() {
@@ -47,7 +51,7 @@ function MoveStick() {
   </div>;
 }
 
-export function HubHud({ drivingBrz, walking }: { drivingBrz: boolean; walking: boolean }) {
+export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; walking: boolean }) {
   const player = useNetworkStore(s => s.playerId);
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
@@ -56,21 +60,24 @@ export function HubHud({ drivingBrz, walking }: { drivingBrz: boolean; walking: 
   const noticeRevision = useHubStore(s => s.noticeRevision);
   const quest = useBoundHubQuest();
   const questPending = useHubQuestStore(s => s.pending);
+  const uri = useBoundUri(), uriPending = useUriStore(s => s.pending), handedKeys = useUriStore(s => s.line?.lineId === "uri.loan.001");
   const device = useMenuInputDevice();
   const touch = device === "touch" || isMobileBrowser();
-  if (!drivingBrz && !walking) return null;
-  const contextual = walking && target?.kind === "quest" && quest ? questAction(quest, target.id) : null;
-  const label = contextual?.label ?? (walking ? "Get in BRZ" : "Get out");
-  const reachable = drivingBrz || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
+  if (!drivingVehicle && !walking) return null;
+  const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
+  const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
+  const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
+  const waiting = questPending || uriPending;
   return <div className="hub-controls" data-walking={walking}>
+    <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
     {walking && touch && <MoveStick />}
     {walking && target && <p className="hub-target" aria-live="polite">{target.label}</p>}
     <ScreenNotice message={notice} eventId={noticeRevision} />
     <div className="hub-actions">
       {walking && touch && <button type="button" disabled={!grounded} onClick={jumpInHub}>Jump</button>}
-      {touch ? <button type="button" disabled={!reachable || pending || questPending} onClick={interactInHub}>{questPending ? "Waiting…" : label}</button>
-        : <p>{questPending ? "Waiting…" : reachable ? `${device === "controller" ? "Y" : "F"} · ${label}` : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked BRZ"}</p>}
+      {touch ? <button type="button" disabled={!reachable || pending || waiting} onClick={interactInHub}>{waiting ? "Waiting…" : label}</button>
+        : <p>{waiting ? "Waiting…" : reachable ? `${device === "controller" ? "Y" : "F"} · ${label}` : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}</p>}
     </div>
   </div>;
 }

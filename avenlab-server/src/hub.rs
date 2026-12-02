@@ -1,4 +1,4 @@
-//! Staging free-drive rooms can retain a parked BRZ and move its driver on foot.
+//! Staging free-drive rooms retain a parked road car and move its driver on foot.
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,11 @@ const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
 const RUN: f32 = 5.15;
 const INPUT_TICKS: u64 = 18;
+
+/// Advertised through social_state so controls and authority share one list.
+pub const WALKING_VEHICLES: [&str; 14] = ["ae86", "brz", "camaro", "supra", "sierra", "fortuner", "landcruiser",
+    "mini", "cx30", "enforcer", "interceptor", "charger70", "skyline34", "timecar"];
+pub fn supports_vehicle(id: &str) -> bool { WALKING_VEHICLES.contains(&id) }
 
 pub fn available(world: &crate::social::model::World) -> bool {
     world.mode.is_none() && world.listed && world.password_hash.is_none()
@@ -82,10 +87,13 @@ fn supported_exit(physics: &PhysicsWorld, player: &str) -> Option<(Vector<f32>, 
 
 impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
+    pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
+        self.walkers.get(id).map(|actor| [actor.feet.x, actor.feet.y, actor.feet.z])
+    }
     /// Interactions use the simulated walker, including the vertical layer.
     /// A client's displayed marker, cached position or parked car is not proof.
     pub fn validate_reach(&self, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
-        let actor = self.walkers.get(id).ok_or("Step out of your BRZ to interact.")?;
+        let actor = self.walkers.get(id).ok_or("Step out of your car to interact.")?;
         if !actor.grounded || physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
         let target = Vector::from(target);
         let delta = actor.feet - target;
@@ -144,14 +152,14 @@ impl Hub {
     }
 
     pub fn interact(&mut self, id: &str, target: Option<&str>, physics: &mut PhysicsWorld) -> Result<(), &'static str> {
-        if physics.is_defeated(id) { return Err("Wait for your BRZ to recover."); }
-        let vehicle = physics.vehicles.get(id).ok_or("Spawn your BRZ first.")?;
-        let body = physics.bodies.get(vehicle.body).ok_or("The BRZ is unavailable.")?;
+        if physics.is_defeated(id) { return Err("Wait for your car to recover."); }
+        let vehicle = physics.vehicles.get(id).ok_or("Spawn your car first.")?;
+        let body = physics.bodies.get(vehicle.body).ok_or("The car is unavailable.")?;
         if body.linvel().norm() > 1.0 || (body.rotation() * Vector::y()).y < 0.8 {
-            return Err("Stop your BRZ on its wheels first.");
+            return Err("Stop your car on its wheels first.");
         }
         if let Some(actor) = self.walkers.get(id) {
-            if target != Some(id) { return Err("Select your parked BRZ."); }
+            if target != Some(id) { return Err("Select your parked car."); }
             let nearby = [1.0, -1.0].into_iter().any(|side| {
                 let door = *body.translation() + body.rotation() * Vector::new(
                     side * (vehicle.config.chassis_half_extents[0] + 0.12), 0.0, -0.18);
@@ -164,10 +172,10 @@ impl Hub {
                     &Ray::new(Point::from(origin), reach / distance), distance - 0.07, true,
                     QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body)).is_none()
             });
-            if !actor.grounded || !nearby { return Err("Stand beside your BRZ door."); }
+            if !actor.grounded || !nearby { return Err("Stand beside your car door."); }
             self.remove(id);
         } else {
-            let (feet, yaw) = supported_exit(physics, id).ok_or("No clear ground beside your BRZ.")?;
+            let (feet, yaw) = supported_exit(physics, id).ok_or("No clear ground beside your car.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
                 speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0 });
             park(physics, id);

@@ -2,12 +2,13 @@
 export const INEZ_ANCHOR = "quest-inez";
 export const SHIPMENT_ANCHOR = "quest-inez-shipment";
 export const DELIVERY_TITLE = "First Delivery";
+export const formatAvenBits = (amount: number): string => `${amount.toLocaleString()} AVB`;
 export type QuestPosition = [number, number, number];
 export type HubQuestView = {
   id: "borrowed_keys.q04";
   career_id: string;
   stage: "available" | "collect" | "deliver" | "complete";
-  cash: number;
+  cash: number; // Persisted/network compatibility key; displayed as AvenBits (AVB).
   reward: number;
   world_id: number;
   revision: string;
@@ -54,7 +55,7 @@ export function questDestination(view: HubQuestView): QuestPosition | null {
   return view.stage === "complete" ? null : view.stage === "collect" ? view.shipment.position : view.npc.position;
 }
 
-export function questAction(view: HubQuestView, anchor: string): { label: string; action: string | null } {
+export function questAction(view: HubQuestView, anchor: string, meetUriFirst = false): { label: string; action: string | null } {
   if (anchor === SHIPMENT_ANCHOR) {
     if (!view.shipment.available) return { label: "Waiting for shipment", action: null };
     if (view.stage !== "collect") return { label: view.stage === "available" ? "Talk to Inez first" : "Quay shipment", action: null };
@@ -63,6 +64,7 @@ export function questAction(view: HubQuestView, anchor: string): { label: string
   if (anchor !== INEZ_ANCHOR) return { label: "", action: null };
   if (view.npc.busy && !view.npc.owned) return { label: "Inez is with another driver", action: null };
   if (!view.npc.owned) return { label: "Talk to Inez", action: "quest_talk" };
+  if (meetUriFirst) return { label: "I'll speak to Uri", action: "quest_cancel" };
   if (view.stage === "available") return { label: "Accept delivery", action: "quest_accept" };
   if (view.stage === "deliver") return { label: "Hand over parts", action: "quest_deliver" };
   return { label: "Finish talking", action: "quest_cancel" };
@@ -70,7 +72,7 @@ export function questAction(view: HubQuestView, anchor: string): { label: string
 
 export function questDialogue(view: HubQuestView): string {
   switch (view.stage) {
-    case "available": return "A customer's car is waiting on a part. Bring the marked crate from the quay to my counter? Five hundred Cash for the delivery.";
+    case "available": return "A customer's car is waiting on a part. Bring the marked crate from the quay to my counter? Five hundred AvenBits for the delivery.";
     case "collect": return view.shipment.available ? "The marked crate is at the quay. I'll keep the kettle warm." : "Another driver got that shipment. There's another on its way. Take your time.";
     case "deliver": return "There it is. Set those parts down and we'll get that car moving again.";
     case "complete": return "You kept your word. That counts for a lot around here. Thanks for the help.";
@@ -78,21 +80,30 @@ export function questDialogue(view: HubQuestView): string {
 }
 
 /** A delayed result must not roll back the shared state that arrived after it. */
-export function newerQuest(current: HubQuestView | null, next: HubQuestView) {
+type SequencedQuest = Pick<HubQuestView, "world_id" | "career_id" | "revision" | "sequence">;
+export function newerQuest(current: SequencedQuest | null, next: SequencedQuest) {
   return !current || current.world_id !== next.world_id || current.career_id !== next.career_id ||
     next.sequence > current.sequence || next.sequence === current.sequence && next.revision === current.revision;
 }
 
-export function questMatchesMap(view: HubQuestView, map: {
+export type QuestMap = {
   map_id: string; map_revision?: string; cell: [number, number]; layout: { kind: string; origin?: [number, number] };
   authored_layout?: { objects: readonly { id: string; position: QuestPosition; yaw: number }[] };
-} | null | undefined) {
-  if (!map || map.map_id !== "harbor_gate" || map.map_revision !== view.revision || !map.layout || !map.cell) return false;
-  const npc = map.authored_layout?.objects.find(object => object.id === INEZ_ANCHOR);
-  const shipment = map.authored_layout?.objects.find(object => object.id === SHIPMENT_ANCHOR);
+};
+export function questAnchorsMatch(revision: string, map: QuestMap | null | undefined, anchors: readonly { id: string; position: QuestPosition; yaw?: number }[]) {
+  if (!map || map.map_id !== "harbor_gate" || map.map_revision !== revision || !map.layout || !map.cell) return false;
   const origin = map.layout.kind === "fixed_grid" ? map.layout.origin : [0, 0];
   if (!origin) return false;
   const offset = [origin[0] * map.cell[0], 0, origin[1] * map.cell[1]];
   const same = (local: QuestPosition, world: QuestPosition) => local.every((coordinate, index) => Math.abs(coordinate + offset[index] - world[index]) < .001);
-  return Boolean(npc && shipment && same(npc.position, view.npc.position) && same(shipment.position, view.shipment.position) && Math.abs(npc.yaw - view.npc.yaw) < .001);
+  return anchors.every(anchor => {
+    const object = map.authored_layout?.objects.find(object => object.id === anchor.id);
+    return Boolean(object && same(object.position, anchor.position) && (anchor.yaw === undefined || Math.abs(object.yaw - anchor.yaw) < .001));
+  });
+}
+export function questMatchesMap(view: HubQuestView, map: QuestMap | null | undefined) {
+  return questAnchorsMatch(view.revision, map, [
+    { id: INEZ_ANCHOR, position: view.npc.position, yaw: view.npc.yaw },
+    { id: SHIPMENT_ANCHOR, position: view.shipment.position },
+  ]);
 }

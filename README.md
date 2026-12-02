@@ -41,7 +41,9 @@ The [world and quest roadmap](docs/WORLD_ROADMAP.md) organizes the next developm
 
 Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/QUEST_PIPELINE.md), [character creation and future models](docs/CHARACTER_CREATION_PLAN.md), and [the full story and progression plan](docs/STORY_PROGRESSION.md). These are development plans. The [staging open-world guide](docs/STAGING_OPEN_WORLD.md) distinguishes existing behavior from remaining work.
 
-[First Delivery](docs/FIRST_DELIVERY.md) starts that work with Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time $500 Cash reward saved to the character career. It is the Q04 pilot; the borrowed-car opening, rookie race and complete campaign remain later milestones.
+[AVENSKY TECH Yard](docs/TECH_YARD.md) introduces the shared three-bay starter business and Uri's voiced delivery offer. His recorded shop-car loan leads into [First Delivery](docs/FIRST_DELIVERY.md): Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time 500 AVB reward saved to the character career. Existing delivery careers remain compatible. The rookie race, first vehicle title and complete campaign remain later milestones.
+
+The game currency is **AvenBits (AVB)**, with a Bitcoin-inspired identity. Existing balances and receipts keep their amounts under the compatible serialized `cash` fields; match Credits remain unchanged. Continue the economy work in [AvenBits and existing Credits](docs/STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits). [Store bundles](docs/STORY_PROGRESSION.md#future-avenbits-store-bundles) are planned future work.
 
 ## Verification
 

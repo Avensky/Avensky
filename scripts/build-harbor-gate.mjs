@@ -5,6 +5,7 @@ import { exportedSpawns } from "../frontend/src/worldBuilder/document/spawnDocum
 import { garageDoorWallPanels } from "../frontend/src/game/preview/garageDoorLayout.ts";
 import { gateApproachBoxes, harborGateOrigin } from "../frontend/src/game/preview/harborGateApproach.ts";
 import { outfitFirstDelivery } from "../frontend/src/worldBuilder/generation/harborFirstDelivery.ts";
+import { outfitTechYard } from "../frontend/src/worldBuilder/generation/harborTechYard.ts";
 const blocks = new URL("../avenlab-server/src/assets/blocks/", import.meta.url);
 const map = JSON.parse(readFileSync(new URL("harbor_canal_blue_colliders.json", blocks)));
 const layout = map.authored_layout;
@@ -22,7 +23,7 @@ function output(path, data) {
 delete map.quickplay;
 map.map_id = layout.map_id = "harbor_gate";
 layout.title = "Harbor Gate";
-map.metadata = { ...map.metadata, name: layout.title, description: "The starting quay. Meet Inez at the parts workshop and collect a shared shipment beside the canal." };
+map.metadata = { ...map.metadata, name: layout.title, description: "Start at the shared AVENSKY TECH yard, meet Uri, then find Inez at the parts workshop and collect a shared shipment beside the canal." };
 function box(id, name, pos, size, color, solid = true) {
     const item = { id: "gate-" + id, name, piece: "block", position: [ox + pos[0], oy + pos[1], oz + pos[2]],
         size, color, solid, yaw: 0, locked: false, parts: [{ shape: "box", position: [0, .5, 0], size: [1, 1, 1] }] };
@@ -68,10 +69,7 @@ for (const [id, x, z, width, depth] of [
         parts: [{shape: "box", position: [0,.5,0], size: [1,1,1]}]});
 }
 outfitFirstDelivery(layout);
-// The authored parking rig and road cars face +Z at zero yaw. Both teams draw from the same collision-checked queue.
-layout.spawns = ["red", "blue"].flatMap(team => Array.from({ length: 10 }, (_, i) => ({
-    id: "spawn-" + team + "-" + i, team, yaw: 0, position: [ox + (i % 2 === 0 ? 0 : 7), oy, oz + 13 + Math.floor(i / 2) * 8],
-})));
+outfitTechYard(layout);
 map.team_spawns = exportedSpawns(layout);
 map.visuals = []; // The authored district supplies its own service garages.
 output(new URL("harbor_gate_colliders.json", blocks), map);

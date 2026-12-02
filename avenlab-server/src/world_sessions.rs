@@ -55,6 +55,12 @@ impl WorldRuntime {
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
+    pub fn hub_feet(&self, id: &str) -> Option<[f32; 3]> { self.hub.as_ref()?.feet(id) }
+    pub fn uri_definition(&self) -> Option<crate::uri::Definition> {
+        self.hub.as_ref()?;
+        if self.round.is_some() { return None; }
+        crate::uri::Definition::resolve(&self.physics)
+    }
     pub fn quest_definition(&self) -> Option<crate::harbor_delivery::Definition> {
         self.hub.as_ref()?;
         if self.round.is_some() { return None; }
@@ -79,8 +85,10 @@ impl WorldRuntime {
     pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
         if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
-        let entity = self.game.entities.get_mut(id).ok_or("Spawn your BRZ first.")?;
-        if entity.vehicle_id.as_deref() != Some("brz") { return Err("Select the BRZ in the garage first."); }
+        let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
+        if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
+            return Err("Choose a supported road car in the garage before getting out.");
+        }
         hub.interact(id, target, &mut self.physics)?;
         entity.last_packet = None;
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
@@ -221,6 +229,9 @@ impl WorldRuntime {
         let team = entity.team;
         let newly_spawned = !self.physics.vehicles.contains_key(id);
         let handle = if let Some(current) = self.physics.vehicles.get(id) {
+            if entity.vehicle_id.as_deref() != Some(vehicle) {
+                return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
+            }
             current.body
         } else {
             self.physics
@@ -538,7 +549,7 @@ mod tests {
         assert_eq!(serde_json::to_value(world.physics.map_snapshot().unwrap()).unwrap()["sky"], "foggy_day");
     }
     #[test]
-    fn staging_harbor_gate_arrivals_share_one_quay_without_stacking() {
+    fn staging_harbor_gate_arrivals_share_one_yard_without_stacking() {
         let mut data = crate::social::model::SocialData::default();
         data.ensure_garage_hub().unwrap();
         let next = data.next_world;
@@ -546,7 +557,7 @@ mod tests {
         assert_eq!(data.next_world, next);
         let room = data.worlds.values().find(|world| world.is_garage_hub()).unwrap();
         let mut world = WorldRuntime::new(room.id, &room.map).unwrap();
-        let mut pads = Vec::<[f32; 2]>::new();
+        let mut bodies = Vec::<RigidBodyHandle>::new();
         for i in 0..room.max_players {
             let id = format!("harbor-{i}");
             let (tx, _rx) = crate::outbox::channel();
@@ -554,10 +565,15 @@ mod tests {
             let (_input, inputs) = watch::channel(None);
             world.join(&id, tx, frame, inputs, None, room.max_players);
             world.spawn(&id, "brz").unwrap();
-            let pos = world.physics.bodies[world.physics.vehicles[&id].body].translation();
+            let handle = world.physics.vehicles[&id].body;
+            let pos = world.physics.bodies[handle].translation();
             assert!((-64.0..-44.0).contains(&pos.x) && (-278.0..-229.0).contains(&pos.z));
-            assert!(pads.iter().all(|p| (p[0] - pos.x).hypot(p[1] - pos.z) > 6.0));
-            pads.push([pos.x, pos.z]);
+            for other in &bodies {
+                let a = &world.physics.colliders[world.physics.bodies[handle].colliders()[0]];
+                let b = &world.physics.colliders[world.physics.bodies[*other].colliders()[0]];
+                assert!(!rapier3d::parry::query::intersection_test(a.position(),a.shape(),b.position(),b.shape()).unwrap());
+            }
+            bodies.push(handle);
         }
     }
 

@@ -4,7 +4,7 @@
 
 Proposed base-game campaign and expansion framework, December 1, 2026
 
-A friend lends a struggling gearhead a car for one race. Winning opens a modest future: honest work, a vehicle of their own, people who remember them, and eventually a home. When a criminal business network threatens those people, the player uses the same driving skill, mechanical judgment, and local relationships that built that life to protect it.
+At AVENSKY TECH Yard, Uri gives a struggling gearhead a delivery job and lends them a shop car. A friend later offers a lucky opening in a rookie race. Winning opens a modest future: honest work, a vehicle of their own, people who remember them, and eventually a home. When a criminal business network threatens those people, the player uses the same driving skill, mechanical judgment, and local relationships that built that life to protect it.
 
 Two signature driving stories deepen that life: an AE86 tofu-delivery route down a mountain and an FR-S circuit around an original lake, with rock tunnels opening onto the water. They connect the player's daily livelihood to the racing culture that makes owning a car feel special.
 
@@ -41,6 +41,8 @@ Quiet preparation is the preferred approach because it protects witnesses, keeps
 
 ## 2. Recurring people
 
+**Uri, the creator and first employer — AVENSKY TECH.** A male creator persona who builds technology, knows the neighboring shops and needs a reliable delivery driver. He offers work before asking for loyalty: a quick introduction, a tossed set of keys and a practical first run. His three-bay Tech Yard is a shared starter business, with room for mechanic and body-shop friends to join later. The initial world avatar is provisional; later models can improve his likeness without changing the NPC's identity or saved progress. [The Tech Yard implementation](TECH_YARD.md) records the current loan and delivery boundary.
+
 **Nico Serrin, the friend — proposed new character.** A talented mechanic whose generosity outruns the workshop's margins. Nico gives the player a borrowed car and a race opportunity after seeing their ability. Nico is neither a secret crime boss nor a creditor waiting to betray them. They need help, make mistakes, and have their own unfinished restoration project. The eventual repayment should be something the player wants to do.
 
 **Sol, the close relationship — proposed story expansion of an existing contact.** Sol already belongs to the harbor's social circle. In this treatment, Sol helps document community events and has an independent ambition to record the neighborhood before redevelopment erases it. Their support includes practical help, humor, disagreement, and shared plans. Sol is the example used below; the production system can bind this role to a supported, established NPC relationship through an explicit player choice. A close friendship can carry the same story when the player declines romance.
@@ -65,7 +67,9 @@ If Sol is already participating in a visible outing, another interaction uses th
 
 ### The story entrance
 
-The opening takes place in the existing garage, preserving the continuity required by the [repository instructions](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/AGENTS.md). Nico has a race-ready car and a spare entry in a sanctioned novice harbor event after another entrant withdraws. Dev's local club has a modest restored road car as the winner's prize. Nico lends the race car; the prize is a different car that can legally become the player's.
+The opening starts in the existing garage and continues into the shared AVENSKY TECH Yard. Uri introduces the neighborhood through legitimate work: borrow a shop demonstrator, meet Inez, collect parts and finish the run. The practical exchange stays visible to nearby players; a short key-toss scene does not require a private instance. This opening job gives Nico a reason to notice the new driver.
+
+Nico then has a race-ready car and a spare entry in a sanctioned novice harbor event after another entrant withdraws. Dev's local club has a modest restored road car as the winner's prize. Nico lends the race car; the prize is a different car that can legally become the player's. Uri's delivery loan and Nico's race loan are recorded separately from that eventual title. The original Q01–Q25 identities remain stable; the new work introduction is a prologue rather than a renumbering of saved quests.
 
 The luck is getting the opportunity. Winning remains the player's achievement. Avoid a scripted crash that guarantees victory or a sudden challenge against an implausibly weak champion. A clear route, a novice field, allowed control assists, and retries let the player learn. The Rookie Cup can be a scheduled public event with other entrants, spectators, and one shared result for each heat. Event eligibility and assist rules are advertised consistently; one entrant cannot privately change the opposition or difficulty for everyone else. A lost heat can lead to practice, the next eligible heat, or the restoration route.
 
@@ -83,7 +87,7 @@ The road car is for the player's world life. Existing Tank, DPS, and Support kit
 | Lose and continue | Equivalent starter after a short restoration quest | Retry the cup later for its commemorative rewards |
 | Start with 3v3 | Basic road starter immediately | Play the origin later without resetting current cars, money, or relationships |
 
-Record one free starter grant per character. A quick-start or restoration player who later wins the cup receives its optional appearance, title, and the same one-time first-win bonus available to a story-first winner. They do not receive a duplicate saleable starter or a cash replacement. The cup win bonus has a separate claim identifier from ordinary race-completion rewards. Replaying an already rewarded origin is practice; the first eligible cup win remains claimable. Repeatable race events use their own validated result identifiers. The two starters share the same functional class; the story prize's early advantage is its history and appearance.
+Record one free starter grant per character. A quick-start or restoration player who later wins the cup receives its optional appearance, title, and the same one-time first-win bonus available to a story-first winner. They do not receive a duplicate saleable starter or an AvenBits replacement. The cup win bonus has a separate claim identifier from ordinary race-completion rewards. Replaying an already rewarded origin is practice; the first eligible cup win remains claimable. Repeatable race events use their own validated result identifiers. The two starters share the same functional class; the story prize's early advantage is its history and appearance.
 
 “Play your origin” can frame an out-of-order prologue as a remembered event. Its conversations must not overwrite relationships formed afterward. Do not replace an upgraded vehicle automatically or reset owned items to make a flashback look convincing.
 
@@ -97,13 +101,15 @@ Use the shared world for each step unless its particular physical state or story
 
 Story period: the arrival weekend. Main places: the existing garage, Quayside Circuit, Inez's shop, and the waterfront. Emotional movement: uncertainty becomes possibility.
 
+**Prologue. A Place to Start.** Arrive at the shared three-bay AVENSKY TECH Yard, meet Uri and accept a shop car for the first delivery run. A relaxed keys toss makes the trust tangible. The player keeps their created name, appearance and personality. Inez's existing delivery supplies the first working loop and AvenBits receipt in alpha; a later campaign integration must recognize that completed job instead of paying or resetting it again. Uri's loan ends as a work obligation when that receipt is committed. The next story opportunity is Nico's race invitation, not a sudden leap into crime.
+
 **01. A Seat at the Starting Line.** Nico finds the player working on something they cannot yet afford to finish. A late race withdrawal creates an opening. The player helps prepare the loaned car, chooses a personality-driven response, and takes a short guided drive through the real garage shutter into Harbor Gate. Nico points out the amber gantry and familiar workshop contacts. The reward is trust and access to a chance, not money.
 
 **02. One Lucky Shot.** The novice event uses Quayside Circuit. Ren notices the unfamiliar entrant. The race teaches readable checkpoints and clean overtaking. A public novice heat uses consistent rules for its entrants; a retry joins the next eligible heat, and separate practice can offer adjustable coaching. Winning earns the modest restored prize car. Losing keeps the retry and restoration routes available. The results board records what actually happened. The player earns the finish rather than watching a cutscene declare them talented.
 
 **03. Your Name on the Title.** On a win, Dev hands over the prize car and its history. On the restoration route, Nico hands over the completed basic starter and acknowledges the player's work and recorded race result. The car has worn trim and an imperfect finish, but the keys belong to the player. Choose a small decal, interior keepsake, or paint accent, then take Nico for a drive and return the loaner. This establishes the sentimental vehicle the player can keep throughout the campaign.
 
-**04. Enough for the Weekend.** Inez offers the first paid parts delivery. The player visits a working business and helps with a small roadside problem along the route. Completion opens a repeatable work board, pays the first Cash reward, and gives a reason to return to the shop. The city's people become useful acquaintances before any of them become mission informants.
+**04. Enough for the Weekend.** Inez offers the first paid parts delivery. The player visits a working business and helps with a small roadside problem along the route. Completion opens a repeatable work board, pays the first AvenBits reward, and gives a reason to return to the shop. The city's people become useful acquaintances before any of them become mission informants.
 
 **05. The Last Ride Home.** After the event, Sol needs a ride from the waterfront. A short detour and an unhurried conversation reveal their interest in the harbor's changing community. The player can be warm, awkward, funny, or reserved without being scored as the wrong personality. End at an overlook or quay bench. This is the first shared memory, with no automatic romance. The ordinary ride and conversation stay in the public world: nearby players remain visible, and Sol's movement follows the shared NPC availability rules.
 
@@ -151,7 +157,7 @@ Story period: recovery over the following days and weeks. Main places: establish
 
 **18. Night Shift.** A restricted facility contains the missing record. This is the first larger mission built around reconnaissance, support roles, readable patrols, and alternate approaches. Authored interactions can affect local lighting, camera coverage, doors, and alarms. Surveillance clips and proof of wrongdoing are different mission objects, so clearing one does not erase the other. A noisy escape remains possible and changes the response rather than instantly failing the entire campaign.
 
-**19. No More Borrowed Time.** Finish Nico's restoration and help secure the workshop's future. The project accepts a total $3,000 contribution or an equivalent chain of practical favors; all money, parts, and authored work from mission 10 count toward the remaining goal. The payoff is a shared drive and a workshop key, not a debt notice. In a later support scene, the player can lend Nico their own car, reversing the first act's gesture. Choosing an alternate vehicle preserves any sentimental favorite.
+**19. No More Borrowed Time.** Finish Nico's restoration and help secure the workshop's future. The project accepts a total 3,000 AVB contribution or an equivalent chain of practical favors; all money, parts, and authored work from mission 10 count toward the remaining goal. The payoff is a shared drive and a workshop key, not a debt notice. In a later support scene, the player can lend Nico their own car, reversing the first act's gesture. Choosing an alternate vehicle preserves any sentimental favorite.
 
 **20. Chain Reaction.** Corroborating records reach the reporter and outside investigator. Breakwater loses the ability to quietly pressure one shop at a time and accelerates a final move involving harbor contracts and displaced witnesses. The antagonist changes plans because the player achieved something. The next objective is to protect people and get the final proof into trusted hands before it can be buried.
 
@@ -214,7 +220,7 @@ A bridge above a road is not a junction. Mission destinations need a transport l
 
 ## 6. Racing references and signature driving quests
 
-Use recognizable racing traditions to give each activity a personality. Street Racing Syndicate leads the reference hierarchy, reflecting the requested childhood influence. Its [publisher description](https://store.steampowered.com/app/292410/Street_Racing_Syndicate/) emphasizes customized cars, aftermarket parts, Cash and street reputation, repair bills, and city and circuit events. Avensky's adaptation makes the player care about a particular build and the people who recognize it.
+Use recognizable racing traditions to give each activity a personality. Street Racing Syndicate leads the reference hierarchy, reflecting the requested childhood influence. Its [publisher description](https://store.steampowered.com/app/292410/Street_Racing_Syndicate/) emphasizes customized cars, aftermarket parts, cash and street reputation, repair bills, and city and circuit events. Avensky's adaptation makes the player care about a particular build and the people who recognize it.
 
 The day establishes a livelihood; the night gives the same people ambitions and rivalries. Nico prepares cars, Inez knows who needs a part, Dev finds affordable projects, Ren competes, and Sol documents the community. The player eventually recognizes a familiar lineup of cars before seeing the owners' names.
 
@@ -307,7 +313,7 @@ The sporting mood can evolve from clear daylight to a later dusk or light-rain v
 
 ### Rewards and world integration
 
-A tofu run counts as one eligible work activity and uses the proposed $400–$600 job range. The lake race uses the ordinary $450 completion reward and up to $150 for placement. A short drag heat receives a smaller reward budget based on the complete event's time; it does not pay a full ten-minute race purse for a few seconds of driving. These are alternatives within the same daily system, not additional daily currencies or stacked daily bonuses. Practice laps and repeat medal attempts give records and cosmetics under explicit one-time rules; they do not mint repeated story payouts.
+A tofu run counts as one eligible work activity and uses the proposed 400–600 AVB job range. The lake race uses the ordinary 450 AVB completion reward and up to 150 AVB for placement. A short drag heat receives a smaller reward budget based on the complete event's time; it does not pay a full ten-minute race purse for a few seconds of driving. These are alternatives within the same daily system, not additional daily currencies or stacked daily bonuses. Practice laps and repeat medal attempts give records and cosmetics under explicit one-time rules; they do not mint repeated story payouts.
 
 The mountain, lake, and expanded night scene are later content milestones after the Harbor opening works. Verify the AE86, FR-S, GT-R, and Charger assets and handling separately; the documented BRZ flow can prototype a road but does not establish those exact cars as ready. Build the lake road, tunnel interiors, portal openings, barriers, lanes, and collision together. Check both portals for invisible walls, support gaps, and wrong-level navigation. Public race closures can affect nearby travelers; publish their scope, waiting period or detours, and reopening, with matching shared navigation and collision. Use a separate instance only when the event has a specific approved isolation need, as defined in [World design](WORLD_DESIGN.md).
 
@@ -325,40 +331,50 @@ Give the player three planning questions: what must happen, who needs protection
 
 These interactions are bounded game mechanics with visible state changes. Camera damage does not magically delete stored proof, and a local panel does not switch off an entire city. A preserved original recording remains distinct from local surveillance. The UI makes the difference understandable before a choice matters.
 
-Detection should move through understandable stages: calm, suspicious, alerted, searching, then reduced pressure where the scenario allows it. A mistake can produce a detour, a chase, or a changed conversation. The preferred quiet route makes it easier to preserve evidence, trust, and lower repair costs; avoid giving far more Cash for eliminating enemies. Detection alone does not select a worse ending. A disciplined direct approach can protect everyone and achieve the strongest outcome.
+Detection should move through understandable stages: calm, suspicious, alerted, searching, then reduced pressure where the scenario allows it. A mistake can produce a detour, a chase, or a changed conversation. The preferred quiet route makes it easier to preserve evidence, trust, and lower repair costs; avoid giving far more AvenBits for eliminating enemies. Detection alone does not select a worse ending. A disciplined direct approach can protect everyone and achieve the strongest outcome.
 
 Do not grade casual phone players against tiny visual details. Use clear icons, readable sight indicators, controller focus, assisted targeting options where relevant, reduced-motion presentation, and resumable checkpoints. Optional challenges can reward mastery without blocking the story.
 
 ## 8. Money, daily life, vehicles, and houses
 
-### Everyday Cash and existing Credits
+### Everyday AvenBits and existing Credits
 
-Use Cash, displayed with $, for legitimate work, road vehicles, road upgrades, operating expenses, and housing. Keep the existing milestone Credits balance and its cosmetic uses intact, as defined in the [progression implementation](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/avenlab-server/src/alpha/progression.rs). There is no exchange between the two in the proposed alpha design. This protects earned progression while allowing the new daily economy to be tested independently.
+Use **AvenBits (AVB)**, displayed as **500 AVB**, for legitimate work, road vehicles, road upgrades, operating expenses, and housing. The Bitcoin-inspired identity belongs to Avensky's fictional game currency, managed by the game server and intended for both play rewards and future store bundles. Keep the existing milestone Credits balance and its cosmetic uses intact, as defined in the [progression implementation](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/avenlab-server/src/alpha/progression.rs). There is no exchange between AvenBits and Credits in the proposed alpha design.
 
-Every figure below is a prototype balance target, not a current game payout or measured playtime. Measure earnings per minute including travel, queue time, contested-objective or respawn waits, failures, and routine costs before committing to these prices.
+The current Inez delivery grants **500 AVB once**. Renaming the displayed currency preserves every saved unit one for one: the serialized `cash` field, integer amounts, stable career IDs, quest receipts, and grant identifiers stay unchanged. Existing Credits are unaffected. A returning player sees their existing balance under the new name; the presentation change never grants the delivery reward again.
 
-| Eligible activity | Target duration | Proposed Cash |
+The broader rewards and prices below are prototype balance targets, not additional implemented payouts or measured playtime. Measure earnings per minute including travel, queue time, contested-objective or respawn waits, failures, and routine costs before committing to these prices.
+
+| Eligible activity | Target duration | Proposed AvenBits |
 | --- | --- | --- |
-| Parts delivery, roadside assistance, or workshop job | 8–12 minutes | $400–$600 |
-| Completed sanctioned race | 8–12 minutes | $450 plus up to $150 for placement |
-| Validated completed 3v3 match | Approximately 10–12 minutes, excluding queue | $450 plus $150 for a win |
-| Optional daily, any three eligible activities | Across an ordinary session | $300 once per daily period |
-| First completion of a story mission | Mission dependent | Individually budgeted; often access, trust, or an item instead of Cash |
+| Parts delivery, roadside assistance, or workshop job | 8–12 minutes | 400–600 AVB |
+| Completed sanctioned race | 8–12 minutes | 450 AVB plus up to 150 AVB for placement |
+| Validated completed 3v3 match | Approximately 10–12 minutes, excluding queue | 450 AVB plus 150 AVB for a win |
+| Optional daily, any three eligible activities | Across an ordinary session | 300 AVB once per daily period |
+| First completion of a story mission | Mission dependent | Individually budgeted; often access, trust, or an item instead of AvenBits |
 
-A representative 40-minute session assumes three activities averaging $500: $1,500 income plus a $300 daily bonus, minus $150 routine expenses, leaves $1,650. Without that daily bonus, the same activities leave $1,350. The bonus is available once in a daily period, so multiple sessions on the same day cannot all assume it. These totals exclude optional purchases and recurring housing costs.
+A representative 40-minute session assumes three activities averaging 500 AVB: 1,500 AVB income plus a 300 AVB daily bonus, minus 150 AVB routine expenses, leaves 1,650 AVB. Without that daily bonus, the same activities leave 1,350 AVB. The bonus is available once in a daily period, so multiple sessions on the same day cannot all assume it. These totals exclude optional purchases and recurring housing costs.
 
-| Purchase or milestone | Prototype Cash cost | Whole 40-minute saving sessions |
+| Purchase or milestone | Prototype AvenBits cost | Whole 40-minute saving sessions |
 | --- | --- | --- |
-| Useful starter adjustment | $600 | 1 |
-| Substantial starter upgrade | $2,400 | 2 |
-| Contribution to Nico's project | $3,000 | 2–3, or an authored work alternative |
-| Rental move-in package | $3,500 | 3 |
-| Practical second vehicle | $8,000 | 5–6 |
-| Specialist road vehicle | $16,000 | 10–12 |
-| Desirable performance vehicle | $28,000 | 17–21 |
-| Modest owned home | $60,000 | 37–45 |
+| Useful starter adjustment | 600 AVB | 1 |
+| Substantial starter upgrade | 2,400 AVB | 2 |
+| Contribution to Nico's project | 3,000 AVB | 2–3, or an authored work alternative |
+| Rental move-in package | 3,500 AVB | 3 |
+| Practical second vehicle | 8,000 AVB | 5–6 |
+| Specialist road vehicle | 16,000 AVB | 10–12 |
+| Desirable performance vehicle | 28,000 AVB | 17–21 |
+| Modest owned home | 60,000 AVB | 37–45 |
 
-The lower saving count assumes one daily bonus per session on separate eligible days; the upper count assumes none. Counts start from $0, save all net earnings, and round up. The home target is approximately 25–30 hours of earning before other purchases. That is a balancing hypothesis, not an acceptable grind by definition. Test whether it feels worthwhile and lower it if it delays the intended life fantasy.
+The lower saving count assumes one daily bonus per session on separate eligible days; the upper count assumes none. Counts start from 0 AVB, save all net earnings, and round up. The home target is approximately 25–30 hours of earning before other purchases. That is a balancing hypothesis, not an acceptable grind by definition. Test whether it feels worthwhile and lower it if it delays the intended life fantasy.
+
+### Future AvenBits store bundles
+
+A later store can offer AvenBits bundles for the same spendable game balance. Bundle sizes, prices, checkout, fulfillment, refunds, and storefront support remain future work; the currency rename does not implement purchases. Keep ordinary earning and the zero-balance recovery path useful. Buying a bundle does not complete a quest, buy a relationship, duplicate a starter grant, or strengthen the existing 3v3 combat kits.
+
+Fulfillment must be server validated against the payment provider's confirmed purchase, including the authoritative catalog product, quantity, charged amount and currency, payment status, account, and intended character career. Bind that destination when the purchase starts so changing the active character during checkout cannot redirect it. An immutable purchase receipt, uniquely keyed by provider and order or transaction ID, records the allocation. One transaction in the existing game database records the receipt, appends the grant, and changes the balance. Duplicate delivery notifications and client retries return the existing result. A checkout redirect or client-supplied amount is not proof of payment.
+
+Before paid fulfillment launches, add an auditable AvenBits ledger that records each entry's origin: quest, race, daily, store purchase, or an explicitly linked adjustment. Preserve stable source event IDs, account and career identity, signed balance changes, and committed purchase state so reconnects, failed responses, and payment reconciliation cannot create or lose units. Introduce existing balances through a one-time opening entry that preserves their value and the existing reward receipts; do not fabricate historical purchases. Reconcile provider receipts against committed ledger entries, and represent refunds through idempotent linked reversals under a published policy. Keep that work in the established career database, with earned and purchased origins traceable even when the display shows one total. These are prerequisites for a future store, not claims about an implemented ledger or payment service.
 
 ### Dailies should support a routine
 
@@ -366,7 +382,7 @@ Offer one modest daily bonus for any three eligible activities. Three 3v3 matche
 
 Rotate familiar jobs with small authored changes: Inez needs a different part, a customer has repaired the car from a previous visit, Dev finds an unusual wagon, or a business the player helped adds a delivery stop. A job should reveal something about the neighborhood. Larger autonomous business growth can build on this later.
 
-At zero Cash, the player retains a usable starter or free loaner, basic recovery, and a way to accept work. Mission-critical transport and rescue resources are supplied. Costs should create choices without trapping the player outside the game.
+At zero AvenBits, the player retains a usable starter or free loaner, basic recovery, and a way to accept work. Mission-critical transport and rescue resources are supplied. Costs should create choices without trapping the player outside the game.
 
 ### Housing is a progression, not an entry fee
 
@@ -378,11 +394,11 @@ For the first housing pilot, use a one-time rental package while recurring rent 
 
 Build missions 01–05 as a complete first chapter. Target approximately 45–75 minutes for a new player, then measure it. This alpha milestone proves the beginning of the larger vanilla game. The full campaign, the surrounding ridge and lake, and an attainable housing purchase path remain part of the intended base-game scope. Operational trolley service can follow when the world needs it.
 
-The playable result is: create or select a character, meet Nico in the existing garage, borrow the car, drive into Harbor Gate, complete the novice race, own a starter, earn Cash through Inez, share a meaningful conversation, return home, and resume correctly after reconnecting. The separate 3v3 start grants its basic road vehicle once and preserves existing match kits.
+The playable result is: create or select a character, depart the garage into the shared AVENSKY TECH Yard, meet Uri, accept the shop-car loan, earn the first AvenBits through Inez, take Nico's novice-race opportunity, own a starter, share a meaningful conversation, return home, and resume correctly after reconnecting. Carry the existing Inez receipt into that campaign sequence without repeating its payout. The separate 3v3 start grants its basic road vehicle once and preserves existing match kits.
 
-The necessary foundations are authoritative race checkpoints and results; per-character quest progress; one-time starter ownership; a Cash ledger; durable authored relationship milestones; and clear handoffs from the private garage into the shared world, with separate admission only for justified story scenes. Extend the existing account and character persistence rather than creating a separate login or economy database.
+The necessary foundations are authoritative race checkpoints and results; per-character quest progress; one-time starter ownership; an AvenBits ledger; durable authored relationship milestones; and clear handoffs from the private garage into the shared world, with separate admission only for justified story scenes. Extend the existing account and character persistence rather than creating a separate login or economy database.
 
-Every grant needs a stable event identifier and one server transaction that checks eligibility, changes the quest state, and records its vehicle or Cash reward. Reconnection should resume a checkpoint. A repeated completion request should return the already-granted result. A client mission notification is presentation, not proof that money should be created. The authoritative design and claim/respawn semantics belong to [Quest pipeline](QUEST_PIPELINE.md); this story document does not define a competing implementation.
+Every grant needs a stable event identifier and one server transaction that checks eligibility, changes the quest state, and records its vehicle or AvenBits reward. Reconnection should resume a checkpoint. A repeated completion request should return the already-granted result. A client mission notification is presentation, not proof that money should be created. The authoritative design and claim/respawn semantics belong to [Quest pipeline](QUEST_PIPELINE.md); this story document does not define a competing implementation.
 
 Keep race-prize selection, close-contact story binding, and monetary rewards scoped to stable character career IDs. Preserve saved outfits, vehicles, progression Credits, and existing social IDs. Implement any necessary migration explicitly.
 
@@ -392,7 +408,7 @@ Keep race-prize selection, close-contact story binding, and monetary rewards sco
 - A losing player can retry or take the restoration route without being stranded or charged a prohibitive cost.
 - A 3v3-first player receives the basic road car immediately; the competitive role kits and their statistics remain intact.
 - Returning from 3v3 to the origin does not duplicate vehicles, reset upgraded cars, or overwrite newer relationships.
-- Cash, vehicle ownership, quest state, and story relationship milestones survive reconnecting and changing devices once server persistence is implemented.
+- AvenBits, vehicle ownership, quest state, and story relationship milestones survive reconnecting and changing devices once server persistence is implemented.
 - The garage departure reaches the admitted Harbor Gate revision with the same selected character and expected vehicle; failed admission remains recoverable.
 - Race checkpoints and job destinations use the correct road level after world edits; a closed bridge triggers a valid detour or blocks a disconnected event.
 - Ordinary work, conversations, and the first shared outing retain nearby player visibility; a personal quest or romance does not silently create a private copy.
@@ -489,9 +505,9 @@ The character grows by recognizing limits and sharing responsibility. Helpful en
 
 ### One life across every city
 
-- **Carry the same career.** Preserve identity, Cash, Credits, vehicles, upgrades, homes, furniture, relationships, and recorded choices. A new city does not issue a second starter entitlement or repeat a claimed origin reward.
-- **Keep earnings coherent.** Use the existing Cash economy across regions. Compare net earnings per minute, including travel and required costs, so familiar Harbor jobs remain useful. The daily bonus is once per career per daily period across all cities. Budget new one-time quest rewards explicitly.
-- **Make arrival and return practical.** Provide a first-trip allowance, temporary accommodation, parking, and any required non-saleable specialist loaner. A zero-Cash player can work and return home. Owning another property is optional.
+- **Carry the same career.** Preserve identity, AvenBits, Credits, vehicles, upgrades, homes, furniture, relationships, and recorded choices. A new city does not issue a second starter entitlement or repeat a claimed origin reward.
+- **Keep earnings coherent.** Use the existing AvenBits economy across regions. Compare net earnings per minute, including travel and required costs, so familiar Harbor jobs remain useful. The daily bonus is once per career per daily period across all cities. Budget new one-time quest rewards explicitly.
+- **Make arrival and return practical.** Provide a first-trip allowance, temporary accommodation, parking, and any required non-saleable specialist loaner. A player with zero AvenBits can work and return home. Owning another property is optional.
 - **Preserve home.** Travel leaves the player's existing residence and possessions intact. Activity in an expansion counts as activity for any future housing rules. Each city has a clear return route, and returning to Harbor remains meaningful after the credits.
 - **Continue actual relationships.** Use calls, visits, shared outings, and dialogue that remembers earlier choices. Avoid automatically choosing a new partner or moving every old contact to the new city. Local leads retain their own goals and authority. Personal relationship records remain distinct from the shared visible NPC; cross-city visits follow the public actor's availability and travel rules.
 - **Keep ordinary city life shared.** Expansion work, dates, racing communities, and eligible event objectives use the same public-world and contention policies as Harbor. Loading a different city is not a reason to isolate each quester. Only a specific incompatible scene or historical version justifies a separate instance.
@@ -521,7 +537,7 @@ The [repository instructions](https://github.com/Avensky/Avensky/blob/f69272f794
 
 The [open-world staging guide](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/docs/STAGING_OPEN_WORLD.md) identifies Harbor Gate, Quayside Circuit, Harbor Exchange, elevation-aware transport authoring, and neighborhood frontage tools. It explicitly lists timed races, multiplayer traffic, passenger trolley service, and home ownership as future work. Hub queuing is also described as a planned update.
 
-The [progression implementation](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/avenlab-server/src/alpha/progression.rs) starts Credits at zero, awards 5 at each tenth level and 25 at prestige, and prices existing paid skins at 50, 75, and 100 Credits. This is why the proposed world Cash does not silently replace that balance.
+The [progression implementation](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/avenlab-server/src/alpha/progression.rs) starts Credits at zero, awards 5 at each tenth level and 25 at prestige, and prices existing paid skins at 50, 75, and 100 Credits. This is why AvenBits remains separate from that balance.
 
 The [alpha mode documentation](https://github.com/Avensky/Avensky/blob/f69272f79491e07dbc1e5a1006819ee79676b474/avenlab-server/src/alpha/README.md) describes three-player teams with exactly one Tank, DPS, and Support. The origin race is separate from this competitive mode.
 

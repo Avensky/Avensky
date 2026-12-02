@@ -2,8 +2,9 @@ import { canDrive } from "../../controls/inputRouting";
 import { socket } from "../../net/rustSocket";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { hubEnabled, useHubStore } from "./hubStore";
+import { hubEnabled, supportsHubWalking, useHubStore } from "./hubStore";
 import { interactWithQuest } from "./hubQuestClient";
+import { interactWithUri } from "./uriPrologueClient";
 
 type Device = "keyboard" | "gamepad" | "touch";
 const intent = new Map<Device, { x: number; z: number; run: boolean }>();
@@ -12,12 +13,12 @@ let lastMotion = 0;
 let request = 0;
 let cameraYaw = 0;
 
-export function hubMode(): "foot" | "brz" | null {
+export function hubMode(): "foot" | "vehicle" | null {
   if (!hubEnabled) return null;
   const connection = useNetworkStore.getState(), hub = useHubStore.getState();
   if (!connection.connected || hub.world === null || hub.world !== connection.room_id) return null;
   if (connection.playerId && hub.actors[connection.playerId]) return "foot";
-  return connection.getMe()?.vehicle_id === "brz" ? "brz" : null;
+  return supportsHubWalking(connection.getMe()?.vehicle_id) ? "vehicle" : null;
 }
 
 export function setHubMove(device: Device, x: number, z: number, run = false) {
@@ -67,11 +68,11 @@ export function interactInHub() {
     releaseHubMove();
     useInputStore.getState().releaseControls();
     useHubStore.setState({ selected: target });
-    interactWithQuest(target.id);
+    if (!interactWithUri(target.id)) interactWithQuest(target.id);
     return;
   }
   if (mode === "foot" && (target?.id !== player || !target.reachable)) {
-    useHubStore.setState(state => ({ notice: "Select your parked BRZ and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
+    useHubStore.setState(state => ({ notice: "Select your parked car and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
   }
   const id = ++request;
@@ -80,7 +81,7 @@ export function interactInHub() {
   useHubStore.setState({ pending: id, notice: null });
   socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: mode === "foot" ? target?.id : null }));
   window.setTimeout(() => {
-    if (useHubStore.getState().pending === id) useHubStore.setState({ pending: null, notice: "Try again when the BRZ is stopped." });
+    if (useHubStore.getState().pending === id) useHubStore.setState({ pending: null, notice: "Try again when your car is stopped." });
   }, 1500);
 }
 

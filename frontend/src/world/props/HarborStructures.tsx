@@ -1,5 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
+import { assetAvailable } from "../../assets/runtimeAssets";
 import {
   Suspense,
   useLayoutEffect,
@@ -182,6 +183,7 @@ export function HarborBuildings({
   fallback: ReactNode;
 }) {
   if (!items.length) return null;
+  if (!assetAvailable(HARBOR_FACADES)) return fallback;
   return (
     <AssetBoundary fallback={fallback}>
       <Suspense fallback={fallback}>
