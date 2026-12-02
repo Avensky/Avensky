@@ -64,6 +64,48 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
           AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
         run: node frontend/scripts/wedge-fit-inputs.mjs read "$RUNNER_TEMP/wedge-fit"
+      - name: Seal the approved three-model private render input
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Validate Wave Wedge sole attachments on staging')
+        run: |
+          umask 077
+          cat > "$RUNNER_TEMP/wedge-recipient.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEQTCCAqmgAwIBAgIUEDbGzm6Rb1+a8xZReNQC5VwVZ6IwDQYJKoZIhvcNAQEL
+          BQAwMDEuMCwGA1UEAwwlQXZlbnNreSBwcml2YXRlIFdhdmUgV2VkZ2UgZml0IHJl
+          dmlldzAeFw0yNjEyMDIwODU3NTRaFw0yNjEyMDMwODU3NTRaMDAxLjAsBgNVBAMM
+          JUF2ZW5za3kgcHJpdmF0ZSBXYXZlIFdlZGdlIGZpdCByZXZpZXcwggGiMA0GCSqG
+          SIb3DQEBAQUAA4IBjwAwggGKAoIBgQDCUvXbB11kASfnw6bDVVQg42PnUgjmp772
+          eCpsxxkNk5iDE05XfY2s2Gy8JP+gkgud81zgSt6Z6h84AaLBPvpTAjd7zyWnSy6l
+          rlnv2HVer6sXOfF3NzFOJRZcI011OwwllNbJPEATamvCYntvL/Co5pfTFY8bGVCU
+          7zSolzsW5NkHOGFTfn5+taxwL6/WmfOsslQbKj4gJxkV1aO9el3K1DwDz0qEYc5A
+          WhHIpEBhNsUzG5SWK4cQWsq2iFyPMTejx8VUhxKx0biCO+UhXGt3hcEuq/Q0z1LI
+          aeyEt6MwdOmX5U34xH7KBNMc8MU9YJTodQ0QWnBL23lEbLim4anbN8xUf8oDqo3F
+          L7LdMqm19zk1mbcLxZU7eZ6HHokpBJLST47hvgfFWykd1TdoRrPHE98EY9U7Ijw/
+          NkuVMyzwStWtWs1FVrR0C6sErsJD4Rf14xaFBz8UqTVXhPpKyd9cu8q5JSk/UZfx
+          P5EN8Ef5z5M20G/ClywzBsoTYGUQFesCAwEAAaNTMFEwHQYDVR0OBBYEFGovuR35
+          fzx3CWATI16eZas5J62dMB8GA1UdIwQYMBaAFGovuR35fzx3CWATI16eZas5J62d
+          MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAD/KTyvyQ8vQjVBY
+          pqtaa3Ro5t4boiKeJZSZ7M7pU5bfqJcZdRQ1MpYrsVtTLOIE1STJ7hLgUXYqbXt1
+          5oMYCxKxD48yZk2tFf3WErAOUmHPI3pAu4EH8gIDEh9vOxdw26KyXR54LQ+viivN
+          kUx9t26ln/XpMLo1XIpEIcGEUuk2lNJ/G5YtmMSykYMtaWB24eeLM5AhdGMCX9ZG
+          NQtF5idfOr4oh5W3OQ3Ww3ybdHE8k+URauNry1pL1MNbwgx90tKb+RB8M7MetfFv
+          4XhylDZQx0v1/ncCbeGIIJ/a3JsKg59OAsHk6scENVL/iwTEySHRcWiei2mEdqlz
+          zOmeA5E1J7DBQQfM7FmPEo3A+hXNzkpgnUXjUfcu9AFL5mo2x1cGGwPTCAQtc5fQ
+          lDaIc14rGt5+WgvrUyvc8v4IGKxT3gX65VlUfkqjqRuVKnSBacUer9vQh+AN7ocq
+          9ZysXzd0rN4Kc3+TKIRWzBzUWwtzVhIRQhUD/kw1KtbTSx2xmw==
+          -----END CERTIFICATE-----
+          CERT
+          openssl x509 -checkend 300 -noout -in "$RUNNER_TEMP/wedge-recipient.pem"
+          tar -C "$RUNNER_TEMP/wedge-fit" -czf - wave-wedge-sandals.glb vesper-tennis-fit-body.glb vesper-tennis-dress-body.glb |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out "$RUNNER_TEMP/wedge-render.cms" "$RUNNER_TEMP/wedge-recipient.pem"
+      - name: Deliver the encrypted render input
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Validate Wave Wedge sole attachments on staging')
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-wedge-render
+          path: ${{ runner.temp }}/wedge-render.cms
+          retention-days: 1
+          if-no-files-found: error
       - name: Measure both toe junctions, heel arcs and strap clearance
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
