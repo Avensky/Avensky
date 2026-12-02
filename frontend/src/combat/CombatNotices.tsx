@@ -7,7 +7,7 @@ import {HUD_STALE_MS} from '../store/telemetry/vehicleTelemetryStore';
 import {usePreferencesStore} from '../store/preferences/preferencesStore';
 import {channelForTone} from './noticeModel';
 import {NOTICE_LIFETIME_MS} from './noticeQueue';
-import {announceGame,bindNoticeAudience,captureNoticeEvent,clearCombatNotices,discardMutedNotices,
+import {announceGame,bindNoticeAudience,captureNoticeEvent,clearCombatNotices,dismissCombatNotices,discardMutedNotices,
   useCombatNotices,type GameNotice,type NoticeAudience,type NoticeEvent} from './combatNoticeStore';
 import {vehicleNoticeSignals,vehicleNoticeTransitions} from './vehicleNoticeSignals';
 import {startVehicleFeedbackFreshness,useVehicleFeedbackFreshness} from './vehicleFeedbackFreshness';
@@ -90,6 +90,10 @@ function watchCombatFeedback(){
   });
   const stopMotion=useMotionView.subscribe(read);
   const stopUI=useUIStore.subscribe(()=>read());
+  const stopDismiss=useCombatNotices.subscribe((state,previous)=>{
+    if(state.dismissRevision===previous.dismissRevision)return;
+    clearTimeout(timer);timer=undefined;damage=0;damageEvent=undefined;
+  });
   const stopPreferences=usePreferencesStore.subscribe((state,previous)=>{
     if(state.notificationChannels!==previous.notificationChannels)discardMutedNotices(state.notificationChannels);
   });
@@ -97,7 +101,7 @@ function watchCombatFeedback(){
   document.addEventListener('visibilitychange',visibility);
   read();
   return()=>{
-    stopMotion();stopUI();stopPreferences();stopSignal();stopFreshness();
+    stopMotion();stopUI();stopDismiss();stopPreferences();stopSignal();stopFreshness();
     document.removeEventListener('visibilitychange',visibility);reset(true);unbind();
   };
 }
@@ -117,7 +121,16 @@ export function CombatNotices(){
   useEffect(watchCombatFeedback,[]);
   if(!visible)return null;
   const now=performance.now();
+  const current=lines.filter(line=>line.expires>now&&channels[line.channel]);
   return <aside className="combat-notices" aria-live="polite" aria-atomic="false">
-    {lines.filter(line=>line.expires>now&&channels[line.channel]).map(line=><NoticeLine line={line} key={line.id}/>)}
+    {current.map(line=><NoticeLine line={line} key={line.id}/>)}
+    {current.length>0&&<button type="button" className="combat-notice-clear" aria-label="Clear hit and status popups"
+      onPointerDown={event=>{event.preventDefault();event.stopPropagation();}}
+      onClick={event=>{event.preventDefault();event.stopPropagation();dismissCombatNotices();}}
+      onKeyDown={event=>{
+        if(event.defaultPrevented)return;
+        if(event.key!=="Enter"&&event.key!==" ")return;
+        event.preventDefault();event.stopPropagation();if(!event.repeat)dismissCombatNotices();
+      }}>Clear</button>}
   </aside>;
 }

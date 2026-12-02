@@ -35,6 +35,9 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
     const { useSocialStore: social } = await load("store/social/socialStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { useCombatStore: combat } = await load("combat/combatStore.ts");
+    const { useCombatNotices: notices } = await load("combat/combatNoticeStore.ts");
+    const { createScreenNotice } = await load("components/menus/ScreenNotice.tsx");
+    const { useMissionRadioStore: radio } = await load("store/missions/missionRadioStore.ts");
     transport = await load("net/rustSocket.ts");
     transport.connectRustServer();
     const car = { id: "me", kind: "car", vehicle_id: "brz", room_id: 4, position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0, rpm: 800, gear: 1, vehicle_mask: 0, player_mask: 0 };
@@ -120,9 +123,33 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       const tab = new dom.window.KeyboardEvent("keydown", { key: "Tab", code: "Tab", bubbles: true, cancelable: true });
       await act(async () => document.activeElement.dispatchEvent(tab));
       assert.equal(tab.defaultPrevented, true);
-      assert.equal(document.activeElement.dataset.tacticalHeader, "close");
+      assert.equal(document.activeElement.dataset.tacticalHeader, "clear-popups");
       await act(async () => document.getElementById("outside").focus());
       assert.equal(document.activeElement, tile("context"), "focus cannot move behind the dialog");
+    });
+    await t.test("Clear popups is controller-reachable and preserves mission history and gameplay state", async () => {
+      const source = createScreenNotice();
+      const bulletin = { id: "clear-test", title: "First Delivery", message: "Inez paid 500 AVB.", kind: "complete", source: "quest" };
+      await act(async () => {
+        source.show("Transient hint");
+        radio.getState().publish(bulletin);
+        notices.setState({ lines: [{ id: 1, text: "HIT", tone: "damage", channel: "combat", slot: 0, session: "fixture", created: performance.now(), expires: performance.now() + 1600 }] });
+        tile("context").focus();
+      });
+      await dispatch("up");
+      assert.equal(document.activeElement.dataset.tacticalHeader, "close");
+      await dispatch("left");
+      assert.equal(document.activeElement.dataset.tacticalHeader, "clear-popups");
+      const before = sent.length;
+      await dispatch("activate");
+      assert.equal(document.querySelector(".screen-notices"), null);
+      assert.equal(notices.getState().lines.length, 0);
+      assert.equal(radio.getState().current, null);
+      assert.equal(radio.getState().history[0].id, bulletin.id);
+      await act(async () => radio.getState().publish(bulletin));
+      assert.equal(radio.getState().current, null, "a duplicate snapshot does not restore the cleared update");
+      assert.equal(sent.length, before, "clearing presentation sends no world or quest command");
+      assert.equal(page(), "actions");
     });
     await t.test("drag, scroll, cancel and an opening release never select a new page", async () => {
       const comms = tile("comms");

@@ -16,6 +16,8 @@ on:
       - "frontend/tests/staging-session-close.test.mjs"
       - "frontend/tests/garage-session-navigation.test.mjs"
       - "frontend/tests/garage-drive-admission.test.mjs"
+      - "frontend/tests/garage-chunk-recovery.test.mjs"
+      - "frontend/src/game/alpha/worldEntryLoading.ts"
       - "frontend/tests/garage-world-preload.test.mjs"
       - "frontend/tests/garage-angled-clearance.test.mjs"
       - "frontend/src/game/preview/garageDoorLayout.ts"
@@ -82,7 +84,7 @@ jobs:
           node scripts/build-harbor-gate.mjs --check
           node scripts/sync-world-builder-map.mjs
           cd frontend
-          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
+          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-exchange.mjs --check

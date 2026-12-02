@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {createServer} from 'vite';import {act,createElement as h} from 'react';
 
 test('team filters and Heroes respect controller ownership',async t=>{
@@ -9,7 +10,8 @@ test('team filters and Heroes respect controller ownership',async t=>{
  const press=async(index,held)=>{pad.buttons[index]={pressed:held,value:Number(held)};await poll();};
  try{
   const {createRoot}=await import('react-dom/client');
-  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-team-controller-navigation-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(vite,1);
   const {GameController}=await load('controls/GameController.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useNetworkStore:network}=await load('store/session/networkStore.ts'),{useInputStore:input}=await load('store/input/inputStore.ts'),{useScoreboardStore:board}=await load('store/hud/scoreboardStore.ts'),{useCombatStore:combat}=await load('combat/combatStore.ts');
   const {Keyboard}=await load('controls/Keyboard.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),client=await load('net/socialClient.ts'),{VehicleFlags}=await load('store/input/protocol/inputMasks.ts');
   ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});network.setState({connected:true,playerId:'tank',snapshot:{tick:1,entities:[{id:'tank',vehicle_id:'tank',team:'red',room_id:1,rotation:[0,0,0,1],combat:{enabled:true,cannon_reload:0,coax_reload:0,basket_reload:0}}]}});combat.getState().setEnabled(true);root=createRoot(document.getElementById('root'));await act(async()=>root.render(h(GameController)));await poll();

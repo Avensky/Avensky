@@ -4,6 +4,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { HubAvatar } from "../src/game/hub/HubAvatars";
 import { HubCamera } from "../src/game/hub/HubCamera";
 import { HubHud } from "../src/game/hub/HubHud";
+import { HubFeedback } from "../src/game/hub/HubFeedback";
 import { Keyboard } from "../src/controls/Keyboard";
 import { GameController } from "../src/controls/GameController";
 import { canDrive } from "../src/controls/inputRouting";
@@ -81,7 +82,7 @@ export function Preview() {
   const [device, setDevice] = useState(usePreferencesStore.getState().inputDevice);
   const overlay = useUIStore(state => state.overlay);
   return <main style={{ width: "100vw", height: "100dvh", position: "relative", overflow: "hidden", background: "#15272d", font: "14px system-ui", color: "#edf3f4" }}>
-    <ThemeController /><Keyboard /><GameController /><TacticalLifecycle />
+    <ThemeController /><Keyboard /><GameController /><TacticalLifecycle /><HubFeedback />
     <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 50, near: .05, far: 100 }}
       onCreated={({ scene, camera, gl }) => Object.assign(window, { hubMovementQA: { scene, camera, gl, reset, pad: fixturePad,
         hub: useHubStore, ui: useUIStore, network: useNetworkStore, command: () => command } })}>
@@ -96,7 +97,7 @@ export function Preview() {
       <mesh position={[3, .65, 3]}><boxGeometry args={[1.8, 1.2, 4.1]} /><meshStandardMaterial color="#658dc0" /></mesh>
       <MotionAuthority /><HubAvatar id={player} /><HubCamera player={player} />
     </Canvas>
-    <HubHud walking drivingVehicle={false} />
+    {overlay === null && <HubHud walking drivingVehicle={false} />}
     <details className="movement-preview-tools">
       <summary>Movement fixture</summary>
       <p>Actual hero, camera and controls. Local motion simulation; no server or saved progress.</p>

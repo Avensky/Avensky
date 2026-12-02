@@ -217,6 +217,7 @@ impl PhysicsWorld {
     /// The caller supplies authenticated, connected IDs from this world. Target
     /// choice uses only accepted bodies; a nominated client target is ignored.
     pub fn launch_health_pack(&mut self, actor: &str, connected: &HashSet<String>) -> Result<HealthPackView, String> {
+        self.require_combat_allowed()?;
         if !connected.contains(actor) || self.assigned_hero(actor) != Some("mechanic") { return Err("Select and deploy the Mechanic hero to fire health packs.".into()); }
         if self.support.view(actor).cooldown_s > 0.0 { return Err("Health pack is reloading.".into()); }
         let source = self.vehicles.get(actor).filter(|vehicle| !vehicle.config.tracked);

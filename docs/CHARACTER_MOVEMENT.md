@@ -227,8 +227,14 @@ skirt, heel, sleeve, hair style or future character model.
 
 ### Recorded integration checks
 
+The initial frontend and WebGL results below were recorded on the movement
+branch before integrating the quest-presentation changes from `6129784`. The
+merged server result is recorded separately below. Exact current integration
+checks and release status are attached to
+[PR #214](https://github.com/Avensky/Avensky/pull/214).
+
 - Full server suite: `cargo test --locked --manifest-path avenlab-server/Cargo.toml`
-  passed with 409 tests passed and one ignored. The authority tests cover
+  passed after that integration with 412 tests passed and one ignored. The authority tests cover
   transition admission, timing, rejection, observer state and recovery; this
   is code evidence, not a connected two-player play session.
 - `node --test deploy/staging-access/tech-yard.test.mjs`, with
@@ -240,13 +246,13 @@ skirt, heel, sleeve, hair style or future character model.
   below its 60 Hz target. Generic 8-second protocol waits, 12-second route legs
   and the 100-second test limit remain. This is connected server evidence, not
   two rendered clients or a physical-device performance measurement.
-- The combined frontend gate covered the required game-boundary, menu-routing
+- The initial combined frontend gate covered the required game-boundary, menu-routing
   and pose-import suites plus gait, hero identity/rendering, movement,
   vehicle/garage handoffs, targeting, driving input, quests and contextual
   Actions: 122 passed, with no failures or skips. The local-cabin obstruction
   regression also mounts the actual R3F
   transition component and verifies that remote cars and walls still block.
-- The exact command in `.github/workflows/driving-controls.yml`, using
+- The then-current command in `.github/workflows/driving-controls.yml`, using
   `node --test --test-concurrency=1` and that workflow's test list, passed 128
   tests with no failures or skips. The shared HUD test explicitly exercises
   preparation, cancellation, late/partial readiness, a single accepted request,

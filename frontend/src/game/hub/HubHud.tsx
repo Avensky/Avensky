@@ -1,9 +1,9 @@
-import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { DrivingEssentials } from "../../ui/DrivingEssentials";
 import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
+import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
@@ -55,13 +55,11 @@ function MoveStick() {
   </div>;
 }
 
-export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; walking: boolean }) {
+export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivingVehicle: boolean; walking: boolean; showMissions?: boolean }) {
   const player = useNetworkStore(s => s.playerId);
   const grounded = useHubStore(s => s.actors[player]?.grounded ?? false);
   const target = useHubStore(s => s.selected ?? s.nearby);
   const pending = useHubStore(s => s.pending !== null);
-  const notice = useHubStore(s => s.notice);
-  const noticeRevision = useHubStore(s => s.noticeRevision);
   const locked = useHubTransitionStore(() => hubTransitionLocked(player));
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === player);
   const runMode = useHubPaceStore(s => s.runMode), runHeld = useHubPaceStore(s => s.held);
@@ -83,14 +81,13 @@ export function HubHud({ drivingVehicle, walking }: { drivingVehicle: boolean; w
       <HubUriHud walking={false} />
       <HubQuestHud walking={false} />
     </div>
-    <ScreenNotice message={notice} eventId={noticeRevision} />
   </div>;
   return <div className="hub-controls" data-walking={walking} data-input-device={device}>
+    {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />
     {walking && touch && !locked && <MoveStick />}
     {walking && target && <p className="hub-target" aria-live="polite">{target.label}</p>}
-    <ScreenNotice message={notice} eventId={noticeRevision} />
     {!touch && <div className="hub-foot-help" aria-label="On-foot controls">
       <span><ControlGlyph controller="LS" keyboard="W / S" />{device === "controller" ? "Move / turn" : "Forward / back"}</span>
       {device !== "controller" && <span><ControlGlyph keyboard="A / D" />Turn</span>}

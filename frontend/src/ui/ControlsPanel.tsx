@@ -1,5 +1,6 @@
 import {DrivingIgnition} from './Cockpit/DrivingIgnition';
 import {useCombatStore} from '../combat/combatStore';
+import {useCombatAllowed} from '../combat/combatCapability';
 import {VehicleAbilityActions} from '../combat/VehicleAbilityActions';
 import {VehicleAimControls} from '../combat/TurretJoystick';
 /** Driving console composition. Each group has its own persisted visibility;
@@ -17,9 +18,10 @@ import { TouchStick } from "../controls/TouchControls";
 
 export default function ControlsPanel({ controlsOnly = false }: { controlsOnly?: boolean }) {
   const armed=useCombatStore(s=>s.enabled);
+  const allowed=useCombatAllowed();
   const groups = usePreferencesStore(s=>s.hudGroups);
   const layout = usePreferencesStore((s) => s.touchLayout);
-  const aimControls=!controlsOnly&&armed&&groups.turret;
+  const aimControls=!controlsOnly&&allowed&&armed&&groups.turret;
   const expanded=groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists);
   return (
     <>

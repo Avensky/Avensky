@@ -20,6 +20,7 @@ const keyLabel = (code: string) => code === "Space" ? "Space" : code.replace(/^K
 
 export function GarageDriveOverlay() {
   const joining = useGarageParking(state => state.joining), error = useGarageParking(state => state.error);
+  const reloadRequired = useGarageParking(state => state.reloadRequired);
   const cameraView = useGarageParking(state => state.cameraView);
   const bindings = usePreferencesStore(state => state.bindings);
   const { heroId, name, loaner } = useGarageParkingVehicle();
@@ -61,7 +62,7 @@ export function GarageDriveOverlay() {
       }
       if (code === "Enter" && useGarageParking.getState().error) {
         event.preventDefault(); event.stopImmediatePropagation();
-        if (down && !event.repeat) void useGarageParking.getState().depart(heroId);
+        if (down && !event.repeat) useGarageParking.getState().retryDeparture(heroId);
         return;
       }
       if (![bind.forward, bind.reverse, bind.left, bind.right, bind.brake, bind.handbrake,
@@ -123,8 +124,9 @@ export function GarageDriveOverlay() {
       {joining ? "Entering world…" : error || (loaner ? name + " · Garage loaner" : "")}
     </div>
     <div className="garage-drive-actions">
-      {error && <GameButton data-garage-retry aria-label="Retry" variant="custom" className="garage-drive-action chamfered-frame" onPress={() => void useGarageParking.getState().depart(heroId)}>
-        <ControlGlyph controller="A" keyboard="Enter" />Retry
+      {error && <GameButton data-garage-retry aria-label={reloadRequired ? "Reload game" : "Retry"} variant="custom" className="garage-drive-action chamfered-frame" disabled={joining}
+        onPress={() => useGarageParking.getState().retryDeparture(heroId)}>
+        <ControlGlyph controller="A" keyboard="Enter" />{reloadRequired ? "Reload game" : "Retry"}
       </GameButton>}
       <GameButton aria-label={`Camera: ${cameraView === "driver" ? "Driver" : "Chase"}`} variant="custom" className="garage-drive-action chamfered-frame" disabled={joining}
         onPress={() => useGarageParking.getState().cycleCamera()}>

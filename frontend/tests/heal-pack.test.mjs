@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -18,11 +19,12 @@ test('Mechanic assisted packs use primary fire without aiming and never author d
  const press=async(index,held)=>{pad.buttons[index]={pressed:held,value:Number(held)};await poll();};
  try{
   vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]},cacheDir:'node_modules/.vite-heal-pack-tests'});const load=path=>vite.ssrLoadModule('/src/'+path);
+
   const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts');
   const {useCombatStore:combat,combatIntent}=await load('combat/combatStore.ts'),{useInputStore:input}=await load('store/input/inputStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
   const actions=await load('combat/healPackTargets.ts'),{visibleHealthPack}=await load('combat/healthPackVisuals.ts'),{HealPackAction}=await load('combat/HealPackAction.tsx');
   const {Keyboard}=await load('controls/Keyboard.ts'),{GameController}=await load('controls/GameController.ts'),{CombatHUD}=await load('combat/CombatHUD.tsx'),{sendInputPacket}=await load('net/inputSender.ts'),{requestWeaponFire}=await load('combat/turretControls.ts');
-  client=await load('net/socialClient.ts');transport=await load('net/rustSocket.ts');const socket=transport.connectRustServer();client.setSocialConnection(socket);root=createRoot(document.getElementById('root'));
+  client=await load('net/socialClient.ts');transport=await load('net/rustSocket.ts');const socket=transport.connectRustServer();await admitArmedRoom(vite,1);client.setSocialConnection(socket);root=createRoot(document.getElementById('root'));
   const hp=(extra={})=>({hp:500,max_hp:500,defeated:false,respawn_remaining_s:0,spawn_protection_s:0,damage_seq:0,kills:0,deaths:0,revive_cooldown_s:0,...extra});
   const vehicle=(id,x,extra={})=>({id,kind:'vehicle',vehicle_id:'brz',team:'red',room_id:1,position:[x,1,0],rotation:[0,0,0,1],speed:0,rpm:1000,gear:1,fuel:20,temp:85,vehicle_mask:1,player_mask:0,health:hp(),support:{cooldown_s:0,sequence:0,pack:null},...extra});
   let actor=vehicle('me',0),ally=vehicle('ally',8,{health:hp({hp:250})}),tick=0;

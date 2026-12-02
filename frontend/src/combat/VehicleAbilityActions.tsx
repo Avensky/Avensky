@@ -1,4 +1,5 @@
 import {announceCombat} from './combatNoticeStore';
+import {useCombatAllowed} from './combatCapability';
 import { useMotionView } from "../store/session/networkViews";
 import {BarrageTrigger} from './BarrageTrigger';
 import {ReviveAction} from './ReviveAction';
@@ -32,6 +33,7 @@ function TrialButton({ability}:{ability:HeroAbility}){
 }
 /** Two columns, three rows. The bottom row is always primary / secondary. */
 export function VehicleAbilityActions(){
+ const allowed=useCombatAllowed();
  const vehicle=useMotionView(s=>s.getMe()?.vehicle_id);
  const seat=useSocialStore(s=>s.view?.alpha?.active);
  const room=useMotionView(s=>s.getMe()?.room_id),team=useMotionView(s=>s.getMe()?.team);
@@ -45,7 +47,7 @@ export function VehicleAbilityActions(){
   const hero=heroForVehicle(vehicle);
   return hero?getHeroAbilityGuide(hero.id):null;
  },[vehicle]);
- if(!kit)return null;
+ if(!allowed||!kit)return null;
  actions.push({id:'scope',face:<button type="button" className="turret-scope" disabled={!canDrive()} aria-label={vehicle==='tank'?'Tank scope':'Turret scope'} aria-pressed={scope} onClick={toggleTankScope}><CooldownDial progress={1}><AttackIcon kind="scope"/></CooldownDial><span>SCOPE</span></button>});
  if(vehicle==='tank')actions.push(
  {id:'ram',face:<RamAttack/>},

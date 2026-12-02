@@ -19,6 +19,7 @@ impl Server {
         if remaining>0.0{return Err(format!("Health pack is reloading ({remaining:.1}s)."));}
         let runtime=self.runtime(player).await?;
         let mut room=runtime.lock().await;
+        room.physics.require_combat_allowed()?;
         if room.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Ended){return Err("This match has ended.".into());}
         let expected = crate::alpha::policy::hero("mechanic")?.vehicle;
         let source=room.game.entities.get(player).filter(|e|e.room_id==world&&e.team==member.team&&e.vehicle_id.as_deref()==Some(expected)&&room.physics.assigned_hero(player)==Some("mechanic"))

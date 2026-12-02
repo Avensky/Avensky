@@ -7,6 +7,7 @@ export const useHudPanelsStore = create<{
   mapSessionKey: string | null;
   openMapForSession: (key: string | null) => void;
   radio: boolean;
+  displayTab: "radio" | "missions";
   climate: boolean;
   toggle: (panel: "map" | "radio" | "climate") => void;
 }>((set) => ({
@@ -14,6 +15,7 @@ export const useHudPanelsStore = create<{
   mapSessionKey: null,
   openMapForSession: (key) => set(state => key === state.mapSessionKey ? state : key === null ? {mapSessionKey:null} : {map:true,mapSessionKey:key}),
   radio: true,
+  displayTab: "radio",
   climate: true,
   toggle: (panel) => set((state) => ({ [panel]: !state[panel] })),
 }));

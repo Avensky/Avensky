@@ -26,6 +26,7 @@ impl Barrage {
 
 impl PhysicsWorld {
     pub fn start_barrage(&mut self, player: &str) -> Result<(),String> {
+        self.require_combat_allowed()?;
         let vehicle=self.vehicles.get_mut(player).ok_or("Deploy a vehicle first.")?;
         let health=self.vehicle_health.get_mut(player).ok_or("Deploy a vehicle first.")?;
         if health.defeated || health.hp <= 0.0 || !self.bodies.get(vehicle.body).is_some_and(|body|body.is_enabled()) {

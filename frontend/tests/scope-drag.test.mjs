@@ -1,3 +1,4 @@
+import {admitArmedRoom} from './fixtures/combatRoom.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';import {createServer} from 'vite';
 
@@ -10,10 +11,11 @@ test('scope screen dragging aims the turret with zoom precision and separate poi
  const pointer=(target,type,{id=1,x=0,y=0,pointerType='mouse',buttons=1}={})=>{const event=new window.MouseEvent(type,{bubbles:true,cancelable:true,button:0,buttons,clientX:x,clientY:y});Object.defineProperties(event,{pointerId:{value:id},pointerType:{value:pointerType}});target.dispatchEvent(event);};
  let vite,stop;
  try{
-  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-scope-drag-test',optimizeDeps:{noDiscovery:true,include:[]}});const load=p=>vite.ssrLoadModule('/src/'+p);
+  await admitArmedRoom(vite,1);
   const {useCombatStore:combat,combatIntent,tankFireInputs}=await load('combat/combatStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useNetworkStore:network}=await load('store/session/networkStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
   const {bindScopedAimDrag,scopeDragDelta}=await load('combat/scopeAim.ts');
-  const entity={id:'me',vehicle_id:'tank',position:[0,1,0],rotation:[0,0,0,1],health:{hp:500,defeated:false},combat:{enabled:true,yaw:0,pitch:0}};
+  const entity={room_id:1,id:'me',vehicle_id:'tank',position:[0,1,0],rotation:[0,0,0,1],health:{hp:500,defeated:false},combat:{enabled:true,yaw:0,pitch:0}};
   const ready=()=>{ui.setState({screen:'sandbox',overlay:null,isModeLoading:false});network.setState({connected:true,playerId:'me',snapshot:{entities:[entity]}});combat.getState().setEnabled(true);combat.getState().setScope(false);combat.getState().setOrientationLocked(true);combat.getState().setScopeZoom(2);combat.getState().setScope(true);combatIntent.yaw=0;combatIntent.pitch=0;prefs.getState().update({turretYawSensitivity:1,turretPitchSensitivity:1});};
   ready();stop=bindScopedAimDrag(canvas);
   await t.test('right/down drag turns right/down and reuses independent turret sensitivity settings',()=>{

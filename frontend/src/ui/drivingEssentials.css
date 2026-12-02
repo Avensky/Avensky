@@ -51,16 +51,9 @@
 .driving-essentials button small { display: block; color: var(--app-muted, #b9d1c8); font-size: .65rem; }
 .driving-brake-hints { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .5rem; margin-top: .35rem; }
 .driving-brake-hints > span { display: inline-flex; align-items: center; gap: .3rem; }
-.hub-driving-stack .hub-quest-readout[data-walking="false"] { position: relative; inset: auto; width: var(--driving-details-width, 100%); max-height: var(--driving-details-height, none); max-width: none; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
 .hub-driving-stack .hub-quest-dialogue { position: fixed; }
-.driving-quest-scroll-cue { display: none; }
-.hub-driving-stack .hub-quest-readout[data-scroll-limited="true"] .driving-quest-scroll-cue { display: block; position: sticky; top: 0; z-index: 1; margin: 0 0 .25rem; padding: .1rem; background: #142624; color: #b9d1c8; text-align: center; font-size: .65rem; }
 @media (max-width: 600px) {
   .driving-essentials { padding: .3rem; font-size: .7rem; }
   .driving-brake-hints { gap: .3rem; }
   .driving-brake-hints > span { font-size: .65rem; }
-  .hub-driving-stack .hub-quest-readout { padding: .45rem; }
-  .hub-driving-stack .hub-quest-readout h2 { font-size: .8rem; margin: .2rem 0; }
-  .hub-driving-stack .hub-quest-readout p { font-size: .73rem; line-height: 1.35; }
-  .hub-driving-stack .hub-quest-readout button { width: 100%; padding: .35rem; font-size: .72rem; margin-top: .35rem; }
 }

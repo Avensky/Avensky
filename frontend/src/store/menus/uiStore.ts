@@ -32,6 +32,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   heroSelectionParent: "mode_select",
   mainWorldJoining: false,
   mainWorldError: "",
+  mainWorldReloadRequired: false,
   setScreen: (screen, section?: "account" | "wardrobe" | "vehicle" | "character") => {
     if (screen !== "sandbox" && useGarageParking.getState().departurePhase)
       useGarageParking.getState().completeDeparture();
@@ -42,6 +43,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       heroSelectionParent: screen === "hero_select" && get().screen === "main" ? "main" : "mode_select",
       mainWorldJoining: false,
       mainWorldError: "",
+      mainWorldReloadRequired: false,
       overlay: null,
       vehicleSelectionParent: null,
       settingsParent: null,

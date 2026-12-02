@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { on } from "node:events";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { createServer } from "vite";
@@ -16,7 +18,14 @@ const transportPlugin = {
     if (id === transportModule || id.endsWith("/net/rustSocket")) return `\0${transportModule}`;
   },
   load(id) {
-    if (id === "\0virtual:garage-runtime") return "export const warmed = []; export function preloadWorldApproach(map) { warmed.push(map.map_id); }";
+    if (id === "\0virtual:garage-runtime") return `
+      export const warmed = [];
+      let failure = null;
+      export function failPreload(message) { failure = message; }
+      export function preloadWorldApproach(map) {
+        if (failure) { const message = failure; failure = null; throw new TypeError(message); }
+        warmed.push(map.map_id);
+      }`;
     if (id === `\0${transportModule}`) return "export let socket; export const connect = value => { socket = value; };";
   },
 };
@@ -35,9 +44,11 @@ class GameSocket extends EventTarget {
 }
 
 test("driving out of the garage uses the admitted Harbor and the parked car", async t => {
+  const cache = await mkdtemp(join(tmpdir(), "avensky-drive-admission-"));
   const vite = await createServer({ appType: "custom", logLevel: "error", plugins: [transportPlugin],
+    cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
-  t.after(() => vite.close());
+  t.after(async () => { await vite.close(); await rm(cache, { recursive: true, force: true }); });
   const load = path => vite.ssrLoadModule(`/src/${path}.ts`);
   const { connect } = await vite.ssrLoadModule(transportModule);
   const { driveIntoOpenWorld } = await load("game/alpha/driveIntoOpenWorld");
@@ -53,7 +64,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const { useWorldStore: worldState } = await load("store/world/worldStore");
   const { useRenderSettingsStore: render } = await load("store/presentation/renderSettingsStore");
   const { useGameStore: game } = await load("store/presentation/gameStore");
-  const { warmed } = await vite.ssrLoadModule("virtual:garage-runtime");
+  const { warmed, failPreload } = await vite.ssrLoadModule("virtual:garage-runtime");
   const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8");
   t.mock.method(globalThis, "fetch", async url => {
     assert.match(String(url), /^\/world-builder\/catalog\.json\?/);
@@ -243,6 +254,35 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     await nextTurn();
     assert.match(ui.getState().mainWorldError,/spawn lane/);
     assert.deepEqual(transitions,[]);
+  });
+
+  for (const alreadyInHub of [false, true]) await t.test(`a destination code failure ${alreadyInHub ? "preserves an existing seat" : "releases only its provisional seat"}`, async t => {
+    const { nextRequest, socket, transitions } = start(t, { alreadyInHub });
+    worldState.setState({ map: null });
+    network.setState({ room_id: hub.id });
+    failPreload("Failed to fetch dynamically imported module: /assets/WorldContents-old12345.js");
+    ui.getState().setActiveMenuIndex(0);
+    ui.getState().activateActiveMenuSelection();
+    const join = await nextRequest();
+    receiveSocialResult({ request_id: join.request_id, ok: true,
+      data: { ...admission, garage_departure: alreadyInHub ? null : join.garage_departure } });
+    await nextTurn();
+    worldState.getState().setMap({ map_id: hub.map });
+    if (!alreadyInHub) {
+      const cancel = await nextRequest();
+      assert.deepEqual([cancel.action, cancel.garage_departure, cancel.entered], ["garage_departure_finish", join.garage_departure, false]);
+      receiveSocialResult({ request_id: cancel.request_id, ok: true, data: { released: true } });
+    }
+    for (let i = 0; i < 500 && ui.getState().mainWorldJoining; i++) await nextTurn();
+    assert.equal(ui.getState().mainWorldJoining, false);
+    assert.equal(ui.getState().mainWorldReloadRequired, true);
+    assert.match(ui.getState().mainWorldError, /Reload the game/);
+    assert.equal(socket.sent.length, alreadyInHub ? 1 : 2);
+    assert.equal(socket.sent.some(packet => packet.type === "spawn_request"), false);
+    assert.equal(parking.getState().departurePhase, null);
+    assert.equal(loadouts.getState().defaultHero, "sierra");
+    assert.equal(social.getState().view.profile.active_character_id, "driver");
+    assert.deepEqual(transitions, []);
   });
 
   await t.test("wrong-world and rejected admissions cannot send a spawn request", async t => {

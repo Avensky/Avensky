@@ -84,6 +84,7 @@ impl PhysicsWorld {
     pub fn cancel_guard(&mut self, player: &str) { if let Some(guard) = self.guard_boosts.get_mut(player) { guard.cancel(); } }
     pub fn suspend_shields(&mut self,player:&str){if let Some(g)=self.guard_boosts.get_mut(player){g.suspend();}}
     pub fn start_guard_boost(&mut self, player: &str) -> Result<(), String> {
+        self.require_combat_allowed()?;
         if self.assigned_hero(player) != Some("brz") { return Err("Select the BRZ DPS hero to use Guard Boost.".into()); }
         if !self.vehicle_health.get(player).is_some_and(|h| !h.defeated && h.hp > 0.0) { return Err("A disabled vehicle cannot use Guard Boost.".into()); }
         let vehicle = self.vehicles.get(player).ok_or("Deploy your BRZ first.")?;
@@ -107,6 +108,7 @@ impl PhysicsWorld {
         Ok(())
     }
     pub fn start_tank_barrier(&mut self, player:&str)->Result<(),String> {
+        self.require_combat_allowed()?;
         if self.assigned_hero(player)!=Some("tank") {return Err("Select the Tank hero to use its frontal barrier.".into());}
         if !self.vehicle_health.get(player).is_some_and(|h|!h.defeated&&h.hp>0.0) {return Err("A disabled vehicle cannot raise its barrier.".into());}
         let vehicle=self.vehicles.get(player).ok_or("Deploy your Tank first.")?;
@@ -122,6 +124,7 @@ impl PhysicsWorld {
         Ok(())
     }
     pub fn start_dive_shield(&mut self, player:&str)->Result<(),String> {
+        self.require_combat_allowed()?;
         if !self.vehicle_health.get(player).is_some_and(|h| !h.defeated && h.hp>0.0) {
             return Err("Deploy a living vehicle first.".into());
         }

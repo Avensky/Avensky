@@ -39,6 +39,42 @@ Driving remains their strongest skill. Major missions revolve around reaching pe
 
 Quiet preparation is the preferred approach because it protects witnesses, keeps evidence intact, and reduces disruption. A direct confrontation remains an authored route with its own dialogue, recoverable mistakes, and consequences. Ordinary work and organized competition fund the player's life; defeating enemies is not the main money loop.
 
+### Unarmed beginnings and later vehicle equipment
+
+**The protagonist starts with an ordinary unarmed road car.** Uri's delivery
+loan, Nico's race loan and the first owned starter establish work and driving.
+They do not grant a roof gun, an armed test loadout or combat abilities. The
+current official Harbor enforces this through a server-owned room capability;
+the client also removes its weapon models and controls. Competitive 3v3 kits
+remain separate from this story progression.
+
+**Proposed later mission: A Different Kind of Build.** During Act III's
+preparation, after the compromised police response, a workshop contact offers
+to prepare a compatible vehicle for an authored rescue or defense encounter.
+This is an optional branch beside **Our Kind of Map**, not a renumbering of
+Q01–Q25 or a requirement for the quiet approach. The scene should emphasize the
+character's reluctance and the practical cost of changing a familiar car.
+Completing the workshop mission can award an installation entitlement; it does
+not silently equip every vehicle in the garage.
+
+The eventual implementation needs four separate checks:
+
+| Gate | Future authoritative record |
+| --- | --- |
+| Earned access | This career completed the required workshop mission; its unique reward receipt prevents replay grants. |
+| Compatible vehicle | The selected chassis has an authored compatible mount, attachment geometry and supported module list. Unknown compatibility is unavailable until reviewed. |
+| Actual installation | The module is installed on the specific owned vehicle or a recorded mission loan, with its cost/inventory change committed once. A preview is not an installation. |
+| Allowed encounter | The room or declared mission encounter permits its use. Personal progression cannot turn on combat for an otherwise unarmed shared starter area. |
+
+The compatible vehicle list remains undecided. Some cars may support a small
+installation, others may use a different module, and some may remain ordinary
+road cars. Keep that decision in authored data. If an optional direct route
+requires equipment the player's favorite car cannot accept, supply a recorded
+compatible mission loan or preserve another viable approach. The player's
+sentimental starter and quiet route remain useful. The workshop mission,
+per-vehicle installations and their entitlement schema are future work; the
+present room capability is only the unarmed-start foundation.
+
 ## 2. Recurring people
 
 **Uri, the creator and first employer — AVENSKY TECH.** A male creator persona who builds technology, knows the neighboring shops and needs a reliable delivery driver. He offers work before asking for loyalty: a quick introduction, a tossed set of keys and a practical first run. His three-bay Tech Yard is a shared starter business, with room for mechanic and body-shop friends to join later. The initial world avatar is provisional; later models can improve his likeness without changing the NPC's identity or saved progress. [The Tech Yard implementation](TECH_YARD.md) records the current loan and delivery boundary.

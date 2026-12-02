@@ -1,6 +1,7 @@
 import { useMotionView } from "../../store/session/networkViews";
 import { UltimateChargeArc } from '../../combat/UltimateChargeArc';
 import {BarrageTrigger} from "../../combat/BarrageTrigger";
+import {useCombatAllowed} from '../../combat/combatCapability';
 import { DriveAssists } from '../Cockpit/DriveAssists';
 import { HudGroup } from '../HudGroup';
 import { memo, useEffect } from 'react';
@@ -27,6 +28,7 @@ const ResourceBar = memo(function ResourceBar({ label, value, text, kind }: {
 /** A second instrument set, using the same shared sampler as the classic dials.
  * No extra input bindings, physics writes or fabricated weapon-heat meter. */
 export function FuturisticHUD() {
+  const armed=useCombatAllowed();
   useEffect(startVehicleTelemetry, []);
   const data = useVehicleTelemetryStore(useShallow(s => ({signal: s.data.signal, speedKph: s.data.speedKph, gear: s.data.gear, cockpitMask: s.data.cockpitMask, fuelLiters: s.data.fuelLiters, boostFraction: s.data.boostFraction, ultimateFraction: s.data.ultimateFraction, tempC: s.data.tempC, config: s.data.config})));
   const appearance = useMotionView(useShallow(s => s.connected ? s.getMe()?.appearance : undefined));
@@ -50,12 +52,12 @@ export function FuturisticHUD() {
     <div className="future-identity" data-charged={charge===1 && !ultimateActive} data-ultimate-active={ultimateActive}>
       <HeroPortrait hero={me.hero} appearance={appearance} cacheOnly showStyleStatus={false} />
       <BarrageTrigger/>
-      <div className="ultimate-gauge" role="meter" aria-label="Ultimate charge" title="Ultimate charge"
+      {armed&&<div className="ultimate-gauge" role="meter" aria-label="Ultimate charge" title="Ultimate charge"
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={charge===null?undefined:Math.round(charge*100)}
         aria-valuetext={ultimateActive ? `Ultimate active · ${chargeText}` : chargeText}>
         <UltimateChargeArc shape="portrait" fraction={charge} />
         <strong>{ultimateActive ? `ACTIVE · ${chargeText}` : chargeText}</strong>
-      </div>
+      </div>}
     </div>
     <div className="future-resources">
       {showHP && <ResourceBar label="HULL HP" kind="health" value={health ? health.hp / health.max : null} text={health ? `${Math.ceil(health.hp)} / ${Math.ceil(health.max)}` : '—'} />}

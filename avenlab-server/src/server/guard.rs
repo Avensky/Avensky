@@ -19,6 +19,7 @@ impl Server {
         let remaining = self.revivals.lock().await.ability_remaining(&profile, key);
         let runtime = self.runtime(player).await?;
         let mut room = runtime.lock().await;
+        room.physics.require_combat_allowed()?;
         if room.round.as_ref().is_some_and(|r| r.phase == crate::ctf::CtfPhase::Ended) {
             return Err("This match has ended.".into());
         }

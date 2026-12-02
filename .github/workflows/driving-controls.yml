@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - "frontend/src/controls/**"
+      - "frontend/src/combat/**"
+      - "frontend/src/components/menus/ScreenNotice.tsx"
+      - "frontend/src/components/menus/screenNotice.css"
+      - "frontend/src/store/missions/**"
+      - "frontend/src/ui/Cockpit/MissionApps.tsx"
+      - "frontend/src/ui/Cockpit/ConsoleDisplay.tsx"
       - "frontend/src/store/preferences/keyBindings.ts"
       - "frontend/src/store/menus/**"
       - "frontend/src/ui/Tactical/**"
@@ -13,10 +19,13 @@ on:
       - "frontend/src/ui/drivingEssentialsLayout.ts"
       - "frontend/src/ui/hud/UtilityDock.tsx"
       - "frontend/src/ui/hud/utilityDock.css"
-      - "frontend/src/game/hub/HubHud.tsx"
+      - "frontend/src/game/hub/**"
+      - "frontend/src/game/GameUI.tsx"
       - "frontend/src/game/hub/hubControls.css"
       - "frontend/src/game/menus/GarageDriveOverlay.tsx"
       - "frontend/src/game/menus/SettingsMenu.tsx"
+      - "frontend/src/game/menus/MissionsMenu.tsx"
+      - "frontend/src/game/menus/missionPresentation.css"
       - "frontend/src/game/menus/garageDriveOverlay.css"
       - "frontend/src/game/preview/garageParkingStore.ts"
       - "frontend/src/game/preview/garageParkingCamera.ts"
@@ -26,6 +35,12 @@ on:
       - "frontend/src/performance/PerformanceOverlay.tsx"
       - "frontend/tests/driving-essentials*.test.mjs"
       - "frontend/tests/context-actions*.test.mjs"
+      - "frontend/tests/quest-presentation.test.mjs"
+      - "frontend/tests/starter-armament.test.mjs"
+      - "frontend/tests/screen-notices.test.mjs"
+      - "frontend/tests/combat-notices.test.mjs"
+      - "frontend/tests/compact-console.test.mjs"
+      - "frontend/tests/fixtures/combatRoom.mjs"
       - "frontend/tests/menu-routing.test.mjs"
       - "frontend/tests/garage-drive-controls.test.mjs"
       - "frontend/tests/capture-controls.test.mjs"
@@ -64,5 +79,10 @@ jobs:
           tests/independent-hud.test.mjs
           tests/harbor-quest-controls.test.mjs
           tests/uri-prologue-controls.test.mjs
+          tests/quest-presentation.test.mjs
+          tests/compact-console.test.mjs
+          tests/screen-notices.test.mjs
+          tests/combat-notices.test.mjs
+          tests/starter-armament.test.mjs
           tests/tank-controls.test.mjs
           tests/tank-weapons.test.mjs

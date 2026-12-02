@@ -6,12 +6,19 @@
 }
 .combat-notices .combat-notice-line {
   --notice-color:#65dcff;position:absolute;top:calc(var(--notice-slot,0) * 3.5rem);
-  left:0;right:0;text-align:center;color:var(--notice-color);background:none;border:0;padding:0;
+  left:0;right:52px;text-align:center;color:var(--notice-color);background:none;border:0;padding:0;
   font:750 clamp(11px,1.25vw,17px)/1.25 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;
   overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
   text-shadow:0 1px 3px #000,0 0 5px #000,0 0 8px color-mix(in srgb,var(--notice-color) 35%,transparent);
   animation:combat-notice-fall 1600ms ease-out both;
 }
+.combat-notices .combat-notice-clear {
+  position:absolute;right:0;top:0;min-width:44px;min-height:44px;
+  box-sizing:border-box;padding:5px 6px;border:1px solid var(--app-line,#806c51);
+  border-radius:3px;background:var(--app-panel,#1b1919);color:var(--app-text,#fff8ec);
+  font:700 11px/1.2 system-ui,sans-serif;pointer-events:auto;touch-action:manipulation;cursor:pointer;
+}
+.combat-notices .combat-notice-clear:focus-visible {outline:2px solid var(--app-accent,#ecab53);outline-offset:-3px;}
 .combat-notices [data-tone="damage"] {--notice-color:#ff7182;}
 .combat-notices [data-tone="buff"] {--notice-color:#72eca1;}
 .combat-notices [data-tone="debuff"] {--notice-color:#ff8fbd;}

@@ -1,4 +1,5 @@
 import {announceGame} from './combatNoticeStore';
+import {combatAllowed} from './combatCapability';
 import {isMechanicPlayer} from './reviveTargets';
 import {requestAssistedHealPack} from './healPackTargets';
 import {TANK_SECONDARIES,secondaryDefinition,clearTankFireInputs,type TankFireSource,type TankFireSlot} from './tankLoadout';
@@ -8,15 +9,16 @@ import {useTextKeyboardStore} from "../store/text/keyboardStore";
 import {useUIStore} from '../store/menus/uiStore';
 import {useNetworkStore} from '../store/session/networkStore';
 import {combatIntent,confirmedLocalAim,tankFireInputs,useCombatStore,TURRET_RESET_COOLDOWN_MS,TURRET_LOCK_COOLDOWN_MS,type TankWeapon} from './combatStore';
-export function canAimTurret(){if(useNetworkStore.getState().getMe()?.health?.defeated||useNetworkStore.getState().snapshot?.match_state?.phase==='ended')return false;const ui=useUIStore.getState();return canDrive() || (ui.screen==='sandbox'&&!ui.isModeLoading&&!useTextKeyboardStore.getState().session&&ui.overlay==='cockpit'&&ui.cockpitTab==='turret');}
+export function canAimTurret(){if(!combatAllowed()||useNetworkStore.getState().getMe()?.health?.defeated||useNetworkStore.getState().snapshot?.match_state?.phase==='ended')return false;const ui=useUIStore.getState();return canDrive() || (ui.screen==='sandbox'&&!ui.isModeLoading&&!useTextKeyboardStore.getState().session&&ui.overlay==='cockpit'&&ui.cockpitTab==='turret');}
 export function setTurretEnabled(enabled:boolean){
+  enabled=enabled&&combatAllowed();
   if(enabled){combatIntent.scopeRelockPending=false;relative.set(0,0,1);const q=useNetworkStore.getState().getMe()?.rotation;if(q){const yaw=Math.atan2(2*(q[3]*q[1]+q[0]*q[2]),1-2*(q[1]*q[1]+q[0]*q[0]))+Math.PI;combatIntent.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));}combatIntent.pitch=0;}
   useCombatStore.getState().setEnabled(enabled);
 }
 
 /** Secondary cycling never replaces the cannon or maps planned hardware to fire. */
 export function cycleTankWeapon(direction=1){
-  if(!combatIntent.enabled || !canDrive() || useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
+  if(!combatAllowed() || !combatIntent.enabled || !canDrive() || useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
   const slots=TANK_SECONDARIES;
   const index=slots.findIndex(item=>item.id===useCombatStore.getState().secondaryWeapon);
   const next=slots[(index+direction%slots.length+slots.length)%slots.length];
@@ -77,17 +79,18 @@ export function resetTurretOrientation(){
  combatIntent.yaw=Math.atan2(-direction.x,-direction.z);combatIntent.pitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));return true;
 }
 export function toggleTankScope(){
- if(!canDrive()||!combatIntent.enabled||!useNetworkStore.getState().getMe()?.vehicle_id)return false;
+ if(!combatAllowed()||!canDrive()||!combatIntent.enabled||!useNetworkStore.getState().getMe()?.vehicle_id)return false;
  const store=useCombatStore.getState();store.setScope(!store.scope);return true;
 }
 export function triggerRam(){
- if(!canDrive()||useNetworkStore.getState().getMe()?.vehicle_id!=='tank'||!combatIntent.enabled)return false;
+ if(!combatAllowed()||!canDrive()||useNetworkStore.getState().getMe()?.vehicle_id!=='tank'||!combatIntent.enabled)return false;
  combatIntent.ramPulseUntil=performance.now()+220;return true;
 }
 
 /** A short click survives the interval between input packets; Rust still owns
  * reload and fire cadence. Holding a weapon face keeps that weapon firing. */
 export function requestWeaponFire(weapon?:TankWeapon){
+ if(!combatAllowed())return false;
  if(isMechanicPlayer()){if(!canDrive())return false;void requestAssistedHealPack();return true;}
  if(!canDrive()||!combatIntent.enabled)return false;
  if(useNetworkStore.getState().getMe()?.vehicle_id==='tank')return weapon&&weapon!=='cannon'?requestSecondaryFire():requestPrimaryFire();
@@ -96,7 +99,7 @@ export function requestWeaponFire(weapon?:TankWeapon){
 }
 
 function requestSlotFire(slot:TankFireSlot,source:TankFireSource='pointer'){
- if(!canDrive()||!combatIntent.enabled||useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
+ if(!combatAllowed()||!canDrive()||!combatIntent.enabled||useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
  if(slot==='secondary'&&secondaryDefinition(useCombatStore.getState().secondaryWeapon).planned){
   announceGame('SECONDARY MOUNT UNAVAILABLE','warning');return false;
  }
@@ -108,7 +111,7 @@ export function requestSecondaryFire(){return requestSlotFire('secondary');}
 /** Each device/slot owns its hold. Releasing one cannot cancel another device. */
 export function setWeaponHeld(source:TankFireSource,slot:TankFireSlot,held:boolean){
  if(!held){tankFireInputs[source][slot]=false;return true;}
- if(!canDrive()||!combatIntent.enabled||useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
+ if(!combatAllowed()||!canDrive()||!combatIntent.enabled||useNetworkStore.getState().getMe()?.vehicle_id!=='tank')return false;
  if(tankFireInputs[source][slot])return slot!=='secondary'||!secondaryDefinition(useCombatStore.getState().secondaryWeapon).planned;
  tankFireInputs[source][slot]=true;
  return requestSlotFire(slot,source);
