@@ -4,10 +4,9 @@ import type { CharacterBody } from "../characters/characterStyles";
 import { ROOK_ID } from "../characters/characterCatalog";
 import { selectCharacterSlot, selectEquippedCharacter, useSocialStore } from "../../store/social/socialStore";
 import { VOICE_PACES, equippedCharacterVoice, nextVoicePace, voicesForBody, type CharacterVoiceId, type VoicePace } from "./characterVoices";
-import { garageIdleVoiceSamples, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
+import { garageIdleVoiceSamples, characterAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
-const samples = [...voiceAuditionSamples, ...garageIdleVoiceSamples, ...workshopVoiceSamples];
 
 function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
   useEffect(() => stop, [stop]);
@@ -28,7 +27,8 @@ export function useVoiceAudition() {
   const equipped = equippedCharacterVoice(body, character?.appearance?.personality, savedVoice);
   const voice = voices.find(option => option.id === (choices[body] ?? equipped)) ?? voices[0];
   const pacing = VOICE_PACES.find(option => option.id === pace) ?? VOICE_PACES[0];
-  const sample = samples[sampleIndex];
+  const samples = [...characterAuditionSamples(voice.id), ...garageIdleVoiceSamples, ...workshopVoiceSamples];
+  const sample = samples[sampleIndex % samples.length];
   const url = voiceAuditionUrl(voice.id, sample);
   useEffect(() => stop, [url, pacing.rate, stop]);
 

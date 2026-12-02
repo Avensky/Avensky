@@ -204,12 +204,12 @@ mod tests {
         assert!(equip_voice(profile, "another-slot", &request("bright", "brisk")).is_err());
         assert!(equip_voice(profile, &owner, &request("grounded", "brisk")).is_err());
         assert!(equip_voice(profile, &owner, &request("bright", "unknown")).is_err());
-        equip_voice(profile, &owner, &request("bright", "brisk")).unwrap();
+        equip_voice(profile, &owner, &request("hana", "brisk")).unwrap();
         assert_eq!(profile.player_view(true)["progression"]["character"], json!(choice));
         let path = std::env::temp_dir().join(format!("avensky-voice-test-{}.sqlite3", id()));
         database::save(&path, &data).unwrap();
         let restored = database::load_or_import(&path, &path.with_extension("json")).unwrap();
-        assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(CharacterVoiceProfile::Bright));
+        assert_eq!(restored.profiles[&owner].characters[&owner].voice_profile, Some(CharacterVoiceProfile::Hana));
         assert_eq!(restored.profiles[&owner].characters[&owner].voice_pace, Some(CharacterVoicePace::Brisk));
         std::fs::remove_file(path).unwrap();
     }

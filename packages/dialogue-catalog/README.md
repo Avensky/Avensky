@@ -1,8 +1,7 @@
 # Avensky dialogue catalog v1
 
 Status: draft catalog and client director with local garage/workshop adapters.
-Fixed audio is available for local auditions. Gameplay uses subtitles, and there are
-no Rust/network dialogue adapters.
+Fixed audio plays in auditions and in the personal garage, Wardrobe and garage room editor. English subtitles can be enabled independently.
 The versioned JSON is independent of the voice engine and the runtime.
 
 ## Authoring
@@ -38,7 +37,7 @@ leaves the panel, or hides the page.
 
 New characters choose a voice under **Character build → Voice**. Starter
 style supplies the suggestion unless a single personality trait at rank 3 or
-higher has the highest rank. The creator shows four female or four male voices
+higher has the highest rank. The creator shows five female or four male voices
 based on the current body and remembers each body's draft selection. Players
 can audition and save a Natural, Relaxed, or Brisk pace. The audition changes
 speed while preserving pitch. Audio settings can switch between the two lists and defaults to the equipped
@@ -102,6 +101,18 @@ recording already playing can finish after its caption expires.
 | Quiet thank you | It's surprisingly quiet today. |
 | Admire the car | Maybe I'll go for a drive. |
 
+### Garage stories and harbor radio
+
+A newly created career opens its first personal-garage visit with the shop address and the courage it takes to knock. The creation acknowledgment arms this single line on the device. Existing characters hear the ongoing memories in garage, Wardrobe and room-editor idles. Mom's blue bowl, a shared bathroom mirror and the bus ride to the shop recur alongside a short hum. Personality weights influence the lines. The old gesture-matched takes still play in the garage.
+
+Harbor radio rotates three fictional items at UTC midnight. A character can comment once per date on this device. The Luma Vex visit, ferry and Rico Vane meet give the character something to remember about family. They are ambient lore. Gameplay objectives and NPC appearances still come from the world systems.
+
+Layout reactions follow the server's successful save. Room lights, floor, neon and theme react to actual local preference changes. Wardrobe reactions follow the existing equip acknowledgment. Idle opportunities observe the existing 90-second spacing across these rooms and stop while a menu covers the scene.
+
+Under **Character → Voice**, Hana · Japanese uses Japanese speech and the existing English subtitles. Her line to her older brother is also available in the audition picker under **Family · Big brother**. All character voices have a humming sample, a family memory and an opening-line preview.
+
+The original English lines are in the main catalog. The Japanese recording script is in `garage-ja.v1.json`, keyed to the same caption IDs. The new English takes use the stock Pocket and Kokoro voices and versions credited above. Hana uses Kokoro's stock `jf_alpha`, Misaki 0.9.4 Cutlet and UniDic Lite. All new assets are synthetic, mono 24 kHz MP3s mastered to a −19 LUFS target and a −2 dBTP ceiling. The ZIPs in `frontend/src/game/dialogue/packs` hold the new takes by voice. Vite serves and builds a separately hashed MP3 for each line. The browser downloads only individual takes for the equipped voice. Japanese pronunciation and speaker quality still need human listening on physical devices.
+
 ## Director and local UI
 
 The pure director in `director.mjs` consumes catalog events with injected monotonic
@@ -117,17 +128,14 @@ server security boundary; no multiplayer adapter is installed.
 `frontend/src/game/dialogue` integrates the existing committed garage route,
 Heroes workshop readiness, World Editor route, acknowledged wardrobe changes and
 vehicle default/paint saves. No hover, try-on or failed save events. Departure,
-match, health, player session and map events remain unwired. The idle timer starts
-at 45 seconds of inactivity, then 95 seconds between opportunities. It stops for
-menus, hidden tabs, garage driving and loading. Pending audio stays silent.
+match, health, player session and map events remain unwired. The fallback timer starts after 45 seconds of inactivity (12 with reduced motion), then checks every 95 seconds. Visible gesture starts can supply an earlier garage opportunity. Menus, hidden tabs, driving and loading suppress idles.
 
 The subtitle panel reuses `menu-panel-frame`, active `--app-*` palette tokens,
 menu text scale, high-contrast mode and safe-area spacing. Settings → Audio has
 independent subtitle and ambient-chatter switches (on by default for alpha).
 The existing personality enum remains the starter style and emote preset. New
 point builds override local dialogue weights when a valid allocation exists.
-Voice profiles are not assigned yet; the director returns metadata for a future
-audio/animation consumer.
+The garage audio adapter resolves local takes against the equipped profile.
 
 ## RPG dialogue progression (device-local alpha)
  

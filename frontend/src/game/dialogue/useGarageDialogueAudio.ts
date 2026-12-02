@@ -24,10 +24,10 @@ function loadTakes() {
   };
 }
 
-export function useGarageDialogueAudio(enabled: boolean, scene: string | null, voice: CharacterVoiceId, line: DialogueSnapshot | null) {
+export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene: string | null, voice: CharacterVoiceId, line: DialogueSnapshot | null) {
   const clip = useMemo(() => loadTakes(), [voice]);
   const [readyContext, setReadyContext] = useState<AudioContext | null>(null);
-  const playing = useRef<(() => void) | null>(null);
+  const playing = useRef<{ stop: () => void; idle: boolean } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -54,7 +54,7 @@ export function useGarageDialogueAudio(enabled: boolean, scene: string | null, v
   }, [enabled]);
 
   useEffect(() => {
-    const stop = () => { playing.current?.(); };
+    const stop = () => { playing.current?.stop(); };
     const visibility = () => { if (document.hidden) stop(); };
     document.addEventListener("visibilitychange", visibility);
     return () => {
@@ -71,10 +71,14 @@ export function useGarageDialogueAudio(enabled: boolean, scene: string | null, v
     }
   }, [enabled, scene, voice, readyContext, clip]);
 
+  useEffect(() => {
+    if (!ambient && playing.current?.idle) playing.current.stop();
+  }, [ambient]);
+
   const url = line ? recordedVoiceUrl(voice, line.entryId) : undefined;
   useEffect(() => {
     if (!enabled || !scene || !line) return;
-    playing.current?.();
+    playing.current?.stop();
     if (!url || !readyContext || document.hidden) return;
 
     let cancelled = false;
@@ -89,7 +93,7 @@ export function useGarageDialogueAudio(enabled: boolean, scene: string | null, v
       const release = () => {
         source.disconnect();
         gain.disconnect();
-        if (playing.current === stop) playing.current = null;
+        if (playing.current?.stop === stop) playing.current = null;
       };
       const stop = () => {
         source.onended = null;
@@ -98,7 +102,7 @@ export function useGarageDialogueAudio(enabled: boolean, scene: string | null, v
       };
       source.onended = release;
       source.start();
-      playing.current = stop;
+      playing.current = { stop, idle: line.triggerId.startsWith("idle.") };
     }).catch(() => {});
     // An expired caption cancels pending decoding, but lets a take already
     // playing finish. A new line, route exit, mute, or hidden tab stops it.

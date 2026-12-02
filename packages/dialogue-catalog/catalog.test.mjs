@@ -63,3 +63,12 @@ test('all triggers have content, positive cooldowns and known predicates',()=>{
  assert.equal(c.personality.budget,16);assert.equal(c.personality.maximumPerClass,5);
  assert.equal(c.personality.specialtyBudget,4);assert.equal(c.personality.maximumPerSpecialty,2);
 });
+
+test('every Japanese script has a matching English catalog caption', () => {
+  const localized = JSON.parse(readFileSync(new URL('./garage-ja.v1.json', import.meta.url), 'utf8'));
+  for (const [id, translation] of Object.entries(localized)) {
+    assert.match(translation, /[ぁ-んァ-ン]/);
+    assert.ok(c.entries.find(item => item.id === id)?.lines[0].subtitle, id);
+  }
+  assert.match(localized['idle.story.brother'], /お兄ちゃん/);
+});

@@ -13,6 +13,7 @@ import { CHARACTER_STYLES, applyCreatorWardrobe, creatorChoice, type CharacterBo
 import { CharacterCreator, CREATOR_STEPS } from "./CharacterCreator";
 import { emptyBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
 import { suggestCharacterVoice, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
+import { markNewGarageStory } from "../dialogue/garageStory";
 import { savePointBuild } from "../characters/pointBuildStorage";
 import { CharacterRoster } from "./CharacterRoster";
 import { RosterCharacterManager } from "./RosterCharacterManager";
@@ -438,6 +439,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
     if (action === "character_select") {
       useUIStore.getState().setScreen("main");
     } else {
+      markNewGarageStory(owner, activeSlot.id);
       if (!savePointBuild(owner, activeSlot.id, activeSlot.level, dialogueBuild))
         setRosterNotice({ owner, text: "Character created, but dialogue points could not be saved on this device. Open Details to allocate them again." });
       setPreview({ owner, slotId: activeSlot.id });

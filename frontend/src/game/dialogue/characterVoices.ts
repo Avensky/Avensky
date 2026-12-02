@@ -11,6 +11,7 @@ export const CHARACTER_VOICES = [
   { id: "bright", body: "female", label: "Bright", pitchLabel: "High", delivery: "Expressive" },
   { id: "velvet", body: "female", label: "Velvet", pitchLabel: "Mid", delivery: "Smooth" },
   { id: "poised", body: "female", label: "Poised", pitchLabel: "High", delivery: "Composed" },
+  { id: "hana", body: "female", label: "Hana · Japanese", pitchLabel: "Mid", delivery: "Gentle" },
   // Preserve the audio and label for previously saved characters.
   { id: "warm", body: null, label: "Warm", pitchLabel: "Mid", delivery: "Smooth" },
 ] as const;

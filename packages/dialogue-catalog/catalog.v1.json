@@ -2602,6 +2602,95 @@
         }
       ],
       "interruptible": true
+    },
+    {
+      "id": "garage.origin",
+      "event": "garage.firstStory",
+      "source": "client_ui",
+      "contexts": [
+        "garage"
+      ],
+      "scope": "self",
+      "priority": 30,
+      "cooldownSeconds": 60,
+      "predicates": [
+        {
+          "field": "transitionComplete",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "firstStory",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": true
+    },
+    {
+      "id": "idle.story",
+      "event": "garage.storyOpportunity",
+      "source": "client_observation",
+      "contexts": [
+        "garage",
+        "heroes",
+        "world_editor"
+      ],
+      "scope": "self",
+      "priority": 10,
+      "cooldownSeconds": 90,
+      "predicates": [
+        {
+          "field": "combatActive",
+          "op": "eq",
+          "value": false
+        },
+        {
+          "field": "speechChannelAvailable",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "idleEligible",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "alone",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": true
+    },
+    {
+      "id": "garage.edit",
+      "event": "garage.editCommitted",
+      "source": "client_ui",
+      "contexts": [
+        "world_editor"
+      ],
+      "scope": "self",
+      "priority": 35,
+      "cooldownSeconds": 12,
+      "predicates": [
+        {
+          "field": "committed",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "changed",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "selectionSettled",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "interruptible": true
     }
   ],
   "commands": [
@@ -16651,6 +16740,867 @@
           "personalityPreference": "joker",
           "emotion": "amused",
           "delivery": "short playful conversational; no hostile delivery",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.origin.shop",
+      "type": "line",
+      "triggerId": "garage.origin",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.origin.shop.01",
+          "text": "One bag. A shop address in my pocket. I came here to learn. I can at least knock.",
+          "subtitle": "One bag. A shop address in my pocket. I came here to learn. I can at least knock.",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.recipe",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.recipe.01",
+          "text": "Mom sent the recipe. Says to use the blue bowl. Mom, you still have the blue bowl.",
+          "subtitle": "Mom sent the recipe. Says to use the blue bowl. Mom, you still have the blue bowl.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.sisters",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.sisters.01",
+          "text": "My sisters used to steal the bathroom mirror. All mine now. Funny what you miss.",
+          "subtitle": "My sisters used to steal the bathroom mirror. All mine now. Funny what you miss.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.shop",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.shop.01",
+          "text": "Practiced saying it the whole bus ride. “Got anything I can learn on?” Four stops past mine.",
+          "subtitle": "Practiced saying it the whole bus ride. “Got anything I can learn on?” Four stops past mine.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.wrench",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.wrench.01",
+          "text": "I still line the sockets up by size. Dad could tell which one was missing from across the room.",
+          "subtitle": "I still line the sockets up by size. Dad could tell which one was missing from across the room.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.hum",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.hum.01",
+          "text": "Mm, mm-mm…",
+          "subtitle": "Mm, mm-mm…",
+          "speaker": "self",
+          "personalityPreference": null,
+          "emotion": "neutral",
+          "delivery": "quiet humming",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.brother",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          },
+          {
+            "field": "equippedVoice",
+            "op": "eq",
+            "value": "hana"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.brother.01",
+          "text": "Big bro, did you keep my seat by the window?",
+          "subtitle": "Big bro, did you keep my seat by the window?",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.luma",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "news"
+          },
+          {
+            "field": "bulletin",
+            "op": "eq",
+            "value": "luma"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.luma.01",
+          "text": "Luma Vex is coming to town? My sister and I wore out that first record.",
+          "subtitle": "Luma Vex is coming to town? My sister and I wore out that first record.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.ferry",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "news"
+          },
+          {
+            "field": "bulletin",
+            "op": "eq",
+            "value": "ferry"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.ferry.01",
+          "text": "First ferry of the season. Mom always waved till we were too small to see her.",
+          "subtitle": "First ferry of the season. Mom always waved till we were too small to see her.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.meet",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "news"
+          },
+          {
+            "field": "bulletin",
+            "op": "eq",
+            "value": "meet"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.meet.01",
+          "text": "Rico Vane at the harbor meet? My brother would trade shifts for that.",
+          "subtitle": "Rico Vane at the harbor meet? My brother would trade shifts for that.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.shift",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.shift.01",
+          "text": "Would I wear this to ask for a job? Actually… yeah. I would.",
+          "subtitle": "Would I wear this to ask for a job? Actually… yeah. I would.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.sister",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.sister.01",
+          "text": "My sister would call this borrowing material. Better keep an eye on it.",
+          "subtitle": "My sister would call this borrowing material. Better keep an eye on it.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.shoes",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "shoes"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.shoes.01",
+          "text": "Time for the real test. Could I run for the last bus in these?",
+          "subtitle": "Time for the real test. Could I run for the last bus in these?",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.hair.mirror",
+      "type": "line",
+      "triggerId": "wardrobe.hair",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.hair.mirror.01",
+          "text": "I turned to ask my sister what she thought. Just me in the mirror today.",
+          "subtitle": "I turned to ask my sister what she thought. Just me in the mirror today.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.hair.work",
+      "type": "line",
+      "triggerId": "wardrobe.hair",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.hair.work.01",
+          "text": "Okay. I could walk into the shop like this.",
+          "subtitle": "Okay. I could walk into the shop like this.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.color.photo",
+      "type": "line",
+      "triggerId": "wardrobe.color",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.color.photo.01",
+          "text": "Hold still. Mom's going to want a picture of this color.",
+          "subtitle": "Hold still. Mom's going to want a picture of this color.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.color.light",
+      "type": "line",
+      "triggerId": "wardrobe.color",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.color.light.01",
+          "text": "I want to see this color out by the water.",
+          "subtitle": "I want to see this color out by the water.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.layout",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "layout"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.layout.01",
+          "text": "There. Next time my hands are full, I'll thank myself.",
+          "subtitle": "There. Next time my hands are full, I'll thank myself.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.layout_home",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "layout"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.layout_home.01",
+          "text": "First thing I've moved here that's heavier than my suitcase.",
+          "subtitle": "First thing I've moved here that's heavier than my suitcase.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.light",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "lighting"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.light.01",
+          "text": "Funny how a few lights can make a rented room feel like mine.",
+          "subtitle": "Funny how a few lights can make a rented room feel like mine.",
+          "speaker": "self",
+          "personalityPreference": "dreamer",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.neon",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "neon"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.neon.01",
+          "text": "I'd know that glow from the end of the block.",
+          "subtitle": "I'd know that glow from the end of the block.",
+          "speaker": "self",
+          "personalityPreference": "socialite",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.floor",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "floor"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.floor.01",
+          "text": "I give it one shift before I leave a boot print.",
+          "subtitle": "I give it one shift before I leave a boot print.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.theme",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "garage",
+      "language": "en-US",
+      "tags": [],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "theme"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.theme.01",
+          "text": "Now I want to send my sisters a picture of the place.",
+          "subtitle": "Now I want to send my sisters a picture of the place.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "neutral",
+          "delivery": "natural conversational",
           "voiceProfile": "character_assigned",
           "audio": {
             "status": "pending",
