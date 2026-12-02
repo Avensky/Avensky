@@ -349,11 +349,9 @@ function fitPair(meshes: SkinnedMesh[], body: SkinnedMesh) {
     }
     if (strap.length) seatSlingback(strap, joins, faces, heelSkin, edited);
     const gaps = toeGaps(bounds, side, skin);
-    if (gaps.length) {
-      const forefoot = charts.filter(chart => !isHeel(chart) && classify(chart.bounds).front && Math.sign(chart.bounds.min.x) === side);
-      fitWedgeForefoot(bounds,forefoot,gaps[0],skin,edited);
-      toeTargets.push({ side, gaps });
-    }
+    const forefoot = charts.filter(chart => !isHeel(chart) && classify(chart.bounds).front && Math.sign(chart.bounds.min.x) === side);
+    fitWedgeForefoot(bounds,forefoot,skin,edited);
+    if (gaps.length) toeTargets.push({ side, gaps });
   }
   for (const [mesh, fitted] of edited) {
     const source = mesh.geometry;

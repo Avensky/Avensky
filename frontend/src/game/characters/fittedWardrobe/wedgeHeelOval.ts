@@ -42,39 +42,36 @@ export function heelOval(main: Point[][], skin: MeshBVH) {
   const sideIndex = Math.round(steps * (.5 - Math.PI / (4*extent)));
   const ends = [sections[sideIndex],sections[steps-sideIndex]];
   const sideY = (ends[0].y+ends[1].y)/2;
-  let rx = (ends[0].r+ends[1].r)/2, rz = back.r;
-  if (rx < .008 || rz < .008) return;
-  const radial = (dx: number, dz: number) => 1/Math.hypot(dx/rx,dz/rz);
-  const height = (dz: number) => MathUtils.lerp(sideY,back.y, Math.max(0,-dz));
+  const width = bounds.max.x - bounds.min.x;
+  // The back view has a raised crown between two low side attachments.
+  const crown = bounds.max.y-bounds.min.y > .28*width ? Math.max(back.y,bounds.min.y+.76*width) : back.y;
+  const height = (dz: number) => MathUtils.lerp(sideY,crown,Math.max(0,-dz));
   const ray = new Ray(), direction = new Vector3();
-  for (const [dx,dz] of [[-1,0],[1,0],[0,-1]]) {
-    const reach = Math.min(.145, center.x*dx < 0 ? Math.abs(center.x/dx) : .145);
-    for (const dy of [-.006,0,.006]) {
-      ray.origin.set(center.x+reach*dx,height(dz)+dy,center.z+reach*dz);
-      ray.direction.set(-dx,0,-dz);
-      const hit = skin.raycastFirst(ray,DoubleSide,0,reach);
-      if (hit && dz) rz = Math.max(rz,reach-hit.distance+.007);
-      if (hit && dx) rx = Math.max(rx,reach-hit.distance+.007);
-    }
-  }
-  let scale = 1;
-  for (const s of sections) {
-    if (s.dz > .12) continue;
+  const desired = sections.map(s => {
     direction.set(s.dx,0,s.dz);
-    const reach = Math.min(.145, center.x * s.dx < 0 ? Math.abs(center.x/s.dx) : .145);
-    for (const dy of [-s.halfHeight-.004,0,s.halfHeight+.004]) {
+    const reach = Math.min(.145,center.x*s.dx < 0 ? Math.abs(center.x/s.dx) : .145);
+    let outer = -Infinity;
+    for (const dy of [-s.halfHeight-.003,0,s.halfHeight+.003]) {
       ray.origin.set(center.x,height(s.dz)+dy,center.z).addScaledVector(direction,reach);
       ray.direction.copy(direction).negate();
       const hit = skin.raycastFirst(ray,DoubleSide,0,reach);
-      if (hit) scale = Math.max(scale,(reach-hit.distance+s.thickness+.006)/radial(s.dx,s.dz));
+      if (hit) outer = Math.max(outer,reach-hit.distance);
     }
-  }
+    // Leave room for the flexed ankle. Size each section to the local skin
+    // so the buckle on one side cannot push the whole loop away from the heel.
+    return Number.isFinite(outer) ? outer+s.thickness+.006 : s.r;
+  });
+  const radii = desired.map((r,i) => {
+    const neighbors = (d: number) => desired[MathUtils.clamp(i+d,0,steps)];
+    const smooth = (neighbors(-4)+2*neighbors(-2)+3*r+2*neighbors(2)+neighbors(4))/9;
+    return Math.max(r,smooth);
+  });
   return (p: Vector3, previous: Vector3) => {
     const x = p.x-center.x, z = p.z-center.z, angle = Math.atan2(x,-z);
     if (Math.abs(angle) >= extent) return previous;
     const f = (angle/extent+1)*steps/2, i = Math.min(steps-1,Math.floor(f)), t = f-i;
     const dx = Math.sin(angle), dz = -Math.cos(angle);
-    const dr = scale*radial(dx,dz) - MathUtils.lerp(sections[i].r,sections[i+1].r,t);
+    const dr = MathUtils.lerp(radii[i],radii[i+1],t) - MathUtils.lerp(sections[i].r,sections[i+1].r,t);
     const dy = height(dz) - MathUtils.lerp(sections[i].y,sections[i+1].y,t);
     return previous.lerp(new Vector3(dx*dr,dy,dz*dr),1-MathUtils.smoothstep(Math.abs(angle),Math.PI*.43,extent));
   };
