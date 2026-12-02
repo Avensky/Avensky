@@ -33,6 +33,7 @@ const storySamples = resolveSamples([
   { entryId: "idle.story.recipe", label: "Family · Mom’s recipe" },
   { entryId: "garage.origin.shop", label: "Arrival · The shop address" },
   { entryId: "idle.story.luma", label: "Harbor radio · Luma Vex" },
+  { entryId: "wardrobe.hair.work", label: "Wardrobe · Ready for the shop" },
   { entryId: "garage.edit.light", label: "Editor · Garage lights" },
 ]);
 

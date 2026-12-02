@@ -28,8 +28,8 @@ test("the creator preserves an eight-step appearance through registration, name 
     const { CHARACTER_VOICES, voicesForBody, voiceLocale, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
     const { characterAuditionSamples, garageIdleVoiceSamples, recordedVoiceUrl, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
-    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","ren"]);
-    assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana","yui"]);
+    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","ren","sora","daichi","mateo","gael","pablo"]);
+    assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana","yui","mio","luz","alma","irene"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
     for (const profile of CHARACTER_VOICES) {
@@ -38,17 +38,22 @@ test("the creator preserves an eight-step appearance through registration, name 
       }
     }
     const translations = (await vite.ssrLoadModule("/@fs/" + new URL("../../packages/dialogue-catalog/garage-ja.v1.json", import.meta.url).pathname)).default;
+    const spanish = JSON.parse(await readFile(new URL("../../packages/dialogue-catalog/garage-es.v1.json", import.meta.url), "utf8"));
+    assert.deepEqual(Object.keys(spanish.lines).sort(), Object.keys(translations).sort());
+    const locales = {
+      hana: "ja-JP", yui: "ja-JP", mio: "ja-JP", ren: "ja-JP", sora: "ja-JP", daichi: "ja-JP",
+      mateo: "es-MX", gael: "es-419", luz: "es-419", alma: "es-AR", irene: "es-ES", pablo: "es-ES",
+    };
     for (const id of Object.keys(translations)) {
       for (const voice of CHARACTER_VOICES) {
-        const eligible = id !== "idle.story.brother" || ["hana", "yui", "ren"].includes(voice.id);
+        const eligible = id !== "idle.story.brother" || Object.hasOwn(locales, voice.id);
         assert.equal(Boolean(recordedVoiceUrl(voice.id, id)), eligible, voice.id + " " + id);
       }
     }
     const brother = sample => sample.entryId === "idle.story.brother";
     for (const voice of CHARACTER_VOICES) {
-      const japanese = ["hana", "yui", "ren"].includes(voice.id);
-      assert.equal(voiceLocale(voice.id) === "ja-JP", japanese);
-      assert.equal(characterAuditionSamples(voice.id).some(brother), japanese);
+      assert.equal(voiceLocale(voice.id), locales[voice.id] ?? "en");
+      assert.equal(characterAuditionSamples(voice.id).some(brother), Object.hasOwn(locales, voice.id));
     }
     const { isEquippableOutfit, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const { listenForMenuInput, reportMenuDevice }=await vite.ssrLoadModule("/src/controls/activeMenuDevice.ts");
@@ -326,7 +331,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
-    assert.equal(availableVoices.length, 5);
+    assert.equal(availableVoices.length, 10);
     await act(async () => voiceOption("ren").click());
     assert.equal(voiceOption("ren").getAttribute("aria-pressed"), "true");
     assert.equal(voiceOption("bright"), null, "the female voices are hidden on the male rig");
