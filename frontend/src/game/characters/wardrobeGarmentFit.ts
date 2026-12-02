@@ -15,6 +15,7 @@ import type { StandaloneCorset } from "./standaloneCorset";
 import { wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces, type getWardrobeGarment, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
 import { prepareWardrobeTopFit } from "./wardrobeTopFit";
 import { WARDROBE_WAIST_OPTIONS } from "./wardrobe";
+import { fitThreeBuckleBracer } from "./threeBuckleBracer";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { smoothUnderarmSkin } from "./villagerUnderarm";
 import { fitVillageBraidOverCollar } from "./villageBraid";
@@ -563,6 +564,7 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
+    if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
     if (item.id === "local-wave-wedges" && full && fullBody instanceof SkinnedMesh) {
       const fit = fitWedgeStraps(garmentMeshes, fullBody);
       if (fit) {
