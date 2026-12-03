@@ -1,7 +1,7 @@
 [
   {
     "id": "dorian-original-01",
-    "label": "Long coat \u00b7 open shirt",
+    "label": "Long coat · open shirt",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -23,7 +23,7 @@
   },
   {
     "id": "dorian-original-02",
-    "label": "Turtleneck \u00b7 harness",
+    "label": "Turtleneck · harness",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -45,7 +45,7 @@
   },
   {
     "id": "dorian-original-03",
-    "label": "Long coat \u00b7 shirt and tie",
+    "label": "Long coat · shirt and tie",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -68,7 +68,7 @@
   },
   {
     "id": "dorian-original-04",
-    "label": "Short coat \u00b7 shirt and tie",
+    "label": "Short coat · shirt and tie",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -91,7 +91,7 @@
   },
   {
     "id": "dorian-original-05",
-    "label": "Long coat \u00b7 turtleneck",
+    "label": "Long coat · turtleneck",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -113,7 +113,7 @@
   },
   {
     "id": "dorian-original-06",
-    "label": "Shirt and tie \u00b7 harness",
+    "label": "Shirt and tie · harness",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -136,7 +136,7 @@
   },
   {
     "id": "dorian-original-07",
-    "label": "Open shirt \u00b7 harness",
+    "label": "Open shirt · harness",
     "characterId": "jules-okafor",
     "nativeRig": "rook-dorian-v1",
     "section": "Original collection",
@@ -155,5 +155,27 @@
     "url": "/models/characters/male/wardrobe/dorian/dorian-original-07.v1.glb",
     "sha256": "898c6e77d358ce658fab5c46b756cb31f9e8153d5a5d367c278f40841e9a9a4c",
     "size": 13513344
+  },
+  {
+    "id": "rook-leather-jacket",
+    "label": "Fitted leather jacket",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Leather jackets",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "coat",
+    "pieces": [
+      "coat",
+      "pants",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The separately uploaded leather jacket, fitted to Rook with the original jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/rook-leather-jacket.v1.glb",
+    "sha256": "13ca5801815fd9170ff32203d8f0fb2a8623bcde69f8670f34f6389b1871e1e1",
+    "size": 11045868,
+    "mobileUrl": "/models/characters/male/wardrobe/dorian/rook-leather-jacket.mobile.v1.glb"
   }
 ]
