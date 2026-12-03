@@ -1,25 +1,11 @@
 import { DoubleSide, Float32BufferAttribute, MathUtils, Ray, Uint16BufferAttribute, Vector3,
   type BufferGeometry, type SkinnedMesh } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
-import { fitWardrobeSurface } from "./wardrobeSurface";
+import { splitSkirtForBends } from "./wardrobeSurface";
 
 export const LACED_LINEN_SHIRT = "CLOTH_MEDIEVAL_01_0_0";
 export const LACED_LINEN_OVERDRESS = "CLOTH_MEDIEVAL_01_1_1";
 export const LACED_LINEN_UNDERSKIRT = "CLOTH_MEDIEVAL_01_2_0";
-
-function splitUnderskirtForBends(geometry: BufferGeometry) {
-  // The compact model has triangles spanning both the hip and the knee.
-  // Add vertices across that transition before applying the shared weights.
-  const heights = [-Infinity, .55, .68, .78, .86, .94, Infinity];
-  const segments = heights.slice(1).flatMap((top, i) => {
-    const segment = fitWardrobeSurface(geometry, [p => p.y - heights[i], p => top - p.y], 0, true);
-    return segment ? [segment] : [];
-  });
-  const fitted = segments.length ? mergeGeometries(segments) : undefined;
-  for (const segment of segments) segment.dispose();
-  return fitted;
-}
 
 /** Give the nested skirt panels the same motion and leave room between the layers. */
 export function fitLacedLinenLayers(meshes: readonly SkinnedMesh[]) {
@@ -37,7 +23,7 @@ export function fitLacedLinenLayers(meshes: readonly SkinnedMesh[]) {
     const shirt = mesh.name === LACED_LINEN_SHIRT;
     const underskirt = mesh.name === LACED_LINEN_UNDERSKIRT;
     if (!shirt && mesh !== outer && !underskirt) continue;
-    const split = underskirt ? splitUnderskirtForBends(mesh.geometry) : undefined;
+    const split = underskirt ? splitSkirtForBends(mesh.geometry, [-Infinity, .55, .68, .78, .86, .94, Infinity]) : undefined;
     const geometry = split ?? mesh.geometry.clone();
     const position = geometry.getAttribute("position");
     const oldJoints = geometry.getAttribute("skinIndex"), oldWeights = geometry.getAttribute("skinWeight");
