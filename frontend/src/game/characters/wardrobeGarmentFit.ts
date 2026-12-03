@@ -1,5 +1,7 @@
 import { prepareTennisFabric } from "./fittedWardrobe/tennisFabric";
 import { prepareLacedTrouserCoverage, waistLacingSkinVertices, type LacedTrouser } from "./lacedTrouserCoverage";
+import { fitFrontLacing, fitRibbonFlares } from "./trouserFit";
+import { matchGarmentPanelDyes } from "./garmentPanelDyes";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { BufferAttribute, type BufferGeometry, Color, Group, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
@@ -144,7 +146,7 @@ const MAX_SHARED_FITTED_MASKS = 8;
 
 type RestoredSkin = {
   upper: boolean; arms: boolean; skirt: boolean; feet: boolean; shortSkirt: boolean; fittedSkirt: boolean; openFrontSkirt: boolean;
-  gownSleeves: boolean; linedBellGown?: boolean; fittedGownSkirt?: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser; openWaistLacing?: boolean;
+  gownSleeves: boolean; linedBellGown?: boolean; fittedGownSkirt?: boolean; linenNightgown: boolean; lacedTrousers?: LacedTrouser; openWaistLacing?: boolean; ribbonFlares?: boolean;
 };
 type SkinCover = { surface: MeshBVH; piece: ClothingPiece; opening?: (point: Vector3) => boolean };
 type TriangleCoverage = (center: Vector3, a: Vector3, b: Vector3, c: Vector3) => boolean;
@@ -394,8 +396,8 @@ function fitBodyMask(
     ? prepareWardrobeCoverage(torsoClothes.filter(cover => cover.opening !== opening).map(({ surface }) => surface))
     : undefined;
   const hipSkin = restored.openWaistLacing && waistLacingSkinVertices(full, body.skeleton);
-  const coveredHip = hipSkin && prepareWardrobeCoverage(clothes.filter(cover => cover.piece !== "pants").map(cover => cover.surface));
-  const arms = restored.arms || restored.gownSleeves ? armVertices(body, full) : undefined;
+  const coveredHip = (hipSkin || restored.ribbonFlares) && prepareWardrobeCoverage(clothes.filter(cover => cover.piece !== "pants").map(cover => cover.surface));
+  const arms = restored.arms || restored.gownSleeves || restored.ribbonFlares ? armVertices(body, full) : undefined;
   let visible = 0;
   for (let i = 0; i < index.count; i += 3) {
     const ai = index.getX(i), bi = index.getX(i + 1), ci = index.getX(i + 2);
@@ -419,7 +421,9 @@ function fitBodyMask(
     // the backs of the knees, while the lower calves clear its hem.
     const openLeg = restored.openFrontSkirt && Math.abs(point.x) < .20 && point.y > .20 && point.y < .90
       && (point.z > 0 || point.y < .55);
-    const openHip = hipSkin && (hipSkin[ai] || hipSkin[bi] || hipSkin[ci]);
+    const openHip = (hipSkin && (hipSkin[ai] || hipSkin[bi] || hipSkin[ci]))
+      || (restored.ribbonFlares && Math.max(a.y, b.y, c.y) > .956 && point.y < 1.045
+        && !arms?.[ai] && !arms?.[bi] && !arms?.[ci]);
     const restoredSkin = Boolean(restoredTorso || restoredArms || openLeg || openHip)
 
       || (restored.skirt && point.y > .075 && point.y < 1.24)
@@ -607,7 +611,21 @@ export function prepareWardrobeGarments(
     }
     const trimSources = ribbonGown || courtDress
       ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
-    if (item.id === "pants-01") applyFrontLacedTrim(garment);
+    if (item.id === "pants-01") {
+      applyFrontLacedTrim(garment);
+      const fabric = garmentMeshes.find(mesh => mesh.name === "CLOTH_PANTS_01_FABRIC");
+      if (fabric && full && !Array.isArray(fabric.material) && fabric.material.userData.frontLacedTrimMask) {
+        const fit = fitFrontLacing(fabric, full);
+        if (fit) {
+          fabric.geometry = fit;
+          fittedGarments.push(fit);
+        }
+      }
+    }
+    if (item.id === "pants-04") {
+      restored.ribbonFlares = true;
+      fittedGarments.push(...fitRibbonFlares(garmentMeshes));
+    }
     if (item.id === "pants-01" || item.id === "pants-02") restored.lacedTrousers = item.id;
     if (item.id === "pants-03") restored.openWaistLacing = garmentMeshes.some(mesh => mesh.geometry.userData.openWaistLacing === true);
     if (item.id === "bracer-01") fittedGarments.push(...fitThreeBuckleBracer(garmentMeshes));
@@ -770,6 +788,7 @@ export function prepareWardrobeGarments(
     sockBody?.geometry.dispose();
     checkTopEdges ||= item.slot === "top" || item.id === "local-tennis-dress" || Boolean(item.outfit);
     if (fabricColor) for (const color of liningColors) color.copy(fabricColor);
+    if (courtDress || item.id === "pants-04") matchGarmentPanelDyes(garment, fittedGarments);
     group.add(garment);
     for (const piece of wardrobeReplacedPieces(item)) replacements.add(piece);
     upperGarment ||= item.slot === "top" || item.slot === "dress";

@@ -24,10 +24,11 @@ test('only the masked front-laced cloth shares the live button dye', () => {
   button.color.set('#4169a8');
   assert.equal(shader.uniforms.trouserTrim.value.getHexString(), '4169a8');
   assert.match(shader.fragmentShader, /1\.0 - sampledDiffuseColor\.a/);
+  assert.match(shader.fragmentShader, /betweenBands && sampledDiffuseColor\.a > [\d.]+\) discard;/);
   assert.equal(cloth.transparent, false);
 });
 
-test('laced trousers retain skin at cuffs and through the side pair’s open lacing', async () => {
+test('laced trousers retain skin at cuffs and only behind the selected pair’s openings', async () => {
   const { createServer } = await import('vite');
   const { Vector3, BufferGeometry, Float32BufferAttribute } = await import('three');
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true }, appType: 'custom' });
@@ -46,6 +47,12 @@ test('laced trousers retain skin at cuffs and through the side pair’s open lac
           new Vector3(x + .004, y - .004, z), new Vector3(x, y + .008, z)];
       }
       for (const x of [-.15, .15]) {
+        for (const [y, z] of [[.23, .01], [.5, .04], [.61, .06]]) {
+          const leg = patch(Math.sign(x) * (y < .3 ? .135 : .11), y, z);
+          assert.equal(front(...leg), false);
+          assert.equal(front(...patch(leg[0].x, y, -.09)), true);
+        }
+        assert.equal(side(...patch(x, .23, .01)), true);
         const slit = patch(x, .76, .018);
         assert.equal(front(...slit), true);
         assert.equal(side(...slit), false);
