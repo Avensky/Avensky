@@ -57,6 +57,12 @@ jobs:
       - name: Verify character resource ownership and animation work
         run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/hub-motion-work.test.mjs
         working-directory: frontend
+      - name: Verify animation catalog, drawings and Wardrobe navigation
+        run: |
+          node --test --test-concurrency=1 tests/animation-catalog.test.mjs tests/animation-thumbnails.test.mjs tests/wardrobe-motion-navigation.test.mjs tests/fitting-stage.test.mjs
+          node --test --test-name-pattern='Character station|Wardrobe cycles|Wardrobe gives|spatial garage|device character|equipping a device' tests/character-page.test.mjs
+          npm run check:animation-thumbnails
+        working-directory: frontend
       - run: npm --prefix frontend run build -- --mode staging
         env:
           VITE_DEPLOY_ENV: staging

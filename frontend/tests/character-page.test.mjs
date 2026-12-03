@@ -106,7 +106,7 @@ test("Character station opens each growth tab and keeps rank edits when switchin
     const rank = id => panel().querySelector('[data-point-row="' + id + '"] [data-point-preview]');
     const tablist = document.querySelector('.angled-header-left [aria-label="Character sections"]');
     assert.deepEqual([...tablist.querySelectorAll('[role="tab"]')].map(tab => tab.textContent),
-      ["Stats", "Traits", "Interests", "Style", "Talents", "Voice", "Body", "Emotes"]);
+      ["Stats", "Traits", "Interests", "Style", "Talents", "Voice", "Body"]);
     assert.equal(panel().getAttribute("aria-labelledby"), "character-editor-tab-attributes");
     assert.equal(panel().querySelector("[data-build-tile]"), null);
     assert.equal(panel().querySelectorAll("[data-workshop-rank-control]").length, 2);
@@ -1196,6 +1196,11 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     await press(0);
     assert.ok(!atApparelRoot(), 'A enters the focused layer');
     await key('KeyQ', 'q');
+    assert.equal(document.activeElement, find('[data-header-back]'), 'Q from Apparel focuses the pinned Back without leaving');
+    assert.equal(find('#character-editor-tab-appearance').getAttribute('aria-selected'), 'true');
+    await press(5); // RB returns from Back to Apparel.
+    assert.equal(document.activeElement.id, 'character-editor-tab-appearance');
+    await press(5); // RB reaches the next visible section.
     assert.equal(document.activeElement.id, 'character-editor-tab-body');
     await press(6);
     assert.equal(activeGroup(), 'content', 'from a primary tab LT first visits the last toolbar');
@@ -1211,6 +1216,15 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(activeGroup(), 'angles');
     assert.equal(openColorChannel(), 'eyeshadow');
     await press(5); // RB
+    assert.equal(document.activeElement.id, 'character-editor-tab-emotes');
+    for (const next of ['poses', 'accessories']) {
+      await press(5);
+      assert.equal(document.activeElement.id, 'character-editor-tab-' + next, 'RB follows the visible Wardrobe section order');
+    }
+    await press(5);
+    assert.equal(document.activeElement, find('[data-header-back]'), 'RB wraps through pinned Back without leaving Wardrobe');
+    assert.equal(ui.getState().screen, 'heroes');
+    await press(5);
     assert.equal(document.activeElement.id, 'character-editor-tab-appearance');
     await act(async () => find('[data-apparel-entry=outfits]').click());
     assert.ok(find('[data-category=saved]'));
@@ -1218,11 +1232,12 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     await act(async () => find('[data-header-back]').click());
     assert.equal(document.activeElement.dataset.apparelEntry, 'outfits');
 
-    // Details can change angle without opening an inspector for a worn garment.
-    await act(async () => find('#character-editor-tab-style').click());
+    // Emotes can change angle without opening an inspector for a worn garment.
+    await act(async () => find('#character-editor-tab-emotes').click());
     const heldFocus = find('[aria-label="Pause pose"]');
     await focus(heldFocus);
-    const face = find('[data-camera-choice=Face]');
+    const face = [...document.querySelectorAll('[data-camera-choice=Face]')].find(control => !control.closest('[hidden],[inert]'));
+    assert(face, 'the active motion stage exposes its own visible camera rail');
     await act(async () => {
       for (const type of ['pointerdown', 'pointerup'])
         face.dispatchEvent(new window.PointerEvent(type, { pointerType: 'touch', pointerId: 1, isPrimary: true,
@@ -1290,7 +1305,7 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
     root = createRoot(document.getElementById('root'));
     t.mock.timers.enable({apis:['setTimeout']});
     await act(async () => root.render(h(HeroWorkshop)));
-    await act(async () => document.getElementById('character-editor-tab-details').click());
+    await act(async () => document.getElementById('character-editor-tab-emotes').click());
     const footer = () => document.querySelector('.wardrobe-navigation-hints');
     assert.equal(footer(), null);
     assert(document.querySelector('header [data-header-back]'), 'touch can still go back');
@@ -1306,7 +1321,7 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
     assert.equal(activeGroup(), 'rotation');
     await act(async () => previous.click());
     assert.equal(activeGroup(), 'angles');
-    assert.equal(document.querySelector('#character-editor-tab-style').getAttribute('aria-selected'), 'true');
+    assert.equal(document.querySelector('#character-editor-tab-emotes').getAttribute('aria-selected'), 'true');
     await act(async () => t.mock.timers.tick(SCREEN_NOTICE_MS * 2));
     assert.equal(document.querySelector('.screen-notice'), null, 'timed entry feedback has expired');
     assert.equal(footer(), hints, 'keyboard hints stay visible after inactivity');
@@ -1382,7 +1397,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
         assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
         assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
-        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Accessories']);
+        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Emotes', 'Poses', 'Accessories']);
         assert.deepEqual([...document.querySelectorAll('[aria-label="Accessory categories"] [data-category]')]
           .map(tile => tile.getAttribute('aria-label')), ['Headwear', 'Bows', 'Glasses', 'Harnesses', 'Belts', 'Bracers', 'Handheld props']);
         assert.equal(document.querySelector('[data-apparel-entry]'), null);
@@ -1564,7 +1579,7 @@ test('device character edits stay local when the connected profile has no charac
     const button = label => [...document.querySelectorAll('button')].find(node => node.textContent === label);
     const body = bodyEditor(click);
 
-    await show('details');
+    await show('style');
     await click('[data-character-option="jules-okafor"]');
     await act(async () => button('Use locally').click());
     assert.equal(readLocalCharacter().id, 'jules-okafor');

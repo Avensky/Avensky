@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { loadAnimationCatalog } from "../scripts/audit-animation-catalog.mjs";
+
+const { buildAnimationCatalog, validateAnimationCatalog, auditAnimationCatalog, formatAnimationCatalogMarkdown } = await loadAnimationCatalog();
+const revision = { commit: "fixture", workingTree: "unknown" };
+
+test("source catalog preserves bag variants, static poses and separate contextual playback", () => {
+  const catalog = buildAnimationCatalog();
+  assert.deepEqual(validateAnimationCatalog(catalog), []);
+  const report = auditAnimationCatalog(catalog, revision);
+  assert.equal(report.counts.records, 367);
+  assert.equal(report.counts.uniqueIds, report.counts.records);
+  assert.deepEqual(report.counts.standingViews, { withoutBag: 203, withBag: 110, union: 205 });
+  assert.equal(report.counts.poseSequenceEligibleMotions, 177);
+  const breathing = catalog.records.find(entry => entry.id === "001");
+  assert.equal(breathing.authored.length, 2);
+  assert.notDeepEqual(breathing.authored[0].emote.keys, breathing.authored[1].emote.keys, "bag adaptation must not be lost by ID deduplication");
+  const held = catalog.records.find(entry => entry.id === "pose-hand-on-hip");
+  assert.equal(held.playback.repetition, "held");
+  assert.deepEqual(held.authored[0].emote.keys[0][1], held.authored[0].emote.keys[1][1]);
+  const mirror = catalog.records.find(entry => entry.id === "mirror-lipstick");
+  assert.deepEqual(mirror.authored, [], "do not invent a mirror fit for the audit");
+  assert.equal(mirror.durationSeconds, null);
+  assert.equal(catalog.records.find(entry => entry.id === "051").playback.layerReview, "unknown", "Expressions are not automatically additive overlays");
+  assert.equal(catalog.records.filter(entry => entry.provenance.origin === "imported-static-bvh").length, 117);
+  assert.ok(catalog.records.every(entry => entry.playback.rigFitReview === "not-audited" && entry.provenance.licenseReview === "not-audited"));
+});
+
+test("validation exposes duplicate IDs and source contexts instead of silently overwriting", () => {
+  const catalog = structuredClone(buildAnimationCatalog());
+  const first = catalog.records[0];
+  catalog.records.push({ ...first });
+  first.authored.push(first.authored[0]);
+  const codes = validateAnimationCatalog(catalog).map(issue => issue.code);
+  assert.ok(codes.includes("duplicate-identity"));
+  assert.ok(codes.includes("duplicate-variant"));
+});
+
+test("identical collection aliases are valid but conflicting definitions are reported", () => {
+  const catalog = structuredClone(buildAnimationCatalog());
+  const entry = catalog.records.find(item => item.id === "010");
+  const alias = structuredClone(entry.authored[0]);
+  alias.sourceGroup = "Collection alias";
+  entry.authored.push(alias);
+  entry.collections.push(alias.sourceGroup);
+  assert.deepEqual(validateAnimationCatalog(catalog), []);
+  alias.emote.duration += 1;
+  assert.ok(validateAnimationCatalog(catalog).some(issue => issue.code === "conflicting-variant"));
+});
+
+test("sequence eligibility follows the no-bag source instead of another context's adaptation", () => {
+  const catalog = structuredClone(buildAnimationCatalog());
+  const entry = catalog.records.find(item => item.id === "001");
+  const bag = entry.authored.find(variant => variant.context === "standing-with-bag");
+  bag.emote = structuredClone(bag.emote);
+  bag.emote.prop = "phone";
+  assert.deepEqual(validateAnimationCatalog(catalog), []);
+  catalog.references.push({ owner: "test", targetId: "bag-lift", relation: "pose-sequence-motion" });
+  assert.ok(validateAnimationCatalog(catalog).some(issue => issue.code === "sequence-context"));
+});
+
+test("validation catches dangling references, prop misuse, invalid durations and authored keys", () => {
+  const catalog = structuredClone(buildAnimationCatalog());
+  const entry = catalog.records.find(item => item.id === "010");
+  const emote = entry.authored[0].emote;
+  emote.id = "wrong-id";
+  emote.duration = NaN;
+  emote.prop = "unknown-tool";
+  emote.keys = [[0.7, { torso: [Infinity, 0, 0] }], [0.2, {}], [1.1, {}]];
+  catalog.records.find(item => item.id === "002").authored[0].emote.keys = [[0, { prop: { offset: [0, 0, 0] } }]];
+  catalog.references.push({ owner: "test", targetId: "missing", relation: "personality" });
+  catalog.references.push({ owner: "test", targetId: "010", relation: "pose-sequence-motion" });
+  catalog.references.push({ owner: "test", targetId: "pose-neutral", relation: "personality" });
+  catalog.references.push({ owner: "010", targetId: "mirror-lipstick", relation: "mirror-template" });
+  catalog.references.push({ owner: "missing", targetId: "pose-neutral", relation: "stance-pose" });
+  const codes = new Set(validateAnimationCatalog(catalog).map(issue => issue.code));
+  for (const code of ["variant-identity", "invalid-duration", "unknown-prop", "non-finite-pose", "unordered-keys", "invalid-key-time", "undeclared-prop", "dangling-reference", "sequence-prop", "reference-kind", "reference-context", "reference-owner", "dangling-owner"]) assert.ok(codes.has(code), code);
+});
+
+test("audit counts and Markdown are deterministic and state their evidence limits", () => {
+  const first = auditAnimationCatalog(buildAnimationCatalog(), revision);
+  assert.deepEqual(auditAnimationCatalog(buildAnimationCatalog(), revision), first);
+  const markdown = formatAnimationCatalogMarkdown(first);
+  assert.match(markdown, /Revision: fixture \(unknown\)/);
+  assert.match(markdown, /no rendered or device measurements/);
+  assert.match(markdown, /NPC-specific/);
+  assert.match(markdown, /Dialogue\/voice/);
+});
+
+test("CLI reports the actual revision and supports machine-readable inventory without a server", () => {
+  const output = execFileSync(process.execPath, [new URL("../scripts/audit-animation-catalog.mjs", import.meta.url).pathname], { encoding: "utf8" });
+  const report = JSON.parse(output);
+  assert.match(report.revision.commit, /^[a-f0-9]{40}$/);
+  assert.ok(["clean", "modified"].includes(report.revision.workingTree));
+  assert.equal(report.validation.passed, true);
+  assert.equal(report.counts.uniqueIds, 367);
+});

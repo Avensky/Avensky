@@ -1,16 +1,13 @@
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { CHARACTER_POSE_GROUPS } from "./posePack";
 import { CREATED_EMOTE_ID, CREATOR_EASE, CREATOR_FACING, CREATOR_HANDS, CREATOR_MAX_FRAMES, creatorTimeline, defaultEmoteFrame, writeCreatedEmotes, type CreatedEmote, type EmoteFrame } from "./emoteAuthoring";
 import { useCharacterPreviewStore } from "./characterPreviewStore";
 
-export function EmoteCreator({ disabled, owner, saved, onSave }: {
+export function EmoteCreator({ disabled, owner, saved, onSave, draft, setDraft }: {
   disabled: boolean; owner: string; saved: CreatedEmote[]; onSave: (emotes: CreatedEmote[]) => void;
+  draft: CreatedEmote; setDraft: Dispatch<SetStateAction<CreatedEmote>>;
 }) {
-  const [draft, setDraft] = useState<CreatedEmote>(() => ({
-    id: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2, "0")).join(""),
-    name: "", frames: [defaultEmoteFrame(), defaultEmoteFrame("pose-greeting")],
-  }));
   const [selected, setSelected] = useState(0);
   const setMessage = useScreenNotice();
   const frame = draft.frames[selected];

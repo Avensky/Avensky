@@ -1,14 +1,14 @@
 import { memo, useMemo } from "react";
+import { GameButton } from "../../components/GameButton";
 import type { GarageStation } from "../preview/garageStations";
 import type { CharacterChoice } from "./characterCatalog";
 import { CHARACTER_PERSONALITIES, type CharacterPersonality } from "./characterPersonality";
 import { COCKPIT_TAKES, cockpitTakesForWheel } from "./cockpitEmotes";
-import { FitBadge } from "./FitReview";
 import { EMOTE_GROUPS, findGaragePreviewEmote, garagePreviewCollection, type EmoteGroup } from "./garageEmotes";
 import { availableFinderEmotes, matchesEmote } from "./emoteFinder";
-import { EmoteFinderShortcuts } from "./EmoteFinderShortcuts";
 import { GARAGE_LEAN_ID, GARAGE_LEAN_NAME } from "./garageLean";
 import { MAKEUP_EMOTES, MIRROR_MAKEUP_EMOTES } from "./mirrorCheck";
+import { MotionThumbnail } from "./MotionThumbnail";
 
 export type PreviewEmoteGroup = EmoteGroup | CharacterPersonality | "Best" | "All" | "Personality" | "Favorites" | "Gestures";
 export type PreviewEmote = { id: string; name: string };
@@ -63,18 +63,18 @@ export const CharacterEmoteList = memo(function CharacterEmoteList({
     (finder && terms.length > 0 && matchesEmote(item, terms)));
 
   return <>
-    <h2>{finder ? "Find a motion" : label}</h2>
+    {insideCar && <h2>{label}</h2>}
     <div className="character-emote-results">
       <label className="character-emote-search" data-controller-row>Search emotes<input type="search" className="menu-control" value={search}
         placeholder={finder ? "Action, object, name or ID…" : "Name or number…"} onChange={event => onSearch(event.target.value)} /></label>
-      {finder && <EmoteFinderShortcuts search={search} onSearch={onSearch} />}
       <small>{visible.length} emotes</small>
-      <div className="character-emotes" aria-label={label}>
-        {visible.map(item => <div key={item.id} className="character-emote-row" data-controller-row>
-          <button type="button" className="menu-control" data-emote-id={item.id}
-            disabled={disabled} aria-pressed={selectedId === item.id} onClick={() => onSelect(item)}>
-            <span className="emote-name">{item.name}</span><FitBadge choice={choice} pose={item.id} />
-          </button>
+      <div className="character-emotes motion-tile-grid" aria-label={label} data-controller-row data-controller-columns="auto">
+        {visible.map(item => <div key={item.id} className="character-emote-row motion-tile">
+          <GameButton variant="custom" pressFeedback className="menu-control motion-card" data-emote-id={item.id}
+            disabled={disabled} aria-label={item.name} aria-pressed={selectedId === item.id} onPress={() => onSelect(item)}>
+            <MotionThumbnail id={item.id} />
+            <span className="emote-name">{item.name}</span>
+          </GameButton>
           {onFavorite && !insideCar && favoritable.has(item.id) && <button type="button" className="menu-control character-emote-star"
             aria-label={`${favorites.includes(item.id) ? "Remove favorite" : "Favorite"} ${item.name}`} aria-pressed={favorites.includes(item.id)}
             onClick={() => onFavorite(item.id)}>{favorites.includes(item.id) ? "★" : "☆"}</button>}
