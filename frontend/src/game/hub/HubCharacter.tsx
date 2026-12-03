@@ -4,7 +4,7 @@ import { Mesh, Vector3, type Object3D } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { usesFittedAnimation } from "../characters/animationFit";
-import { installedHairStyles, type CharacterLook } from "../characters/characterCatalog";
+import { fittedHairAsset, type CharacterLook } from "../characters/characterCatalog";
 import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "../characters/previewHairFile";
 import { useCommittedResource } from "../characters/useCommittedResource";
@@ -79,7 +79,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           applyVillagerLook(model, nextLook);
           // The catalog keeps Vesper's bonnet. Authored NPC/legacy looks opt
           // out on this owned clone, without changing the creator's defaults.
-          if (nextLook.appearance.headwear === "none" && model.hat) model.hat.visible = false;
+          if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
         update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity) {
           const transition = useHubTransitionStore.getState().transitions[actorId];
@@ -143,8 +143,8 @@ export function HubCharacter({ look, allowLocalAssetFiles = false, ...playback }
   const [sources, setSources] = useState<WardrobeAssetSources>({});
   const onReady = useCallback<AssetReady>((url, scene) => setSources(current => current[url] === scene
     ? current : { ...current, [url]: scene }), []);
-  const fileStyle = allowLocalAssetFiles
-    ? installedHairStyles(look.character.id).find(style => style.previewFromFile && style.id === look.appearance.hair) : undefined;
+  const selectedHair = allowLocalAssetFiles ? fittedHairAsset(look.character.id, look.appearance.hair) : undefined;
+  const fileStyle = selectedHair?.previewFromFile ? selectedHair : undefined;
   const topFile = allowLocalAssetFiles ? packTops.find(item => item.id === look.garments?.top) : undefined;
   const hairFileUrl = useSyncExternalStore(subscribeHairFiles, () => fileStyle && localHairUrl(fileStyle), () => undefined);
   const topFileUrl = useSyncExternalStore(subscribeHairFiles, () => topFile && localHairUrl(topFile), () => undefined);

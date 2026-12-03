@@ -68,19 +68,39 @@ atlases supply seams and quilting. Small repeating textures and distinct
 roughness values differentiate linen, twill, satin, quilted cloth and leather.
 
 The Hooded gown keeps its existing cut and outfit ID. Its front laces are
-skinned to the cloth, and the selected hairstyle stays visible under the hood.
+skinned to the cloth. The full integrated outfit retains its tucked-hair
+treatment and conceals the bonnet beneath the hood.
 The full-body fitting room opens the gown's palette for fabric, panels, hood
 and cuffs, and laces. These colors use the existing saved per-piece fields.
-Clearance between individual hairstyles and the hood remains a fitting task.
+Other hood/headwear combinations remain a fitting task.
 
 Source files under `frontend/src/public/models/characters/villager/` may use
 either the `village-` or `villager-` prefix. `npm run dev` and `npm run build`
 copy Vesper's original into Vite's public directory as needed and prepare the
 smaller portrait textures and Rook's garage LOD. Older flat paths under
 `frontend/public` are also accepted.
-Vesper's bonnet is part of her rig and stays equipped for both hairstyles.
+Vesper's bundled bonnet is part of her rig. Classic Braid pairs the original
+bonnet-compatible `HAIR_HAIR20` braid with that bonnet. New Vesper creation uses
+Classic Braid, and her hairstyle picker no longer offers Natural. Existing
+`natural` saves and the `cropped` style keep their headwear behavior; opening
+the picker does not migrate an existing save. Rook's starter selection is
+unchanged.
 Rook's imported model uses its short hair and coat meshes with the editor's
 hair, skin, and clothing color choices.
+
+`settledHair.ts` prepares shared geometry for the current Jasmine bow and Elara
+loose-end corrections. Jasmine's bow moves 4 mm up and 12 mm back without
+reshaping the ribbon or hair. Elara's unsupported terminal fibers bend downward
+while preserving the rooted sections and existing hanging locks. The fit is
+cached by source geometry and variant and released with that source; each actor
+keeps its own skeleton and materials. `miaFit.ts` reduces rear contact relief by
+up to 5.7 mm and attaches the supported tail to the body or garment's weights.
+`crownBraidFit.ts` clears Sophie's front lengths against the worn bodice, with
+supporting garment weights, while retaining the crown, ribbon and back. These
+fits reuse the private catalog GLBs and require no replacement upload.
+Mia and Sophie restore their source geometry and refit after live bra or corset
+shape changes; dyes and animation reuse the fit. Actor disposal releases only
+owned replacements, so repeated clothing trials cannot compound the fit.
 
 Garage and the Sandbox hero picker play Garage Life (001–010), the first
 batch from the emote catalog. Gestures blend back into relaxed breathing with
@@ -337,6 +357,14 @@ colors on the player profile. Opening a saved look starts a fitting preview.
 The × cards toggle individual layers and retain the selected piece so it can
 be restored. Saved looks also keep those layer settings.
 Headwear has separate controls for the Village bonnet and its chin bow.
+Classic Braid (`Village_Braid_01`) requires the bonnet: removal and replacement
+controls are unavailable, and saved bonnet removals or alternative hat selections
+are overridden only while this style is active. Those saved choices resume after
+switching hairstyles. The chin-bow toggle remains independent. The full
+integrated Hooded gown still uses its covered-head treatment to keep the bonnet
+from overlapping the hood. The saved ID and dyes are unchanged. The bonnet-free
+repair was not accepted and its crown penetrated the bonnet, so its unchanged
+GLB is retained only for historical rollback and is not displayed for this style.
 The 14 numbered bow ties use their original skinned neck placement. Higher
 collars can cover part or all of an equipped bow. The Village neck bow has a
 fixed upper-spine and neck attachment because its source ribbon sits at the hip.
@@ -601,7 +629,12 @@ outfit, neutral appearance, and the shared Warm Chestnut card palette. Use the s
 worker framing as the fitted cuts. Check the crown, longest end and contrast
 against the actual tile, then replace the matching image in `previews/`.
 Published fitted cuts can reuse their catalog image across browser visits.
-Change the cache revision for the affected framing recipe in `catalogHairImage.ts`. Braided Ponytail and the other fitted cuts use an angled portrait with the fitted Pack 7 Top 05 in white. Both menus share the same images.
+Jasmine, Elara, Mia and Sophie use `ProfilePortrait` so their cards include the
+current runtime fit. They enter the existing serial worker queue when visible;
+both menus share the same cached images. Other cuts retain their static cards.
+Change the affected fit revision in `catalogHairImage.ts` when runtime geometry
+changes without a new private GLB. These portraits keep the shared Warm Chestnut
+palette and angled framing with the actual Pack 7 Top 05 in white.
 
 The Heroes Fitting Room uses the garage with an angled
 mirror that reflects the live character. Ruffled Corset first equips in

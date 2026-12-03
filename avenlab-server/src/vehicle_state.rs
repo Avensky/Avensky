@@ -116,6 +116,7 @@ bitflags! {
         const ABS           = 1 << 5;
         const TCS           = 1 << 6;
         const BOOST         = 1 << 7;
+        const DECK_HOLD     = 1 << 8; // Server-owned wheel contact
     }
 }
 
@@ -154,6 +155,12 @@ impl VehicleConfig {
     }
 
     pub fn mass_properties(&self) -> MassProperties {
+        if self.wheels == 0 {
+            let [x, y, z] = self.chassis_half_extents;
+            // Use the hull envelope for inertia and the design waterline for ballast.
+            let inertia = (self.mass / 3.0) * vector![y*y + z*z, x*x + z*z, x*x + y*y];
+            return MassProperties::new(point![0.0, -crate::naval::ORIGIN_ABOVE_WATER, 0.0], self.mass, inertia);
+        }
         self.geometry().mass_properties()
     }
 

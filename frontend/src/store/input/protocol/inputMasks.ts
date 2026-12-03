@@ -8,6 +8,7 @@ export const VehicleFlags = {
   ABS: 1 << 5,
   TCS: 1 << 6,
   BOOST: 1 << 7,
+  DECK_HOLD: 1 << 8, // Server-owned wheel contact
 } as const;
 
 // PlayerFlags — you can expand later

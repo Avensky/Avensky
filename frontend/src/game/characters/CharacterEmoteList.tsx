@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { GameButton } from "../../components/GameButton";
+import { MenuIcon } from "../../components/menus/MenuIcon";
 import type { GarageStation } from "../preview/garageStations";
 import type { CharacterChoice } from "./characterCatalog";
 import { CHARACTER_PERSONALITIES, type CharacterPersonality } from "./characterPersonality";
@@ -75,13 +76,13 @@ export const CharacterEmoteList = memo(function CharacterEmoteList({
             <MotionThumbnail id={item.id} />
             <span className="emote-name">{item.name}</span>
           </GameButton>
-          {onFavorite && !insideCar && favoritable.has(item.id) && <button type="button" className="menu-control character-emote-star"
+          {onFavorite && !insideCar && favoritable.has(item.id) && <button type="button" className="menu-control character-emote-favorite"
             aria-label={`${favorites.includes(item.id) ? "Remove favorite" : "Favorite"} ${item.name}`} aria-pressed={favorites.includes(item.id)}
-            onClick={() => onFavorite(item.id)}>{favorites.includes(item.id) ? "★" : "☆"}</button>}
+            onClick={() => onFavorite(item.id)}><MenuIcon name="heart" /></button>}
         </div>)}
       </div>
       {!visible.length && <p role="status">{finder && query === "bag" && !bag ? "Equip the bag to preview its motions."
-        : group === "Favorites" && !query ? "Star a gesture to add it here." : "No emotes match this filter."}</p>}
+        : group === "Favorites" && !query ? "Favorite a gesture to add it here." : "No emotes match this filter."}</p>}
     </div>
   </>;
 });

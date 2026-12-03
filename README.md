@@ -53,6 +53,8 @@ vehicle-specific installations remain planned; 3v3 keeps its existing kits.
 
 The Rust server consumes the versioned `avenlab-physics` crate. The client receives game state over WebSocket. A future experiment can use the same model or simulation package at that boundary. Soft-body solvers and automotive signal research belong in private projects. Review redistribution rights for each model before a public source release or portfolio deployment.
 
+Hawaii and Louisiana use the shared six-point displacement model. The [Harbor Loop handling notes](docs/HARBOR_LOOP.md#existing-watercraft-on-this-map) cover helm response, fuel endurance, moving decks and the server replay.
+
 ## Deployment environments
 
 Development, staging, and production use different game WebSocket endpoints and player-data volumes. The production browser client uses `wss://api.avensky.com/ws/`. Staging uses its own endpoint and volume. See [Deployment environments](docs/DEPLOYMENT_ENVIRONMENTS.md) for build modes and the staging Compose file. See [Player accounts and onboarding](docs/PLAYER_ONBOARDING.md) for the staged SQLite migration and rollout.
@@ -96,7 +98,9 @@ Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml` from the roo
 
 The fitting-room pass covers Space Buns & Loose Waves, the villager hairstyle with its hair piece, and Mia Braided Ponytail. The fitted space buns bind to the current actor rig and use a spring with clearance against the moving shoulders and dress. The garage and Wardrobe use the equipped character’s hairstyle, palette, and saved Mia grooming. Older device outfit presets restore their hairstyle when selected.
 
-Classic Braid is a bonnet-free version of Vesper’s original braid. Its restored crown and the strands behind both ears follow the existing head, use the original textures and join into the braid. The original Long braid and bonnet remains a separate choice. The [hair review guide](docs/STAGING_HAIR_PREVIEW.md#classic-braid) records the fitted variant and its remaining phone review.
+Classic Braid (`Village_Braid_01`) uses Vesper’s original bonnet-compatible braid and bundled bonnet. While this style is active, the bonnet cannot be removed or replaced; saved headwear choices remain stored and resume after switching styles. Its chin bow remains a separate toggle. The saved style ID and dyes are unchanged. The exposed, bonnet-free repair was not accepted and is retained only for rollback, with no new private asset upload. The [hair review guide](docs/STAGING_HAIR_PREVIEW.md#classic-braid) records the bonnet requirement and the full Hooded gown’s covered-head exception.
+
+Vesper’s hairstyle picker now omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves and Rook’s starter hair keep their behavior. The current fit pass seats the Bow-Tied Ribbon Curls bow above the hair, settles Feathered Curtain Layers’ outward ends, brings Braided Ponytail’s rear length closer to the body, and clears Ribbon-Tied Crown Braids over the worn bodice. These changes reuse the existing private GLBs. The four corrected cuts share lazy, cached portraits of their current runtime fit in creation and Wardrobe; the other static cards are retained. See the [bow and loose-length review](docs/STAGING_HAIR_PREVIEW.md#bow-and-loose-length-fit-pass) for scope and remaining checks.
 
 The fitted GLBs are installed separately. The hair and wardrobe catalog entries resolve against the installed models in local development or the verified asset manifest in staging. See [asset clearance](docs/ASSET_CLEARANCE.md) and [private staging assets](docs/CLOUD_ASSETS.md) for the asset release procedure. The scoped shoulder check covered 318 walk poses and 244 steering and pedal poses in the private alpha. Headwear and physical-device performance remain to be verified.
 

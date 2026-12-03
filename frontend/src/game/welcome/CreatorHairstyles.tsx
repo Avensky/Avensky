@@ -2,20 +2,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
-  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
+  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, fittedHairAsset, characterAppearance, type CharacterAppearance, type CharacterChoice,
 } from "../characters/characterCatalog";
 import femaleBraid from "../characters/previews/hairstyle-female.webp?no-inline";
-import classicBraid from "../characters/previews/hairstyle-village-braid.webp?no-inline";
 import maleCut from "../characters/previews/hairstyle-male.webp?no-inline";
 import floraPhoto from "../characters/previews/hairstyle-flora.webp?no-inline";
 import plainWaves from "../characters/previews/hairstyle-flora-plain.webp?no-inline";
 import braidedWaves from "../characters/previews/hairstyle-flora-braid.webp?no-inline";
 import wavesWithBangs from "../characters/previews/hairstyle-flora-bangs.webp?no-inline";
-import jasminePhoto from "../characters/previews/hairstyle-jasmine.webp?no-inline";
 import amberPhoto from "../characters/previews/hairstyle-amber.webp?no-inline";
 import bridgetPhoto from "../characters/previews/hairstyle-bridget.webp?no-inline";
 import camillePhoto from "../characters/previews/hairstyle-camille.webp?no-inline";
-import elaraPhoto from "../characters/previews/hairstyle-elara.webp?no-inline";
 import hazelPhoto from "../characters/previews/hairstyle-hazel.webp?no-inline";
 import irisPhoto from "../characters/previews/hairstyle-iris.webp?no-inline";
 import isabellePhoto from "../characters/previews/hairstyle-isabelle.webp?no-inline";
@@ -23,7 +20,6 @@ import lunaPhoto from "../characters/previews/hairstyle-luna.webp?no-inline";
 import pixiePhoto from "../characters/previews/hairstyle-pixie.webp?no-inline";
 import rubyPhoto from "../characters/previews/hairstyle-ruby.webp?no-inline";
 import scarlettPhoto from "../characters/previews/hairstyle-scarlett.webp?no-inline";
-import sophiePhoto from "../characters/previews/hairstyle-sophie.webp?no-inline";
 import yukiPhoto from "../characters/previews/hairstyle-yuki.webp?no-inline";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { importHairFile, restoreHairFile, sharedHairAvailable, type HairExport } from "../characters/previewHairFile";
@@ -31,15 +27,18 @@ import { GameButton } from "../../components/GameButton";
 import { DEFAULT_HAIR_GROOM, type HairGroom } from "../characters/fittedWardrobe/hairGroom";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { useRookDorian } from "../characters/rookVisualState";
+import { requiresVillageBonnet } from "../characters/hairHeadwear";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorHairstyles.css";
 
 const cutPhotos: Record<string, string> = {
-  Village_Braid_01: classicBraid,
-  Flora_01: floraPhoto, Jasmine_01: jasminePhoto,
-  Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Elara_01: elaraPhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
-  Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
+  Village_Braid_01: femaleBraid,
+  Flora_01: floraPhoto,
+  Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
+  Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Yuki_01: yukiPhoto,
 };
+// Jasmine, Elara, Mia and Sophie use the shared portrait worker so their
+// thumbnails include the current bow and loose-length fitting adjustments.
 
 // List pieces whose removal leaves a finished hairstyle. Other groom controls
 // (including saved fringe variants) keep their existing data and rendering.
@@ -108,8 +107,8 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
     attempt.current = check;
     setMissing(undefined);
     setMessage("");
-    const style = installedHairStyles(choice.id).find(item => item.id === id && item.previewFromFile);
-    if (style && !ready.current.has(id)) {
+    const style = fittedHairAsset(choice.id, id);
+    if (style?.previewFromFile && !ready.current.has(id)) {
       setMessage("Loading " + style.label + "…");
       const available = await restoreHairFile(style) || await sharedHairAvailable(style, assetUrl(style.url), check.signal);
       if (check.signal.aborted) return;
@@ -176,7 +175,9 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
       </div>
     </div>}
     {detailId && message && <span className="creator-preview-caption" role="status">{message}</span>}
-    {detailId && !catalog && !options && !message && <span className="creator-preview-caption">This cut has no styling options.</span>}
+    {detailId && !options && !message && (requiresVillageBonnet(detailId) || !catalog) && <span className="creator-preview-caption">
+      {requiresVillageBonnet(detailId) ? "Includes the Village bonnet." : "This cut has no styling options."}
+    </span>}
     {detailId && options && (missing || selectedStyle?.id === detailId) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
       {options.map(([key, label]) => {
         const enabled = groom[key] !== false;

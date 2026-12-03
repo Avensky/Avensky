@@ -9,14 +9,21 @@ test("Mia's ponytail shortens and her face braids hang onto the worn torso throu
     const { fitMiaPonytail } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/miaFit.ts");
     const { bindFittedHair } = await vite.ssrLoadModule("/src/game/characters/fittedHair.ts");
     const actor = new Group();
-    const head = new Bone(), spine = new Bone(), chest = new Bone();
+    const head = new Bone(), spine = new Bone(), chest = new Bone(), back = new Bone();
     head.name = "head";
     spine.name = "spine_05";
     chest.name = "jacket-chest";
+    back.name = "lower-back";
     actor.add(spine);
-    spine.add(head, chest);
-    const skeleton = new Skeleton([head, spine, chest]);
+    spine.add(head, chest, back);
+    const skeleton = new Skeleton([head, spine, chest, back]);
     const body = new SkinnedMesh(new BoxGeometry(.3, .52, .19).translate(0, 1.21, 0));
+    const bodyCount = body.geometry.attributes.position.count;
+    const bodyJoints = new Uint16Array(bodyCount * 4), bodyWeights = new Float32Array(bodyCount * 4);
+    for (let i = 0; i < bodyCount; i++) { bodyJoints[i * 4] = 3; bodyWeights[i * 4] = 1; }
+    body.geometry.setAttribute("skinIndex", new Uint16BufferAttribute(bodyJoints, 4));
+    body.geometry.setAttribute("skinWeight", new Float32BufferAttribute(bodyWeights, 4));
+    body.bind(skeleton);
     const jacket = new SkinnedMesh(new BoxGeometry(.33, .5, .23).translate(0, 1.20, 0));
     jacket.name = "CLOTH_TOP_COAT";
     const shellCount = jacket.geometry.attributes.position.count;
@@ -64,6 +71,11 @@ test("Mia's ponytail shortens and her face braids hang onto the worn torso throu
     assert.deepEqual(vertex(left, 0), vertex(source.children[1], 0), "the temple attachment stays in place");
     assert.deepEqual(vertex(tail, 0), vertex(source.children[0], 0));
     assert.equal(crown.geometry, source.children[3].geometry);
+    const released = new Set();
+    const fittedPositions = hair.children.map(part => part.geometry.attributes.position.array.slice());
+    let sourceReleased = false, disposalCalls = 0;
+    for (const part of [tail, left, right]) part.geometry.addEventListener("dispose", () => { released.add(part); disposalCalls++; });
+    for (const part of source.children) part.geometry.addEventListener("dispose", () => { sourceReleased = true; });
     close(vertex(source.children[0], 2).z, -.22);
     head.rotation.y = .52;
     actor.updateMatrixWorld(true);
@@ -74,15 +86,43 @@ test("Mia's ponytail shortens and her face braids hang onto the worn torso throu
     chest.position.z = .025;
     actor.updateMatrixWorld(true);
     for (const braid of [left, right]) touches(braid.getVertexPosition(2, new Vector3()), .115 + .025);
-    close(tail.getVertexPosition(2, new Vector3()).z, -.120);
-    dispose();
+    close(tail.getVertexPosition(2, new Vector3()).z, -.120 + .025);
+    dispose(); dispose();
+    assert.equal(released.size, 3, "the prepared actor releases its three modified geometries");
+    assert.equal(disposalCalls, 3, "releasing a fit twice does not dispose geometry twice");
+    assert.equal(sourceReleased, false, "disposing one actor preserves the shared source and crown geometry");
+    for (const [i, part] of hair.children.entries()) assert.equal(part.geometry, source.children[i].geometry,
+      "release restores each original geometry before a live outfit refit");
+    const releaseRepeat = fitMiaPonytail(hair, actor, body);
+    let repeatDisposals = 0;
+    for (const [i, part] of hair.children.entries()) {
+      assert.deepEqual(part.geometry.attributes.position.array, fittedPositions[i],
+        "refitting the same support does not compound shortening or contact offsets");
+      if (part.geometry !== source.children[i].geometry) part.geometry.addEventListener("dispose", () => repeatDisposals++);
+    }
+    releaseRepeat(); releaseRepeat();
+    assert.equal(repeatDisposals, 3);
+    assert.equal(sourceReleased, false);
 
     jacket.visible = false;
     const bareHair = bindFittedHair(source, skeleton);
     const releaseBare = fitMiaPonytail(bareHair, actor, body);
     for (const braid of bareHair.children.slice(1, 3)) touches(vertex(braid, 2), .095);
+    back.position.z = .018;
+    actor.updateMatrixWorld(true);
+    close(bareHair.children[0].getVertexPosition(2, new Vector3()).z, -.100 + .018);
+    back.position.z = 0;
+    actor.updateMatrixWorld(true);
     releaseBare();
     jacket.visible = true;
+
+    const unsupported = bindFittedHair(source, skeleton);
+    const missingBody = new SkinnedMesh(new BufferGeometry().setAttribute("position", new Float32BufferAttribute([], 3)));
+    const releaseUnsupported = fitMiaPonytail(unsupported, new Group(), missingBody);
+    close(vertex(unsupported.children[0], 2).z, -.22);
+    for (const part of unsupported.children) assert.ok([...part.geometry.attributes.position.array].every(Number.isFinite),
+      "a missing contact surface preserves finite authored depth");
+    releaseUnsupported();
 
     jacket.userData.clothingPiece = "dress";
     const dressHair = bindFittedHair(source, skeleton);

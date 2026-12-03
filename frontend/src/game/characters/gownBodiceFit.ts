@@ -19,7 +19,7 @@ const trimAnchors: Readonly<Record<string, readonly string[]>> = {
   CLOTH_MEDIEVAL_04_2_1: ["CLOTH_MEDIEVAL_04_1_0", "CLOTH_MEDIEVAL_04_6_0"],
 };
 
-function triangleWeights(geometry: BufferGeometry, vertices: number[], bary: Vector3, blend: number) {
+export function triangleWeights(geometry: BufferGeometry, vertices: number[], bary: Vector3, blend: number) {
   const joints = geometry.getAttribute("skinIndex"), weights = geometry.getAttribute("skinWeight");
   const influences = new Map<number, number>();
   for (const [k, vertex] of vertices.entries()) {

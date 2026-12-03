@@ -15,13 +15,39 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
     const installed = installedHairStyles(VILLAGER_ID);
     assert.deepEqual(installed.map(({ id, label, url, mesh }) => [id, label, url, mesh]),
       expectedHairStyles.map(({ id, label, url, mesh }) => [id, label, url, mesh]));
-    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), ["natural", ...installed.map(style => style.id)]);
+    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), installed.map(style => style.id));
     assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
     const classic = installed.find(style => style.id === "Village_Braid_01");
     assert.ok(classic, "Classic Braid is a separate fitted selection");
     assert.equal(classic.label, "Classic Braid");
     assert.equal(classic.mesh, "Village_Braid_01");
-    assert.equal(availableHairStyles(VILLAGER_ID).find(style => style.id === "natural")?.label, "Natural");
+    assert.equal(availableHairStyles(VILLAGER_ID).some(style => style.id === "natural"), false);
+  } finally {
+    await server.close();
+  }
+});
+
+test("Vesper always offers bundled Classic Braid while Rook keeps Natural without installed hair packs", async () => {
+  const server = await wardrobePreviewServer({}, null, []);
+  try {
+    const { availableHairStyles, installedHairStyles, fittedHairAsset, characterLook, VILLAGER_ID, ROOK_ID } =
+      await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { creatorChoice } = await server.ssrLoadModule("/src/game/characters/characterStyles.ts");
+    assert.deepEqual(installedHairStyles(VILLAGER_ID), []);
+    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), ["Village_Braid_01"]);
+    assert.equal(fittedHairAsset(VILLAGER_ID, "Village_Braid_01"), undefined);
+    assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
+    const fresh = creatorChoice("street", "female");
+    assert.equal(fresh.appearance.hair, "Village_Braid_01");
+    assert.equal(characterLook(fresh).requiresBonnet, true);
+    assert.equal(creatorChoice("street", "male").appearance.hair, "natural");
+    const legacy = { ...fresh, appearance: { ...fresh.appearance, hair: "natural", hair_palette: { base: "#674123" } } };
+    const stored = structuredClone(legacy);
+    assert.equal(creatorChoice("trailhead", "female", legacy).appearance.hair, "natural", "an existing Vesper save keeps its look");
+    assert.equal(characterLook(legacy).requiresBonnet, false, "hiding a tile does not force a saved outfit's headwear");
+    assert.deepEqual(legacy, stored);
+    const changedRig = creatorChoice("street", "female", creatorChoice("street", "male"));
+    assert.equal(changedRig.appearance.hair, "Village_Braid_01", "a new Vesper rig uses a selectable hairstyle");
   } finally {
     await server.close();
   }
@@ -68,6 +94,207 @@ test("Classic Braid saves separately while original braid-and-bonnet saves retai
     }
   } finally {
     await server.close();
+  }
+});
+
+test("Classic Braid includes its bonnet without rewriting saved headwear, removal choices or dyes", async () => {
+  const server = await wardrobePreviewServer();
+  try {
+    const { characterLook, DEFAULT_CHARACTER, ROOK_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { clothingColorKey, clothingColors, withClothingColors, wornClothing } = await server.ssrLoadModule("/src/game/characters/clothingPieces.ts");
+    const { applyWardrobeItem } = await server.ssrLoadModule("/src/game/characters/applyWardrobeItem.ts");
+    const saved = { ...DEFAULT_CHARACTER, garments: { hat: "hat-01", skirt: "skirt-01" },
+      removedClothing: ["bonnet-bow", "sleeves"], appearance: { ...DEFAULT_CHARACTER.appearance, hair: "natural",
+        item_colors: { "hat-01:hat": { color: "#123456", accent: "#654321" }, "dockwear:hat": { color: "#cc9977" } } } };
+    const original = structuredClone(saved);
+    const trial = { ...saved, garments: { hat: "hat-02", skirt: "skirt-02" },
+      removedClothing: ["hat", "bonnet-bow"], appearance: { ...saved.appearance, hair: "Village_Braid_01" } };
+    const equipped = applyWardrobeItem(saved, trial, "hairstyle");
+    assert.deepEqual(equipped.garments, saved.garments, "Equip item does not commit the clothing draft");
+    assert.deepEqual(equipped.removedClothing, saved.removedClothing);
+    assert.deepEqual(equipped.appearance.item_colors, saved.appearance.item_colors);
+    for (const choice of [equipped, { ...equipped, removedClothing: ["hat", ...equipped.removedClothing] }]) {
+      const stored = JSON.parse(JSON.stringify(choice));
+      const storedBeforeLook = structuredClone(stored);
+      const look = characterLook(stored);
+      assert.equal(look.requiresBonnet, true);
+      assert.equal(look.appearance.headwear, "hat");
+      assert.equal(look.garments.hat, undefined, "saved alternative headwear does not replace the included bonnet");
+      assert.equal(look.garments.skirt, "skirt-01");
+      assert(!look.removedClothing.includes("hat"), "saved bonnet removal cannot uncover this hairstyle");
+      assert(look.removedClothing.includes("bonnet-bow"), "the optional bonnet bow remains independently removable");
+      assert(look.removedClothing.includes("sleeves"));
+      assert(wornClothing(stored).includes("hat"));
+      assert.deepEqual(stored, storedBeforeLook, "normalizing a loaded save never mutates its stored choices");
+    }
+    const dyed = withClothingColors(equipped, "hat", { color: "#aa7722", accent: "#ddeecc" });
+    assert.equal(clothingColorKey(dyed, "hat"), "village-bonnet:hat");
+    assert.deepEqual(clothingColors(characterLook(dyed), "hat"), { color: "#aa7722", accent: "#ddeecc" });
+    assert.deepEqual(dyed.appearance.item_colors["hat-01:hat"], saved.appearance.item_colors["hat-01:hat"]);
+    assert.deepEqual(dyed.appearance.item_colors["dockwear:hat"], saved.appearance.item_colors["dockwear:hat"]);
+    for (const hair of ["natural", "Space_Buns"]) {
+      const switched = { ...dyed, appearance: { ...dyed.appearance, hair } };
+      const look = characterLook(switched);
+      assert.equal(look.requiresBonnet, false);
+      assert.equal(look.garments.hat, "hat-01", "another hairstyle restores the saved alternative hat");
+      assert.deepEqual(clothingColors(look, "hat"), saved.appearance.item_colors["hat-01:hat"]);
+      const removed = characterLook({ ...switched, removedClothing: ["hat", ...switched.removedClothing] });
+      assert(removed.removedClothing.includes("hat"), "other hairstyles retain normal headwear removal");
+    }
+    assert.deepEqual(saved, original, "discarding the hairstyle preview can reuse the untouched equipped choice");
+    assert.equal(characterLook(saved).garments.hat, "hat-01");
+    assert.equal(characterLook({ ...DEFAULT_CHARACTER, outfit: "medieval-04" }).outfitRemovals.includes("hat"), true);
+    const dress = characterLook({ ...DEFAULT_CHARACTER, outfit: "medieval-04", appearance: { hair: "Village_Braid_01" } });
+    assert.equal(dress.garments.dress, "medieval-04");
+    assert.equal(dress.outfitRemovals.includes("hat"), false, "an outfit default cannot remove the included bonnet");
+    assert.equal(dress.removedClothing.includes("hat"), false);
+    assert.equal(characterLook({ id: ROOK_ID, outfit: "night-run", appearance: { hair: "Village_Braid_01" } }).requiresBonnet, false);
+  } finally {
+    await server.close();
+  }
+});
+
+test("Classic Braid resolves its bundled hair and bonnet without requesting a separate fitted GLB", async () => {
+  const server = await wardrobePreviewServer();
+  try {
+    const { characterLook, DEFAULT_CHARACTER, fittedHairAsset, installedHairStyles } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { resolveWardrobePreview, resolveRetainedWardrobePreview } = await server.ssrLoadModule("/src/game/characters/wardrobePreviewAssets.ts");
+    const { getWardrobeGarment } = await server.ssrLoadModule("/src/game/characters/wardrobeGarments.ts");
+    const { makeVillageAvailable, makeGarmentAvailable } = await server.ssrLoadModule("virtual:wardrobe-preview");
+    const village = makeVillageAvailable("village", "cut");
+    const classic = installedHairStyles(DEFAULT_CHARACTER.id).find(style => style.id === "Village_Braid_01");
+    assert(classic, "Classic remains a selectable and save-compatible catalog style");
+    assert.equal(fittedHairAsset(DEFAULT_CHARACTER.id, classic.id), undefined);
+    const oldAsset = makeGarmentAvailable(classic.url, { name: classic.mesh });
+    const choice = { ...DEFAULT_CHARACTER, garments: { hat: "hat-01" },
+      appearance: { ...DEFAULT_CHARACTER.appearance, hair: classic.id } };
+    const look = characterLook(choice);
+    for (const kind of ["garage", "portrait"]) {
+      const request = { preferredUrl: "village", villageKind: "portrait", kind };
+      const previous = resolveWardrobePreview({ ...request, look: characterLook(DEFAULT_CHARACTER), sources: { village } }).preview;
+      for (const allowStockHair of [false, true]) {
+        for (const hair of [undefined, null, oldAsset]) {
+          const sources = { village, [classic.url]: hair, "blob:old-classic-braid": hair };
+          const result = resolveWardrobePreview({ ...request, look, sources, previous, allowStockHair,
+            hairFileUrl: "blob:old-classic-braid" });
+          assert.equal(result.unavailable, false);
+          assert.deepEqual(result.pendingUrls, [], "neither the old hair pack nor saved alternative hat delays this look");
+          assert.equal(result.optionalHairUrl, undefined, "roster entry must not start an optional hair download either");
+          assert.equal(result.preview.look, look, "the bonneted style replaces the prior preview immediately");
+          assert.equal(result.preview.hairSource, undefined, "a cached bonnet-free GLB cannot replace the bundled braid");
+          assert.deepEqual(result.preview.garments, []);
+          const retained = resolveRetainedWardrobePreview(result.preview, sources, previous, "blob:old-classic-braid");
+          assert.equal(retained.preview, result.preview);
+          assert.deepEqual(retained.pendingUrls, []);
+          assert.equal(retained.optionalHairUrl, undefined, "a retained world rig also uses only bundled hair");
+          assert.equal(retained.unavailable, false);
+        }
+      }
+      const alternate = characterLook({ ...choice, appearance: { ...choice.appearance, hair: "natural" } });
+      const restored = resolveWardrobePreview({ ...request, look: alternate, sources: { village } });
+      assert.deepEqual(restored.pendingUrls, [getWardrobeGarment("hat-01").mobileUrl], "switching away restores normal saved-headwear loading");
+    }
+    assert.equal(fittedHairAsset(DEFAULT_CHARACTER.id, "Space_Buns")?.id, "Space_Buns", "other fitted styles still resolve their own assets");
+  } finally {
+    await server.close();
+  }
+});
+
+test("Classic Braid preview, Discard and Equip preserve saved headwear through the real character editor", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
+  const originals = new Map();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement, HTMLSelectElement: dom.window.HTMLSelectElement, Event: dom.window.Event,
+    CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) })) {
+    originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  document.hasFocus = () => true;
+  HTMLElement.prototype.scrollIntoView = () => {};
+  let server, root, client;
+  try {
+    server = await wardrobePreviewServer();
+    const { CharacterPage } = await server.ssrLoadModule("/src/game/characters/CharacterPage.tsx");
+    const { characterLook, DEFAULT_CHARACTER } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { useUIStore: ui } = await server.ssrLoadModule("/src/store/menus/uiStore.ts");
+    const { useSocialStore: social, selectEquippedCharacter } = await server.ssrLoadModule("/src/store/social/socialStore.ts");
+    client = await server.ssrLoadModule("/src/net/socialClient.ts");
+    const requests = [], previews = [];
+    client.setSocialConnection({ readyState: WebSocket.OPEN, send: value => requests.push(JSON.parse(value)) });
+    const saved = { ...DEFAULT_CHARACTER, garments: { hat: "hat-01", skirt: "skirt-01" },
+      removedClothing: ["hat", "bonnet-bow"], appearance: { ...DEFAULT_CHARACTER.appearance, hair: "natural",
+        item_colors: { "hat-01:hat": { color: "#123456" }, "village-bonnet:hat": { color: "#aa7722" } } } };
+    social.setState({ view: { profile: { id: "bonnet-owner", active_character_id: "bonnet-slot", name: "Ava",
+      characters: [{ id: "bonnet-slot", name: "Ava", appearance: saved }],
+      progression: { character: saved, cosmetics_revision: 1 },
+    } } });
+    ui.getState().setScreen("heroes", "wardrobe");
+    root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(createElement(CharacterPage, { tab: "body", onReady: () => {},
+      beforeClose: { current: null }, onPreview: choice => previews.push(choice) })));
+    const click = selector => act(async () => {
+      const button = document.querySelector(selector);
+      assert(button && !button.closest("[hidden]") && !button.disabled, selector);
+      button.click();
+    });
+    const checkHeadwearSave = choice => {
+      assert.deepEqual(choice.garments, saved.garments);
+      assert.deepEqual(choice.removedClothing, saved.removedClothing);
+      assert.deepEqual(choice.appearance.item_colors, saved.appearance.item_colors);
+    };
+    const acknowledge = async (request, revision) => act(async () => client.receiveSocialResult({ request_id: request.request_id,
+      ok: true, data: { character: request.character, cosmetics_revision: revision } }));
+    await click('[data-body-section="hairstyle"]');
+    assert.equal(document.querySelector('[data-creator-option="natural"]'), null, "Natural is absent from Vesper's Wardrobe picker");
+    assert.equal(previews.at(-1).appearance.hair, "natural", "opening the gallery keeps a legacy saved cut");
+    assert.equal(document.activeElement.dataset.creatorOption, "Village_Braid_01");
+    assert.equal(requests.length, 0, "focus alone cannot equip Classic Braid");
+    await click('[data-body-back]');
+    assert.deepEqual(selectEquippedCharacter(social.getState()), saved);
+    await click('[data-body-section="hairstyle"]');
+    await click('[data-creator-option="Village_Braid_01"]');
+    assert.equal(previews.at(-1).appearance.hair, "Village_Braid_01");
+    assert.equal(characterLook(previews.at(-1)).requiresBonnet, true);
+    assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), false);
+    checkHeadwearSave(previews.at(-1));
+    assert.equal(requests.length, 0, "previewing the included bonnet does not save anything");
+    await click('[data-discard-item-preview]');
+    assert.equal(previews.at(-1).appearance.hair, "natural");
+    assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), true);
+    checkHeadwearSave(previews.at(-1));
+    assert.deepEqual(selectEquippedCharacter(social.getState()), saved);
+    await click('[data-creator-option="Village_Braid_01"]');
+    await click('[data-equip-item]');
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].action, "character_equip");
+    assert.equal(requests[0].character.appearance.hair, "Village_Braid_01");
+    checkHeadwearSave(requests[0].character);
+    await acknowledge(requests[0], 2);
+    assert.equal(characterLook(selectEquippedCharacter(social.getState())).requiresBonnet, true);
+    await click('[data-creator-option="Space_Buns"]');
+    assert.equal(characterLook(previews.at(-1)).requiresBonnet, false);
+    assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), true);
+    await click('[data-discard-item-preview]');
+    assert.equal(previews.at(-1).appearance.hair, "Village_Braid_01", "Discard returns to the equipped bonneted style");
+    assert.equal(requests.length, 1);
+    await click('[data-creator-option="Space_Buns"]');
+    await click('[data-equip-item]');
+    assert.equal(requests.length, 2);
+    checkHeadwearSave(requests[1].character);
+    await acknowledge(requests[1], 3);
+    const restored = selectEquippedCharacter(social.getState());
+    assert.equal(restored.appearance.hair, "Space_Buns");
+    assert.equal(characterLook(restored).requiresBonnet, false);
+    assert.equal(characterLook(restored).removedClothing.includes("hat"), true);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    client?.setSocialConnection(null);
+    await server?.close();
+    dom.window.close();
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    }
   }
 });
 
@@ -135,10 +362,13 @@ test("fitting camera stays on the safe stage-facing side during character rotati
   }
 });
 
-function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
+function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null, hairIds = expectedHairStyles.map(({ id }) => id)) {
   return createServer({
+    // Each case loads its modules through SSR. Different installed-hair defines
+    // must not start a background scan of the entire game for every fixture.
+    optimizeDeps: { noDiscovery: true },
     define: {
-      __FITTED_HAIR_IDS__: JSON.stringify(expectedHairStyles.map(({ id }) => id)),
+      __FITTED_HAIR_IDS__: JSON.stringify(hairIds),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["skirt-01", "skirt-02", "skirt-03", "skirt-04", "gothic-skirt-02", "gothic-skirt-03", "gothic-skirt-04", "bowtie-01", "medieval-04"]),
       __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(["hat-01", "medieval-04"]),
       __DRESSING_ROOM_REVISION_IDS__: JSON.stringify(["gothic-skirt-02", "gothic-skirt-03"]),

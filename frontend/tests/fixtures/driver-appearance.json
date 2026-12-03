@@ -53,5 +53,70 @@
     "name": "saved dirty blonde hair on the short style",
     "choice": {"id":"jules-okafor","outfit":"night-run","appearance":{"hair":"natural","hair_color":"dirty-blonde","skin":"original","headwear":"none","color":"original"}},
     "driver": {"body":"male","skin":"#95553d","hair":"#897657","hairStyle":"short","headwear":"none","headwearColor":"#e7cda0","top":"#493851","bottom":"#493851"}
+  },
+  {
+    "name": "Classic Braid retains its dyed bonnet with a dress despite saved removal and replacement",
+    "choice": {"id":"mara-vega","outfit":"linen-nightgown","garments":{"hat":"hood-01"},"removedClothing":["hat","bonnet-bow"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"warm","headwear":"none","color":"original","item_colors":{"linen-nightgown:dress":{"color":"#ccddee"},"village-bonnet:hat":{"color":"#112233"},"linen-nightgown:hat":{"color":"#445566"},"hood-01:hat":{"color":"#778899"}}}},
+    "driver": {"body":"female","skin":"#bb7953","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#112233","top":"#ccddee","bottom":"#ccddee"}
+  },
+  {
+    "name": "Classic Braid undyed bonnet does not inherit an outfit hat dye",
+    "choice": {"id":"mara-vega","outfit":"dockwear","appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original","item_colors":{"dockwear:hat":{"color":"#556677"}}}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
+  },
+  {
+    "name": "Classic Braid bonnet is tucked beneath the full Hooded gown outfit",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"hat","color":"original","item_colors":{"village-bonnet:hat":{"color":"#112233"}}}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#112233","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Classic Braid bonnet is tucked beneath an explicitly selected full Hooded gown",
+    "choice": {"id":"mara-vega","outfit":"dockwear","garments":{"dress":"medieval-05"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"hat","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when the explicit Hooded gown is hidden by top removal",
+    "choice": {"id":"mara-vega","outfit":"dockwear","garments":{"dress":"medieval-05"},"removedClothing":["top"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when the explicit Hooded gown is hidden by outer skirt removal",
+    "choice": {"id":"mara-vega","outfit":"dockwear","garments":{"dress":"medieval-05"},"removedClothing":["outer-skirt"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when the Hooded gown outfit is removed",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","removedClothing":["dress"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when a saved separate top replaces the Hooded gown even if hidden",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","garments":{"top":"top-03"},"removedClothing":["top"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when an active wardrobe replaces the Hooded gown",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","wardrobe":{"set":"gothic-05","shirt":"none","waist":"over"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#292731","bottom":"#ddd8d1"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when a separate corset trial replaces the Hooded gown",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","wardrobeTrial":{"set":"gothic-05","shirt":"none","waist":"over"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Classic Braid full Hooded gown is not replaced by a retired wardrobe set",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","wardrobe":{"set":"gothic-04","shirt":"none","waist":"over"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"hat","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#e7cda0","top":"#30282a","bottom":"#ddd8d1"}
+  },
+  {
+    "name": "Classic Braid full Hooded gown ignores a legacy bundled skirt removal",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","removedClothing":["village-skirt"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"hat","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
+  },
+  {
+    "name": "Classic Braid bonnet returns when another dress replaces the Hooded gown outfit",
+    "choice": {"id":"mara-vega","outfit":"medieval-05","garments":{"dress":"linen-nightgown"},"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"original","headwear":"none","color":"original"}},
+    "driver": {"body":"female","skin":"#d49673","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#252638","bottom":"#252638"}
   }
 ]

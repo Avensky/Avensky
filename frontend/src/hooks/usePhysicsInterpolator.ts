@@ -305,6 +305,15 @@ export function beginVehicleRenderFrame(nowMs = performance.now()) {
   framePoses.clear();
 }
 
+/** Use the same buffered simulation time for the water, hulls and camera. */
+export function vehiclePresentationSeconds(snapshot: PhysicsSnapshot | null | undefined) {
+  if (!snapshot) return 0;
+  const seconds = snapshot.simulation_time_s ?? snapshot.tick * (snapshot.tick_dt_s ?? 1 / 60);
+  if (snapshot.received_at_ms === undefined || !useDebugViewStore.getState().interpolationEnabled) return seconds;
+  const age = Math.max(0, (renderTimeMs ?? performance.now()) - snapshot.received_at_ms);
+  return Math.max(0, seconds - Math.max(0, frameDelay - age) / 1000);
+}
+
 export function releaseVehicleRenderFrameClock() {
   renderTimeMs = null;
   framePoses.clear();

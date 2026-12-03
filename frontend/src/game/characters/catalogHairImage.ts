@@ -4,6 +4,12 @@ const CACHE = "avensky-catalog-hair-images";
 const REVISION = "X-Avensky-Preview";
 const MAX_IMAGES = 48;
 const FRAMING = "top05-chestnut-three-quarter-v4";
+const fittedPortraits = new Set(["Jasmine_01", "Elara_01", "Mia_01", "Sophie_01"]);
+
+/** Runtime fitting can change a cut without changing its private source GLB. */
+export function hairPortraitFitRevision(hair: string) {
+  return fittedPortraits.has(hair) ? "bow-and-loose-lengths-v1" : undefined;
+}
 
 /** Only the fixed catalog models use disk storage. A release or framing change
  * replaces the image for that cut in the same slot. */
@@ -16,7 +22,10 @@ export async function catalogHairImage(
   const style = encodeURIComponent(job.look.appearance.hair);
   const slot = `/__wardrobe-thumbnails/${rig}/${style}`;
   // Rebake the mane portrait when its fitted roots change on the same private asset release.
-  const recipe = style === "Curly_01" ? FRAMING + "-mane-front-coils-v3" : FRAMING;
+  const fitRevision = hairPortraitFitRevision(job.look.appearance.hair);
+  const recipe = style === "Village_Braid_01" ? FRAMING + "-bonnet-profile-v1"
+    : style === "Curly_01" ? FRAMING + "-mane-front-coils-v3"
+    : fitRevision ? FRAMING + "-" + fitRevision : FRAMING;
   const revision = encodeURIComponent(JSON.stringify([recipe, releaseId, portraitKey]));
   let cache: Cache | undefined;
   try {

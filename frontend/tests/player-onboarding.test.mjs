@@ -16,6 +16,8 @@ test("the creator preserves an eight-step appearance through registration, name 
   Object.defineProperty(globalThis,"IS_REACT_ACT_ENVIRONMENT",{ configurable:true, value:true });
   const vite=await createServer({mode:process.env.VITE_DEPLOY_ENV || "development",
     define:{__FITTED_HAIR_IDS__: JSON.stringify(["Space_Buns", "Flora_01", "hair-01", "Curly_01"])},
+    // This fixture loads through SSR; a background browser dependency scan is unused.
+    optimizeDeps:{noDiscovery:true},
     server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   const { createRoot }=await import("react-dom/client");
   const root=createRoot(document.getElementById("root"));
@@ -170,13 +172,14 @@ test("the creator preserves an eight-step appearance through registration, name 
     };
     assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyes", "Makeup", "Personality"]);
     assert.equal(activeStep(), "Gender");
-    assert.equal(previews.at(-1).choice.appearance.hair, "natural");
+    assert.equal(previews.at(-1).choice.appearance.hair, "Village_Braid_01");
     assert.equal(previews.at(-1).creatorFrame, "body");
     assert.equal(previews.at(-1).creatorEmotes, "basic");
     await jumpTo("Hairstyle");
-    assertPreviewCaption("Natural");
+    assertPreviewCaption("Classic Braid");
     const featuredHair = () => document.querySelector("[data-hairstyle-portrait]").dataset.hairstylePortrait;
-    assert.equal(featuredHair(), "natural");
+    assert.equal(featuredHair(), "Village_Braid_01");
+    assert.equal(button("Natural"), undefined, "Vesper offers the finished bonneted braid instead of Natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
     assert.equal(button("Side-swept short"), undefined);
     assert.ok(!button("Loose Curl Mane"), "retired Curly fits stay out of the picker");
@@ -228,7 +231,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(activeChannel(), "Base");
     await jumpTo("Hairstyle");
     assert.equal(button("Space Buns & Loose Waves").getAttribute("aria-pressed"), "true");
-    await select("Natural");
+    await select("Classic Braid");
     await jumpTo("Gender");
     const focusedGender = document.activeElement;
     for (const direction of ["up", "down"]) {
@@ -812,18 +815,24 @@ test("the creator preserves an eight-step appearance through registration, name 
 
     // The creator restores focus to the first available replacement for an old saved cut.
     const { CreatorHairstyles } = await vite.ssrLoadModule("/src/game/welcome/CreatorHairstyles.tsx");
-    const savedCrop = { ...fox, appearance: { ...fox.appearance, hair: "cropped" } };
     const replacements = [];
-    await act(async () => root.render(createElement(CreatorHairstyles, {
-      choice: { ...savedCrop, id: "mara-vega", outfit: "dockwear" }, onChoice: item => replacements.push(item),
-      busy: false,
-    })));
-    assert.equal(button("Close crop"), undefined);
-    await act(async () => button("Natural").focus());
-    assert.equal(document.querySelector(".creator-preview-caption").textContent, "Close crop");
-    assert.equal(replacements.length, 0, "default focus preserves the legacy style");
-    await select("Natural");
-    assert.equal(replacements.at(-1).appearance.hair, "natural");
+    for (const [hair, label] of [["cropped", "Close crop"], ["natural", "Natural"]]) {
+      const saved = { ...fox, id: "mara-vega", outfit: "dockwear", appearance: { ...fox.appearance, hair } };
+      const before = structuredClone(saved);
+      replacements.length = 0;
+      await act(async () => root.render(createElement(CreatorHairstyles, {
+        key: hair, choice: saved, onChoice: item => replacements.push(item), busy: false,
+      })));
+      assert.equal(button("Close crop"), undefined);
+      assert.equal(button("Natural"), undefined);
+      await act(async () => button("Classic Braid").focus());
+      assert.equal(document.querySelector(".creator-preview-caption").textContent, label);
+      assert.equal(replacements.length, 0, "default focus preserves the legacy style");
+      await select("Classic Braid");
+      assert.equal(replacements.at(-1).appearance.hair, "Village_Braid_01");
+      assert.deepEqual(replacements.at(-1).appearance.hair_palette, saved.appearance.hair_palette);
+      assert.deepEqual(saved, before, "browsing and picking leave the source save intact");
+    }
 
 
   } finally {

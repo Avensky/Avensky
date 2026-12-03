@@ -410,9 +410,9 @@ test('Dressing room swaps tops and corsets and saves approved waist fits', async
   await click('[data-body-back]');
   assert.equal(document.activeElement.dataset.bodySection, 'hairstyle');
   await click('[data-body-section=hairstyle]');
-  await click('[data-creator-option=natural]');
+  await click('[data-creator-option=Village_Braid_01]');
   await back();
-  assert.equal(previews.at(-1).appearance.hair, 'natural', 'Back to the gallery keeps the pending cut');
+  assert.equal(previews.at(-1).appearance.hair, 'Village_Braid_01', 'Back to the gallery keeps the pending cut');
   await click('[data-discard-item-preview]');
   assert.equal(previews.at(-1).appearance.hair, 'Space_Buns', 'discarding from the gallery restores the equipped cut');
   assert.equal(requests.length, 3, 'discard and Back never enqueue a save');

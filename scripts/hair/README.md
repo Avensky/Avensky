@@ -118,7 +118,7 @@ Run the Flora command above with the matching source, recipe and private output 
 
 Each successful run writes hero, phone and distant GLBs and a fit report. Inspect root distance after fitting, strand counts and the full silhouette, and bind the named phone export to Vesper. Confirm the head turns in both directions and check loose ends against collars. Review phone frame time before promoting a candidate. Register the **phone** SHA-256, size, mesh name and URL in `packages/wardrobe-catalog/fitted-hair.json`. Keep the comparison LODs and reports with the private sources.
 
-All hairstyle comparison cards use the Warm Chestnut palette from the shared portrait renderer. Apply it only to the card, keep the player’s optional styling switches, and clear per-piece dye overrides for the photograph. Vesper’s shared hairstyle cards use the actual Pack 7 **Top 05**, in neutral white, on the fitted body. Use `prepareHairPortrait` with the fitted garment, `frameHairThumbnail` for the angled camera and `renderPortraitImage` at 320 px. Check the garment and named hair are bound before capturing. Character creation and Wardrobe use the same WebP. Rook’s stock cut uses his own rig and outfit. The five Pack 7 top cards show the individual garments. [Build, publish and verify the private wardrobe pack](../assets/README.md#wardrobe-pack-for-phone-and-staging)
+All hairstyle comparison cards use the Warm Chestnut palette from the shared portrait renderer. Apply it only to the card, keep the player’s optional styling switches, and clear per-piece dye overrides for the photograph. Vesper’s shared hairstyle cards use the actual Pack 7 **Top 05**, in neutral white, on the fitted body. Use `prepareHairPortrait` with the fitted garment, `frameHairThumbnail` for the angled camera and `renderPortraitImage` at 320 px. Check the garment and named hair are bound before capturing. Character creation and Wardrobe share the same images. Jasmine, Elara, Mia and Sophie generate their cards lazily through the serial runtime portrait queue so current fitting corrections appear; the other cuts retain their static WebPs. Rook’s stock cut uses his own rig and outfit. The five Pack 7 top cards show the individual garments. [Build, publish and verify the private wardrobe pack](../assets/README.md#wardrobe-pack-for-phone-and-staging)
 
 For a repeatable catalog capture, start the frontend from a pointer checkout with `cd frontend && npm exec -- vite --mode staging --host 127.0.0.1`. Install Python Playwright and its Chromium browser in the private authoring environment. The capture command below sends only the named local inputs to the local browser. Supply a full fitted actor or add `--body /private/vesper-body.glb`. Repeat with `--yaw -25` and `--yaw 25` into private review files before selecting the neutral angled card.
 
@@ -128,15 +128,50 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
   --output /private/amber/hairstyle-amber.webp
 ```
 
-## Bonnet-free original braid
+## Runtime bow and loose-length corrections
 
-`village_braid.py` reproduces the reviewed **Classic Braid** (`Village_Braid_01`)
-from the pinned private Vesper actor that contains Hair20, Face4 and their original
-materials. The source hair has an open crown beneath its separate bonnet. The
-recipe first reproduces the published crown repair, then adds ten overlapping
-tresses behind the ears and into the nape. Both stages follow the actual Face4
-scalp and use the original hair atlas. It requires Python 3, NumPy and SciPy;
-none is a runtime dependency.
+The current four-style pass reuses the released private exports and their
+catalog hashes. `settledHair.ts` seats Jasmine's separate bow 4 mm up and 12 mm
+back, and bends Elara's unsupported terminal fibers downward without changing
+its crown, fringe or scalp underlayer. Mia's existing runtime fit reduces rear
+contact relief by up to 5.7 mm and uses the supporting surface's skin weights.
+Sophie's front lengths clear the selected bodice and corset while its crown,
+ribbon and rear lengths remain authored.
+
+Keep these runtime corrections distinct from the Blender recipes. A new export
+must be checked against the fitter before updating its catalog entry so a baked
+correction is not applied again. Jasmine and Elara guard the known source
+geometry; unsupported revisions retain their authored geometry for review.
+Invalidate the affected `catalogHairImage.ts` fit revision when changing a
+runtime fit. Current cards use the shared renderer and private asset requests;
+this pass uploads no new GLB or derived preview image. Local geometry and motion
+checks do not establish physical-phone appearance, frame time or deployment.
+
+## Classic Braid bonnet requirement and historical repair
+
+**Classic Braid** (`Village_Braid_01`) now uses Vesper’s original bundled
+`HAIR_HAIR20` braid with its matching bonnet. The exposed, bonnet-free geometry
+repair was not accepted, and its crown strands penetrated the bonnet. The
+repaired GLB and digest remain in the catalog/private revision only for historical
+rollback; the runtime does not show that mesh with the bonnet. The saved style
+ID and shared dyes remain unchanged, with no new private upload. Natural is
+removed from Vesper's picker, and new Vesper creation selects Classic Braid.
+Existing `natural` saves retain their stock behavior, and Rook's starter hair
+is unchanged.
+
+While Classic Braid is selected, the runtime overrides saved bonnet removals
+and alternative hat choices without discarding them. Bonnet removal/replacement
+controls are unavailable; the chin bow remains independently toggleable.
+Switching styles resumes the saved headwear choice. The full integrated Hooded
+gown retains its existing tucked-hair behavior and conceals the bonnet under
+the hood.
+
+`village_braid.py` remains the historical authoring recipe for the retained
+geometry. It starts from the pinned private Vesper actor containing Hair20,
+Face4 and their original materials, reproduces the crown repair, then adds ten
+local ear/nape tresses. Both stages use the actual Face4 scalp and original hair
+atlas. Reproduction requires Python 3, NumPy and SciPy; none is a runtime
+dependency, and running the recipe does not approve a bonnet-free fit.
 
 ```sh
 python3 scripts/hair/village_braid.py \
@@ -151,6 +186,16 @@ The input and output digests are pinned in the recipe. The resulting GLB is
 preserving all 16,729 vertices and 8,741 triangles of the published crown repair,
 including every vertex attribute. It adds no material or texture.
 
+Keep the input, derived GLB and receipt outside this public checkout. The fitter
+rejects a different source, a changed result, public-repository output paths and
+overwriting different output bytes. A receipt records the exact changed original
+indices and geometry checks. Those records describe the historical geometry
+experiment, not acceptance of an exposed hairstyle. The
+[staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records the
+current bonnet requirement and its validation separately.
+
+### Historical geometry checks
+
 The crown stage adds 1,287 vertices and 1,584 triangles, and its feathered
 correction settles 339 original vertices at the rear bonnet cut with a maximum
 displacement of 10.667 mm. The visible front, face locks and long braid remain
@@ -164,21 +209,10 @@ Each tip shares one attachment weight across its width, preventing small tip
 triangles from shearing during head motion. The first root row is buried
 slightly and uses feathered atlas pixels to soften the leading edge.
 
-Keep the input, derived GLB and receipt outside this public checkout. The fitter
-rejects a different source, a changed result, public-repository output paths and
-overwriting different output bytes. A receipt records the exact changed original
-indices and geometry checks. Rebuilding the private source reproduced the
-reviewed output digest. The independent audit verifies exact preservation of
-the published hair, skeleton and textures, plus zero new degenerate or reversed
-triangles at rest, opposing 35-degree head turns, and +18/-15-degree head tilts.
-
-The separate `natural` hairstyle retains the bonnet and existing saved behavior.
-The fitted variant uses the shared dye renderer and the same Top 03 nape bend.
-Its published card uses the final GLB, Warm Chestnut and white Top 05. The
-[staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records head
-turns, head tilt and clothing checks. A small scalloped strand edge remains
-behind the ears, with some exposed lower-hairline samples; physical-phone
-appearance and frame timing remain open. For a replacement, record the reviewed
-revision in the pending manifest and publish with `--pending --only Village_Braid_01`.
-Verify both private copies, then promote the exact digest and portrait. Keep the
-current runtime model active until that verification succeeds.
+Rebuilding the private source reproduced the pinned output digest. The
+independent audit verified exact preservation of the published crown repair,
+skeleton and textures, plus zero new degenerate or reversed triangles at rest,
+opposing 35-degree head turns, and +18/-15-degree head tilts. A small scalloped
+strand edge and some exposed lower-hairline samples remained behind the ears.
+These structural and motion checks passed, but did not establish an accepted
+appearance; the bonnet-free fit was subsequently rejected.

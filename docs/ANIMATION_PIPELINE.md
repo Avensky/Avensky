@@ -82,6 +82,9 @@ edge and the separate 44 px favorite target in the upper-right corner; neither
 the image nor caption intercepts the card's activation. Keep the existing
 illustrations, IDs, saved favorites and playback owner.
 
+Animated motion favorites use a large outlined heart, filled solid red when
+favorited. Keep the focus edge themed and separate from this saved state.
+
 ### Responsive layout and input
 
 | View | Target |

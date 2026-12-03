@@ -6,7 +6,7 @@ import { loadPortraitAsset, renderPortraitImage } from "./portraitRendering";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { installedHairStyles } from "./characterCatalog";
+import { fittedHairAsset } from "./characterCatalog";
 import type { CharacterPortraitJob, CharacterPortraitResult, PortraitJob } from "./characterPortraitJob";
 import { applyVillagerLook, prepareVillager } from "./villagerModel";
 import { getWardrobeActorBody, getWardrobeBodyDonor, WARDROBE_BODY_DONOR_URLS } from "./wardrobeBody";
@@ -69,21 +69,21 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
   let model: ReturnType<typeof prepareVillager> | undefined;
   try {
     const loadScene = (url: string) => loadPortraitAsset(loader, url);
-    const selectedHair = installedHairStyles(look.character.id).find(style => style.id === look.appearance.hair);
+    const selectedHair = fittedHairAsset(look.character.id, look.appearance.hair);
     if (hairstylePreview) {
       // Every cut uses the same dressed portrait rig. Garment previews and the live garage keep their own assets.
       const [actor, hair] = await Promise.all([
         loadScene(modelUrl), selectedHair && loadScene(selectedHair.url).catch(() => undefined),
       ]);
       const source = selectedHair && hair?.getObjectByName(selectedHair.mesh);
-      if (!source && look.appearance.hair !== "natural") throw Error("The hairstyle preview is unavailable.");
+      if (!source && look.appearance.hair !== "natural" && !look.requiresBonnet) throw Error("The hairstyle preview is unavailable.");
       model = await prepareHairPortrait(actor, source || undefined, look, loadScene);
       const root = model.root;
-      const cut = source ? model.fittedHair : root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
+      const cut = model.fittedHair ?? root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
       if (!cut) throw Error("The hairstyle preview is unavailable.");
       const parts = [cut];
       if (model.hat?.visible) parts.push(model.hat);
-      // The stock cut is open beneath its bonnet. Profile shows its fringe and braid together.
+      // Bonnet styles use profile to show their fringe, headwear and full braid together.
       const view = model.hat?.visible ? "profile" : "front";
       return await renderPortraitImage(root, frameHairThumbnail(root, parts, view), HAIRSTYLE_SIZE, "hair");
     }

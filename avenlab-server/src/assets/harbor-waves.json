@@ -1,0 +1,6 @@
+[
+  { "kx":  0.033, "kz":  0.022, "amplitude": 0.38, "cycles": 24, "phase": 0.4 },
+  { "kx": -0.028, "kz":  0.068, "amplitude": 0.21, "cycles": 32, "phase": 2.2 },
+  { "kx":  0.117, "kz": -0.039, "amplitude": 0.12, "cycles": 42, "phase": 1.5 },
+  { "kx":  0.082, "kz":  0.202, "amplitude": 0.07, "cycles": 56, "phase": 3.9 }
+]

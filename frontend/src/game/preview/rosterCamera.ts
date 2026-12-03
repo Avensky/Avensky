@@ -2,7 +2,7 @@ import { Vector3, type Box3, type PerspectiveCamera } from "three";
 import type { GarageEntryShot } from "./LiveGarage";
 import { placeGarageOrbit } from "./garageCameraTravel.ts";
 import { creatorFrames, PORTRAIT_FOV as fov, type CreatorFrame } from "./portraitFraming.ts";
-import type { CreatorStep } from "../welcome/CharacterCreator";
+import type { CreatorStep } from "../welcome/creatorSteps";
 export type { CreatorFrame } from "./portraitFraming.ts";
 
 // Both starter rigs face +Z, with their shoes at garage floor level.

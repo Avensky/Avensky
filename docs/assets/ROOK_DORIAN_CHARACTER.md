@@ -19,10 +19,17 @@ The activation catalog is
 [`staging-rook-character.json`](../../frontend/scripts/staging-rook-character.json),
 registered in
 [`staging-private-asset-catalogs.json`](../../frontend/scripts/staging-private-asset-catalogs.json).
-**Publish this catalog change only after a complete remote readback succeeds
-for the exact export below.** Record the successful verifier run with the
-activation change. A local preview, catalog edit or deployment receipt is not
-evidence of a storage upload.
+**Storage verification passed.** [GitHub run 47073560801](https://github.com/Avensky/Avensky/actions/runs/47073560801)
+at commit `eb4446722ac949f60399a6591ad6becfea0e32dd` fully verified the
+owner-uploaded source and created and verified both private destinations.
+Its separate read-only session also verified the canonical digest: all
+18,382,468 bytes match the SHA-256 below. This activation uses those same bytes.
+The original nested upload is preserved; the readable copy is
+`staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb`.
+
+Verify future replacements before publishing their catalog changes and record
+the successful readback run. Staging publication and signed-in appearance are
+separate checks; a local preview or catalog edit does not establish either.
 
 When the replacement is activated, the stock Rook remains its loading/error
 fallback. The prepared Dorian branch requires `avenskyRig: rook-dorian-v1`
@@ -160,3 +167,14 @@ catalog source commit with the focused activation change. Verify the staging
 request's returned bytes and the displayed Rook separately. Keep model bytes,
 source textures, Blender masters and private transfer credentials outside
 public Git and frontend bundles. Do not promote this asset to production.
+
+### Manual upload inside the archive folder
+
+The owner supplied the exact uploaded key inside
+`staging/objects/Avensky_Rook_Storage_Upload_v1/objects/`. Use the
+[Rook storage organizer](../../scripts/assets/README.md#organize-the-rook-manual-folder-upload)
+to verify that source and conditionally create both the canonical digest and
+`staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb` browsing copy.
+It preserves the nested upload and existing objects. Its second, read-only
+session runs the canonical full-GET verifier before this release can be
+activated. Organization and activation remain separately verified steps.

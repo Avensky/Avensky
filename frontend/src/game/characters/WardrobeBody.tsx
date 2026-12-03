@@ -8,7 +8,7 @@ import { useRookDorian } from "./rookVisualState";
 import { CreatorHairstyles } from "../welcome/CreatorHairstyles";
 import { CreatorOption } from "../welcome/CreatorOption";
 import { BodyFeaturePreview } from "./BodyFeaturePreview";
-import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, availableHairStyles, installedHairStyles,
+import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, availableHairStyles, installedHairStyles, hairstylePreviewLabel,
   type CharacterAppearance, type CharacterChoice } from "./characterCatalog";
 import { focusWardrobeFeature } from "./characterPreviewStore";
 import type { WardrobeNavigation } from "./DressingRoom";
@@ -87,7 +87,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   }
 
   useImperativeHandle(navigation, () => ({ back }));
-  useLayoutEffect(() => { if (dorian && (section === "tattoo" || section === "makeup")) setSection(null); }, [dorian, section]);
+  if (dorian && (section === "tattoo" || section === "makeup")) setSection(null);
   useLayoutEffect(() => { focusWardrobeFeature(section); }, [section]);
   useLayoutEffect(() => () => focusWardrobeFeature(null), []);
   useLayoutEffect(() => {
@@ -115,7 +115,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   const shownDye = (piece ? groom.pieces[piece] : undefined) ?? appearanceHairPalette(appearance);
   const applied: Record<BodySection, AppliedValue> = {
     tattoo: { label: options.tattoo.find(item => item.id === (appearance.tattoo ?? "none"))?.label },
-    hairstyle: { label: style?.label ?? options.hair.find(item => item.id === appearance.hair)?.label },
+    hairstyle: { label: hairstylePreviewLabel(choice.id, appearance.hair) },
     hair: { color: hairBase, label: appearance.hair_palette ? "Custom" : options.hair_color.find(item => item.id === appearance.hair_color)?.label },
     eyes: { color: look?.iris, label: options.eye_color.find(item => item.id === (appearance.eye_color ?? "original"))?.label },
     skin: { color: look?.skin, label: options.skin.find(item => item.id === appearance.skin)?.label },

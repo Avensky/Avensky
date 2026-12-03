@@ -69,6 +69,7 @@ pub struct PhysicsWorld {
     service_bays: Vec<usize>,
     serviced_home: std::collections::HashSet<String>,
     pub(crate) coast:Option<crate::harbor::Coast>,
+    pub(crate) simulation_time_s: f64,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
@@ -688,6 +689,7 @@ impl PhysicsWorld {
             service_bays: Vec::new(),
             serviced_home: Default::default(),
             coast:None,
+            simulation_time_s: 0.0,
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
             map_json: Default::default(),
@@ -983,7 +985,9 @@ impl PhysicsWorld {
             if let Some(gear)=v.cockpit.take_forward_shift() { v.powertrain.request_forward_gear(gear); }
 
             // digital states
+            let deck_hold = v.vehicle_flags.contains(VehicleStateFlags::DECK_HOLD);
             v.vehicle_flags = VehicleStateFlags::from_bits_truncate(packet.vehicleMask);
+            v.vehicle_flags.set(VehicleStateFlags::DECK_HOLD, deck_hold);
             v.powertrain.engine_requested = v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
             v.powertrain.boost_requested = v.vehicle_flags.contains(VehicleStateFlags::BOOST);
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;
@@ -1115,7 +1119,7 @@ impl PhysicsWorld {
         if config.wheels==0 {
             return self.coast.as_ref()
                 .and_then(|coast|coast.water_surface_at(pose.translation.x,pose.translation.z))
-                .filter(|surface|(pose.translation.y-surface-2.0).abs()<6.0)
+                .filter(|surface|(pose.translation.y-surface-crate::naval::ORIGIN_ABOVE_WATER).abs()<6.0)
                 .map(|_|()).ok_or_else(||"The vessel needs water support before revival.".into());
         }
         let origin=point![pose.translation.x,pose.translation.y+1.0,pose.translation.z];
@@ -1215,7 +1219,7 @@ impl PhysicsWorld {
         // wheel_y locates the mount below the body origin. Subtract it exactly
         // once when solving body height; omitting it starts the springs bottomed
         // out and launches the chassis toward the actual equilibrium height.
-        let spawn_y = if config.wheels==0 {road_surface_y+2.0} else {config.spawn_height(road_surface_y)};
+        let spawn_y = if config.wheels==0 {road_surface_y + crate::naval::ORIGIN_ABOVE_WATER} else {config.spawn_height(road_surface_y)};
 
         self.spawn_poses.insert(id.to_string(), (Isometry::new(vector![spawn_x, spawn_y, spawn_z], vector![0.0, spawn_yaw, 0.0]), road_surface_y));
         // Rigid body
@@ -1239,10 +1243,9 @@ impl PhysicsWorld {
             // The body above owns mass/COM/inertia. A second density-derived
             // mass here would raise the COM again and double the vehicle mass.
             .density(0.0)
-            // Average(0, road friction 1.2) is still 0.6. Min wins over the
-            // map's default Average rule, making chassis contacts frictionless.
-            // Rapier owns collision normals; the custom tire solver owns grip.
-            .friction(0.0)
+            // Min gives the tire solver sole ownership of road grip, while a
+            // grounded keel gets friction from the seabed or quay.
+            .friction(if config.wheels == 0 { 0.45 } else { 0.0 })
             .friction_combine_rule(CoefficientCombineRule::Min)
             .restitution(0.0)
             .build();
@@ -1595,6 +1598,7 @@ impl PhysicsWorld {
     fn settle_bottomed_chassis(&mut self) {
         let mut moved=false;
         for vehicle in self.vehicles.values() {
+            if vehicle.config.wheels == 0 { continue; }
             let handle=vehicle.body;
             let body=&self.bodies[handle];
             if body.is_sleeping() || !body.is_enabled() { continue; }
@@ -1728,6 +1732,7 @@ impl PhysicsWorld {
     }
 
     fn step_substep(&mut self, dt: Real) {
+        self.simulation_time_s += f64::from(dt);
 
         // Inputs were clamped once when attached to the vehicle. Steering
         // smoothing has one owner inside apply_vehicle_forces, not a second
@@ -1737,7 +1742,6 @@ impl PhysicsWorld {
         // Ships have no wheels. Buoyancy, propeller thrust and rudder yaw have
         // one independent force owner, before the same Rapier integration.
         self.apply_watercraft_forces(dt);
-        self.apply_naval_deck_brake();
         // Only multiplayer impacts can earn ultimate. Sample vehicle motion
         // before Rapier resolves a collision, so a ram that stops the attacker
         // still counts. Ordinary solo driving allocates no attribution table;

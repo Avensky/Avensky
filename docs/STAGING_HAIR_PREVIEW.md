@@ -1,33 +1,100 @@
 # Fitted hairstyles on staging
 
-The staging wardrobe has 18 fitted cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+The wardrobe has 18 named cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+
+## Bow and loose-length fit pass
+
+This pass changes the runtime fit of four existing cuts without replacing their
+private GLBs, catalog hashes, saved style IDs or dye choices:
+
+- **Bow-Tied Ribbon Curls (`Jasmine_01`):** the separate head-weighted bow moves
+  4 mm upward and 12 mm rearward, clearing the tied locks while staying seated
+  against the hair. Its folds, knot, normals and weights are retained; the hair
+  itself is unchanged.
+- **Feathered Curtain Layers (`Elara_01`):** unsupported lower strand ends bend
+  toward gravity. The rooted upper sections, part, fringe, scalp underlayer and
+  already hanging locks stay authored, preserving the stepped feather layers.
+- **Braided Ponytail (`Mia_01`):** the rear contact relief is reduced by up to
+  5.7 mm so the long tail rests closer to its supporting body or garment. Contact
+  weights follow that support during motion. The crown, tie, existing shortening
+  and front braid fit are retained.
+- **Ribbon-Tied Crown Braids (`Sophie_01`):** the front lengths receive local
+  clearance against the visible bodice and corset. The correction follows the
+  supporting garment, leaving the crown, ribbon and rear lengths authored.
+
+Mia and Sophie refit from their original geometry when the existing actor's
+bra visibility/style or corset waist/ease changes. Dye edits and animation do
+not rerun the fitter; switching back restores the earlier shape without
+compounding Mia's tail shortening.
+
+Creation and Wardrobe use the same current-runtime portrait path for these four
+cuts: Warm Chestnut, actual white Pack 7 Top 05 and the shared angled framing.
+Cards request their images when visible and use the serial portrait queue. A fit
+revision invalidates their old cached images even when the private asset release
+has not changed. Other cuts keep their existing static cards. No new private
+model or preview image is uploaded by this pass.
+
+Local visual review inspected 49 final views: nine each for Jasmine, Elara and
+Mia on Top 05; nine each for Sophie on the original bodice and Top 05; and four
+Sophie views on Top 03. The nine-view groups include front, back, both sides,
+opposing 35-degree head turns, +18/-15-degree head pitch and a 12-degree torso
+lean. The existing rear intersections with the original gown's shoulder
+ruffles remain outside this front-clearance correction.
+
+The focused suites cover source and per-actor ownership, garment motion,
+live support changes, retained heroes, Classic Braid, creation and Wardrobe
+selection, plus same-release portrait invalidation and the visible-only serial
+queue. Run from `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/wardrobe-preview.test.mjs tests/wardrobe.test.mjs tests/player-onboarding.test.mjs tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs tests/village-braid.test.mjs tests/retained-hero-hair.test.mjs
+```
+
+Code checks and local renderer review are separate from publication and device
+acceptance. Verify the actual staging deployment receipt before calling this
+pass live, then review the bow from both sides, the loose ends in profile and
+the braids against the selected outfit on a physical phone. Physical-device
+appearance and frame timing remain open.
 
 ## Classic Braid
 
-Classic Braid (`Village_Braid_01`) restores the crown and rear of Vesper’s original
-Village Lady hairstyle for use without its bonnet. The source Hair20 mesh is
-open where the bonnet covered it; neither the source FBX nor the shipped model
-contains a hidden complete cut. The fitted version adds matching strands over
-the actual Face4 scalp and joins them into the original braid. Its original
-front hairline, face locks, braid and matching texture atlas are retained.
+Classic Braid (`Village_Braid_01`) uses Vesper’s original bundled braid
+(`HAIR_HAIR20`) with its matching bonnet. The user did not accept the exposed,
+bonnet-free fit, and the repaired crown penetrated the bonnet in render review.
+The original braid is therefore used beneath the bonnet; the crown and ear/nape
+geometry repairs are retained only as historical rollback assets.
 
-The ear/nape revision fills the broad exposed wedges behind both ears and
-along the braid root with ten local swept tresses. Its 330 added vertices and
-400 triangles follow the authored back-scalp surfaces, keeping the ears exposed.
-The tips overlap original braid-root triangles with smooth shared attachment
-weights. Every vertex attribute and triangle of the first published crown repair
-remains exact. A small scalloped strand edge remains immediately behind the ears.
+While Classic Braid is active, saved bonnet removals and alternative hat
+selections are overridden in the displayed outfit. Bonnet removal and
+replacement controls are unavailable, while the chin-bow toggle remains
+independent. The saved headwear choices are retained and resume when the player
+switches to another hairstyle. Existing `natural` and legacy `stock` saves
+keep their existing behavior, although Natural is no longer offered in Vesper’s
+picker. New Vesper creation uses Classic Braid.
 
-The new selection binds to the existing 88-joint actor and uses the shared hair
-palette. Top 03 applies the same bounded nape bend used by the bundled braid.
-The `natural` choice and legacy `stock` saves keep Long braid and bonnet.
-Creation and Wardrobe share the Classic Braid portrait in Warm Chestnut with
-white Top 05. Headless WebGL inspection covers the front, sides, back, crown,
-opposing 35-degree head turns, +18/-15-degree head tilt, Top 03 and Top 05, and
-original, Warm Chestnut, dark and pale dyes. The ear/nape pass includes 34 close-up
-views across both outfits and an independent exact-rig check with no new folded
-triangles in the five reviewed poses. Physical-phone appearance and frame timing
-remain open.
+The full integrated Hooded gown retains its existing tucked-hair treatment and
+conceals the bonnet beneath the hood so the two head coverings do not overlap.
+This covered-head behavior does not change the saved hairstyle or headwear choice.
+
+The historical repaired GLB remains unchanged in the catalog/private revision:
+SHA-256
+`7a4fe831bde0c20de0e59390dd55f44b67baf64ab1730b575a2fed62b03ad6c1`,
+1,519,728 bytes. This asset is not displayed for the bonnet-required style.
+The saved style ID, shared dyes and original braid’s Top 03 nape bend are
+retained. This runtime/UI change requires no new private asset upload.
+Earlier geometry and motion checks do not establish acceptance of the exposed
+fit; validation of the bonnet-required configuration is recorded separately.
+
+The bonnet configuration was checked in the actual headless WebGL runtime in
+16 views across Top 03 and Top 05: both profiles, back, top, opposing 35-degree
+head turns and +18/-15-degree tilts. Those views use the production visibility
+rules, with `Village_Braid_01` selected, `HAIR_HAIR20` visible and no fitted-hair
+binding or repaired-GLB request. The bonnet covers the open scalp, and the added
+crown no longer penetrates its side panels. Creation and Wardrobe reuse the
+existing published 320-pixel original braid-and-bonnet profile card, with Warm
+Chestnut and white Top 05. No new private-derived preview image is published.
+The portrait cache recipe also changes for existing generated Classic images.
+Physical-phone appearance and frame timing remain to be reviewed.
 
 ## Space Buns & Loose Waves
 
@@ -125,15 +192,15 @@ and staging procedures. [Private assets](CLOUD_ASSETS.md) · [Staging deployment
 
 The original Mia Blender file assigns the same hair shader to all nine rear ponytail sections. Its active Mocha Black Tea length ramp brightens toward its end. The runtime fit shortened the rear lengths and clamped their depth at 28 mm, allowing several outer locks to lie on one plane. Their lighting normals still described the earlier shape. The revised fit keeps a small separation between the outer locks and rotates their authored normals and tangents with the fitted surface. It preserves the color channels and the original shortening. Compare the marked region just below shoulder height with bare shoulders and on a collarless shirt in the staging garage.
 
-Braided Ponytail uses a front three-quarter catalog portrait wearing white Pack 7 Top 05. Both hairstyle menus use that photo. A rebuilt model from the supplied original was rendered against Vesper with both versions of the fitter. The exact private staging GLB and physical-device appearance still need comparison.
+Braided Ponytail uses a front three-quarter catalog portrait wearing white Pack 7 Top 05. Both hairstyle menus share the cached image generated by the current runtime fitter. Earlier comparisons used a rebuilt model from the supplied original; the bow and loose-length pass uses the exact existing private export. Physical-device appearance still needs review.
 
 ## Flora and Jasmine
 
 Flora replaces Long Waves in the hairstyle grid. Existing Long Waves saves load Flora with the fringe and crown braid switched off and keep their dye. Bangs and Crown braid can be changed independently in creation and Wardrobe. The sections under Hair color use the groom’s authored strand groups. In Wardrobe, **Twirl a lock** reaches for a side wave with the right hand. The same gesture is in the Elegant emotes. Inspect the approach, release and return to rest with a bare shoulder and with a collar.
 
-Bow-Tied Ribbon Curls is the Jasmine fit. Its separate bow follows the head. The phone fit aligns 1,231 measured strand roots to the target scalp. The angled catalog image, side and rear checks used the phone GLB on Vesper. Review motion, garment clearance and frame time on a physical phone before approving either groom.
+Bow-Tied Ribbon Curls is the Jasmine fit. Its separate bow follows the head; the current runtime placement is described in the [bow and loose-length pass](#bow-and-loose-length-fit-pass). The phone fit aligns 1,231 measured strand roots to the target scalp. The angled catalog image, side and rear checks use the phone GLB on Vesper. Review motion, garment clearance and frame time on a physical phone before approving either groom.
 
-Flora and Jasmine have baked WebP cards, including four combinations of Flora’s fringe and braid. If a shared model request fails, choose **Preview from Files** on the hairstyle card and open that style’s private fitted export. The browser verifies the release digest before loading the model. The cache belongs to that device and origin. Global availability requires a verified upload through the [staging asset publisher](../scripts/assets/README.md#publish-from-the-connected-staging-server).
+Flora retains its baked WebP cards, including four combinations of its fringe and braid. Jasmine uses the shared cached portrait of its current runtime fit. If a shared model request fails, choose **Preview from Files** on the hairstyle card and open that style’s private fitted export. The browser verifies the release digest before loading the model. The cache belongs to that device and origin. Global availability requires a verified upload through the [staging asset publisher](../scripts/assets/README.md#publish-from-the-connected-staging-server).
 
 The remaining thirteen Pomiya styles have individual fits, three detail levels and live-rig catalog photos. See the [style names and recipes](../scripts/hair/README.md#fitting-the-remaining-pomiya-collection) and [private pack publishing instructions](../scripts/assets/README.md#wardrobe-pack-for-phone-and-staging). Vesper wears Top 05 in both hairstyle menus. Physical-device fit and frame time remain open.
 

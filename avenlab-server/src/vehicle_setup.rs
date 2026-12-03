@@ -465,14 +465,15 @@ pub const TANK: VehicleConfig = VehicleConfig {
 /// First playable naval hull. Buoyancy/propulsion are solved on water tiles,
 /// never by the road tire solver. Dimensions approximate a full-size cruiser.
 pub const HAWAII_RESCUE: VehicleConfig = VehicleConfig {
+    resources: crate::powertrain::vessel_resources(4_000.0, 150.0),
     tracked: false,
     hull_hp: 6500.0,
     mass: 7_000_000.0,
     engine_force: 5_400_000.0,
     brake_force: 3_600_000.0,
     max_speed: 16.0,
-    linear_damping: 0.025,
-    angular_damping: 1.7,
+    linear_damping: 0.01,
+    angular_damping: 0.09,
     chassis_half_extents: [12.0, 5.0, 77.0],
     chassis_com_offset: [0.0, 0.0, 0.0],
     center_of_mass_height: 0.7,
@@ -487,13 +488,14 @@ pub const HAWAII_RESCUE: VehicleConfig = VehicleConfig {
 /// displacement hull rides on the same naval solver as Hawaii, but its single
 /// lower-hull Rapier collider does not approximate turrets or upper decks.
 pub const LOUISIANA: VehicleConfig = VehicleConfig {
+    resources: crate::powertrain::vessel_resources(24_000.0, 900.0),
     hull_hp: 15_000.0,
     mass: 48_000_000.0,
     engine_force: 35_000_000.0,
     brake_force: 22_000_000.0,
     max_speed: 14.0,
-    linear_damping: 0.03,
-    angular_damping: 2.1,
+    linear_damping: 0.01,
+    angular_damping: 0.12,
     chassis_half_extents: [18.335, 5.5, 94.04],
     chassis_com_offset: [0.0, 0.0, 0.0],
     wheels: 0,

@@ -1,9 +1,39 @@
 //! Harbor variants are selected once per new lobby. Discovery belongs to its runtime.
 use crate::{physics::PhysicsWorld, state::SharedGameState, spawn::Team};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::LazyLock};
 
 use crate::world::block_colliders::{BlockColliderFile, MapLayout};
 use rapier3d::prelude::Vector;
+use avenlab_physics::watercraft::WaterSample;
+
+#[derive(serde::Deserialize)]
+struct Swell {
+    kx: f32,
+    kz: f32,
+    amplitude: f32,
+    cycles: u32,
+    phase: f32,
+}
+
+// Wave vectors are in radians/metre. Whole cycles per four minutes keep
+// the shader and server phases continuous across the clock wrap.
+static SWELLS: LazyLock<Vec<Swell>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("assets/harbor-waves.json"))
+        .expect("invalid Harbor swell profile")
+});
+
+fn coastal_swell(x: f32, z: f32, seconds: f64) -> (f32, f32) {
+    let t = seconds.rem_euclid(240.0) as f32;
+    let mut height = 0.0;
+    let mut vertical_speed = 0.0;
+    for wave in SWELLS.iter() {
+        let omega = std::f32::consts::TAU * wave.cycles as f32 / 240.0;
+        let (sin, cos) = (x * wave.kx + z * wave.kz + wave.phase - t * omega).sin_cos();
+        height += wave.amplitude * sin;
+        vertical_speed -= wave.amplitude * omega * cos;
+    }
+    (height, vertical_speed)
+}
 
 struct WaterTile {
     center: [f32; 2],
@@ -11,6 +41,7 @@ struct WaterTile {
     sin: f32,
     cos: f32,
     surface: f32,
+    coastal: bool,
 }
 
 pub(crate) struct Coast {
@@ -23,12 +54,31 @@ pub(crate) struct Coast {
 impl Coast {
     /// Return the actual painted-water level; an inland road or missing
     /// water tile must never magically support a naval hull.
-    pub fn water_surface_at(&self, x:f32,z:f32)->Option<f32> {
-        self.tiles.iter().find_map(|tile|{
-            let dx=x-tile.center[0];let dz=z-tile.center[1];
-            let local_x=tile.cos*dx-tile.sin*dz;
-            let local_z=tile.sin*dx+tile.cos*dz;
-            (local_x.abs()<=tile.half[0] && local_z.abs()<=tile.half[1]).then_some(tile.surface)
+    fn tile_at(&self, x: f32, z: f32) -> Option<&WaterTile> {
+        self.tiles.iter().find(|tile| {
+            let dx = x - tile.center[0];
+            let dz = z - tile.center[1];
+            let local_x = tile.cos * dx - tile.sin * dz;
+            let local_z = tile.sin * dx + tile.cos * dz;
+            local_x.abs() <= tile.half[0] && local_z.abs() <= tile.half[1]
+        })
+    }
+
+    /// Authored mean level for placement, clearance and revival checks.
+    pub fn water_surface_at(&self, x: f32, z: f32) -> Option<f32> {
+        self.tile_at(x, z).map(|tile| tile.surface)
+    }
+
+    pub(crate) fn sample_water(&self, x: f32, z: f32, seconds: f64) -> Option<WaterSample> {
+        let tile = self.tile_at(x, z)?;
+        let (displacement, speed) = if tile.coastal {
+            coastal_swell(x, z, seconds)
+        } else {
+            (0.0, 0.0)
+        };
+        Some(WaterSample {
+            height: tile.surface + displacement,
+            velocity: Vector::y() * speed,
         })
     }
 
@@ -61,7 +111,14 @@ impl Coast {
                 if object.piece == "coastal-water-visual" {
                     coast.low_level = coast.low_level.min(surface);
                 }
-                coast.tiles.push(WaterTile { center: [x, z], half: [hx, hz], sin, cos, surface });
+                coast.tiles.push(WaterTile {
+                    center: [x, z],
+                    half: [hx, hz],
+                    sin,
+                    cos,
+                    surface,
+                    coastal: object.piece == "coastal-water-visual",
+                });
             }
         }
         if coast.low_level == f32::INFINITY {
@@ -197,10 +254,31 @@ mod tests {
     use crate::world_sessions::WorldRuntime;
     use rapier3d::prelude::*;
     #[test]
+    fn coastal_wave_phase_matches_rendering_and_wraps_without_a_jump() {
+        let map: BlockColliderFile =
+            serde_json::from_str(include_str!("assets/blocks/harbor_loop_colliders.json")).unwrap();
+        let coast = Coast::from_map(&map).unwrap();
+        let sample = |t| coast.sample_water(420., -420., t).unwrap();
+        let now = sample(17.0);
+        assert!((now.height + 8.124128).abs() < 0.0001);
+        assert!((sample(257.0).height - now.height).abs() < 0.0001);
+        let derivative = (sample(17.01).height - sample(16.99).height) / 0.02;
+        assert!((derivative - now.velocity.y).abs() < 0.001);
+        assert!((sample(239.999).height - sample(240.001).height).abs() < 0.002);
+        let left = coast.sample_water(511.999, -420., 17.).unwrap();
+        let right = coast.sample_water(512.001, -420., 17.).unwrap();
+        assert!((left.height - right.height).abs() < 0.001);
+        assert!(coast.sample_water(1600., 0., 17.).is_none());
+    }
+
+    #[test]
     fn harbor_exchange_water_is_local_and_does_not_flood_lower_dry_roads() {
         let mut map: BlockColliderFile = serde_json::from_str(include_str!("assets/blocks/harbor_exchange_colliders.json")).unwrap();
         let coast = Coast::from_map(&map).unwrap();
         assert_eq!(coast.water_surface_at(0., 60.), Some(-2.));
+        let canal = coast.sample_water(0., 60., 17.0).unwrap();
+        assert_eq!(canal.height, -2.0);
+        assert_eq!(canal.velocity, Vector::zeros());
         assert_eq!(coast.water_surface_at(62., 60.), None);
         assert_eq!(coast.hazard(&vector![62., 0., 60.], -0.1), None);
         assert_eq!(coast.hazard(&vector![0., -3., 60.], -4.), Some("water"));

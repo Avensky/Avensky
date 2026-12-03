@@ -1,12 +1,13 @@
-//! Server-authoritative first-pass naval handling. The water surface is an
+//! Server-authoritative displacement hulls. The water surface is an
 //! authored volume, not a hidden collision floor. Cars still sink; ships do
 //! not inherit the four tire rays, ABS, grip, or tank pivot-turn solver.
 use rapier3d::prelude::*;
-use avenlab_physics::watercraft::{HullConfig, apply_hull_forces};
+use avenlab_physics::watercraft::{displacement_forces, Helm, HullConfig, HullGeometry};
 use crate::physics::PhysicsWorld;
 use crate::powertrain::Demand;
 use crate::vehicle_state::VehicleStateFlags;
 
+pub(crate) const ORIGIN_ABOVE_WATER: f32 = 2.0;
 pub const RESCUE_SHIP_ID:&str = "hawaii-rescue";
 pub const BATTLESHIP_ID:&str = "louisiana";
 pub fn is_ship(id:&str)->bool {matches!(id,RESCUE_SHIP_ID|BATTLESHIP_ID)}
@@ -57,7 +58,7 @@ impl PhysicsWorld {
                     .is_some_and(|level| (level - water).abs() <= 0.1)
             }));
             if !wet { failure = "The full naval hull needs level navigable water"; continue; }
-            let pose = Isometry::new(vector![x, water + 2.0, z], vector![0.0, yaw, 0.0])
+            let pose = Isometry::new(vector![x, water + ORIGIN_ABOVE_WATER, z], vector![0.0, yaw, 0.0])
                 * Isometry::translation(cx, cy, cz);
             if self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders, &pose,
                 &*shape, QueryFilter::only_fixed().groups(groups)).is_some() {
@@ -75,74 +76,78 @@ impl PhysicsWorld {
         Err(failure.into())
     }
 
-    pub(crate) fn apply_watercraft_forces(&mut self, dt:Real) {
+    pub(crate) fn apply_watercraft_forces(&mut self, dt: Real) {
         for (id, vehicle) in self.vehicles.iter_mut() {
-            let cfg=vehicle.config;
-            if cfg.wheels!=0 {continue;}
-            let Some(body)=self.bodies.get_mut(vehicle.body) else {continue};
-            // Rapier retains forces between steps. Road vehicles now use
-            // impulses, so the naval owner must replace its own per-step force
-            // and torque totals instead of accumulating buoyancy indefinitely.
-            body.reset_forces(true);
-            body.reset_torques(true);
-            let surface=self.coast.as_ref().and_then(|coast|
-                coast.water_surface_at(body.translation().x,body.translation().z));
-            let longitudinal = body.linvel().dot(&(body.rotation() * Vector::z()));
-            let disabled=self.vehicle_health.get(id).is_some_and(|health|health.defeated);
-            let (throttle,brake)=if disabled {(0.0,1.0)}else{
-                vehicle.cockpit.advance(dt,longitudinal,vehicle.throttle,vehicle.brake,
-                    vehicle.handbrake,vehicle.powertrain.running)
+            let cfg = vehicle.config;
+            if cfg.wheels != 0 {
+                continue;
+            }
+            let Some(body) = self.bodies.get_mut(vehicle.body) else {
+                continue;
             };
-            vehicle.powertrain.boost_requested=false;
+            let longitudinal = body.linvel().dot(&(body.rotation() * Vector::z()));
+            let disabled = self.vehicle_health.get(id).is_some_and(|health| health.defeated);
+            let (throttle, brake) = if disabled {
+                (0.0, 1.0)
+            } else {
+                vehicle.cockpit.advance(
+                    dt,
+                    longitudinal,
+                    vehicle.throttle,
+                    vehicle.brake,
+                    vehicle.handbrake,
+                    vehicle.powertrain.running,
+                )
+            };
+            vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
+            vehicle.powertrain.boost_requested = false;
             if !disabled {
-                vehicle.powertrain.advance(cfg.resources,Demand{
-                    throttle,longitudinal_speed:longitudinal,wheel_radius:cfg.wheel_radius,
-                    engine_force:cfg.engine_force,top_speed:cfg.max_speed,
-                },dt);
+                vehicle.powertrain.advance(
+                    cfg.resources,
+                    Demand {
+                        throttle,
+                        longitudinal_speed: longitudinal,
+                        wheel_radius: cfg.wheel_radius,
+                        engine_force: cfg.engine_force,
+                        top_speed: cfg.max_speed,
+                    },
+                    dt,
+                );
             }
-            vehicle.powertrain.boost_active=false;
-            vehicle.vehicle_flags.set(VehicleStateFlags::ENGINE_ON,vehicle.powertrain.running);
+            vehicle.powertrain.boost_active = false;
+            vehicle
+                .vehicle_flags
+                .set(VehicleStateFlags::ENGINE_ON, vehicle.powertrain.running);
             vehicle.vehicle_flags.remove(VehicleStateFlags::BOOST);
-            let Some(water_y)=surface else {continue};
-
-            let running = vehicle.powertrain.running && !vehicle.powertrain.thermal_recovery && !disabled;
-            apply_hull_forces(
+            let running = vehicle.powertrain.running && !disabled;
+            let [half_beam, half_height, half_length] = cfg.chassis_half_extents;
+            let forces = displacement_forces(
                 body,
-                HullConfig { mass_kg: cfg.mass, thrust_n: cfg.engine_force, top_speed_m_s: cfg.max_speed },
-                water_y,
-                if running { throttle } else { 0.0 },
-                brake,
-                if running { vehicle.steer } else { 0.0 },
+                HullConfig {
+                    mass_kg: cfg.mass,
+                    thrust_n: cfg.engine_force,
+                    top_speed_m_s: cfg.max_speed,
+                },
+                HullGeometry {
+                    half_beam,
+                    half_length,
+                    draft: half_height - ORIGIN_ABOVE_WATER,
+                    local_waterline: -ORIGIN_ABOVE_WATER,
+                },
+                Helm {
+                    throttle: if running {
+                        vehicle.powertrain.drive_throttle * vehicle.powertrain.power_multiplier
+                    } else {
+                        0.0
+                    },
+                    brake: brake.max(vehicle.powertrain.direction_brake),
+                    steer: if disabled { 0.0 } else { vehicle.steer },
+                },
+                -self.gravity.y,
+                |x, z| self.coast.as_ref()?.sample_water(x, z, self.simulation_time_s),
             );
-        }
-    }
-
-
-    /// Short-range deck capture assist. A player who actually touches the
-    /// floating deck loses relative horizontal velocity gradually. Nothing
-    /// teleports or locks the body, so a deliberate jump can still clear it.
-    pub(crate) fn apply_naval_deck_brake(&mut self) {
-        let decks:Vec<_>=self.vehicles.values()
-            .filter(|v|v.config.wheels==0)
-            .filter_map(|v|self.bodies.get(v.body)
-                .map(|b|(*b.translation(),*b.rotation(),*b.linvel(),v.config.chassis_half_extents)))
-            .collect();
-        if decks.is_empty(){return;}
-        for (id,vehicle) in &self.vehicles {
-            if vehicle.config.wheels==0 || self.vehicle_health.get(id).is_some_and(|h|h.defeated){continue;}
-            let Some(body)=self.bodies.get_mut(vehicle.body) else {continue};
-            let center=*body.translation();
-            for (ship_pos,ship_rotation,ship_speed,hull) in &decks {
-                let local=ship_rotation.inverse()*(center-*ship_pos);
-                let deck=hull[1];
-                let car_half=vehicle.config.chassis_half_extents;
-                if local.x.abs()>hull[0]-car_half[0] || local.z.abs()>hull[2]-car_half[2]
-                    || !(deck+car_half[1]-1.0..=deck+car_half[1]+2.0).contains(&local.y){continue;}
-                let delta=*body.linvel()-*ship_speed;
-                let match_velocity=vector![-delta.x*vehicle.config.mass*7.0,0.0,-delta.z*vehicle.config.mass*7.0];
-                body.add_force(match_velocity,true);
-                break;
-            }
+            body.apply_impulse(forces.force * dt, true);
+            body.apply_torque_impulse(forces.torque * dt, true);
         }
     }
 }
@@ -217,6 +222,224 @@ mod tests {
             for _ in 0..300 { world.step(crate::physics::SIMULATION_DT); }
             assert!((world.bodies[body].translation() - start).norm() > 2.0, "{ship} did not advance under its existing propulsion");
             assert!(!world.vehicle_health["captain"].defeated);
+        }
+    }
+
+    #[test]
+    fn open_water_moves_the_hull_without_helm_or_throttle() {
+        let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+        let h = world
+            .spawn_vehicle_for_player("skipper".into(), [0.; 3], RESCUE_SHIP_ID, "red")
+            .unwrap();
+        let mut low = f32::INFINITY;
+        let mut high = f32::NEG_INFINITY;
+        let mut heel = 0.0_f32;
+        for frame in 0..900 {
+            world.step(crate::physics::SIMULATION_DT);
+            if frame < 180 {
+                continue;
+            }
+            let body = &world.bodies[h];
+            low = low.min(body.translation().y);
+            high = high.max(body.translation().y);
+            heel = heel.max((body.rotation() * Vector::y()).x.abs());
+        }
+        println!("Hawaii at berth: y={low:.3}..{high:.3} m, peak roll indicator={heel:.5}");
+        assert!((0.08..1.2).contains(&(high - low)));
+        assert!((0.001..0.08).contains(&heel));
+        assert!(!world.vehicle_health["skipper"].defeated);
+    }
+
+    #[test]
+    fn harbor_helm_requires_flow_and_both_ships_turn_underway() {
+        let dt = crate::physics::SIMULATION_DT;
+        for ship in [RESCUE_SHIP_ID, BATTLESHIP_ID] {
+            let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+            let h = world
+                .spawn_vehicle_for_player("helm".into(), [0.; 3], ship, "red")
+                .unwrap();
+            world.vehicles.get_mut("helm").unwrap().steer = 1.0;
+            for _ in 0..240 {
+                world.step(dt);
+            }
+            let forward = |w: &PhysicsWorld| w.bodies[h].rotation() * Vector::z();
+            let idle = forward(&world).x.atan2(forward(&world).z);
+            let vessel = world.vehicles.get_mut("helm").unwrap();
+            vessel.steer = 0.0;
+            vessel.throttle = 1.0;
+            for _ in 0..600 {
+                world.step(dt);
+            }
+            let speed = world.bodies[h].linvel().dot(&forward(&world));
+            let start = forward(&world);
+            world.vehicles.get_mut("helm").unwrap().steer = 1.0;
+            for _ in 0..600 {
+                world.step(dt);
+            }
+            let end = forward(&world);
+            let turn = start.cross(&end).y.atan2(start.dot(&end));
+            let height = world.bodies[h].translation().y;
+            println!("{ship}: idle helm={:.3} deg, speed at 10 s={speed:.2} m/s, next 10 s turn={:.2} deg, origin y={height:.2}", idle.to_degrees(), turn.to_degrees());
+            assert!(!world.vehicle_health["helm"].defeated);
+            assert!(
+                idle.abs() < 0.002
+                    && speed > 3.0
+                    && (-0.85..-0.12).contains(&turn)
+                    && (height + 6.0).abs() < 0.5,
+                "{ship}: idle={idle}, speed={speed}, turn={turn}, height={height}"
+            );
+        }
+    }
+
+    #[test]
+    fn neutral_reverse_and_unpowered_helm_reach_the_authoritative_hull() {
+        let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+        let h = world
+            .spawn_vehicle_for_player("helm".into(), [0.; 3], RESCUE_SHIP_ID, "red")
+            .unwrap();
+        let vessel = world.vehicles.get_mut("helm").unwrap();
+        vessel.cockpit.enabled = true;
+        vessel.cockpit.gear = 0;
+        vessel.throttle = 1.0;
+        let dt = 1.0 / 120.0;
+        world.apply_watercraft_forces(dt);
+        assert!(world.bodies[h].linvel().z.abs() < 0.0001);
+        world.vehicles.get_mut("helm").unwrap().cockpit.gear = 7;
+        world.apply_watercraft_forces(dt);
+        assert!(world.bodies[h].linvel().z < -0.0001);
+        let vessel = world.vehicles.get_mut("helm").unwrap();
+        vessel.throttle = 0.0;
+        vessel.powertrain.engine_requested = false;
+        vessel.steer = 1.0;
+        for speed in [4.0, -4.0] {
+            world.bodies[h].set_linvel(Vector::z() * speed, true);
+            world.bodies[h].set_angvel(Vector::zeros(), true);
+            world.apply_watercraft_forces(dt);
+            assert!(!world.vehicles["helm"].powertrain.running);
+            assert!(world.bodies[h].angvel().y * speed < 0.0);
+        }
+    }
+
+    #[test]
+    fn fuel_and_cooling_support_a_sustained_harbor_run() {
+        for cfg in [
+            crate::vehicle_setup::HAWAII_RESCUE,
+            crate::vehicle_setup::LOUISIANA,
+        ] {
+            let mut engine = crate::powertrain::Powertrain::new(cfg.resources);
+            for _ in 0..(120 * 900) {
+                engine.advance(
+                    cfg.resources,
+                    Demand {
+                        throttle: 1.0,
+                        longitudinal_speed: 0.9 * cfg.max_speed,
+                        wheel_radius: cfg.wheel_radius,
+                        engine_force: cfg.engine_force,
+                        top_speed: cfg.max_speed,
+                    },
+                    1.0 / 120.0,
+                );
+            }
+            println!(
+                "fifteen-minute run: {:.0}/{:.0} L, {:.1} C",
+                engine.fuel_liters, cfg.resources.fuel_capacity_liters, engine.temperature_c
+            );
+            assert!(
+                engine.running
+                    && !engine.thermal_recovery
+                    && engine.temperature_c < cfg.resources.overheat_c
+            );
+            assert!(engine.fuel_liters > cfg.resources.fuel_capacity_liters * 0.15);
+            assert!(engine.fuel_liters < cfg.resources.fuel_capacity_liters * 0.99);
+        }
+    }
+
+    #[test]
+    fn grounded_keel_settles_on_a_shoal_and_slow_docking_respects_the_quay() {
+        for shallow in [true, false] {
+            let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+            let h = world
+                .spawn_vehicle_for_player("skipper".into(), [0.; 3], RESCUE_SHIP_ID, "red")
+                .unwrap();
+            let p = *world.bodies[h].translation();
+            let [_, hy, hz] = world.vehicles["skipper"].config.chassis_half_extents;
+            let shelf_top = p.y - ORIGIN_ABOVE_WATER - 1.5;
+            let quay_face = p.z + hz + 3.0;
+            let obstacle = if shallow {
+                world.bodies[h].set_translation(p + Vector::y() * 4.0, true);
+                ColliderBuilder::cuboid(55.0, 1.0, 135.0).translation(vector![p.x, shelf_top - 1.0, p.z])
+            } else {
+                world.bodies[h].set_linvel(Vector::z() * 1.5, true);
+                ColliderBuilder::cuboid(55.0, 10.0, 1.0).translation(vector![p.x, p.y, quay_face + 1.0])
+            };
+            let obstacle = world.colliders.insert(obstacle.build());
+            let hull = world.bodies[h].colliders()[0];
+            let mut touched = false;
+            for _ in 0..360 {
+                world.step(crate::physics::SIMULATION_DT);
+                touched |= world
+                    .narrow_phase
+                    .contact_pair(hull, obstacle)
+                    .is_some_and(|pair| pair.has_any_active_contact);
+                if !shallow {
+                    assert!(world.colliders[hull].compute_aabb().maxs.z < quay_face + 0.15);
+                }
+            }
+            let body = &world.bodies[h];
+            assert!(
+                touched,
+                "missing hull contact, shallow={shallow}, pos={:?}, speed={:?}",
+                body.translation(),
+                body.linvel()
+            );
+            assert!(!world.vehicle_health["skipper"].defeated);
+            if shallow {
+                assert!(
+                    (body.translation().y - hy - shelf_top).abs() < 0.12 && body.linvel().y.abs() < 0.12
+                );
+            } else {
+                assert!(body.translation().z + hz < quay_face + 0.15 && body.linvel().z.abs() < 0.15);
+            }
+        }
+    }
+
+    #[test]
+    fn deck_assist_needs_wheel_support_and_matches_rotation_at_the_contact() {
+        let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+        let ship = world
+            .spawn_vehicle_for_player("captain".into(), [0.; 3], RESCUE_SHIP_ID, "red")
+            .unwrap();
+        let car = world
+            .spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "blue")
+            .unwrap();
+        let position = *world.bodies[ship].translation();
+        let deck_y = position.y + world.vehicles["captain"].config.chassis_half_extents[1];
+        let parked_y = world.vehicles["driver"].config.nominal_chassis_y(deck_y);
+        world.bodies[ship].set_angvel(Vector::y() * 0.10, true);
+        for (height, supported) in [(2.0, false), (0.0, true), (2.0, false)] {
+            world.bodies[car].set_position(
+                Isometry::translation(position.x, parked_y + height, position.z + 35.0),
+                true,
+            );
+            world.bodies[car].set_linvel(Vector::zeros(), true);
+            world.bodies[car].set_angvel(Vector::zeros(), true);
+            world
+                .bodies
+                .propagate_modified_body_positions_to_colliders(&mut world.colliders);
+            world.query_pipeline.update(&world.colliders);
+            world.apply_vehicle_forces(1.0 / 120.0);
+            assert_eq!(world.wheels[&car].iter().any(|wheel| wheel.grounded), supported);
+            assert_eq!(
+                world.vehicles["driver"].vehicle_flags.contains(VehicleStateFlags::DECK_HOLD),
+                supported
+            );
+            let x = world.bodies[car].linvel().x;
+            if supported {
+                assert!(x > 0.05, "deck motion failed to reach supported car: {x}");
+            } else {
+                assert!(x.abs() < 0.001, "airborne car was pulled by deck: {x}");
+            }
+            assert_eq!(world.bodies[car].user_force(), Vector::zeros());
         }
     }
 
