@@ -1,6 +1,23 @@
 # Fitted hairstyles on staging
 
-The staging wardrobe has 20 fitted cuts. The 15 native Pomiya styles, Braided Ponytail and Space Buns & Loose Waves make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are available for a final fit review. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+The staging wardrobe has 21 fitted cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are available for a final fit review. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+
+## Classic Braid
+
+Classic Braid (`Village_Braid_01`) restores the crown and rear of Vesper’s original
+Village Lady hairstyle for use without its bonnet. The source Hair20 mesh is
+open where the bonnet covered it; neither the source FBX nor the shipped model
+contains a hidden complete cut. The fitted version adds matching strands over
+the actual Face4 scalp and joins them into the original braid. Its original
+front hairline, face locks, braid and matching texture atlas are retained.
+
+The new selection binds to the existing 88-joint actor and uses the shared hair
+palette. Top 03 applies the same bounded nape bend used by the bundled braid.
+The `natural` choice and legacy `stock` saves keep Long braid and bonnet.
+Creation and Wardrobe share the Classic Braid portrait in Warm Chestnut with
+white Top 05. Headless WebGL inspection covers the front, sides, back, crown,
+opposing 25-degree head turns, head tilt, Top 03 and Top 05, and original,
+dark and pale dyes. Physical-phone appearance and frame timing remain open.
 
 ## Curly fit review
 

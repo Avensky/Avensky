@@ -21,15 +21,29 @@ test("staging automatically includes all approved private hair and fitted wardro
   const tops = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/pack7-top-exports.json", import.meta.url), "utf8"));
   assert.deepEqual(tops.map(top => top.id), ["top-01", "top-02", "top-03", "top-04", "top-05"]);
   for (const { url, sha256, size } of tops) assert.deepEqual(release.assets[url], { sha256, size });
-  for (const style of hair.filter(cut => cut.previewFromFile)) {
+  // File previews also cover repairs of the original character hair. Only the
+  // native curve collection is authored by these fifteen curve recipes.
+  const nativeIds = ["Amber_01", "Bridget_01", "Camille_01", "Elara_01", "Flora_01", "Hazel_01", "Iris_01", "Isabelle_01",
+    "Jasmine_01", "Luna_01", "Pixie_01", "Ruby_01", "Scarlett_01", "Sophie_01", "Yuki_01"];
+  const nativeStyles = hair.filter(cut => nativeIds.includes(cut.id));
+  assert.equal(nativeStyles.length, 15);
+  assert.deepEqual(nativeStyles.map(style => style.id).sort(), nativeIds);
+  for (const style of nativeStyles) {
+    assert.equal(style.previewFromFile, true, style.id);
     const recipe = new URL("../../scripts/hair/curves/" + style.id.split("_")[0].toLowerCase() + ".json", import.meta.url);
     const source = JSON.parse(readFileSync(recipe, "utf8"));
     assert.equal(source.mesh, style.mesh);
     assert.equal(source.name, style.label);
   }
+  const classic = hair.find(style => style.id === "Village_Braid_01");
+  assert.ok(classic);
+  assert.equal(classic.label, "Classic Braid");
+  assert.equal(classic.mesh, "Village_Braid_01");
+  assert.equal(classic.url, "/models/characters/female/wardrobe/alpha/village-braid.glb");
+  assert.equal(classic.previewFromFile, true);
+  assert.equal(classic.editableGroom, undefined);
   const paths = Object.keys(release.assets).filter(url => url.startsWith("/models/characters/female/hair/"));
   const retired = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/retired-hair.json", import.meta.url), "utf8"));
-  assert.equal(hair.filter(style => style.previewFromFile).length, 15);
   assert.deepEqual(hair.filter(style => !style.previewFromFile).map(style => style.id).sort(), ["Curly_01", "Curly_02", "Curly_03", "Mia_01", "Space_Buns"]);
   assert.ok(hair.every(style => !Object.hasOwn(retired, style.id)));
   assert.deepEqual(paths.sort(), hair.filter(style => style.id.startsWith("Curly_")).map(style => style.url).sort());

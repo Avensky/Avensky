@@ -127,3 +127,42 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
   --hair /private/amber/Amber_01-phone.glb --recipe scripts/hair/curves/amber.json \
   --output /private/amber/hairstyle-amber.webp
 ```
+
+## Bonnet-free original braid
+
+`village_braid.py` reproduces the reviewed **Classic Braid** (`Village_Braid_01`)
+from the pinned private Vesper actor that contains Hair20, Face4 and their original
+materials. The source hair has an open crown beneath its separate bonnet. The
+recipe fits 33 overlapping tresses to the actual Face4 scalp and uses the original
+hair atlas. It requires Python 3, NumPy and SciPy; none is a runtime dependency.
+
+```sh
+python3 scripts/hair/village_braid.py \
+  --source /private/vesper-source-actor.glb \
+  --output /private/classic-braid/village-braid.glb
+python3 -m unittest discover -s scripts/hair -p 'test_village_braid.py' -v
+```
+
+The input and output digests are pinned in the recipe. The resulting GLB is
+1,494,888 bytes, with one hair primitive, 8,741 triangles and the original
+88-joint bind. It adds 1,287 vertices and 1,584 triangles. A feathered correction
+settles 339 original vertices at the rear bonnet cut, with a maximum displacement
+of 10.667 mm. The visible front, face locks and long braid remain exact. Original
+UVs, topology, skin weights and the three atlas images are preserved. Two tiny
+crown cards are protected from the correction to avoid folding their tips.
+
+Keep the input, derived GLB and receipt outside this public checkout. The fitter
+rejects a different source, a changed result, public-repository output paths and
+overwriting different output bytes. A receipt records the exact changed original
+indices and geometry checks. Rebuilding the private source reproduced the
+reviewed output digest; its independent audit found no added degenerate or
+reversed triangles and no changes outside the bounded rear-cut region.
+
+The separate `natural` hairstyle retains the bonnet and existing saved behavior.
+The fitted variant uses the shared dye renderer and the same Top 03 nape bend.
+Its published card uses the final GLB, Warm Chestnut and white Top 05. The
+[staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records head
+turns, head tilt and clothing checks. A close-up layered join and small strand
+alpha gaps remain visible; physical-phone appearance and frame timing remain
+open. Publish only the matching private GLB through the existing wardrobe
+publisher with `--only Village_Braid_01`.
