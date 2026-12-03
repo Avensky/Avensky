@@ -640,3 +640,56 @@ test("gown necklines follow the donor with enough room for the overdress and att
     await vite.close();
   }
 });
+
+test("court armholes bend on both sides without pulling the lining through the strap", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const skeleton = new Skeleton(["spine_04", "clavicle_l", "upperarm_l", "clavicle_r", "upperarm_r"].map(name => {
+    const bone = new Bone();
+    bone.name = name;
+    if (name !== "spine_04") bone.position.set(name.endsWith("_l") ? .128 : -.128, 1.355, -.026);
+    bone.updateMatrixWorld();
+    return bone;
+  }));
+  const geometries = new Set();
+  function panel(name, points) {
+    const geometry = new BufferGeometry().setIndex([0, 1, 2])
+      .setAttribute("position", new Float32BufferAttribute(points.flat(), 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute(new Uint16Array(12), 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute(points.flatMap(() => [1, 0, 0, 0]), 4));
+    geometry.computeVertexNormals();
+    geometries.add(geometry);
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    mesh.bind(skeleton);
+    return mesh;
+  }
+  try {
+    const { fitGownBodices } = await vite.ssrLoadModule("/src/game/characters/gownBodiceFit.ts");
+    const body = panel("body", [[-.4, 1.15, .015], [.4, 1.15, .015], [0, 1.65, .015]]);
+    for (const side of [1, -1]) {
+      const patch = z => [[.15 * side, 1.30, z], [.11 * side, 1.25, z], [.14 * side, 1.38, z]];
+      const blouse = panel("CLOTH_MEDIEVAL_04_2_1", patch(.034));
+      const strap = panel("CLOTH_MEDIEVAL_04_3_1", patch(.043));
+      const source = strap.geometry;
+      for (const geometry of fitGownBodices([blouse, strap], body.geometry)) geometries.add(geometry);
+      assert.equal(source.index.count, 3);
+      assert.ok(strap.geometry.index.count > 3);
+      const arm = skeleton.bones[side === 1 ? 2 : 4];
+      const atSeam = mesh => mesh.getVertexPosition(0, new Vector3());
+      const resting = atSeam(blouse);
+      for (const angle of [.95, -.85]) {
+        arm.rotation.y = side * angle;
+        arm.updateMatrixWorld();
+        const sleeve = atSeam(blouse), outer = atSeam(strap);
+        assert.ok(sleeve.distanceTo(resting) > .007);
+        assert.ok(outer.z > sleeve.z + .004 && outer.distanceTo(sleeve) < .04);
+      }
+      arm.rotation.y = 0;
+      arm.updateMatrixWorld();
+    }
+  } finally {
+    for (const geometry of geometries) geometry.dispose();
+    await vite.close();
+  }
+});
