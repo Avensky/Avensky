@@ -11,13 +11,23 @@ contains a hidden complete cut. The fitted version adds matching strands over
 the actual Face4 scalp and joins them into the original braid. Its original
 front hairline, face locks, braid and matching texture atlas are retained.
 
+The ear/nape revision fills the broad exposed wedges behind both ears and
+along the braid root with ten local swept tresses. Its 330 added vertices and
+400 triangles follow the authored back-scalp surfaces, keeping the ears exposed.
+The tips overlap original braid-root triangles with smooth shared attachment
+weights. Every vertex attribute and triangle of the first published crown repair
+remains exact. A small scalloped strand edge remains immediately behind the ears.
+
 The new selection binds to the existing 88-joint actor and uses the shared hair
 palette. Top 03 applies the same bounded nape bend used by the bundled braid.
 The `natural` choice and legacy `stock` saves keep Long braid and bonnet.
 Creation and Wardrobe share the Classic Braid portrait in Warm Chestnut with
 white Top 05. Headless WebGL inspection covers the front, sides, back, crown,
-opposing 25-degree head turns, head tilt, Top 03 and Top 05, and original,
-dark and pale dyes. Physical-phone appearance and frame timing remain open.
+opposing 35-degree head turns, +18/-15-degree head tilt, Top 03 and Top 05, and
+original, Warm Chestnut, dark and pale dyes. The ear/nape pass includes 34 close-up
+views across both outfits and an independent exact-rig check with no new folded
+triangles in the five reviewed poses. Physical-phone appearance and frame timing
+remain open.
 
 ## Space Buns & Loose Waves
 

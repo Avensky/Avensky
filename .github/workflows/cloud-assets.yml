@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "packages/wardrobe-catalog/**"
       - "deploy/staging-assets/**"
       - "scripts/build-*-colliders.mjs"
       - "scripts/sync-*-catalog.mjs"
