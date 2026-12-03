@@ -19,7 +19,7 @@ Swept Layers extends its existing under-strands at the part. Broken Side Part tu
 
 The result is cached per head, hair geometry, style and material. No extra cap, draw call or per-frame projection is needed. Catalog portraits use `scalp-contact-v2`. The source GLBs, saved selections, dyes and skin weights are unchanged.
 
-Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` for synthetic contact, binding and cache checks. For a visual check on both actors, inspect Swept Layers from above, Spiked Topknot and High Ponytail at both ears, Round Curtain Top in profile and Broken Side Part from behind. Check Rook's Tied Locs at the forehead. Repeat in a head turn and compare the wardrobe with the equipped look.
+Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` for synthetic contact, binding and cache checks. For a visual check on both actors, inspect Swept Layers from above, Spiked Topknot and High Straight Ponytail at both ears, Round Curtain Crop in profile and Broken Side Part from behind. Check Rook's Tied Locs at the forehead. Repeat in a head turn and compare the wardrobe with the equipped look.
 
 ## Bow and loose-length fit pass
 
