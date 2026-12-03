@@ -1,3 +1,4 @@
+import { validateValley, type ValleyRecipe } from "./valleyProfile.ts";
 import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid.ts";
 import {coastalTerrain} from '../generation/coastalTerrain.ts';
 import {glassDamage} from './libraryCatalog.ts';
@@ -83,6 +84,8 @@ export type WorldLayout = {
   spawns?: LayoutSpawn[];
   /** Absent in legacy flat layouts. Objects without membership stay at world level. */
   groups?: LayoutGroup[];
+  /** Optional authoring controls. Runtime geometry always comes from objects. */
+  valley?: ValleyRecipe;
   objects: LayoutObject[];
 };
 export type Piece = {
@@ -354,6 +357,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   if (!Array.isArray(doc.objects) || doc.objects.length > MAX_LAYOUT_OBJECTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_OBJECTS} pieces`);
   if (doc.spawns !== undefined) validateSpawns(doc.spawns);
+  if (doc.valley !== undefined) validateValley(doc.valley);
   let parts = 0;
   const ids = new Set<string>();
   for (const entry of doc.objects) {

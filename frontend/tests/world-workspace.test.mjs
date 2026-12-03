@@ -172,6 +172,44 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
     });
 
+    await t.test("river review, Back, one-step undo and save keep the original project intact", async () => {
+      const original = await createAPI();
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      const openValley = async () => { await click(named("Landscape")); await click(tile("River Valley")); };
+      await openValley();
+      await click(named("Review valley"));
+      assert.equal(layout.getState().doc.map_id,"harbor_loop");
+      await click(named("Create River Valley"));
+      const id = projects.getState().activeProjectId;
+      assert.notEqual(id,original);
+      const before = layout.getState().doc;
+      assert.ok(before.valley);
+      await openValley();
+      await click(named("Increase River width"));
+      await click(named("Pin"));
+      await click(named("Upstream"));
+      await click(named("Review valley"));
+      assert.equal(layout.getState().doc,before);
+      assert.equal(useValleyPreview.getState().preview.base,before);
+      await back();
+      assert.equal(useValleyPreview.getState().preview,null);
+      assert.equal(layout.getState().doc,before);
+      await click(named("Review valley"));
+      await click(named("Apply changes"));
+      const after = layout.getState().doc;
+      assert.equal(after.valley.points[4].width,before.valley.points[4].width+2);
+      assert.equal(after.valley.points[4].pinned,true);
+      assert.equal(after.valley.crossing,2);
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Undo"));
+      assert.deepEqual(layout.getState().doc,before);
+      await click(named("Redo"));
+      assert.deepEqual(layout.getState().doc,after);
+      await click(named("Save"));
+      assert.deepEqual((await readWorldProject(id)).document.authored_layout,after);
+      assert.equal((await readWorldProject(original)).document.map_id,"harbor_loop");
+    });
+
     await t.test("placing a catalog piece in a building adds ownership and geometry in one undo step", async () => {
       await createAPI(); await enterWorkshop();
       const before = layout.getState().doc, history = layout.getState().past.length;
