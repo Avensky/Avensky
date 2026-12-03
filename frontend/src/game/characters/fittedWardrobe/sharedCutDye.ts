@@ -4,16 +4,18 @@ import type { HairPalette } from "./hairColors";
 /** The shared cuts use vertical, masked cards on both actors. Their UVs follow
  * each lock from scalp to tip even on a fringe, a tied length or a raised tuft.
  * The opaque underlayer samples one patch of the same atlas, not a full lock. */
-export function prepareSharedCutDye(material: MeshStandardMaterial) {
+export function prepareSharedCutDye(material: MeshStandardMaterial, swept = false) {
   // Natural has its own darker atlas and a single base control.
   const natural = material.name === "Rook_Hair";
   const backing = material.name === "Under strands";
+  // Swept Layers exposes the backing between locks. Use the selected pigment
+  // directly there so one dark atlas sample cannot tint the entire crown.
   const uniforms = {
     cutBase: { value: new Color() }, cutRoots: { value: new Color() },
     cutLights: { value: new Color() }, cutTips: { value: new Color() },
     cutMix: { value: new Vector2() }, cutOriginal: { value: 1 },
   };
-  material.customProgramCacheKey = () => "shared-cut-dye-v1" + (natural ? "-natural" : backing ? "-backing" : "");
+  material.customProgramCacheKey = () => "shared-cut-dye-v1" + (swept ? "-swept" : "") + (natural ? "-natural" : backing ? "-backing" : "");
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = `
@@ -27,18 +29,18 @@ export function prepareSharedCutDye(material: MeshStandardMaterial) {
       float lightness = dot(sampledDiffuseColor.rgb, vec3(.2126, .7152, .0722));
       float fiber = clamp((lightness - ${natural ? ".029" : ".037"}) / (.023 + lightness), -.78, .72);
       float along = clamp(vMapUv.y, 0., 1.);
-      float root = ${backing ? ".72" : "1. - smoothstep(.025, .34, along)"};
-      float detail = ${backing ? ".42" : "1. + .28 * root"};
+      float root = ${backing ? swept ? ".24" : ".72" : "1. - smoothstep(.025, .34, along)"};
+      float detail = ${backing ? swept ? "0." : ".42" : "1. + .28 * root"};
       if (cutOriginal > .5) {
-        ${natural ? "" : "diffuseColor.rgb *= max(.18, 1. + 1.38 * fiber * detail);"}
+        ${swept && backing ? "diffuseColor.rgb = vec3(.037, .018, .011);" : natural ? "" : "diffuseColor.rgb *= max(.18, 1. + 1.38 * fiber * detail);"}
       } else {
         vec3 pigment = mix(cutBase, cutRoots, root);
-        ${natural ? "pigment = cutBase;" : backing ? "pigment *= .66;" : `
+        ${natural ? "pigment = cutBase;" : backing ? swept ? "" : "pigment *= .66;" : `
           pigment = mix(pigment, cutTips, cutMix.y * smoothstep(.58, .98, along));
           float glint = smoothstep(-.12, .40, fiber) * (1. - .65 * root);
           pigment = mix(pigment, cutLights, cutMix.x * glint);
         `}
-        diffuseColor.rgb = pigment * max(.16, 1. + ${natural ? "1.45" : "2.55"} * fiber * detail);
+        diffuseColor.rgb = pigment * max(${swept ? ".38" : ".16"}, 1. + ${natural ? "1.45" : "2.55"} * fiber * detail);
       }
     `).replace("#include <lights_physical_fragment>", `
       #include <lights_physical_fragment>

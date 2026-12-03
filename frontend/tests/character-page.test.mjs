@@ -1201,6 +1201,8 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(preview.getState().playbackPaused, false);
     assert.equal(preview.getState().camera, shot);
     assert.equal(preview.getState().zoom, zoom);
+    assert.equal(find('.dressing-categories .appearance-heading h2').textContent, 'Apparel');
+    assert.ok(find('.dressing-categories [data-wardrobe-back]'));
     assert.ok(atApparelRoot(), 'toolbar cycling leaves the Apparel gallery at its root');
 
     const zoomGroup = find('[data-wardrobe-focus-group=zoom]');

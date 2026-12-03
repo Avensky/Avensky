@@ -295,7 +295,7 @@ test('portraits create one background job for each quiet, visible main-menu requ
     assert.equal(workers.length, jobsBeforeStyles + 1);
 
     const { CreatorHairstyles } = await vite.ssrLoadModule('/src/game/welcome/CreatorHairstyles.tsx');
-    const adjusted = ['Mia_01', 'Jasmine_01', 'Elara_01', 'Sophie_01'];
+    const adjusted = ['Village_Braid_01', 'Mia_01', 'Jasmine_01', 'Elara_01', 'Sophie_01'];
     const jobsBeforeAdjusted = workers.length;
     const renderPicker = (scope, color) => act(async () => root.render(h(CreatorHairstyles, {
       key: scope, choice: { ...choice, appearance: { ...choice.appearance, hair_color: color } },
@@ -313,8 +313,8 @@ test('portraits create one background job for each quiet, visible main-menu requ
       assert.equal(workers.length, jobsBeforeAdjusted + index + 1, 'only one current thumbnail worker exists');
       const worker = workers.at(-1);
       assert.equal(worker.input.look.appearance.hair, hair);
-      assert.equal(worker.input.hairstylePreview, true, 'use the shared Warm Chestnut and Top 05 renderer');
-      assert.equal(worker.input.modelUrl, '/models/characters/wardrobe/gothic-02.mobile.glb');
+      assert.equal(worker.input.hairstylePreview, true, 'use the shared Warm Chestnut and porcelain renderer');
+      assert.equal(worker.input.modelUrl, '/character-portrait-test/vega.glb');
       await finish(worker);
       assert.ok(worker.terminated);
       assert.match(tileImage(hair), /^blob:/);
@@ -497,10 +497,11 @@ test('portrait worker renders authored GLTF assets and skips missing character m
     requests.length = 0;
     await handler({ data: { ...styleJob, hairstylePreview: true } });
     assert.equal(response.image?.type, 'image/webp', response.error);
-    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl, portraitTop].sort(), 'a fitted style loads its cut, portrait rig and shared Top 05');
+    assert.deepEqual(requests.sort(), ['/full-driver.gltf', hairUrl].sort(), 'a bust needs only the cut and portrait rig');
 
     assert.ok(renderedMeshes.at(-1).includes('Space_Buns'), 'the fitted hairstyle is visible');
-    assert.ok(renderedMeshes.at(-1).includes('fitting-room-body'), 'the assembled wearer is visible behind the fitted style');
+    assert.ok(renderedMeshes.at(-1).includes('Porcelain bust'));
+    assert.ok(!renderedMeshes.at(-1).includes('fitting-room-body'));
 
     const dress = { url: 'http://localhost/dress.gltf', item: getWardrobeGarment('linen-nightgown') };
     for (const { label, actor, primary, fallback, donorRequests, fitted } of [

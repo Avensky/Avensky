@@ -51,7 +51,7 @@ test("Mia's old color portrait is replaced even on the same release", async t =>
 
 test("Classic Braid replaces an old bonnet-free portrait without changing the private asset release", async t => {
   const classic = { ...job, look: { ...job.look, appearance: { hair: "Village_Braid_01" } } };
-  const old = encodeURIComponent(JSON.stringify(["top05-chestnut-three-quarter-v4", "same-release", "classic"]));
+  const old = encodeURIComponent(JSON.stringify(["porcelain-chestnut-three-quarter-v1", "same-release", "classic"]));
   let stored = new Response("bare-crown", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
   globalThis.caches = { open: async () => ({
     match: async () => stored.clone(),
@@ -71,7 +71,7 @@ test("runtime bow and loose-length fits replace only their four cached portraits
   const unchanged = ["Amber_01", "Village_Braid_01", "Curly_01"];
   const saved = new Map();
   for (const hair of [...fitted, ...unchanged]) {
-    const recipe = "top05-chestnut-three-quarter-v4" + (hair === "Village_Braid_01" ? "-bonnet-profile-v1"
+    const recipe = "porcelain-chestnut-three-quarter-v1" + (hair === "Village_Braid_01" ? "-bonnet-profile-v1"
       : hair === "Curly_01" ? "-mane-front-coils-v3" : "");
     saved.set(`/__wardrobe-thumbnails/mara-vega/${hair}`, new Response("old-" + hair, { headers: {
       "X-Avensky-Preview": encodeURIComponent(JSON.stringify([recipe, "same-release", hair])),

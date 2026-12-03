@@ -378,8 +378,8 @@ test("Rook uses his own samples and the shared cuts expose working dye zones on 
       assert.equal(create.state.choice.appearance.hair_color, "black");
       const dress = wardrobe(create.state.choice);
       await render(dress.element);
-      if (body === "male") for (const id of ["hairstyle", "hair", "brows", "skin", "makeup"]) {
-        assert.equal(sheet(document.querySelector(`[data-body-section="${id}"]`)), src);
+      if (body === "male") for (const id of ["hairstyle", "hair", "brows", "eyes", "skin", "makeup"]) {
+        assert.match(sheet(document.querySelector(`[data-body-section="${id}"]`)), /body-rook-features\.webp/);
       }
       await tap(document.querySelector('[data-body-section="hair"]'));
       assert.deepEqual(channels(), expected);

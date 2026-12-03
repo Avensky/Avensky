@@ -430,7 +430,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     fallback={<div className="hero-workshop-pending menu-panel-frame" role="alert"><p>Character controls couldn’t load.</p><div data-controller-row><GameButton variant="menu" onPress={retryCharacter} data-retry-character>Retry</GameButton></div></div>}>
     <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame" role="status">Preparing character controls…</p>}>
      <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab} previewTab={characterPreviewTab}
-       beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation}/>
+       beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation} onWardrobeBack={back}/>
     </Suspense>
    </AssetBoundary>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}

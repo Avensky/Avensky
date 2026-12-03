@@ -1,3 +1,5 @@
+import { AppearanceHeading } from "./AppearanceHeading";
+import { WardrobeThumbnail } from "./WardrobeThumbnail";
 import { WardrobeBackArrow, ItemPreviewActions, type ItemActions } from "./WardrobeItemPreview";
 import { GameButton } from "../../components/GameButton";
 import { FittingAngleRail } from "./FittingCameraToolbar";
@@ -127,10 +129,10 @@ function inspectWardrobe(focus: WardrobeFocus, preserveOrbit = false) {
 }
 
 /** One live scene; browsing the catalog never changes or saves the equipped look. */
-export function DressingRoom({ choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
+export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
   equipPreview, onDiscardPreview, onEndPreview, navigation, onColors = onChange, onPreviewProp = onTryOn,
   onPreviewAccessory = (_slot, next) => onTryOn(next), itemActions, accessories = false }: {
-  navigation?: Ref<WardrobeNavigation>;
+  onRootBack?: () => void; navigation?: Ref<WardrobeNavigation>;
   choice: CharacterChoice; equippedChoice?: CharacterChoice; onChange: (choice: CharacterChoice) => void;
   onPreviewOutfit?: (choice: CharacterChoice) => void; onTryOn: (choice: CharacterChoice) => void;
   equipPreview?: { disabled: boolean; hint?: string; onEquip: () => void };
@@ -654,14 +656,28 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     </GameButton>;
   }
 
+  // Category artwork is independent of the equipped outfit. Item and saved
+  // previews below still show exactly what the player is about to try on.
+  function originalArt(piece?: ClothingPiece) {
+    const outfit = piece === "shirt" ? "dorian-original-01" : "rook-leather-jacket";
+    const sample = completeOutfits.find(item => item.id === outfit)?.preview;
+    if (sample?.kind !== "outfit") return null;
+    return <WardrobeThumbnail preview={{ ...sample, piece }}><WardrobeIcon name="outfits" /></WardrobeThumbnail>;
+  }
+
   function categoryTile(id: Category, icon: Icon, candidates: Item[], label: string, group?: string) {
     const hasArt = (item: Item) => Boolean(apparelGarmentArt(item.id) || item.preview);
     const sample = candidates.find(item => item.selected && hasArt(item)) ?? candidates.find(hasArt);
-    const image = sample ? <ApparelItemArt item={sample} look={look}><WardrobeIcon name={icon} /></ApparelItemArt> : <WardrobeIcon name={icon} />;
+    const original = dorian && !accessories && (id === "outfits" || id === "tops" || id === "trousers" || id === "footwear")
+      ? originalArt(id === "tops" ? "shirt" : id === "trousers" ? "pants" : id === "footwear" ? "shoes" : entry === "Overwear" ? "coat" : undefined)
+      : null;
+    const image = original ?? (sample ? <ApparelItemArt item={sample} look={look}><WardrobeIcon name={icon} /></ApparelItemArt> : <WardrobeIcon name={icon} />);
     return navigationTile(label, image, { category: id, group });
   }
 
   function layerArt(key: ApparelEntry) {
+    if (dorian) return originalArt(key === "Middle" ? "shirt" : key === "Outer" ? "pants" : key === "Overwear" ? "coat" : undefined)
+      ?? <WardrobeIcon name="outfits" />;
     return <img src={apparelLayerArt[key]} loading="lazy" decoding="async" alt="" draggable={false} />;
   }
 
@@ -671,7 +687,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       <div className="dressing-browser">
         <nav ref={categoryRef} className="dressing-categories" aria-label={accessories ? "Accessory categories" : entry ?? "Apparel layers"} hidden={catalogOpen}>
           {!catalogOpen && <>
-            {entry && <header className="apparel-page-heading">{backArrow}<h3 className="apparel-page-title">{entry}</h3></header>}
+            <AppearanceHeading title={entry ?? (accessories ? "Accessories" : "Apparel")} section="apparel"
+              parent={entry ? "Apparel" : "Garage"} onBack={entry ? back : onRootBack} />
             <div className="dressing-category-grid apparel-grid" data-controller-row data-controller-columns="auto">
               {accessories ? categories.map(({ id, icon, label }) => allItems[id].length > 0 && categoryTile(id, icon, allItems[id], label))
               : entry ? categories.map(({ id, icon }) => {
@@ -690,7 +707,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           </>}
         </nav>
       <section ref={catalogRef} className="dressing-catalog" id={catalogId} aria-label={catalogTitle} hidden={!catalogOpen}>
-        {catalogOpen && <header className="apparel-page-heading">{backArrow}<h3 className="apparel-page-title" data-apparel-title tabIndex={-1}>{catalogTitle}</h3></header>}
+        {catalogOpen && <AppearanceHeading section="apparel" title={catalogTitle ?? "Apparel"} parent={parentTitle} onBack={back} />}
+        <div className="apparel-catalog-scroll" key={collection ?? category}>
         {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} equippedChoice={equippedChoice} onTryOn={onLoad} onEndPreview={onEndPreview} equipPreview={equipPreview} clearPreview /> : catalogOpen && <>
         {skirtCatalog && <div className="apparel-skirt-actions" data-controller-row data-controller-columns="2">
           <button type="button" className="menu-control" data-wardrobe-item="remove-skirt"
@@ -742,6 +760,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           <div className="dressing-layer-options" role="group" aria-label="Sleeve controls" data-controller-row>{sleeveToggle}</div>}
         {!items.length && <p className="dressing-empty" role="status">No separate pieces for this character yet.</p>}
         </>}
+        </div>
       </section>
       </div>
       {!inspected && category !== "saved" && previewActions}
@@ -763,7 +782,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         }
       }}>
       {inspected && <>
-        <header className="dressing-catalog-heading apparel-detail-heading">
+        <header className="appearance-heading dressing-catalog-heading apparel-detail-heading">
           {backArrow}
           {apparelGarmentArt(inspected.id) && <span className="apparel-detail-image">
             <ApparelItemArt item={inspected} look={look}><WardrobeIcon name={inspected.icon} /></ApparelItemArt>

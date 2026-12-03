@@ -174,7 +174,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       if (detachedCorset?.authoredLacedBodice && part === detachedCorset.group) copy.userData.rebuiltLacedBodice = true;
       const taggedHair = object.geometry.hasAttribute("_avensky_groom") || object.geometry.hasAttribute("_avensky_tail");
       if (copy.map && ((fittedPart && isSharedCut(fittedHair.name)) || (rookDorian && copy.name === "Rook_Hair"))) {
-        hairDyes.set(copy, prepareSharedCutDye(copy));
+        hairDyes.set(copy, prepareSharedCutDye(copy, fittedPart && /^[RV]Cut_01$/.test(fittedHair.name)));
       } else if ((copy.map && copy.name === "MAT_Hair") || (fittedPart && (copy.map || taggedHair))) {
         hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, rookDorian ? "dorian" : !female, waves && fittedPart, fittedPart ? ponySway?.touchPoint : undefined));
       }
