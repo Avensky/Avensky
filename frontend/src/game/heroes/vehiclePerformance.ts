@@ -57,8 +57,8 @@ export type PerformanceReadout = {
 };
 
 const HULLS: Record<string, { hp: number; length: number; beam: number; angularDamping: number }> = {
-  "hawaii-rescue": { hp: 6500, length: 154, beam: 24, angularDamping: 1.7 },
-  louisiana: { hp: 15000, length: 188.08, beam: 36.67, angularDamping: 2.1 },
+  "hawaii-rescue": { hp: 6500, length: 154, beam: 24, angularDamping: 0.09 },
+  louisiana: { hp: 15000, length: 188.08, beam: 36.67, angularDamping: 0.12 },
 };
 
 export function getVehicleStockPerformance(vehicle: string): VehiclePerformanceSummary {

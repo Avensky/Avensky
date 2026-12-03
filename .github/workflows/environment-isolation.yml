@@ -64,6 +64,8 @@ on:
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
       - "avenlab-server/src/naval.rs"
+      - "avenlab-server/src/vehicle_tuning.rs"
+      - "avenlab-server/src/powertrain.rs"
       - "avenlab-server/src/vehicle_forces.rs"
       - "avenlab-server/src/vehicle_setup.rs"
       - "avenlab-server/src/loose_surface.rs"
@@ -166,7 +168,9 @@ jobs:
         run: >-
           cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
       - name: Verify vessel handling, grounding and wheel contact on a moving deck
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_tuning::tests
       - name: Verify starter car impacts and protected structural barriers
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml rail_impact_tests

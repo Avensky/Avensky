@@ -103,13 +103,16 @@ pub const TANK_RESOURCES: ResourceConfig = ResourceConfig {
 /// Gameplay fuel and cooling budgets for sustained Harbor runs. The tank's
 /// accelerated consumption would exhaust the larger vessel during launch.
 pub const fn vessel_resources(capacity_liters: f32, idle_liters_per_hour: f32) -> ResourceConfig {
+    // Normalize the hull's thermal loads to the studio's stock cooling scale.
+    // This keeps seawater cooling upgrades within the shared tuning range.
+    let thermal_scale = TANK_RESOURCES.model.cooling_multiplier / (capacity_liters * 0.13);
     ResourceConfig {
         model: DrivetrainConfig {
             fuel_capacity_liters: capacity_liters,
             idle_liters_per_hour,
             fuel_rate_multiplier: 1.0,
-            thermal_capacity_kj_per_c: capacity_liters * 10.0,
-            cooling_multiplier: capacity_liters * 0.13,
+            thermal_capacity_kj_per_c: capacity_liters * 10.0 * thermal_scale,
+            heat_rate_multiplier: TANK_RESOURCES.model.heat_rate_multiplier * thermal_scale,
             ..TANK_RESOURCES.model
         },
         ..TANK_RESOURCES

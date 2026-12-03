@@ -45,7 +45,7 @@ The server replay holds full helm at rest for four seconds, accelerates straight
 | Hawaii rescue ship | 0.000° | 6.80 m/s | 28.00° port |
 | Louisiana | 0.000° | 6.36 m/s | 16.90° port |
 
-A separate fifteen-minute drivetrain replay holds full throttle at 90% of rated speed. Hawaii finished with 2,576 of 4,000 L and Louisiana with 15,985 of 24,000 L. Both finished at 87.8 °C. These are gameplay fuel and cooling presets.
+A separate fifteen-minute drivetrain replay holds full throttle at 90% of rated speed. Hawaii finished with 2,576 of 4,000 L and Louisiana with 15,985 of 24,000 L. Final temperatures were 87.8 °C and 87.7 °C respectively. These are gameplay fuel and cooling presets.
 
 Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. The server sets the deck auto brake indicator while a wheel carries load on the ship. Leaving the deck releases the assist and clears the indicator. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor. The water surface is flat and still.
 
