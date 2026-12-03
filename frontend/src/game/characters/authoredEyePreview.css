@@ -1,0 +1,14 @@
+.authored-eye-preview {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  overflow: hidden; pointer-events: none;
+}
+.authored-eye-disc {
+  display: block; position: relative; width: 76%; aspect-ratio: 1;
+  overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 1px #fff3;
+}
+.authored-eye-disc img {
+  display: block; position: absolute; width: 246.3%; height: 246.3%;
+  max-width: none; inset: -73.15%; object-fit: fill;
+}
+.wardrobe-feature-preview.authored-eye-preview { background: radial-gradient(ellipse, #e5e4de, #9b9b96); }
+.wardrobe-feature-preview .authored-eye-disc { width: 50%; }

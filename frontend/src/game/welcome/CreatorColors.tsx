@@ -9,6 +9,9 @@ import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, character
 import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, HAIR_COLOR_THEMES, HAIR_COLOR_ZONES, type HairColorZone, type HairPalette } from "../characters/fittedWardrobe/hairColors";
 import { BRAIDED_PONYTAIL_THEMES } from "../characters/fittedWardrobe/hairGroom";
 import { CreatorOption } from "./CreatorOption";
+import { AuthoredEyePreview } from "../characters/AuthoredEyePreview";
+import { authoredEye } from "../characters/authoredEyes";
+import { assetAvailable } from "../../assets/runtimeAssets";
 import "./creatorColors.css";
 
 import { creatorColorChannels, colorChannelLabels as labels, type ColorChannel, type ColorStep } from "./creatorColorChannels";
@@ -46,8 +49,13 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
   const mixLabel = channel === "highlights" ? "Highlight strength" : "Tip blend";
   let values: Swatch[], active: string, change: (option: Swatch) => Partial<CharacterAppearance>;
   if (channel === "brow_color" || channel === "skin" || channel === "eye_color" || channel === "makeup" || channel === "eyeshadow" || channel === "eyeliner") {
-    values = channel === "makeup" ? options.makeup.filter(option => !option.legacy) : options[channel];
     active = appearance[channel] ?? (channel === "brow_color" || channel === "skin" || channel === "eye_color" ? "original" : "none");
+    values = channel === "makeup" ? options.makeup.filter(option => !option.legacy)
+      : channel === "eye_color" ? options.eye_color.filter(option => {
+        if (option.id === active) return true;
+        const texture = authoredEye(option.id);
+        return !option.legacy && (!texture || assetAvailable(texture.url));
+      }) : options[channel];
     change = option => ({ [channel]: option.id });
   } else if (channel === "presets") {
     const themeNames = Object.keys(themes);
@@ -127,7 +135,8 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
                 <path className="creator-eye-outline" d="M2 15 Q13 1 28 14 Q16 23 2 15 Z" />
                 {linerStrokes[option.id] && <path d={linerStrokes[option.id]} />}
               </svg>
-            ) : color ? <ColorSwatch color={color} /> : <span aria-hidden="true">∅</span>}
+            ) : channel === "eye_color" && authoredEye(option.id) ? <AuthoredEyePreview id={option.id} />
+              : color ? <ColorSwatch color={color} /> : <span aria-hidden="true">∅</span>}
           </CreatorOption>;
         })}
         {inWardrobe && HAIR_COLOR_ZONES.includes(channel as HairColorZone) &&

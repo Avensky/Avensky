@@ -4,6 +4,7 @@ import { packExportForUrl } from "./wardrobePack";
 import { localHairUrl, restoreHairFile } from "./previewHairFile";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { acceptsRookModel } from "./rookDorian";
+import { waitForAuthoredEyes } from "./authoredEyes";
 
 export async function loadPortraitAsset(loader: GLTFLoader, url: string): Promise<Object3D> {
   const visited = new Set<string>();
@@ -84,6 +85,7 @@ export async function renderPortraitImage(root: Object3D, camera: OrthographicCa
     renderer.toneMapping = ACESFilmicToneMapping;
     if (lighting === "hair") renderer.toneMappingExposure = 1.2;
     renderer.setClearColor(0, 0);
+    await waitForAuthoredEyes(root);
     renderer.render(scene, camera);
     return await canvas.convertToBlob({ type: "image/webp", quality: .90 });
   } finally {

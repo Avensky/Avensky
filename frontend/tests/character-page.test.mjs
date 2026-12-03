@@ -598,8 +598,12 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     const wardrobeStage = find('[data-character-viewport]');
     assert.ok(wardrobeStage);
     assert.equal(await body.active('eyes'), 'original');
+    await body.open('eyes');
+    assert.equal(document.querySelectorAll('[data-eye-texture]').length, 18, 'the full original eye set is shown');
+    assert.equal(find('[data-creator-option=obsidian]'), null, 'unselected legacy dyes are retired from the picker');
+    assert.ok(find('[data-eye-texture=dorian-eye-17] img').getAttribute('src').endsWith('dorian-eye-17.v1.webp'));
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    await body.pick('eyes', 'obsidian');
+    await body.pick('eyes', 'dorian-eye-12');
     await body.pick('brows', 'copper');
     await body.pick('skin', 'deep');
     await body.pick('hair', 'espresso', true);
@@ -608,7 +612,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-appearance');
     await browseWardrobe('glasses');
     await click('[data-wardrobe-item="glasses:aviator"]');
-    assert.equal(drafts.at(-1).appearance.eye_color, 'obsidian');
+    assert.equal(drafts.at(-1).appearance.eye_color, 'dorian-eye-12');
     assert.equal(drafts.at(-1).appearance.brow_color, 'copper');
     assert.equal(drafts.at(-1).appearance.glasses, 'aviator');
     assert.equal(preview.getState().camera, 'Selected item');
@@ -734,7 +738,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(requests[1].character.outfit, 'race-crew');
     await act(async () => t.mock.timers.tick(350));
     assert.equal(requests.length, 2, 'equip also sends pending changes in a single write');
-    assert.equal(requests[1].character.appearance.eye_color, 'obsidian');
+    assert.equal(requests[1].character.appearance.eye_color, 'dorian-eye-12');
     assert.equal(requests[1].character.appearance.brow_color, 'copper');
     assert.equal(requests[1].character.appearance.skin, 'deep');
     assert.equal(requests[1].character.appearance.hair_color, 'espresso');
@@ -850,7 +854,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(find('[data-outfit-preview]').dataset.outfitPreview, 'race-crew');
     assert.equal(find('[data-character-option]'), null);
     await click('#character-editor-tab-body');
-    assert.equal(await body.active('eyes'), 'obsidian');
+    assert.equal(await body.active('eyes'), 'dorian-eye-12');
     assert.equal(await body.active('skin'), 'deep');
     await click('#character-editor-tab-style');
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
@@ -980,7 +984,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-style');
     await switchCareer(serverProgression.character_presets['jules-okafor']);
     assert.equal(drafts.at(-1).outfit, 'race-crew');
-    assert.equal(drafts.at(-1).appearance.eye_color, 'obsidian');
+    assert.equal(drafts.at(-1).appearance.eye_color, 'dorian-eye-12');
     await act(async () => social.getState().reset());
     await click('#character-editor-tab-body');
     await body.pick('hair', 'copper');
@@ -1011,16 +1015,16 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     const requestCount = requests.length;
     const draftCount = drafts.length;
     await body.open('eyes');
-    const staleEyes = find('[data-creator-option=obsidian]');
+    const staleEyes = find('[data-creator-option=dorian-eye-12]');
     await act(async () => {
       ui.getState().setScreen('mode_select');
       staleEyes.click();
       t.mock.timers.tick(350);
     });
     assert.equal(requests.length, requestCount, 'a queued equip cannot dispatch after leaving Heroes');
-    assert(!drafts.slice(draftCount).some(choice => choice?.appearance?.eye_color === 'obsidian'),
+    assert(!drafts.slice(draftCount).some(choice => choice?.appearance?.eye_color === 'dorian-eye-12'),
       'a stale control cannot change the character preview outside Heroes');
-    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'obsidian');
+    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'dorian-eye-12');
 
     await act(async () => root.render(null));
     await act(async () => {
@@ -1634,7 +1638,7 @@ test('device character edits stay local when the connected profile has no charac
       assert.equal(readLocalCharacter().appearance.hair_palette, undefined);
     }
     t.mock.method(dom.window.Storage.prototype, 'setItem', () => { throw new Error('Storage unavailable'); });
-    await body.pick('eyes', 'obsidian');
+    await body.pick('eyes', 'dorian-eye-12');
     await act(async () => button('Revert unsaved').click());
     await show('appearance');
     await click('[data-apparel-entry=outfits]');

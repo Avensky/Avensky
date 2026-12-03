@@ -316,9 +316,15 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   const modelRotation = root.getWorldQuaternion(new Quaternion());
   const modelMatrix = root.matrixWorld.clone();
   const inverseModelRotation = modelRotation.clone().invert();
-  const hasHeadProp = head && emotes.some(emote => emote.keys.some(([, pose]) => typeof pose.prop?.atHead === "string"));
+  const nativeHeadphones = head && root.userData.rookFaceFit && emotes.some(emote => emote.prop === "headphones");
+  const hasHeadProp = head && (nativeHeadphones || emotes.some(emote => emote.keys.some(([, pose]) => typeof pose.prop?.atHead === "string")));
   const inverseRestHead = hasHeadProp && inverseModelRotation.clone()
     .multiply(head.getWorldQuaternion(new Quaternion())).invert();
+  // Rook's head joint is below the ears. The older model's headphone offset
+  // otherwise puts the cups at his cheeks and the band in front of his hair.
+  // Rebase only the worn portion; the existing lift/lower hand path is shared.
+  const headphoneFit = nativeHeadphones && new Vector3(0,
+    driverEyeFit(root).y - root.worldToLocal(head.getWorldPosition(new Vector3())).y - .012, -.078);
   const makeupAnchors = hasHeadProp && (() => {
     const stylized = root.name.endsWith("-stylized");
     const face = driverEyeFit(root);
@@ -446,10 +452,13 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
           : left.shoulder.getWorldPosition(new Vector3()).lerp(right.shoulder.getWorldPosition(new Vector3()), .5);
         const offset = new Vector3(...propPose.offset);
         const facialTarget = typeof propPose.atHead === "string" ? propPose.atHead : undefined;
-        const headFrame = facialTarget && head && inverseRestHead
+        const fittingHeadphones = emote.prop === "headphones" && propPose.atHead && headphoneFit;
+        const headFrame = (facialTarget || fittingHeadphones) && head && inverseRestHead
           ? inverseModelRotation.clone().multiply(head.getWorldQuaternion(new Quaternion())).multiply(inverseRestHead) : undefined;
         if (facialTarget && headFrame && makeupAnchors) {
           offset.add(makeupAnchors[facialTarget]).applyQuaternion(headFrame);
+        } else if (fittingHeadphones && headFrame) {
+          offset.add(fittingHeadphones).applyQuaternion(headFrame);
         }
         const origin = root.worldToLocal(anchor).add(offset);
         const [pitch, yaw, roll] = propPose.angles ?? [0, 0, 0];

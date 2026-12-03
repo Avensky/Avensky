@@ -170,6 +170,8 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   return {
     character: driver && driver.gender === character.gender ? { ...character, name: driver.name } : character,
     outfit, appearance, female, removedClothing, requiresBonnet,
+    // Carrying changes the prepared arm rest pose shared by garage and hub.
+    bag: choice?.prop === "shop-bag",
     bra: character.id === VILLAGER_ID ? choice?.bra : undefined,
     wardrobe, outfitRemovals,
     corset: showCorset ? resolveWardrobe(choice?.wardrobeTrial, { includeRetired: true }) : undefined,

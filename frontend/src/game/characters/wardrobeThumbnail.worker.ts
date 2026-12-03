@@ -36,7 +36,7 @@ export async function preparePortraitOutfit(job: Extract<WardrobePortraitJob, { 
       if (unavailable || !preview) throw Error("The saved outfit is unavailable.");
       const { look, scene, garments, garmentBody, hairSource, corsetScene, corsetSet } = preview;
       const model = prepareVillager(scene, {
-        female: look.female, bag: look.female && job.bag, fitted: usesFittedAnimation(look),
+        female: look.female, bag: job.bag, fitted: usesFittedAnimation(look),
         wetEyes: true, garments, garmentBody, hairSource, removedClothing: look.removedClothing,
         corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
       });
