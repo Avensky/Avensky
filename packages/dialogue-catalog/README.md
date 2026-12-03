@@ -109,6 +109,21 @@ Harbor radio rotates three fictional items at UTC midnight. A character can comm
 
 Layout reactions follow the server's successful save. Room lights, floor, neon and theme react to actual local preference changes. Wardrobe reactions follow the existing equip acknowledgment. Idle opportunities observe the existing 90-second spacing across these rooms and stop while a menu covers the scene.
 
+### Garage banter
+
+Six new variants cover garage idles, committed coat and vehicle changes, light
+edits and the existing deliberate tap reaction. The jokes use the same speaker
+and cooldowns as the other reactions. The English captions preserve the point of
+each joke while the Spanish casts use regional word choices and the Japanese
+cast uses its own phrasing. Listen to the missing socket and parking lines from
+the Garage audition list.
+
+Regenerate the three `banter-*.zip` packs with
+`scripts/generate-garage-banter.py` using `en`, `es` or `ja` and the
+approved voice files described here. English also needs the pinned Pocket
+weights, stock voice embeddings and the CrispASR CLI. The build serves each
+take separately.
+
 ### Japanese and Spanish casting
 
 **Character → Voice** and **Settings → Audio** share the recordings. Each Japanese and Spanish profile covers the same 39 garage, wardrobe, editor and family lines, including **Family · Big brother** and **Idle · Humming**. **Wardrobe · Ready for the shop** previews the Spanish feminine or masculine agreement. Captions use the original English text. Each recording is a separate on-demand MP3.

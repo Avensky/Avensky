@@ -72,3 +72,18 @@ test('every Japanese script has a matching English catalog caption', () => {
   }
   assert.match(localized['idle.story.brother'], /お兄ちゃん/);
 });
+
+test('garage jokes stay in the right scene and have complete native scripts', () => {
+  const es = JSON.parse(readFileSync(new URL('./garage-es.v1.json', import.meta.url), 'utf8'));
+  const ja = JSON.parse(readFileSync(new URL('./garage-ja.v1.json', import.meta.url), 'utf8'));
+  const jokes = c.entries.filter(entry => entry.tags.includes('garage_banter'));
+  assert.equal(jokes.length, 6);
+  for (const { id, triggerId, eligibility } of jokes) {
+    assert.ok(es.lines[id] && ja[id], id);
+    assert.equal(triggers.get(triggerId).scope, 'self');
+    if (triggerId === 'idle.story') {
+      assert.deepEqual(eligibility.predicates, [{ field: 'beat', op: 'eq', value: 'home' }]);
+    }
+  }
+  assert.match(es.regions['es-ES']['vehicle.select.inspection'], /ITV/);
+});

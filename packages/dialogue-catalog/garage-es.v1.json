@@ -1,5 +1,11 @@
 {
   "lines": {
+    "idle.story.socket_joke": "Compré un dado de diez milímetros para cada cajón. Ahora no aparece ninguno.",
+    "idle.story.good_plates": "Mamá guardaba los platos bonitos para las visitas. Como ahora vivo por mi cuenta, me voy a tener que invitar a comer.",
+    "garage.poke.clock_in": "¿Tres toques? Si así se ficha la entrada, que me paguen las horas extra.",
+    "wardrobe.item.pockets": "Bolsillos de verdad. Por fin tengo dónde guardar las llaves del carro.",
+    "vehicle.select.inspection": "El carro está para pasar la revisión. Mi forma de estacionar ya es otro asunto.",
+    "garage.edit.dust": "Mucho mejor. Ahora hasta el polvo tiene su propio reflector.",
     "garage.enter.001": "Bueno, ¿qué hacemos hoy?",
     "garage.hero.001": "A ver qué tenemos por aquí.",
     "garage.poke.001": "¡Oye! Aquí estoy.",
@@ -42,11 +48,16 @@
   },
   "regions": {
     "es-MX": {
+      "idle.story.socket_joke": "Compré un dado de diez milímetros para cada cajón. Ni así aparece uno.",
+      "vehicle.select.inspection": "El carro se ve listo para la verificación. A mí todavía me falta pasar la de estacionarme.",
       "idle.story.shop": "Ensayé todo el camino en el camión. «¿Tiene algo con lo que pueda aprender?» Y me pasé cuatro paradas.",
       "wardrobe.item.shoes": "A ver, ¿con estos zapatos sí alcanzo el último camión?",
       "garage.edit.light": "Unas cuantas luces y este cuarto rentado ya se siente mío."
     },
     "es-AR": {
+      "garage.poke.clock_in": "¿Tres golpecitos? Che, si eso marca la entrada, pagame las horas extra.",
+      "wardrobe.item.pockets": "Bolsillos de verdad. Por fin tengo dónde guardar las llaves del auto.",
+      "vehicle.select.inspection": "El auto está para pasar la técnica. Yo todavía estoy para rendir estacionamiento.",
       "wardrobe.hair.work": {"female": "Ahora sí. Estoy lista para entrar al taller.", "male": "Ahora sí. Estoy listo para entrar al taller."},
       "garage.poke.001": "¡Che! Estoy acá.",
       "garage.origin.shop": "Una valija. La dirección del taller en el bolsillo. Vine a aprender. Lo menos que puedo hacer es tocar el timbre.",
@@ -59,6 +70,10 @@
       "garage.enter.002": "Mi querido garaje."
     },
     "es-ES": {
+      "idle.story.socket_joke": "Compré un vaso de diez milímetros para cada cajón. Ahora no encuentro ninguno.",
+      "wardrobe.item.pockets": "Bolsillos de verdad. Por fin tengo dónde guardar las llaves del coche.",
+      "vehicle.select.inspection": "El coche tiene pinta de pasar la ITV. Lo de aparcar ya es otro cantar.",
+      "garage.edit.dust": "Mucho mejor. Ahora hasta el polvo tiene su propio foco.",
       "garage.enter.001": "Bueno, ¿qué hacemos hoy?",
       "garage.origin.shop": "Una maleta. La dirección del taller en el bolsillo. He venido a aprender. Por lo menos puedo llamar a la puerta.",
       "idle.story.recipe": "Mamá me ha mandado la receta. Dice que use el cuenco azul. Pero, mamá, si lo tienes tú.",
