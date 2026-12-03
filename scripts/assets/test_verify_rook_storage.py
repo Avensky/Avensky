@@ -221,6 +221,7 @@ class VerifyRookStorageTests(unittest.TestCase):
         self.assertEqual(receipt["workflowRunId"], "12345")
         self.assertEqual(receipt["requestId"], "synthetic-review-1")
         self.assertEqual(receipt["asset"], verifier.MODEL_URL)
+        self.assertEqual(receipt["catalog"], verifier.CATALOG_PATH)
         self.assertEqual(receipt["key"], self.release.key)
         self.assertEqual(receipt["expected"], receipt["observed"])
         self.assertEqual(json.loads(output), receipt)
@@ -250,7 +251,7 @@ class VerifyRookStorageTests(unittest.TestCase):
                 status, receipt, _, factory = self.run_command("verify")
                 self.assertEqual(status, 1)
                 self.assertFalse(receipt["verified"])
-                self.assertEqual(receipt["errorCode"], "invalid_pending_catalog")
+                self.assertEqual(receipt["errorCode"], "invalid_rook_catalog")
                 factory.assert_not_called()
 
     def test_duplicate_catalog_keys_and_private_malformed_input_are_rejected(self):
@@ -264,7 +265,7 @@ class VerifyRookStorageTests(unittest.TestCase):
                 self.catalog.write_text(contents)
                 status, receipt, output, factory = self.run_command("prepare")
                 self.assertEqual(status, 1)
-                self.assertEqual(receipt["errorCode"], "invalid_pending_catalog")
+                self.assertEqual(receipt["errorCode"], "invalid_rook_catalog")
                 self.assertNotIn("SECRET", output)
                 factory.assert_not_called()
 
@@ -283,12 +284,25 @@ class VerifyRookStorageTests(unittest.TestCase):
                 self.assertNotIn("https://", output)
                 factory.assert_not_called()
 
-    def test_committed_catalog_remains_pending_and_is_the_only_default_input(self):
+    def test_committed_active_catalog_is_registered_and_is_the_only_default_input(self):
+        self.assertEqual(verifier.CATALOG_PATH, "frontend/scripts/staging-rook-character.json")
         actual = verifier.load_release(verifier.ROOT / verifier.CATALOG_PATH)
         self.assertEqual(actual.size, 18382468)
         self.assertEqual(actual.sha256, "7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed")
         registry = json.loads((verifier.ROOT / "frontend/scripts/staging-private-asset-catalogs.json").read_text())
-        self.assertNotIn("pending-rook-character.json", json.dumps(registry))
+        self.assertEqual(registry.count(verifier.CATALOG_PATH), 1)
+        pending_path = "frontend/scripts/pending-rook-character.json"
+        self.assertNotIn(pending_path, registry)
+        self.assertFalse((verifier.ROOT / pending_path).exists())
+
+    def test_missing_active_catalog_does_not_fall_back_to_a_pending_copy(self):
+        self.catalog.rename(self.catalog.with_name("pending-rook-character.json"))
+        status, receipt, _, factory = self.run_command("verify")
+        self.assertEqual(status, 1)
+        self.assertFalse(receipt["verified"])
+        self.assertEqual(receipt["catalog"], verifier.CATALOG_PATH)
+        self.assertEqual(receipt["errorCode"], "invalid_rook_catalog")
+        factory.assert_not_called()
 
 
 if __name__ == "__main__":

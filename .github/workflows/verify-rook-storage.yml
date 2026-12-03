@@ -9,7 +9,7 @@ on:
       - 'scripts/assets/verify_rook_storage.py'
       - 'scripts/assets/test_verify_rook_storage.py'
       - 'scripts/assets/rook-storage-verification-request.json'
-      - 'frontend/scripts/pending-rook-character.json'
+      - 'frontend/scripts/staging-rook-character.json'
 permissions: {}
 jobs:
   staging-role:
@@ -48,7 +48,7 @@ jobs:
           sparse-checkout: |
             scripts/assets
             frontend/scripts
-      - name: Validate pending catalog and restrict the read session
+      - name: Validate Rook catalog and restrict the read session
         id: scope
         env:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
@@ -75,7 +75,7 @@ jobs:
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
-      - name: Fully read and verify the exact pending Rook object
+      - name: Fully read and verify the exact Rook object
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}

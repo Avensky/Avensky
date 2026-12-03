@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read one pending Rook object in CI; never upload, activate, or retain its bytes."""
+"""Read one cataloged Rook object in CI; never upload, activate, or retain its bytes."""
 
 import argparse
 from dataclasses import dataclass
@@ -13,7 +13,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG_PATH = "frontend/scripts/pending-rook-character.json"
+CATALOG_PATH = "frontend/scripts/staging-rook-character.json"
 REQUEST_PATH = "scripts/assets/rook-storage-verification-request.json"
 MODEL_URL = "/models/characters/male/rook/rook-dorian.v1.glb"
 BUCKET = "caring-vegan"
@@ -57,16 +57,16 @@ def read_metadata(path, error_code):
 
 
 def load_release(path):
-    catalog = read_metadata(path, "invalid_pending_catalog")
+    catalog = read_metadata(path, "invalid_rook_catalog")
     if not isinstance(catalog, dict) or set(catalog) != {MODEL_URL}:
-        raise VerificationError("invalid_pending_catalog")
+        raise VerificationError("invalid_rook_catalog")
     row = catalog[MODEL_URL]
     if (not isinstance(row, dict) or set(row) != {"sha256", "size"}
             or not isinstance(row["sha256"], str)
             or re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) is None
             or type(row["size"]) is not int
             or not 12 <= row["size"] <= MAX_ASSET_BYTES):
-        raise VerificationError("invalid_pending_catalog")
+        raise VerificationError("invalid_rook_catalog")
     return Release(row["sha256"], row["size"])
 
 

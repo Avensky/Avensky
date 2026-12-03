@@ -15,11 +15,21 @@ the same download. `rookActorUrls()` in
 selects it only when the current asset source contains that URL. Staging
 builds use the sealed release manifest; local previews use installed files.
 
-**Delivery is pending.** The pending catalog must stay outside
-[`staging-private-asset-catalogs.json`](../../frontend/scripts/staging-private-asset-catalogs.json)
-until the private export has been uploaded and fully verified. Installing a
-local preview or merging this adapter is not evidence of a storage upload.
-The current staging release therefore continues to select the stock Rook.
+The activation catalog is
+[`staging-rook-character.json`](../../frontend/scripts/staging-rook-character.json),
+registered in
+[`staging-private-asset-catalogs.json`](../../frontend/scripts/staging-private-asset-catalogs.json).
+**Storage verification passed.** [GitHub run 47073560801](https://github.com/Avensky/Avensky/actions/runs/47073560801)
+at commit `eb4446722ac949f60399a6591ad6becfea0e32dd` fully verified the
+owner-uploaded source and created and verified both private destinations.
+Its separate read-only session also verified the canonical digest: all
+18,382,468 bytes match the SHA-256 below. This activation uses those same bytes.
+The original nested upload is preserved; the readable copy is
+`staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb`.
+
+Verify future replacements before publishing their catalog changes and record
+the successful readback run. Staging publication and signed-in appearance are
+separate checks; a local preview or catalog edit does not establish either.
 
 When the replacement is activated, the stock Rook remains its loading/error
 fallback. The prepared Dorian branch requires `avenskyRig: rook-dorian-v1`
@@ -123,8 +133,8 @@ the private asset is installed.
 
 User approval for private storage and GitHub publication is already recorded.
 GitHub Actions has storage access through the existing staging publisher role.
-First use [Verify private staging Rook](../../scripts/assets/README.md#verify-the-pending-rook-object-from-github)
-to check the exact pending digest with a full GET and hash, without needing
+First use [Verify private staging Rook](../../scripts/assets/README.md#verify-the-rook-object-from-github)
+to check the exact cataloged digest with a full GET and hash, without needing
 SSH or a local copy on the runner. A successful receipt establishes that the
 bytes are already available. A missing result fails verification; an access
 error leaves availability unknown.
@@ -139,7 +149,7 @@ On an available operator server, with the exact export in a private directory:
 ```sh
 python3 scripts/assets/staging_upload.py \
   --source /private/rook-exports \
-  --manifest frontend/scripts/pending-rook-character.json \
+  --manifest frontend/scripts/staging-rook-character.json \
   --server-identity --upload --verify-remote
 ```
 
@@ -150,11 +160,10 @@ S3's full-object checksum metadata. Record the catalog commit, actual byte
 count and complete remote SHA-256 verification. A GitHub deployment receipt or
 an authorization ticket is not an object readback receipt.
 
-After successful verification, rename the pending catalog to
-`frontend/scripts/staging-rook-character.json`, add that path to the private
-catalog registry, and merge the focused activation change. That activation PR
-must also update or retire the pending-specific verifier and its tests so they
-do not keep targeting the renamed file. Verify the staging
+Successful full readback is a prerequisite to publishing the registered Rook
+catalog above. The verifier follows the same active catalog, so subsequent
+checks read the exact release selected by staging. Keep the successful run and
+catalog source commit with the focused activation change. Verify the staging
 request's returned bytes and the displayed Rook separately. Keep model bytes,
 source textures, Blender masters and private transfer credentials outside
 public Git and frontend bundles. Do not promote this asset to production.
