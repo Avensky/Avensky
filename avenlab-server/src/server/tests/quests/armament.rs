@@ -62,7 +62,13 @@ async fn public_and_player_created_free_drive_start_unarmed_without_changing_sav
     s.spawn(&driver, "road_precision", "brz").await.unwrap();
     let public = s.connections.lock().await[&driver].world_id.unwrap();
     let owned = world(&s, &driver, "Shared Free Drive", "", true).await;
-    let before = serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap();
+    {
+        let mut data = s.data.lock().await;
+        data.profiles.get_mut(profile).unwrap().progression.hero_loadouts.insert("brz".into(),
+            crate::alpha::appearance::HeroAppearance { body:"#224466".into(), finish:"matte".into(),
+                seats:"red".into(), ..Default::default() });
+    }
+    let mut before = serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap();
     for room_id in [public, owned] {
         s.handle(&driver, json!({"action":"world_join","world_id":room_id})).await.unwrap();
         s.spawn(&driver, "road_precision", "brz").await.unwrap();
@@ -76,7 +82,14 @@ async fn public_and_player_created_free_drive_start_unarmed_without_changing_sav
         room.physics.combat_tick(&driver, 1, firing_packet().combat.as_ref());
         assert!(room.physics.combat_poses.is_empty(), "a remembered client mount cannot create a turret");
     }
-    assert_eq!(serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap(), before);
+    let mut after = serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap();
+    // Leaving a world legitimately records its driving session and play time.
+    // Keep that receipt while checking all loadout, economy and progression fields.
+    let previous_career = before.as_object_mut().unwrap().remove("career").unwrap();
+    let current_career = after.as_object_mut().unwrap().remove("career").unwrap();
+    assert!(current_career["summary"]["sessions"].as_u64().unwrap()
+        > previous_career["summary"]["sessions"].as_u64().unwrap());
+    assert_eq!(after, before);
     cleanup(s).await;
 }
 
