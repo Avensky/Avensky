@@ -44852,6 +44852,76 @@
         ]
       },
       {
+        "id": "south-terrain-sand",
+        "name": "Loose sand",
+        "piece": "terrain-sand",
+        "position": [
+          -289,
+          -0.25,
+          -248.60769515458674
+        ],
+        "size": [
+          90,
+          0.25,
+          20
+        ],
+        "yaw": 0,
+        "color": "#c9ac75",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "south-terrain-mud",
+        "name": "Wet mud",
+        "piece": "terrain-mud",
+        "position": [
+          -199,
+          -0.25,
+          -248.60769515458674
+        ],
+        "size": [
+          90,
+          0.25,
+          20
+        ],
+        "yaw": 0,
+        "color": "#705542",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
         "id": "harbor-loop-carrier",
         "name": "Big E · static offshore test deck",
         "piece": "big-e-docked",
@@ -46661,7 +46731,9 @@
           "helipad-h-left",
           "helipad-h-right",
           "helipad-h-bar",
-          "helipad-access-0-0-floor"
+          "helipad-access-0-0-floor",
+          "south-terrain-sand",
+          "south-terrain-mud"
         ],
         "bounds": {
           "min": [
@@ -46750,7 +46822,7 @@
   },
   "metadata": {
     "name": "Harbor Loop",
-    "description": "3.07 km open-water test envelope with a curved high bridge, shoreline return, workshop block and static carrier deck. Helicopter flight controller pending.",
+    "description": "3.07 km open-water test envelope with a curved high bridge, shoreline return with a sand and mud trail, workshop block and static carrier deck. Helicopter flight controller pending.",
     "building_collider_count": 0,
     "road_collider_count": 0
   },

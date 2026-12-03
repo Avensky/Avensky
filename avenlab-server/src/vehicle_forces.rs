@@ -2,8 +2,9 @@ use std::sync::{OnceLock, atomic::{AtomicU32, Ordering}};
 use rapier3d::math::Rotation;
 use rapier3d::prelude::*;
 use crate::physics::PhysicsWorld;
+use crate::loose_surface::Surface;
 use crate::suspension_contact::{
-    build_suspension_contact, cast_wheel_ground, planar_wheel_basis,
+    build_suspension_contact_with_collider, cast_wheel_ground, planar_wheel_basis,
     SuspensionContact,
 };
 use crate::aven_tire::{solve_step, ContactPatch, ControlInput, SolveContext, WheelId};
@@ -211,10 +212,11 @@ impl PhysicsWorld {
             vehicle.steering.fl = fl;
             vehicle.steering.fr = fr;
 
+            let mut surfaces = [Surface::Firm; 4];
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 wheel.normal_force = 0.0;
-                let Some(contact) = build_suspension_contact(
+                let Some((support, contact)) = build_suspension_contact_with_collider(
                     wheel, &vehicle.steering, body_ro, &self.query_pipeline,
                     &self.bodies, &self.colliders, handle, fz_ref,
                     crate::physics::vehicle_collision_groups(false),
@@ -244,6 +246,9 @@ impl PhysicsWorld {
                     continue;
                 };
 
+                if !vehicle.config.tracked {
+                    surfaces[id.index()] = Surface::from_collider_tag(self.colliders[support].user_data);
+                }
                 let grip=if thermal {
                     if thermal_dt>0.0 {
                         let sliding=if wheel.tire_state==crate::aven_tire::state::TireState::Slide {0.25*contact.v_long.abs()} else {0.0};
@@ -292,6 +297,14 @@ impl PhysicsWorld {
                 contact.set_resolved_load(
                     loads[contact.wheel.index()], fz_ref, vehicle.config.load_sensitivity,
                 );
+                let surface = surfaces[contact.wheel.index()];
+                if !matches!(surface, Surface::Firm) {
+                    let tire = surface.tire_response(vehicle.config.all_terrain_tires);
+                    contact.mu_long *= tire.drive_grip;
+                    contact.mu_lat *= tire.lateral_grip;
+                    let drag = tire.rolling_impulse(contact.v_long, contact.normal_force, dt);
+                    impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
+                }
                 if guarding && handbrake>0.2 && longitudinal_speed.abs()>8.0
                     && matches!(contact.wheel,WheelId::RL|WheelId::RR) {contact.mu_lat*=0.75;}
             }

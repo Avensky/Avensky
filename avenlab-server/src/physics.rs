@@ -2719,6 +2719,77 @@ mod tests {
     }
 
     #[test]
+    fn tire_fitment_changes_loose_surface_launches_but_preserves_pavement() {
+        use crate::loose_surface::Surface;
+        let launch = |id: &str, surface: Surface, fitment: Option<bool>| {
+            let mut world = flat_world();
+            let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], id, "red").unwrap();
+            for (_, collider) in world.colliders.iter_mut() {
+                if collider.parent() != Some(handle) { collider.user_data = surface as u128; }
+            }
+            let car = world.vehicles.get_mut("driver").unwrap();
+            if let Some(all_terrain) = fitment { car.config.all_terrain_tires = all_terrain; }
+            car.powertrain.engine_requested = true;
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let start = world.bodies[handle].translation().z;
+            world.vehicles.get_mut("driver").unwrap().throttle = 1.0;
+            for _ in 0..240 { world.step(SIMULATION_DT); }
+            world.bodies[handle].translation().z - start
+        };
+        let road = launch("landcruiser", Surface::Firm, None);
+        assert_eq!(road, launch("landcruiser", Surface::Firm, Some(false)));
+        for surface in [Surface::Sand, Surface::Mud] {
+            let fitted = launch("landcruiser", surface, None);
+            let street = launch("landcruiser", surface, Some(false));
+            println!("Land Cruiser four-second launch, tag {}: pavement={road:.2} m, all-terrain={fitted:.2} m, street={street:.2} m", surface as u128);
+            assert!(road > fitted && fitted > street * 1.15 && street > 1.0);
+        }
+        for id in ["sierra", "fortuner", "landcruiser"] {
+            assert!(crate::vehicle_setup::config_for_vehicle(id).unwrap().all_terrain_tires);
+        }
+        assert!(!crate::vehicle_setup::config_for_vehicle("frs").unwrap().all_terrain_tires);
+    }
+
+    #[test]
+    fn harbor_trail_reads_split_grip_per_wheel_then_crosses_the_mud_seam() {
+        use crate::loose_surface::Surface;
+        use crate::suspension_contact::build_suspension_contact_with_collider;
+        let mut world = PhysicsWorld::new();
+        world.select_map("harbor_loop").unwrap();
+        let handle = world.spawn_vehicle_for_player("trail".into(), [0.0; 3], "sierra", "red").unwrap();
+        let strip = world.active_map.as_ref().unwrap().authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.piece == "terrain-sand").unwrap();
+        let edge_z = strip.position[2] - strip.size[2] * 0.5;
+        let seam_x = strip.position[0] + strip.size[0] * 0.5;
+        let rotation = Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::FRAC_PI_2);
+        world.bodies[handle].set_position(Isometry::from_parts(vector![seam_x - 14.0, 0.9, edge_z].into(), rotation), true);
+        world.vehicles.get_mut("trail").unwrap().powertrain.engine_requested = true;
+        for _ in 0..120 { world.step(SIMULATION_DT); }
+        let tags = |w: &PhysicsWorld| -> Vec<u128> {
+            w.wheels[&handle].iter().filter_map(|wheel| {
+                let (collider, _) = build_suspension_contact_with_collider(
+                    wheel, &w.vehicles["trail"].steering, &w.bodies[handle], &w.query_pipeline,
+                    &w.bodies, &w.colliders, handle, 6_500.0, vehicle_collision_groups(false),
+                )?;
+                Some(w.colliders[collider].user_data)
+            }).collect()
+        };
+        let split = tags(&world);
+        assert_eq!(split.iter().filter(|&&t| t == Surface::Firm as u128).count(), 2);
+        assert_eq!(split.iter().filter(|&&t| t == Surface::Sand as u128).count(), 2);
+        let height = world.bodies[handle].translation().y;
+        world.bodies[handle].set_translation(vector![seam_x - 14.0, height, edge_z + 6.0], true);
+        world.vehicles.get_mut("trail").unwrap().throttle = 0.8;
+        for _ in 0..360 {
+            world.step(SIMULATION_DT);
+            assert!(world.wheels[&handle].iter().all(|wheel| wheel.grounded));
+            if world.bodies[handle].translation().x > seam_x + 5.0 { break; }
+        }
+        assert!(world.bodies[handle].translation().x > seam_x + 5.0);
+        assert_eq!(tags(&world), vec![Surface::Mud as u128; 4]);
+    }
+
+    #[test]
     fn frs_steers_up_the_installed_curved_viaduct() {
         let mut world = flat_world();
         let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], "frs", "red").unwrap();

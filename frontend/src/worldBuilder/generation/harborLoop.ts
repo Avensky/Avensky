@@ -174,6 +174,16 @@ export function harborLoop(): WorldLayout {
   }
   add('helipad-h-bar', 'Helipad H marking', 'road-marking', [-450, .125, 185], [8, .02, 1.1], '#e4d8b5', false); district.add('helipad-h-bar');
   path('helipad-access', 'Helipad service access', [[-450, .12, 206], [-450, 0, 270]]);
+  // Along the north edge of South Shoreline Avenue. Both tops meet the
+  // asphalt at zero elevation, so a driver can choose either line at speed.
+  const southDeck = doc.objects.find(item => item.id.startsWith('south-avenue-') && item.piece === 'excavated-road')!;
+  const trailCenterZ = southDeck.position[2] + southDeck.size[0] / 2 + 10;
+  for (const [index, piece] of ['terrain-sand', 'terrain-mud'].entries()) {
+    const template = pieceById(piece)!;
+    const strip = add('south-' + piece, template.label, piece,
+      [-289 + index * 90, SHORE_TOP, trailCenterZ], [90, -SHORE_TOP, 20], template.color);
+    district.add(strip.id);
+  }
   trimStraightJoints(doc.objects);
 
   const carrier = pieceById(CARRIER)!;
@@ -206,6 +216,6 @@ export function harborLoopMap(): MapDocument {
     cell: [HARBOR_LOOP_WATER_SPAN + 32, HARBOR_LOOP_WATER_SPAN + 32], surface: { road_y: 0 },
     layout: { kind: 'fixed_grid', origin: [0, 0], size: [1, 1] },
     visuals: [], roads: [], buildings: [], authored_layout: harborLoop(),
-    metadata: { name: 'Harbor Loop', description: '3.07 km open-water test envelope with a curved high bridge, shoreline return, workshop block and static carrier deck. Helicopter flight controller pending.' },
+    metadata: { name: 'Harbor Loop', description: '3.07 km open-water test envelope with a curved high bridge, shoreline return with a sand and mud trail, workshop block and static carrier deck. Helicopter flight controller pending.' },
   }));
 }
