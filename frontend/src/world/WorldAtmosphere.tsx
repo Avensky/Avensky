@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Fog, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
 import { daylight, skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
@@ -7,7 +7,8 @@ import {useWorldStore} from "../store/world/worldStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { weatherAt, weatherPeriod } from "./weather";
-import { rainCover } from "./rainCover";
+import { WeatherAmbience } from "../audio/weatherAmbience";
+import { StormFlash, StormFlashContext } from "./stormFlash";
 import { StormLightning } from "./StormLightning";
 import { WeatherSky } from "./WeatherSky";
 import { WorldRain, type RainMesh } from "./WorldRain";
@@ -54,7 +55,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const day = preset === "foggy_day";
   const map = useWorldStore(s => s.map);
   const layoutObjects = map?.authored_layout?.objects;
-  const sheltered = useMemo(() => rainCover(map), [map]);
+  const localFlash = useRef(new StormFlash());
+  const flash = useContext(StormFlashContext) ?? localFlash;
+  const thunderGain = useRef(1);
   const submergedRef = useRef(false);
   const heavens = useRef<Group>(null);
   const precipitation = useRef<RainMesh>(null);
@@ -75,26 +78,32 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     invalidate();
     return () => { scene.background = background; scene.fog = fog; gl.toneMappingExposure = exposure; invalidate(); };
   }, [getScene, invalidate, sky, day, skyColor, surfaceFog]);
+  // Sample submersion before the strike. Read that same frame’s pulse before
+  // the sky and water shaders run, including the first frame above the waves.
+  useFrame(({ camera }) => {
+    const { x, y, z } = camera.position;
+    const water = waterSurfaceAt(waters, x, z, vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
+    submergedRef.current = water !== null && y < water - .25;
+  }, -.3);
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const { x, y, z } = camera.position;
+    const { x, z } = camera.position;
     const weather = weatherAt(time, x, z);
-    const water = waterSurfaceAt(waters, x, z, time);
-    const submerged = water !== null && y < water - .25;
-    submergedRef.current = submerged;
+    const submerged = submergedRef.current;
+    const pulse = flash.current.level;
     if (heavens.current) heavens.current.visible = !submerged;
     const field = precipitation.current;
     if (field) {
-      field.visible = !submerged && weather.rain > 0 && !sheltered(x, y, z);
+      field.visible = !submerged && weather.rain > 0;
       if (field.visible) {
         field.material.uniforms.seconds.value = time % weatherPeriod;
         field.material.uniforms.wind.value.set(weather.windX, weather.windZ);
         field.material.uniforms.rain.value = weather.rain;
       }
     }
-    if (key.current) key.current.intensity = sky.keyIntensity * (1 - weather.cloud * .78);
-    if (ambient.current) ambient.current.intensity = sky.ambient * (1 - weather.cloud * .28);
-    scene.environmentIntensity = (day ? .72 : 1) * (1 - weather.cloud * .42);
+    if (key.current) key.current.intensity = sky.keyIntensity * (1 - weather.cloud * .78) + pulse * 1.45;
+    if (ambient.current) ambient.current.intensity = sky.ambient * (1 - weather.cloud * .28) + pulse * 1.1;
+    scene.environmentIntensity = (day ? .72 : 1) * (1 - weather.cloud * .42) + pulse * .55;
     scene.fog = submerged ? underwaterFog : surfaceFog;
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
@@ -103,9 +112,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       scene.fog.far = sky.fogFar * (1 - density) + 145 * density;
       if (day) daylight(scene.fog.color, weather.cloud);
       else scene.fog.color.set(sky.horizon).multiplyScalar(1 - .55 * weather.cloud);
+      scene.fog.color.addScalar(pulse * (day ? .055 : .016));
       scene.background.copy(scene.fog.color);
     }
-  });
+  }, -.1);
   useLayoutEffect(() => {
     const { scene } = getScene();
     const previous = scene.environment, intensity = scene.environmentIntensity, rotation = scene.environmentRotation.clone();
@@ -123,9 +133,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     };
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
-    <group ref={heavens}>{day ? <WeatherSky /> : <NightStars />}</group>
+    <group ref={heavens}>{day ? <WeatherSky flash={flash} /> : <NightStars />}</group>
     <WorldRain rainRef={precipitation} />
-    <StormLightning submerged={submergedRef} />
+    <WeatherAmbience submerged={submergedRef} thunderGain={thunderGain} />
+    <StormLightning submerged={submergedRef} flash={flash} thunderGain={thunderGain} />
     <hemisphereLight ref={ambient} args={[sky.skyLight, sky.groundLight, sky.ambient]} />
     <directionalLight ref={key} color={sky.keyColor} intensity={sky.keyIntensity}
       position={[-120, 180, -80]} castShadow={shadows} />

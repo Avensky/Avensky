@@ -8,6 +8,7 @@ import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
 import { useNetworkStore } from "../store/session/networkStore";
+import type { StormFlash } from "./stormFlash";
 import { flashLevel, nearestStrike, strikeSecond, strikeWindow, thunderArrival, type Strike } from "./stormEvents";
 
 const vertexShader = `
@@ -45,7 +46,9 @@ const fragmentShader = `
     #include <colorspace_fragment>
   }`;
 
-export function StormLightning({ submerged }: { submerged: RefObject<boolean> }) {
+export function StormLightning({ submerged, flash, thunderGain }: {
+  submerged: RefObject<boolean>; flash: RefObject<StormFlash>; thunderGain: RefObject<number>;
+}) {
   const mesh = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const uniforms = useMemo(() => ({ level: { value: 0 }, seed: { value: 0 } }), []);
   const lastSlot = useRef(-1);
@@ -57,6 +60,7 @@ export function StormLightning({ submerged }: { submerged: RefObject<boolean> })
     const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const update = () => { reduced.current = !!preference?.matches; };
     const reset = () => {
+      flash.current.set();
       thunder.current?.stop();
       thunder.current = null;
       event.current = null;
@@ -70,9 +74,10 @@ export function StormLightning({ submerged }: { submerged: RefObject<boolean> })
       document.removeEventListener("visibilitychange", reset);
       reset();
     };
-  }, [room]);
+  }, [room, flash]);
 
   useFrame(({ camera }) => {
+    flash.current.set();
     const bolt = mesh.current;
     if (!bolt) return;
     bolt.visible = false;
@@ -96,7 +101,7 @@ export function StormLightning({ submerged }: { submerged: RefObject<boolean> })
     if (!strike && !thunder.current) return;
     const settings = useVehicleAudioSettings.getState();
     const ambience = useGameStore.getState().sound && settings.enabled && settings.master > 0
-      ? settings.ambience : 0;
+      ? settings.ambience * thunderGain.current : 0;
     if (thunder.current) {
       if (ambience > 0) thunder.current.update(ambience);
       else { thunder.current.stop(); thunder.current = null; }
@@ -108,7 +113,8 @@ export function StormLightning({ submerged }: { submerged: RefObject<boolean> })
       bolt.position.set(strike.x, 154, strike.z);
       bolt.rotation.y = Math.atan2(camera.position.x - strike.x, camera.position.z - strike.z);
       bolt.material.uniforms.seed.value = strike.seed;
-      bolt.material.uniforms.level.value = pulse * (.92 - .00032 * strike.distance);
+      flash.current.set(strike.x, strike.z, pulse * (.92 - .00032 * strike.distance));
+      bolt.material.uniforms.level.value = flash.current.level;
     }
     // Dispatch once on the simulation timeline. Avoid queued timers, stale
     // rumbles after a seek and unlocking an audio device outside a gesture.
@@ -121,7 +127,7 @@ export function StormLightning({ submerged }: { submerged: RefObject<boolean> })
         thunder.current = startThunder(audio, strike.distance, strike.seed, ambience);
       }
     }
-  });
+  }, -.2);
 
   return <mesh ref={mesh} name="storm-lightning" raycast={() => {}}>
     <planeGeometry args={[370, 300]} />

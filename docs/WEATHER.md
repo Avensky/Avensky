@@ -23,7 +23,7 @@ Clouds and coastal water sample the front at their own positions. Rain follows t
 - Road wetness averages rain now, ten seconds ago and twenty seconds ago. This leaves a short drying period and allows a replay to seek to any tick. During wet conditions one upward query per wheeled, untracked car per substep checks for fixed overhead cover. The whole vehicle uses that exposure. Each tire still uses its own supporting material.
 - At full wetness the longitudinal grip limit drops 10% on firm surfaces, 4% on sand and 14% in mud. Lateral reductions are three quarters of those values to preserve steering. The existing tire, ABS and traction control solvers consume the adjusted limits together. These are gameplay settings.
 - The six hull samples receive scaled height and vertical velocity, including the rate of change of swell during transitions. Maximum combined displacement above or below mean water is 0.78 m in clear weather and 1.287 m in a storm. Excavated water, authored berth checks and recovery heights stay level. The public watercraft interface is unchanged.
-- The camera uses authored overhead slabs to hide rain under cover. It also hides rain and sky underwater. The fast graphics setting uses 3,200 camera-local rain streaks, other settings use 6,400. Rain takes one draw when visible. The daytime sky uses a procedural cloud layer. Night stars fade with cloud and fog.
+- The renderer samples a local height texture made from authored overhead slabs. Rain stops at the roof while the view through open doors stays wet. It also hides rain and sky underwater. The fast graphics setting uses 3,200 camera-local rain streaks, other settings use 6,400. Rain takes one draw when visible. The daytime sky uses a procedural cloud layer. Night stars fade with cloud and fog.
 
 ## Wind and driving effects
 
@@ -48,9 +48,26 @@ Compare the same Harbor Loop berth during clear weather and a storm. The 15-seco
 
 For device review, join from two clients at different times. Compare the rain start and crest positions, drive from the workshop through the headland tunnel, then look back toward the high bridge from water level. Check night visibility, camera transitions and frame times on a physical phone. Repeat through the fog-to-clear transition before changing the default timing.
 
+## Harbor storm review
+
+From the [west overlook](HARBOR_LOOP.md#west-headland-overlook), face west toward the passenger liner. The same strike now lights the cloud bank, scene lights, fog and reflected highlights on the sea. One pulse controls the response and reduced motion suppresses it. The sky uses a repeating noise texture to draw cloud banks, rain shafts and a warm clearing edge. The sky and rain each use one draw.
+
+Exposed authored road decks and forecourts darken and reflect more sky using the same three rain samples as road grip. The renderer checks cover at each slab center, so a partly roofed slab may still look wet. This adds one pavement draw to a detailed map. Standing water and hydroplaning remain future work.
+
+Rain, wind, roof impacts and wet tire hiss crossfade with the listener's surroundings on the shared audio output. Shelter attenuates thunder while preserving travel time. Compare a parked cabin, the street, an open workshop bay and the tunnel.
+
+For a deterministic inspection, use the following session times, in seconds. The front reaches different positions at different times.
+
+| Position | Time | Check |
+| --- | ---: | --- |
+| Overlook, (−631, 23, −8) | 24–39 | Offshore rain reaches the observation point |
+| Same view | 811.8–813.8 | Lightning over the bay, a reflected glint and delayed thunder |
+| North approach, X −610 | 825–834 | Drive downhill from the crest through heavy rain and watch the wheel spray |
+| Workshop, (−383, 2, −310) | 825 | Look toward +Z. Rain remains visible outside the dry bay |
+
 ## Storm improvement pipeline
 
-**Planned work, December 3, 2026.** The sections above describe the shipped system. Keep this checklist as the implementation queue. Link the change and its verification evidence when checking off an item.
+**Implementation queue.** The [Harbor storm review](#harbor-storm-review) describes the first integrated pass. Doorway clipping, the four sound layers, illuminated surroundings and approaching cloud banks are ready for review. Keep each item open until its device and multiplayer checks are recorded.
 
 The first scene to get right is a car parked just inside the Harbor workshop. Watch rain blow across the open door, hear it drum on the roof, then drive out onto wet pavement as lightning reveals the bridge. From the hillside, the same storm should be visible crossing the bay.
 

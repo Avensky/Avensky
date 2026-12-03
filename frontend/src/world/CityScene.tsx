@@ -1,5 +1,6 @@
 import { useDiagnosticsView } from "../store/session/networkViews";
-import { Suspense } from "react";
+import { StormFlash, StormFlashContext } from "./stormFlash";
+import { Suspense, useRef } from "react";
 import { useWorldStore } from "../store/world/worldStore";
 
 import {
@@ -18,6 +19,7 @@ import { WorldAtmosphere } from "./WorldAtmosphere";
 import { TireSpray } from "./TireSpray";
 
 export function CityScene() {
+  const flash = useRef(new StormFlash());
   const map = useWorldStore((s) => s.map);
   const debugMask = useWorldStore((s) => s.debugMask);
   const settings = useRenderSettingsStore();
@@ -26,6 +28,7 @@ export function CityScene() {
   const anchor=map?.layout.kind==="fixed_grid"?map.layout.origin:[0,0];
   // Only the explicit diagnostics switch subscribes to per-tick block data.
   return (
+    <StormFlashContext.Provider value={flash}>
     <group name="city-scene">
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
       {map && <TireSpray key={map.map_id} />}
@@ -88,6 +91,7 @@ export function CityScene() {
       )}
       {hasDebugFlag(debugMask, DebugFlags.BLOCKS) && <BlockDiagnostics />}
     </group>
+    </StormFlashContext.Provider>
   );
 }
 function BlockDiagnostics() {

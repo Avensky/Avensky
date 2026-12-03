@@ -44922,6 +44922,2836 @@
         ]
       },
       {
+        "id": "overlook-south-entry",
+        "name": "overlook-south-entry",
+        "piece": "exchange-ramp",
+        "position": [
+          -575,
+          -0.5,
+          -202
+        ],
+        "size": [
+          24,
+          0.5,
+          70
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              -0.024230748895809028
+            ],
+            "size": [
+              1,
+              1,
+              0.7229670736369533
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-bend",
+        "name": "overlook-south-bend",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.5,
+          -196
+        ],
+        "size": [
+          16,
+          0.5,
+          12
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              -0.5
+            ],
+            "size": [
+              1,
+              1,
+              2
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-edge",
+        "name": "overlook-south-edge",
+        "piece": "overlook-parapet",
+        "position": [
+          -617.8,
+          0,
+          -202
+        ],
+        "size": [
+          0.4,
+          0.85,
+          24
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-corner",
+        "name": "overlook-south-corner",
+        "piece": "overlook-parapet",
+        "position": [
+          -610,
+          0,
+          -213.8
+        ],
+        "size": [
+          15.2,
+          0.85,
+          0.4
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-1",
+        "name": "overlook-south-grade-1",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.53125,
+          -187.5
+        ],
+        "size": [
+          5,
+          0.5625,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.1111111111111111
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.7555555555555555,
+              -0.4875
+            ],
+            "size": [
+              1,
+              1.511111111111111,
+              0.025
+            ],
+            "rise": 0.1111111111111111,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.7555555555555555,
+              0.4875
+            ],
+            "size": [
+              1,
+              1.511111111111111,
+              0.025
+            ],
+            "rise": 0.1111111111111111,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0266666666666666,
+              0
+            ],
+            "size": [
+              1,
+              0.05333333333333333,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.1111111111111111,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-2",
+        "name": "overlook-south-grade-2",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.59375,
+          -182.5
+        ],
+        "size": [
+          5,
+          0.75,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.25
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.5666666666666667,
+              -0.4875
+            ],
+            "size": [
+              1,
+              1.1333333333333333,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.5666666666666667,
+              0.4875
+            ],
+            "size": [
+              1,
+              1.1333333333333333,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              0
+            ],
+            "size": [
+              1,
+              0.04,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.25,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-3",
+        "name": "overlook-south-grade-3",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.65625,
+          -177.5
+        ],
+        "size": [
+          5,
+          1.0625,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.29411764705882354
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.4,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.7999999999999999,
+              0.025
+            ],
+            "rise": 0.29411764705882354,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.4,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.7999999999999999,
+              0.025
+            ],
+            "rise": 0.29411764705882354,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0141176470588236,
+              0
+            ],
+            "size": [
+              1,
+              0.028235294117647056,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.29411764705882354,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-4",
+        "name": "overlook-south-grade-4",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.71875,
+          -172.5
+        ],
+        "size": [
+          5,
+          1.5,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2916666666666667
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.2833333333333332,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.5666666666666667,
+              0.025
+            ],
+            "rise": 0.2916666666666667,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.2833333333333332,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.5666666666666667,
+              0.025
+            ],
+            "rise": 0.2916666666666667,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.01,
+              0
+            ],
+            "size": [
+              1,
+              0.02,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.2916666666666667,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-5",
+        "name": "overlook-south-grade-5",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.78125,
+          -167.5
+        ],
+        "size": [
+          5,
+          2.0625,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2727272727272727
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.206060606060606,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.4121212121212121,
+              0.025
+            ],
+            "rise": 0.2727272727272727,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.206060606060606,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.4121212121212121,
+              0.025
+            ],
+            "rise": 0.2727272727272727,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0072727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.014545454545454545,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.2727272727272727,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-6",
+        "name": "overlook-south-grade-6",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.84375,
+          -162.5
+        ],
+        "size": [
+          5,
+          2.75,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.25
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.1545454545454545,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.3090909090909091,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.1545454545454545,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.3090909090909091,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0054545454545454,
+              0
+            ],
+            "size": [
+              1,
+              0.010909090909090908,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.25,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-7",
+        "name": "overlook-south-grade-7",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -8.75,
+          -105
+        ],
+        "size": [
+          110,
+          19.25,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.8571428571428571
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0220779220779221,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04415584415584416,
+              0.025
+            ],
+            "rise": 0.8571428571428571,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0220779220779221,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04415584415584416,
+              0.025
+            ],
+            "rise": 0.8571428571428571,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007792207792208,
+              0
+            ],
+            "size": [
+              1,
+              0.0015584415584415584,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.8571428571428571,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-8",
+        "name": "overlook-south-grade-8",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.84375,
+          -47.5
+        ],
+        "size": [
+          5,
+          19.9375,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.034482758620689655
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0213166144200627,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04263322884012539,
+              0.025
+            ],
+            "rise": 0.034482758620689655,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0213166144200627,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04263322884012539,
+              0.025
+            ],
+            "rise": 0.034482758620689655,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007523510971787,
+              0
+            ],
+            "size": [
+              1,
+              0.0015047021943573667,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.034482758620689655,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-9",
+        "name": "overlook-south-grade-9",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.78125,
+          -42.5
+        ],
+        "size": [
+          5,
+          20.5,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.027439024390243903
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0207317073170732,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.041463414634146344,
+              0.025
+            ],
+            "rise": 0.027439024390243903,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0207317073170732,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.041463414634146344,
+              0.025
+            ],
+            "rise": 0.027439024390243903,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007317073170732,
+              0
+            ],
+            "size": [
+              1,
+              0.0014634146341463415,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.027439024390243903,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-10",
+        "name": "overlook-south-grade-10",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.71875,
+          -37.5
+        ],
+        "size": [
+          5,
+          20.9375,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.020895522388059702
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0202985074626865,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04059701492537313,
+              0.025
+            ],
+            "rise": 0.020895522388059702,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0202985074626865,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04059701492537313,
+              0.025
+            ],
+            "rise": 0.020895522388059702,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007164179104477,
+              0
+            ],
+            "size": [
+              1,
+              0.0014328358208955223,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.020895522388059702,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-11",
+        "name": "overlook-south-grade-11",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.65625,
+          -32.5
+        ],
+        "size": [
+          5,
+          21.25,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.014705882352941176
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04,
+              0.025
+            ],
+            "rise": 0.014705882352941176,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04,
+              0.025
+            ],
+            "rise": 0.014705882352941176,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007058823529411,
+              0
+            ],
+            "size": [
+              1,
+              0.0014117647058823528,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.014705882352941176,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-12",
+        "name": "overlook-south-grade-12",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.59375,
+          -27.5
+        ],
+        "size": [
+          5,
+          21.4375,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.008746355685131196
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0198250728862974,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.03965014577259475,
+              0.025
+            ],
+            "rise": 0.008746355685131196,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0198250728862974,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.03965014577259475,
+              0.025
+            ],
+            "rise": 0.008746355685131196,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0006997084548106,
+              0
+            ],
+            "size": [
+              1,
+              0.0013994169096209913,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.008746355685131196,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-grade-13",
+        "name": "overlook-south-grade-13",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.53125,
+          -22.5
+        ],
+        "size": [
+          5,
+          21.5,
+          16
+        ],
+        "yaw": -90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.0029069767441860465
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0197674418604652,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.03953488372093023,
+              0.025
+            ],
+            "rise": 0.0029069767441860465,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0197674418604652,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.03953488372093023,
+              0.025
+            ],
+            "rise": 0.0029069767441860465,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0006976744186047,
+              0
+            ],
+            "size": [
+              1,
+              0.0013953488372093023,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.0029069767441860465,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-south-turnout",
+        "name": "overlook-south-turnout",
+        "piece": "overlook-parapet",
+        "position": [
+          -626,
+          21,
+          -19.8
+        ],
+        "size": [
+          16,
+          0.85,
+          0.4
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-entry",
+        "name": "overlook-north-entry",
+        "piece": "exchange-ramp",
+        "position": [
+          -575,
+          -0.5,
+          202
+        ],
+        "size": [
+          24,
+          0.5,
+          70
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              -0.024230748895809028
+            ],
+            "size": [
+              1,
+              1,
+              0.7229670736369533
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-bend",
+        "name": "overlook-north-bend",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.5,
+          196
+        ],
+        "size": [
+          16,
+          0.5,
+          12
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0.5
+            ],
+            "size": [
+              1,
+              1,
+              2
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-edge",
+        "name": "overlook-north-edge",
+        "piece": "overlook-parapet",
+        "position": [
+          -617.8,
+          0,
+          202
+        ],
+        "size": [
+          0.4,
+          0.85,
+          24
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-corner",
+        "name": "overlook-north-corner",
+        "piece": "overlook-parapet",
+        "position": [
+          -610,
+          0,
+          213.8
+        ],
+        "size": [
+          15.2,
+          0.85,
+          0.4
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-1",
+        "name": "overlook-north-grade-1",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.53125,
+          187.5
+        ],
+        "size": [
+          5,
+          0.5625,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.1111111111111111
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.7555555555555555,
+              -0.4875
+            ],
+            "size": [
+              1,
+              1.511111111111111,
+              0.025
+            ],
+            "rise": 0.1111111111111111,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.7555555555555555,
+              0.4875
+            ],
+            "size": [
+              1,
+              1.511111111111111,
+              0.025
+            ],
+            "rise": 0.1111111111111111,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0266666666666666,
+              0
+            ],
+            "size": [
+              1,
+              0.05333333333333333,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.1111111111111111,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-2",
+        "name": "overlook-north-grade-2",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.59375,
+          182.5
+        ],
+        "size": [
+          5,
+          0.75,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.25
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.5666666666666667,
+              -0.4875
+            ],
+            "size": [
+              1,
+              1.1333333333333333,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.5666666666666667,
+              0.4875
+            ],
+            "size": [
+              1,
+              1.1333333333333333,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              0
+            ],
+            "size": [
+              1,
+              0.04,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.25,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-3",
+        "name": "overlook-north-grade-3",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.65625,
+          177.5
+        ],
+        "size": [
+          5,
+          1.0625,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.29411764705882354
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.4,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.7999999999999999,
+              0.025
+            ],
+            "rise": 0.29411764705882354,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.4,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.7999999999999999,
+              0.025
+            ],
+            "rise": 0.29411764705882354,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0141176470588236,
+              0
+            ],
+            "size": [
+              1,
+              0.028235294117647056,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.29411764705882354,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-4",
+        "name": "overlook-north-grade-4",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.71875,
+          172.5
+        ],
+        "size": [
+          5,
+          1.5,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2916666666666667
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.2833333333333332,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.5666666666666667,
+              0.025
+            ],
+            "rise": 0.2916666666666667,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.2833333333333332,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.5666666666666667,
+              0.025
+            ],
+            "rise": 0.2916666666666667,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.01,
+              0
+            ],
+            "size": [
+              1,
+              0.02,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.2916666666666667,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-5",
+        "name": "overlook-north-grade-5",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.78125,
+          167.5
+        ],
+        "size": [
+          5,
+          2.0625,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.2727272727272727
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.206060606060606,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.4121212121212121,
+              0.025
+            ],
+            "rise": 0.2727272727272727,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.206060606060606,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.4121212121212121,
+              0.025
+            ],
+            "rise": 0.2727272727272727,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0072727272727273,
+              0
+            ],
+            "size": [
+              1,
+              0.014545454545454545,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.2727272727272727,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-6",
+        "name": "overlook-north-grade-6",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.84375,
+          162.5
+        ],
+        "size": [
+          5,
+          2.75,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.25
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.1545454545454545,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.3090909090909091,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.1545454545454545,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.3090909090909091,
+              0.025
+            ],
+            "rise": 0.25,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0054545454545454,
+              0
+            ],
+            "size": [
+              1,
+              0.010909090909090908,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.25,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-7",
+        "name": "overlook-north-grade-7",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -8.75,
+          105
+        ],
+        "size": [
+          110,
+          19.25,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.8571428571428571
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0220779220779221,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04415584415584416,
+              0.025
+            ],
+            "rise": 0.8571428571428571,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0220779220779221,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04415584415584416,
+              0.025
+            ],
+            "rise": 0.8571428571428571,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007792207792208,
+              0
+            ],
+            "size": [
+              1,
+              0.0015584415584415584,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.8571428571428571,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-8",
+        "name": "overlook-north-grade-8",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.84375,
+          47.5
+        ],
+        "size": [
+          5,
+          19.9375,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.034482758620689655
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0213166144200627,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04263322884012539,
+              0.025
+            ],
+            "rise": 0.034482758620689655,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0213166144200627,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04263322884012539,
+              0.025
+            ],
+            "rise": 0.034482758620689655,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007523510971787,
+              0
+            ],
+            "size": [
+              1,
+              0.0015047021943573667,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.034482758620689655,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-9",
+        "name": "overlook-north-grade-9",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.78125,
+          42.5
+        ],
+        "size": [
+          5,
+          20.5,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.027439024390243903
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0207317073170732,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.041463414634146344,
+              0.025
+            ],
+            "rise": 0.027439024390243903,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0207317073170732,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.041463414634146344,
+              0.025
+            ],
+            "rise": 0.027439024390243903,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007317073170732,
+              0
+            ],
+            "size": [
+              1,
+              0.0014634146341463415,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.027439024390243903,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-10",
+        "name": "overlook-north-grade-10",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.71875,
+          37.5
+        ],
+        "size": [
+          5,
+          20.9375,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.020895522388059702
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0202985074626865,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04059701492537313,
+              0.025
+            ],
+            "rise": 0.020895522388059702,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0202985074626865,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04059701492537313,
+              0.025
+            ],
+            "rise": 0.020895522388059702,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007164179104477,
+              0
+            ],
+            "size": [
+              1,
+              0.0014328358208955223,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.020895522388059702,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-11",
+        "name": "overlook-north-grade-11",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.65625,
+          32.5
+        ],
+        "size": [
+          5,
+          21.25,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.014705882352941176
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.04,
+              0.025
+            ],
+            "rise": 0.014705882352941176,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.02,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.04,
+              0.025
+            ],
+            "rise": 0.014705882352941176,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0007058823529411,
+              0
+            ],
+            "size": [
+              1,
+              0.0014117647058823528,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.014705882352941176,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-12",
+        "name": "overlook-north-grade-12",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.59375,
+          27.5
+        ],
+        "size": [
+          5,
+          21.4375,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.008746355685131196
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0198250728862974,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.03965014577259475,
+              0.025
+            ],
+            "rise": 0.008746355685131196,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0198250728862974,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.03965014577259475,
+              0.025
+            ],
+            "rise": 0.008746355685131196,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0006997084548106,
+              0
+            ],
+            "size": [
+              1,
+              0.0013994169096209913,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.008746355685131196,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-grade-13",
+        "name": "overlook-north-grade-13",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.53125,
+          22.5
+        ],
+        "size": [
+          5,
+          21.5,
+          16
+        ],
+        "yaw": 90,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true,
+            "rise": 0.0029069767441860465
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0197674418604652,
+              -0.4875
+            ],
+            "size": [
+              1,
+              0.03953488372093023,
+              0.025
+            ],
+            "rise": 0.0029069767441860465,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0197674418604652,
+              0.4875
+            ],
+            "size": [
+              1,
+              0.03953488372093023,
+              0.025
+            ],
+            "rise": 0.0029069767441860465,
+            "color": "#99a6a8"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.0006976744186047,
+              0
+            ],
+            "size": [
+              1,
+              0.0013953488372093023,
+              0.009375
+            ],
+            "color": "#ddbf78",
+            "rise": 0.0029069767441860465,
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "overlook-north-turnout",
+        "name": "overlook-north-turnout",
+        "piece": "overlook-parapet",
+        "position": [
+          -626,
+          21,
+          19.8
+        ],
+        "size": [
+          16,
+          0.85,
+          0.4
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-crest",
+        "name": "overlook-crest",
+        "piece": "exchange-ramp",
+        "position": [
+          -610,
+          -0.5,
+          0
+        ],
+        "size": [
+          16,
+          21.5,
+          40
+        ],
+        "yaw": 0,
+        "color": "#414b54",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-turnout",
+        "name": "overlook-turnout",
+        "piece": "harbor-forecourt",
+        "position": [
+          -626,
+          20,
+          0
+        ],
+        "size": [
+          16,
+          1,
+          40
+        ],
+        "yaw": 0,
+        "color": "#57636d",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-pier-south",
+        "name": "overlook-pier-south",
+        "piece": "harbor-column",
+        "position": [
+          -629,
+          -60.04,
+          -13
+        ],
+        "size": [
+          5,
+          80.04,
+          4
+        ],
+        "yaw": 0,
+        "color": "#798684",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-pier-north",
+        "name": "overlook-pier-north",
+        "piece": "harbor-column",
+        "position": [
+          -629,
+          -60.04,
+          13
+        ],
+        "size": [
+          5,
+          80.04,
+          4
+        ],
+        "yaw": 0,
+        "color": "#798684",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-sea-wall",
+        "name": "overlook-sea-wall",
+        "piece": "overlook-parapet",
+        "position": [
+          -633.8,
+          21,
+          0
+        ],
+        "size": [
+          0.4,
+          0.85,
+          39.2
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-hill-wall",
+        "name": "overlook-hill-wall",
+        "piece": "overlook-parapet",
+        "position": [
+          -602.2,
+          21,
+          0
+        ],
+        "size": [
+          0.4,
+          0.85,
+          40
+        ],
+        "yaw": 0,
+        "color": "#99a6a8",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "headland-liner",
+        "name": "Passenger liner · west anchorage",
+        "piece": "harbor-liner",
+        "position": [
+          -855,
+          -14,
+          -24
+        ],
+        "size": [
+          34,
+          56,
+          204
+        ],
+        "yaw": -12,
+        "color": "#dddeda",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.16071428571428573,
+              -0.4583333333333333
+            ],
+            "size": [
+              0.7647058823529411,
+              0.32142857142857145,
+              0.06372549019607843
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.16071428571428573,
+              -0.05392156862745098
+            ],
+            "size": [
+              0.9411764705882353,
+              0.32142857142857145,
+              0.7450980392156863
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.16071428571428573,
+              0.3553921568627451
+            ],
+            "size": [
+              0.7941176470588235,
+              0.32142857142857145,
+              0.07352941176470588
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.16071428571428573,
+              0.42401960784313725
+            ],
+            "size": [
+              0.5,
+              0.32142857142857145,
+              0.06372549019607843
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.16071428571428573,
+              0.47794117647058826
+            ],
+            "size": [
+              0.20588235294117646,
+              0.32142857142857145,
+              0.04411764705882353
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.4732142857142857,
+              -0.029411764705882353
+            ],
+            "size": [
+              0.8235294117647058,
+              0.30357142857142855,
+              0.7843137254901961
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.6696428571428571,
+              0.007352941176470588
+            ],
+            "size": [
+              0.7352941176470589,
+              0.08928571428571429,
+              0.6421568627450981
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.8303571428571429,
+              -0.18137254901960784
+            ],
+            "size": [
+              0.29411764705882354,
+              0.23214285714285715,
+              0.07352941176470588
+            ]
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.7361607142857143,
+              0.27450980392156865
+            ],
+            "size": [
+              0.7352941176470589,
+              0.04375000000000005,
+              0.11764705882352941
+            ]
+          }
+        ]
+      },
+      {
         "id": "harbor-loop-carrier",
         "name": "Big E · static offshore test deck",
         "piece": "big-e-docked",
@@ -46733,11 +49563,53 @@
           "helipad-h-bar",
           "helipad-access-0-0-floor",
           "south-terrain-sand",
-          "south-terrain-mud"
+          "south-terrain-mud",
+          "overlook-south-entry",
+          "overlook-south-bend",
+          "overlook-south-edge",
+          "overlook-south-corner",
+          "overlook-south-grade-1",
+          "overlook-south-grade-2",
+          "overlook-south-grade-3",
+          "overlook-south-grade-4",
+          "overlook-south-grade-5",
+          "overlook-south-grade-6",
+          "overlook-south-grade-7",
+          "overlook-south-grade-8",
+          "overlook-south-grade-9",
+          "overlook-south-grade-10",
+          "overlook-south-grade-11",
+          "overlook-south-grade-12",
+          "overlook-south-grade-13",
+          "overlook-south-turnout",
+          "overlook-north-entry",
+          "overlook-north-bend",
+          "overlook-north-edge",
+          "overlook-north-corner",
+          "overlook-north-grade-1",
+          "overlook-north-grade-2",
+          "overlook-north-grade-3",
+          "overlook-north-grade-4",
+          "overlook-north-grade-5",
+          "overlook-north-grade-6",
+          "overlook-north-grade-7",
+          "overlook-north-grade-8",
+          "overlook-north-grade-9",
+          "overlook-north-grade-10",
+          "overlook-north-grade-11",
+          "overlook-north-grade-12",
+          "overlook-north-grade-13",
+          "overlook-north-turnout",
+          "overlook-crest",
+          "overlook-turnout",
+          "overlook-pier-south",
+          "overlook-pier-north",
+          "overlook-sea-wall",
+          "overlook-hill-wall"
         ],
         "bounds": {
           "min": [
-            -620,
+            -634,
             -60.04,
             -350
           ],
@@ -46822,7 +49694,7 @@
   },
   "metadata": {
     "name": "Harbor Loop",
-    "description": "3.07 km open-water test envelope with a curved high bridge, shoreline return with a sand and mud trail, workshop block and static carrier deck. Helicopter flight controller pending.",
+    "description": "3.07 km open-water test envelope with a coastal overlook, anchored passenger liner, high bridge, loose-surface trails, workshop and static carrier deck. Helicopter flight controller pending.",
     "building_collider_count": 0,
     "road_collider_count": 0
   },
