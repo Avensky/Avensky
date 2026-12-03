@@ -60,6 +60,7 @@ export function ValleyPlan({recipe=valleyDefault,active,select,move,changed=[]}:
 export function RiverValleyTools({base,create,done}:{
   base:WorldLayout;create:(layout:WorldLayout)=>void;done:()=>void;
 }) {
+  const [draft, setDraft] = useState(base);
   const [recipe,set] = useState(base.valley ?? valleyDefault);
   const [active,select] = useState(4);
   const [review,show] = useState<ReturnType<typeof reviewValley>|null>(null);
@@ -68,11 +69,14 @@ export function RiverValleyTools({base,create,done}:{
   const stats=useMemo(()=>valleyStats(valleyAlignment(recipe)),[recipe]);
   const p=recipe.points[active];
   const reset = () => { show(null); fail(""); useValleyPreview.setState({preview:null}); };
-  useEffect(()=>{
+  // Discard stale controls before the new draft paints, retaining the selected bend.
+  if (draft !== base) {
+    setDraft(base);
     set(base.valley ?? valleyDefault);
-    reset();
-    return ()=>useValleyPreview.setState({preview:null});
-  },[base]);
+    show(null);
+    fail("");
+  }
+  useEffect(() => () => useValleyPreview.setState({preview:null}), [base]);
   useEffect(()=>{
     if (!review) return;
     const cancel=(e:Event)=>{e.preventDefault();reset();};

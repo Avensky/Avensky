@@ -392,7 +392,7 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         await act(async () => routeMenuAction("previous_tab"));
         await act(async () => button("Select wipers stalk").click());
         assert.equal(ui.getState().cockpitTab, "wipers");
-        await act(async () => button("Wipers mid").click());
+        await act(async () => button("Wipers low").click());
         assert.equal(
           unpackCockpit(input.getState().input.cockpit_mask).wipers,
           2,

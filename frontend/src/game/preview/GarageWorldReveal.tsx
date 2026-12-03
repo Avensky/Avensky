@@ -5,13 +5,13 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useSocialStore } from "../../store/social/socialStore";
-import { vehiclePresentation } from "../../vehicles/VehicleReadiness";
+import { vehiclePresentation } from "../../vehicles/vehiclePresentation";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
 /** A failed world presentation returns to the same garage with a concrete retry.
  * The server's already confirmed session and the saved career stay intact. */
-export function failGarageWorldReveal(message: string) {
+function failGarageWorldReveal(message: string) {
   if (!useGarageParking.getState().committingDeparture || useUIStore.getState().screen !== "sandbox") return;
   useGarageParking.getState().completeDeparture();
   const ui = useUIStore.getState();

@@ -30,20 +30,21 @@ const consoleCorners = [[.125, .755, .386], [-.12, .755, .386],
 const gaugeCorners = [[.156, .831, .389], [-.154, .831, .389],
   [.156, .757, .369], [-.154, .757, .369]].map(point => new Vector3(...point));
 
+function prepareCockpit(model: Object3D, player: string) {
+  const steering = prepareBrzSteering(model);
+  const instruments = prepareBrzInstruments(model);
+  const hardware = prepareBrzHardware(model as Group);
+  const gauges = prepareRacingGauges(model);
+  const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
+  const projection = bindDriverCockpit(player);
+  return { steering, instruments, hardware, gauges, projection,
+    dispose() { projection.dispose(); glass(); gauges.dispose(); hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
+}
+
 function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
-  const rig = useRef<ReturnType<typeof prepare> | null>(null);
-  function prepare() {
-    const steering = prepareBrzSteering(model);
-    const instruments = prepareBrzInstruments(model);
-    const hardware = prepareBrzHardware(model as Group);
-    const gauges = prepareRacingGauges(model);
-    const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
-    const projection = bindDriverCockpit(player);
-    return { steering, instruments, hardware, gauges, projection,
-      dispose() { projection.dispose(); glass(); gauges.dispose(); hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
-  }
+  const rig = useRef<ReturnType<typeof prepareCockpit> | null>(null);
   useLayoutEffect(() => {
-    const current = prepare(); rig.current = current;
+    const current = prepareCockpit(model, player); rig.current = current;
     return () => { rig.current = null; current.dispose(); };
   }, [model, player]);
   useEffect(startVehicleTelemetry, []);
