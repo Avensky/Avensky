@@ -51,7 +51,7 @@ export function WeatherAmbience({ submerged, thunderGain }: {
       const seconds = vehiclePresentationSeconds(snapshot);
       const { x, y, z } = camera.position;
       const site = tornadoSite(map);
-      const { rain, windMps } = surfaceWeatherAt(site, seconds, x, z, y);
+      const { rain, windMps } = surfaceWeatherAt(site, seconds, x, z, y, map);
       const funnel = tornadoSound(site, seconds, x, z, y);
       const car = snapshotEntity(snapshot, playerId);
       const driving = car?.vehicle_id && vehicleSystems(car.vehicle_id) === "road" &&

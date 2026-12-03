@@ -68,6 +68,7 @@ pub struct PhysicsWorld {
     chunks_ready: bool,
     service_bays: Vec<usize>,
     serviced_home: std::collections::HashSet<String>,
+    pub(crate) relief: crate::weather::terrain::Relief,
     pub(crate) coast:Option<crate::harbor::Coast>,
     pub(crate) simulation_time_s: f64,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
@@ -128,6 +129,7 @@ impl PhysicsWorld {
             l.objects.iter().any(|o|o.piece=="bridge-lever") && l.objects.iter().any(|o|o.piece=="canal-lift")).map(|_|Default::default());
         self.service_bays.clear();
         self.serviced_home.clear();
+        self.relief = crate::weather::terrain::Relief::build(&map);
         self.coast=crate::harbor::Coast::from_map(&map);
         self.has_impact_barriers = false;
         if let Some(layout) = &map.authored_layout {
@@ -694,6 +696,7 @@ impl PhysicsWorld {
             chunks_ready: false,
             service_bays: Vec::new(),
             serviced_home: Default::default(),
+            relief: Default::default(),
             coast:None,
             simulation_time_s: 0.0,
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,

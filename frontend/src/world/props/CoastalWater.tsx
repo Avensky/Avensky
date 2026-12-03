@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
-  Object3D, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from "three";
+  Object3D, RedFormat, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from "three";
 import { useFleetPoseReader, vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -13,6 +13,8 @@ import { nightAt } from "../nightSky";
 import { weatherAt, weatherSchedule } from "../weather";
 import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
+import { reliefFor, shoreMask } from "../terrainWeather";
+import { waterDatum } from "../visibility";
 import { swells } from "../coastalWaves";
 import { daylight, worldSkyLighting } from "../worldSkyLighting";
 
@@ -70,7 +72,8 @@ const fragmentShader = `
   uniform vec3 horizon, zenith, sun, strike;
   uniform float light, time, auroraPhase, auroraStrength, localRain, mist;
   ${auroraShader}
-  uniform sampler2D ripples;
+  uniform sampler2D ripples, shore;
+  uniform vec4 coast;
   uniform vec4 vessel[2], motion[2];
   varying vec3 vWorld, vTint;
   varying vec2 vSlope;
@@ -119,6 +122,12 @@ const fragmentShader = `
     water += sun * light * (pow(spec, 380.) * 3.5 + pow(spec, 38.) * .12);
     float noise = a.z + b.z * .72 + c.z * .42;
     float foam = smoothstep(.5, .76, vHeight + noise * .22) * .55;
+    // Break only on rising crests at the mapped sea level. Keep the same
+    // displacement as server buoyancy, including at the boundary of two tiles.
+    float shoal = texture2D(shore, (vWorld.xz - coast.xy) * coast.z).r;
+    float crest = smoothstep(.13, .46, vHeight + noise * .19);
+    if (abs(vWorld.y - vHeight - coast.w) < .1)
+      foam = max(foam, shoal * crest * (.68 + .32 * vRain));
     for (int i = 0; i < 2; ++i) {
       if (motion[i].z > .5) foam = max(foam, wake(vessel[i], motion[i], noise));
     }
@@ -162,10 +171,20 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
   const readPose = useFleetPoseReader();
   const texture = useMemo(() => rippleTexture(), []);
   useEffect(() => () => texture.dispose(), [texture]);
+  const level = useMemo(() => waterDatum(tiles) ?? 0, [tiles]);
+  const coast = useMemo(() => {
+    const {pixels, size, x, z, span} = shoreMask(reliefFor(map), level);
+    const mask = new DataTexture(pixels, size, size, RedFormat);
+    mask.magFilter = mask.minFilter = LinearFilter;
+    mask.needsUpdate = true;
+    return { mask, bounds: new Vector4(x, z, 1/span, level) };
+  }, [map, level]);
+  useEffect(() => () => coast.mask.dispose(), [coast]);
   const initialUniforms = useMemo(() => {
     const sky = worldSkyLighting(preset);
     return {
       ...UniformsUtils.clone(UniformsLib.fog),
+      shore: { value: coast.mask }, coast: { value: coast.bounds },
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
       strike: { value: new Vector3() },
       auroraPhase: { value: 0 }, auroraStrength: { value: 0 },
@@ -176,7 +195,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       vessel: { value: [new Vector4(), new Vector4()] },
       motion: { value: [new Vector4(), new Vector4()] },
     };
-  }, [preset, texture]);
+  }, [preset, texture, coast]);
 
   useLayoutEffect(() => {
     const surface = mesh.current!;

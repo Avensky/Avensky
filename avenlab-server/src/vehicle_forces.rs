@@ -324,7 +324,7 @@ impl PhysicsWorld {
             // Parked cars stay parked, and tunnel ceilings shield every wheel.
             let position = *body_ro.translation();
             let wetness = crate::weather::road_wetness(self.simulation_time_s, position.x, position.z);
-            let ambient = crate::weather::wind(self.simulation_time_s, position.x, position.z);
+            let ambient = self.relief.air(position, crate::weather::wind(self.simulation_time_s, position.x, position.z));
             let wind = tornado.as_ref().map_or(ambient, |v| v.wind_at(ambient, position));
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
             let exposed = !vehicle.config.tracked && (wetness > 0. || windy)
