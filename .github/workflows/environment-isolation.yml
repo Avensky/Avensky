@@ -98,6 +98,7 @@ on:
       - "avenlab-server/src/world/authored_layout.rs"
       - "avenlab-server/src/assets/blocks/harbor_loop_colliders.json"
       - "frontend/tests/harbor-loop.test.mjs"
+      - "frontend/tests/lake-aster.test.mjs"
       - "avenlab-server/src/rail_impact_tests.rs"
       - "avenlab-server/src/world_sessions.rs"
       - "avenlab-server/src/world/block_colliders.rs"
@@ -141,7 +142,7 @@ jobs:
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-loop.mjs --check
-          node --test frontend/tests/harbor-loop.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs
+          node --test frontend/tests/lake-aster.test.mjs frontend/tests/harbor-loop.test.mjs frontend/tests/naval-*.test.mjs frontend/tests/weather-*.test.mjs
           node scripts/build-harbor-exchange.mjs --check
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
@@ -188,6 +189,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::quests
       - name: Verify staging admission and active-session replacement
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
+      - name: Verify terrain grid validation and Rapier contact
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
       - name: Verify wheel support, traction control and loose terrain in the driving simulation

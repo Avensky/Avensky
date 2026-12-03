@@ -16,6 +16,10 @@ The Harbor Loop Projects cover is the accepted generated concept, not a runtime 
 
 The installed world selector chooses the source `map_id`; a named local project's ID owns its browser save slot. Multiple projects can use the same installed map without sharing edits. The project name labels that local draft and does not rename a server world. Coastal District has its own registered source map. Its generator switches to that installed map and preserves the previous project or legacy map draft.
 
+## Lakeside circuit
+
+**Landscape → Lake Aster** previews a seeded route and creates a separate editable project with a lake, graded two-way circuit, vaulted tunnel, hills, pines and outcrops. See the [landscape pipeline](../../../docs/LAKE_ASTER.md) for the current limits and the route to river tools, city districts and full-map generation.
+
 ## Projects and persistence
 
 `state/worldProjectStorage.ts` validates one complete record per project under `avenlab-world-project-v1:<project_id>`. `state/worldProjectDatabase.ts` stores those records in the native `avenlab-world-projects-v1` IndexedDB database. Large project documents no longer compete with profiles and preferences for the small synchronous `localStorage` allocation. Each record contains its metadata and the complete map source with the current `authored_layout`. One transaction keeps source, layout, scope groups, spawns, source revision/signature and quest metadata together; save success waits for transaction completion. A failed write leaves the previous committed record intact. Summaries are discovered from the same records, without a separate metadata index.

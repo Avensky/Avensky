@@ -73,11 +73,54 @@ pub struct LayoutObject {
     pub solid: bool,
     pub parts: Vec<LayoutPart>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<TerrainGrid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub road: Option<RoadPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<VehiclePlacement>,
+}
+/// Match terrainGrid.ts including the diagonal on non-planar quads.
+/// Row-major cross sections never accept arbitrary triangle indices.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TerrainGrid {
+    columns: usize,
+    points: Vec<[f32; 3]>,
+}
+impl TerrainGrid {
+    fn triangles(&self) -> Vec<[u32; 3]> {
+        let cols = self.columns as u32;
+        let mut indices = Vec::new();
+        for a in 0..(self.points.len() as u32 - cols) {
+            if (a + 1) % cols != 0 {
+                let b = a + cols;
+                indices.extend([[a, b, a+1], [a+1, b, b+1]]);
+            }
+        }
+        indices
+    }
+
+    fn validate(&self) -> anyhow::Result<usize> {
+        let n = self.points.len();
+        anyhow::ensure!((2..=64).contains(&self.columns) && (2*self.columns..=4096).contains(&n)
+            && n % self.columns == 0, "Invalid terrain dimensions");
+        for &[x,y,z] in &self.points {
+            anyhow::ensure!(x.abs() <= 0.500001 && (y-0.5).abs() <= 0.500001 && z.abs() <= 0.500001,
+                "Invalid terrain point");
+        }
+        let indices = self.triangles();
+        for &[a,b,c] in &indices {
+            let vertex = |i: u32| {
+                let [x,y,z] = self.points[i as usize];
+                vector![x,y,z]
+            };
+            let u = vertex(b) - vertex(a);
+            let v = vertex(c) - vertex(a);
+            anyhow::ensure!(u.cross(&v).norm() >= 1.0e-9, "Collapsed terrain triangle");
+        }
+        Ok(indices.len())
+    }
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutPart {
@@ -135,7 +178,14 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
-            anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
+            anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
+            if let Some(grid) = &object.terrain {
+                anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
+                    && object.parts.is_empty(), "Invalid terrain piece");
+                count += grid.validate()?;
+                anyhow::ensure!(count <= 16384, "Terrain exceeds layout shape budget");
+                continue;
+            }
             if kit.is_some() {
                 anyhow::ensure!(object.parts.is_empty(), "Map kit pieces use their measured triangle surfaces");
                 count += 1;
@@ -223,13 +273,21 @@ impl AuthoredLayout {
                 if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
                 continue;
             }
-            if !object.solid || !object.parts.iter().any(|p| p.solid) { continue; }
+            if !object.solid || (object.terrain.is_none() && !object.parts.iter().any(|p| p.solid)) { continue; }
             let builder = if object.piece=="canal-lift" {RigidBodyBuilder::kinematic_position_based()} else {RigidBodyBuilder::fixed()};
             let root = builder.user_data((object_index+1) as u128)
                 .translation(vector![origin[0] + object.position[0], origin[1] + object.position[1], origin[2] + object.position[2]])
                 .rotation(vector![0.0, object.yaw.to_radians(), 0.0]).build();
             let handle = bodies.insert(root);
             let surface = crate::loose_surface::Surface::for_piece(&object.piece);
+            if let Some(grid) = &object.terrain {
+                let [w,h,d] = object.size;
+                let vertices = grid.points.iter().map(|&[x,y,z]| point![x*w,y*h,z*d]).collect();
+                let mesh = SharedShape::trimesh_with_flags(vertices, grid.triangles(), TriMeshFlags::FIX_INTERNAL_EDGES);
+                let collider = ColliderBuilder::new(mesh).collision_groups(groups).friction(1.2)
+                    .user_data(surface as u128).build();
+                colliders.insert_with_parent(collider, handle, bodies);
+            }
             for part in object.parts.iter().filter(|p| p.solid) {
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
@@ -337,6 +395,32 @@ mod tests {
         assert!(serde_json::from_value::<AuthoredLayout>(value.clone()).unwrap().validate("test").is_err());
         value["objects"][1]["solid"]=serde_json::json!(false);value["objects"][1]["vehicle"]["asset"]=serde_json::json!("unknown");
         assert!(serde_json::from_value::<AuthoredLayout>(value).is_err());
+    }
+    #[test]
+    fn terrain_grid_matches_rendered_grade_and_rejects_bad_rows() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        let o = &mut value["objects"][0];
+        o["piece"] = serde_json::json!("terrain-grid");
+        o["parts"] = serde_json::json!([]);
+        o["terrain"] = serde_json::json!({"columns":2,"points":[
+            [-0.5,0,-0.5],[0.5,1,-0.5],[-0.5,0,0.5],[0.5,1,0.5]
+        ]});
+        let mut doc: AuthoredLayout = serde_json::from_value(value).unwrap();
+        doc.validate("test").unwrap();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        doc.spawn(&mut bodies,&mut colliders,[0.0;3],InteractionGroups::all());
+        let collider = colliders.iter().next().unwrap().1;
+        assert!(collider.shape().as_trimesh().is_some());
+        let ray = Ray::new(point![11.0,12.0,18.0],vector![0.0,-1.0,0.0]);
+        let hit = collider.shape().cast_ray(collider.position(), &ray, 20.0, true).unwrap();
+        assert!((hit-7.0).abs() < 0.001);
+        doc.objects[0].terrain.as_mut().unwrap().columns = 0;
+        assert!(doc.validate("test").is_err());
+        let grid = doc.objects[0].terrain.as_mut().unwrap();
+        grid.columns = 2;
+        grid.points[1] = grid.points[0];
+        assert!(doc.validate("test").is_err());
     }
     fn sample() -> AuthoredLayout {
         serde_json::from_value(serde_json::json!({"format":"avenlab-world-layout","version":1,"map_id":"test","title":"Test","base":"replace","objects":[
