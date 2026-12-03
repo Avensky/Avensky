@@ -10,7 +10,7 @@ export const ROSTER_HEADING = .68;
 export type CharacterGarageView = "roster" | "create" | "profile" | "main";
 export const creatorStepFrames = {
   gender: "body", looks: "looks", skin: "face", hairstyle: "face", hair: "face",
-  eyes: "eyes", makeup: "makeup", personality: "outfit",
+  brows: "eyes", eyes: "eyes", makeup: "makeup", personality: "outfit",
 } as const satisfies Record<CreatorStep, CreatorFrame>;
 export type CharacterGarageShot = GarageEntryShot & { fitPortrait(eyeHeight: number, waistHeight: number, eyeX?: number, eyeZ?: number): void };
 const landscape = { bodyFraction: .74, aimHeight: .87, centerY: .53 };

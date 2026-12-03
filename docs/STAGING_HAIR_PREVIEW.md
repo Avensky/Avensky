@@ -13,9 +13,13 @@ Only switch to a paired cut when the target rig has its own installed export. Ke
 
 ## Scalp contact on the shared collection
 
-The 15 Rook cuts and 14 Vesper transfers use their respective head meshes at bind time. The fit samples the skin in the rest pose and caches the result per head and hair geometry. It adjusts the existing under-strands and nearby cards in separate layers. Cuts 02, 03 and 13 get extra clearance for the long triangles across the forehead and rear crown. No extra cap, draw call or per-frame projection is needed. Catalog thumbnails use the scalp-contact-v1 revision. The source GLBs and saved selections are unchanged.
+The 15 Rook cuts and 14 Vesper transfers fit to each actor's skin in the rest pose. The fit draws the roots and fringe closer to the scalp while preserving the outer layers. Side rays trace the ears and cheeks separately so the hair can cover the ear and return to the skin in front of it. The four long styles transferred to Rook only get ear clearance.
 
-Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` to check both bind spaces, layer separation, asset ownership and portrait caching. For visual review, rotate Spiked Topknot on each actor through the front, temples, rear crown and overhead views, then check a loose style and a head turn. The automated fixtures use synthetic heads. The signed-in staging view still needs a device check.
+Swept Layers extends its existing under-strands at the part. Broken Side Part tucks in at the nape. Tied Locs moves each front tube and its strand cards together, leaving the rear bundle alone. If the loc topology changes, the standard fit takes over. A missing or unindexed head leaves the source geometry in use.
+
+The result is cached per head, hair geometry, style and material. No extra cap, draw call or per-frame projection is needed. Catalog portraits use `scalp-contact-v2`. The source GLBs, saved selections, dyes and skin weights are unchanged.
+
+Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` for synthetic contact, binding and cache checks. For a visual check on both actors, inspect Swept Layers from above, Spiked Topknot and High Straight Ponytail at both ears, Round Curtain Crop in profile and Broken Side Part from behind. Check Rook's Tied Locs at the forehead. Repeat in a head turn and compare the wardrobe with the equipped look.
 
 ## Bow and loose-length fit pass
 

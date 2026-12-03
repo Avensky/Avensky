@@ -19,6 +19,7 @@
     "build:prefabs": "node ../scripts/build-placement-colliders.mjs && node ../scripts/build-workshop-yard.mjs",
     "assets:lock-colliders": "node scripts/prepare-build.mjs colliders",
     "assets:prepare": "node scripts/prepare-staging-assets.mjs",
+    "assets:radio": "node scripts/prepare-radio.mjs",
     "test:assets": "node --test tests/cloud-assets.test.mjs"
   },
   "dependencies": {

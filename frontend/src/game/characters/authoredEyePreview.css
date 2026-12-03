@@ -1,5 +1,5 @@
 .authored-eye-preview {
-  display: grid; place-items: center; width: 100%; height: 100%;
+  display: grid; place-items: center; position: relative; width: 100%; height: 100%;
   overflow: hidden; pointer-events: none;
 }
 .authored-eye-disc {
@@ -9,6 +9,12 @@
 .authored-eye-disc img {
   display: block; position: absolute; width: 246.3%; height: 246.3%;
   max-width: none; inset: -73.15%; object-fit: fill;
+}
+.native-eye-preview .authored-eye-disc img { width: 100%; height: 100%; inset: 0; }
+.authored-eye-status {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  padding: 2px; background: #17212e; color: #e6edf6;
+  font-size: 9px; line-height: 1.1; text-align: center; overflow-wrap: anywhere;
 }
 .wardrobe-feature-preview.authored-eye-preview { background: radial-gradient(ellipse, #e5e4de, #9b9b96); }
 .wardrobe-feature-preview .authored-eye-disc { width: 50%; }

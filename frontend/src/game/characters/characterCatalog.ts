@@ -60,6 +60,20 @@ export const VILLAGER_ID = "mara-vega";
 export const ROOK_ID = "jules-okafor";
 export const DEFAULT_CHARACTER: CharacterChoice = { id: VILLAGER_ID, outfit: CHARACTERS[0].outfits[0].id };
 
+/** Native Rook ignored the old default `rose`; keep those saved faces bare. */
+export function characterMakeupValue(characterId: string, makeup?: string): string {
+  return characterId === ROOK_ID && (!makeup || makeup === "rose") ? "none" : makeup ?? "none";
+}
+
+export function characterMakeupOptions(characterId: string, active?: string) {
+  return characterId === ROOK_ID
+    ? appearanceOptions.makeup.filter(option => option.id !== "rose").map(option =>
+      option.id === "none" ? { ...option, label: "Bare" } : option).sort((a, b) => Number(b.id === "none") - Number(a.id === "none"))
+    // Switching bodies retains the appearance draft, including a male-only or
+    // legacy shade. Keep that selected value visible without rewriting it.
+    : appearanceOptions.makeup.filter(option => option.id === active || (!option.legacy && option.id !== "soft-rose"));
+}
+
 export function installedHairStyles(characterId: string) {
   if (typeof __FITTED_HAIR_IDS__ === "undefined") return [];
   return fittedHair.filter(style => (style.characterId ?? VILLAGER_ID) === characterId && __FITTED_HAIR_IDS__.includes(style.id));
@@ -185,7 +199,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
     skin: color("skin") ?? (female ? "#d49673" : "#95553d"),
     iris: color("eye_color") ?? (female ? "#8a7347" : "#68422b"),
     brow: color("brow_color"),
-    // A legacy “none” appearance keeps its original texture. New characters start with Rose.
+    // Native Rook starts bare; saved legacy Rose is interpreted by its face shader.
     lipstick: appearanceOptions.makeup.find(option => option.id === appearance.makeup)?.color,
     eyeshadow: appearanceOptions.eyeshadow.find(option => option.id === appearance.eyeshadow)?.color,
   };

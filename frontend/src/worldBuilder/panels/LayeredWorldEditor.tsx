@@ -1,3 +1,7 @@
+import { RiverValleyTools, ValleyPlan } from "./RiverValleyTools";
+import { valleyMap } from "../generation/riverValley";
+import { LakeGenerator, LakePlan } from "./LakeGenerator";
+import { lakeAster, lakeMap } from "../generation/lakeAster";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { isTypingTarget } from "../../controls/inputRouting";
@@ -7,7 +11,7 @@ import { layoutAction, useLayoutStore } from "../state/layoutStore";
 import { useWorldProjectStore } from "../state/worldProjectStore";
 import { worldProjectErrorMessage } from "../state/worldProjectErrors";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
-import { closeWorldBuilder, loadStandaloneBuilder, returnToWorldProjects, saveActiveWorldProject } from "../state/builderActions";
+import { createWorldProject, closeWorldBuilder, loadStandaloneBuilder, returnToWorldProjects, saveActiveWorldProject } from "../state/builderActions";
 import { createScope, deleteScope, renameScope, scopeBounds, scopeChildKind, scopeChildren, scopeObjects, scopeParent, scopePath } from "../document/layoutScopes";
 import { footprint, initialMapLayout, layoutJSON, parseLayoutText, pieceById, PIECES, type Piece, type V3, type WorldLayout } from "../document/layoutDocument";
 import { sourceSpawns } from "../document/spawnDocument";
@@ -30,7 +34,7 @@ import "../worldWorkspace.css";
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["Overview", "Landscape", "Routes", "Build", "Tools"] as const;
 type Section = typeof TABS[number];
-type Panel = "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -373,7 +377,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "catalog" ? "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "Overview" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "Overview" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
@@ -392,15 +396,17 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           {!validScope && doc?.map_id === "harbor_loop" && <p className="ww-note">3.1 km test area · harbor district, carrier deck and open water. Helicopter piloting and moving-carrier dynamics remain future work.</p>}
         </>}
         {panel === "home" && section === "Landscape" && <><div className="ww-card-grid">
+          <WorldTile title="Lake Aster" detail="Generate circuit" onPress={() => setPanel("lake")}><LakePlan/></WorldTile>
+          <WorldTile title="River Valley" detail={doc?.valley ? "Edit bends and peaks" : "Shape a river road"} onPress={() => setPanel("valley")}><ValleyPlan recipe={doc?.valley}/></WorldTile>
           {summaryTile("Landforms", "terrain", /mountain-segment-standard/)}{summaryTile("Water Pieces", "water", /canal-section/)}
           {summaryTile("Planting", "greenery", /tree/)}
           <WorldTile title="Carve Waterway" onPress={() => { setRouteKind("canal"); setPanel("excavation"); }}><Icon name="pan"/></WorldTile>
-        </div><p className="ww-note">Place editable landforms or cut supported terrain with the route tools. Freeform sculpting and lake shoreline brushes are planned next.</p></>}
+        </div><p className="ww-note">Shape a river and its road together, generate a lake circuit or place individual landforms.</p></>}
         {panel === "home" && section === "Routes" && <><div className="ww-card-grid">
           {summaryTile("Roads", "roads", /^road$/)}{summaryTile("Bridges", "bridges", /bridge-span/)}
           <WorldTile title="Tunnels & Cuts" onPress={() => { setRouteKind("tunnel"); setPanel("excavation"); }}><Icon name="layers"/></WorldTile>
           <WorldTile title="Trolley" onPress={() => { setRouteKind("trolley"); setPanel("excavation"); }}><Icon name="translate"/></WorldTile>
-        </div><p className="ww-note">Preview the route and its collision cut before applying. The lakeside racing loop is the next route to author.</p></>}
+        </div><p className="ww-note">Preview the route and its collision cut before applying. Generate a lakeside circuit from Landscape → Lake Aster.</p></>}
         {panel === "home" && section === "Build" && <div className="ww-card-grid">
           {summaryTile("Buildings", "buildings", /repair-shop/)}{summaryTile("Structure", "structures", /^wall$/)}
           {summaryTile("Props", "props", /^crate$/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
@@ -427,6 +433,20 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         </div>}
         {panel === "selection" && (selectionControls() || <p className="ww-note">Select an object in the world.</p>)}
         {panel === "excavation" && <ExcavationTools compact key={routeKind} initialKind={routeKind}/>}
+        {panel === "valley" && doc && <RiverValleyTools base={doc} done={()=>setPanel("home")} create={layout=>{
+          void navigate(async()=>{
+            await createWorldProject({name:layout.title,source:valleyMap(layout),layout,template:"river-valley-v1"});
+            return true;
+          });
+        }}/>}
+        {panel === "lake" && <LakeGenerator create={recipe => {
+          void navigate(async () => {
+            const layout = lakeAster(recipe);
+            await createWorldProject({ name:layout.title, source:lakeMap(layout), layout,
+              template:"lake-aster-"+recipe.seed+"-"+recipe.relief+"-"+recipe.forest });
+            return true;
+          });
+        }}/>}
         {panel === "test" && <EditorWorldControls/>}
         {panel === "details" && <>
           <div className="ww-action-row" role="toolbar" aria-label="Edit tools">

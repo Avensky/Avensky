@@ -1,0 +1,507 @@
+[
+  {
+    "id": "switchyard",
+    "name": "Switchyard Club Rotation",
+    "label": "Dance",
+    "tracks": [
+      {
+        "id": "bolt-cutter-bounce",
+        "title": "Bolt Cutter Bounce",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/bolt-cutter-bounce",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "bolt-cutter-bounce-09e75b2d33f5.m4a"
+      },
+      {
+        "id": "stadium-spark",
+        "title": "Stadium Spark",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/stadium-spark",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "stadium-spark-7ee085f6ac6b.m4a"
+      },
+      {
+        "id": "sugar-glass-sky",
+        "title": "Sugar Glass Sky",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/sugar-glass-sky",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "sugar-glass-sky-7aa39e37926e.m4a"
+      },
+      {
+        "id": "two-step-postcode",
+        "title": "Two-Step Postcode",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/two-step-postcode",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "two-step-postcode-cf1cd4c0fb91.m4a"
+      },
+      {
+        "id": "rain-engine",
+        "title": "Rain Engine",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/rain-engine",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "rain-engine-5551d6fbaa11.m4a"
+      },
+      {
+        "id": "thunderhead-parade",
+        "title": "Thunderhead Parade",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/thunderhead-parade",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "thunderhead-parade-c3231c426b48.m4a"
+      },
+      {
+        "id": "cobalt-hallway",
+        "title": "Cobalt Hallway",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/cobalt-hallway",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "cobalt-hallway-df1eb76aa188.m4a"
+      },
+      {
+        "id": "velvet-switchback",
+        "title": "Velvet Switchback",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/velvet-switchback",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "velvet-switchback-0938d3a86fb5.m4a"
+      },
+      {
+        "id": "gold-confetti-drop",
+        "title": "Gold Confetti Drop",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/gold-confetti-drop",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "gold-confetti-drop-f5ac6ca84e1c.m4a"
+      },
+      {
+        "id": "south-line-shuffle",
+        "title": "South Line Shuffle",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/south-line-shuffle",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "south-line-shuffle-81b37a5c6794.m4a"
+      },
+      {
+        "id": "decades",
+        "title": "Decades",
+        "artist": "1000 Handz",
+        "source": "https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-dancehouse-instrumentals/decades/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "decades-9769f032d2f9.mp3"
+      },
+      {
+        "id": "flow-electric",
+        "title": "Flow Electric",
+        "artist": "1000 Handz",
+        "source": "https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-dancehouse-instrumentals/flow-electric/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "flow-electric-d95b84bbf1ab.mp3"
+      },
+      {
+        "id": "elektronik-story",
+        "title": "Elektronik Story",
+        "artist": "1000 Handz",
+        "source": "https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-dancehouse-instrumentals/elektronik-story/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "elektronik-story-bd3aa81471d4.mp3"
+      },
+      {
+        "id": "deep-house-sunset-with-wide-dynamics",
+        "title": "Deep House Sunset With Wide Dynamics",
+        "artist": "Alex Morgan",
+        "source": "https://freemusicarchive.org/music/alex-morgan/electronic-dance-vol-1/deep-house-sunset-with-wide-dynamics/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Instrumental",
+        "file": "deep-house-sunset-with-wide-dynamics-d5f7b44a53cd.mp3"
+      },
+      {
+        "id": "dj-music",
+        "title": "DJ Music",
+        "artist": "Alex Morgan",
+        "source": "https://freemusicarchive.org/music/alex-morgan/pop-afro-party-instrumentals/dj-music/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Instrumental",
+        "file": "dj-music-e96ed87692e7.mp3"
+      },
+      {
+        "id": "ambient-techno-x-dance-house-rhythms",
+        "title": "Ambient Techno x Dance House Rhythms",
+        "artist": "Splashkabona",
+        "source": "https://freemusicarchive.org/music/splashkabona/single/ambient-techno-x-dance-house-rhythms/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "ambient-techno-x-dance-house-rhythms-7bc0ed77a62d.mp3"
+      },
+      {
+        "id": "groovy-funky-disco",
+        "title": "Groovy Funky Disco",
+        "artist": "Shane Ivers",
+        "source": "https://freemusicarchive.org/music/shane-ivers/single/groovy-funky-disco/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "groovy-funky-disco-3e50f0b3d3a0.mp3"
+      }
+    ]
+  },
+  {
+    "id": "mainline-pop",
+    "name": "Mainline Pop",
+    "label": "Pop",
+    "tracks": [
+      {
+        "id": "call-it-luck",
+        "title": "Call It Luck",
+        "artist": "Troigo",
+        "source": "https://freemusicarchive.org/music/troigo/single/call-it-luck/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "call-it-luck-2b48d5592ea6.mp3"
+      },
+      {
+        "id": "mi-diseno",
+        "title": "Mi Diseño",
+        "artist": "Troigo",
+        "source": "https://freemusicarchive.org/music/troigo/single/mi-diseno/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "mi-diseno-32066025785d.mp3"
+      },
+      {
+        "id": "come-as-you-are",
+        "title": "Come As You Are",
+        "artist": "Pamela Yuen",
+        "source": "https://freemusicarchive.org/music/pamela-yuen/multigenre-pop-vibes/come-as-you-are/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "come-as-you-are-63e549241977.mp3"
+      },
+      {
+        "id": "continue-on",
+        "title": "Continue On",
+        "artist": "Pamela Yuen",
+        "source": "https://freemusicarchive.org/music/pamela-yuen/multigenre-pop-vibes/continue-on/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "continue-on-b06235903734.mp3"
+      },
+      {
+        "id": "cant-wait-till-i-graduate",
+        "title": "Can’t Wait Till I Graduate",
+        "artist": "Andrey Petrov",
+        "source": "https://freemusicarchive.org/music/andrey-petrov/single/cant-wait-till-i-graduate/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "cant-wait-till-i-graduate-91892d304aab.mp3"
+      },
+      {
+        "id": "meng-zhong-de-ni",
+        "title": "梦中的你 (Meng Zhong De Ni)",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/music/adeline-yeo-hp/single/meng-zhong-de-ni/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "meng-zhong-de-ni-a560b3e4f25b.mp3"
+      },
+      {
+        "id": "creepzz-x-nes-mburu-feat-kosi-sia-on-my-mind",
+        "title": "On My Mind",
+        "artist": "Creepzz, Nes Mburu & Kosi Sia",
+        "source": "https://freemusicarchive.org/music/creepzz/single/creepzz-x-nes-mburu-feat-kosi-sia-on-my-mind/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "creepzz-x-nes-mburu-feat-kosi-sia-on-my-mind-ed087116ab80.mp3"
+      },
+      {
+        "id": "imma-love-you",
+        "title": "Imma Love You",
+        "artist": "Rap Barbie",
+        "source": "https://freemusicarchive.org/music/rap-barbie/single/imma-love-you/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "imma-love-you-0e63aaaed3e5.mp3"
+      },
+      {
+        "id": "modern-pop-energy",
+        "title": "Modern Pop Energy",
+        "artist": "AurosonMusic",
+        "source": "https://freemusicarchive.org/music/aurosonmusic/single/modern-pop-energy/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "modern-pop-energy-00857884b6ba.mp3"
+      },
+      {
+        "id": "feel-good-pop",
+        "title": "Feel Good Pop",
+        "artist": "AurosonMusic",
+        "source": "https://freemusicarchive.org/music/aurosonmusic/single/feel-good-pop/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "feel-good-pop-b447e5a26f4f.mp3"
+      },
+      {
+        "id": "about-you",
+        "title": "About You",
+        "artist": "Elijah_K",
+        "source": "https://freemusicarchive.org/music/elijah-k/single/about-you/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Vocal status unconfirmed",
+        "file": "about-you-a6e7aeadd4e2.mp3"
+      },
+      {
+        "id": "shine-2",
+        "title": "Shine",
+        "artist": "Amarent",
+        "source": "https://freemusicarchive.org/music/amarent/free-soft-pop/shine-2/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Vocal status unconfirmed",
+        "file": "shine-2-e1b873aea549.mp3"
+      },
+      {
+        "id": "neon-2",
+        "title": "Neon",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/euphoria/neon-2/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Instrumental",
+        "file": "neon-2-0ebf6e201fce.mp3"
+      },
+      {
+        "id": "toothless",
+        "title": "Toothless!",
+        "artist": "Troigo",
+        "source": "https://freemusicarchive.org/music/troigo/single/toothless/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "toothless-ae82fcabf31f.mp3"
+      }
+    ]
+  },
+  {
+    "id": "block-party",
+    "name": "Block Party",
+    "label": "Rap",
+    "tracks": [
+      {
+        "id": "great-things-start-small-clean",
+        "title": "Great Things Start Small (Clean)",
+        "artist": "Creepzz",
+        "source": "https://freemusicarchive.org/music/creepzz/single/great-things-start-small-clean/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Clean version per artist",
+        "file": "great-things-start-small-clean-2ab47999cede.mp3"
+      },
+      {
+        "id": "a-kid-in-care-clean",
+        "title": "A Kid In Care (Clean)",
+        "artist": "Creepzz",
+        "source": "https://freemusicarchive.org/music/creepzz/single/a-kid-in-care-clean/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Clean version per artist",
+        "file": "a-kid-in-care-clean-4d5cc874b561.mp3"
+      },
+      {
+        "id": "me-you",
+        "title": "Me & You",
+        "artist": "Creepzz",
+        "source": "https://freemusicarchive.org/music/creepzz/single/me-you/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "me-you-228525d2b55c.mp3"
+      },
+      {
+        "id": "praise-ft-man-dee",
+        "title": "Praise (ft. Man Dee)",
+        "artist": "Tiga Maine",
+        "source": "https://freemusicarchive.org/music/tiga-maine/single/praise-ft-man-dee/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "praise-ft-man-dee-7f9b839245f1.mp3"
+      },
+      {
+        "id": "low-ft-mseventy-deetee-1",
+        "title": "Low (ft. Mseventy DeeTee)",
+        "artist": "Tiga Maine",
+        "source": "https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "low-ft-mseventy-deetee-1-f8a22adf3274.mp3"
+      },
+      {
+        "id": "tiga-maine-make-it",
+        "title": "Make It",
+        "artist": "Tiga Maine",
+        "source": "https://freemusicarchive.org/music/tiga-maine/single/tiga-maine-make-it/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "tiga-maine-make-it-9ff28eae5258.mp3"
+      },
+      {
+        "id": "tiga-maine-mainiac-barz",
+        "title": "Mainiac Barz",
+        "artist": "Tiga Maine",
+        "source": "https://freemusicarchive.org/music/tiga-maine/single/tiga-maine-mainiac-barz/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Lyrics review pending",
+        "file": "tiga-maine-mainiac-barz-976cfa20b62b.mp3"
+      },
+      {
+        "id": "rap-barbie-cocky-bitch",
+        "title": "Cocky Bitch",
+        "artist": "Rap Barbie",
+        "source": "https://freemusicarchive.org/music/rap-barbie/single/rap-barbie-cocky-bitch/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "No AI generation declared by uploader",
+        "content": "Explicit title",
+        "file": "rap-barbie-cocky-bitch-d9c0ebfdce31.mp3"
+      },
+      {
+        "id": "london-drill-beat-with-sliding-808s",
+        "title": "London Drill Beat With Sliding 808s",
+        "artist": "Alex Morgan",
+        "source": "https://freemusicarchive.org/music/alex-morgan/trap-hip-hop-beats/london-drill-beat-with-sliding-808s/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Instrumental",
+        "file": "london-drill-beat-with-sliding-808s-d3bb8f3c85e2.mp3"
+      },
+      {
+        "id": "cloud-rap-ethereal-beat-with-wide-pads",
+        "title": "Cloud Rap Ethereal Beat With Wide Pads",
+        "artist": "Alex Morgan",
+        "source": "https://freemusicarchive.org/music/alex-morgan/trap-hip-hop-beats/cloud-rap-ethereal-beat-with-wide-pads/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Instrumental",
+        "file": "cloud-rap-ethereal-beat-with-wide-pads-95eef69db8b9.mp3"
+      },
+      {
+        "id": "hydraulic-sunset",
+        "title": "Hydraulic Sunset",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/hydraulic-sunset",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "hydraulic-sunset-0df0dec54234.m4a"
+      },
+      {
+        "id": "rooftop-cypher-nine",
+        "title": "Rooftop Cypher Nine",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/rooftop-cypher-nine",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "rooftop-cypher-nine-099ca3cd7c3e.m4a"
+      },
+      {
+        "id": "basement-tape-cipher",
+        "title": "Basement Tape Cipher",
+        "artist": "WSOS Live Studio",
+        "source": "https://wsos.app/music/basement-tape-cipher",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Code-generated instrumental, per WSOS",
+        "content": "Instrumental",
+        "file": "basement-tape-cipher-a785a82b4c40.m4a"
+      }
+    ]
+  }
+]

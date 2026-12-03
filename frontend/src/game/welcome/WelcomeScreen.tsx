@@ -260,7 +260,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
     clearFeedback();
     if (step === "register" && newPlayer) { setStep("create"); return; }
     if (screen === "create") {
-      const steps = creatorSteps(creation.choice.id);
+      const steps = creatorSteps();
       const previous = steps[steps.indexOf(creatorStep) - 1];
       if (!leaveCreator && previous) { changeCreatorStep(previous); return; }
       if (player) { setStep("characters"); return; }

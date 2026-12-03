@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import type { MeshStandardMaterial } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { weatherPeriod } from "../weather";
+import { weatherSchedule } from "../weather";
 import { weatherField } from "../weatherShader";
 
 // Reuse standard lighting, shadows, sky reflections and the local rain history.
@@ -32,7 +32,7 @@ function materialSettings() {
         roughnessFactor = mix(roughnessFactor, .26, wet);
       `);
   };
-  return { setTime(seconds: number) { clock.value = seconds % weatherPeriod; }, compile };
+  return { setTime(seconds: number) { clock.value = seconds % weatherSchedule; }, compile };
 }
 
 export function WetPavement() {

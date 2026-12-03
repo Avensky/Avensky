@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { garageBackdrop, GARAGE_MODEL_PATH } from "./src/theme/garageEntry.ts";
 import { garageVoicePacks } from "./scripts/garage-voice-packs.mts";
-import { build, defineConfig, loadEnv, type ViteDevServer } from "vite";
+import { build, defineConfig, loadEnv, type UserConfig, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
 import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
+import { prepareRadio } from "./scripts/prepare-radio.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
 import { isStreamedAsset } from "./src/assets/assetPaths.ts";
 import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts";
@@ -100,13 +101,16 @@ function assetDefines(release: StagingRelease | null) {
   };
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, frontend, "VITE_");
   const staging = resolveDeploymentEnvironment(mode, env.VITE_DEPLOY_ENV) === "staging";
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
-  if (command === "build") prepareBuild(staging ? "staging" : "local");
+  if (command === "build") {
+    await prepareRadio();
+    prepareBuild(staging ? "staging" : "local");
+  }
   const release = staging && !localHubPreview ? stagingRelease(process.env.AVENSKY_PREBUILT_ASSETS) : null;
   return {
     publicDir: staging && command === "serve" && !localHubPreview ? false : undefined,

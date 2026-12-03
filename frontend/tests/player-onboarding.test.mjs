@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createServer } from "vite";
 
-test("the creator preserves an eight-step appearance through registration, name retry and roster selection", async t => {
+test("the creator preserves appearance, eyebrow color and makeup through registration, name retry and roster selection", async t => {
   const dom = new JSDOM('<div id="root"></div>', { url:"http://localhost/", pretendToBeVisual:true, runScripts:"outside-only" });
   const previous = new Map();
   for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLButtonElement", "FormData", "Event", "CustomEvent", "localStorage", "sessionStorage"]) {
@@ -144,7 +144,11 @@ test("the creator preserves an eight-step appearance through registration, name 
       const group = document.querySelector(".creator-panel .creator-options");
       for (const tile of group.querySelectorAll("[data-creator-option]")) {
         assert.ok(tile.getAttribute("aria-label"), "each image retains its accessible name");
-        assert.ok(!tile.textContent.includes(tile.getAttribute("aria-label")), "no label inside the tile");
+        if (activeStep() === "Hairstyle") {
+          assert.ok(!tile.textContent.includes(tile.getAttribute("aria-label")), "hairstyle names stay in the preview caption");
+        } else {
+          assert.ok(tile.textContent.includes(tile.getAttribute("aria-label")), "shared body tiles display each option's name");
+        }
         assert.equal(tile.title, "", "hovering an unpreviewed tile cannot show its name");
       }
       if (activeStep() === "Hairstyle") {
@@ -170,7 +174,7 @@ test("the creator preserves an eight-step appearance through registration, name 
         item.dispatchEvent(tap);
       });
     };
-    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyes", "Makeup", "Personality"]);
+    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyebrow color", "Eyes", "Makeup", "Personality"]);
     assert.equal(activeStep(), "Gender");
     assert.equal(previews.at(-1).choice.appearance.hair, "Village_Braid_01");
     assert.equal(previews.at(-1).creatorFrame, "body");
@@ -255,7 +259,10 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.ok(button("Look 1"));
     assert.doesNotMatch(document.querySelector('[role="tabpanel"]').textContent, /Mara Vega|Rook Okafor/);
     await jumpTo("Skin tone");
-    await select("Deep");
+    for (const id of ["alabaster", "pearl", "ivory", "light-rose", "light-peach"]) {
+      assert.ok(document.querySelector(`[data-color-field="skin"] [data-creator-option="${id}"]`), `${id} is available during male creation`);
+    }
+    await select("Pearl");
     assert.ok(button("Ebony"));
     await select("Continue");
     assert.equal(activeStep(), "Hairstyle");
@@ -285,11 +292,15 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).creatorFrame, "face");
     assert.equal(previews.at(-1).creatorEmotes, "basic");
     await select("Continue");
+    assert.equal(activeStep(), "Eyebrow color");
+    await select("Blond");
+    assert.equal(previews.at(-1).choice.appearance.brow_color, "blond");
+    await select("Continue");
     assert.equal(activeStep(), "Eyes");
     assert.equal(previews.at(-1).creatorFrame, "eyes");
     assert.equal(secondaryTabs().length, 0);
     assert.equal(document.querySelectorAll("[data-eye-texture]").length, 18);
-    assert.equal(document.querySelector("[data-creator-option=hazel]"), null);
+    assert.ok(document.querySelector("[data-creator-option=hazel]"), "natural eyes remain available alongside the authored textures");
     await select("Natural amber");
     assert.equal(previews.at(-1).choice.appearance.eye_color, "dorian-eye-16");
     await select("Continue");
@@ -299,7 +310,8 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(activeChannel(), "Eyeliner");
     await act(async () => panelAction("next_option"));
     assert.equal(activeChannel(), "Lipstick");
-    assert.equal(button("No makeup").getAttribute("aria-pressed"), "true");
+    assert.equal(button("Bare").getAttribute("aria-pressed"), "true");
+    assert.ok(button("Rose"), "male lipstick has an explicit pigment separate from its old no-makeup value");
     await select("Red");
     await select("Black");
     await select("Eyeshadow");
@@ -358,7 +370,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(previews.at(-1).choice.appearance.hair, hair.hair);
     assert.deepEqual(previews.at(-1).choice.appearance.hair_palette, hair.hair_palette);
     await jumpTo("Skin tone");
-    assert.equal(button("Deep").getAttribute("aria-pressed"), "true");
+    assert.equal(button("Pearl").getAttribute("aria-pressed"), "true");
     assert.equal(previews.at(-1).creatorEmotes, "basic", "revisiting skin keeps the saved personality and previews basic gestures");
     assert.equal(previews.at(-1).choice.appearance.personality, "stoic");
     await jumpTo("Personality");
@@ -408,8 +420,9 @@ test("the creator preserves an eight-step appearance through registration, name 
     const create=sent.at(-1);
     assert.equal(create.action,"character_create_styled");
     const fox=create.character;
-    assert.equal(fox.appearance.skin,"deep");
+    assert.equal(fox.appearance.skin,"pearl");
     assert.equal(fox.appearance.eye_color,"dorian-eye-16");
+    assert.equal(fox.appearance.brow_color,"blond");
     assert.equal(fox.appearance.hair_color,"copper");
     assert.deepEqual(fox.appearance.hair_palette, hair.hair_palette, "the chosen palette survives registration and creation");
     assert.equal(fox.appearance.personality,"stoic");

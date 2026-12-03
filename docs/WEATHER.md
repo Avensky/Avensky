@@ -9,13 +9,39 @@ Every live world uses its own simulation clock. Drivers at the same location and
 | 120–180 s | Storm | 100% | 1.65× | Stronger slanted rain, darker light, rougher sea and shorter visibility |
 | 180–240 s | Fog | 0% | 1× | Rain clears, visibility falls to 145 m, then the sky opens |
 
-The last ten seconds of each minute blend smoothly into the next phase. Rain and storm occupy half the cycle. Visible precipitation starts fading in at second 50 and ends at second 180, about 54% of the full loop in the open. The table gives the steady values before each transition.
+The table describes the ordinary front. A [passing cyclone](#cyclone-passage) can locally override it during the third cycle of five. The last ten seconds of each minute blend smoothly into the next phase. Rain and storm occupy half the cycle. Visible precipitation starts fading in at second 50 and ends at second 180, about 54% of the full loop in the open. The table gives the steady values before each transition.
 
 ## Moving fronts
 
 The front travels 24 m/s along the unit vector (0.8, 0.6) in world X and Z. Subtract `(0.8 * x + 0.6 * z) / 24` seconds from the session clock to read the table at a location. At second 140 the origin is stormy, a point 1,440 m farther along the front’s path is rainy and a point another 1,440 m ahead is clear. The rain budget applies to an exposed stationary observer. A car following or crossing a front changes how long it spends in rain.
 
-Clouds and coastal water sample the front at their own positions. Rain follows the local wind. The front keeps its course while gusts turn, vary across the front and build to at most 15.5 m/s in storms. A slow change in heading repeats every five cycles. Keep the Rust and TypeScript wind formulas and the reference vector in both test suites in sync. The sky and water shaders compile the shared four-phase profile.
+Clouds and coastal water sample the front at their own positions. Rain follows the local wind. The front keeps its course while gusts turn, vary across the front and build to at most 15.5 m/s in ordinary storms. A slow change in heading repeats every five cycles. Keep the Rust and TypeScript wind formulas and the reference vector in both test suites in sync. The sky and water shaders compile the shared four-phase profile.
+
+## Cyclone passage
+
+Every 1,200 seconds of world simulation, one compact cyclone moves across the map. Its eye passes the [west headland overlook](HARBOR_LOOP.md#west-headland-overlook) at second 615. Face west toward the liner and look slightly up. The clock belongs to the world, so joining a running session can put a driver anywhere in the passage.
+
+| Session time in the first pass | What to look for at the overlook |
+| --- | --- |
+| 9:38–10:07.5 | A waterspout develops offshore in Harbor Loop. Look beside the liner around 10:00–10:03. |
+| 10:00 | The first wall brings driving rain and wind toward positive Z. The liner enters the eye before the lookout does. |
+| 10:08–10:22 | Rain and wind noise subside. Blue sky opens inside the daytime cloud ring. The road stays wet, the liner is back under the storm, and distant thunder can still arrive. |
+| 10:30 | The other wall arrives. Rain slants the other way and the crosswind reverses. |
+
+The shared profile places the center at (−631, −8) at second 615 and moves it by (17.5, 2.5) metres each second. It grows from second 555 to 575 and fades from 690 to 710. These dimensions fit the driving map. The dry core extends 125 m from the center with a 0.8 m/s breeze and 1.3× residual swell. Wind increases smoothly to 20 m/s around the 215–320 m ring. Rain reaches full intensity there and swell reaches 1.65×. Conditions blend back to the ordinary front by 620 m. The previous steering, traction and hull force limits remain in effect.
+
+Keep the full schedule when sampling weather in the sky, water and wet pavement shaders. The underlying wave oscillation and falling drop animation can still wrap every 240 seconds. The Rust hull sampler includes the change in swell as both walls pass. Strike eligibility follows weather at the bolt's origin. The calm eye can see lightning outside it.
+
+The Harbor Loop funnel is visual. It follows a moving water sample on the 240 m ring, checks for nearby solid objects and vanishes over missing sea tiles. It adds one transparent draw while visible. Reduced motion freezes the funnel texture and suppresses lightning. The cyclone supplies the physical wind. The funnel adds no suction, lift or damage.
+
+For repeatable rain coverage, sample every 0.1 s over the 1,200 s schedule. Count rain above 0.001 and heavy rain at or above 0.9. The weather tests cover all four positions.
+
+| Exposed position (X, Z) | Any rain | Heavy rain |
+| --- | ---: | ---: |
+| Overlook (−631, −8) | 53.7% | 21.6% |
+| Workshop approach (−383, −270) | 55.4% | 23.6% |
+| Anchorage (−855, −24) | 53.3% | 21.3% |
+| Harbor water (420, −420) | 55.8% | 23.0% |
 
 ## Simulation
 
@@ -85,7 +111,7 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 
 ### 1. Make shelter feel different
 
-- [ ] **Keep rain outside the doorway.** [WorldAtmosphere](../frontend/src/world/WorldAtmosphere.tsx) currently hides the whole nearby rain field when the camera is covered. Clip streaks against nearby roofs, bridge decks and tunnel mouths. Test from both sides of a workshop door. The foreground stays dry under the roof while rain remains visible beyond it. Keep the server's vehicle exposure check independent of camera position.
+- [ ] **Keep rain outside the doorway.** [WorldAtmosphere](../frontend/src/world/WorldAtmosphere.tsx) uses a roof height texture to clip streaks under nearby roofs, bridge decks and tunnel mouths. Test from both sides of a workshop door. The foreground stays dry under the roof while rain remains visible beyond it. Keep the server's vehicle exposure check independent of camera position.
 - [ ] **Verify every wiper pass.** Reproduce the reported flicker at the rain threshold and on entering cover. Check for an existing fix before changing [the sweep controller](../frontend/src/effects/windshield.ts). With intermittent rain, a delayed snapshot or a switch to Off, each started pass should return to park without vanishing mid-arc. Check Auto, manual speeds, wash and single wipe in the BRZ and a taller vehicle.
 - [ ] **Give each space its own sound.** Layer light patter, heavy roof impacts, wet tire hiss and wind. Crossfade between an exposed street, a closed cabin, a metal workshop and a tunnel. Muffle distant thunder under cover while keeping its arrival time. Drive the loop twice and check for repeated seams, volume jumps, doubled sounds and masked dialogue. Respect mute, master and ambience controls.
 
@@ -98,9 +124,14 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 
 ### 3. Vary the weather across the map
 
-- [ ] **Introduce regional storm tracks.** The current front follows a fixed path even as gusts turn. Prototype a coastal squall, a long steady downpour and a patchy inland thunderstorm with distinct paths, widths and lifetimes. Use a shared world seed and simulation time. Match Rust, browser and shader samples at the center, edge and clear side of each cell, including a late join. A private quest must leave the shared sky intact.
+- [ ] **Introduce regional storm tracks.** The first cyclone follows a repeatable track through the anchorage. Prototype a coastal squall, a long steady downpour and a patchy inland thunderstorm with distinct paths, widths and lifetimes. Use a shared world seed and simulation time. Match Rust, browser and shader samples at the center, edge and clear side of each cell, including a late join. A private quest must leave the shared sky intact.
 - [ ] **Connect terrain and sea.** Use World Builder elevations and shoreline data for hillside fog, exposed ridges, wind shadows and coastal whitecaps. Check the same front from the viaduct, shore and a ship at berth. Keep visible wave height and buoyancy in agreement across tile boundaries.
 - [ ] **Extend to large worlds.** After the [Harbor physics checks](HARBOR_PHYSICS_PLAN.md) and long-distance terrain and physics streaming tests pass, review the coast from a cruise deck. Once flight is playable, test cloud layers, storm avoidance and turbulence along a city-to-city route. Keep nearby detail bounded while the distant front stays visible.
+
+### 4. Review tornadoes over land
+
+- [ ] Review the offshore funnel from both approaches, water level, night mode and a physical phone. Check motion reduction and simultaneous observers. Keep the liner and road signs legible.
+- [ ] Prototype a rare land funnel on a test route with a visible cloud base, dust over dry ground, mist over wet ground and enough warning to choose a detour. Keep spawn areas, garages and mandatory race routes clear. Test capped lateral loads and sheltered cars before enabling any additional forces. Keep destructive effects out of this pass.
 
 ### Acceptance checks for each increment
 

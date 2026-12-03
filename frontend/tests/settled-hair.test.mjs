@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Bone, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, BufferGeometry, SphereGeometry, Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createServer } from 'vite';
 
 function fixture(vertices, indices) {
@@ -73,7 +74,7 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         assert.equal(scalpContactGeometry(style, source, 'Chestnut STRAIGHT', head), fit);
         assert.equal(scalpContactGeometry(style, source, 'Under strands'), undefined);
         assert.equal(scalpContactGeometry('Jasmine_01', source, 'Under strands', head), undefined);
-        assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v1');
+        assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v2');
         const larger = new SphereGeometry(.093, 128, 64).translate(...center.toArray());
         assert(distance(scalpContactGeometry(style, source, 'Under strands', larger), 0) > .0934);
         const loose = scalpContactGeometry(rig + '18', source, 'Chestnut CURLY', head);
@@ -83,7 +84,91 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         source.dispose(); larger.dispose(); head.dispose();
         assert.equal(disposed, 1);
       });
+
+      await t.test(rig + 'separates ear clearance from cheek contact and seats the front and nape', () => {
+        const head = mergeGeometries([
+          new SphereGeometry(.09, 96, 48).scale(.7, 1, 1),
+          ...[-1, 1].map(sign => new SphereGeometry(.015, 24, 16).scale(1, 1.55, .77).translate(sign * .065, -.021, -.013)),
+        ]).translate(...center.toArray());
+        const points = [[.072, -.021, -.013], [-.072, -.021, -.013], [.079, -.021, .021], [-.079, -.021, .021],
+          [0, .024, .126], [0, -.072, -.096], [0, .10, 0]];
+        const source = fixture(points.length, [0, 2, 4, 1, 3, 5]);
+        points.forEach((v, i) => source.attributes.position.setXYZ(i, ...new Vector3(...v).add(center).toArray()));
+        const at = (style, i, mat = 'Chestnut STRAIGHT') => new Vector3().fromBufferAttribute(
+          scalpContactGeometry(style, source, mat, head).attributes.position, i).sub(center);
+        for (const cut of ['02', '03', '05', '10']) {
+          for (const sign of [1, -1]) {
+            const i = sign === 1 ? 0 : 1;
+            assert(at(rig + cut, i).x * sign > .080, 'hair covers the outside of the ear');
+            const sideburn = at(rig + cut, i + 2).x * sign;
+            assert(sideburn > .058 && sideburn < .066, 'sideburn touches the cheek in front of the ear');
+          }
+          assert(at(rig + cut, 4).z < .116, 'fringe comes back toward the forehead');
+        }
+        assert(at(rig + '10', 5).z > -.084, 'broken side part follows the nape');
+        assert(at(rig + '01', 6, 'Under strands').y > .098, 'swept part has crown coverage');
+        if (rig === 'RCut_') {
+          for (const style of ['Rook_Mia', 'Rook_Camille', 'Rook_Bridget', 'Rook_Yuki']) {
+            assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v2');
+            assert(at(style, 0).x > .080);
+            assert(at(style, 4).distanceTo(new Vector3(...points[4])) < 1e-6);
+          }
+          assert.equal(scalpContactGeometry('Rook_Mia', source, 'Mia ponytail tie', head), undefined);
+        }
+        source.dispose(); head.dispose();
+      });
     }
+
+    await t.test('tied locs seat each tube and both cards together and preserve hanging ends', () => {
+      const center = new Vector3(-.0016, 1.682, .053);
+      const head = new SphereGeometry(.09, 128, 64).translate(...center.toArray());
+      const points = [], uv = [], indices = [], starts = [];
+      // Seventeen locs, each with a core, shell and two strand cards.
+      for (let loc = 0; loc < 17; loc++) {
+        for (const [layer, size] of [99, 99, 39, 39].entries()) {
+          const first = points.length / 3, width = size === 99 ? 7 : 3;
+          starts.push(first);
+          for (let i = 0; i < size; i++) {
+            const row = Math.floor(i / width), across = i % width - (width - 1) / 2;
+            const y = .02 + row * (loc < 2 ? -.008 : .005);
+            points.push(center.x + (loc - 8) * .005 + across * .0005, center.y + y, center.z + .10 + layer * .0004);
+            uv.push(layer === 0 ? .2 : .6, 1 - row / 16);
+            const v = first + i;
+            if (i >= width) indices.push(v - width, v, i % width ? v - 1 : v - width + 1);
+          }
+        }
+      }
+      const source = fixture(points.length / 3, indices);
+      source.attributes.position.array.set(points);
+      source.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+      const original = source.attributes.position.array.slice();
+      const fit = g => scalpContactGeometry('RCut_08', g, 'Chestnut DREADLOCKS', head).attributes.position;
+      const moved = fit(source);
+      const at = (p, i) => new Vector3().fromBufferAttribute(p, i);
+      const delta = i => at(moved, i).sub(at(source.attributes.position, i));
+      const root = starts[8 * 4];
+      assert(Math.abs(at(moved, root + 3).distanceTo(center) - .087) < .0002);
+      assert(Math.abs(at(moved, root + 7 + 3).distanceTo(center) - .093) < .0002);
+      for (const [layer, first] of starts.slice(8 * 4, 9 * 4).entries()) {
+        for (let i = 0; i < (layer < 2 ? 7 : 3); i++) {
+          assert(delta(first + i).distanceTo(delta(root)) < 1e-6, 'preserve ring shape and layer spacing');
+        }
+      }
+      assert(delta(0).length() > .01, 'the hanging loc attaches at the forehead');
+      for (const [layer, first] of starts.slice(0, 8).entries()) {
+        const end = starts[layer + 1], drop = first + 5 * (layer % 4 < 2 ? 7 : 3);
+        const shift = new Vector3(-.004, 0, -.021);
+        for (let i = drop; i < end; i++) assert(delta(i).distanceTo(shift) < 1e-6);
+      }
+      const unknown = source.clone();
+      unknown.attributes.uv.setX(starts[1], .2); // Extra core makes the layout ambiguous.
+      const fallback = fit(unknown);
+      const radius = at(fallback, root + 3).distanceTo(center);
+      assert(radius > .09 && radius < .101, 'unknown topology uses ordinary scalp contact');
+      assert.deepEqual(source.attributes.position.array, original);
+      unknown.dispose(); source.dispose(); head.dispose();
+    });
+
 
     await t.test('the ribbon moves rigidly outside its hair without changing the hairstyle or weights', () => {
       const source = fixture(4897, 28719), p = source.attributes.position;

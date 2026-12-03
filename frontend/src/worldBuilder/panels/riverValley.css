@@ -1,0 +1,11 @@
+.rv-plan { display:block; width:100%; height:100%; max-height:100%; user-select:none; }
+.rv-tools { display:grid; gap:10px; }
+.rv-tools .rv-plan { height:auto; background:#172d29; border-radius:6px; cursor:ns-resize; }
+.rv-stats,.rv-step,.rv-adjust { display:grid; align-items:center; gap:6px; font-variant-numeric:tabular-nums; }
+.rv-stats { grid-template-columns:repeat(3,1fr); text-align:center; color:var(--app-muted); font-size:.87em; }
+.rv-step { grid-template-columns:44px minmax(70px,1fr) 44px minmax(62px,.72fr); text-align:center; }
+.rv-adjust { grid-template-columns:1fr 44px 56px 44px; }
+.rv-adjust output { text-align:center; font-weight:700; }
+.rv-tools .ww-button { padding:6px; }
+.rv-tools p { margin:0; }
+.rv-tools [role="alert"] { color:#ffc165; }

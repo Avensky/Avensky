@@ -19,34 +19,58 @@
 .creator-color-channels .menu-secondary-hint { padding-inline: 2px; }
 .creator-color-channels .menu-secondary-hint:empty { display: none; }
 
+/* One card layout is used by creation and Wardrobe. Labels remain visible on
+   touch/controller surfaces; texture previews do not create a WebGL canvas. */
+.welcome-creator .creator-panel:has(> .creator-preview-field[data-color-field]) {
+  display: flex; flex-direction: column; overflow: clip;
+}
+.welcome-creator .creator-panel > :is(.creator-panel-title, .creator-color-channels) { flex: none; }
+.welcome-creator .creator-preview-field[data-color-field] {
+  display: flex; flex-direction: column; min-height: 0;
+}
+.welcome-creator :is(.creator-preview-caption, .creator-mix) { flex: none; }
+.welcome-creator .creator-color-options { flex: 1 1 auto; min-height: 0; }
 .creator-panel .creator-color-options {
-  display: flex; flex-wrap: wrap; align-content: start; gap: clamp(4px,.55vw,8px);
-  overflow: visible; touch-action: pan-y;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content; align-content: start; gap: clamp(4px,.6vw,9px);
+  overflow-x: hidden; overflow-y: auto; min-height: 0; touch-action: pan-y;
+  scrollbar-width: thin; overscroll-behavior: contain;
 }
-.creator-panel .creator-color-options.creator-swatches .creator-option {
-  flex: 0 0 clamp(44px,4.2vw,58px); aspect-ratio: 1; min-height: 44px;
+.creator-panel .creator-appearance-card {
+  --frame-cut-tl: clamp(12px, 1.7vw, 24px);
+  --frame-top-cut: 4px; --frame-bottom-cut: 4px;
+  display: grid; grid-template-rows: auto 1fr; align-content: start;
+  place-items: stretch; min-width: 0; width: 100%; min-height: 44px;
+  text-align: start; overflow: hidden;
 }
-.creator-preset-sample {
-  width: 100%; height: 100%;
-  background:
-    repeating-linear-gradient(105deg,transparent 0 2px,#0002 3px,transparent 4px),
-    linear-gradient(145deg,var(--roots),var(--base) 36%,var(--highlights) 64%,var(--tips));
+.creator-appearance-picture {
+  position: relative; display: block; width: 100%; aspect-ratio: 1.5; overflow: hidden;
 }
-.creator-preview-field[data-color-field="eye_color"] .color-swatch {
-  width: 68%; height: 68%; border-radius: 50%;
-  background:
-    radial-gradient(circle at 36% 31%,#fff 0 5%,transparent 7%),
-    radial-gradient(circle,#171313 0 24%,var(--swatch-color) 29% 50%,color-mix(in srgb,var(--swatch-color),#131011 60%) 68%);
+.creator-appearance-picture .wardrobe-feature-preview { width: 100%; height: 100%; stroke: none; }
+.creator-appearance-label {
+  padding: .28rem .45rem; color: var(--garage-menu-ink);
+  font: 600 calc(clamp(.78rem, 1.1vw, 1rem) * var(--menu-text-scale, 1))/1.18 system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
-.creator-preview-field[data-color-field="eye_color"] .creator-check {
-  inset: 2px 3px auto auto; transform: none; font-size: .9rem;
+.creator-appearance-group {
+  grid-column: 1 / -1; margin: .35rem 0 .1rem;
+  color: var(--garage-menu-muted); font: 650 .85rem/1.2 system-ui, sans-serif;
 }
-.creator-panel .creator-style-options .creator-option {
-  flex: 1 1 64px; padding: 4px 6px; gap: 2px;
+.creator-appearance-group:first-child { margin-top: 0; }
+.creator-appearance-color {
+  position: absolute; inset: auto auto .35rem .35rem; width: 24%; height: .37rem;
+  box-shadow: 0 0 0 1px #1119; pointer-events: none;
 }
-.creator-style-options svg { width: 36px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
-.creator-eye-outline { opacity: .5; stroke-width: 1; }
-.creator-style-options .creator-check { font-size: .72rem; top: 3px; right: 4px; }
+.creator-appearance-status { padding: 0 .45rem .3rem; color: var(--garage-menu-muted); font-size: .72rem; }
+.creator-panel .creator-appearance-card .creator-check {
+  inset: .24rem .35rem auto auto; transform: none; font-size: 1rem; color: white;
+}
+.creator-panel .creator-appearance-card:is(:focus-visible,[aria-pressed="true"],[data-wardrobe-navigation-focus]) {
+  --frame-line-color: var(--garage-menu-accent); --frame-line-width: 2px;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .creator-panel .creator-color-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .creator-mix, .creator-mix-direction { display: flex; align-items: center; gap: 4px; pointer-events: auto; }
 .creator-mix > span { color: var(--garage-menu-muted); font-size: .88rem; margin-inline-end: auto; }

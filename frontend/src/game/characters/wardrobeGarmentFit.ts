@@ -43,6 +43,7 @@ import { prepareDressSleeves, rebuildCourtSleeves } from "./dressSleeves";
 import { fitKaftanSleeves } from "./kaftanSleeves";
 import { fitKaftanOuterTrim } from "./kaftanSurfaces";
 import { fitKaftanContour } from "./kaftanContour";
+import { fitKaftanFrontPanels } from "./kaftanFrontPanels";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
 
 export type WardrobeGarmentSource = { item: NonNullable<ReturnType<typeof getWardrobeGarment>>; scene: Object3D; authoredFit?: boolean };
@@ -693,6 +694,7 @@ export function prepareWardrobeGarments(
     if (kaftanSources) {
       fittedGarments.push(...fitKaftanOuterTrim(garmentMeshes, kaftanSources));
       if (full) fittedGarments.push(...fitKaftanContour(garmentMeshes, full, item.id));
+      fittedGarments.push(...fitKaftanFrontPanels(garmentMeshes, item.id));
       const sleeves = fitKaftanSleeves(garmentMeshes, kaftanSources);
       if (sleeves) {
         fittedGarments.push(...sleeves.geometries);
