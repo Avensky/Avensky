@@ -2,26 +2,36 @@ import { Mesh, SRGBColorSpace, Texture, type Material, type Object3D } from "thr
 import catalog from "../../../../packages/wardrobe-catalog/eye-textures.json";
 import { assetUrl } from "../../assets/runtimeAssets";
 import type { CharacterLook } from "./characterCatalog";
+import { beginAuthoredEyeLoad } from "./authoredEyeStatus";
 
 /** Original, unmodified eyeball color maps. Material clones own the selection. */
 export const AUTHORED_EYES = catalog;
 export const authoredEye = (id?: string) => AUTHORED_EYES.find(option => option.id === id);
 
+export { AUTHORED_IRIS_TINT_GLSL, NATIVE_IRIS_REFERENCE } from "./irisPigment";
+
 export async function loadEyeTexture(url: string): Promise<Texture> {
-  const response = await fetch(assetUrl(url));
-  if (!response.ok) throw new Error(`Eye texture could not be loaded (${response.status})`);
-  // ImageBitmap works in the portrait worker as well as the live garage. The
-  // original GLTF maps use image-down UVs and GPU sRGB decoding, exactly once.
-  const bitmap = await createImageBitmap(await response.blob(), {
-    imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none",
-  });
-  const texture = new Texture(bitmap);
-  texture.name = url;
-  texture.colorSpace = SRGBColorSpace;
-  texture.flipY = false;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+  const finish = beginAuthoredEyeLoad(url);
+  try {
+    const response = await fetch(assetUrl(url));
+    if (!response.ok) throw new Error(`Eye texture could not be loaded (${response.status})`);
+    // ImageBitmap works in the portrait worker as well as the live garage. The
+    // original GLTF maps use image-down UVs and GPU sRGB decoding, exactly once.
+    const bitmap = await createImageBitmap(await response.blob(), {
+      imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none",
+    });
+    const texture = new Texture(bitmap);
+    texture.name = url;
+    texture.colorSpace = SRGBColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    finish("loaded");
+    return texture;
+  } catch (error) {
+    finish("unavailable");
+    throw error;
+  }
 }
 
 type Lease = { texture: Promise<Texture>; release: () => void };
@@ -74,6 +84,7 @@ export function createAuthoredEyeSelection(
   applyTexture: (texture: Texture) => void,
   applyLegacy: (look: CharacterLook) => void,
   cache: Cache = textures,
+  restoreOriginal?: () => void,
 ): EyeSelection {
   let generation = 0, disposed = false, requested = "", activeId = "";
   let active: Lease | undefined, pending: Lease | undefined;
@@ -105,7 +116,11 @@ export function createAuthoredEyeSelection(
       lease.release();
       if (version !== generation || disposed) return;
       pending = undefined;
-      requested = activeId;
+      if (restoreOriginal) {
+        restoreOriginal();
+        active?.release(); active = undefined;
+        requested = activeId = "";
+      } else requested = activeId;
     });
   };
   return Object.assign(select, { ready: () => ready, dispose() {

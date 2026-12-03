@@ -24,7 +24,7 @@ export function styleLook(style: typeof styles[number], body: CharacterBody) {
 /** Starter kits own the outfit and its emotes. Appearance choices belong to the player. */
 export function applyCreatorWardrobe(starter: CharacterChoice, previous?: CharacterChoice): CharacterChoice {
   const kit = starter.appearance ?? characterAppearance(starter);
-  if (!previous) return { ...starter, appearance: { ...kit, makeup: "rose" } };
+  if (!previous) return { ...starter, appearance: { ...kit, makeup: starter.id === ROOK_ID ? "none" : "rose" } };
   const previousLook = characterAppearance(previous);
   // A wardrobe change on the same rig also preserves a saved private
   // hairstyle when its assets are temporarily unavailable on this device.

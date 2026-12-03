@@ -6,7 +6,9 @@ import hair from "./bodyArt/body-hair.webp";
 import makeup from "./bodyArt/body-makeup.webp";
 import tattoo from "./bodyArt/body-tattoo.webp?no-inline";
 import { AuthoredEyePreview } from "./AuthoredEyePreview";
+import { NativeEyePreview } from "./NativeEyePreview";
 import { authoredEye } from "./authoredEyes";
+import { ROOK_ID } from "./characterCatalog";
 
 type Feature = "hairstyle" | "hair" | "eyes" | "makeup" | "skin" | "brows";
 type Sheet = { src: string; columns: number; rows: number };
@@ -49,10 +51,11 @@ function PresetPigment({ x, y, palette }: { x: number; y: number; palette: HairP
 }
 
 /** One cached photograph per material. The transparent pigment matte reveals the requested dye behind it. */
-export function BodyFeaturePreview({ feature, channel, tint, option, palette }: {
-  feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette;
+export function BodyFeaturePreview({ feature, channel, tint, option, palette, characterId }: {
+  feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette; characterId?: string;
 }) {
   if (channel === "eye_color" && authoredEye(option)) return <AuthoredEyePreview id={option!} wardrobe />;
+  if (channel === "eye_color" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
   const { sheet, index, reference }: Cell = feature === "tattoo"
     ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
     : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };

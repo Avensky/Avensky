@@ -54,7 +54,9 @@ Display character names with an initial capital for each part, as in **Vesper Ve
 
 ## From character creation to garage customization
 
-The creator took the fitting room’s visual choices and gave each decision its own tab. Go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+The creator took the fitting room’s visual choices and gave each decision its own tab. Both starter bodies go from Gender → Looks → Skin tone → Hairstyle → Hair color → Eyebrow color → Eyes → Makeup → Personality. The last step includes the player’s name. Personality changes starter clothing and gestures while retaining earlier appearance choices. After creation, Character → Style describes the character’s saved gender, personality, starter style and associated gestures. Wardrobe opens on Apparel and keeps Body and Accessories beside it in the left header. Keep outfit try-on and equip operations tied to the active character’s identity. Describe additional career or mission bonuses here when the game actually grants them.
+
+Creation and Wardrobe Body use the same appearance cards, visible shade labels and option catalog for skin, brows, eyes and makeup. Keep the original eye detail in natural-color previews and keep unavailable texture choices visible with an explanation. A body switch retains the active makeup choice in the picker even if it is normally hidden on the other body; visiting a field never rewrites the saved draft.
 
 Apply the same pattern when adding a garage option.
 

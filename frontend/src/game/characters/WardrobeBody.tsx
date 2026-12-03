@@ -8,7 +8,7 @@ import { useRookDorian } from "./rookVisualState";
 import { CreatorHairstyles } from "../welcome/CreatorHairstyles";
 import { CreatorOption } from "../welcome/CreatorOption";
 import { BodyFeaturePreview } from "./BodyFeaturePreview";
-import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, availableHairStyles, installedHairStyles, hairstylePreviewLabel,
+import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, characterMakeupOptions, characterMakeupValue, availableHairStyles, installedHairStyles, hairstylePreviewLabel,
   type CharacterAppearance, type CharacterChoice } from "./characterCatalog";
 import { focusWardrobeFeature } from "./characterPreviewStore";
 import type { WardrobeNavigation } from "./DressingRoom";
@@ -24,12 +24,12 @@ type BodySection = keyof typeof sections;
 const selectedOption = '[data-creator-option][aria-pressed="true"]';
 
 type AppliedValue = { label?: string; color?: string };
-function BodyTile({ feature, channel, title, tint, option, applied, note, ...button }: {
+function BodyTile({ feature, channel, title, tint, option, applied, note, characterId, ...button }: {
   feature: BodySection; channel?: string; title: string; tint?: string; option?: string; note?: string;
-  applied?: AppliedValue;
+  applied?: AppliedValue; characterId?: string;
 } & Omit<ComponentProps<typeof GameButton>, "children">) {
   return <GameButton {...button} variant="custom" className="wardrobe-body-category chamfered-frame" aria-label={title} aria-description={note ?? applied?.label}>
-    <span className="wardrobe-body-picture"><BodyFeaturePreview feature={feature} channel={channel} tint={tint} option={option} /></span>
+    <span className="wardrobe-body-picture"><BodyFeaturePreview feature={feature} channel={channel} tint={tint} option={option} characterId={characterId} /></span>
     <span className="wardrobe-body-tile-label">{title}{applied?.color && <i aria-hidden="true" style={{ backgroundColor: applied.color }} />}</span>
     {note && <small className="wardrobe-body-note">{note}</small>}
   </GameButton>;
@@ -87,7 +87,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   }
 
   useImperativeHandle(navigation, () => ({ back }));
-  if (dorian && (section === "tattoo" || section === "makeup")) setSection(null);
+  if (dorian && section === "tattoo") setSection(null);
   useLayoutEffect(() => { focusWardrobeFeature(section); }, [section]);
   useLayoutEffect(() => () => focusWardrobeFeature(null), []);
   useLayoutEffect(() => {
@@ -120,8 +120,11 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     eyes: { color: look?.iris, label: options.eye_color.find(item => item.id === (appearance.eye_color ?? "original"))?.label },
     skin: { color: look?.skin, label: options.skin.find(item => item.id === appearance.skin)?.label },
     brows: { color: look?.brow ?? hairBase, label: options.brow_color.find(item => item.id === (appearance.brow_color ?? "original"))?.label },
-    makeup: { label: (["makeup", "eyeshadow", "eyeliner"] as const).flatMap(key =>
-      options[key].filter(item => item.id !== "none" && item.id === appearance[key]).map(item => item.label)).join(", ") || "No makeup" },
+    makeup: { label: (["makeup", "eyeshadow", "eyeliner"] as const).flatMap(key => {
+      const value = key === "makeup" ? characterMakeupValue(choice.id, appearance.makeup) : appearance[key];
+      const items = key === "makeup" ? characterMakeupOptions(choice.id, value) : options[key];
+      return items.filter(item => item.id !== "none" && item.id !== "rose" && item.id === value).map(item => item.label);
+    }).join(", ") || "No makeup" },
   };
   const channelTint: Partial<Record<ColorChannel, string>> = {
     base: shownDye?.base ?? hairBase, roots: shownDye?.roots ?? hairBase, highlights: shownDye?.highlights ?? hairBase,
@@ -138,7 +141,9 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     </header>}
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
-        {(Object.keys(sections) as BodySection[]).filter(id => !dorian || (id !== "tattoo" && id !== "makeup")).map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]}
+        {(Object.keys(sections) as BodySection[]).filter(id => !dorian || id !== "tattoo").map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]} characterId={choice.id}
+          channel={id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : undefined}
+          option={id === "eyes" ? appearance.eye_color ?? "original" : undefined}
           note={id === "tattoo" && !tattoosAvailable ? "Server update required" : undefined}
           data-body-section={id} disabled={disabled || (id === "tattoo" && !tattoosAvailable)} onPress={() => openSection(id)} />)}
       </div>
@@ -166,7 +171,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
       </div>)}
     </div> : chooseChannel && colorStep ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label={title + " channels"}>
-        {channels.map(key => <BodyTile key={key} feature={colorStep} channel={key} title={colorChannelLabels[key]}
+        {channels.map(key => <BodyTile key={key} feature={colorStep} channel={key} title={colorChannelLabels[key]} characterId={choice.id}
           tint={channelTint[key]} option={key === "eyeliner" ? appearance.eyeliner : undefined}
           data-creator-channel={key} disabled={disabled} onPress={() => {
             focusTarget.current = selectedOption; setChannel(key);
@@ -192,12 +197,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
         </CreatorOption>)}
       </div>}
       {colorStep && field && <CreatorColors step={colorStep} choice={colorChoice} onChoice={pickColor} busy={disabled}
-        wardrobeField={{ channel: field, renderSample: (option, preset) => <>
-          <BodyFeaturePreview feature={colorStep} channel={field} option={option.id} tint={option.color} palette={preset} />
-          {option.color && <span className="wardrobe-color-chip" aria-hidden="true" style={{
-            background: preset ? `linear-gradient(90deg,${preset.roots} 25%,${preset.base} 25% 50%,${preset.highlights} 50% 75%,${preset.tips} 75%)` : option.color,
-          }} />}
-        </> }} />}
+        wardrobeField={{ channel: field }} />}
     </div>}
     {section === "hairstyle" && (hairDetail || pendingHair) && <ItemPreviewActions
       onEquip={(!hairDetail || hairDetail === appearance.hair) && itemActions.onEquip ? () => {

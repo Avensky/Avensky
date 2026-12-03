@@ -34,7 +34,8 @@ import { getWardrobeGarment, wardrobeGarmentModelUrl, wardrobeRemovalPieces, war
 import { getHairSkeleton, getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
 import { prepareBodyTattoo } from "./bodyTattoo";
 import { shareCharacterSkeletons } from "./characterSkeletons";
-import { applyRookDorianColors, prepareRookDorian, prepareRookIrisColors } from "./rookDorian";
+import { applyRookDorianColors, prepareRookDorian } from "./rookDorian";
+import { prepareRookFaceColors } from "./rookFaceColors";
 import { prepareRookShirtFit } from "./rookShirtFit";
 import { disposeAuthoredEyes } from "./authoredEyes";
 import { applyLightSkinTone } from "./skinPigments";
@@ -217,7 +218,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     }
   }
   const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
-  const applyFaceColors = rookDorian ? prepareRookIrisColors(root) : prepareVillagerFaceColors(materials.values(), female);
+  const applyFaceColors = rookDorian ? prepareRookFaceColors(root) : prepareVillagerFaceColors(materials.values(), female);
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
