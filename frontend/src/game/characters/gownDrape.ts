@@ -138,9 +138,11 @@ export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
   const radial = new Ray();
   const geometries: BufferGeometry[] = [];
   for (const mesh of meshes) {
-    // The court skirt has long triangles across the seat. Give the hip bend actual
-    // vertices before assigning the same continuous weights as the shorts.
-    const split = mesh.name === "CLOTH_MEDIEVAL_04_5_0" && needsSeatSubdivision(mesh.geometry, .85)
+    // Add rings before skinning so long triangles cannot bridge the knee or hip
+    // bend while the adjacent layer follows its curve.
+    const layeredRibbon = mesh === ribbonOverdress || mesh.name === "CLOTH_MEDIEVAL_03_2_0";
+    const split = layeredRibbon ? splitSkirtForBends(mesh.geometry, [-Infinity, .42, .50, .58, .68, .76, .84, .92, 1.00, Infinity])
+      : mesh.name === "CLOTH_MEDIEVAL_04_5_0" && needsSeatSubdivision(mesh.geometry, .85)
       ? splitSkirtForBends(mesh.geometry, [-Infinity, .85, Infinity]) : undefined;
     const source = split ?? mesh.geometry, position = source.getAttribute("position");
     const ribbonBase = shell && mesh.name === "CLOTH_MEDIEVAL_03_2_0";
@@ -157,9 +159,12 @@ export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
         const radius = radial.direction.length();
         radial.direction.normalize();
         const cover = shell.raycastFirst(radial, DoubleSide);
-        if (cover && radius > cover.distance - .015) {
+        // Leave bend allowance at the rear hip, where the outer panel rolls over the seat.
+        const clearance = .015 + .025 * MathUtils.smoothstep(-radial.direction.z, .15, .8)
+          * MathUtils.smoothstep(y, .80, .92) * (1 - MathUtils.smoothstep(y, 1.01, 1.10));
+        if (cover && radius > cover.distance - clearance) {
           geometry ??= source.clone();
-          const inset = Math.max(.025, cover.distance - .015);
+          const inset = Math.max(.025, cover.distance - clearance);
           geometry.getAttribute("position").setXYZ(i, radial.direction.x * inset, y, .018 + radial.direction.z * inset);
           reshaped = true;
         }
@@ -167,7 +172,7 @@ export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
       if (y >= 1.045) continue;
       geometry ??= source.clone();
       if (mesh === shorts) geometry.getAttribute("position").setXYZ(i, x * .70, y, .018 + (z - .018) * .70);
-      if (mesh !== shorts && z < -.02) {
+      if (mesh !== shorts && !mesh.name.startsWith("CLOTH_LINEN_NIGHTGOWN_") && z < -.02) {
         const ease = MathUtils.smoothstep(y, .66, .80) * (1 - MathUtils.smoothstep(y, .92, 1.04))
           * MathUtils.smoothstep(-z, .02, .09);
         if (ease > 0) {

@@ -179,7 +179,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(featuredHair(), "natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
     assert.equal(button("Side-swept short"), undefined);
-    assert.ok(button("Loose Curl Mane"), "the Curly fits remain available for review");
+    assert.ok(!button("Loose Curl Mane"), "retired Curly fits stay out of the picker");
     await select("Space Buns & Loose Waves");
     assertHairstyleCaption("Space Buns & Loose Waves");
     assert.equal(featuredHair(), "Space_Buns");

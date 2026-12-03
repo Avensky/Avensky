@@ -1,6 +1,6 @@
 # Fitted hairstyles on staging
 
-The staging wardrobe has 21 fitted cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are available for a final fit review. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+The staging wardrobe has 18 fitted cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Classic Braid
 
@@ -18,18 +18,6 @@ Creation and Wardrobe share the Classic Braid portrait in Warm Chestnut with
 white Top 05. Headless WebGL inspection covers the front, sides, back, crown,
 opposing 25-degree head turns, head tilt, Top 03 and Top 05, and original,
 dark and pale dyes. Physical-phone appearance and frame timing remain open.
-
-## Curly fit review
-
-The current private exports contain the original ringlets followed by a dense layer of scalp cards. The renderer recognizes the three verified layouts and draws the original ringlets with their existing skin weights and strand atlas. Each cut has its own hairline on Vesper’s animated head. The base and root dyes fill between the curls, with a fine feather that ends inside the traced temples, forehead and nape.
-
-| Fit | Ringlet triangles | Previous scalp triangles removed | Shape to inspect |
-| --- | ---: | ---: | --- |
-| Loose Curl Mane | 48,466 | 31,036 | Open forehead and shoulder-length curls on both sides |
-| Curly High Ponytail | 30,776 | 148,960 | Brushed-back front, exposed ears and full tail behind the tie |
-| Side-Swept Curls | 21,080 | 163,880 | Swept forelock above a close-cut asymmetric side |
-
-The local Loose Curl Mane uses Vesper’s marked forehead edge as a reference. Across the forehead, the roots follow a nearly level line with a 4 mm dip at the centre. They blend back into the traced edge at the temples. Overlapping strands from the original atlas follow the Face4 mesh and move with the head joint. The face shader fades in higher on the scalp, behind the strands. This adjustment preserves the crown height and the spread of the loose curls. This fit still needs review in the wardrobe.
 
 ## Space Buns & Loose Waves
 

@@ -4,6 +4,7 @@ import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
 export const BELL_SLEEVE_GOWN = "medieval-02";
 export const HOODED_GOWN = "medieval-05";
 export const LACED_LINEN_DRESS = "medieval-01";
+export const RIBBON_WAIST_GOWN = "medieval-03";
 export const LINEN_NIGHTGOWN = "linen-nightgown";
 export const LINEN_NIGHTGOWN_BINDING = "CLOTH_LINEN_NIGHTGOWN_1_1";
 export const LINEN_NIGHTGOWN_FABRIC = "CLOTH_LINEN_NIGHTGOWN_2_0";
@@ -46,6 +47,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
   if (!index || !skin || !normals || !body.hasAttribute("skinIndex") || !body.hasAttribute("skinWeight")) return;
   const arms = armSides(skeleton);
   const followsBody = usesLongGownFit(id);
+  const seatDepth = id === LINEN_NIGHTGOWN ? .012 : .039;
   const parts = [[], [], []] as number[][];
   const classifications = Uint8Array.from({ length: skin.count }, (_, vertex) => vertexArm(body, arms, vertex));
   for (let face = 0; face < index.count; face += 3) {
@@ -89,7 +91,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         if (seatEase || kneeEase) {
           fitted ??= source.clone();
           fitted.getAttribute("position").setXYZ(vertex, point.x * (1 + .065 * seatEase), point.y,
-            point.z - .039 * seatEase + .024 * kneeEase);
+            point.z - seatDepth * seatEase + .024 * kneeEase);
         }
         if (point.y <= (followsBody ? .77 : .90) || point.y >= 1.46) continue;
         const arm = vertexArm(source, arms, vertex);
@@ -139,7 +141,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         fitted ??= source.clone();
         point.addScaledVector(normal, adjustment);
         fitted.getAttribute("position").setXYZ(vertex, point.x * (1 + .065 * seatEase), point.y,
-          point.z - .039 * seatEase + .024 * kneeEase);
+          point.z - seatDepth * seatEase + .024 * kneeEase);
       }
       if (fitted) {
         if (joints && weights) {

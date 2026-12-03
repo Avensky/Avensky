@@ -4,10 +4,9 @@ import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
 import { fitWardrobeSurface } from "./wardrobeSurface";
 
 const separateBinding = .25;
-const hemSeam = .196;
 
 /** Tailor the binding from the same skinned surface as the skirt to give the seam one continuous edge. */
-export function fitLinenNightgownHem(binding: BufferGeometry, fabric: BufferGeometry) {
+export function fitBoundGownHem(binding: BufferGeometry, fabric: BufferGeometry, hemSeam = .196) {
   const bindingIndex = binding.getIndex(), bindingPosition = binding.getAttribute("position");
   const originalUv = binding.getAttribute("uv");
   if (!bindingIndex || !bindingPosition || !originalUv || !fabric.hasAttribute("uv")) return;
@@ -51,7 +50,9 @@ export function fitLinenNightgownHem(binding: BufferGeometry, fabric: BufferGeom
     const face = sample.faceIndex * 3;
     const a = atlasIndex.getX(face), b = atlasIndex.getX(face + 1), c = atlasIndex.getX(face + 2);
     triangle.setFromAttributeAndIndices(bindingPosition, a, b, c);
-    if (!triangle.getBarycoord(sample.point, bary)) bary.set(1, 0, 0);
+    // Project onto the source chart even at its edge. Clamping adjacent samples
+    // to the same UV collapses the normal-map tangents into black triangles.
+    if (!triangle.getBarycoord(point, bary)) bary.set(1, 0, 0);
     hemUv.setXY(i, originalUv.getX(a) * bary.x + originalUv.getX(b) * bary.y + originalUv.getX(c) * bary.z,
       originalUv.getY(a) * bary.x + originalUv.getY(b) * bary.y + originalUv.getY(c) * bary.z);
   }

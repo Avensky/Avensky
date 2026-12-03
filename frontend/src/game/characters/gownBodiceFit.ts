@@ -1,4 +1,4 @@
-import { MathUtils, Triangle, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
+import { DoubleSide, MathUtils, Ray, Triangle, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { rebuildShortSkirtFabricNormals } from "./shortSkirtFabric";
 import { blendGownSkin } from "./gownDrape";
@@ -139,4 +139,53 @@ export function fitGownTrim(meshes: readonly SkinnedMesh[], authored: ReadonlyMa
     surface.geometry.dispose();
   }
   return out;
+}
+
+/** Carry the raised cuff ribbons with the sleeve directly under them, including through an elbow bend. */
+export function fitRibbonCuffs(binding: SkinnedMesh, blouse: SkinnedMesh) {
+  const surface = wardrobeCoverageSurface(blouse.geometry, [.87, 1.23]);
+  if (!surface) return;
+  const index = surface.geometry.getIndex()!, sleeve = blouse.geometry.getAttribute("position");
+  const source = binding.geometry, positions = source.getAttribute("position");
+  const point = new Vector3(), bary = new Vector3(), triangle = new Triangle(), ray = new Ray();
+  let fitted: BufferGeometry | undefined;
+  for (const side of ["l", "r"]) {
+    const joints = ["upperarm", "lowerarm", "hand"].map(name =>
+      binding.skeleton.bones.findIndex(bone => bone.name === name + "_" + side));
+    if (joints.includes(-1)) continue;
+    const [shoulder, elbow, wrist] = joints.map(joint =>
+      new Vector3().setFromMatrixPosition(binding.skeleton.boneInverses[joint].clone().invert()));
+    const upper = elbow.clone().sub(shoulder), lower = wrist.clone().sub(elbow);
+    const offset = new Vector3();
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i);
+      if (point.x * Math.sign(wrist.x) < .22 || point.y < .87 || point.y > 1.23) continue;
+      const above = offset.subVectors(point, elbow).dot(lower) < 0;
+      const axis = above ? upper : lower, start = above ? shoulder : elbow;
+      const along = offset.subVectors(point, start).dot(axis) / axis.lengthSq();
+      ray.origin.copy(start).addScaledVector(axis, along);
+      ray.direction.subVectors(point, ray.origin);
+      const radius = ray.direction.length();
+      if (radius < .008) continue;
+      ray.direction.normalize();
+      const hits = surface.raycast(ray, DoubleSide, Math.max(0, radius - .035), radius + .035);
+      const hit = hits.sort((a, b) => b.distance - a.distance)[0];
+      if (hit?.faceIndex == null) continue;
+      const face = hit.faceIndex * 3;
+      const vertices = [index.getX(face), index.getX(face + 1), index.getX(face + 2)];
+      triangle.setFromAttributeAndIndices(sleeve, vertices[0], vertices[1], vertices[2]);
+      if (!triangle.getBarycoord(hit.point, bary)) continue;
+      fitted ??= source.clone();
+      ray.at(hit.distance + .0035, point);
+      fitted.getAttribute("position").setXYZ(i, point.x, point.y, point.z);
+      blendGownSkin(fitted, i, triangleWeights(blouse.geometry, vertices, bary, 1), 0);
+    }
+  }
+  surface.geometry.dispose();
+  if (fitted) {
+    rebuildShortSkirtFabricNormals(source, fitted);
+    fitted.computeBoundingBox();
+    fitted.computeBoundingSphere();
+  }
+  return fitted;
 }
