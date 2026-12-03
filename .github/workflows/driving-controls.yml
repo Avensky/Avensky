@@ -34,6 +34,10 @@ on:
       - "frontend/src/game/preview/garageParkingStore.ts"
       - "frontend/src/game/preview/garageParkingCamera.ts"
       - "frontend/src/game/preview/garageBoarding.ts"
+      - "frontend/src/game/preview/garageCockpit.ts"
+      - "frontend/src/game/preview/garageDriveMotion.ts"
+      - "frontend/src/game/preview/garageStations.ts"
+      - "frontend/src/game/characters/garageEmotes.ts"
       - "frontend/src/game/preview/RosterGaragePreview.tsx"
       - "frontend/src/components/controller/ControllerGuide.tsx"
       - "frontend/src/performance/PerformanceOverlay.tsx"
@@ -47,6 +51,9 @@ on:
       - "frontend/tests/fixtures/combatRoom.mjs"
       - "frontend/tests/menu-routing.test.mjs"
       - "frontend/tests/garage-drive-controls.test.mjs"
+      - "frontend/tests/garage-entry.test.mjs"
+      - "frontend/tests/hub-vehicle-transition.test.mjs"
+      - "frontend/tests/fixtures/villager-*-rig.json"
       - "frontend/tests/capture-controls.test.mjs"
       - "frontend/tests/controller-drive.test.mjs"
       - "frontend/tests/mobile-driver-station.test.mjs"
@@ -68,7 +75,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm --prefix frontend ci
-      - name: Verify input ownership, visible controls and contextual actions
+      - name: Verify input ownership, vehicle entry and contextual actions
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
@@ -76,6 +83,8 @@ jobs:
           tests/context-actions*.test.mjs
           tests/menu-routing.test.mjs
           tests/garage-drive-controls.test.mjs
+          tests/garage-entry.test.mjs
+          tests/hub-vehicle-transition.test.mjs
           tests/capture-controls.test.mjs
           tests/controller-drive.test.mjs
           tests/mobile-driver-station.test.mjs
