@@ -8,16 +8,18 @@ const nativeCuts = new Set([
 ]);
 
 export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, material: MeshStandardMaterial) {
-  const native = nativeCuts.has(cut) && material.name === "Wave strands";
-  const mia = cut === "Mia_01" && material.name !== "Mia ponytail tie" && !material.transparent;
+  const rook = cut.startsWith("Rook_");
+  const recipe = rook ? cut.slice(5) + "_01" : cut;
+  const native = nativeCuts.has(recipe) && material.name === "Wave strands";
+  const mia = recipe === "Mia_01" && material.name !== "Mia ponytail tie" && !material.transparent;
   const miaCards = mia && material.alphaTest > 0 && !!material.map;
   const miaStrands = mia && material.alphaTest === 0;
   if (!native && !miaCards && !miaStrands) return;
   const groom = geometry.getAttribute("_avensky_groom");
   if (groom?.itemSize !== 3 || groom.count !== geometry.getAttribute("position")?.count) return;
 
-  const flora = cut === "Flora_01";
-  const lowBuns = cut === "Camille_01";
+  const flora = recipe === "Flora_01";
+  const lowBuns = recipe === "Camille_01";
   const rearFall = cut === "Sophie_01";
   material.roughness = Math.max(material.roughness, .82);
   if (native) material.side = FrontSide;
@@ -29,18 +31,18 @@ export function softenHairStrandLighting(cut: string, geometry: BufferGeometry, 
   }
   const prepare = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => cacheKey + `|strand-finish-v2:${native},${flora},${lowBuns},${rearFall},${miaCards}`;
+  material.customProgramCacheKey = () => cacheKey + `|strand-finish-v3:${rook},${native},${flora},${lowBuns},${rearFall},${miaCards}`;
   material.onBeforeCompile = function (shader, renderer) {
     prepare.call(this, shader, renderer);
     if (!miaCards) shader.vertexShader = shader.vertexShader.replace("#include <beginnormal_vertex>", `
       #include <beginnormal_vertex>
-      vec3 lockNormal = position - vec3(0.0, 1.56, 0.006);
+      vec3 lockNormal = position - vec3(${rook ? "-0.0016, 1.667, 0.043" : "0.0, 1.56, 0.006"});
       lockNormal.y = max(0.0, lockNormal.y) * 0.92;
       lockNormal.z *= 0.78;
       ${lowBuns ? `
         // Light each bun around its own center in the bind pose.
         if (abs(_avensky_groom.z - 7.0) < 0.5) {
-          vec3 bunCenter = vec3(mix(-0.086, 0.088, step(0.0, position.x)), 1.522, -0.058);
+          vec3 bunCenter = vec3(mix(-0.086, 0.088, step(0.0, position.x)), ${rook ? "1.629, -0.021" : "1.522, -0.058"});
           lockNormal = position - bunCenter;
         }
       ` : ""}

@@ -25,7 +25,8 @@
     "url": "/models/characters/female/wardrobe/alpha/mia-braided-ponytail.glb",
     "sha256": "7e71285a8d25fc9ce3b5f5aea6351997519aeef035087effd3670fa5e1423f3a",
     "size": 16662792,
-    "editableGroom": true
+    "editableGroom": true,
+    "pairedHair": "Rook_Mia"
   },
   {
     "id": "Space_Buns",
@@ -60,7 +61,8 @@
     "url": "/models/characters/female/wardrobe/alpha/sleek-side-part-bob.glb",
     "sha256": "6905e7899ab836651090b8618571762c5b001d72902900bc561c6c632760241e",
     "size": 3634384,
-    "previewFromFile": true
+    "previewFromFile": true,
+    "pairedHair": "Rook_Bridget"
   },
   {
     "id": "Camille_01",
@@ -69,7 +71,8 @@
     "url": "/models/characters/female/wardrobe/alpha/face-framing-low-buns.glb",
     "sha256": "a6608ad003ac4a11aa69084ad2d49805757ecc3a1ce086cb2e60cf2f7f402d33",
     "size": 3582984,
-    "previewFromFile": true
+    "previewFromFile": true,
+    "pairedHair": "Rook_Camille"
   },
   {
     "id": "Elara_01",
@@ -159,6 +162,369 @@
     "url": "/models/characters/female/wardrobe/alpha/flipped-collarbone-bob.glb",
     "sha256": "98e2856e9ce2012bb41817cf743eda77544a37991e6e09ef77fa7a7e7ee7313e",
     "size": 6728252,
+    "previewFromFile": true,
+    "pairedHair": "Rook_Yuki"
+  },
+  {
+    "id": "RCut_01",
+    "label": "Swept Layers",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_01",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-01.glb",
+    "sha256": "6d03cd1bf62e65f5514834adfca7ba43fea7738dc3c2a6055c61177a0e70f270",
+    "size": 1117812,
+    "pairedHair": "VCut_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_02",
+    "label": "Spiked Topknot",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_02",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-02.glb",
+    "sha256": "77d8546ac8b5ba496e8b75bf3259732c03628cff17b665bd94ead648dd50552e",
+    "size": 1310032,
+    "pairedHair": "VCut_02",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_03",
+    "label": "High Straight Ponytail",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_03",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-03.glb",
+    "sha256": "a656ec439c07354b6b3be9dc8e8409437cd9aff8f636fd815612bdb8e3919f0d",
+    "size": 1307952,
+    "pairedHair": "VCut_03",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_04",
+    "label": "Flipped Center Part",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_04",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-04.glb",
+    "sha256": "87291d060a4f02d846d092bb02a4020f41144825ad65693481c97e42e5bdefe1",
+    "size": 1827592,
+    "pairedHair": "VCut_04",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_05",
+    "label": "Round Curtain Crop",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_05",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-05.glb",
+    "sha256": "7cf3b8ed5c8c4620dbc9cf5f194876284027e8970e81eb5bafe171082375dbfd",
+    "size": 1715076,
+    "pairedHair": "VCut_05",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_06",
+    "label": "Textured Caesar",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_06",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-06.glb",
+    "sha256": "3b9494194298619b31798cec703c3e5e8d1d72b97f6dc889a416878088fbcf02",
+    "size": 1806616,
+    "pairedHair": "VCut_06",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_08",
+    "label": "Tied Locs",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_08",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-08.glb",
+    "sha256": "3d0c3efa893f51eb570593f94b3f1785cb650b7c913dcfedf8076e28bf199304",
+    "size": 1321376,
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_10",
+    "label": "Broken Side Part",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_10",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-10.glb",
+    "sha256": "addc516831eeb030686b6acb829e6326426bf87d003a81380c7707d9358d2b45",
+    "size": 2128976,
+    "pairedHair": "VCut_10",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_13",
+    "label": "High Knot",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_13",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-13.glb",
+    "sha256": "11d6f81fbc240a7507d5e0d0946f5c7a9d06abe80308fdb415fb3f28317148ba",
+    "size": 1270336,
+    "pairedHair": "VCut_13",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_14",
+    "label": "Loose Shoulder Waves",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_14",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-14.glb",
+    "sha256": "0b1ee4759ba65a269d302870c00a0d3c417697428f7470f6454d28b94e7824bd",
+    "size": 1246172,
+    "pairedHair": "VCut_14",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_15",
+    "label": "Curtain Tieback",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_15",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-15.glb",
+    "sha256": "93c1fdf1782798de8c63b417b7cc81b65b1737864add6660f32d453f4d894e85",
+    "size": 1513104,
+    "pairedHair": "VCut_15",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_17",
+    "label": "Split Fringe",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_17",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-17.glb",
+    "sha256": "ac43980dcf1ee6cc109c4da5608649c51523aaec0dab7aa17d086f6769fb63a5",
+    "size": 1432608,
+    "pairedHair": "VCut_17",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_18",
+    "label": "Feathered Mullet",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_18",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-18.glb",
+    "sha256": "f57e230467c3f9ab3ae4228a9ee032698a578fa22d11ea6b5379aafa9f481acc",
+    "size": 2096364,
+    "pairedHair": "VCut_18",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_19",
+    "label": "Swept Back Ponytail",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_19",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-19.glb",
+    "sha256": "ba6edf347dd43056b8e9bf5364f55c39230fecd98fbd3c7878336cc42f6c5e13",
+    "size": 1749328,
+    "pairedHair": "VCut_19",
+    "previewFromFile": true
+  },
+  {
+    "id": "RCut_20",
+    "label": "Messy Fringe",
+    "characterId": "jules-okafor",
+    "mesh": "RCut_20",
+    "url": "/models/characters/male/wardrobe/alpha/rcut-20.glb",
+    "sha256": "441ad8a68d355cb3d602391666ce3ecb12179c3fd661f57c92f1e8d00eb7c30b",
+    "size": 1493288,
+    "pairedHair": "VCut_20",
+    "previewFromFile": true
+  },
+  {
+    "id": "Rook_Bridget",
+    "label": "Sleek Side-Part Bob",
+    "characterId": "jules-okafor",
+    "mesh": "Rook_Bridget",
+    "url": "/models/characters/male/wardrobe/alpha/rook-bridget.glb",
+    "sha256": "06886500bb4f419f1ee84ec5a06beda492c605dd186e12fcd4a1013cef43d9b1",
+    "size": 3627232,
+    "pairedHair": "Bridget_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "Rook_Camille",
+    "label": "Face-Framing Low Buns",
+    "characterId": "jules-okafor",
+    "mesh": "Rook_Camille",
+    "url": "/models/characters/male/wardrobe/alpha/rook-camille.glb",
+    "sha256": "d0feedc88d2c197a5d85ecfccc46c8362bd3d0d930acdbb810036b37d9921ea3",
+    "size": 3527452,
+    "pairedHair": "Camille_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "Rook_Mia",
+    "label": "Braided Ponytail",
+    "characterId": "jules-okafor",
+    "mesh": "Rook_Mia",
+    "url": "/models/characters/male/wardrobe/alpha/rook-mia.glb",
+    "sha256": "6c3f512ae23616328f8bed2f85daeef5445207cb7775c876b00a0dfd36ab561b",
+    "size": 7445292,
+    "pairedHair": "Mia_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "Rook_Yuki",
+    "label": "Flipped Collarbone Bob",
+    "characterId": "jules-okafor",
+    "mesh": "Rook_Yuki",
+    "url": "/models/characters/male/wardrobe/alpha/rook-yuki.glb",
+    "sha256": "188ea1ce741e841ae256205c687090fcf182e9e9f22eeed7bf02a577827892bd",
+    "size": 6662768,
+    "pairedHair": "Yuki_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_01",
+    "label": "Swept Layers",
+    "characterId": "mara-vega",
+    "mesh": "VCut_01",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-01.glb",
+    "sha256": "463fa226264bffed0232822464606dcaf836a4838c57c2a5f347bb7bcc27e741",
+    "size": 1073180,
+    "pairedHair": "RCut_01",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_02",
+    "label": "Spiked Topknot",
+    "characterId": "mara-vega",
+    "mesh": "VCut_02",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-02.glb",
+    "sha256": "7a11fb13c2081e12a6984b276ca2246f8ab5673fe99602ccf8d521a9cd979617",
+    "size": 1264820,
+    "pairedHair": "RCut_02",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_03",
+    "label": "High Straight Ponytail",
+    "characterId": "mara-vega",
+    "mesh": "VCut_03",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-03.glb",
+    "sha256": "a663ae848e5e0260e29c13e17bde135b2b60ddf33c064921c1ece2b62128b2ef",
+    "size": 1261656,
+    "pairedHair": "RCut_03",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_04",
+    "label": "Flipped Center Part",
+    "characterId": "mara-vega",
+    "mesh": "VCut_04",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-04.glb",
+    "sha256": "70f0c77a2a3ccb8c586dc04d1adaddcd79ab099b7c8b8cca4bddb95cb37497f9",
+    "size": 1777484,
+    "pairedHair": "RCut_04",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_05",
+    "label": "Round Curtain Crop",
+    "characterId": "mara-vega",
+    "mesh": "VCut_05",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-05.glb",
+    "sha256": "5a8dba438eca31b540bf1a05cda492407ed354848dc4272c664690ede021ade4",
+    "size": 1666736,
+    "pairedHair": "RCut_05",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_06",
+    "label": "Textured Caesar",
+    "characterId": "mara-vega",
+    "mesh": "VCut_06",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-06.glb",
+    "sha256": "9524ec89fb403a2fe250012f0f5ea4b7fecc7c7e49e9760767d96293a91859fb",
+    "size": 1760684,
+    "pairedHair": "RCut_06",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_10",
+    "label": "Broken Side Part",
+    "characterId": "mara-vega",
+    "mesh": "VCut_10",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-10.glb",
+    "sha256": "e96af30cbdacdf9a3d2139f45af1ec3f18890d716f91cd59330589cc9a40434b",
+    "size": 2082756,
+    "pairedHair": "RCut_10",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_13",
+    "label": "High Knot",
+    "characterId": "mara-vega",
+    "mesh": "VCut_13",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-13.glb",
+    "sha256": "0d0382da70f92391d30acb962cfc74967411b49e976153e3186e744bf5b1045d",
+    "size": 1223760,
+    "pairedHair": "RCut_13",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_14",
+    "label": "Loose Shoulder Waves",
+    "characterId": "mara-vega",
+    "mesh": "VCut_14",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-14.glb",
+    "sha256": "827aabb480d0d2fe61f7d2e872f3fceb1aaa850ec266e2e59ece093c4648877a",
+    "size": 1201200,
+    "pairedHair": "RCut_14",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_15",
+    "label": "Curtain Tieback",
+    "characterId": "mara-vega",
+    "mesh": "VCut_15",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-15.glb",
+    "sha256": "4b14448b8759b01d8372d9e396abe90f9b943dce312d012637ef2e8d6f127b42",
+    "size": 1468212,
+    "pairedHair": "RCut_15",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_17",
+    "label": "Split Fringe",
+    "characterId": "mara-vega",
+    "mesh": "VCut_17",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-17.glb",
+    "sha256": "0bd3ed76f2eaec39257ec4fc8cb15335061590e0a34e03cd47832312849ec6f1",
+    "size": 1386464,
+    "pairedHair": "RCut_17",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_18",
+    "label": "Feathered Mullet",
+    "characterId": "mara-vega",
+    "mesh": "VCut_18",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-18.glb",
+    "sha256": "d78a7eab92104c61cbcd5d334b57673773a4c210253c325fa329e51a6db6f071",
+    "size": 2049988,
+    "pairedHair": "RCut_18",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_19",
+    "label": "Swept Back Ponytail",
+    "characterId": "mara-vega",
+    "mesh": "VCut_19",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-19.glb",
+    "sha256": "025603fac9966dba92a09f25bea36431a55e78aa1d2c97dc17e2603522201ecf",
+    "size": 1705144,
+    "pairedHair": "RCut_19",
+    "previewFromFile": true
+  },
+  {
+    "id": "VCut_20",
+    "label": "Messy Fringe",
+    "characterId": "mara-vega",
+    "mesh": "VCut_20",
+    "url": "/models/characters/female/wardrobe/alpha/vcut-20.glb",
+    "sha256": "4006a3562961784bf0fd5ad769d6c25988f4074039277d9dce412888001d2718",
+    "size": 1449420,
+    "pairedHair": "RCut_20",
     "previewFromFile": true
   }
 ]

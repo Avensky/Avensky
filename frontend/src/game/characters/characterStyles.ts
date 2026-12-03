@@ -26,11 +26,13 @@ export function applyCreatorWardrobe(starter: CharacterChoice, previous?: Charac
   const kit = starter.appearance ?? characterAppearance(starter);
   if (!previous) return { ...starter, appearance: { ...kit, makeup: "rose" } };
   const previousLook = characterAppearance(previous);
-  // A wardrobe change on the same female rig also preserves a saved private
+  // A wardrobe change on the same rig also preserves a saved private
   // hairstyle when its assets are temporarily unavailable on this device.
-  const keepSavedHair = previous.id === starter.id && starter.id === VILLAGER_ID;
-  const hair = keepSavedHair || availableHairStyles(starter.id).some(style => style.id === previousLook.hair)
-    ? previousLook.hair : starter.id === VILLAGER_ID ? "Village_Braid_01" : "natural";
+  const keepSavedHair = previous.id === starter.id;
+  const nextStyles = availableHairStyles(starter.id);
+  const paired = nextStyles.find(style => "pairedHair" in style && style.pairedHair === previousLook.hair);
+  const hair = keepSavedHair || nextStyles.some(style => style.id === previousLook.hair)
+    ? previousLook.hair : paired?.id ?? (starter.id === VILLAGER_ID ? "Village_Braid_01" : "natural");
   return { ...starter, appearance: {
     ...previousLook, hair, hair_groom: hair === previousLook.hair ? previousLook.hair_groom : undefined,
     face_shape: previous.id === starter.id ? previousLook.face_shape : undefined,
