@@ -4,9 +4,10 @@ use rapier3d::prelude::*;
 use crate::physics::PhysicsWorld;
 use crate::suspension_contact::{
     build_suspension_contact, cast_wheel_ground, planar_wheel_basis,
-    SuspensionContact, CONTACT_EPSILON,
+    SuspensionContact,
 };
-use crate::aven_tire::{solve_step, ControlInput, SolveContext, WheelId};
+use crate::aven_tire::{solve_step, ContactPatch, ControlInput, SolveContext, WheelId};
+use crate::aven_tire::brush_lite::{solve_brush_lite, BrushLiteConfig};
 use crate::aven_tire::solve::assess_drive;
 use crate::aven_tire::steering::{approach_steer_angle, solve_steering, SteeringConfig};
 use crate::aven_tire::kinematics;
@@ -41,6 +42,29 @@ fn steering_config(vehicle: &Vehicle) -> SteeringConfig {
         max_steer_angle: vehicle.config.max_steer_angle,
         ackermann: vehicle.config.ackermann,
     }
+}
+
+/// Reduce engine demand at the driven axle as cornering consumes its grip.
+fn cornering_throttle(ctx: &SolveContext, input: &ControlInput, patches: &[ContactPatch]) -> f32 {
+    if !ctx.tcs_enabled || input.throttle.abs() <= 0.01 || ctx.engine_force <= 0.0 {
+        return input.throttle;
+    }
+    let brush = BrushLiteConfig::default();
+    let mut remaining_force = 0.0;
+    let mut loaded = 0;
+    for patch in patches.iter().filter(|p| p.drive && p.grounded && p.normal_force >= 50.0) {
+        let lateral = solve_brush_lite(&brush, ctx, input, patch);
+        let capacity = patch.mu_lat * patch.normal_force * ctx.dt;
+        if capacity <= 0.0 { continue; }
+        let usage = (crate::aven_tire::v_mag(lateral) / capacity).clamp(0.0, 1.0);
+        remaining_force += patch.mu_long * patch.normal_force * (1.0 - usage * usage).sqrt();
+        loaded += 1;
+    }
+    if loaded == 0 { return input.throttle; }
+    // Compare equal per-wheel demand with the mean available at the loaded
+    // driven contacts. The tire solver still enforces each wheel's own limit.
+    let limit = remaining_force / loaded as f32 * ctx.driven_wheels / ctx.engine_force;
+    input.throttle.clamp(-limit, limit)
 }
 
 fn wheel_pose_rotation(
@@ -288,10 +312,15 @@ impl PhysicsWorld {
                 brake: brake.max(vehicle.powertrain.direction_brake), handbrake, steer: steer_input,
             };
             let traction = assess_drive(&ctx, &control, &contacts);
-            vehicle.cockpit.traction_active = traction.control_active;
+            let mut assisted = control;
+            if !vehicle.config.tracked {
+                assisted.throttle = cornering_throttle(&ctx, &control, &contacts);
+            }
+            vehicle.cockpit.traction_active = traction.control_active
+                || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
             let tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
-            } else {solve_step(&ctx, &control, &mut contacts).impulses};
+            } else {solve_step(&ctx, &assisted, &mut contacts).impulses};
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);
             vehicle.cockpit.observe_traction(dt, traction.grounded, slipping_drive, vehicle.powertrain.running);
@@ -404,7 +433,7 @@ impl PhysicsWorld {
             let mut trace_wheels = String::new();
             for wheel in wheels.iter_mut() {
                 let origin = pos * wheel.offset;
-                let reach = wheel.full_droop_length() + wheel.radius + CONTACT_EPSILON;
+                let reach = wheel.ground_ray_length();
                 let ground = cast_wheel_ground(
                     wheel, body, &self.query_pipeline, &self.bodies, &self.colliders, handle,
                     crate::physics::vehicle_collision_groups(false),
@@ -442,7 +471,7 @@ impl PhysicsWorld {
                     pos.rotation, raw_forward, ground.as_ref().filter(|_| vehicle.config.tracked).map(|hit| hit.ground_normal),
                     wheel.steer_angle,
                 );
-                let normal = vector![0.0, 1.0, 0.0];
+                let normal = ground.as_ref().map_or_else(Vector::y, |hit| hit.ground_normal);
                 let (forward, side) = planar_wheel_basis(raw_forward, normal);
                 let velocity = kinematics::point_velocity(
                     *body.linvel(), *body.angvel(), *body.center_of_mass(),
@@ -597,7 +626,7 @@ mod tests {
             let local = body.position().inverse_transform_point(&Point::from(snapshot.position));
             assert!((local.x - wheel.offset.x).abs() < 1.0e-4);
             assert!((local.z - wheel.offset.z).abs() < 1.0e-4);
-            assert!((snapshot.position[1] - snapshot.radius * roll.angle().cos()).abs() < 1.0e-4);
+            assert!((snapshot.position[1] - snapshot.radius).abs() < 1.0e-4);
             assert!(snapshot.grounded);
             let contact=snapshot.tire_contact.expect("loaded skid has a final ground contact");
             assert!(contact[1].abs()<1e-4);assert_eq!(&contact[3..6],&[0.,1.,0.]);assert_eq!(contact[6],0.8);
@@ -610,8 +639,7 @@ mod tests {
         }
         assert_eq!(world.debug_overlay.chassis[0].position, [20.0, height, 405.0]);
         assert_eq!(world.debug_overlay.suspension_rays.len(), 4);
-        // Decals use the measured slope normal, while the existing suspension
-        // force convention remains unchanged.
+        // Decals and wheel telemetry follow the measured road plane.
         for (_,collider) in world.colliders.iter_mut(){collider.set_rotation(Rotation::from_axis_angle(&Vector::x_axis(),0.03));}
         world.query_pipeline.update(&world.colliders);
         world.bodies[handle].set_translation(vector![0.,height,0.],true);
