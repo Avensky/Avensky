@@ -23,6 +23,14 @@ The template and installed source come from [`harborLoop.ts`](../frontend/src/wo
 
 The water envelope supplies room for future helicopter takeoff, hover, turns, bridge-clearance and carrier-approach tests without making every building larger. There is no implemented helicopter flight controller or pilotable helicopter configuration in this change. The pad and airspace are authored test geometry.
 
+## West Headland overlook
+
+Follow South Shoreline Avenue west from the workshop. Take the coast-side branch before the headland tunnel, near X −540, Z −202. Turn north up the ramp and park on the ocean side of the level turnout. Look west from X −631, Z −8. The platform is 21 m above the road and 29 m above mean water. Both approaches ease into a 15% grade. The original tunnel remains open.
+
+The liner is anchored at X −855, Z −24. Its procedural model and solid hull use the same World Builder transform. The deck and superstructure have stepped collision proxies. It is a stationary landmark. Passenger boarding, interiors, propulsion and cruise routes remain future work.
+
+See [storm review](WEATHER.md#harbor-storm-review) for repeatable weather times and the downhill drive.
+
 ## Existing watercraft on this map
 
 Hawaii and Louisiana use the six-point displacement model from the public physics crate. Each ship floats at its own draft. A stationary helm holds course. Build forward speed to turn, or coast with the engine off and steer while water is flowing past the rudder. Steering reverses when backing. Brake slows motion through the water. Both ships have their own fuel reserves for longer trips.
@@ -59,7 +67,7 @@ The docked Big E remains a fixed map object. It has no carrier propulsion, buoya
 
 Stable geographic group IDs support the new navigation:
 
-- `harbor-district` contains the shoreline roads, headland and helipad.
+- `harbor-district` contains the shoreline roads, headland, overlook and helipad.
 - `workshop-block` contains the forecourt, approach and nearby blockouts.
 - `harbor-workshop` contains the building shell pieces.
 - `harbor-empty-block` reserves an empty editable plot with explicit bounds.
@@ -81,7 +89,7 @@ Check the generated map without rewriting it:
 node scripts/build-harbor-loop.mjs --check
 ```
 
-The source with the off-road strip has 691 objects, 2,035 explicit parts and approximately 398 KB of compact map JSON. It stays below the live editor's stricter 2 MiB document, 2,048-object, 512 raw-box and 5 km cell limits. The map has no raw road/building boxes or additional base visual assets; its geometry is in the authored layout. The general authored-shape limit remains 16,384.
+The source with the overlook and passenger liner has 734 objects, 2,164 explicit parts and approximately 423 KB of compact map JSON. It stays below the live editor's stricter 2 MiB document, 2,048-object, 512 raw-box and 5 km cell limits. The map has no raw road/building boxes or additional base visual assets; its geometry is in the authored layout. The general authored-shape limit remains 16,384.
 
 Most surrounding space uses only water and seabed tiles. The carrier uses the existing installed asset; no new model pack is required. These are source geometry and payload budgets, not physical-device frame-time measurements.
 

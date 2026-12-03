@@ -1,4 +1,8 @@
 import { TerrainSurface, ScenicProps, scenicProp } from "./LandscapeMeshes";
+import { WetPavement } from "../../world/props/WetPavement";
+import { rainCover } from "../../world/rainCover";
+import { useWorldStore } from "../../store/world/worldStore";
+import { HarborLiner } from "../../world/props/HarborLiner";
 import { CoastalWater } from "../../world/props/CoastalWater";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
@@ -50,8 +54,10 @@ function ShapeInstances({
   wireframe,
   onSelect,
   glass = false,
+  pavement = false,
 }: {
   glass?: boolean;
+  pavement?: boolean;
   items: Instance[];
   shape: LayoutPart["shape"];
   wireframe: boolean;
@@ -98,14 +104,14 @@ function ShapeInstances({
           : undefined
       }
     >
-      <meshStandardMaterial
+      {pavement ? <WetPavement /> : <meshStandardMaterial
         roughness={glass ? .15 : .9}
         transparent={glass}
         opacity={glass ? .42 : 1}
         depthWrite={!glass}
         metalness={0.025}
         wireframe={wireframe}
-      />
+      />}
     </instancedMesh>
   );
 }
@@ -145,7 +151,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         .filter(
           (o) =>
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
-            (collisionOnly || wireframe || (o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
+            (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && scenicProp(o)) &&
             !o.road &&
             !o.model &&
@@ -160,10 +166,27 @@ export const LayoutInstances = memo(function LayoutInstances({
         ),
     [objects, exclude, collisionOnly, wireframe, live, detailed],
   );
-  const boxes = useMemo(
-    () => items.filter((i) => i.part.shape === "box" && (!detailed || i.item.piece!=="breakaway-glass")),
-    [items,detailed],
-  );
+  const map = useWorldStore(s => s.map);
+  const [boxes, pavement] = useMemo(() => {
+    const ordinary: Instance[] = [], roads: Instance[] = [];
+    // One additional batch for exposed pavement. Keep tunnel slabs, rails,
+    // lane paint and editor collision views on their existing materials.
+    const covered = live && detailed && map ? rainCover(map) : null;
+    for (const entry of items) {
+      const { item, part } = entry;
+      if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
+      if (covered && part === item.parts[0] && (item.piece === "excavated-road" ||
+          item.piece === "exchange-ramp" || item.piece === "harbor-forecourt")) {
+        const { position: [x, y, z], size } = partTransform(item, part);
+        if (!covered(x, y + size[1] / 2 + .1, z)) {
+          roads.push(entry);
+          continue;
+        }
+      }
+      ordinary.push(entry);
+    }
+    return [ordinary, roads];
+  }, [items, detailed, live, map]);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
   const decks = useMemo(() => items.filter(i => i.part.shape === "deck"), [items]);
   const wedges = useMemo(
@@ -181,12 +204,16 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!!scenery.pines.length && <ScenicProps items={scenery.pines} pine onSelect={onSelect}/>}
       {!!scenery.rocks.length && <ScenicProps items={scenery.rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
+      {detailed && objects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
+        <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
       <ShapeInstances
         items={boxes}
         shape="box"
         wireframe={wireframe}
         onSelect={onSelect}
       />
+      {pavement.length > 0 && <ShapeInstances items={pavement} shape="box" wireframe={false}
+        onSelect={onSelect} pavement />}
       {panes.length>0 && <ShapeInstances items={panes} shape="box" wireframe={false} glass onSelect={onSelect}/>}
       <ShapeInstances
         items={wedges}
@@ -346,6 +373,8 @@ export function PieceModel({
       )}
       {item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} wireframe={wireframe}/> :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece==="scenic-pine"}/> :
+       item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
+       <HarborLiner item={{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }} /> :
        item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :
        item.piece==="coastal-building" && !wireframe && !collisionOnly && !ghost ?
        <HarborBuildings items={[{...item,position:[0,0,0],size:[1,1,1],yaw:0}]} fallback={parts}/> :

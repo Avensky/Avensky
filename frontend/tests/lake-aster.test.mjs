@@ -5,6 +5,7 @@ import { terrainIndices, validateTerrain } from "../src/worldBuilder/document/te
 import { parseLayout, parseLayoutText, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { makeWorldProject, parseStoredWorldProject } from "../src/worldBuilder/state/worldProjectStorage.ts";
+import { rainShelter } from "../src/world/rainCover.ts";
 import { waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
@@ -55,6 +56,7 @@ test("Both directed laps close, with supported grades and dry road edges across 
     }
     const water = objects.filter(o => o.piece === "coastal-water-visual");
     assert.equal(waterSurfaceAt(water,0,0),-6);
+    const shelter = rainShelter(lakeMap(layout));
     const roads = objects.filter(o => o.piece === "excavated-road");
     for (const [i,r] of route.entries()) {
       const {a,b} = excavationRun(roads[i]);
@@ -65,6 +67,8 @@ test("Both directed laps close, with supported grades and dry road edges across 
       for (const offset of [-5,0,5]) {
         const [x,,z] = r.at(offset,a[1]);
         assert.equal(waterSurfaceAt(water,x,z),null);
+        const [nx,,nz] = route[(i+1)%route.length].at(offset,b[1]);
+        assert.equal(shelter((x+nx)/2,(a[1]+b[1])/2+1.5,(z+nz)/2),r.tunnel ? "tunnel" : "street");
       }
       const [x,,z] = r.shore;
       assert.equal(waterSurfaceAt(water,x,z),-6);

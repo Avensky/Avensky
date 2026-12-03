@@ -126,7 +126,22 @@ function tunnel(route: Section[], relief: number) {
     inside.push(at(6.1,y-.22)); outside.push(at(9,y-.22));
     lining.push(inside.reverse()); cover.push(outside);
   }
+  // The shared rain and audio queries read the existing roof pieces. Nest a
+  // narrow weather barrier between the curved lining and the ridge surface.
+  const roof = route.slice(enter,leave).map(({center:a},i) => {
+    const b = route[enter+i+1].center, dx = b[0]-a[0], dz = b[2]-a[2];
+    const span = Math.hypot(dx,dz);
+    // Overlap at bends but tuck the ends behind the two portal faces.
+    const before = i === 0 ? -.65 : .8, after = enter+i+1 === leave ? -.65 : .8;
+    const mid = mix(a,b,.5+(after-before)/(2*span));
+    mid[1] = Math.max(a[1],b[1]) + 7.3;
+    const barrier = colliderBox("aster-roof-"+i, "excavated-tunnel-roof", mid,
+      [10.6,.15,span+before+after], "#939490", Math.atan2(dx,dz)*180/Math.PI);
+    barrier.name = "Tunnel · weather barrier";
+    return barrier;
+  });
   return [
+    ...roof,
     terrainPatch("aster-vault", "Tunnel · vaulted lining", lining, "#939490", "tunnel-lining"),
     terrainPatch("aster-ridge", "Tunnel · ridge", cover, "#687b48"),
     ...[0,leave-enter].map((i,end) => terrainPatch("aster-portal-"+end, "Tunnel · portal "+(end+1),

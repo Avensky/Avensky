@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
-  Object3D, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector4 } from "three";
+  Object3D, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from "three";
 import { useFleetPoseReader, vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HULLS } from "../../vehicles/hullDimensions";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
 import { weatherAt, weatherPeriod } from "../weather";
+import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
 import { swells } from "../coastalWaves";
 import { daylight, worldSkyLighting } from "../worldSkyLighting";
@@ -63,7 +64,7 @@ const vertexShader = `
 
 const fragmentShader = `
   #include <fog_pars_fragment>
-  uniform vec3 horizon, zenith, sun;
+  uniform vec3 horizon, zenith, sun, strike;
   uniform float light, time;
   uniform sampler2D ripples;
   uniform vec4 vessel[2], motion[2];
@@ -115,6 +116,13 @@ const fragmentShader = `
       if (motion[i].z > .5) foam = max(foam, wake(vessel[i], motion[i], noise));
     }
     water = mix(water, sun * light, foam * smoothstep(-.54, .54, noise + .2));
+    // Only the wave facets facing the bolt reflect its bright trail.
+    if (strike.z > 0.) {
+      vec3 toward = normalize(vec3(strike.x, 96., strike.y) - vWorld);
+      float alignment = max(0., dot(toward, reflected));
+      float trail = pow(alignment, 48.) + .35 * pow(alignment, 8.);
+      water += vec3(.51, .68, 1.) * strike.z * (.07 + 1.25 * trail + .35 * foam);
+    }
     if (!gl_FrontFacing) water = mix(water, vTint * .35, .74);
     gl_FragColor = vec4(water, 1.);
     #include <tonemapping_fragment>
@@ -123,6 +131,7 @@ const fragmentShader = `
   }`;
 
 export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
+  const flash = useContext(StormFlashContext);
   const mesh = useRef<InstancedMesh>(null);
   const material = useRef<ShaderMaterial>(null);
   const preset = useWorldStore(s => s.map?.sky ?? "starry_night");
@@ -134,6 +143,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     return {
       ...UniformsUtils.clone(UniformsLib.fog),
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
+      strike: { value: new Vector3() },
       time: { value: 0 }, weatherTime: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
       sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
@@ -167,6 +177,8 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const seconds = vehiclePresentationSeconds(snapshot);
     const weather = weatherAt(seconds, camera.position.x, camera.position.z);
     const t = seconds % 240;
+    const strike = flash?.current;
+    uniforms.strike.value.set(strike?.x ?? 0, strike?.z ?? 0, strike?.level ?? 0);
     uniforms.weatherTime.value = seconds % weatherPeriod;
     uniforms.light.value = (preset === "foggy_day" ? 1 : .13) * (1 - .48 * weather.cloud);
     if (preset === "foggy_day") daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
