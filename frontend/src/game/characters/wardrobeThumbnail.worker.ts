@@ -1,6 +1,7 @@
 import { rebuildCourtSleeves } from "./dressSleeves";
 import { matchGarmentPanelDyes } from "./garmentPanelDyes";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
+import { prepareKaftanPortraitMaterials } from "./dressMaterials";
 import { LoadingManager, Vector3, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -53,6 +54,7 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
   const decoder = new DRACOLoader(manager).setDecoderPath("/draco/").setWorkerLimit(1);
   const loader = new GLTFLoader(manager).setDRACOLoader(decoder).setMeshoptDecoder(MeshoptDecoder);
   let model: ReturnType<typeof prepareVillager> | undefined;
+  let releaseKaftanMaterials: ReturnType<typeof prepareKaftanPortraitMaterials>;
   try {
     if (job.kind === "outfit") {
       model = await preparePortraitOutfit(job, loader);
@@ -64,8 +66,10 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
     applyFrontLacedTrim(source);
     rebuildCourtSleeves(source);
     matchGarmentPanelDyes(source);
+    releaseKaftanMaterials = prepareKaftanPortraitMaterials(source);
     return await renderPortraitImage(source, frameItem(source, job.nodes), 256);
   } finally {
+    releaseKaftanMaterials?.();
     model?.dispose();
     decoder.dispose();
   }
