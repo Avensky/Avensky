@@ -57,7 +57,24 @@ Existing night maps keep their night lighting. Their aurora also varies through 
 
 Use [nightSky.ts](../frontend/src/world/nightSky.ts) for the timing and [aurora.ts](../frontend/src/world/aurora.ts) for the curtain pattern. The night window reuses the existing light sources and environment texture. The aurora adds one sky draw while visible. Each wave facet evaluates its reflected ray in the existing water pass. Profile both passes on a physical phone before adding more layers.
 
+### From the driver's seat
+
+Park facing west toward the liner at the headland turnout. At **8:00** on the shared clock, look just above the mast. The cockpit and chase camera see the same curtains and wave reflections. Look up slightly if a roof edge cuts off the upper folds. Cloud and fog still hide the lights.
+
+[Visibility](../frontend/src/world/visibility.ts) follows camera height above the largest body of water, or world zero on dry maps. The fog thins smoothly between 12 and 40 m above that level. Heavy rain keeps most of its haze. The water shader uses the existing weather sample to darken waves under distant rain and leave mist beneath the overlook. Clear conditions retain the original far distance.
+
 ## Land tornado
+
+### World Builder routes
+
+Open **Routes → Storm Route** in a standalone district. Choose an existing sand or mud strip, or use **Add strip** and place a new one. Select **Enlarge to fit** on a small unlocked strip. The arrow points in the direction of travel and the shaded footprint includes the 10 m wind radius. Use **Enable tornado**, **Reverse path** or **Disable tornado**. Changes use the layout's undo history. **Tools → Test & Save** runs the map through server validation.
+
+- Start with a Harbor Loop draft and try Loose sand or Wet mud. Each makes a 70 m crossing. A new draft starts without a custom event. The installed course retains its longer two-surface path.
+- One flat, permanent strip per world supports the event. Its minimum size is 60 × 20 m. The path follows the long axis, up to 160 m, with a 10 m inset at each end. Moving or rotating the strip updates the path. Removing the strip removes its route.
+- Keep roads, roofs and other objects outside the swept rectangle. Leave at least 30 m between the centerline and every spawn. A blocked route stays editable in a local draft. Fix it or disable it before world export or a live test.
+- The layout stores only `tornadoRoute.objectId` and `reverse`. The [server](../avenlab-server/src/weather/route.rs) validates a single non-repeating tile and resolves its `tornado_route` snapshot. The browser uses those endpoints and surface height for the warning, wind, funnel and sound. Airflow beyond 3 m vertically stays at the ambient value. The shared timing below also applies to custom routes.
+
+### Installed course
 
 On the **installed Harbor Loop**, leave the workshop heading east on South Shoreline Avenue. Look toward the optional sand and mud strip on the water side. Stay on the pavement to watch the whole passage outside the extra wind. The tunnel, garage, team pads and the paved loop keep ordinary weather.
 
@@ -166,7 +183,9 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 - [x] Implement the [test-strip tornado](#land-tornado), advance warning, paved alternative, bounded lateral wind, shelter and spawn checks.
 - [x] Add a [night window](#aurora-night) over the bay with world-aligned curtains, wave reflections and reduced motion.
 - [ ] Compare a late join on a phone with a desktop driver. Verify visibility from the workshop at 16:30 and the western turnout at 8:00. Review cockpit warning placement, road contrast at dusk, wet plume visibility and frame times over water.
-- [ ] Before adding more routes, let World Builder validate an optional path against roads, starts and roofed areas. Keep destructive effects out of the driving test.
+- [x] Validate one optional World Builder path against roads, starts and roofs. Keep the event non-destructive.
+- [x] Thin the low fog from elevated roads and keep coastal rain visible across the water.
+- [ ] Drive the same custom route on desktop and a phone. Check the view through the FR-S roofline and wet windshield in both orientations before expanding to multiple paths.
 - [ ] Try longer aurora nights from a passenger deck and, once the flight milestone is playable, above the lower cloud layer. Preserve the shared sky direction across streamed terrain.
 
 ### Acceptance checks for each increment

@@ -127,7 +127,10 @@ impl PhysicsWorld {
         // lateral force limit below still own the response at each car.
         let tornado = if self.land_tornado {
             crate::weather::tornado_at(self.simulation_time_s)
-        } else { None };
+        } else {
+            self.active_map_definition().and_then(|map| map.tornado_route)
+                .and_then(|route| route.at(self.simulation_time_s))
+        };
         let mut impulses = ImpulseAccumulator::new();
         let mut contacts = Vec::with_capacity(4);
         let mut suspension_contacts: Vec<(WheelId, SuspensionContact)> = Vec::with_capacity(4);
@@ -322,7 +325,7 @@ impl PhysicsWorld {
             let position = *body_ro.translation();
             let wetness = crate::weather::road_wetness(self.simulation_time_s, position.x, position.z);
             let ambient = crate::weather::wind(self.simulation_time_s, position.x, position.z);
-            let wind = tornado.as_ref().map_or(ambient, |v| v.wind(ambient, position.x, position.z));
+            let wind = tornado.as_ref().map_or(ambient, |v| v.wind_at(ambient, position));
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
             let exposed = !vehicle.config.tracked && (wetness > 0. || windy)
                 && self.query_pipeline.cast_ray(

@@ -16,6 +16,7 @@ import { LandTornado } from "./LandTornado";
 import { surfaceWeatherAt, tornadoSite } from "./tornadoTrack";
 import { Waterspout } from "./Waterspout";
 import { WeatherSky } from "./WeatherSky";
+import { visibilityAt, waterDatum } from "./visibility";
 import { WorldRain, type RainMesh } from "./WorldRain";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
 
@@ -77,6 +78,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const key = useRef<DirectionalLight>(null);
   const ambient = useRef<HemisphereLight>(null);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
+  const datum = useMemo(() => waterDatum(waters), [waters]);
+  const visibility = useRef<ReturnType<typeof visibilityAt> | null>(null);
   const surfaceFog=useMemo(()=>new Fog(sky.horizon,sky.fogNear,sky.fogFar),[sky]);
   const underwaterFog=useMemo(()=>new Fog('#113744',4,110),[]);
   const underwaterColor=useMemo(()=>new Color('#113744'),[]);
@@ -101,7 +104,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { x, z } = camera.position;
-    const weather = surfaceWeatherAt(tornadoSite(map), time, x, z);
+    const weather = surfaceWeatherAt(tornadoSite(map), time, x, z, camera.position.y);
     const dim = night.current = nightAt(preset, map?.map_id, time);
     const blend = (from: number, to: number) => from + (to - from) * dim;
     const submerged = submergedRef.current;
@@ -130,9 +133,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     scene.fog = submerged ? underwaterFog : surfaceFog;
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
-      const density = weather.fog;
-      scene.fog.near = blend(sky.fogNear, afterDark.fogNear) * (1 - density) + 12 * density;
-      scene.fog.far = blend(sky.fogFar, afterDark.fogFar) * (1 - density) + 145 * density;
+      visibility.current = visibilityAt(camera.position.y, datum, weather,
+        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar));
+      scene.fog.near = visibility.current.near;
+      scene.fog.far = visibility.current.far;
       daylight(scene.fog.color, weather.cloud);
       moon.horizon.set(afterDark.horizon).multiplyScalar(1 - .55 * weather.cloud);
       scene.fog.color.lerp(moon.horizon, dim).addScalar(pulse * blend(.055, .016));
@@ -157,7 +161,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
     <group ref={heavens}>
-      {day && <WeatherSky flash={flash} night={night} />}
+      {day && <WeatherSky flash={flash} night={night} visibility={visibility} />}
       {(!day || map?.map_id === "harbor_loop") && <>
         <NightStars night={night} />
         <AuroraSky night={night} />

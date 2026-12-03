@@ -5,9 +5,10 @@ import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../store/session/networkStore";
 import { cloudNoise } from "./cloudNoise";
 import type { StormFlash } from "./stormFlash";
-import { weatherAt, weatherSchedule } from "./weather";
+import { weatherSchedule } from "./weather";
 import { weatherField } from "./weatherShader";
 import { daylight } from "./worldSkyLighting";
+import type { visibilityAt } from "./visibility";
 
 const vertexShader = `
   varying vec3 direction;
@@ -20,7 +21,7 @@ const fragmentShader = `
   uniform vec3 horizon, zenith, strike;
   uniform sampler2D clouds;
   ${weatherField}
-  uniform float seconds, haze, clearing, night;
+  uniform float seconds, haze, horizonBand, clearing, night;
   uniform vec3 nightHorizon;
   varying vec3 direction;
   // The frame travels with the weather. Integer texture repeats make every
@@ -116,7 +117,9 @@ const fragmentShader = `
       float glow = smoothstep(.78, 1., dot(toward, ray));
       sky += vec3(.48, .62, .86) * strike.z * glow * glow * (.25 + .75 * detail);
     }
-    float visibility = smoothstep(.0, .065, e) * (1. - haze * haze * .87);
+    // Narrow the haze band above the coast so the rain shafts remain
+    // visible close to the horizon without exposing the water tile boundary.
+    float visibility = smoothstep(.0, horizonBand, e) * (1. - haze * haze * .87);
     vec3 day = mix(horizon, sky, visibility);
     // Let the horizon retain a warm edge during the transition.
     day += vec3(.27, .062, .009) * night * (1. - night) * (1. - smoothstep(.04, .36, e));
@@ -125,27 +128,30 @@ const fragmentShader = `
   }`;
 
 /** Far-depth sky runs only behind opaque scenery. Night retains the authored star field. */
-export function WeatherSky({ flash, night }: { flash: RefObject<StormFlash>; night: RefObject<number> }) {
+export function WeatherSky({ flash, night, visibility }: {
+  flash: RefObject<StormFlash>; night: RefObject<number>; visibility: RefObject<ReturnType<typeof visibilityAt> | null>;
+}) {
   const mesh = useRef<Mesh<SphereGeometry, ShaderMaterial>>(null);
   const uniforms = useMemo(() => ({
     horizon: { value: new Color() }, zenith: { value: new Color() },
     night: { value: 0 }, nightHorizon: { value: new Color() },
-    seconds: { value: 0 }, haze: { value: 0 }, clearing: { value: 0 },
+    seconds: { value: 0 }, haze: { value: 0 }, horizonBand: { value: .065 }, clearing: { value: 0 },
     clouds: { value: cloudNoise() }, strike: { value: new Vector3() },
   }), []);
   useEffect(() => () => uniforms.clouds.value.dispose(), [uniforms]);
-  useFrame(({ camera, scene }) => {
-    if (!mesh.current) return;
+  useFrame(({ scene }) => {
+    if (!mesh.current || !visibility.current) return;
     mesh.current.visible = night.current < 1;
     if (!mesh.current.visible) return;
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const { cloud, fog } = weatherAt(time, camera.position.x, camera.position.z);
+    const { cloud, fog } = visibility.current;
     const u = mesh.current.material.uniforms;
     daylight(u.horizon.value, cloud, u.zenith.value);
     u.night.value = night.current;
     if (scene.background instanceof Color) u.nightHorizon.value.copy(scene.background);
     u.seconds.value = time % weatherSchedule;
-    u.haze.value = fog;
+    u.haze.value = visibility.current.haze;
+    u.horizonBand.value = visibility.current.horizonBand;
     // Warm rim light peaks as the fog breaks. Rain and storm have enough
     // cloud cover to keep it suppressed while the front is overhead.
     u.clearing.value = 4 * fog * (1 - fog) * Math.max(0, 1 - cloud * 1.6);
