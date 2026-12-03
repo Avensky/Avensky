@@ -77,9 +77,10 @@ replace the player-pose validation below.
 The shirt, trousers and belt are one fitted starter combination. In particular,
 the fitted shirt hem relies on the belt coverage. This revision does not
 approve independent removal or arbitrary mixing of those pieces, and does not
-make Vesper's garments compatible with the new male body. Original Dorian
-coat assemblies remain separately archived candidates in
-[Dorian original looks](DORIAN_ORIGINAL_LOOKS.md).
+make Vesper's garments compatible with the new male body. The original Dorian
+assemblies now also have separate, complete Rook wardrobe derivatives, including
+both coat lengths. Their source provenance, delivery receipts and validation
+limits are recorded in [Dorian original looks](DORIAN_ORIGINAL_LOOKS.md#rook-wardrobe-derivatives).
 
 ## Appearance and animation contract
 
@@ -92,8 +93,19 @@ geometry and textures remain immutable. See
 Existing saved appearance values remain stored. The starter outfit uses the
 existing outfit/color choices, with controls for the actual shirt, trousers,
 belt and shoes. Unsupported controls must not modify an unrelated surface or
-silently discard a saved choice. This increment does not fit the other
-commercial male hair packs or add the archived coats to the live wardrobe.
+silently discard a saved choice. The additional original outfits use their own
+matching cut body, jeans and shoes. They replace the starter clothing as complete
+outfits while retaining the player's head, hairstyle, face settings and props.
+They do not make arbitrary male/female garment combinations compatible.
+
+The creator and Wardrobe share skin, eyebrow, makeup, eye-type and eye-color
+choices. Eye type selects the original eye map or an authored texture; eye color
+colors that type's iris while retaining its texture detail. Original color
+restores the selected type's authored pixels. Legacy texture-only eye saves
+remain readable without rewriting them just by opening the editor. Rook's two
+additional contour Looks preserve the source expression targets and are only
+selectable when the accepted actor is the Dorian body. If the older fallback
+loads, keep a saved contour choice and explain why it is unavailable.
 
 The export contains no Uri idle/talk/key-toss clips. Rook uses the existing
 player motion, vehicle boarding and driving systems against the actual new

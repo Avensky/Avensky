@@ -374,6 +374,47 @@ every intended texture has both readback receipts. Ticket issuance is not a
 completed upload, and texture readback is separate from iris alignment checks
 on each supported character rig.
 
+### Rook original outfits and fitted leather jacket
+
+Use the same `wardrobe_pack.py` and `wardrobe_delivery.py` transport as the
+female wardrobe. `packages/wardrobe-catalog/rook-original-outfits.json` pins the
+seven original assemblies and the fitted leather jacket. The separate
+`rook-original-outfit-lods.json` pins the jacket's smaller mobile texture export;
+it is not an additional player-facing outfit. The default hair/top pack remains
+unchanged. Select these assets explicitly, for example:
+
+```bash
+python3 scripts/assets/wardrobe_pack.py --source /private/rook-outfits --output /private/rook-jacket.zip --only rook-leather-jacket --only rook-leather-jacket-mobile
+python3 scripts/assets/wardrobe_delivery.py send /private/rook-jacket.zip /private/rook-delivery/private.pem /private/rook-delivery/ticket.cms --only rook-leather-jacket --only rook-leather-jacket-mobile
+```
+
+The source directory contains the catalog URL basenames, or `objects/<sha256>`.
+Select any original assembly with `--only dorian-original-01` through
+`--only dorian-original-07`; repeat the option to publish several. Build the pack
+against the exact catalog revision being authorized. The source-safe export and
+fitting recipes live in `scripts/characters/rook/`; keep their commercial inputs,
+generated GLBs and private build reports outside Git.
+
+**Authorize private Rook original outfits** reuses the established
+`STAGING_ASSET_ROLE_ARN` publisher and selects the exact IDs from both catalogs.
+A main-branch change to either catalog, its workflow, or the public
+`scripts/assets/rook-outfit-recipient.pem` issues an encrypted
+`rook-outfit-ticket`. Reuse the retained matching private key while the public
+certificate is valid. Use a fresh authorization for the current catalog; the
+ticket expires after fifteen minutes. Its artifact retention does not extend
+that window. Do not ask the owner for SSH, another upload approval or credentials
+when this established route is available.
+
+The sender conditionally creates the immutable `staging/objects/<sha256>` key
+and the named `staging/objects/outfits/rook-originals/<label>--<digest-prefix>.glb`
+copy. Mobile copies use the `outfits/rook-originals/mobile/` subfolder. It fully
+GETs and hashes both destinations, including already existing objects, and
+requires the approved byte length and SHA-256. Record those results before
+registering both catalogs in `frontend/scripts/staging-private-asset-catalogs.json`.
+An issued ticket, successful PUT, catalog merge or staging deployment alone is
+not a completed readback. Runtime fit and physical-device performance remain
+separate from delivery verification.
+
 ### Garage departure sound
 
 Run the local import recipe with FFmpeg and Python 3 from the repository root.

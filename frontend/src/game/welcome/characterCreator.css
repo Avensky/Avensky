@@ -70,9 +70,23 @@
   color: var(--garage-menu-accent); font: bold 1.05rem/1 system-ui, sans-serif;
   text-shadow: 0 1px 3px #000, 0 0 5px #000;
 }
+.creator-portraits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: visible;
+}
+[data-creator-step="gender"] .creator-portraits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .creator-portraits .creator-option {
-  flex-basis: clamp(75px, 11vw, 155px); grid-template-rows: minmax(0,1fr);
-  aspect-ratio: 1; align-items: stretch; justify-items: stretch;
+  min-width: 0; width: 100%; grid-template-rows: minmax(0, 1fr) auto;
+  aspect-ratio: .88; align-items: stretch; justify-items: stretch;
+}
+.creator-portrait-label {
+  min-height: 1.4em;
+  padding: .4rem .5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: calc(.88rem * var(--menu-text-scale, 1));
+  font-weight: 650;
 }
 .creator-portraits .profile-portrait-frame {
   display: grid; place-items: center; min-height: 0; width: 100%; height: 100%;
@@ -145,6 +159,26 @@
   align-self: end;
   gap: clamp(3px, .65vh, 7px);
 }
+.creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) {
+  display: flex;
+  flex-direction: column;
+  height: min(66dvh, 44rem);
+  overflow: hidden;
+}
+.creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) > .creator-preview-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.creator-panel[data-creator-step="hairstyle"] .creator-hairstyle-browser { flex: 1; }
+.creator-panel[data-creator-step="voice"] {
+  height: min(75dvh, 44rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  pointer-events: auto;
+}
 .creator-footer--hairstyle {
   position: static;
   width: var(--creator-inspector-width);
@@ -173,7 +207,8 @@
   .welcome-creator { --creator-inspector-width: 100%; --creator-inspector-min-width: 0px; align-items: end; justify-items: stretch; }
   .creator-panel { max-height: calc(100% - 44px); }
   .creator-panel[data-creator-step="hairstyle"] { max-height: 100%; }
-  .creator-portraits .creator-option { flex-basis: clamp(68px,22vw,105px); }
+  .creator-panel[data-creator-step="hairstyle"]:has(.creator-hairstyle-browser) { height: min(45dvh, 100%); }
+  .creator-panel[data-creator-step="voice"] { height: min(52dvh, 32rem); }
   .creator-name:focus-within { position: relative; z-index: 2; }
 }
 @media (orientation:landscape) and (max-height:480px) {

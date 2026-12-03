@@ -6,5 +6,7 @@
   "frontend/scripts/staging-garage-departure-audio.json",
   "frontend/scripts/staging-uri-character.json",
   "frontend/scripts/staging-rook-character.json",
-  "packages/wardrobe-catalog/eye-textures.json"
+  "packages/wardrobe-catalog/eye-textures.json",
+  "packages/wardrobe-catalog/rook-original-outfits.json",
+  "packages/wardrobe-catalog/rook-original-outfit-lods.json"
 ]

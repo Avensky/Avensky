@@ -35,7 +35,7 @@ export function clothingColorKey(choice: Pick<CharacterChoice, "outfit" | "wardr
 export function clothingColors(look: CharacterLook, piece: ClothingPiece) {
   // Shirt replaces the old coat on Rook. Both keys address the same saved
   // color across the replacement and its stock fallback, without a migration.
-  if (look.character.id === "jules-okafor" && (piece === "shirt" || piece === "coat")) {
+  if (look.character.id === "jules-okafor" && !getWardrobeGarment(look.outfit.id)?.nativeRig && (piece === "shirt" || piece === "coat")) {
     const colors = look.appearance.item_colors;
     const shirt = colors?.[`${look.outfit.id}:shirt`], coat = colors?.[`${look.outfit.id}:coat`];
     return shirt && coat ? { ...coat, ...shirt } : shirt ?? coat;
@@ -61,7 +61,7 @@ export function underwearColors(look: CharacterLook, piece: UnderwearPiece): Req
 
 export function withClothingColors(choice: CharacterChoice, piece: ClothingPiece, colors?: PieceColors, variant?: string): CharacterChoice {
   const item_colors = { ...choice.appearance?.item_colors };
-  const rookTop = choice.id === "jules-okafor" && (piece === "shirt" || piece === "coat");
+  const rookTop = choice.id === "jules-okafor" && !getWardrobeGarment(choice.outfit)?.nativeRig && (piece === "shirt" || piece === "coat");
   const key = variant || rookTop ? `${variant ?? choice.outfit}:${piece}` : clothingColorKey(choice, piece);
   const alias = rookTop ? `${variant ?? choice.outfit}:${piece === "shirt" ? "coat" : "shirt"}` : undefined;
   const existing = rookTop ? { ...item_colors[`${variant ?? choice.outfit}:coat`], ...item_colors[`${variant ?? choice.outfit}:shirt`] }
@@ -87,7 +87,7 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
   let pieces: ClothingPiece[] = female ? wardrobe
     ? ["corset", "skirt", "shoes", "hat"]
     : ["corset", "skirt", "sleeves", "underskirt", "shoes", "hat", "belt", ...((choice.appearance?.accent || choice.outfit === "shop-crew") ? ["bow" as const] : [])]
-    : dorian ? [...ROOK_STARTER_PIECES] : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
+    : dorian ? [...(getWardrobeGarment(look?.garments?.dress)?.pieces ?? ROOK_STARTER_PIECES)] : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
   if (corset && female) {
     pieces = pieces.filter(piece => !wardrobeGarmentReplacements.top.some(replaced => replaced === piece));
     pieces.unshift("corset");

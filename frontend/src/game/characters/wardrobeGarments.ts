@@ -5,6 +5,7 @@ import villageItems from "../../../../packages/wardrobe-catalog/character-villag
 import importedItems from "../../../../packages/wardrobe-catalog/character-garments.json";
 import discoveredManifest from "../../../../packages/wardrobe-catalog/discovered-wardrobe-garments.json";
 import fittedItems from "../../../../packages/wardrobe-catalog/fitted-garments.json";
+import rookOriginalItems from "../../../../packages/wardrobe-catalog/rook-original-outfits.json";
 
 export const wardrobeGarmentReplacements = {
   top: ["corset", "shirt", "sleeves", "bow"],
@@ -77,6 +78,7 @@ export type WardrobeGarment = {
   preserveSkin?: boolean;
   detachableSleeves?: boolean;
   description?: string; hideLongHair?: boolean;
+  nativeRig?: "rook-dorian-v1"; characterId?: string; pieces?: ClothingPiece[];
   outfit?: { description: string; barefoot?: boolean; alphaStatus?: "provisional" };
 };
 
@@ -86,7 +88,7 @@ export const importedWardrobeItems: WardrobeGarment[] = [
 ];
 
 export const villageWardrobeItems = villageItems as WardrobeGarment[];
-const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems];
+const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...(rookOriginalItems as WardrobeGarment[])];
 
 export function getWardrobeGarment(id?: string) {
   return wardrobeItems.find(item => item.id === id);

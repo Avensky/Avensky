@@ -5,7 +5,10 @@ import { SkinnedMesh, type Object3D } from "three";
 export type RookFaceFit = { x: number; y: number; z: number; radius: number; lip: number };
 export const FACE_SHAPES = ["smile", "brow", "blink"] as const;
 export const VESPER_SOFT_CONTOUR = "vesper-soft-contour";
-type FaceShape = typeof FACE_SHAPES[number] | typeof VESPER_SOFT_CONTOUR;
+export const VESPER_DEFINED_CONTOUR = "vesper-defined-contour";
+export const ROOK_FACE_LOOKS = ["rook-soft-contour", "rook-defined-contour"] as const;
+export const FACE_LOOKS = [VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR, ...ROOK_FACE_LOOKS] as const;
+type FaceShape = typeof FACE_SHAPES[number] | typeof FACE_LOOKS[number];
 
 export const VILLAGER_EYES = {
   female: { x: .0275, y: 1.5583, z: .0895, radius: .006, lip: 1.501 },
@@ -28,7 +31,8 @@ export function driverFaceTargets(root: Object3D, shape: FaceShape) {
   const native = rookDorianRoot(root);
   const channels = native ? shape === "blink" ? ["eyeBlinkLeft", "eyeBlinkRight"]
     : shape === "smile" ? ["mouthSmileLeft", "mouthSmileRight"]
-      : shape === "brow" ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"] : [] : [shape];
+      : shape === "brow" ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"]
+        : ROOK_FACE_LOOKS.some(look => look === shape) ? [shape] : [] : [shape];
   (native ?? faceMesh(root))?.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh)) return;
     for (const channel of channels) {

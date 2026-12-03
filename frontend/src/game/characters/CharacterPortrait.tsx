@@ -11,13 +11,13 @@ import { characterLook, type CharacterChoice, type CharacterLook } from "./chara
 import "./characters.css";
 
 function portraitKey(look: CharacterLook, url: string, outfitUrl?: string) {
-  const { hair, hair_color, skin, headwear, color, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, hair_palette, item_colors } = look.appearance;
+  const { hair, hair_color, skin, headwear, color, eye_type, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, hair_palette, item_colors } = look.appearance;
   const colors = Object.entries(item_colors ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, Object.entries(values).sort(([a], [b]) => a.localeCompare(b))]);
   const { wardrobe, corset, overEase, garments, removedClothing, bra } = look;
   const fitRevision = hairPortraitFitRevision(hair);
   return JSON.stringify([look.character.id, look.outfit.id, url, outfitUrl ?? null, hair, hair_color, skin, headwear,
-    color, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra, look.requiresBonnet,
+    color, eye_type, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra, look.requiresBonnet,
     ...(fitRevision ? [fitRevision] : [])]);
 }
 

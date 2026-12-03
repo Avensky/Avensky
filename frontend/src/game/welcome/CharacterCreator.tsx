@@ -9,9 +9,12 @@ import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { AngledHeaderLeft } from "../../components/menus/AngledHeaderLeft";
 import { GarageBrandTab } from "./GarageBrandTab";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
-import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairStyles, hairstylePreviewLabel, characterAppearance, type CharacterChoice } from "../characters/characterCatalog";
+import { CHARACTERS, availableHairStyles, hairstylePreviewLabel, characterAppearance, characterFaceOptions, type CharacterChoice } from "../characters/characterCatalog";
+import { AppearanceHeading } from "../characters/AppearanceHeading";
+import { useRookDorian } from "../characters/rookVisualState";
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
+import { CreatorEyes } from "./CreatorEyes";
 import { CreatorHairstyles } from "./CreatorHairstyles";
 import { creatorSteps, type CreatorStep } from "./creatorSteps";
 import { nextCreatorControl } from "./creatorNavigation";
@@ -24,7 +27,7 @@ import { CREATOR_BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, Charac
 import "./characterCreator.css";
 
 const labels: Record<CreatorStep, string> = {
-  gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", brows: "Eyebrow color", eyes: "Eyes", makeup: "Makeup", personality: "Personality",
+  gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", brows: "Eyebrow color", eyes: "Eyes", makeup: "Makeup", voice: "Voice", personality: "Personality",
 };
 const personalityIcons: Record<string, MenuIconName> = {
   neutral: "profile", friendly: "social", racer: "missions", mechanic: "garage", stoic: "explore", scientist: "concepts",
@@ -86,7 +89,9 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     else onBack();
   }
   const scope = useId();
-  const faceOptions = choice.id === VILLAGER_ID ? CHARACTER_APPEARANCE_OPTIONS.face_shape : CHARACTER_APPEARANCE_OPTIONS.face_shape.slice(0, 1);
+  const faceOptions = characterFaceOptions(choice.id);
+  const nativeRook = useRookDorian(choice.id);
+  const contoursUnavailable = choice.id === "jules-okafor" && !nativeRook;
 
   function go(next: CreatorStep) {
     if (busy || !steps.includes(next)) return;
@@ -109,9 +114,15 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }
 
   function selectedOption() {
+    // Opening a fallback preview must not focus/pick Original over a saved
+    // contour that this actor cannot render. Keep the draft and offer Back.
+    if (step === "looks" && contoursUnavailable && choice.appearance?.face_shape && choice.appearance.face_shape !== "original") {
+      return panel.current?.querySelector<HTMLElement>('[data-creator-option="appearance-back"]') ?? null;
+    }
     return panel.current?.querySelector<HTMLElement>("[data-creator-hair-back]") ??
       panel.current?.querySelector<HTMLElement>('.creator-color-options [aria-pressed="true"]') ??
       panel.current?.querySelector<HTMLElement>('[data-creator-option][aria-pressed="true"]') ??
+      panel.current?.querySelector<HTMLElement>('[data-creator-option]:not([data-creator-option="appearance-back"])') ??
       panel.current?.querySelector<HTMLElement>("[data-creator-option]") ?? null;
   }
   function beginName(controller: boolean) {
@@ -153,8 +164,12 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       if (next === "back") backButton.current?.focus({ preventScroll: true });
       else go(next);
     } else if (action === "left" || action === "right" || action === "up" || action === "down") {
-      const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-creator-option]:not([aria-disabled="true"]), [data-creator-name-nav]') ?? []);
-      if (footerAction.current && ((final && canSubmit) || (inspectedHair && !hairPending))) controls.push(footerAction.current);
+      const horizontal = action === "left" || action === "right";
+      const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-creator-option]:not([aria-disabled="true"]), [data-creator-name-nav]') ?? [])
+        // Back occupies the heading row. Left/right cycles the choices while
+        // up/down can reach Back without changing the selected appearance.
+        .filter(control => !horizontal || control === active || control.dataset.creatorOption !== "appearance-back");
+      if (footerAction.current && ((final && canSubmit) || step === "voice" || (inspectedHair && !hairPending))) controls.push(footerAction.current);
       const current = active instanceof HTMLElement && controls.includes(active) ? active : selectedOption();
       const next = active === backButton.current ? current : current && nextCreatorControl(controls, current, action);
       next?.focus({ preventScroll: true });
@@ -233,12 +248,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       onFocusCapture={event => {
         if (event.target.matches("[data-creator-option],[data-creator-name-nav]")) event.target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }}>
-      {inspectedHair ? <div className="character-build-heading" data-controller-row>
-        <GameButton variant="custom" className="chamfered-frame build-layer-back" data-creator-option="hairstyle-back"
-          data-creator-hair-back disabled={busy} aria-label="Back to hairstyle gallery" onPress={back}>
-          <MenuIcon name="back" /><span>Hairstyles</span>
-        </GameButton>
-      </div> : !(final && buildSection) && <h1 className="creator-panel-title">{final ? "Character build" : labels[step]}</h1>}
+      {!(final && buildSection) && <AppearanceHeading key={"heading-" + step} creator busy={busy}
+        onBack={inspectedHair || index === 0 ? back : () => go(steps[index - 1])}
+        title={inspectedHair?.label ?? (final ? "Character build" : labels[step])}
+        parent={inspectedHair ? "hairstyle gallery" : index > 0 ? labels[steps[index - 1]].toLowerCase() : "character selection"}
+        hairBack={Boolean(inspectedHair)} />}
       {final && buildSection && <CharacterBuildBack section={buildSection} creator busy={busy} onBack={closeBuildSection} />}
       {(step === "gender" || step === "looks") && <div key={step} className="creator-options creator-portraits" role="group"
         aria-label={labels[step]}>
@@ -250,24 +264,33 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
           return <CreatorOption key={face.id} id={gender} label={title}
             selected={selected} busy={busy} onFocusOption={pick} onPick={pick} onConfirm={advance}>
             <ProfilePortrait choice={face} label={title} welcomePreview="roster" />
+            <span className="creator-portrait-label">{title}</span>
           </CreatorOption>;
         }) : faceOptions.map(({ id, label }) => {
           const selected = (choice.appearance?.face_shape ?? "original") === id;
+          const unavailable = contoursUnavailable && id !== "original";
           const faceShape = id === "original" ? undefined : id;
           const preview = { ...facePreview, appearance: { ...(facePreview.appearance ?? characterAppearance(facePreview)), face_shape: faceShape } };
           const pick = () => {
-            if (!selected) onChoice({ ...choice, appearance: { ...(choice.appearance ?? characterAppearance(choice)), face_shape: faceShape } });
+            if (!busy && !unavailable && !selected) onChoice({ ...choice, appearance: { ...(choice.appearance ?? characterAppearance(choice)), face_shape: faceShape } });
           };
-          return <CreatorOption key={id} id={id} label={label} selected={selected} busy={busy}
+          return <CreatorOption key={id} id={id} label={label} selected={selected} busy={busy || unavailable}
             onFocusOption={pick} onPick={pick} onConfirm={advance}>
             <ProfilePortrait choice={preview} label={label} welcomePreview="roster" />
+            <span className="creator-portrait-label">{label}</span>
           </CreatorOption>;
         })}
       </div>}
+      {step === "looks" && contoursUnavailable && <p className="creator-appearance-status" role="status">
+        Looks 2 and 3 are unavailable with the currently loaded body. Your saved Look is kept.
+      </p>}
       {step === "hairstyle" && <CreatorHairstyles choice={choice} onChoice={onChoice} busy={busy}
         detailId={inspectedHair ? inspectedHair.id : undefined} onInspect={setHairDetail} captionInFooter />}
-      {(step === "skin" || step === "hair" || step === "brows" || step === "eyes" || step === "makeup") &&
+      {(step === "skin" || step === "hair" || step === "brows" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
+      {step === "eyes" && <CreatorEyes choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
+      {step === "voice" && <CreatorVoice body={voiceBody} selected={voice} suggested={suggestedVoice} pace={voicePace} busy={busy}
+        onSelect={onVoice} onPace={onVoicePace} />}
       {final && <>
         {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator voiceLabel={CHARACTER_VOICES.find(item => item.id === voice)?.label ?? "Choose voice"} onOpen={chooseBuildSection}/>}
         {buildSection && buildSection !== "style" && buildSection !== "talents" && buildSection !== "voice" && <PersonalityPoints key={buildSection} build={build} pool={buildSection} onChange={onBuild} busy={busy} creator />}
@@ -314,8 +337,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
     </div>
     <footer className={step === "hairstyle" ? "creator-footer creator-footer--hairstyle" : "creator-footer"}>
       {step === "hairstyle" && <div className="creator-hairstyle-caption" aria-live="polite">
-        {inspectedHair ? <h1 className="creator-panel-title">{inspectedHair.label}</h1>
-          : <span className="creator-panel-title">{hairstylePreviewLabel(choice.id, characterAppearance(choice).hair)}</span>}
+        <span className="creator-panel-title">{inspectedHair?.label ?? hairstylePreviewLabel(choice.id, characterAppearance(choice).hair)}</span>
       </div>}
       <GameButton ref={footerAction} variant="custom" className="creator-continue" data-creator-continue
         disabled={busy || hairPending || (final && !canSubmit)} onPress={advance}>

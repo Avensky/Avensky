@@ -588,19 +588,22 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-body');
     const bodyCards = [...document.querySelectorAll('.wardrobe-body-category[data-body-section]')];
     assert.deepEqual(bodyCards.map(card => card.getAttribute('aria-label')),
-      ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eye color', 'Tattoos', 'Skin tone', 'Makeup']);
+      ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
     const previews = bodyCards.map(card => card.querySelector('[data-body-preview="' + card.dataset.bodySection + '"]'));
-    assert.ok(previews.every(picture => picture?.querySelector('image')?.getAttribute('href')));
-    const overview = previews.filter(picture => picture.dataset.bodyPreview !== 'tattoo');
+    const illustrated = previews.filter(picture => picture.dataset.bodyPreview !== 'eyes');
+    assert.ok(illustrated.every(picture => picture?.querySelector('image')?.getAttribute('href')));
+    assert.equal(previews.find(picture => picture.dataset.bodyPreview === 'eyes').dataset.nativeEye, 'original',
+      'the Eyes overview uses the character’s native iris detail');
+    const overview = illustrated.filter(picture => picture.dataset.bodyPreview !== 'tattoo');
     assert.equal(new Set(overview.map(picture => picture.querySelector('image').getAttribute('href'))).size, 1);
-    assert.equal(new Set(overview.map(picture => picture.getAttribute('viewBox'))).size, 6);
+    assert.equal(new Set(overview.map(picture => picture.getAttribute('viewBox'))).size, 5);
     assert.equal(find('[data-creator-option], [data-creator-channel]'), null, 'the overview mounts only the category choices');
     const wardrobeStage = find('[data-character-viewport]');
     assert.ok(wardrobeStage);
     assert.equal(await body.active('eyes'), 'original');
     await body.open('eyes');
     assert.equal(document.querySelectorAll('[data-eye-texture]').length, 18, 'the full original eye set is shown');
-    assert.equal(find('[data-creator-option=obsidian]'), null, 'unselected legacy dyes are retired from the picker');
+    assert.equal(find('[data-creator-option=obsidian]'), null, 'iris color choices live in the separate Color channel');
     assert.ok(find('[data-eye-texture=dorian-eye-17] img').getAttribute('src').endsWith('dorian-eye-17.v1.webp'));
     t.mock.timers.enable({ apis: ['setTimeout'] });
     await body.pick('eyes', 'dorian-eye-12');
@@ -612,7 +615,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-appearance');
     await browseWardrobe('glasses');
     await click('[data-wardrobe-item="glasses:aviator"]');
-    assert.equal(drafts.at(-1).appearance.eye_color, 'dorian-eye-12');
+    assert.equal(drafts.at(-1).appearance.eye_type, 'dorian-eye-12');
+    assert.equal(drafts.at(-1).appearance.eye_color, 'original');
     assert.equal(drafts.at(-1).appearance.brow_color, 'copper');
     assert.equal(drafts.at(-1).appearance.glasses, 'aviator');
     assert.equal(preview.getState().camera, 'Selected item');
@@ -738,7 +742,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.equal(requests[1].character.outfit, 'race-crew');
     await act(async () => t.mock.timers.tick(350));
     assert.equal(requests.length, 2, 'equip also sends pending changes in a single write');
-    assert.equal(requests[1].character.appearance.eye_color, 'dorian-eye-12');
+    assert.equal(requests[1].character.appearance.eye_type, 'dorian-eye-12');
+    assert.equal(requests[1].character.appearance.eye_color, 'original');
     assert.equal(requests[1].character.appearance.brow_color, 'copper');
     assert.equal(requests[1].character.appearance.skin, 'deep');
     assert.equal(requests[1].character.appearance.hair_color, 'espresso');
@@ -984,7 +989,8 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-style');
     await switchCareer(serverProgression.character_presets['jules-okafor']);
     assert.equal(drafts.at(-1).outfit, 'race-crew');
-    assert.equal(drafts.at(-1).appearance.eye_color, 'dorian-eye-12');
+    assert.equal(drafts.at(-1).appearance.eye_type, 'dorian-eye-12');
+    assert.equal(drafts.at(-1).appearance.eye_color, 'original');
     await act(async () => social.getState().reset());
     await click('#character-editor-tab-body');
     await body.pick('hair', 'copper');
@@ -1011,6 +1017,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('[data-open-character]');
     await click('#character-editor-tab-body');
     await body.pick('eyes', 'original');
+    assert.equal(drafts.at(-1).appearance.eye_type, 'original');
     assert.equal(drafts.at(-1).appearance.eye_color, 'original');
     const requestCount = requests.length;
     const draftCount = drafts.length;
@@ -1022,9 +1029,10 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
       t.mock.timers.tick(350);
     });
     assert.equal(requests.length, requestCount, 'a queued equip cannot dispatch after leaving Heroes');
-    assert(!drafts.slice(draftCount).some(choice => choice?.appearance?.eye_color === 'dorian-eye-12'),
+    assert(!drafts.slice(draftCount).some(choice => choice?.appearance?.eye_type === 'dorian-eye-12'),
       'a stale control cannot change the character preview outside Heroes');
-    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'dorian-eye-12');
+    assert.equal(social.getState().view.profile.progression.character.appearance.eye_type, 'dorian-eye-12');
+    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'original');
 
     await act(async () => root.render(null));
     await act(async () => {
@@ -1037,13 +1045,15 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await act(async () => t.mock.timers.tick(350));
     const inFlight = requests.at(-1);
     assert.equal(requests.length, requestCount + 1);
+    assert.equal(inFlight.character.appearance.eye_type, 'original');
     assert.equal(inFlight.character.appearance.eye_color, 'original');
     await body.pick('skin', 'original');
     await act(async () => ui.getState().setOverlay('settings'));
     await acknowledge(inFlight, inFlight.character, false);
     assert.equal(requests.length, requestCount + 1, 'an in-flight save cannot dispatch later queued edits under an overlay');
-    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'original',
+    assert.equal(social.getState().view.profile.progression.character.appearance.eye_type, 'original',
       'the profile still acknowledges a request dispatched while Heroes was active');
+    assert.equal(social.getState().view.profile.progression.character.appearance.eye_color, 'original');
     assert.equal(social.getState().view.profile.progression.character.appearance.skin, 'deep');
     await act(async () => ui.getState().closeOverlay());
     assert.equal(requests.length, requestCount + 2, 'queued edits resume when Heroes becomes active again');
@@ -1438,7 +1448,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       if (entry === 'wardrobe') {
         const bodyTiles = [...document.querySelectorAll('[data-body-section]')];
         assert.deepEqual(bodyTiles.map(tile => tile.getAttribute('aria-label')),
-          ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eye color', 'Tattoos', 'Skin tone', 'Makeup']);
+          ['Hairstyle', 'Hair color', 'Eyebrow color', 'Eyes', 'Tattoos', 'Skin tone', 'Makeup']);
         const hairColor = document.querySelector('[data-body-section="hair"]');
         await act(async () => hairColor.click());
         assert.equal(preview.getState().camera, 'Hair');

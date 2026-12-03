@@ -1,7 +1,10 @@
 {
   "face_shape": [
     { "id": "original", "label": "Look 1" },
-    { "id": "vesper-soft-contour", "label": "Look 2" }
+    { "id": "vesper-soft-contour", "label": "Look 2", "characterId": "mara-vega" },
+    { "id": "vesper-defined-contour", "label": "Look 3", "characterId": "mara-vega" },
+    { "id": "rook-soft-contour", "label": "Look 2", "characterId": "jules-okafor" },
+    { "id": "rook-defined-contour", "label": "Look 3", "characterId": "jules-okafor" }
   ],
   "hair": [
     { "id": "natural", "label": "Natural" },
@@ -28,16 +31,16 @@
     { "id": "light-peach", "label": "Light peach", "color": "#efd1b7" },
     { "id": "porcelain", "label": "Porcelain", "color": "#f5d9c9" },
     { "id": "fair", "label": "Fair", "color": "#efb495" },
-    { "id": "sand", "label": "Sand", "color": "#e1b69a" },
-    { "id": "beige", "label": "Beige", "color": "#d2a183" },
-    { "id": "olive", "label": "Olive", "color": "#ba946c" },
-    { "id": "golden", "label": "Golden", "color": "#c18d5d" },
-    { "id": "warm", "label": "Warm", "color": "#bb7953" },
-    { "id": "umber", "label": "Umber", "color": "#985f47" },
-    { "id": "deep", "label": "Deep", "color": "#85513c" },
-    { "id": "mahogany", "label": "Mahogany", "color": "#754537" },
-    { "id": "espresso", "label": "Espresso", "color": "#623d33" },
-    { "id": "ebony", "label": "Ebony", "color": "#4b302b" }
+    { "id": "sand", "label": "Sand", "color": "#dec2a9" },
+    { "id": "beige", "label": "Beige", "color": "#c9aa8f" },
+    { "id": "olive", "label": "Olive", "color": "#b49c77" },
+    { "id": "golden", "label": "Golden", "color": "#ba9a6c" },
+    { "id": "warm", "label": "Warm", "color": "#b18b69" },
+    { "id": "umber", "label": "Umber", "color": "#94745d" },
+    { "id": "deep", "label": "Deep", "color": "#7f624d" },
+    { "id": "mahogany", "label": "Mahogany", "color": "#725441" },
+    { "id": "espresso", "label": "Espresso", "color": "#5e4636" },
+    { "id": "ebony", "label": "Ebony", "color": "#49382d" }
   ],
   "makeup": [
     { "id": "rose", "label": "No makeup", "color": "#ad6068" },
@@ -72,6 +75,27 @@
   "headwear": [
     { "id": "none", "label": "None" },
     { "id": "hat", "label": "Hat" }
+  ],
+  "eye_type": [
+    {"id": "original", "label": "Character original"},
+    {"id": "dorian-eye-02", "label": "Natural gray"},
+    {"id": "dorian-eye-16", "label": "Natural amber"},
+    {"id": "dorian-eye-09", "label": "Bright silver"},
+    {"id": "dorian-eye-10", "label": "Starlit gold"},
+    {"id": "dorian-eye-01", "label": "Sunburst star"},
+    {"id": "dorian-eye-03", "label": "Crimson crystal"},
+    {"id": "dorian-eye-04", "label": "Silver star"},
+    {"id": "dorian-eye-05", "label": "Golden sigil"},
+    {"id": "dorian-eye-06", "label": "Silver sigil"},
+    {"id": "dorian-eye-07", "label": "Smoky crystal"},
+    {"id": "dorian-eye-08", "label": "Ember mechanical"},
+    {"id": "dorian-eye-11", "label": "Glacier star"},
+    {"id": "dorian-eye-12", "label": "Obsidian star"},
+    {"id": "dorian-eye-13", "label": "Crimson sigil"},
+    {"id": "dorian-eye-14", "label": "Sapphire crystal"},
+    {"id": "dorian-eye-15", "label": "Steel mechanical"},
+    {"id": "dorian-eye-17", "label": "Ember slit"},
+    {"id": "dorian-eye-18", "label": "Silver slit"}
   ],
   "eye_color": [
     {"id": "original", "label": "Character default"},

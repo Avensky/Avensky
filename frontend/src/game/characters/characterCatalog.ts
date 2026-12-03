@@ -12,11 +12,12 @@ import { corsetModelUrl, hasSeparateWardrobeTop, resolveWardrobe, wardrobeOverEa
 import type { OverSkirtEase } from "./overSkirtEase";
 import { getWardrobeGarment, removedWardrobeLayers, visibleWardrobeGarments, wardrobeGarmentModelUrl, type WardrobeGarmentChoice, type WardrobeRemoval } from "./wardrobeGarments";
 import { findVehicleDriver, type VehicleDriver } from "./driverRoster";
+import { eyePigmentColor } from "./eyeAppearance";
 
 export const CHARACTERS = catalog.filter(item => item.id !== "niko-park");
 export const CHARACTER_APPEARANCE_OPTIONS = appearanceOptions;
 export type CharacterStyleField = keyof typeof appearanceOptions;
-type OptionalAppearanceField = "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "face_shape";
+type OptionalAppearanceField = "eye_type" | "eye_color" | "brow_color" | "glasses" | "tattoo" | "makeup" | "eyeshadow" | "eyeliner" | "face_shape";
 export type CharacterAppearance = Record<Exclude<CharacterStyleField, OptionalAppearanceField>, string>
   & Partial<Record<OptionalAppearanceField, string>> & {
     hair_palette?: HairPalette; hair_groom?: HairGroom; accent?: string; item_colors?: Record<string, PieceColors>; personality?: CharacterPersonality; animation_fit?: AnimationFit;
@@ -59,6 +60,11 @@ export type CharacterChoice = {
 export const VILLAGER_ID = "mara-vega";
 export const ROOK_ID = "jules-okafor";
 export const DEFAULT_CHARACTER: CharacterChoice = { id: VILLAGER_ID, outfit: CHARACTERS[0].outfits[0].id };
+
+/** Only offer contours built for this actor's head; original is shared. */
+export function characterFaceOptions(characterId: string) {
+  return appearanceOptions.face_shape.filter(option => !option.characterId || option.characterId === characterId);
+}
 
 /** Native Rook ignored the old default `rose`; keep those saved faces bare. */
 export function characterMakeupValue(characterId: string, makeup?: string): string {
@@ -116,6 +122,7 @@ export function isEquippableOutfit(choice: CharacterChoice) {
   if (choice.wardrobe && (choice.id !== VILLAGER_ID || !resolveWardrobe(choice.wardrobe) ||
     !__WARDROBE_SET_IDS__.includes(choice.wardrobe.set))) return false;
   const garment = getWardrobeGarment(choice.outfit);
+  if (garment?.nativeRig && (choice.id !== ROOK_ID || !__ROOK_DORIAN_ENABLED__)) return false;
   return !garment?.outfit || Boolean(wardrobeGarmentModelUrl(garment, "garage"));
 }
 
@@ -163,14 +170,14 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
     trials = { ...trials };
     delete trials.hat;
   }
-  const outfitGarment = character.id === VILLAGER_ID ? getWardrobeGarment(outfit.id) : undefined;
+  const outfitGarment = getWardrobeGarment(outfit.id);
   const savedRemovals = requiresBonnet ? removedWardrobeLayers(choice).filter(slot => slot !== "hat")
     : removedWardrobeLayers(choice);
   // The actor hides its bundled bottom layers in both cases. A separately
   // re-equipped petticoat arrives via the visible garments above.
   const removed = savedRemovals.includes("outer-skirt")
     ? [...new Set(savedRemovals.map(slot => slot === "outer-skirt" ? "skirt" : slot))] : savedRemovals;
-  const usesOutfitGarment = outfitGarment?.outfit && !wardrobe && !choice?.wardrobeTrial
+  const usesOutfitGarment = outfitGarment?.outfit && (!outfitGarment.nativeRig || __ROOK_DORIAN_ENABLED__) && !wardrobe && !choice?.wardrobeTrial
     && !choice?.garments?.top && !choice?.garments?.skirt && !choice?.garments?.pants && !choice?.garments?.dress && wardrobeGarmentModelUrl(outfitGarment, "garage");
   const wearsOutfitGarment = usesOutfitGarment && !removed.some(slot => slot === "dress" || slot === "top" || slot === "skirt");
   const outfitLayers: readonly WardrobeRemoval[] = !usesOutfitGarment ? NO_OUTFIT_REMOVALS
@@ -197,7 +204,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
     trim: appearance.accent ?? outfit.trim,
     hair: appearance.hair_palette?.base ?? color("hair_color") ?? (female ? "#7c573c" : "#2b2127"),
     skin: color("skin") ?? (female ? "#d49673" : "#95553d"),
-    iris: color("eye_color") ?? (female ? "#8a7347" : "#68422b"),
+    iris: eyePigmentColor(appearance, female),
     brow: color("brow_color"),
     // Native Rook starts bare; saved legacy Rose is interpreted by its face shader.
     lipstick: appearanceOptions.makeup.find(option => option.id === appearance.makeup)?.color,
