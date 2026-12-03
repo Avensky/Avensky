@@ -1,5 +1,15 @@
 # Medieval kaftan fit
 
+## Owner acceptance
+
+After reviewing the staging refinement, the owner accepted the five kaftans
+for NPC and side-character use. This is a non-hero appearance pass; it does
+not establish hero-quality approval or physical-phone performance. Existing
+saved choices remain available. The remaining sleeve contact and mobile
+contour limits below still apply.
+
+## Fit scope
+
 The December 3, 2026 pass targets `medieval-kaftan-01` through
 `medieval-kaftan-05` on Vesper. The original fit pulled the waist inward more
 strongly than the hips and treated the belt as a separate raised object. This

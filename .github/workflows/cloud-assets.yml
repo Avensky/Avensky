@@ -61,6 +61,11 @@ jobs:
       - name: Verify kaftan contour, front panels, fabric and sleeve fitting
         run: node --test --test-concurrency=1 tests/kaftan-contour.test.mjs tests/kaftan-surfaces.test.mjs tests/kaftan-sleeves.test.mjs tests/kaftan-front-panels.test.mjs tests/kaftan-materials.test.mjs tests/kaftan-integration.test.mjs
         working-directory: frontend
+      - name: Verify armor contour, torso anchors and model selection
+        run: |
+          node --test --test-concurrency=1 tests/armor-fit.test.mjs tests/armor-skin.test.mjs tests/armor-integration.test.mjs
+          node --test --test-name-pattern='each loose female garment' tests/wardrobe-garment-assets.test.mjs
+        working-directory: frontend
       - name: Verify character resource ownership and animation work
         run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/hub-motion-work.test.mjs tests/prepared-hero-react.test.mjs tests/rook-dorian.test.mjs tests/rook-face-colors.test.mjs tests/authored-eyes.test.mjs tests/native-iris-pigment.test.mjs tests/eye-preview.test.mjs tests/native-eye-failure.test.mjs tests/rook-shirt-fit.test.mjs tests/rook-props-wardrobe.test.mjs tests/rook-native-props.test.mjs
         working-directory: frontend
