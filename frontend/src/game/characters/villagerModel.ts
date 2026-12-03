@@ -93,9 +93,16 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const bonnet = female ? prepareVillageBonnet(hat) : undefined;
   const actorBody = getWardrobeActorBody(root);
   let scalpSurface: BufferGeometry | undefined;
-  if (female && hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
-    if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
-  });
+  if (female && (hairSource?.name === "Curly_01" || hairSource?.name.startsWith("VCut_"))) {
+    root.getObjectByName("HEAD_FACE4")?.traverse(part => {
+      if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
+    });
+  } else if (rookDorian && hairSource?.name.startsWith("RCut_")) {
+    root.getObjectByName("Rook_Head")?.traverse(part => {
+      if (part instanceof SkinnedMesh && (!scalpSurface ||
+        part.geometry.attributes.position.count > scalpSurface.attributes.position.count)) scalpSurface = part.geometry;
+    });
+  }
   // The restored crown penetrates the bonnet. Its paired style uses the
   // original bundled braid, including when an older caller supplies the GLB.
   const hairRig = female || rookDorian ? getHairSkeleton(root) : undefined;
