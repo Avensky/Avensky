@@ -72,8 +72,14 @@ export function fittedHairAsset(characterId: string, hair: string) {
 
 // Retired cuts stay in the appearance catalog so saved characters still load.
 const selectableStockHair = CHARACTER_APPEARANCE_OPTIONS.hair.filter(style => style.id !== "cropped");
+const bundledBraid = fittedHair.filter(style => style.id === "Village_Braid_01");
 export function availableHairStyles(characterId: string) {
-  return [...selectableStockHair, ...installedHairStyles(characterId)];
+  const installed = installedHairStyles(characterId);
+  // Vesper's original hair is offered only as the finished bonneted style.
+  // It is bundled with the actor, so it does not depend on an installed hair pack.
+  return characterId === VILLAGER_ID
+    ? [...bundledBraid, ...installed.filter(style => style.id !== "Village_Braid_01")]
+    : [...selectableStockHair, ...installed];
 }
 
 export function hairstylePreviewLabel(characterId: string, hair: string) {

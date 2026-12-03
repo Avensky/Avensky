@@ -118,7 +118,7 @@ Run the Flora command above with the matching source, recipe and private output 
 
 Each successful run writes hero, phone and distant GLBs and a fit report. Inspect root distance after fitting, strand counts and the full silhouette, and bind the named phone export to Vesper. Confirm the head turns in both directions and check loose ends against collars. Review phone frame time before promoting a candidate. Register the **phone** SHA-256, size, mesh name and URL in `packages/wardrobe-catalog/fitted-hair.json`. Keep the comparison LODs and reports with the private sources.
 
-All hairstyle comparison cards use the Warm Chestnut palette from the shared portrait renderer. Apply it only to the card, keep the player’s optional styling switches, and clear per-piece dye overrides for the photograph. Vesper’s shared hairstyle cards use the actual Pack 7 **Top 05**, in neutral white, on the fitted body. Use `prepareHairPortrait` with the fitted garment, `frameHairThumbnail` for the angled camera and `renderPortraitImage` at 320 px. Check the garment and named hair are bound before capturing. Character creation and Wardrobe use the same WebP. Rook’s stock cut uses his own rig and outfit. The five Pack 7 top cards show the individual garments. [Build, publish and verify the private wardrobe pack](../assets/README.md#wardrobe-pack-for-phone-and-staging)
+All hairstyle comparison cards use the Warm Chestnut palette from the shared portrait renderer. Apply it only to the card, keep the player’s optional styling switches, and clear per-piece dye overrides for the photograph. Vesper’s shared hairstyle cards use the actual Pack 7 **Top 05**, in neutral white, on the fitted body. Use `prepareHairPortrait` with the fitted garment, `frameHairThumbnail` for the angled camera and `renderPortraitImage` at 320 px. Check the garment and named hair are bound before capturing. Character creation and Wardrobe share the same images. Jasmine, Elara, Mia and Sophie generate their cards lazily through the serial runtime portrait queue so current fitting corrections appear; the other cuts retain their static WebPs. Rook’s stock cut uses his own rig and outfit. The five Pack 7 top cards show the individual garments. [Build, publish and verify the private wardrobe pack](../assets/README.md#wardrobe-pack-for-phone-and-staging)
 
 For a repeatable catalog capture, start the frontend from a pointer checkout with `cd frontend && npm exec -- vite --mode staging --host 127.0.0.1`. Install Python Playwright and its Chromium browser in the private authoring environment. The capture command below sends only the named local inputs to the local browser. Supply a full fitted actor or add `--body /private/vesper-body.glb`. Repeat with `--yaw -25` and `--yaw 25` into private review files before selecting the neutral angled card.
 
@@ -128,6 +128,25 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
   --output /private/amber/hairstyle-amber.webp
 ```
 
+## Runtime bow and loose-length corrections
+
+The current four-style pass reuses the released private exports and their
+catalog hashes. `settledHair.ts` seats Jasmine's separate bow 4 mm up and 12 mm
+back, and bends Elara's unsupported terminal fibers downward without changing
+its crown, fringe or scalp underlayer. Mia's existing runtime fit reduces rear
+contact relief by up to 5.7 mm and uses the supporting surface's skin weights.
+Sophie's front lengths clear the selected bodice and corset while its crown,
+ribbon and rear lengths remain authored.
+
+Keep these runtime corrections distinct from the Blender recipes. A new export
+must be checked against the fitter before updating its catalog entry so a baked
+correction is not applied again. Jasmine and Elara guard the known source
+geometry; unsupported revisions retain their authored geometry for review.
+Invalidate the affected `catalogHairImage.ts` fit revision when changing a
+runtime fit. Current cards use the shared renderer and private asset requests;
+this pass uploads no new GLB or derived preview image. Local geometry and motion
+checks do not establish physical-phone appearance, frame time or deployment.
+
 ## Classic Braid bonnet requirement and historical repair
 
 **Classic Braid** (`Village_Braid_01`) now uses Vesper’s original bundled
@@ -135,8 +154,10 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
 repair was not accepted, and its crown strands penetrated the bonnet. The
 repaired GLB and digest remain in the catalog/private revision only for historical
 rollback; the runtime does not show that mesh with the bonnet. The saved style
-ID and shared dyes remain unchanged, with no new private upload. The separate
-`natural` hairstyle keeps its existing stock behavior.
+ID and shared dyes remain unchanged, with no new private upload. Natural is
+removed from Vesper's picker, and new Vesper creation selects Classic Braid.
+Existing `natural` saves retain their stock behavior, and Rook's starter hair
+is unchanged.
 
 While Classic Braid is selected, the runtime overrides saved bonnet removals
 and alternative hat choices without discarding them. Bonnet removal/replacement

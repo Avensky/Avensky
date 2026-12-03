@@ -17,7 +17,7 @@ export function attitudeName(id: string) {
 export function styleLook(style: typeof styles[number], body: CharacterBody) {
   const outfit = style[body];
   return { id: body === "female" ? VILLAGER_ID : ROOK_ID, identity: body, outfit: outfit.outfit,
-    appearance: { hair: "natural", hair_color: "original", skin: "original", headwear: "none",
+    appearance: { hair: body === "female" ? "Village_Braid_01" : "natural", hair_color: "original", skin: "original", headwear: "none",
       color: outfit.color, accent: outfit.accent, personality: style.attitude as CharacterPersonality } } satisfies CharacterChoice;
 }
 
@@ -30,7 +30,7 @@ export function applyCreatorWardrobe(starter: CharacterChoice, previous?: Charac
   // hairstyle when its assets are temporarily unavailable on this device.
   const keepSavedHair = previous.id === starter.id && starter.id === VILLAGER_ID;
   const hair = keepSavedHair || availableHairStyles(starter.id).some(style => style.id === previousLook.hair)
-    ? previousLook.hair : "natural";
+    ? previousLook.hair : starter.id === VILLAGER_ID ? "Village_Braid_01" : "natural";
   return { ...starter, appearance: {
     ...previousLook, hair, hair_groom: hair === previousLook.hair ? previousLook.hair_groom : undefined,
     face_shape: previous.id === starter.id ? previousLook.face_shape : undefined,

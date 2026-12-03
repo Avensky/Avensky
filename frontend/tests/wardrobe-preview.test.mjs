@@ -15,13 +15,39 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
     const installed = installedHairStyles(VILLAGER_ID);
     assert.deepEqual(installed.map(({ id, label, url, mesh }) => [id, label, url, mesh]),
       expectedHairStyles.map(({ id, label, url, mesh }) => [id, label, url, mesh]));
-    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), ["natural", ...installed.map(style => style.id)]);
+    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), installed.map(style => style.id));
     assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
     const classic = installed.find(style => style.id === "Village_Braid_01");
     assert.ok(classic, "Classic Braid is a separate fitted selection");
     assert.equal(classic.label, "Classic Braid");
     assert.equal(classic.mesh, "Village_Braid_01");
-    assert.equal(availableHairStyles(VILLAGER_ID).find(style => style.id === "natural")?.label, "Natural");
+    assert.equal(availableHairStyles(VILLAGER_ID).some(style => style.id === "natural"), false);
+  } finally {
+    await server.close();
+  }
+});
+
+test("Vesper always offers bundled Classic Braid while Rook keeps Natural without installed hair packs", async () => {
+  const server = await wardrobePreviewServer({}, null, []);
+  try {
+    const { availableHairStyles, installedHairStyles, fittedHairAsset, characterLook, VILLAGER_ID, ROOK_ID } =
+      await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { creatorChoice } = await server.ssrLoadModule("/src/game/characters/characterStyles.ts");
+    assert.deepEqual(installedHairStyles(VILLAGER_ID), []);
+    assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), ["Village_Braid_01"]);
+    assert.equal(fittedHairAsset(VILLAGER_ID, "Village_Braid_01"), undefined);
+    assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
+    const fresh = creatorChoice("street", "female");
+    assert.equal(fresh.appearance.hair, "Village_Braid_01");
+    assert.equal(characterLook(fresh).requiresBonnet, true);
+    assert.equal(creatorChoice("street", "male").appearance.hair, "natural");
+    const legacy = { ...fresh, appearance: { ...fresh.appearance, hair: "natural", hair_palette: { base: "#674123" } } };
+    const stored = structuredClone(legacy);
+    assert.equal(creatorChoice("trailhead", "female", legacy).appearance.hair, "natural", "an existing Vesper save keeps its look");
+    assert.equal(characterLook(legacy).requiresBonnet, false, "hiding a tile does not force a saved outfit's headwear");
+    assert.deepEqual(legacy, stored);
+    const changedRig = creatorChoice("street", "female", creatorChoice("street", "male"));
+    assert.equal(changedRig.appearance.hair, "Village_Braid_01", "a new Vesper rig uses a selectable hairstyle");
   } finally {
     await server.close();
   }
@@ -220,6 +246,13 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
     const acknowledge = async (request, revision) => act(async () => client.receiveSocialResult({ request_id: request.request_id,
       ok: true, data: { character: request.character, cosmetics_revision: revision } }));
     await click('[data-body-section="hairstyle"]');
+    assert.equal(document.querySelector('[data-creator-option="natural"]'), null, "Natural is absent from Vesper's Wardrobe picker");
+    assert.equal(previews.at(-1).appearance.hair, "natural", "opening the gallery keeps a legacy saved cut");
+    assert.equal(document.activeElement.dataset.creatorOption, "Village_Braid_01");
+    assert.equal(requests.length, 0, "focus alone cannot equip Classic Braid");
+    await click('[data-body-back]');
+    assert.deepEqual(selectEquippedCharacter(social.getState()), saved);
+    await click('[data-body-section="hairstyle"]');
     await click('[data-creator-option="Village_Braid_01"]');
     assert.equal(previews.at(-1).appearance.hair, "Village_Braid_01");
     assert.equal(characterLook(previews.at(-1)).requiresBonnet, true);
@@ -239,19 +272,19 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
     checkHeadwearSave(requests[0].character);
     await acknowledge(requests[0], 2);
     assert.equal(characterLook(selectEquippedCharacter(social.getState())).requiresBonnet, true);
-    await click('[data-creator-option="natural"]');
+    await click('[data-creator-option="Space_Buns"]');
     assert.equal(characterLook(previews.at(-1)).requiresBonnet, false);
     assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), true);
     await click('[data-discard-item-preview]');
     assert.equal(previews.at(-1).appearance.hair, "Village_Braid_01", "Discard returns to the equipped bonneted style");
     assert.equal(requests.length, 1);
-    await click('[data-creator-option="natural"]');
+    await click('[data-creator-option="Space_Buns"]');
     await click('[data-equip-item]');
     assert.equal(requests.length, 2);
     checkHeadwearSave(requests[1].character);
     await acknowledge(requests[1], 3);
     const restored = selectEquippedCharacter(social.getState());
-    assert.equal(restored.appearance.hair, "natural");
+    assert.equal(restored.appearance.hair, "Space_Buns");
     assert.equal(characterLook(restored).requiresBonnet, false);
     assert.equal(characterLook(restored).removedClothing.includes("hat"), true);
   } finally {
@@ -329,10 +362,13 @@ test("fitting camera stays on the safe stage-facing side during character rotati
   }
 });
 
-function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null) {
+function wardrobePreviewServer(modelFallbacks = {}, assetRelease = null, hairIds = expectedHairStyles.map(({ id }) => id)) {
   return createServer({
+    // Each case loads its modules through SSR. Different installed-hair defines
+    // must not start a background scan of the entire game for every fixture.
+    optimizeDeps: { noDiscovery: true },
     define: {
-      __FITTED_HAIR_IDS__: JSON.stringify(expectedHairStyles.map(({ id }) => id)),
+      __FITTED_HAIR_IDS__: JSON.stringify(hairIds),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["skirt-01", "skirt-02", "skirt-03", "skirt-04", "gothic-skirt-02", "gothic-skirt-03", "gothic-skirt-04", "bowtie-01", "medieval-04"]),
       __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(["hat-01", "medieval-04"]),
       __DRESSING_ROOM_REVISION_IDS__: JSON.stringify(["gothic-skirt-02", "gothic-skirt-03"]),
