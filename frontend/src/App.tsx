@@ -15,6 +15,7 @@ import { RosterGaragePreview, type GarageCharacterSelection } from "./game/previ
 import { useLocalCharacter } from "./game/characters/deviceCharacter";
 import { canUseDeviceCharacter, selectMainGarageCharacter, useSocialStore } from "./store/social/socialStore";
 import { WelcomeScreen } from "./game/welcome/WelcomeScreen";
+import { SceneAmbience } from "./audio/SceneAmbience";
 import { useAppTheme } from "./theme";
 
 const GameUI = lazy(() => import("./game/GameUI").then(module => ({ default: module.GameUI })));
@@ -76,6 +77,7 @@ export default function App() {
 
   return (
     <div className="canvas-container">
+      <SceneAmbience />
       <div className="game-viewport" inert={rotate}>
         <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage} />
         {(garageCharacter || screen === "main" || holdingGarage) && <RosterGaragePreview {...(garageCharacter ?? { mode: "main" })} />}

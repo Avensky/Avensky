@@ -30,6 +30,7 @@ import { applyCorsetDye } from "./corsetDye";
 import { getWardrobeGarment, wardrobeGarmentModelUrl, wardrobeRemovalPieces, wardrobeReplacedPieces, type WardrobeRemoval } from "./wardrobeGarments";
 import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
 import { prepareBodyTattoo } from "./bodyTattoo";
+import { shareCharacterSkeletons } from "./characterSkeletons";
 
 export function villagerModelUrl(look: CharacterLook, kind: "garage" | "portrait" = "garage", villageKind = kind) {
   if (look.character.id === ROOK_ID) return kind === "portrait" ? __ROOK_PORTRAIT_URL__ : __ROOK_MODEL_URL__;
@@ -83,7 +84,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const bonnet = female ? prepareVillageBonnet(hat) : undefined;
   const actorBody = getWardrobeActorBody(root);
   let scalpSurface: BufferGeometry | undefined;
-  if (hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
+  if (female && hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
     if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
   });
   const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
@@ -142,7 +143,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
         softenHairStrandLighting(fittedHair.name, object.geometry, copy);
-        if (curlyHair) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp), fittedHair.userData.maneHairline);
+        if (curlyHair && !object.userData.manePeak) fitCurlyCards(fittedHair.name, copy, Boolean(fittedHair.userData.curlyScalp));
         if (fittedHair.name === "Space_Buns") {
           softenSpaceBunsCards(copy);
           shapeSpaceBunsFringe(copy);
@@ -159,7 +160,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const skirtRoom = skirtRadius === undefined || (fullBody && removedClothing.includes("skirt"))
     ? undefined : MathUtils.clamp(skirtRadius - .23, 0, .12);
   root.userData.skirtHandRoom = skirtRoom;
-  const faceGeometry = addVillagerFaceShapes(root, female, animateFace);
+  const releaseFaceShapes = addVillagerFaceShapes(root, female, animateFace);
   const applyFaceLook = prepareVillagerFaceLook(root);
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
@@ -191,7 +192,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
   const fittedHairline = face && (curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
-    ? prepareCurlyScalp(curlyScalp, face, curlAtlas, fittedHair?.userData.maneHairline)
+    ? prepareCurlyScalp(curlyScalp, face, curlAtlas, Boolean(fittedHair?.userData.manePeak))
     : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
   if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
   const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
@@ -234,6 +235,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const grounded = removedClothing.includes("shoes") ? root.getObjectByName("fitting-room-body") ?? shoes : shoes;
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
+  shareCharacterSkeletons(detachedCorset ? [root, detachedCorset.group] : [root], skeletons, actorBody?.skeleton);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway,
@@ -257,7 +259,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       disposeLining?.();
       disposeShoes?.();
       bonnet?.dispose();
-      faceGeometry.forEach(geometry => geometry.dispose());
+      releaseFaceShapes();
       faceAccessories.dispose();
       materials.forEach(material => material.dispose());
       pieceMaterials.forEach(palette => palette.forEach(material => material.dispose()));

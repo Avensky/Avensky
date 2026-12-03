@@ -32,7 +32,8 @@ import { PreviewLoadingStatus } from "../preview/PreviewLoadingSeal";
 import { prepareGaragePointLights } from "../preview/garagePointLights";
 import { isCompactPreview } from "../preview/previewBudget";
 import { failCockpitPreview, useCharacterPreviewStore } from "./characterPreviewStore";
-import { useCommittedResource } from "./useCommittedResource";
+import { usePreparedHero } from "./usePreparedHero";
+import { useUIStore } from "../../store/menus/uiStore";
 import type { WardrobeRemoval } from "./wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobeAssetTier, type WardrobePreview } from "./wardrobePreviewAssets";
 
@@ -96,9 +97,10 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   // Finish boarding on the dressed rig the player saw walk up to the door.
   if (preview !== active && (!boarding || active?.look.character.id !== look.character.id)) setActive(preview);
   const failedRig = scene === null && active && active.look.character.id !== look.character.id;
+  const onSettled = playback.onSettled;
   useLayoutEffect(() => {
-    if (failedRig) playback.onSettled?.(false);
-  }, [failedRig, playback.onSettled]);
+    if (failedRig) onSettled?.(false);
+  }, [failedRig, onSettled]);
 
   const status = scene === null ? "Character model unavailable"
     : pendingUrls.length ? "Loading garments" : unavailable ? "Garment unavailable" : undefined;
@@ -138,6 +140,9 @@ function ReadyVillager({ preview, requestedHair, bag, previewPacks, leanFit, mir
   const fitted = usesFittedAnimation(look);
   // Wardrobe and roster actors receive the same bounce from the live garage fixtures.
   const garageSubject = Boolean(rosterPreview || previewPacks);
+  const committing = useGarageParking(s => s.committingDeparture);
+  const worldVisible = useUIStore(s => s.screen === "sandbox");
+  const handoff = Boolean(rosterPreview && committing && worldVisible);
   // Appearance edits can recreate the removal array without changing the rig.
   const removalKey = [...look.removedClothing].sort().join(",");
   const removedClothing = useMemo(() => removalKey ? removalKey.split(",") as WardrobeRemoval[] : [], [removalKey]);
@@ -146,10 +151,12 @@ function ReadyVillager({ preview, requestedHair, bag, previewPacks, leanFit, mir
       female: look.female, animateFace: true, bag: femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, removedClothing,
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
     });
-    if (garageSubject) prepareGaragePointLights(model.root, "subject", coverage);
     return model;
-  }, [scene, look.female, removedClothing, femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet, garageSubject, coverage]);
-  const model = useCommittedResource(createModel);
+  }, [scene, look.female, removedClothing, femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet]);
+  const model = usePreparedHero(createModel, shown, Boolean(rosterPreview), !handoff);
+  useLayoutEffect(() => {
+    if (model && garageSubject) return prepareGaragePointLights(model.root, "subject", coverage);
+  }, [model, garageSubject, coverage]);
   useLayoutEffect(() => { if (model) onSettled?.(true, look.character.id); }, [model, onSettled, look.character.id]);
   return <>
     {model && <>

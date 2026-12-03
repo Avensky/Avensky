@@ -31,15 +31,15 @@
     "id": "pants-03-garage",
     "label": "Laced-waist trousers (garage)",
     "url": "/models/characters/female/wardrobe/pants/pants-03.garage.glb",
-    "sha256": "acefd49fb021b341d8ab28873aee66e02538d96734eaa027b237ab2827e6023e",
-    "size": 1121520
+    "sha256": "2d8c71d63598931b90d06283882c97c80d7cf50d4682bca41f7b9ed24998b55a",
+    "size": 1093380
   },
   {
     "id": "pants-03-mobile",
     "label": "Laced-waist trousers (mobile)",
     "url": "/models/characters/female/wardrobe/pants/pants-03.mobile.glb",
-    "sha256": "12d10aa7d527d61bd963b078d77f4a02a3e1e678bd814601ff0d141cfabf021a",
-    "size": 583732
+    "sha256": "05b28be903f9cb51e5a509ff097b992af42209cd46c350f98050c2519c1afeb8",
+    "size": 561960
   },
   {
     "id": "pants-04-garage",

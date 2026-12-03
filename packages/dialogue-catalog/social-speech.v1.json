@@ -1,0 +1,84 @@
+{
+  "shared": {
+    "hello": {
+      "es": "¡Hola! ¿Qué tal?",
+      "ja": "こんにちは。"
+    },
+    "thanks": {
+      "es": "Gracias.",
+      "ja": "ありがとう。"
+    },
+    "sorry": {
+      "es": "Perdón por eso.",
+      "ja": "ごめんね。"
+    },
+    "good_job": {
+      "es": "¡Buen trabajo!",
+      "ja": "お疲れさま。"
+    },
+    "yes": {
+      "es": "Entendido.",
+      "ja": "うん、わかった。"
+    },
+    "no": {
+      "es": "No, esta vez no.",
+      "ja": "今回はやめとく。"
+    },
+    "good_luck": {
+      "es": "¡Que te vaya bien!",
+      "ja": "頑張ってね。"
+    },
+    "goodbye": {
+      "es": "Hasta luego.",
+      "ja": "またね。"
+    }
+  },
+  "readings": {
+    "mio": {
+      "ja": {
+        "hello": "やっほー！",
+        "good_job": "やったね！"
+      }
+    },
+    "sora": {
+      "ja": {
+        "hello": "やあ、元気？"
+      }
+    },
+    "daichi": {
+      "ja": {
+        "thanks": "ありがとな。",
+        "goodbye": "またな。"
+      }
+    },
+    "pablo": {
+      "en": {
+        "hello": "Hey, how are you?",
+        "thanks": "Thanks a lot!"
+      }
+    },
+    "mateo": {
+      "en": {
+        "good_luck": "Good luck out there!"
+      }
+    }
+  },
+  "practice": {
+    "voices": [
+      "mateo",
+      "alma",
+      "irene",
+      "pablo"
+    ],
+    "en": {
+      "hello": "Hey, hello!",
+      "thanks": "Thank you.",
+      "sorry": "I’m sorry.",
+      "good_job": "Nice work!",
+      "yes": "Yes, yes.",
+      "no": "No, no.",
+      "good_luck": "Good luck!",
+      "goodbye": "Bye-bye!"
+    }
+  }
+}

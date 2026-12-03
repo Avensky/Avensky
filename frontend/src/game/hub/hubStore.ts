@@ -1,11 +1,17 @@
 import { create } from "zustand";
+import { CHARACTER_VOICES, equippedCharacterVoice, type CharacterVoiceId } from "../dialogue/characterVoices";
+import { isSocialIntent, nativeLanguage, type SpeechLanguage, type SocialIntent } from "../dialogue/socialSpeech";
+import { ROOK_ID } from "../characters/characterCatalog";
 import type { CharacterChoice } from "../characters/characterCatalog";
 import { decodeHubCharacters, hubActorId, MAX_HUB_CHARACTERS } from "./hubCharacters";
 import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransitions, resetHubTransitions, useHubTransitionStore, type HubVehicleTransition } from "./hubTransitionStore";
 
 export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; transition?: HubVehicleTransition };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
+type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
 type HubState = {
+  speech: NearbyLine | null;
+  lastSpeechId: number;
   world: number | null;
   tick: number;
   actors: Readonly<Record<string, HubActor>>;
@@ -18,7 +24,7 @@ type HubState = {
   noticeRevision: number;
   walkingVehicles: readonly string[];
 };
-const empty: HubState = { world: null, tick: -1, actors: {}, characters: {}, characterRevision: -1, selected: null, nearby: null, pending: null, notice: null, noticeRevision: 0, walkingVehicles: ["brz"] };
+const empty: HubState = { speech: null, lastSpeechId: 0, world: null, tick: -1, actors: {}, characters: {}, characterRevision: -1, selected: null, nearby: null, pending: null, notice: null, noticeRevision: 0, walkingVehicles: ["brz"] };
 export const useHubStore = create<HubState>(() => empty);
 export const hubEnabled = import.meta.env?.MODE === "staging";
 
@@ -84,4 +90,28 @@ export function updateHubTarget(kind: "selected" | "nearby", target: HubTarget |
   const previous = useHubStore.getState()[kind];
   if (previous?.id === target?.id && previous?.reachable === target?.reachable && previous?.label === target?.label && previous?.kind === target?.kind) return;
   useHubStore.setState({ [kind]: target });
+}
+
+// Keep client hints cheap. The server checks actual walkers, range and obstructions.
+export function nearbyListenerIds(actors: HubState["actors"], player: string) {
+  const self = actors[player];
+  if (!self?.grounded || self.transition) return [];
+  return Object.values(actors).filter(a => a.id !== player && a.grounded && !a.transition &&
+    Math.abs(a.feet[1] - self.feet[1]) <= 1 && Math.hypot(a.feet[0] - self.feet[0], a.feet[2] - self.feet[2]) <= 2.5)
+    .map(a => a.id).sort();
+}
+
+export function receiveNearbySpeech(message: Record<string, unknown>, room: number | null | undefined, player: string) {
+  const hub = useHubStore.getState();
+  const { id, speaker, name, intent, language } = message;
+  if (!hubEnabled || room == null || hub.world !== room || message.world_id !== room || !hub.actors[player] ||
+      !hubActorId(speaker) || !hub.actors[speaker] || !Number.isSafeInteger(id) || (id as number) <= hub.lastSpeechId ||
+      typeof name !== "string" || !name || name.length > 160 || !isSocialIntent(intent) ||
+      (language !== "en" && language !== "es" && language !== "ja")) return;
+  const choice = hub.characters[speaker];
+  const saved = CHARACTER_VOICES.find(v => v.id === message.voice)?.id;
+  if (message.voice !== null && !saved) return;
+  const voice = saved ?? (choice && equippedCharacterVoice(choice.id === ROOK_ID ? "male" : "female", choice.appearance?.personality));
+  if (language !== "en" && (!voice || nativeLanguage(voice) !== language)) return;
+  useHubStore.setState({ lastSpeechId: id as number, speech: { id: id as number, speaker, name, intent, language, voice, expiresAt: performance.now() + 4500 } });
 }

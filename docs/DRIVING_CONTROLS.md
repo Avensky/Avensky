@@ -76,9 +76,11 @@ The component owns no quests, vehicle interactions or equipment logic. The
 current adapters retain session validation, command availability and navigation;
 future outfit/weapon wheels are presentation reuse opportunities, not implemented
 gameplay actions or entitlement bypasses.
-Those commands are **local
-previews**, not messages sent to other players; this limitation is shown inside
-Comms. The Map keeps the existing personal ping behavior. Mission Log and
+Social lines can reach nearby drivers in the Harbor through the existing
+server-validated speech request. The wheel identifies that nearby audience and
+checks the session and listener group before sending. Other commands remain
+**local previews**, with that limitation shown inside Comms. The Map keeps the
+existing personal ping behavior. Mission Log and
 Controls use their established pages, with Back returning to Actions and its
 originating tile. Controls opens the page for the active input device.
 

@@ -1,0 +1,18 @@
+{
+  "format": "raw file SHA-256",
+  "files": {
+    "frontend/src/game/characters/characterSkeletons.ts": "06c71e1f6867c414cdb9b034b8943ae7fb2ab52022ce3e01c3edb500abdd2808",
+    "frontend/src/game/characters/sharedFaceGeometry.ts": "3d41c9d2ed5e5423ed6abfc197cdb068ab12c4e068428b1adce65652af288b7a",
+    "frontend/src/game/characters/villagerFace.ts": "c9b93dfe1fe6b33ce78fb8bbca3d17147ea51e1ecfab652f70946c688bd44de9",
+    "frontend/src/game/characters/villagerModel.ts": "1e6932ff29ef1655fd824a98a21cde06f2e0ecc970d9fcf5bf0bf2e209cf0105",
+    "frontend/src/game/hub/HubCharacter.tsx": "293b62c61e9ab5109ada221678bcddf0a0e584aca934d0e2e30ead74fba868e8",
+    "frontend/src/game/hub/hubCharacterMotion.ts": "868f2a8d2e06874352206e971d7dca24e91fd327529cb58138a0519b9319d248",
+    "frontend/previews/shared-character-audit.ts": "0235f0d17c92a2d61fb8e0693f43caf0d3bc5d94d580ecfcbc4d1f20acaf329b",
+    "frontend/scripts/audit-shared-characters.mjs": "4a16eb14609e8335142cd2f8041d5bf363eb49ee5a70e589df332487d49d7022",
+    "frontend/scripts/audit-hub-motion-work.mjs": "5c22bf4f8255a14f03939ce52a52990dbcd4a7dc3dbfd92f061de14df416dedc",
+    "frontend/scripts/hub-motion-work-probe.mjs": "320d2f56d5cb3a8025fa481bc21c9b1a366505fc86205beaf1825c76b2702922",
+    "frontend/tests/character-skeletons.test.mjs": "c7baa6a8f979d7ca86ebbee1c31c0c20f55874d98fa1157978a59b8bf698337d",
+    "frontend/tests/shared-face-geometry.test.mjs": "feaaccac41bee327f652793dc0d0b743fe1de50c3551bf6ee3841e1b57f583d1",
+    "frontend/tests/hub-motion-work.test.mjs": "f06b64a260d2c6223b710c57d47aa25a076513f12c56c87f0d138174d5fa0143"
+  }
+}

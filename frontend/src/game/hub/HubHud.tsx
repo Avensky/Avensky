@@ -7,6 +7,7 @@ import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
+import { NearbySpeech } from "./NearbySpeech";
 import { HubQuestHud } from "./HubQuestHud";
 import { useHubQuestStore } from "./hubQuestStore";
 import { questAction } from "./hubQuestModel";
@@ -95,6 +96,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
     </div>
   </div>;
   return <div className="hub-controls" data-walking={walking} data-input-device={device}>
+    <NearbySpeech />
     {showMissions && <UtilityDock walking />}
     <HubUriHud walking={walking} />
     <HubQuestHud walking={walking} />

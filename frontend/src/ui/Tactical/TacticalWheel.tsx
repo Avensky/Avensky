@@ -12,7 +12,10 @@ import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { clearScreenNotices } from "../../components/menus/ScreenNotice";
 import { useCombatStore } from "../../combat/combatStore";
 import { dismissCombatNotices } from "../../combat/combatNoticeStore";
-import { useHubStore } from "../../game/hub/hubStore";
+import { requestSocial } from "../../net/socialClient";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { isSocialIntent } from "../../game/dialogue/socialSpeech";
+import { hubEnabled, nearbyListenerIds, useHubStore } from "../../game/hub/hubStore";
 import { useHubTransitionStore } from "../../game/hub/hubTransitionStore";
 import { useHubQuestStore } from "../../game/hub/hubQuestStore";
 import { useUriStore } from "../../game/hub/uriPrologueStore";
@@ -155,6 +158,10 @@ export function TacticalWheel() {
   const [page, setPage] = useState<Page>(openingEntry), [notice, setNotice] = useState("");
   const ping = useTacticalStore(s => s.ping), session = useTacticalStore(s => s.session);
   const [openingSession] = useState(() => session ?? tacticalSession());
+  const player = useNetworkStore(s => s.playerId);
+  const listenerKey = useHubStore(s => hubEnabled && (page === "social" || page === "comms") && s.world === useNetworkStore.getState().room_id
+    ? nearbyListenerIds(s.actors, player).join(",") : "");
+  const speakingNearby = page === "social" && Boolean(listenerKey);
   const root = useRef<HTMLElement>(null), groupFocus = useRef<Wheel | "map">("movement");
   const [mapParent, setMapParent] = useState<"actions" | "comms">("actions");
   const pointerOwner = useRef<{ target: Element; pointer: number } | null>(null);
@@ -189,6 +196,17 @@ export function TacticalWheel() {
     if (!identity || !activateContextAction(id, openingSession, identity)) setNotice("That action changed. Check its current status and select again.");
   }
   function choose(intent: string) {
+    if (valid() && speakingNearby && isSocialIntent(intent)) {
+      const hub = useHubStore.getState();
+      if (nearbyListenerIds(hub.actors, player).join(",") !== listenerKey) { setNotice("The nearby group changed."); return; }
+      const world = hub.world;
+      close();
+      void requestSocial("nearby_speech", { intent, world_id: world, listeners: listenerKey.split(",") }).catch(error => {
+        if (tacticalSession() === openingSession && useHubStore.getState().world === world)
+          useHubStore.setState(s => ({ notice: error instanceof Error ? error.message : "The group could not hear you.", noticeRevision: s.noticeRevision + 1 }));
+      });
+      return;
+    }
     if (valid() && previewTacticalCommand(intent)) { close(); return; }
     setNotice("Command unavailable. Check your personal map marker or wait briefly.");
   }
@@ -290,7 +308,7 @@ export function TacticalWheel() {
       <header className="tactical-heading angled-tab-header">
         {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent === "comms") ? "Back to Comms" : openingEntry === "comms" ? "Back to world" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
-        <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>LOCAL PREVIEW · NOT SENT</small>}</div>
+        <div className="tactical-title"><strong>{title}</strong>{(page === "comms" || isGroup) && <small>{speakingNearby ? "SPEAK TO NEARBY DRIVERS" : page === "comms" && listenerKey ? "SOCIAL · NEARBY DRIVERS" : "LOCAL PREVIEW · NOT SENT"}</small>}</div>
         {page === "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="clear-popups" aria-label="Clear popups" onPress={clearPopups}><span>Clear popups</span></GameButton>}
         <GameButton variant="custom" pressFeedback className="tactical-header-action tactical-close chamfered-frame" data-tactical-header="close"
@@ -310,7 +328,7 @@ export function TacticalWheel() {
       </div>
       <footer className="tactical-footer">
         {notice && <p className="tactical-notice" role="status">{notice}</p>}
-        {(page === "comms" || isGroup || page === "map") && <p className="tactical-marker-status">{hasPing ? "Personal marker active" : "No personal marker"}{page !== "map" && " · Commands stay on this device"}</p>}
+        {(page === "comms" || isGroup || page === "map") && <p className="tactical-marker-status">{hasPing ? "Personal marker active" : "No personal marker"}{page !== "map" && (speakingNearby ? " · Nearby conversation" : page === "comms" && listenerKey ? " · Social speaks nearby" : " · Commands stay on this device")}</p>}
         <MenuShortcuts directions="both" tabs={false} back selectLabel={page === "map" ? "Mark" : "Select"} />
       </footer>
     </div>

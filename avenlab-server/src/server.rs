@@ -578,6 +578,9 @@ impl Server {
             return Err("The connection closed.".into());
         }
         // Chat does not serialize profiles, republish social views or touch physics.
+        if action == "nearby_speech" {
+            return self.nearby_speech(player, &value).await;
+        }
         if matches!(action, "chat_send" | "chat_history") {
             return self.handle_chat(player, &value).await;
         }

@@ -88,6 +88,7 @@ test("a cold Enter World waits for its own character and equipped car and report
     extend(THREE);
     const { GarageBoardingPerformance } = await vite.ssrLoadModule("/src/game/preview/GarageBoardingPerformance.tsx");
     const { useGarageParking } = await vite.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
+    const { useUIStore } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
     await renderer.configure({ frameloop: "never", size: { width: 640, height: 360, top: 0, left: 0 },
       gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     let elapsed = 0, finished = 0, error = "", onTimeout;
@@ -121,8 +122,19 @@ test("a cold Enter World waits for its own character and equipped car and report
     assert.equal(finished, 0); assert(head().distanceTo(home) > .4, "the visible actor approaches the loaded car first");
     frame(9);
     assert(finished > 0);
+    const seated = head();
+    await act(async () => {
+      useUIStore.setState({ screen: "main" });
+      useGarageParking.setState({ committingDeparture: true });
+    });
+    assert(head().distanceTo(seated) < .001, "pre-admission commit cannot detach the visible garage hero");
+    await act(async () => useUIStore.setState({ screen: "sandbox" }));
+    assert(head().distanceTo(home) < .003, "held-frame handoff stops the old boarding controller before transfer");
+    const liveWorld = new Group(); liveWorld.add(driver); driver.position.set(12, 2, 8);
+    const afterTransfer = head();
     await render(undefined, 2);
     assert.match(error, /Choose a character/);
+    assert(head().distanceTo(afterTransfer) < .001, "delayed garage unmount cannot reset the transferred live hero");
   } finally {
     await act(async () => { renderer.unmount(); });
     if (previous) globalThis.window = previous; else delete globalThis.window;

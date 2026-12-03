@@ -96,3 +96,62 @@ test("quest projection preserves GPS, baselines restored rewards and ignores sta
     assert.deepEqual(useNavigationStore.getState().destination, { x: 90, y: 6, z: 80 });
   } finally { await vite.close(); }
 });
+
+test("native and English social readings keep the exact voice, and accepted room lines are scoped and deduplicated", async () => {
+  const { createServer } = await import("vite");
+  const vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  try {
+    const { CHARACTER_VOICES } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
+    const { auditionModes, characterAuditionSamples, voiceAuditionUrl, socialVoiceUrl, inezVoiceUrl, sisterMessageUrl, recordedVoiceUrl } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
+    const { nativeLanguage } = await vite.ssrLoadModule("/src/game/dialogue/socialSpeech.ts");
+    const { useHubStore: hub, nearbyListenerIds, resetHub, receiveNearbySpeech } = await vite.ssrLoadModule("/src/game/hub/hubStore.ts");
+    const { questDialogue, inezLineId } = await vite.ssrLoadModule("/src/game/hub/hubQuestModel.ts");
+    for (const { id } of CHARACTER_VOICES) {
+      const native = nativeLanguage(id);
+      for (const entry of ["garage.origin.shop", "idle.story.hum"]) {
+        assert.ok(recordedVoiceUrl(id, entry).includes("/family-" + id + "-" + entry + "-"));
+      }
+      const modes = auditionModes(id).filter(mode => mode !== "garage");
+      assert.deepEqual(modes, native === "en" ? ["en"] : [native, "en"]);
+      for (const language of modes) {
+        const lines = characterAuditionSamples(id, language);
+        assert.equal(lines.length, 8, id + " " + language);
+        for (const line of lines) {
+          assert.ok(voiceAuditionUrl(id, line).includes(`/social-${id}-${language}.${line.intent}-`));
+        }
+      }
+      if (native !== "ja") assert.equal(socialVoiceUrl(id, "ja", "hello"), undefined);
+    }
+    for (const key of ["uri", "available", "collect", "waiting", "deliver", "complete"]) {
+      for (const language of ["en", "es"]) assert.ok(inezVoiceUrl(language, key).includes(`/inez-${language}.${key}-`));
+    }
+    for (const language of ["en", "es", "ja"]) assert.ok(sisterMessageUrl(language).includes("/sister-" + language + ".message-"));
+    const { hasSisterMessage, setStoryMark } = await vite.ssrLoadModule("/src/game/dialogue/garageStory.ts");
+    const midnight = Date.UTC(2026, 11, 3);
+    assert.equal(hasSisterMessage("new career", midnight), false);
+    setStoryMark("returning career", "firstDay", String(Math.floor(midnight / 86400000) - 1));
+    assert.equal(hasSisterMessage("returning career", midnight - 1), false);
+    assert.equal(hasSisterMessage("returning career", midnight), true);
+    assert.equal(hasSisterMessage("new career", midnight), false);
+    const waiting = { stage: "collect", shipment: { available: false } };
+    assert.equal(inezLineId(waiting), "waiting");
+    assert.match(questDialogue(waiting, true), /Uri is lending/);
+    const actor = (id, feet) => ({ id, feet, grounded: true });
+    const actors = { a: actor("a", [0,0,0]), b: actor("b", [1,0,0]), far: actor("far", [4,0,0]), upper: actor("upper", [0,3,0]) };
+    hub.setState({ world: 7, actors });
+    assert.deepEqual(nearbyListenerIds(actors, "a"), ["b"]);
+    const packet = { id: 2, world_id: 7, speaker: "b", name: "Driver", voice: "mio", intent: "thanks", language: "en" };
+    receiveNearbySpeech(packet, 7, "a");
+    const accepted = hub.getState().speech;
+    assert.equal(accepted.voice, "mio");
+    assert.equal(accepted.language, "en");
+    for (const override of [{ id: 1 }, { id: 3, language: "es" }, { id: 3, world_id: 8 }, { id: 3, voice: "unknown" }, { id: 3, intent: "arbitrary" }]) {
+      receiveNearbySpeech({ ...packet, ...override }, 7, "a");
+      assert.equal(hub.getState().speech, accepted);
+    }
+    resetHub();
+    assert.equal(hub.getState().speech, null);
+  } finally {
+    await vite.close();
+  }
+});

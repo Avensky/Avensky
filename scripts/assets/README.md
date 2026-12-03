@@ -242,7 +242,18 @@ The publisher checks the uploaded bytes at both the digest key and the
 
 Use Enter World from the Garage. Listen for alternating planted steps, the door
 release, then the belt after the door closes.
-The Miata recording is a temporary stand-in for the equipped car. The recorded
-engine rises as the car moves and fades on the apron. Harbor ambience comes in
-as the shutter opens and fades after the world handoff. Check mute, back or
-failed admission, and a second attempt. The in-world engine mixer is independent.
+The Miata 1.6 recording is a temporary stand-in for the starter coupes (AE86,
+BRZ, FR-S and GT86), not an authentic recording of those models. Other road
+families use their normal procedural engine. The accelerating take plays once
+as the car moves; it is never used as a permanent engine loop. The steady idle
+source remains alive on the apron and transfers into the live car's existing
+spatial/echo mixer after the world paints. The live car then applies a bounded
+RPM/load envelope to that same source. It replaces only the local synthetic
+engine; tire, turbo, boost and other vehicles keep their existing sound routes.
+Boarding and world driving share one AudioContext and one decode per clip and
+asset release. Missing optional recordings leave the live procedural fallback
+available. Harbor ambience comes in as the shutter opens and fades after the
+world handoff. Check engine/master mute, hidden tabs, back or failed admission,
+stale/disconnected sessions and a second attempt. Exact source identity is
+covered in `frontend/tests/garage-audio-continuity.test.mjs`; listening with the
+installed private recordings is still needed to tune the mix.

@@ -31,6 +31,11 @@ The first stage is not a creator redesign. Follow the existing tab order, shared
 
 ## Keep identity separate from rendering capability
 
+For reuse across the two starter bases, follow [character rendering and shared
+work](CHARACTER_RENDERING.md). Share immutable source/derived data and compatible
+bone palettes within one actor while retaining each player's own pose,
+appearance state and career. Model reuse does not itself batch player draws.
+
 Use the existing save schema as the starting point. The following are responsibilities to preserve or make explicit when a real additional model needs them; these labels are not new wire fields or permission to create a second profile system.
 
 | Responsibility | Stable meaning | What may change later |

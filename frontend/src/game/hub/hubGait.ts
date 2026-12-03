@@ -69,9 +69,13 @@ export function sampleHubGait(phase: number, kind: GaitKind, rig: GaitRig = DEFA
     reachCeiling = Math.min(reachCeiling, limb.ankle[1] + lift + height - limb.hip[1]);
   }
   const half = cycle % .5;
+  // Both support and flight meet at the same pelvis height and vertical
+  // velocity. Starting flight at zero used to add a twice-per-cycle upward
+  // step; the leg-reach ceiling concealed only part of that snap.
+  const flight = .5 - gait.contact;
   const runHeight = half < gait.contact
     ? -.065 - .03 * Math.sin(half / gait.contact * Math.PI)
-    : .035 * Math.sin((half - gait.contact) / (.5 - gait.contact) * Math.PI);
+    : -.065 + .03 * flight / gait.contact * Math.sin((half - gait.contact) / flight * Math.PI);
   const height = kind === "run" ? runHeight * rig.scale : -.012 * rig.scale;
   const swing = -Math.cos(angle) * gait.arm;
   const arm = (side: number, pitch: number): NonNullable<Pose["left"]> => [
