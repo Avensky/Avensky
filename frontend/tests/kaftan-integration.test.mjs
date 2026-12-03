@@ -54,7 +54,8 @@ function fixture() {
 
 test("kaftan preparation shares the body fit, preserves dyes, and restores removable sleeves without changing the cached export", async () => {
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true },
-    define: { __DRESSING_ROOM_IMPORTED_IDS__: '[]', __DRESSING_ROOM_MOBILE_IDS__: '[]', __DRESSING_ROOM_REVISION_IDS__: '[]',
+    define: { __STAGING_ASSET_RELEASE__: 'null',
+      __DRESSING_ROOM_IMPORTED_IDS__: '[]', __DRESSING_ROOM_MOBILE_IDS__: '[]', __DRESSING_ROOM_REVISION_IDS__: '[]',
       __WARDROBE_SET_IDS__: '[]', __STANDALONE_CORSET_LODS__: '{}', __BUNDLED_WARDROBE_LODS__: '{}' },
     server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   const f = fixture();

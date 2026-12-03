@@ -149,11 +149,11 @@ export function CharacterPage({ onPreview, onReady, tab, previewTab = tab, befor
   const activeTrial = trial?.id === choice.id ? trial : undefined;
   const wardrobeChoice = activeTrial ?? choice;
   const [itemPreview, setItemPreview] = useState<{ slot: PreviewSlot; source: CharacterChoice }>();
-  const itemTab = itemPreview?.slot === "prop" ? "accessories" : "body";
+  const itemTab = itemPreview?.slot === "hairstyle" ? "body" : "accessories";
   const item = itemPreview?.source.id === choice.id && (tab === itemTab || suspendEditor) ? itemPreview : undefined;
   const previewChoice = useMemo(() => item ? applyWardrobeItem(wardrobeChoice, item.source, item.slot) : wardrobeChoice, [item, wardrobeChoice]);
   useLayoutEffect(() => {
-    setItemPreview(current => current && (current.source.id !== choice.id || (!suspendEditor && tab !== (current.slot === "prop" ? "accessories" : "body")))
+    setItemPreview(current => current && (current.source.id !== choice.id || (!suspendEditor && tab !== (current.slot === "hairstyle" ? "body" : "accessories")))
       ? undefined : current);
   }, [tab, choice.id, suspendEditor]);
   const [locked, setLocked] = useState(Boolean(initialChoice));
@@ -748,7 +748,7 @@ export function CharacterPage({ onPreview, onReady, tab, previewTab = tab, befor
         <DressingRoom key={"catalog-" + editorSurface} accessories={editorSurface === "accessories"} navigation={editorNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
-        onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
+        onPreviewProp={next => previewItem("prop", next)} onPreviewAccessory={previewItem} itemActions={itemActions}
         onColors={saveClothingColors} />
       </div>}
       {editorSurface === "body" && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>

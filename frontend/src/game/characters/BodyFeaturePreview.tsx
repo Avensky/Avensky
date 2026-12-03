@@ -5,6 +5,8 @@ import complexion from "./bodyArt/body-complexion.webp";
 import hair from "./bodyArt/body-hair.webp";
 import makeup from "./bodyArt/body-makeup.webp";
 import tattoo from "./bodyArt/body-tattoo.webp?no-inline";
+import { AuthoredEyePreview } from "./AuthoredEyePreview";
+import { authoredEye } from "./authoredEyes";
 
 type Feature = "hairstyle" | "hair" | "eyes" | "makeup" | "skin" | "brows";
 type Sheet = { src: string; columns: number; rows: number };
@@ -50,6 +52,7 @@ function PresetPigment({ x, y, palette }: { x: number; y: number; palette: HairP
 export function BodyFeaturePreview({ feature, channel, tint, option, palette }: {
   feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette;
 }) {
+  if (channel === "eye_color" && authoredEye(option)) return <AuthoredEyePreview id={option!} wardrobe />;
   const { sheet, index, reference }: Cell = feature === "tattoo"
     ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
     : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };

@@ -35,6 +35,9 @@ import { getHairSkeleton, getWardrobeActorBody, getWardrobeBodyDonor, isWardrobe
 import { prepareBodyTattoo } from "./bodyTattoo";
 import { shareCharacterSkeletons } from "./characterSkeletons";
 import { applyRookDorianColors, prepareRookDorian, prepareRookIrisColors } from "./rookDorian";
+import { prepareRookShirtFit } from "./rookShirtFit";
+import { disposeAuthoredEyes } from "./authoredEyes";
+import { applyLightSkinTone } from "./skinPigments";
 
 export function villagerModelUrl(look: CharacterLook, kind: "garage" | "portrait" = "garage", villageKind = kind) {
   if (look.character.id === ROOK_ID) return kind === "portrait" ? __ROOK_PORTRAIT_URL__ : __ROOK_MODEL_URL__;
@@ -82,6 +85,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const root = clone(scene);
   root.name = female ? "garage-villager-female" : "garage-villager-male";
   const rookDorian = prepareRookDorian(root);
+  const disposeRookShirtFit = rookDorian ? prepareRookShirtFit(root) : undefined;
   const disposeLining = prepareWardrobeLining(root);
   const disposeSkirt = prepareWardrobeSkirt(root);
   const disposeShoes = female ? prepareVillageShoes(root) : undefined;
@@ -284,6 +288,8 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     longHair, hoodFringe,
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
+      disposeAuthoredEyes(root);
+      disposeRookShirtFit?.();
       releaseMiaFit?.();
       releaseCrownFit?.();
       hairMaterials.forEach(material => material.dispose());
@@ -311,13 +317,17 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   };
 }
 
-export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
   const palette = appearanceHairPalette(look.appearance);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
   }
+}
+
+export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
+    applyHairPalette(model, look);
     model.applyFaceColors(look);
     model.faceAccessories.setGlasses(look.appearance.glasses);
     model.faceAccessories.setColors(clothingColors(look, "glasses"));
@@ -362,7 +372,9 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
         break;
       case "MAT_SkinBody":
       case "MAT_SkinFace":
-        if (look.appearance.skin !== "original") material.color.set(look.skin).lerp(source.color, .25);
+        if (look.appearance.skin !== "original" && !applyLightSkinTone(material.color, look.appearance.skin, source.color)) {
+          material.color.set(look.skin).lerp(source.color, .25);
+        }
         break;
     }
   }
@@ -395,6 +407,8 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
   if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && (model.fittedHair.userData.curlyScalp || model.fittedHair.name.startsWith("VCut_")));
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
+  // The atlas shader normalizes its source tint after the legacy material dyes.
+  applyHairPalette(model, look);
   if (model.longHair) model.longHair.visible = hood ? Boolean(model.hoodFringe) : !model.fittedHair && !cropped && !tucksHair;
   if (model.bow) model.bow.visible = !look.removedClothing.includes("bow")
     && (Boolean(look.appearance.accent) || look.outfit.id === "shop-crew");

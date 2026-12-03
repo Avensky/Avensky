@@ -288,8 +288,10 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(activeStep(), "Eyes");
     assert.equal(previews.at(-1).creatorFrame, "eyes");
     assert.equal(secondaryTabs().length, 0);
-    await select("Hazel");
-    assert.equal(previews.at(-1).choice.appearance.eye_color, "hazel");
+    assert.equal(document.querySelectorAll("[data-eye-texture]").length, 18);
+    assert.equal(document.querySelector("[data-creator-option=hazel]"), null);
+    await select("Natural amber");
+    assert.equal(previews.at(-1).choice.appearance.eye_color, "dorian-eye-16");
     await select("Continue");
     assert.equal(activeStep(), "Makeup");
     assert.equal(previews.at(-1).creatorFrame, "makeup");
@@ -407,7 +409,7 @@ test("the creator preserves an eight-step appearance through registration, name 
     assert.equal(create.action,"character_create_styled");
     const fox=create.character;
     assert.equal(fox.appearance.skin,"deep");
-    assert.equal(fox.appearance.eye_color,"hazel");
+    assert.equal(fox.appearance.eye_color,"dorian-eye-16");
     assert.equal(fox.appearance.hair_color,"copper");
     assert.deepEqual(fox.appearance.hair_palette, hair.hair_palette, "the chosen palette survives registration and creation");
     assert.equal(fox.appearance.personality,"stoic");

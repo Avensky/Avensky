@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
+import { createServer } from "vite";
+import { openApparelCategory, selectColorChannel } from "./fixtures/apparel-navigation.mjs";
+
+const preferred = "/models/characters/male/rook/rook-dorian.v1.glb";
+const server = () => createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+  optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
+  define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
+    __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __STAGING_ASSET_RELEASE__: "null" } });
+
+test("accessory Equip copies only the selected accessory and dye across a pending outfit", async () => {
+  const vite = await server();
+  try {
+    const { applyWardrobeItem } = await vite.ssrLoadModule("/src/game/characters/applyWardrobeItem.ts");
+    const { characterAppearance, characterLook, ROOK_ID } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { wornClothing } = await vite.ssrLoadModule("/src/game/characters/clothingPieces.ts");
+    const saved = { id: ROOK_ID, outfit: "night-run", prop: "shop-bag", identity: "nonbinary",
+      appearance: { ...characterAppearance(null), skin: "deep", eyes: "emerald", hair_color: "red",
+        glasses: "round", headwear: "hat", item_colors: {
+          "round:glasses": { color: "#204060", accent: "#80a0c0" },
+          "shop-bag:bag": { color: "#785634" },
+          "night-run:hat": { color: "#192837" },
+          "night-run:shirt": { color: "#223344" },
+        } } };
+    const original = structuredClone(saved);
+    const trial = { ...saved, outfit: "race-crew", prop: undefined,
+      appearance: { ...saved.appearance, skin: "fair", eyes: "sapphire", hair_color: "blonde",
+        glasses: "aviator", headwear: "none", item_colors: {
+          ...saved.appearance.item_colors, "aviator:glasses": { color: "#abc123", accent: "#456def" },
+          "race-crew:hat": { color: "#fedcba" }, "race-crew:shirt": { color: "#112233" },
+        } } };
+    for (const slot of ["glasses", "headwear", "prop"]) {
+      const equipped = applyWardrobeItem(saved, trial, slot);
+      assert.equal(equipped.id, ROOK_ID);
+      assert.equal(equipped.outfit, saved.outfit, "an accessory does not equip the outfit trial");
+      assert.equal(equipped.identity, saved.identity);
+      for (const field of ["skin", "eyes", "hair_color"]) assert.equal(equipped.appearance[field], saved.appearance[field], field);
+      assert.equal(equipped.appearance.glasses, slot === "glasses" ? "aviator" : "round");
+      assert.equal(equipped.appearance.headwear, slot === "headwear" ? "none" : "hat");
+      assert.equal(equipped.prop, slot === "prop" ? undefined : "shop-bag");
+      assert.deepEqual(equipped.appearance.item_colors["night-run:shirt"], saved.appearance.item_colors["night-run:shirt"]);
+      assert.equal(equipped.appearance.item_colors["race-crew:shirt"], undefined);
+      if (slot === "glasses") assert.deepEqual(equipped.appearance.item_colors["aviator:glasses"], trial.appearance.item_colors["aviator:glasses"]);
+      if (slot === "headwear") assert.deepEqual(equipped.appearance.item_colors["night-run:hat"], trial.appearance.item_colors["race-crew:hat"],
+        "legacy outfit-scoped hat dye lands on the equipped outfit");
+      const continuedTrial = applyWardrobeItem(trial, trial, slot);
+      assert.equal(continuedTrial.outfit, "race-crew");
+      assert.equal(continuedTrial.appearance.skin, "fair");
+      assert.equal(continuedTrial.appearance.eyes, "sapphire");
+      const restored = JSON.parse(JSON.stringify(equipped));
+      assert.equal(characterLook(restored).character.id, ROOK_ID);
+      assert.equal(characterLook(restored).appearance.glasses, equipped.appearance.glasses);
+      assert.equal(wornClothing(restored).includes("bag"), slot !== "prop");
+      assert(wornClothing(restored).includes("glasses"));
+    }
+    const reset = applyWardrobeItem(saved, { ...trial, appearance: {
+      ...trial.appearance, glasses: "round", item_colors: { "race-crew:shirt": { color: "#334455" } },
+    } }, "glasses");
+    assert.equal(reset.appearance.item_colors["round:glasses"], undefined, "reset is limited to this style's dye");
+    assert.deepEqual(reset.appearance.item_colors["shop-bag:bag"], saved.appearance.item_colors["shop-bag:bag"]);
+    assert.deepEqual(saved, original, "Discard can always reuse the untouched equipped look");
+  } finally { await vite.close(); }
+});
+
+test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip without committing a clothing trial", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
+  const originals = new Map();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event,
+    localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
+    originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  HTMLElement.prototype.scrollIntoView = () => {};
+  HTMLElement.prototype.attachEvent = () => {};
+  HTMLElement.prototype.detachEvent = () => {};
+  let vite, root, client;
+  try {
+    const { createRoot } = await import("react-dom/client");
+    vite = await server();
+    const { CharacterPage } = await vite.ssrLoadModule("/src/game/characters/CharacterPage.tsx");
+    const { characterAppearance, characterLook, ROOK_ID } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+    const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
+    const { useCharacterPreviewStore: camera } = await vite.ssrLoadModule("/src/game/characters/characterPreviewStore.ts");
+    client = await vite.ssrLoadModule("/src/net/socialClient.ts");
+    const saved = { id: ROOK_ID, outfit: "night-run", prop: "shop-bag",
+      appearance: { ...characterAppearance(null), skin: "deep", eyes: "emerald", glasses: "round", headwear: "hat",
+        item_colors: { "round:glasses": { color: "#204060", accent: "#80a0c0" }, "night-run:shirt": { color: "#223344" } } } };
+    const requests = [], previews = [];
+    client.setSocialConnection({ readyState: WebSocket.OPEN, send: value => requests.push(JSON.parse(value)) });
+    social.setState({ view: { profile: { id: "rook-props-test", name: "Rook", progression: { character: saved } } } });
+    ui.getState().setScreen("heroes");
+    const beforeClose = { current: null }, wardrobeNavigation = { current: null };
+    root = createRoot(document.querySelector("#root"));
+    const props = { beforeClose, wardrobeNavigation, onReady: () => {}, onPreview: choice => previews.push(choice) };
+    const show = tab => act(async () => root.render(h(CharacterPage, { ...props, tab })));
+    const back = () => act(async () => assert(wardrobeNavigation.current.back()));
+    const click = async selector => {
+      if (document.querySelector(selector)?.closest(".dressing-wardrobe[hidden]")) await back();
+      await act(async () => {
+        const control = document.querySelector(selector);
+        assert(control && !control.closest("[hidden]"), selector);
+        control.click();
+      });
+    };
+    const open = category => openApparelCategory(category, {
+      back, click, showSection: section => show(section === "apparel" ? "appearance" : section),
+    });
+    const current = () => previews.at(-1);
+    const confirm = async () => {
+      const request = requests.at(-1);
+      await act(async () => {
+        client.receiveSocialResult({ request_id: request.request_id, ok: true, data: { character: request.character } });
+        assert(await beforeClose.current());
+      });
+      return JSON.parse(JSON.stringify(request.character));
+    };
+    await show("appearance");
+    await open("outfits");
+    await click('[data-wardrobe-item="race-crew"]');
+    assert.equal(current().outfit, "race-crew");
+    assert.equal(requests.length, 0);
+    await open("glasses");
+    assert.deepEqual([...document.querySelectorAll('[data-wardrobe-item^="glasses:"]')].map(node => node.dataset.wardrobeItem),
+      ["glasses:none", "glasses:round", "glasses:aviator"]);
+    assert.equal(document.querySelector('[data-category="headwear"]'), null,
+      "the native Rook catalog does not offer a hat absent from both authored models");
+    await click('[data-wardrobe-item="glasses:aviator"]');
+    assert.equal(current().appearance.glasses, "aviator");
+    assert.equal(current().outfit, "race-crew");
+    assert.equal(camera.getState().selectedPiece, "glasses");
+    await click("[data-apparel-open-color]");
+    await selectColorChannel("Main");
+    await click('[aria-label="Main color: Crimson"]');
+    const previewDye = structuredClone(current().appearance.item_colors["aviator:glasses"]);
+    assert(previewDye?.color);
+    assert.equal(requests.length, 0, "choosing and dyeing glasses remains a preview");
+    await click("[data-discard-item-preview]");
+    assert.equal(current().appearance.glasses, "round");
+    assert.equal(current().appearance.item_colors["aviator:glasses"], undefined);
+    assert.equal(current().outfit, "race-crew", "Discard preserves the independent clothing draft");
+    assert.equal(document.activeElement.dataset.wardrobeItem, "glasses:aviator");
+    await click('[data-wardrobe-item="glasses:aviator"]');
+    await click("[data-apparel-open-color]");
+    await selectColorChannel("Main");
+    await click('[aria-label="Main color: Crimson"]');
+    await click("[data-equip-item]");
+    assert.equal(requests.length, 1);
+    const equipped = await confirm();
+    assert.equal(equipped.id, ROOK_ID);
+    assert.equal(equipped.outfit, "night-run", "Equip glasses does not save Race crew");
+    assert.equal(equipped.appearance.glasses, "aviator");
+    assert.deepEqual(equipped.appearance.item_colors["aviator:glasses"], previewDye);
+    assert.deepEqual(equipped.appearance.item_colors["round:glasses"], saved.appearance.item_colors["round:glasses"]);
+    assert.equal(equipped.appearance.skin, saved.appearance.skin);
+    assert.equal(equipped.appearance.eyes, saved.appearance.eyes);
+    assert.equal(equipped.appearance.headwear, "hat", "a dormant saved legacy ID is retained");
+    assert.equal(equipped.prop, "shop-bag");
+    assert.equal(current().outfit, "race-crew");
+    assert.equal(current().appearance.glasses, "aviator");
+    assert.equal(characterLook(equipped).appearance.glasses, "aviator");
+    await click('[data-wardrobe-item="glasses:none"]');
+    assert.equal(current().appearance.glasses, "none");
+    assert.equal(requests.length, 1, "taking off glasses also requires Equip");
+    await back();
+    assert.equal(current().appearance.glasses, "aviator", "Back discards only the glasses preview");
+    await open("props");
+    assert.deepEqual([...document.querySelectorAll('[aria-label="Handheld props"] [data-wardrobe-item]')]
+      .map(node => node.dataset.wardrobeItem), ["empty-hands", "shop-bag"]);
+    await click('[data-wardrobe-item="empty-hands"]');
+    assert.equal(current().prop, undefined);
+    await show("emotes");
+    assert.equal(current().prop, undefined, "the staged prop survives a motion preview");
+    await show("accessories");
+    await click("[data-discard-item-preview]");
+    assert.equal(current().prop, "shop-bag");
+    assert.equal(current().outfit, "race-crew");
+    await click('[data-wardrobe-item="empty-hands"]');
+    await click("[data-equip-item]");
+    const handsFree = await confirm();
+    assert.equal(handsFree.prop, undefined);
+    assert.equal(handsFree.appearance.glasses, "aviator");
+    assert.equal(handsFree.outfit, "night-run");
+    assert.equal(current().outfit, "race-crew");
+    assert.equal(requests.length, 2);
+  } finally {
+    if (root) await act(async () => root.unmount());
+    client?.setSocialConnection(null);
+    await vite?.close();
+    dom.window.close();
+    for (const [key, original] of originals) {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    }
+  }
+});

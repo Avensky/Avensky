@@ -4,7 +4,7 @@ import { createServer } from "vite";
 import { Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, ShaderLib, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 
 test("Mia's ponytail shortens and her face braids hang onto the worn torso through head turns", async () => {
-  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  const vite = await createServer({ configFile: false, define: { __STAGING_ASSET_RELEASE__: "null" }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   try {
     const { fitMiaPonytail } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/miaFit.ts");
     const { bindFittedHair } = await vite.ssrLoadModule("/src/game/characters/fittedHair.ts");
@@ -166,7 +166,7 @@ test("Mia's ponytail shortens and her face braids hang onto the worn torso throu
 });
 
 test("Mia collar locks share the selected dye across atlas and vertex-colored exports", async () => {
-  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  const vite = await createServer({ configFile: false, define: { __STAGING_ASSET_RELEASE__: "null" }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   const geometry = new BufferGeometry(), atlas = new Texture(), spring = new Vector3();
   geometry.setAttribute("position", new Float32BufferAttribute([0, 1.47, 0], 3));
   geometry.setAttribute("_avensky_groom", new Float32BufferAttribute([1, .5, 6], 3));
@@ -210,7 +210,7 @@ test("Mia collar locks share the selected dye across atlas and vertex-colored ex
 });
 
 test("Mia's overlapping rear locks keep separate surfaces and their strand lighting after fitting", async () => {
-  const vite = await createServer({ root: process.cwd(), configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  const vite = await createServer({ root: process.cwd(), configFile: false, define: { __STAGING_ASSET_RELEASE__: "null" }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   try {
     const { fitMiaPonytail } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/miaFit.ts");
     const root = new Group(), head = new Bone();

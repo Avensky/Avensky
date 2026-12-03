@@ -38,6 +38,7 @@ import type { WardrobeRemoval } from "./wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobeAssetTier, type WardrobePreview } from "./wardrobePreviewAssets";
 import { rookDorianRoot } from "./rookDorian";
 import { commitRookVisual } from "./rookVisualState";
+import { waitForAuthoredEyes } from "./authoredEyes";
 
 const DRIVER_TILT: [number, number, number] = [-.095, -.16, -.045];
 type WardrobeAssetListener = (url: string, scene: Object3D | null | undefined) => void;
@@ -140,12 +141,12 @@ function HighCollarMotion({ update }: { update: () => void }) {
   return null;
 }
 
-function ReadyVillager({ preview, requestedHair, bag, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview; requestedHair: string }) {
+function ReadyVillager({ preview, requestedHair, previewPacks, leanFit, mirrorFit, victory, cockpit, paused, upright, rosterPreview, creatorEmotes, onSettled, coverage }: VillagerPlayback & { preview: WardrobePreview; requestedHair: string }) {
   const creator = Boolean(creatorEmotes);
   const animateHair = Boolean((previewPacks || creator) && !victory);
   const { shown, turn: hairTurn } = useHairstylePreviewTurn(preview, requestedHair, animateHair, creator, paused);
   const { look, scene, garments, garmentBody, corsetScene, corsetSet, hairSource } = shown;
-  const femaleWithBag = look.female && bag;
+  const bag = look.bag;
   const wetEyes = !victory;
   const fitted = usesFittedAnimation(look);
   // Wardrobe and roster actors receive the same bounce from the live garage fixtures.
@@ -158,11 +159,11 @@ function ReadyVillager({ preview, requestedHair, bag, previewPacks, leanFit, mir
   const removedClothing = useMemo(() => removalKey ? removalKey.split(",") as WardrobeRemoval[] : [], [removalKey]);
   const createModel = useCallback(() => {
     const model = prepareVillager(scene, {
-      female: look.female, animateFace: true, bag: femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, removedClothing,
+      female: look.female, animateFace: true, bag, wetEyes, fitted, garments, garmentBody, hairSource, removedClothing,
       corsetSource: corsetScene && corsetSet ? { set: corsetSet, scene: corsetScene } : undefined,
     });
     return model;
-  }, [scene, look.female, removedClothing, femaleWithBag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet]);
+  }, [scene, look.female, removedClothing, bag, wetEyes, fitted, garments, garmentBody, hairSource, corsetScene, corsetSet]);
   const model = usePreparedHero(createModel, shown, Boolean(rosterPreview), !handoff);
   useLayoutEffect(() => {
     if (model && garageSubject) return prepareGaragePointLights(model.root, "subject", coverage);
@@ -225,6 +226,11 @@ function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, 
     applyVillagerLook(model, look);
     if (previewPacks && stage.current) stage.current.userData.fittingBody = measureFittingBody(model.root, stage.current);
     invalidate();
+    let cancelled = false;
+    void waitForAuthoredEyes(model.root).then(() => {
+      if (!cancelled) invalidate();
+    });
+    return () => { cancelled = true; };
   }, [model, look, previewPacks, invalidate]);
   useLayoutEffect(() => {
     if (model.trialGarments) refreshClothingFraming();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from "three";
+import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
@@ -56,6 +56,67 @@ function actor() {
 function rookChoice(appearance = {}) {
   return { id: "jules-okafor", outfit: "night-run", appearance: { ...catalog.characterAppearance(null), ...appearance } };
 }
+
+test("hair palettes normalize stock atlas tint and preserve native Rook fitted hair", async () => {
+  const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
+  const palette = { base: "#af844f", roots: "#66462f", highlights: "#e5bf81", tips: "#cfa366", highlightStrength: .5, tipBlend: .72 };
+  for (const [label, female, fitted] of [["stock Vesper", true, false], ["legacy Rook", false, false], ["native Rook", false, true]]) {
+    const scene = actor(), bundled = scene.getObjectByName("hair"), head = scene.getObjectByName("face");
+    if (!fitted) delete scene.children[0].userData.avenskyRig;
+    bundled.name = fitted ? "Rook_Hair_Coat" : "HAIR_HAIR20";
+    bundled.material.name = "MAT_Hair";
+    bundled.material.color.set("#593b25");
+    bundled.material.map = new Texture();
+    let hairSource;
+    if (fitted) {
+      head.name = "Rook_Head";
+      hairSource = new Group(); hairSource.name = "Rook_Amber";
+      const hair = bundled.clone(false);
+      hair.name = "Fitted hair";
+      hair.material = bundled.material.clone();
+      hair.material.name = "Fitted hair atlas";
+      hairSource.add(hair);
+    }
+    const source = fitted ? hairSource.children[0].material : bundled.material;
+    const sourceColor = source.color.clone(), sourceMap = source.map;
+    const model = prepareVillager(scene, { female, hairSource });
+    try {
+      assert.equal(Boolean(model.rookDorian), fitted, label);
+      if (fitted) {
+        assert(model.fittedHair?.visible, "native rig binds the fitted hairstyle");
+        assert.equal(model.root.getObjectByName("Rook_Hair_Coat").visible, false);
+      }
+      const material = fitted ? model.fittedHair.children[0].material : model.materials.get(source);
+      assert.notStrictEqual(material, source, `${label} owns its dyed material`);
+      assert(model.hairDyes.has(material), `${label} installs the actual atlas dye shader`);
+      const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <color_fragment>" };
+      material.onBeforeCompile(shader);
+      const choice = female ? catalog.DEFAULT_CHARACTER : rookChoice();
+      const apply = appearance => applyVillagerLook(model, catalog.characterLook({ ...choice,
+        appearance: { ...catalog.characterAppearance(choice), ...appearance } }));
+      for (const selected of [palette, undefined, { ...palette, base: "#6287aa" }]) {
+        apply({ hair_color: selected ? "copper" : "original", hair_palette: selected });
+        assert.equal(material.color.getHexString(), selected ? "ffffff" : sourceColor.getHexString(),
+          `${label} applies atlas normalization after all legacy material tints and restores the authored tint on reset`);
+        assert.equal(shader.uniforms.avenskyHairOriginal.value, Number(!selected), `${label} switches original pigment`);
+        if (selected) assert.equal(shader.uniforms.avenskyHairBase.value.getHexString(), selected.base.slice(1), `${label} updates its shader palette`);
+        assert(source.color.equals(sourceColor), `${label} keeps the loader's source tint immutable`);
+        assert.strictEqual(material.map, sourceMap, `${label} reuses the immutable atlas`);
+      }
+    } finally {
+      model.dispose();
+      const geometries = new Set(), materials = new Set(), skeletons = new Set();
+      for (const root of [scene, hairSource]) root?.traverse(part => {
+        if (!(part instanceof SkinnedMesh)) return;
+        geometries.add(part.geometry); materials.add(part.material); skeletons.add(part.skeleton);
+      });
+      geometries.forEach(geometry => geometry.dispose());
+      materials.forEach(material => material.dispose());
+      skeletons.forEach(skeleton => skeleton.dispose());
+      sourceMap.dispose();
+    }
+  }
+});
 
 test("Rook accepts only a complete tagged body, native face and starter wardrobe", () => {
   const complete = actor();

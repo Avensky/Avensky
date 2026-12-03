@@ -46,7 +46,7 @@ export function usePreparedHero(create: () => Model, preview: WardrobePreview, l
       if (!live || release) return;
       const shown = latest.current;
       const variant = [shown.scene.uuid, shown.hairSource?.uuid, shown.garmentBody?.uuid, shown.corsetScene?.uuid,
-        shown.corsetSet, shown.look.female, usesFittedAnimation(shown.look), [...shown.look.removedClothing].sort().join(","),
+        shown.corsetSet, shown.look.female, shown.look.bag, usesFittedAnimation(shown.look), [...shown.look.removedClothing].sort().join(","),
         ...shown.garments.map(garment => `${garment.item.id}:${garment.scene.uuid}`)].join("|");
       const lease = heroes.acquire(preparedHeroKey(shown.look), shown, owner.current, create, variant);
       if (!lease) return;

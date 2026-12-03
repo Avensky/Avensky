@@ -2,7 +2,8 @@ import { WardrobeBackArrow, ItemPreviewActions, type ItemActions } from "./Wardr
 import { GameButton } from "../../components/GameButton";
 import { FittingAngleRail } from "./FittingCameraToolbar";
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterStyleField } from "./characterCatalog";
+import { CHARACTER_APPEARANCE_OPTIONS, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice } from "./characterCatalog";
+import type { AccessoryPreviewSlot } from "./applyWardrobeItem";
 import { CHARACTER_CAMERAS, focusClothingPiece, useCharacterPreviewStore } from "./characterPreviewStore";
 import { UNDERBUST_WARDROBE_SET, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS, corsetModelUrl, hasSeparateWardrobeTop, hasTuckedUnderbust, hasUnderbustCut, resolveWardrobe, withWardrobeWaist, type WardrobeChoice } from "./wardrobe";
 import { ClothingColorEntry, ClothingColorToolbar } from "./ClothingColorToolbar";
@@ -127,7 +128,8 @@ function inspectWardrobe(focus: WardrobeFocus, preserveOrbit = false) {
 
 /** One live scene; browsing the catalog never changes or saves the equipped look. */
 export function DressingRoom({ choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
-  equipPreview, onDiscardPreview, onEndPreview, navigation, onColors = onChange, onPreviewProp = onTryOn, itemActions, accessories = false }: {
+  equipPreview, onDiscardPreview, onEndPreview, navigation, onColors = onChange, onPreviewProp = onTryOn,
+  onPreviewAccessory = (_slot, next) => onTryOn(next), itemActions, accessories = false }: {
   navigation?: Ref<WardrobeNavigation>;
   choice: CharacterChoice; equippedChoice?: CharacterChoice; onChange: (choice: CharacterChoice) => void;
   onPreviewOutfit?: (choice: CharacterChoice) => void; onTryOn: (choice: CharacterChoice) => void;
@@ -137,6 +139,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   onColors?: (choice: CharacterChoice) => void;
   accessories?: boolean;
   onPreviewProp?: (choice: CharacterChoice) => void; itemActions?: ItemActions;
+  onPreviewAccessory?: (slot: AccessoryPreviewSlot, choice: CharacterChoice) => void;
 }) {
   const [entry, setEntry] = useState<ApparelEntry>();
   const [openCategory, setOpenCategory] = useState<Category>();
@@ -145,7 +148,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const [inspectedId, setInspectedId] = useState<string>();
   const [colorOpen, setColorOpen] = useState(false);
   function inspectItem(id: string | undefined) {
-    if (openCategory === "props" && id !== inspectedId) itemActions?.onDiscard();
+    if ((openCategory === "props" || accessorySlot) && id !== inspectedId) itemActions?.onDiscard();
     setColorOpen(false);
     setInspectedId(id);
   }
@@ -188,6 +191,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     setColorOpen(false); setCollection(undefined);
   }, [categoryAvailable]);
   const hasAuthoredMale = choice.id === ROOK_ID && Boolean(__ROOK_MODEL_URL__);
+  const accessorySlot: AccessoryPreviewSlot | undefined = category === "glasses" ? "glasses"
+    : category === "headwear" && !female && !hasAuthoredMale ? "headwear" : undefined;
   const upperPiece = female ? "corset" : dorian ? "shirt" : "coat";
   const categoryFocus: Record<Category, WardrobeFocus> = {
     outfits: garments?.dress ? "Full body" : upperPiece, saved: "Full body", underwear: "Full body",
@@ -217,9 +222,6 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     destination?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [entry, openCategory, collection, inspectedId, catalogOpen, colorOpen]);
 
-  function edit(field: CharacterStyleField, value: string) {
-    onChange({ ...choice, appearance: { ...appearance, [field]: value } });
-  }
   function outfitChoice(outfit: string): CharacterChoice {
     const newOutfit = outfit !== choice.outfit || Boolean(choice.wardrobe || choice.garments?.dress);
     return { ...choice, outfit, wardrobe: undefined, garments: undefined,
@@ -261,7 +263,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         choice: { ...choice, appearance: { ...appearance, [field]: option.id } } } : undefined,
       focus: option.id === "none" ? "Face" : piece,
       pieces: option.id === "none" ? undefined : [piece],
-      choose: () => edit(field, option.id),
+      choose: () => onPreviewAccessory(field, { ...choice, appearance: { ...appearance, [field]: option.id } }),
       clear: option.id === defaultOption && (appearance[field] ?? defaultOption) !== defaultOption
         ? next => ({ ...next, appearance: { ...(next.appearance ?? appearance), [field]: defaultOption } }) : undefined,
     }));
@@ -478,6 +480,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       inspectItem("empty-hands");
       onPreviewProp(next);
       focusView("Hands", accessories);
+      return;
+    }
+    if (accessorySlot) {
+      inspectItem(`${accessorySlot}:${CHARACTER_APPEARANCE_OPTIONS[accessorySlot][0].id}`);
+      onPreviewAccessory(accessorySlot, next);
+      focusView("Face", accessories);
       return;
     }
     inspectItem(undefined);
@@ -759,7 +767,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           </div>
         </header>
         <div className="apparel-detail-scroll" key={showingColors ? "color" : "item"}>
-          {showingColors ? <ClothingColorToolbar key={`${inspected.id}:${colorPiece}`} choice={choice} piece={colorPiece} onChange={category === "props" ? onPreviewProp : onColors} /> : <>
+          {showingColors ? <ClothingColorToolbar key={`${inspected.id}:${colorPiece}`} choice={choice} piece={colorPiece}
+            onChange={category === "props" ? onPreviewProp : accessorySlot ? next => onPreviewAccessory(accessorySlot, next) : onColors} /> : <>
             {colorPiece && <ClothingColorEntry choice={choice} piece={colorPiece} onOpen={() => {
               focusDestination.current = "[data-color-channel][aria-pressed=true]";
               setColorOpen(true);
@@ -816,10 +825,15 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
             </details>
           </>}
         </div>
-        {category === "props" && itemActions ? <ItemPreviewActions onEquip={itemActions.onEquip && (() => {
+        {(category === "props" || accessorySlot) && itemActions ? <ItemPreviewActions onEquip={itemActions.onEquip && (() => {
           itemActions.onEquip?.();
           closeDetails();
-        })} onDiscard={() => closeDetails(equippedChoice.prop ? "bag" : "Hands")} /> : previewActions}
+        })} onDiscard={() => {
+          const equippedPieces = wornClothing(equippedChoice);
+          closeDetails(category === "props" ? equippedChoice.prop ? "bag" : "Hands"
+            : accessorySlot === "glasses" ? equippedPieces.includes("glasses") ? "glasses" : "Face"
+            : equippedPieces.includes("hat") ? "hat" : "Face");
+        }} /> : previewActions}
       </>}
     </aside>
   </>;

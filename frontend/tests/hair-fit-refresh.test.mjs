@@ -53,7 +53,8 @@ function fixture(style) {
 
 test('live bra changes refresh contact fits from the source while dye edits reuse them', async t => {
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true },
-    define: { __DRESSING_ROOM_IMPORTED_IDS__: '[]', __DRESSING_ROOM_MOBILE_IDS__: '[]', __DRESSING_ROOM_REVISION_IDS__: '[]',
+    define: { __STAGING_ASSET_RELEASE__: 'null',
+      __DRESSING_ROOM_IMPORTED_IDS__: '[]', __DRESSING_ROOM_MOBILE_IDS__: '[]', __DRESSING_ROOM_REVISION_IDS__: '[]',
       __WARDROBE_SET_IDS__: '[]', __STANDALONE_CORSET_LODS__: '{}', __BUNDLED_WARDROBE_LODS__: '{}' },
     server: { middlewareMode: true, hmr: false, ws: false }, logLevel: 'error' });
   try {
