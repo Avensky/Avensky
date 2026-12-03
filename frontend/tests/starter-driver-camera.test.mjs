@@ -67,7 +67,7 @@ test("production PlayerCameraControls applies current visual alignment before bo
   const key = "__starterDriverCameraFixture";
   const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), .7);
   const fixture = {
-    camera: new PerspectiveCamera(), frames: [], reports: {},
+    camera: new PerspectiveCamera(), clock: { elapsedTime: 0 }, frames: [], reports: {},
     pose: { id: "driver", team: "red", vehicle_id: "brz", position: [4, 2, -3], rotation: rotation.toArray(),
       collider: { nominal_wheel_center_y: -.5, wheel_radius: .33 } },
   };
@@ -107,7 +107,10 @@ test("production PlayerCameraControls applies current visual alignment before bo
       fixture.frames = []; fixture.camera = new PerspectiveCamera();
       renderToStaticMarkup(createElement(PlayerCameraControls, { playerId: "driver", ...preset, sourceModelOffset, firstPerson }));
       assert.equal(fixture.frames.length, 1);
-      return () => fixture.frames[0]({}, 1);
+      return () => {
+        fixture.clock.elapsedTime += 1;
+        fixture.frames[0]({ camera: fixture.camera, clock: fixture.clock }, 1);
+      };
     };
     const expected = (point, translation = [0, 0, 0]) => new Vector3(...point).add(new Vector3(...translation))
       .applyQuaternion(new Quaternion().fromArray(fixture.pose.rotation)).add(new Vector3(...fixture.pose.position)).toArray();
