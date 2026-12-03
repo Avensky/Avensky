@@ -23,16 +23,17 @@ export function waterDatum(waters: readonly LayoutObject[]) {
  * ends at the original distance to keep finite terrain and sea edges hidden. */
 export function visibilityAt(
   y: number, datum: number | null, weather: { fog: number; rain: number; cloud: number },
-  clearNear: number, clearFar: number,
+  clearNear: number, clearFar: number, basin = 0,
 ) {
   const height = y - (datum ?? 0);
   const ridge = smooth(12, 40, height);
   const shore = datum === null ? 0 : smooth(0, 6, height);
-  const haze = weather.fog * (1 - ridge * (.55 - .45 * weather.rain));
+  const low = weather.fog * (1 - ridge * (.55 - .45 * weather.rain));
+  const haze = low + (1 - low) * basin * weather.fog * .45;
   return {
     haze, cloud: weather.cloud, fog: weather.fog,
     near: (clearNear + 32 * shore + 120 * ridge) * (1 - haze) + 12 * haze,
-    far: clearFar * (1 - haze) + 145 * haze,
+    far: clearFar * (1 - haze) + (145 - 36 * basin) * haze,
     horizonBand: .065 - .018 * shore - .023 * ridge,
   };
 }

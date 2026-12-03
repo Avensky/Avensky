@@ -91,6 +91,7 @@ on:
       - "avenlab-server/src/weather.rs"
       - "avenlab-server/src/weather/**"
       - "frontend/src/world/visibility.ts"
+      - "frontend/src/world/terrainWeather.ts"
       - "frontend/src/world/weather.ts"
       - "frontend/src/world/rainCover.ts"
       - "frontend/src/world/WorldAtmosphere.tsx"

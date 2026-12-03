@@ -97,10 +97,10 @@ pub struct LayoutObject {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TerrainGrid {
     columns: usize,
-    points: Vec<[f32; 3]>,
+    pub(crate) points: Vec<[f32; 3]>,
 }
 impl TerrainGrid {
-    fn triangles(&self) -> Vec<[u32; 3]> {
+    pub(crate) fn triangles(&self) -> Vec<[u32; 3]> {
         let cols = self.columns as u32;
         let mut indices = Vec::new();
         for a in 0..(self.points.len() as u32 - cols) {

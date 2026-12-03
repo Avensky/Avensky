@@ -149,7 +149,7 @@ impl PhysicsWorld {
             let position = *body.translation();
             if !disabled && self.coast.as_ref().and_then(|coast|
                 coast.water_surface_at(position.x, position.z)).is_some() {
-                let wind = crate::weather::wind(self.simulation_time_s, position.x, position.z);
+                let wind = self.relief.air(position, crate::weather::wind(self.simulation_time_s, position.x, position.z));
                 let freeboard = half_height + ORIGIN_ABOVE_WATER;
                 let force = crate::weather::side_force(body, wind, 2. * half_length * freeboard, true);
                 let center = body.center_of_mass() + Vector::y() * (freeboard * 0.5);

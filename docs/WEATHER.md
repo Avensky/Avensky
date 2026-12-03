@@ -121,6 +121,16 @@ In a half-second FR-S simulation on sand at 10 m/s, the event moved the car side
 - The six hull samples receive scaled height and vertical velocity, including the rate of change of swell during transitions. Maximum combined displacement above or below mean water is 0.78 m in clear weather and 1.287 m in a storm. Excavated water, authored berth checks and recovery heights stay level. The public watercraft interface is unchanged.
 - The renderer samples a local height texture made from authored overhead slabs. Rain stops at the roof while the view through open doors stays wet. It also hides rain and sky underwater. The fast graphics setting uses 3,200 camera-local rain streaks, other settings use 6,400. Rain takes one draw when visible. The daytime sky uses a procedural cloud layer. Night stars fade with cloud and fog.
 
+## Terrain, fog and surf
+
+World Builder supplies the land. Each newly installed, non-repeating layout gets a 12 m height grid computed from solid terrain triangles, coastal land boxes and mountain boxes. The browser and server use the same grid diagonal, yaw and fixed-grid anchor. Roads, roofs, tunnel linings and water tiles do not become hills. Repeating layouts and layouts exceeding 400,000 candidate grid samples keep the ordinary weather. Small or steep features between samples may be missed.
+
+- **Wind.** Sample 36 m and 84 m upwind relative to the car, boat or observer. A ridge can cut ambient speed by 52% in its lee. A crest can add up to 16%, capped at 20 m/s. Apply tornado wind afterward. Keep roof and close obstacle checks on cars. The camera, tire spray and wind audio sample their own positions.
+- **Fog.** Nearby slopes within 48 m thicken existing mist at low elevations. The effect fades as the observer climbs. It changes camera visibility, leaving the shared rainfall and road wetness alone.
+- **Whitecaps.** A single 256 × 256 mask follows land above the dominant sea level. The shader breaks incoming crests along that shore with stronger foam in rain. The mask adds no draw pass. Canals, wave displacement and hull buoyancy retain their original calculations.
+
+For a repeatable Harbor comparison, apply a 10 m/s eastward wind at (−455, 2, 0). The hill reduces it to 4.8 m/s. Reverse the wind at the same point to get 10 m/s, then raise the probe to 32 m to get 11.6 m/s. Check the west shore at x = −625 across z = 0, and compare with open water at x = −660. Run the browser probes in [weather-terrain.test.mjs](../frontend/tests/weather-terrain.test.mjs) and the corresponding [server probes](../avenlab-server/src/weather/terrain.rs).
+
 ## Wind and driving effects
 
 - The server applies lateral wind loads above the center of mass at each substep. Force depends on exposed area, relative airspeed and wind across the vehicle. Acceleration is capped at 0.65 m/s² for road cars and 0.06 m/s² for floating hulls. Cars ramp in from 1 to 6 m/s, stay sheltered under cover and receive less wind within 35 m downwind of a fixed obstacle. Ships can drift at rest. The existing solver accepts these impulses without a package or network change.
@@ -196,7 +206,8 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 
 - [x] Add the [coastal squall, harbor downpour and paired inland storms](#regional-storms). Keep the weather and wetness on the shared clock across reconnects.
 - [ ] Replay all three tracks with two drivers on the same street, then opposite sides of the front. Check the rain curtain from a moving deck and compare high and fast graphics on a phone before adding more cloud detail.
-- [ ] **Connect terrain and sea.** Use World Builder elevations and shoreline data for hillside fog, exposed ridges, wind shadows and coastal whitecaps. Check the same front from the viaduct, shore and a ship at berth. Keep visible wave height and buoyancy in agreement across tile boundaries.
+- [x] Use [World Builder elevations and shoreline data](#terrain-fog-and-surf) for hillside fog, exposed ridges, wind shadows and coastal whitecaps.
+- [ ] Review the same front on a physical phone from the viaduct, shore and a ship at berth. Compare frame times and confirm visible wave height and buoyancy across tile boundaries.
 - [ ] **Extend to large worlds.** After the [Harbor physics checks](HARBOR_PHYSICS_PLAN.md) and long-distance terrain and physics streaming tests pass, review the coast from a cruise deck. Once flight is playable, test cloud layers, storm avoidance and turbulence along a city-to-city route. Keep nearby detail bounded while the distant front stays visible.
 
 ### 4. Review tornadoes and auroras

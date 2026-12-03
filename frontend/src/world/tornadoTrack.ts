@@ -2,6 +2,8 @@ import cycle from "../../../avenlab-server/src/assets/weather-cycle.json" with {
 import type { MapSnapshot } from "../store/world/worldStore.ts";
 import { roadWetness, smooth, weatherAt, weatherSchedule } from "./weather.ts";
 
+import { reliefFor } from "./terrainWeather.ts";
+
 const path = cycle.tornado;
 
 type Track = NonNullable<MapSnapshot["tornado_route"]>;
@@ -49,8 +51,14 @@ export function tornadoCountdown(site: TornadoSite, seconds: number, x: number, 
 
 /** Local air seen by rain, spray and the listener. Match the ground wind in
  * weather.rs without changing precipitation, sea state or the wider front. */
-export function surfaceWeatherAt(site: TornadoSite, seconds: number, x: number, z: number, y?: number) {
-  const w = weatherAt(seconds, x, z);
+export function surfaceWeatherAt(site: TornadoSite, seconds: number, x: number, z: number, y?: number, map?: MapSnapshot | null) {
+  const field = reliefFor(map);
+  const base = weatherAt(seconds, x, z);
+  const factor = field && y !== undefined ? Math.min(20 / Math.max(.01, base.windMps),
+    field.exposure(x, y, z, base.windX, base.windZ)) : 1;
+  const basin = field && y !== undefined && base.fog > 0 ? field.basin(x,y,z) : 0;
+  const w = { ...base, windX: base.windX * factor, windZ: base.windZ * factor,
+    windMps: base.windMps * factor, ...(basin ? { basin } : {}) };
   const event = passage(site, seconds);
   if (!event?.contact || (y !== undefined && Math.abs(y - event.y) > 3)) return w;
   const dx = x - event.x, dz = z - event.z;

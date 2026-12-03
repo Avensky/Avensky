@@ -104,7 +104,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { x, z } = camera.position;
-    const weather = surfaceWeatherAt(tornadoSite(map), time, x, z, camera.position.y);
+    const weather = surfaceWeatherAt(tornadoSite(map), time, x, z, camera.position.y, map);
     const dim = night.current = nightAt(preset, map?.map_id, time);
     const blend = (from: number, to: number) => from + (to - from) * dim;
     const submerged = submergedRef.current;
@@ -134,7 +134,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
       visibility.current = visibilityAt(camera.position.y, datum, weather,
-        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar));
+        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar), weather.basin);
       scene.fog.near = visibility.current.near;
       scene.fog.far = visibility.current.far;
       daylight(scene.fog.color, weather.cloud);
