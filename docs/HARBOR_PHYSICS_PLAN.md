@@ -2,6 +2,15 @@
 
 Prepared December 1, 2026 (America/Los_Angeles). Inspected Avensky base: `0dc34c50f83c2a37122abc43f3622d03ef6d2fc1`, with the candidate `feat/harbor-world-editor` changes described in [Harbor Loop](HARBOR_LOOP.md).
 
+**December 2 implementation update:** the game now pins public `avenlab-physics`
+package version `0.1.1` at commit `85c56855472f7a212c92c782f19210c6bfb261fb`
+through its Git dependency and lockfile ([physics PR #2](https://github.com/Avensky/avenlab-physics/pull/2)).
+This fixes slope-relative road support, radius/strut geometry and three-dimensional
+tire force accounting. The registry release is not claimed published. Harbor Loop
+now provides a 4,096 m water envelope and the course described in its current map
+document. The original access/release inspection below is a dated baseline;
+buoyancy and flight milestones remain separate work.
+
 **Keep the existing `avenlab-physics` boundary and one server Rapier simulation.** Use Harbor Loop to prove the repaired watercraft baseline, improve buoyancy through the public physics crate, then add one assisted helicopter. Use JSBSim as an independent reference runner first. A runtime JSBSim adapter is a later engineering choice that must demonstrate force ownership, contact behavior and a suitable distribution arrangement.
 
 This document is a proposed implementation sequence. It adds no solver, aircraft configuration, dependency or deployment. It follows the [world roadmap](WORLD_ROADMAP.md), [shared-world design](WORLD_DESIGN.md) and repository [public/private boundary](../AGENTS.md).
@@ -15,8 +24,8 @@ The actual physics repository is **[Avensky/avenlab-physics][physics-repo]**. It
 | Repository metadata | Public repository, ID `1452118700`, default branch `main`, not archived. Connector metadata reports pull, push, maintain and admin permissions. |
 | Read access | Successful reads of `README.md`, `Cargo.toml`, `LICENSE` and `src/lib.rs`. The inspected revision is [`0d18b243a86811e0975b6c367130d315e5656f67`][physics-revision]. |
 | Reproducible content identity | At that revision, `Cargo.toml` blob is `b0b84b54ba129eb58b6b19d100caf67890acdd10`; `LICENSE` blob is `df0b61e047379a3f2843171a9232dbd47ea14c34`. |
-| Avensky dependency today | [`avenlab-server/Cargo.toml`](../avenlab-server/Cargo.toml) requests `avenlab-physics = "0.1.0"`; the [lockfile](../avenlab-server/Cargo.lock) resolves the published crates.io package, alongside Rapier `0.22.0`. This is not a private Git checkout or a local path dependency. |
-| Permissions not exercised | No push, branch creation, publication or credential change was attempted in the physics repository. Connector metadata does not establish GitHub Actions cross-repository permissions or crates.io publishing access. |
+| Dependency at the December 1 inspection | The manifest requested `avenlab-physics = "0.1.0"` from crates.io alongside Rapier `0.22.0`. The December 2 integration uses the exact public Git revision noted above; the current [manifest](../avenlab-server/Cargo.toml) and [lockfile](../avenlab-server/Cargo.lock) are authoritative. |
+| Publishing scope | Public physics PR #2 supplies the road-contact repair. No registry credential or private-repository permission was changed; crates.io publication has not been performed. |
 
 The current game build already consumes the public package. It does not need a new private-repository token to read that dependency. A future physics release still needs its normal maintainer review and verified publishing path. Make the library change and tests there, publish a version, then update Avensky's manifest and lockfile in a focused integration change. Preserve the old version's behavior until the new model is explicitly selected.
 
@@ -30,7 +39,7 @@ The [game README](../README.md) places reusable dynamics in the versioned crate 
 | Reusable dynamics | The published [module list][physics-modules] includes chassis, drivetrain, suspension, tire, tracked drive and watercraft. | There is no exported flight model in the inspected release. |
 | Buoyancy | [`apply_hull_forces`][physics-watercraft] supplies a simplified vertical spring/damper, drag, thrust, rudder and restoring torque to a Rapier body. Its reference height is two metres above the supplied water surface. | Draft does not come from distributed displaced volume. Waves, currents and a calibrated hull response remain future work. |
 | Naval integration | Candidate [`naval.rs`](../avenlab-server/src/naval.rs) clears persistent forces and torques before applying the existing hull model each substep. It validates the authored Harbor Loop berths against water and collision. | Longer runs, shared-client handling and device controls still need observation. |
-| Harbor Loop | [The authored map](HARBOR_LOOP.md) provides a 3,072 m square water envelope, deep seabed, two vessel berths, a 42 m square land helipad and offshore approach space. | The geometry provides a test location; it does not implement flight. |
+| Harbor Loop | [The authored map](HARBOR_LOOP.md) now provides a 4,096 m square water envelope, deep seabed, two vessel berths, a 42 m square land helipad, empty city land, a lake/river and a continuous bridge/tunnel course. | The geometry provides a test location; it does not implement flight. |
 | Carrier | Big E is a static map object with deck collision and an underwater hull proxy. | No carrier propulsion, pitching deck or aircraft attachment system exists in this increment. |
 | Aircraft naming | [`state.rs`](../avenlab-server/src/state.rs) has a `Helicopter` entity variant. | A named variant is not a pilotable configuration, input protocol or flight controller. |
 

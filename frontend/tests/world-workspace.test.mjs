@@ -132,7 +132,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc.map_id, "harbor_loop");
       assert.equal(layout.getState().selected, null);
       assert.equal(navigation.getState().scopeId, null);
-      assert.ok(layout.getState().doc.objects.some(object => object.id === "workshop-floor"));
+      assert.ok(layout.getState().doc.groups.some(group => group.id === "harbor-workshop"));
+      assert.ok(!layout.getState().doc.objects.some(object => object.id === "workshop-floor"), "the landscape template starts with empty building parcels");
       await enterWorkshop();
       const location = document.querySelector('[aria-label="Editing location"]');
       assert.equal(location.querySelectorAll('[role="button"]').length, 4);
@@ -200,7 +201,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const district = tile("Harbor district");
       await act(async () => district.focus());
       await route("right");
-      assert.equal(document.activeElement.getAttribute("aria-label"), "Add district");
+      const nextDistrict = layout.getState().doc.groups.filter(group => group.parentId === null)[1];
+      assert.equal(document.activeElement.getAttribute("aria-label"), nextDistrict.name);
       assert.equal(navigation.getState().scopeId, null, "focus movement does not enter an area");
       await route("left"); await route("activate");
       assert.equal(navigation.getState().scopeId, "harbor-district");
@@ -248,6 +250,19 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
 
     await t.test("cancelling area and object deletion retains membership, geometry and undo history", async () => {
       await createAPI(); await enterWorkshop();
+      // The Harbor template intentionally has no buildings. This test owns a
+      // small authored floor so deletion coverage does not require a prefab in
+      // every new world or mutate the template's terrain contract.
+      await act(async () => {
+        const doc = layout.getState().doc;
+        const group = doc.groups.find(group => group.id === "harbor-workshop");
+        const bounds = group.bounds;
+        const position = bounds ? bounds.min.map((value, index) => (value + bounds.max[index]) / 2) : [-1_100, 0, -650];
+        const floor = { id: "workshop-floor", name: "Workshop floor", piece: "floor", position, size: [12, 0.2, 12], yaw: 0,
+          color: "#8c9390", locked: false, solid: true, parts: [{ shape: "box", position: [0, 0, 0], size: [1, 1, 1] }] };
+        layout.getState().commit({ ...doc, objects: [...doc.objects, floor],
+          groups: doc.groups.map(area => area.id === group.id ? { ...area, objectIds: [...area.objectIds, floor.id] } : area) }, "Test floor added");
+      });
       await act(async () => layout.getState().commit({ ...layout.getState().doc, title: "Deletion guard" }, "World renamed"));
       const before = layoutJSON(layout.getState().doc), history = layout.getState().past.length;
       await click(named("Manage Area"));

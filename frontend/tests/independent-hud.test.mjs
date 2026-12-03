@@ -91,7 +91,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       assert.equal(prefs.getState().hudGroups.performance,true);assert.equal(prefs.getState().climateHudSize,'single');assert.deepEqual(input.getState().input,before);
       await act(async()=>prefs.setState(DEFAULT_PREFERENCES));
     });
-    await t.test('the corner pause cog opens the real menu once and the minimap yields space until touch controls leave',async()=>{
+    await t.test('the joined corner header opens Pause once and keeps map space across input devices',async()=>{
       const {DrivingOverlay}=await load('ui/DrivingHUD.tsx');
       const {useNetworkStore:network}=await load('store/session/networkStore.ts'),{useHubStore:hub}=await load('game/hub/hubStore.ts');
       const previousNetwork=network.getState(),previousHub=hub.getState();
@@ -99,7 +99,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       const openPause=ui.getState().openPause,frames=new Map();let frame=0,presses=0;
       const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height,x:left,y:top,toJSON(){return this;}});
       HTMLElement.prototype.getBoundingClientRect=function(){
-        if(this.matches('.touch-pause-button'))return rect(266,8,44,44);
+        if(this.matches('.gameplay-header'))return rect(180,0,140,44);
         if(this.matches('.hud-utilities'))return rect(140,parseFloat(this.style.top)||8,170,100);
         return oldRect.call(this);
       };
@@ -119,7 +119,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         assert.equal(button.getAttribute('aria-keyshortcuts'),'Escape');
         assert(button.querySelector('svg.menu-icon[aria-hidden="true"]'));
         assert.equal(button.textContent,'','the visible control is a discreet glyph');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the map clears the real pause target with an 8px gap');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'52px','the map clears the whole joined header with an 8px gap');
         await act(async()=>{
           const release=new Event('pointerup',{bubbles:true,cancelable:true});
           Object.defineProperties(release,{pointerType:{value:'mouse'},button:{value:0}});button.dispatchEvent(release);
@@ -136,7 +136,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         assert.equal(document.querySelector('.driving-exit-action'),null,'the contextual exit lives inside Actions');
         assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate the Actions launcher');
         assert.equal(document.querySelector('.hub-actions'),null,'driving does not duplicate the old corner interaction');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','the wide-screen controls rail leaves the pause/map corner clear');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'52px','the physical Actions row leaves the header/map corner clear');
         await act(async()=>{
           for(const type of ['pointerdown','pointerup']){
             const event=new Event(type,{bubbles:true,cancelable:true});
@@ -153,8 +153,8 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         await flush();
         await act(async()=>prefs.getState().update({inputDevice:'keyboard'}));
         await flush();
-        assert.equal(document.querySelector('[aria-label="Pause menu"]'),null);
-        assert.equal(document.querySelector('.hud-utilities').style.top,'8px','removing the sibling target restores the map corner');
+        assert(document.querySelector('[aria-label="Pause menu"]'),'switching devices keeps the shared header available');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'52px','switching devices does not jump the map into the header');
       }finally{
         await act(async()=>{root.render(null);ui.setState({openPause,overlay:null});network.setState(previousNetwork);hub.setState(previousHub);prefs.setState(DEFAULT_PREFERENCES);});
         HTMLElement.prototype.getBoundingClientRect=oldRect;window.requestAnimationFrame=oldFrame;window.cancelAnimationFrame=oldCancel;

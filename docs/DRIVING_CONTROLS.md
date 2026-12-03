@@ -13,12 +13,12 @@ lever has its own latch.
 | Service brake | Space | LT | Brake pedal |
 | Brake, then reverse | S | LT, with RT released, in automatic Drive | Reverse/pedal controls |
 | Momentary e-brake | Hold B | Hold B | See the separate parking-lever behavior below |
-| Change driving camera | C; F6 also works | View | Camera |
+| Change driving camera | C; F6 also works | View | Inner Camera tab in the upper-right header |
 | Get out | F | Y | Actions → Get out |
 | Get back in / interact | F | Y | Get in / contextual action |
 | Open Actions | Shift+C | LB + RB + View | Actions |
-| Open Comms | Actions → Comms, or select the Comms button | Actions → Comms | Comms beside the physical driving controls |
-| Pause | Esc | Start | Upper-right cog (Pause menu) |
+| Open Comms | Actions → Comms, or select the Comms button | Actions → Comms | Direct Comms button near bottom center |
+| Pause | Esc | Start | Outer settings cog in the upper-right header (Pause menu) |
 
 Driving-key hints follow the saved bindings. C is reserved for camera and F for
 contextual interaction; F still serves its established combat action in an
@@ -45,14 +45,20 @@ remain available. Competitive rooms retain their separate combat policy.
 
 ### Actions and Comms
 
-The persistent driving row contains **Camera** and **Actions**. A separate
-**Comms** button sits immediately above the physical driving controls on the
-right, within reach of the right thumb. Its reserved row does not cover the
-handbrake's transparent press area, shifter or pedals. Opening or collapsing
-the map does not move it. With the optional HUD hidden on keyboard/controller,
-Comms uses a lower-right fallback. On foot, Comms sits just above the nearby
-interaction controls. F/Y still performs the direct contextual action without
-opening a menu.
+The mirrored angled **upper-right header** contains Camera and the Pause/settings
+cog. Camera cycles the view directly and shows the current angle; on foot, the
+header keeps the cog while the existing behind-character camera owns the view.
+There is no top-center Camera/Actions/Comms toolbar. **Actions** has its own row
+above the physical driving controls, clear of the handbrake's transparent press
+area, shifter and pedals. On foot, Actions stays beside the interaction controls.
+F/Y still performs the direct contextual action without opening a menu.
+
+One rounded **Comms** button stays near **bottom center**, with measured clearance
+above instrumentation or physical control hit areas. It remains present when
+optional HUD widgets are hidden and when switching between driving and walking.
+Opening or collapsing the map does not reposition it; the utility column yields
+to the header and Comms reservation. General Actions and dismissible hardware
+brake hints retain a separate lower-right fallback when the optional HUD is hidden.
 
 Actions opens six choices: the current **Get out / Get in / interaction**,
 **Camera**, **Comms**, **Map**, **Mission Log** and **Controls**. The contextual
@@ -61,13 +67,20 @@ pending confirmation and being out of reach. It uses the same world/quest
 requests as direct interaction; choosing a tile never creates a walker, grants
 keys or completes a job locally. Camera is unavailable while walking or scoped.
 
-The direct Comms button opens the existing tactical categories in one press;
+The direct Comms button opens only the existing tactical categories in one press;
 Back closes to the world and restores focus to Comms. A category or its Map
 returns to Comms first. Comms opened from Actions still returns to Actions.
-The existing keyboard/controller Actions shortcuts remain unchanged.
-Those commands are **local
-previews**, not messages sent to other players; this limitation is shown inside
-Comms. The Map keeps the existing personal ping behavior. Mission Log and
+The existing keyboard/controller Actions shortcuts remain unchanged. Categories
+and their command choices use the reusable rounded `ChoiceWheel` presentation.
+The component owns no quests, vehicle interactions or equipment logic. The
+current adapters retain session validation, command availability and navigation;
+future outfit/weapon wheels are presentation reuse opportunities, not implemented
+gameplay actions or entitlement bypasses.
+Social lines can reach nearby drivers in the Harbor through the existing
+server-validated speech request. The wheel identifies that nearby audience and
+checks the session and listener group before sending. Other commands remain
+**local previews**, with that limitation shown inside Comms. The Map keeps the
+existing personal ping behavior. Mission Log and
 Controls use their established pages, with Back returning to Actions and its
 originating tile. Controls opens the page for the active input device.
 

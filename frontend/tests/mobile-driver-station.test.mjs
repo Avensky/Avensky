@@ -122,7 +122,7 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
       });
     await t.test("a hidden visual HUD still gives mobile players driving controls and Pause", async () => {
       await render(h(DrivingOverlay, { hud: false }));
-      assert.equal(by("Pause menu"), null);
+      assert.ok(by("Pause menu"), "the shared corner header stays available with the visual HUD hidden");
       assert.equal(by("Accelerate"), null);
 
       const original = Object.getOwnPropertyDescriptor(navigator, "userAgent");

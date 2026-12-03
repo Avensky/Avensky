@@ -29,6 +29,7 @@ import {
 import { EXTRA_PIECES, isServiceGarage } from "./libraryCatalog.ts";
 import { validateSpawns, type LayoutSpawn } from "./spawnDocument.ts";
 import { validateLayoutGroups } from "./layoutScopes.ts";
+import { MAX_ROAD_SURFACE_STATIONS, validateRoadSurface, type RoadSurface } from "../roads/parametricRoad.ts";
 // Layouts use runtime metres and Y-up throughout. Unlike the legacy map boxes,
 // these transforms never pass through the Blender-axis conversion.
 export type V3 = [number, number, number];
@@ -56,6 +57,7 @@ export type LayoutObject = {
   road?: RoadPlacement;
   model?: ModelPlacement;
   vehicle?: VehiclePlacement;
+  roadSurface?: RoadSurface;
 };
 export type LayoutGroupKind = "district" | "block" | "building";
 export type LayoutScopeBounds = { min: V3; max: V3 };
@@ -352,7 +354,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   if (!Array.isArray(doc.objects) || doc.objects.length > MAX_LAYOUT_OBJECTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_OBJECTS} pieces`);
   if (doc.spawns !== undefined) validateSpawns(doc.spawns);
-  let parts = 0;
+  let parts = 0, roadStations = 0;
   const ids = new Set<string>();
   for (const entry of doc.objects) {
     const item = object(entry);
@@ -392,10 +394,18 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     )
       throw Error("Invalid piece appearance or collision setting");
     if (
-      [kit, item.road, item.model, item.vehicle].filter((v) => v !== undefined)
+      [kit, item.road, item.model, item.vehicle, item.roadSurface].filter((v) => v !== undefined)
         .length > 1
     )
       throw Error("Choose one asset type per piece");
+    if (item.roadSurface !== undefined) {
+      validateRoadSurface(item.roadSurface);
+      if (item.piece !== "continuous-road") throw Error("Continuous road piece and surface must agree");
+      roadStations += item.roadSurface.sections.length;
+      if (roadStations > MAX_ROAD_SURFACE_STATIONS)
+        throw Error(`Layout limit: ${MAX_ROAD_SURFACE_STATIONS} road stations`);
+      parts++;
+    }
     if (item.vehicle !== undefined) {
       validateVehicle(item.vehicle);
       if (item.piece !== `vehicle-${item.vehicle.asset}` || item.solid)
@@ -422,7 +432,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     }
     if (
       !Array.isArray(item.parts) ||
-      (kit || item.road || item.model || item.vehicle
+      (kit || item.road || item.model || item.vehicle || item.roadSurface
         ? item.parts.length !== 0
         : !item.parts.length) ||
       item.parts.length > 512
@@ -533,6 +543,7 @@ export function updatePiece(
       | "locked"
       | "solid"
       | "road"
+      | "roadSurface"
       | "model"
       | "destruction"
       | "vehicle"

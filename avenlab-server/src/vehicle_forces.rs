@@ -4,7 +4,7 @@ use rapier3d::prelude::*;
 use crate::physics::PhysicsWorld;
 use crate::suspension_contact::{
     build_suspension_contact, cast_wheel_ground, planar_wheel_basis,
-    SuspensionContact, CONTACT_EPSILON,
+    SuspensionContact,
 };
 use crate::aven_tire::{solve_step, ControlInput, SolveContext, WheelId};
 use crate::aven_tire::solve::assess_drive;
@@ -404,7 +404,7 @@ impl PhysicsWorld {
             let mut trace_wheels = String::new();
             for wheel in wheels.iter_mut() {
                 let origin = pos * wheel.offset;
-                let reach = wheel.full_droop_length() + wheel.radius + CONTACT_EPSILON;
+                let reach = wheel.ground_ray_length();
                 let ground = cast_wheel_ground(
                     wheel, body, &self.query_pipeline, &self.bodies, &self.colliders, handle,
                     crate::physics::vehicle_collision_groups(false),
@@ -439,10 +439,10 @@ impl PhysicsWorld {
                     local_forward.x.atan2(local_forward.z)
                 } else { 0.0 };
                 wheel.world_rotation = wheel_pose_rotation(
-                    pos.rotation, raw_forward, ground.as_ref().filter(|_| vehicle.config.tracked).map(|hit| hit.ground_normal),
+                    pos.rotation, raw_forward, ground.as_ref().map(|hit| hit.ground_normal),
                     wheel.steer_angle,
                 );
-                let normal = vector![0.0, 1.0, 0.0];
+                let normal = ground.as_ref().map_or(Vector::y(), |hit| hit.ground_normal);
                 let (forward, side) = planar_wheel_basis(raw_forward, normal);
                 let velocity = kinematics::point_velocity(
                     *body.linvel(), *body.angvel(), *body.center_of_mass(),
@@ -597,21 +597,22 @@ mod tests {
             let local = body.position().inverse_transform_point(&Point::from(snapshot.position));
             assert!((local.x - wheel.offset.x).abs() < 1.0e-4);
             assert!((local.z - wheel.offset.z).abs() < 1.0e-4);
-            assert!((snapshot.position[1] - snapshot.radius * roll.angle().cos()).abs() < 1.0e-4);
+            assert!((snapshot.position[1] - snapshot.radius).abs() < 1.0e-4);
             assert!(snapshot.grounded);
             let contact=snapshot.tire_contact.expect("loaded skid has a final ground contact");
             assert!(contact[1].abs()<1e-4);assert_eq!(&contact[3..6],&[0.,1.,0.]);assert_eq!(contact[6],0.8);
-            let dot = snapshot.rotation[0] * body.rotation().i + snapshot.rotation[1] * body.rotation().j
-                + snapshot.rotation[2] * body.rotation().k + snapshot.rotation[3] * body.rotation().w;
-            assert!(dot.abs() > 1.0 - 1.0e-5);
+            let rotation = Rotation::from_quaternion(rapier3d::na::Quaternion::new(
+                snapshot.rotation[3], snapshot.rotation[0], snapshot.rotation[1], snapshot.rotation[2]));
+            assert!((rotation * Vector::y() - Vector::y()).norm() < 1.0e-5);
+            let (forward, _) = planar_wheel_basis(body.rotation() * Vector::z(), Vector::y());
+            assert!((rotation * Vector::z() - forward).norm() < 1.0e-5);
             let debug = world.debug_overlay.wheels.iter().find(|debug| debug.id == wheel.debug_id).unwrap();
             assert_eq!(debug.center, snapshot.position);
             assert_eq!(debug.rotation, snapshot.rotation);
         }
         assert_eq!(world.debug_overlay.chassis[0].position, [20.0, height, 405.0]);
         assert_eq!(world.debug_overlay.suspension_rays.len(), 4);
-        // Decals use the measured slope normal, while the existing suspension
-        // force convention remains unchanged.
+        // Decals, support and wheel frames share the measured slope normal.
         for (_,collider) in world.colliders.iter_mut(){collider.set_rotation(Rotation::from_axis_angle(&Vector::x_axis(),0.03));}
         world.query_pipeline.update(&world.colliders);
         world.bodies[handle].set_translation(vector![0.,height,0.],true);

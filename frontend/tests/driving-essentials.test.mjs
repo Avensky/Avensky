@@ -26,7 +26,9 @@ test("live essentials retain Camera and route contextual interactions through Ac
     vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { DrivingOverlay } = await load("ui/DrivingHUD.tsx");
+    const { bottomCenterControlPlacement } = await load("ui/worldCommsLayout.ts");
     const { TacticalWheel, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
+    const { tacticalInputAllowed, tacticalSession } = await load("ui/Tactical/tacticalStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
     const transitions = await load("game/hub/hubTransitionStore.ts");
@@ -58,25 +60,107 @@ test("live essentials retain Camera and route contextual interactions through Ac
     const contextAction = () => document.querySelector('[data-tactical-id="context"]');
     const openActions = async () => act(async () => {
       network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+      assert(tacticalInputAllowed(), JSON.stringify({ session: tacticalSession(), connected: network.getState().connected, overlay: ui.getState().overlay, room: network.getState().room_id, hidden: document.hidden }));
       launcher().click();
+      assert.equal(ui.getState().overlay, "tactical", "the separate Actions launcher opens its guarded route");
     });
     const closeActions = async () => act(async () => document.querySelector('[data-tactical-header="close"]').click());
 
-    await t.test("hidden optional HUD retains remap-aware brakes, Camera and one Actions launcher", async () => {
+    await t.test("hidden HUD keeps a corner header, separate Actions and one center Comms entry", async () => {
       assert.equal(document.querySelector(".driving-hud"), null);
       assert(document.querySelector("[data-driving-controls]"));
       assert.match(document.querySelector(".driving-brake-hints").textContent, /SpaceService brake.*BE-brake · hold/);
-      assert.match(cameraButton().textContent, /CCameraChase/);
+      assert.match(cameraButton().getAttribute("aria-label"), /Change camera.*Chase/);
+      assert(cameraButton().closest(".gameplay-header.angled-tab-header .garage-entry-actions"));
+      assert(document.querySelector('.gameplay-header .joined-header-action[aria-label="Pause menu"]'));
+      assert.equal(document.querySelector(".driving-essential-actions"), null, "the old top-center toolbar is absent");
       assert.equal(launcher().getAttribute("aria-label"), "Open actions");
       assert.equal(document.querySelectorAll("[data-actions-launcher]").length, 1);
       assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
-      assert(document.querySelector('.drive-comms-fallback[data-driving-controls] [data-comms-launcher]'), "hidden keyboard HUD retains a direct reachable Comms entry");
+      assert(document.querySelector('.world-comms-dock[data-driving-controls] [data-comms-launcher]'), "the single Comms dock survives optional HUD visibility");
+      assert(document.querySelector('.drive-actions-fallback [data-actions-launcher]'), "general Actions has a separate fallback");
       assert.equal(document.querySelector(".driving-exit-action"), null);
       assert.equal(document.querySelector(".driving-help-action"), null);
       assert.equal(document.querySelector(".hub-actions"), null, "the old driving exit chip is not duplicated");
       await act(async () => preferences.getState().update({ bindings: { ...preferences.getState().bindings, brake: "KeyI", handbrake: "KeyG" } }));
       const hints = document.querySelector(".driving-brake-hints");
       assert.deepEqual([...hints.querySelectorAll("[data-keyboard-key]")].map(element => element.dataset.keyboardKey), ["I", "G"]);
+    });
+    await t.test("the center Comms hit area clears instruments and transparent physical controls without moving their anchors", () => {
+      const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+      for (const [width, height, obstacles] of [
+        [844, 390, [box(280, 310, 300, 72), box(640, 180, 194, 202)]],
+        [390, 844, [box(12, 754, 366, 78), box(200, 562, 180, 184), box(20, 590, 115, 150)]],
+      ]) {
+        const original = structuredClone(obstacles), size = { width: 104, height: 44 };
+        const placement = bottomCenterControlPlacement(width, height, size, 12, obstacles);
+        const control = box(placement.left, height - placement.bottom - size.height, size.width, size.height);
+        assert.equal(control.left + control.width / 2, width / 2, "the horizontal center anchor is retained");
+        assert(control.top >= 0 && control.bottom <= height - 12);
+        for (const other of obstacles) assert(control.right <= other.left || control.left >= other.right || control.bottom <= other.top || control.top >= other.bottom, "no physical hit area is covered");
+        assert.deepEqual(obstacles, original, "the layout does not relocate instruments or driving controls");
+        assert.deepEqual(bottomCenterControlPlacement(width, height, size, 12, obstacles), placement, "repeated layout passes remain stable");
+      }
+    });
+    await t.test("a chosen command restores caption clearance above the lifted Comms dock on a short phone", async () => {
+      const oldRect = HTMLElement.prototype.getBoundingClientRect;
+      const viewport = new Map(["innerWidth", "innerHeight"].map(key => [key, Object.getOwnPropertyDescriptor(window, key)]));
+      const instrument = document.createElement("div"), map = document.createElement("div");
+      instrument.className = "center-combat-dock"; map.className = "hud-utilities";
+      let expandedMap = false;
+      const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() { return this; } });
+      try {
+        await act(async () => root.render(null));
+        Object.defineProperty(window, "innerWidth", { value: 667, configurable: true });
+        Object.defineProperty(window, "innerHeight", { value: 375, configurable: true });
+        HTMLElement.prototype.getBoundingClientRect = function () {
+          if (this === instrument) return rect(200, 316, 267, 47);
+          if (this === map) return rect(200, 52, expandedMap ? 400 : 44, expandedMap ? 260 : 44);
+          if (this.matches(".world-comms-dock")) return rect(281.5, 375 - (parseFloat(this.style.bottom) || 12) - 44, 104, 44);
+          return oldRect.call(this);
+        };
+        document.body.append(instrument, map);
+        await act(async () => {
+          network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+          root.render(h(Harness));
+        });
+        const clearance = () => document.documentElement.style.getPropertyValue("--world-comms-clearance");
+        assert.equal(document.querySelector(".world-comms-dock").style.bottom, "67px");
+        assert.equal(clearance(), "119px", "caption clearance is shared on the document ancestor, above the real dock");
+        await act(async () => {
+          network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+          document.querySelector("[data-comms-launcher]").click();
+        });
+        assert.equal(ui.getState().overlay, "tactical");
+        assert.equal(clearance(), "", "retiring the gameplay dock cleans up its shared reservation");
+        await act(async () => document.querySelector('[data-choice-id="movement"]').click());
+        expandedMap = true;
+        await act(async () => {
+          network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+          document.querySelector('.choice-wheel-option:not(.choice-wheel-center):not([aria-disabled="true"])').click();
+        });
+        assert.equal(ui.getState().overlay, null);
+        assert.ok(document.querySelector(".tactical-preview-caption"), "the actual local command caption is visible after choosing");
+        assert.equal(clearance(), "119px", "the remounted dock restores shared clearance before the caption paints");
+        assert.equal(document.querySelector(".hub-controls").style.getPropertyValue("--hub-comms-clearance"), "119px");
+        assert.equal(document.querySelector(".world-comms-dock").style.bottom, "67px", "expanding the map does not move Comms");
+        assert.equal(375 - parseFloat(clearance()), document.querySelector(".world-comms-dock").getBoundingClientRect().top - 8,
+          "the caption's reserved bottom edge is eight pixels above the launcher");
+        await act(async () => root.render(null));
+        assert.equal(clearance(), "", "leaving gameplay removes the shared caption inset");
+      } finally {
+        await act(async () => root.render(null));
+        instrument.remove(); map.remove();
+        HTMLElement.prototype.getBoundingClientRect = oldRect;
+        for (const [key, descriptor] of viewport) {
+          if (descriptor) Object.defineProperty(window, key, descriptor);
+          else delete window[key];
+        }
+        await act(async () => {
+          network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
+          ui.setState({ overlay: null }); root.render(h(Harness));
+        });
+      }
     });
     await t.test("clicking camera advances the actual view without releasing held throttle", async () => {
       input.getState().setAnalogFromSource("keyboard", { throttle: 1 });
@@ -188,7 +272,9 @@ test("live essentials retain Camera and route contextual interactions through Ac
       assert.equal(document.querySelector(".hub-move-stick"), null);
       assert(document.querySelector(".hub-actions [data-actions-launcher]"), "walking exposes the same Actions entry point");
       assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
-      assert(document.querySelector(".hub-actions .hub-comms-slot [data-comms-launcher]"), "walking keeps Comms beside the interaction controls");
+      assert(document.querySelector(".world-comms-dock [data-comms-launcher]"), "walking retains the same center Comms owner");
+      assert.equal(cameraButton(), null, "the car camera does not override the walking camera");
+      assert(document.querySelector('.gameplay-header [aria-label="Pause menu"]'));
       const count = sent.filter(value => value.type === "hub_interact").length;
       await act(async () => action.click());
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "re-entry also waits for the actual assets");

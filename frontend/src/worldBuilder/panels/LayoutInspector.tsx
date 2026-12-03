@@ -365,7 +365,7 @@ export function LayoutInspector({
                     ? "Background vehicle · no physics"
                     : "Physical collisions"}
                   <small>
-                    {kitAsset(item.piece) ? 1 : item.model
+                    {kitAsset(item.piece) || item.roadSurface ? 1 : item.model
                       ? modelAsset(item.model.asset)!.colliders.filter((c) =>
                           modelSolid(c.role, item.model!),
                         ).length
@@ -375,7 +375,7 @@ export function LayoutInspector({
                           ).length
                         : item.parts.filter((p) => p.solid !== false)
                             .length}{" "}
-                    {kitAsset(item.piece) || item.road || item.model
+                    {item.roadSurface ? "continuous road surface" : kitAsset(item.piece) || item.road || item.model
                       ? "measured surface groups"
                       : "explicit shapes"}
                   </small>

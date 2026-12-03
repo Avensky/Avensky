@@ -22,6 +22,7 @@ import {
 import { createDeckGeometry, createWedgeGeometry } from "../document/layoutGeometry";
 import { ModelInstances, ModelMesh } from "../models/ModelMeshes";
 import { RoadInstances, RoadModel } from "../roads/RoadMeshes";
+import { RoadSurfaceInstances, RoadSurfaceMesh } from "../roads/RoadSurfaceMesh";
 import { localBounds } from "../roads/layoutSnapping";
 import { useEditorPreferences } from "../state/editorPreferences";
 import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
@@ -222,6 +223,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         wireframe={wireframe}
         onSelect={onSelect}
       />
+      <RoadSurfaceInstances objects={objects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <VehicleInstances
         objects={objects}
         exclude={exclude}
@@ -323,6 +325,7 @@ export function PieceModel({
           ghost={ghost}
         />
       )}
+      {item.roadSurface && (!collisionOnly || item.solid) && <RoadSurfaceMesh surface={item.roadSurface} color={item.color} ghost={ghost} wireframe={wireframe}/>}
       {item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :
        item.piece==="coastal-building" && !wireframe && !collisionOnly && !ghost ?
        <HarborBuildings items={[{...item,position:[0,0,0],size:[1,1,1],yaw:0}]} fallback={parts}/> :

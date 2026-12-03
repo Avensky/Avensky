@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
-import { DrivingEssentials } from "../../ui/DrivingEssentials";
-import { CommsLauncher, TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
+import { TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -76,20 +75,19 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
   const waiting = questPending || uriPending;
   useLayoutEffect(() => {
-    const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls"), comms = rail?.querySelector(".hub-comms-slot");
-    if (!walking || !rail || !root || !comms) return;
+    const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls");
+    if (!walking || !rail || !root) return;
     // A wrapped interaction label or device switch can change the rail height.
     // Dialogue clears the real controls, without polling actor snapshots.
     const measure = () => {
-      const top = Math.min(rail.getBoundingClientRect().top, comms.getBoundingClientRect().top);
+      const top = rail.getBoundingClientRect().top;
       setHudStyle(root, "--hub-action-clearance", `${Math.max(0, root.getBoundingClientRect().bottom - top) + 8}px`);
     };
     measure();
-    return observeHudLayout(root, () => [rail, comms], measure);
+    return observeHudLayout(root, () => [rail], measure);
   }, [walking]);
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
-      <DrivingEssentials />
       {preparing && <div className="hub-transition-preparation"><span>Preparing character…</span>
         <button type="button" onClick={cancelHubTransitionPreparation}><ControlGlyph controller="B" keyboard="Esc" />Cancel</button>
       </div>}
@@ -110,7 +108,6 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="hub-comms-slot"><CommsLauncher /></div>
       <button type="button" className="hub-run-action" disabled={locked} aria-pressed={runMode} data-running={runMode || runHeld}
         aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}
@@ -125,7 +122,7 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
         {locked ? "Getting ready…" : waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
       </button>}
-      <TacticalLauncher subtitle={touch ? undefined : "Interact · Comms"} />
+      <TacticalLauncher subtitle={touch ? undefined : "Interact · Controls"} />
     </div>
   </div>;
 }

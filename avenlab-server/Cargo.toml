@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-avenlab-physics = "0.1.0"
+# Keep the reusable solver behind its public package boundary. Pin the reviewed
+# slope-contact revision until 0.1.1 is also available from the crate registry.
+avenlab-physics = { version = "0.1.1", git = "https://github.com/Avensky/avenlab-physics.git", rev = "85c56855472f7a212c92c782f19210c6bfb261fb" }
 anyhow = "1"
 rand = "0.8"
 nalgebra = "0.32"

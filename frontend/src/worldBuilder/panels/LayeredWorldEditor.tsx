@@ -389,7 +389,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             {directObjects.map(object => <WorldButton key={object.id} selected={s.selected === object.id} onPress={() => { s.select(object.id); }}>{object.name}</WorldButton>)}
           </div></>}
           <WorldButton onPress={() => { setSection("Build"); openCatalog(currentScope?.kind === "building" ? "structures" : "buildings"); }}>Add Object</WorldButton>
-          {!validScope && doc?.map_id === "harbor_loop" && <p className="ww-note">3.1 km test area · harbor district, carrier deck and open water. Helicopter piloting and moving-carrier dynamics remain future work.</p>}
+          {!validScope && doc?.map_id === "harbor_loop" && <p className="ww-note">{source?.cell ? `${(Math.max(...source.cell) / 1000).toFixed(1)} km test area` : "Harbor test area"} · coast, lake, bridge loop and open water. Helicopter piloting and moving-carrier dynamics remain future work.</p>}
         </>}
         {panel === "home" && section === "Landscape" && <><div className="ww-card-grid">
           {summaryTile("Landforms", "terrain", /mountain-segment-standard/)}{summaryTile("Water Pieces", "water", /canal-section/)}

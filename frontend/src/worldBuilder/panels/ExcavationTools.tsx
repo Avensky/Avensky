@@ -70,7 +70,7 @@ export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { i
       if ((pair.length !== 2 && pair.length !== 3) || pair.some(n => !Number.isFinite(n))) throw Error('Each custom path row must contain world X, Z or X, Y, Z in metres');
       return pair.length===3 ? pair as V3 : [pair[0], origin[1], pair[1]];
     }) : presetPath(length, bend, origin, yaw, canal ? 0 : grade);
-    const result = excavateRoute(doc, { kind, points, width, height, depth, shoulder: canal ? 0 : shoulder, resolution, rails, waterfall: canal && waterfall });
+    const result = excavateRoute(doc, { kind, points, width, height, depth, shoulder: canal ? 0 : shoulder, resolution, rails, waterfall: canal && waterfall, continuousSurface: true });
     // Preview the complete scoped edit, so Apply commits geometry and ownership
     // together. Existing objects retain their owner even if their shape is cut.
     if (compact) {

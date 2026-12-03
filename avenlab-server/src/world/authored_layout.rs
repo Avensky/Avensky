@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::road_colliders::RoadPlacement;
 use super::model_colliders::ModelPlacement;
 use super::background_vehicles::VehiclePlacement;
+use super::road_surface::{RoadSurface, MAX_ROAD_SURFACE_STATIONS};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AuthoredLayout {
@@ -78,6 +79,8 @@ pub struct LayoutObject {
     pub model: Option<ModelPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<VehiclePlacement>,
+    #[serde(default, rename = "roadSurface", skip_serializing_if = "Option::is_none")]
+    pub road_surface: Option<RoadSurface>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutPart {
@@ -124,6 +127,7 @@ impl AuthoredLayout {
         }
         let mut ids = HashSet::new();
         let mut count = 0;
+        let mut road_stations = 0;
         for object in &self.objects {
             let kit = super::map_kit::piece(&object.piece);
             anyhow::ensure!(!object.piece.starts_with("kit-") || kit.is_some(), "Unknown map kit piece");
@@ -135,7 +139,16 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
-            anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
+            anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.road_surface.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
+            if let Some(surface) = &object.road_surface {
+                surface.validate()?;
+                anyhow::ensure!(object.piece == "continuous-road" && object.parts.is_empty(), "Continuous road requires its saved surface");
+                road_stations += surface.sections.len();
+                anyhow::ensure!(road_stations <= MAX_ROAD_SURFACE_STATIONS,
+                    "Authored layout exceeds {} road stations", MAX_ROAD_SURFACE_STATIONS);
+                count += 1;
+                continue;
+            }
             if kit.is_some() {
                 anyhow::ensure!(object.parts.is_empty(), "Map kit pieces use their measured triangle surfaces");
                 count += 1;
@@ -210,6 +223,10 @@ impl AuthoredLayout {
     pub fn spawn(&self, bodies: &mut RigidBodySet, colliders: &mut ColliderSet, origin: [f32; 3], groups: InteractionGroups) -> Vec<RigidBodyHandle> {
         let mut handles = Vec::new();
         for (object_index, object) in self.objects.iter().enumerate() {
+            if let Some(surface) = &object.road_surface {
+                if let Some(handle) = surface.spawn(object,object_index,bodies,colliders,origin,groups) { handles.push(handle); }
+                continue;
+            }
             if let Some(kit) = super::map_kit::piece(&object.piece) {
                 if let Some(handle) = kit.spawn(object,object_index,bodies,colliders,origin,groups) { handles.push(handle); }
                 continue;

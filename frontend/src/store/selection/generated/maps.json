@@ -37,7 +37,7 @@
   {
     "id": "harbor_loop",
     "name": "Harbor Loop",
-    "desc": "3.07 km open-water test envelope with a curved high bridge, shoreline return, workshop block and static carrier deck. Helicopter flight controller pending."
+    "desc": "4.1 km coastal test envelope: empty city land, tidal lake and river, 6.2 km driving loop, 2 km high bridge, mountain tunnel and offshore carrier. Flight controller pending."
   },
   {
     "id": "road_jump_lab",

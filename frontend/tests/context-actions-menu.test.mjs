@@ -246,6 +246,9 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
       await act(async () => { publish(); pointer(launcher, "pointerdown"); pointer(launcher, "pointerup"); });
       assert.equal(page(), "comms"); assert.equal(tactical.getState().entry, "comms");
       assert.equal(document.querySelector(".actions-grid"), null); assert.equal(document.activeElement, tile("movement"));
+      assert.equal(document.querySelectorAll('.choice-wheel [data-choice-id]').length, 7, "six callout categories and the personal map form the choice wheel");
+      assert.equal(document.querySelector('.choice-wheel .chamfered-frame'), null, "rounded wheel options are separate from angled action tiles");
+      assert.equal(document.querySelector('[data-tactical-header="clear-popups"]'), null, "Comms owns no unrelated popup or quest controls");
       assert.equal(document.querySelector('[data-tactical-header="back"]').getAttribute("aria-label"), "Back to world");
       assert.match(document.querySelector(".tactical-heading").textContent, /LOCAL PREVIEW · NOT SENT/);
       await act(async () => { pointer(tile("movement"), "pointerup"); pointer(tile("movement"), "click"); });

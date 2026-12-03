@@ -10,6 +10,12 @@
 // duplicate an existing owner. See AUDIT.md for units and inactive strategies.
 
 // src/physics.rs
+#[cfg(test)]
+#[path = "slope_contact_tests.rs"]
+mod slope_contact_tests;
+#[cfg(test)]
+#[path = "harbor_loop_driving_tests.rs"]
+mod harbor_loop_driving_tests;
 use rapier3d::prelude::*;
 use rapier3d::prelude::{InteractionGroups, Group};
 use std::collections::{HashMap, HashSet};

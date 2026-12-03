@@ -2,8 +2,13 @@ import { useAppTheme } from "../src/theme";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Dashboard from "../src/ui/Dashboard/Dashboard";
-import { DrivingHUD } from "../src/ui/DrivingHUD";
+import { DrivingOverlay } from "../src/ui/DrivingHUD";
 import { Keyboard } from "../src/controls/Keyboard";
+import { GameController } from "../src/controls/GameController";
+import { TacticalLifecycle, TacticalWheel } from "../src/ui/Tactical/TacticalWheel";
+import { PauseMenu } from "../src/game/menus/PauseMenu";
+import { MissionsMenu } from "../src/game/menus/MissionsMenu";
+import { useHubStore as hub } from "../src/game/hub/hubStore";
 import { CockpitPanel } from "../src/ui/Cockpit/CockpitPanel";
 import { SettingsMenu } from "../src/game/menus/SettingsMenu";
 import "../src/components/menus/menus.css";
@@ -25,6 +30,7 @@ import { useWorldStore as world } from "../src/store/world/worldStore";
 import { useInputStore as input } from "../src/store/input/inputStore";
 import { useNavigationStore as navigation } from "../src/store/world/navigationStore";
 import "../src/ui/drivingHud.css";
+import "../src/index.css";
 
 let layout = !new URLSearchParams(location.search).has("instruments");
 document.body.className = layout ? "layout-review" : "instrument-review";
@@ -54,6 +60,8 @@ let startAt = 0,
 function setup() {
   network.getState().setConnected(true);
   network.getState().setPlayerId("review");
+  network.setState({ room_id: 0 });
+  hub.setState({ world: 0, walkingVehicles: ["brz"] });
   config.getState().receive("review", {
     max_speed: 70,
     hud: {
@@ -305,10 +313,11 @@ publish();
 export function PreviewApp() {
   useAppTheme();
   const overlay = ui((s) => s.overlay);
-  if (overlay === "cockpit") return <CockpitPanel />;
-  if (overlay === "settings") return <SettingsMenu />;
-  if (overlay)
-    return (
+  const content = overlay === "cockpit" ? <CockpitPanel /> :
+    overlay === "settings" ? <SettingsMenu /> :
+    overlay === "tactical" ? <TacticalWheel /> :
+    overlay === "pause" ? <PauseMenu /> :
+    overlay === "missions" ? <MissionsMenu /> : overlay ? (
       <div style={{ padding: 30 }}>
         <p>{overlay.toUpperCase()} OPENS IN THE RUNNING GAME</p>
         <button onClick={() => ui.getState().openCockpit("console")}>
@@ -316,20 +325,16 @@ export function PreviewApp() {
         </button>
         <button onClick={() => ui.getState().closeOverlay()}>CLOSE</button>
       </div>
-    );
-  return layout ? (
-    <>
-      <Keyboard />
-      <DrivingHUD />
-    </>
-  ) : (
-    <Dashboard />
-  );
+    ) : layout ? <DrivingOverlay hud={!new URLSearchParams(location.search).has("hidehud")} /> : <Dashboard />;
+  return <><Keyboard /><GameController /><TacticalLifecycle />{content}</>;
 }
 const root = createRoot(document.getElementById("root")!);
 root.render(<PreviewApp />);
 setInterval(publish, 100);
 const api = {
+  setWalking(value: boolean) {
+    hub.setState({ actors: value ? { review: { id: "review", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } } : {}, selected: null, nearby: null });
+  },
   setResourceMask(value: number) {
     sampleResourceMask = value;
     publish();

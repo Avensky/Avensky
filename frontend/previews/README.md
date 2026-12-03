@@ -10,6 +10,17 @@ Check the single header row in landscape and portrait: branded Back, Overview / 
 
 ## How to edit
 
+`cockpit.html` now composes the actual gameplay HUD, mirrored Camera/Pause header,
+bottom-center Comms dock and Tactical/Pause/Mission Log overlays with sample
+telemetry. Use `/previews/cockpit.html?hidehud` to check essential controls with
+optional widgets hidden. `window.instrumentQa.setWalking(true)` switches to the
+walking HUD; `false` returns to driving. The fixture exposes `prefs`, `network`,
+`input` and `ui` for device/layout inspection. Check 844×390, 667×375, 390×844 and
+320×568, enlarged menu text, expanded maps, the transparent handbrake hit area,
+and Comms → category → Back → world focus. Hide `#review-controls` only when
+capturing the game UI. This is a presentation/input fixture with local sample
+state; it does not validate server admission, vehicle dynamics or physical devices.
+
 `harbor-world-editor.html` runs the real World Projects, layered editor and WebGL scene against the generated Harbor Loop document. Its project namespace is isolated from player device drafts. Run the Vite app and open `/previews/harbor-world-editor.html`. Create two Harbor Loop projects, navigate district → block → building, place an object, Undo/Redo, return to projects and reopen each draft. Check the common top header with the public entry stylesheet in both load orders. Inspect 844×390 and 667×375 landscape phones, 390×844 and 320×568 portrait, and desktop with enlarged menu text. This fixture does not admit a multiplayer session or prove physical-device performance.
 
 Run the app Vite server and open the relevant preview path. The road kit virtual bundle needs its dedicated build script. For full gameplay, start Rust. Preview source must use the same store/document/render modules as the app.
