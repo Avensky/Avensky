@@ -21,6 +21,7 @@ import { usePlayerCharacter } from "../characters/localOutfits";
 import { blendCharacterCamera, clothingFrame, orbitFittingCamera, orientFittingCameraOffset } from "../characters/clothingFraming";
 import { createGarageOrbitIdle } from "./garageOrbitIdle";
 import { FITTING_BODY_DIRECTION, fullBodyZoom, type FittingBodyFrame } from "../characters/fullBodyFraming";
+import { createFittingActorTransform } from "../characters/fittingStage";
 import { FittingCameraOrbit } from "../characters/FittingCameraOrbit";
 import { useFittingTurnStore } from "../characters/fittingControlsStore";
 import { FittingMirrorDisplay } from "../characters/FittingMirrorDisplay";
@@ -40,7 +41,7 @@ import { GaragePanelTarget, garageDoorForEmote, garagePanelForEmote } from "../c
 
 const DRIVER_STAGE_CAMERA: [number, number, number] = [2.8, 2.5, 5.8];
 const STANDARD_STAGE_CAMERA: [number, number, number] = [0, 3.2, 7.25];
-const FITTING_ACTOR_TRANSFORM = new Matrix4().makeTranslation(0, .023, 0);
+const FITTING_ACTOR_TRANSFORM = createFittingActorTransform();
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const systemReducedMotion = () => window.matchMedia?.(motionQuery).matches ?? false;
 function subscribeMotion(listener: () => void) {

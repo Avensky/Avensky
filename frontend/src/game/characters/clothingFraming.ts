@@ -2,6 +2,7 @@ import { Box3, MathUtils, Quaternion, Spherical, Vector3 } from "three";
 import { CLOTHING_PIECES, clothingBounds, type ClothingPiece } from "./clothingPieces";
 import type { Object3D } from "three";
 import { GARAGE_POLE_MARGIN } from "../preview/garageOrbitAngles";
+import { FITTING_STAGE_YAW } from "./fittingStage";
 
 /** Measure only on selection. A missing accessory still has a useful regional close-up. */
 export function clothingFrame(root: Object3D, piece: ClothingPiece, fov: number, aspect: number) {
@@ -22,7 +23,7 @@ export function clothingFrame(root: Object3D, piece: ClothingPiece, fov: number,
 
 // The fixed fitting stage is rotated 90 degrees relative to the actor import.
 // Turning the *character* must never rotate the *camera* through the garage walls.
-const STAGE_FITTING_FRONT = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+const STAGE_FITTING_FRONT = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), FITTING_STAGE_YAW);
 
 export function orientFittingCameraOffset(offset: Vector3, actorRotation: Quaternion, characterOnly: boolean) {
   return offset.applyQuaternion(characterOnly ? STAGE_FITTING_FRONT : actorRotation);

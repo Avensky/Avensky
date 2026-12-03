@@ -10,6 +10,24 @@ Check the single header row in landscape and portrait: branded Back, Overview / 
 
 ## How to edit
 
+`animation-library.html` runs the actual Wardrobe Emotes/Poses controls in the
+shared LiveGarage with one equipped hero. Start Vite with
+`AVENSKY_LOCAL_HUB_PREVIEW=1` and locally installed stock assets, then open
+`/previews/animation-library.html?hero=vesper&tab=emotes&device=touch`.
+Use `hero=rook`, `tab=poses`, and `device=keyboard|controller` for the other
+fixture choices. The tab installs memory-only storage before the app imports;
+no account bootstrap, socket or remote save is mounted. Readiness is available
+through `window.animationLibraryPreview.ready`, and
+`window.animationLibraryQA.snapshot()` reports scene and hero counts.
+
+The reproducible runner is `scripts/audit-animation-library-ui.mjs`. It accepts
+`--viewport 390x844` (also check 844x390 and 1366x768), `--hero vesper|rook`, `--output <json>` and
+`--screenshots <directory-outside-the-repository>`. Supply Playwright/Chromium
+through `PLAYWRIGHT_MODULE_PATH`, `CHROMIUM_EXECUTABLE_PATH` and optional
+`CHROMIUM_ARGS_JSON`. Run one viewport per process in memory-limited software
+renderers. These are layout/input fixtures, not account persistence or
+physical-phone performance evidence. See the [animation audit](../../docs/animation/audits/2026-12-02-library/README.md).
+
 `harbor-world-editor.html` runs the real World Projects, layered editor and WebGL scene against the generated Harbor Loop document. Its project namespace is isolated from player device drafts. Run the Vite app and open `/previews/harbor-world-editor.html`. Create two Harbor Loop projects, navigate district → block → building, place an object, Undo/Redo, return to projects and reopen each draft. Check the common top header with the public entry stylesheet in both load orders. Inspect 844×390 and 667×375 landscape phones, 390×844 and 320×568 portrait, and desktop with enlarged menu text. This fixture does not admit a multiplayer session or prove physical-device performance.
 
 Run the app Vite server and open the relevant preview path. The road kit virtual bundle needs its dedicated build script. For full gameplay, start Rust. Preview source must use the same store/document/render modules as the app.

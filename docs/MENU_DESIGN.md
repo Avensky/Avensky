@@ -106,6 +106,29 @@ Open Wardrobe from the active roster slot’s equipped look. Body edits save to 
 
 Start from [creator options](../frontend/src/game/welcome/CreatorOption.tsx), [creator color channels](../frontend/src/game/welcome/CreatorColors.tsx) and [shared swatches](../frontend/src/components/menus/ColorSwatch.tsx). The [workshop](../frontend/src/game/heroes/HeroWorkshop.tsx) owns station entry and the return path. [CharacterPage](../frontend/src/game/characters/CharacterPage.tsx) and [DressingRoom](../frontend/src/game/characters/DressingRoom.tsx) own character preview and clothing choices. [VehicleStudio](../frontend/src/game/heroes/VehicleStudio.tsx) presents the vehicle controls and [HeroSaveQueue](../frontend/src/game/heroes/HeroSaveQueue.ts) serializes loadout saves.
 
+### Emotes and Poses beside Body
+
+The December 2 direction returns **Emotes** and **Poses** to Wardrobe, beside
+**Body**. Keep **Apparel / Body / Emotes / Poses / Accessories** in the shared
+header. This supersedes the older Character-only Emotes placement. Use the
+[animation pipeline](ANIMATION_PIPELINE.md) for source organization and review.
+
+Use static drawn body tiles to make posture and motion easy to browse. Only
+the selected hero animates; do not introduce live card canvases or regenerate
+portraits when an outfit changes. Keep a compact inspector to the right in
+landscape and one full-width lower inspector in portrait. Extra desktop space
+belongs to the character and garage. Filters and fit-review tools are deliberate
+disclosures, not a permanent second column or an automatic large review form.
+
+Opening either tab keeps the exact clothing trial and any staged hair/prop.
+Returning restores its controls and the explicit Equip/Discard decision.
+Playback, pose selection and fit-setting changes must not equip pending items.
+Reuse the shared camera, turn, zoom and pause controls; Back returns one layer
+and restores focus. Keep the existing pose-step creator and start/action/end
+sequence available, with device-local save wording. Scrubbing, playback rate,
+Recent and a queue of complete motions remain proposed until implemented and
+checked.
+
 ## One garage and one camera
 
 Mount the real 3D garage once. Sign-in, the roster, the creator, Profile, the Garage stations, and views in Play and Heroes change the UI, actor, or camera shot on that scene. On cold entry, show the logo on neutral black, reveal the garage, then fade in the controls. On return or logout, retain the canvas and fade the UI layers. Keep the header’s size steady throughout its fade.

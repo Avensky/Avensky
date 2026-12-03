@@ -379,24 +379,43 @@
 .character-setting { display: grid; gap: 5px; font-size: 11px; color: var(--app-muted); }
 .character-setting select { max-width: 100%; color: var(--app-text); background: var(--app-raised); }
 
-/* Filters and results share one inspector underneath the rotation controls. */
-.character-page--emotes { --inspector-width: clamp(295px, 46%, 680px); }
-.character-emote-inspector {
+/* Keep the outfit inspector alive while testing a motion, without another actor. */
+.wardrobe-suspended-editor:not([hidden]) { display: contents; }
+.wardrobe-suspended-editor[hidden] { display: none; }
+
+/* One compact motion inspector: filters replace the library instead of splitting it. */
+.character-page--emotes, .character-page--poses { --inspector-width: clamp(285px, 35%, 420px); }
+@media (orientation: portrait) and (max-width: 760px) {
+  .character-page.character-page--emotes, .character-page.character-page--poses {
+    /* A flex list has no useful intrinsic height for fit-content. Reserve the
+       lower stage explicitly so static motion cards stay visible on phones. */
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 42%) auto;
+  }
+}
+.character-motion-inspector {
   grid-area: inspector;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 4px;
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
-.character-emote-inspector:has(.character-controls--right:not([hidden])) {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+.character-page .character-motion-inspector .menu-control { min-height: 44px; box-sizing: border-box; }
+.character-motion-inspector > .character-emote-browser { flex: none; min-width: 0; }
+.character-emote-browser[hidden], .character-emote-content[hidden], .motion-library-filters[hidden],
+.character-emote-categories[hidden], .pose-sequence-controls[hidden] { display: none; }
+.character-emote-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
 }
-.character-emote-inspector > .character-controls { grid-row: 1; min-height: 0; overscroll-behavior: contain; }
-.character-emote-inspector > .character-controls--right { grid-column: 2; align-self: stretch; }
-.character-emote-inspector > .character-controls--right[hidden] { display: none; }
+.motion-library-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.motion-library-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.motion-library-filters { display: grid; gap: 10px; margin-top: 8px; }
+.motion-library-filters .character-emote-categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .character-emote-search { display: grid; gap: 5px; }
-.character-emote-search input { width: 100%; min-width: 0; box-sizing: border-box; }
+.character-emote-search input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; }
 .character-emote-results {
   display: flex;
   flex: 1 1 0;
@@ -405,18 +424,36 @@
   min-height: min(140px, 35dvh);
 }
 .character-emote-results > :not(.character-emotes) { flex: none; }
-.character-page--emotes .character-emotes {
+.character-motion-inspector .character-emotes {
   flex: 1 1 0;
   min-height: 0;
   align-content: start;
   overflow-y: auto;
   scrollbar-width: thin;
 }
-.character-emotes .menu-control { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; white-space: normal; }
+.motion-tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; }
+.motion-tile { position: relative; min-width: 0; }
+.character-page .character-motion-inspector .motion-card, .character-emotes .motion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  min-height: 134px;
+  padding: 5px;
+  gap: 5px;
+  white-space: normal;
+  text-align: center;
+  background: color-mix(in srgb, var(--app-raised) 80%, transparent);
+}
+.motion-card img, .motion-card > svg { display: block; flex: none; width: 100%; height: 88px; object-fit: contain; pointer-events: none; }
+.motion-card[aria-pressed="true"] { border-color: var(--app-accent); box-shadow: inset 0 -2px var(--app-accent); }
 .character-emotes .emote-name { min-width: 0; overflow-wrap: anywhere; }
-.character-emote-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
-.character-emote-star { justify-content: center !important; min-width: 2rem; line-height: 1; }
-.character-playback { grid-column: 1 / -1; justify-self: center; align-self: end; display: flex; gap: 4px; z-index: 2; pointer-events: auto; }
+.character-emote-star { position: absolute; inset: 0 0 auto auto; width: 44px; min-width: 44px; height: 44px; line-height: 1; text-align: center !important; background: transparent !important; border-color: transparent !important; }
+.character-emote-star:is(:focus-visible, [aria-pressed="true"]) { color: var(--app-accent); border-color: var(--app-accent) !important; }
+.character-playback { display: flex; gap: 4px; flex: none; align-self: center; pointer-events: auto; }
+.pose-sequence-controls { display: grid; gap: 8px; overflow-y: auto; min-height: 0; }
 .emote-creator { display: grid; gap: 8px; }
 .emote-creator fieldset { min-width: 0; display: grid; gap: 5px; margin: 0; padding: 6px; border: 1px solid var(--app-line); }
 .emote-creator :is(select, input) { max-width: 100%; min-width: 0; }

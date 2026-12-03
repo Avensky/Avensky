@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "revision": {
+    "commit": "543382d8d6a0ad8156c5732021e0757a59ca705f",
+    "workingTree": "modified"
+  },
+  "evidence": "Source inventory and semantic validation; no rendered or device measurements.",
+  "validation": {
+    "passed": true,
+    "issues": []
+  },
+  "counts": {
+    "records": 367,
+    "uniqueIds": 367,
+    "byKind": {
+      "cockpit-take": 23,
+      "held-pose": 124,
+      "hub-motion": 9,
+      "makeup-motion": 6,
+      "standing-motion": 205
+    },
+    "byResolver": {
+      "cockpit-take": 23,
+      "garage-emote": 205,
+      "hub-motion": 9,
+      "makeup-preview": 6,
+      "pose-pack": 124
+    },
+    "standingViews": {
+      "withoutBag": 203,
+      "withBag": 110,
+      "union": 205
+    },
+    "authoredVariants": 449,
+    "authoredKeys": 2646,
+    "contextOnlyRecords": 26,
+    "knownProps": 14,
+    "standingPropMotions": 26,
+    "poseSequenceEligibleMotions": 177,
+    "personalities": 12,
+    "references": 559
+  },
+  "collections": [
+    {
+      "collection": "Garage",
+      "withoutBag": 15,
+      "withBag": 11
+    },
+    {
+      "collection": "Victory",
+      "withoutBag": 14,
+      "withBag": 3
+    },
+    {
+      "collection": "Playful",
+      "withoutBag": 11,
+      "withBag": 4
+    },
+    {
+      "collection": "Shy",
+      "withoutBag": 11,
+      "withBag": 5
+    },
+    {
+      "collection": "Tsundere",
+      "withoutBag": 10,
+      "withBag": 4
+    },
+    {
+      "collection": "Expressions",
+      "withoutBag": 10,
+      "withBag": 3
+    },
+    {
+      "collection": "Roadside",
+      "withoutBag": 7,
+      "withBag": 6
+    },
+    {
+      "collection": "Rivalry",
+      "withoutBag": 8,
+      "withBag": 5
+    },
+    {
+      "collection": "Pit Crew",
+      "withoutBag": 9,
+      "withBag": 4
+    },
+    {
+      "collection": "After Hours",
+      "withoutBag": 10,
+      "withBag": 6
+    },
+    {
+      "collection": "Showroom",
+      "withoutBag": 10,
+      "withBag": 6
+    },
+    {
+      "collection": "Elegant",
+      "withoutBag": 9,
+      "withBag": 6
+    },
+    {
+      "collection": "Performer",
+      "withoutBag": 11,
+      "withBag": 2
+    },
+    {
+      "collection": "Stoic",
+      "withoutBag": 10,
+      "withBag": 8
+    },
+    {
+      "collection": "Explorer",
+      "withoutBag": 10,
+      "withBag": 6
+    },
+    {
+      "collection": "Tech",
+      "withoutBag": 10,
+      "withBag": 0
+    },
+    {
+      "collection": "Workshop",
+      "withoutBag": 10,
+      "withBag": 8
+    },
+    {
+      "collection": "Starter",
+      "withoutBag": 10,
+      "withBag": 8
+    },
+    {
+      "collection": "Starter Comedy",
+      "withoutBag": 10,
+      "withBag": 10
+    },
+    {
+      "collection": "Race Reactions",
+      "withoutBag": 8,
+      "withBag": 5
+    }
+  ],
+  "heldPoseCollections": {
+    "AvenLab": 7,
+    "MakeHuman · Dramatic and fantasy": 13,
+    "MakeHuman · Fighting": 10,
+    "MakeHuman · Sitting": 18,
+    "MakeHuman · Sports": 23,
+    "MakeHuman · Standing": 36,
+    "MakeHuman · System": 17
+  },
+  "coverage": {
+    "included": [
+      "Player standing collections and bag variants",
+      "Held poses",
+      "Cockpit take descriptors",
+      "Makeup and mirror descriptors",
+      "Default-rig hub authoring definitions"
+    ],
+    "excluded": [
+      "NPC-specific clips and quest choreography",
+      "Scene-fitted door, hood, chair and lean interactions",
+      "User-device saved emotes and dynamic pose-sequence instances",
+      "Dialogue/voice trigger graphs and compiled actor UUID tracks"
+    ],
+    "limits": [
+      "Source inventory only; no visual, clothing-contact, license or device-performance certification",
+      "Mirror and cockpit choreography is not evaluated without its real scene fit",
+      "Held poses do not establish chair, floor, prop or gameplay contact support",
+      "Hub definitions use the default gait rig; runtime calibrated variants are not evaluated",
+      "Finder tags preserve existing search matches; collection names do not establish additive layers or loop safety"
+    ]
+  }
+}

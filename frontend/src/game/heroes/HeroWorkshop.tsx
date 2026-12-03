@@ -103,7 +103,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
  const inputDevice=useMenuInputDevice();
- const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details");
+ const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details, .character-motion-inspector");
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
@@ -122,6 +122,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [selectedCharacterTab,setCharacterTab]=useState<CharacterTab>(wardrobeEntry?"appearance":"attributes");
  const characterTab:CharacterTab=visibleCharacterTabs.some(tab=>tab.id===selectedCharacterTab)
   ?selectedCharacterTab:visibleCharacterTabs[0].id;
+ const motionReturnTab=useRef<CharacterTab>("appearance");
+ const motionReturnFocus=useRef<HTMLElement|null>(null);
+ const restoreMotionFocus=useRef(false);
+ const changeCharacterTab=(next:CharacterTab)=>{
+  if(wardrobeEntry&&(next==="emotes"||next==="poses")&&characterTab!=="emotes"&&characterTab!=="poses")
+   motionReturnTab.current=characterTab;
+  setCharacterTab(next);
+ };
  const [characterReady,setCharacterReady]=useState(false);
  const [CharacterPage,setCharacterPage]=useState(createCharacterPage);
  const [characterLoadAttempt,setCharacterLoadAttempt]=useState(0);
@@ -206,6 +214,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useLayoutEffect(()=>{onCharacterViewChange?.(characterOpen?characterTab:null);},[characterOpen,characterTab,onCharacterViewChange]);
  useLayoutEffect(()=>()=>onCharacterViewChange?.(null),[onCharacterViewChange]);
  useEffect(()=>{
+  if(restoreMotionFocus.current){
+   restoreMotionFocus.current=false;
+   const origin=motionReturnFocus.current;
+   if(origin&&root.current?.contains(origin)&&!origin.closest("[hidden],[inert]")&&!origin.matches(":disabled,[aria-disabled=true]")){
+    origin.focus({preventScroll:true});return;
+   }
+  }
   const stationTab=entry&&root.current?.querySelector(PRIMARY_TABLIST)?.querySelector<HTMLElement>('[role=tab][aria-selected=true]');
   if(stationTab){stationTab.focus({preventScroll:true});return;}
   const target=characterOpen?root.current?.querySelector<HTMLElement>(characterReady?'[role=tab][aria-selected="true"]':'[data-character-option][aria-pressed="true"]')
@@ -255,6 +270,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   if(page==="character"){
    if(wardrobeNavigation.current?.back())return;
+   if(wardrobeEntry&&(characterTab==="emotes"||characterTab==="poses")){
+    restoreMotionFocus.current=true;setCharacterTab(motionReturnTab.current);return;
+   }
    const parent=previousCharacterPage.current;
    await leaveCharacter(parent==="main"?leaveWorkshop:()=>setPage(parent));
    return;
@@ -362,7 +380,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   setCharacterLoadAttempt(attempt=>attempt+1);
  };
  return <><section {...pressOwner} ref={root} data-preserve-touch-layout={characterOpen||undefined}
-  onFocusCapture={characterOpen?event=>wardrobeToolbars.remember(event.target):undefined}
+  onFocusCapture={characterOpen?event=>{
+    wardrobeToolbars.remember(event.target);
+    if(wardrobeEntry&&characterTab!=="emotes"&&characterTab!=="poses"&&event.target.closest("[data-wardrobe-focus-group]"))
+      motionReturnFocus.current=event.target as HTMLElement;
+  }:undefined}
   onPointerUpCapture={event=>{
     pressOwner.onPointerUpCapture(event);
     if(characterOpen&&!event.defaultPrevented)wardrobeToolbars.remember(event.target,true);
@@ -371,7 +393,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     status==="pending" || status==="saving" ? "Saving vehicle style…" : ""}/>
   {characterOpen?<SceneTabHeader station={Boolean(entry)} title={wardrobeEntry?"Wardrobe":"Character"} tablistLabel={wardrobeEntry?"Wardrobe sections":"Character sections"} compact tabs={characterReady?visibleCharacterTabs:[]} activeTab={characterTab}
     character={null} backAction={{onClick:back}}
-    tablistClassName={wardrobeEntry?undefined:"character-workshop-tabs"} onTabChange={id=>setCharacterTab(id as CharacterTab)} idPrefix="character-editor" panelId="character-editor-panel"/>
+    tablistClassName={wardrobeEntry?undefined:"character-workshop-tabs"} onTabChange={id=>changeCharacterTab(id as CharacterTab)} idPrefix="character-editor" panelId="character-editor-panel"/>
     :editing&&definition
     ? <SceneTabHeader station={Boolean(entry)}
         title={stationEntry?"Vehicle":"GARAGE"}
