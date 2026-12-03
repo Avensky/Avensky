@@ -9,13 +9,31 @@ Every live world uses its own simulation clock. Drivers at the same location and
 | 120–180 s | Storm | 100% | 1.65× | Stronger slanted rain, darker light, rougher sea and shorter visibility |
 | 180–240 s | Fog | 0% | 1× | Rain clears, visibility falls to 145 m, then the sky opens |
 
-The table describes the ordinary front. A [passing cyclone](#cyclone-passage) can locally override it during the third cycle of five. The last ten seconds of each minute blend smoothly into the next phase. Rain and storm occupy half the cycle. Visible precipitation starts fading in at second 50 and ends at second 180, about 54% of the full loop in the open. The table gives the steady values before each transition.
+The table describes the ordinary front. The [regional tracks](#regional-storms) and [cyclone](#cyclone-passage) can change conditions at specific positions. The last ten seconds of each minute blend smoothly into the next phase. Rain and storm occupy half the cycle. Visible precipitation starts fading in at second 50 and ends at second 180, about 54% of the full loop in the open. The table gives the steady values before each transition.
 
 ## Moving fronts
 
 The front travels 24 m/s along the unit vector (0.8, 0.6) in world X and Z. Subtract `(0.8 * x + 0.6 * z) / 24` seconds from the session clock to read the table at a location. At second 140 the origin is stormy, a point 1,440 m farther along the front’s path is rainy and a point another 1,440 m ahead is clear. The rain budget applies to an exposed stationary observer. A car following or crossing a front changes how long it spends in rain.
 
 Clouds and coastal water sample the front at their own positions. Rain follows the local wind. The front keeps its course while gusts turn, vary across the front and build to at most 15.5 m/s in ordinary storms. A slow change in heading repeats every five cycles. Keep the Rust and TypeScript wind formulas and the reference vector in both test suites in sync. The sky and water shaders compile the shared four-phase profile.
+
+## Regional storms
+
+Use **world time**, shared by everyone in the session. Each patch follows its own path over the moving front, so a driver can leave heavy rain before the next phase. The times below repeat every 20 minutes. A patch ramps up and fades within its window. Local exposure depends on where it passes.
+
+| Window | Where to look on Harbor Loop | What to watch |
+| --- | --- | --- |
+| 4:04–4:56 | West headland facing the liner | At 4:12 the liner is in heavy rain and the overlook has light rain. At 4:29 the overlook is in the core while the workshop approach is dry. By 4:40 the squall reaches the street. |
+| 12:04–13:40 | South waterfront near (−240, −230) | The slow downpour holds 84% intensity from 12:20 to 13:24. At 12:52 the eastern road at (420, 245) is still dry. |
+| 17:25–18:35 | Inland from the harbor | At 18:00 the two storm cores sit near (420, 245) and (−100, 417). At (119, 345) between them the ordinary rain continues. |
+
+**First-cycle replay.** At (−631, 23, −8), face west just above the liner. The bolt at 260.31 s lights the upper clouds behind a darker low shelf. Thunder arrives at 261.29 s. Later cycles keep the same storm paths while strike times and positions vary. Reduced motion suppresses the visual pulse. Mute and shelter still apply to the rumble.
+
+The [sky shader](../frontend/src/world/skyShader.ts) projects high wisps, the main bank and low shelf at different heights. Near and distant rain shafts use independent positions. A single existing strike illuminates two cloud heights, with the low shelf partially masking the glow. The sea and the sky meet at the same fog color even at peak brightness. The layers share one 64 KiB noise texture and one sky draw. Fast graphics skips two detail samples. Night maps draw the clouds during overcast weather or lightning, leaving the clear-night star and aurora path alone.
+
+The [shared profile](../avenlab-server/src/assets/weather-cycle.json) fixes the paths in world metres for all maps. A map does not need a new setting or a random seed. Each entry gives a peak time, half-duration, fade time, center, velocity, two radii and local conditions. The optional smaller cell uses offsets in units of the parent radii. Keep lifetimes disjoint and keep both footprints separated. The [server](../avenlab-server/src/weather/regional.rs), [browser](../frontend/src/world/weather.ts) and [shader](../frontend/src/world/weatherShader.ts) use the same smooth falloff from half radius to the rim. The server differentiates the moving swell for hull response. Road wetness retains the existing three-sample history.
+
+When tuning tracks, run the WebGL checks on a machine with Chrome and verify that no browser checks were skipped. They compare weather samples across the graphics and browser calculations, exercise both graphics modes, and check the sky at the fog boundary. The camera tests isolate shader visibility. Inspect the car roof, mirrors and glass separately with the full model.
 
 ## Cyclone passage
 
@@ -34,14 +52,17 @@ Keep the full schedule when sampling weather in the sky, water and wet pavement 
 
 The Harbor Loop funnel is visual. It follows a moving water sample on the 240 m ring, checks for nearby solid objects and vanishes over missing sea tiles. It adds one transparent draw while visible. Reduced motion freezes the funnel texture and suppresses lightning. The cyclone supplies the physical wind. The funnel adds no suction, lift or damage.
 
-For repeatable rain coverage, sample every 0.1 s over the 1,200 s schedule. Count rain above 0.001 and heavy rain at or above 0.9. The weather tests cover all four positions.
+For repeatable rain coverage, sample every 0.1 s over the 1,200 s schedule. Count rain above 0.001 and heavy rain at or above 0.9. These are stationary measurements including the regional storms.
 
 | Exposed position (X, Z) | Any rain | Heavy rain |
 | --- | ---: | ---: |
-| Overlook (−631, −8) | 53.7% | 21.6% |
-| Workshop approach (−383, −270) | 55.4% | 23.6% |
-| Anchorage (−855, −24) | 53.3% | 21.3% |
+| Overlook (−631, −8) | 55.3% | 23.8% |
+| Workshop approach (−383, −270) | 57.7% | 24.5% |
+| Anchorage (−855, −24) | 54.8% | 22.8% |
 | Harbor water (420, −420) | 55.8% | 23.0% |
+| South waterfront (−240, −230) | 58.4% | 24.2% |
+| East road (420, 245) | 55.7% | 26.0% |
+| Smaller inland cell (−99.75, 417) | 55.0% | 24.4% |
 
 ## Aurora night
 
@@ -124,7 +145,7 @@ Run these from the repository root after editing the profile.
 
 ```sh
 node --test frontend/tests/weather-*.test.mjs frontend/tests/naval-waves.test.mjs
-cargo test --locked --manifest-path avenlab-server/Cargo.toml -- weather::tests harbor::tests naval::tests physics::tests::
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- weather:: harbor::tests naval::tests physics::tests::
 npm --prefix frontend run typecheck
 npm --prefix frontend run lint
 ```
@@ -173,7 +194,8 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 
 ### 3. Vary the weather across the map
 
-- [ ] **Introduce regional storm tracks.** The first cyclone follows a repeatable track through the anchorage. Prototype a coastal squall, a long steady downpour and a patchy inland thunderstorm with distinct paths, widths and lifetimes. Use a shared world seed and simulation time. Match Rust, browser and shader samples at the center, edge and clear side of each cell, including a late join. A private quest must leave the shared sky intact.
+- [x] Add the [coastal squall, harbor downpour and paired inland storms](#regional-storms). Keep the weather and wetness on the shared clock across reconnects.
+- [ ] Replay all three tracks with two drivers on the same street, then opposite sides of the front. Check the rain curtain from a moving deck and compare high and fast graphics on a phone before adding more cloud detail.
 - [ ] **Connect terrain and sea.** Use World Builder elevations and shoreline data for hillside fog, exposed ridges, wind shadows and coastal whitecaps. Check the same front from the viaduct, shore and a ship at berth. Keep visible wave height and buoyancy in agreement across tile boundaries.
 - [ ] **Extend to large worlds.** After the [Harbor physics checks](HARBOR_PHYSICS_PLAN.md) and long-distance terrain and physics streaming tests pass, review the coast from a cruise deck. Once flight is playable, test cloud layers, storm avoidance and turbulence along a city-to-city route. Keep nearby detail bounded while the distant front stays visible.
 

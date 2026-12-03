@@ -8,6 +8,24 @@
     "eyeRadius": 125, "wallRadius": 215, "outerWallRadius": 320, "outerRadius": 620,
     "eyeWindMps": 0.8, "wallWindMps": 20, "eyeSwell": 1.3, "wallSwell": 1.65
   },
+  "regions": [
+    {
+      "id": "coastal-squall", "peakSeconds": 270, "halfSeconds": 26, "fadeSeconds": 9,
+      "x": -631, "z": -8, "vx": 15, "vz": 1.5, "radiusX": 300, "radiusZ": 490,
+      "rain": 1, "cloud": 1, "fog": 0.64, "storm": 0.94, "windX": 15, "windZ": 5, "swell": 1.55
+    },
+    {
+      "id": "harbor-downpour", "peakSeconds": 772, "halfSeconds": 48, "fadeSeconds": 16,
+      "x": -240, "z": -230, "vx": -3.4, "vz": 2.1, "radiusX": 520, "radiusZ": 340,
+      "rain": 0.84, "cloud": 0.88, "fog": 0.51, "storm": 0.16, "windX": -5, "windZ": 4, "swell": 1.32
+    },
+    {
+      "id": "inland-thunder", "peakSeconds": 1080, "halfSeconds": 35, "fadeSeconds": 12,
+      "x": 420, "z": 245, "vx": -6, "vz": -8, "radiusX": 315, "radiusZ": 215,
+      "satellite": { "x": -1.65, "z": 0.8, "scale": 0.64 },
+      "rain": 1, "cloud": 1, "fog": 0.66, "storm": 1, "windX": -4, "windZ": -13, "swell": 1.4
+    }
+  ],
   "tornado": {
     "startSeconds": 982, "leadSeconds": 12, "crossingSeconds": 40, "liftSeconds": 8,
     "fromX": -310, "toX": -174, "z": -248.60769515458674, "radius": 10, "windMps": 18
