@@ -5,7 +5,7 @@ export const weatherPeriod = phaseSeconds * phases.length;
 
 export const weatherSchedule = weatherPeriod * cyclone.cycles;
 
-function smooth(a: number, b: number, v: number) {
+export function smooth(a: number, b: number, v: number) {
   const f = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return f * f * (3 - 2 * f);
 }

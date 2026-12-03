@@ -7,6 +7,9 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HULLS } from "../../vehicles/hullDimensions";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { auroraAt, auroraShader } from "../aurora";
+import { nightAt } from "../nightSky";
 import { weatherAt, weatherSchedule } from "../weather";
 import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
@@ -65,7 +68,8 @@ const vertexShader = `
 const fragmentShader = `
   #include <fog_pars_fragment>
   uniform vec3 horizon, zenith, sun, strike;
-  uniform float light, time;
+  uniform float light, time, auroraPhase, auroraStrength;
+  ${auroraShader}
   uniform sampler2D ripples;
   uniform vec4 vessel[2], motion[2];
   varying vec3 vWorld, vTint;
@@ -104,6 +108,9 @@ const fragmentShader = `
     float grazing = 1. - clamp(dot(normal, view), 0., 1.);
     vec3 reflected = reflect(-view, normal);
     vec3 sky = mix(horizon, zenith, smoothstep(.0, .9, reflected.y));
+    // Use each wave's reflected ray. No screen-space capture or extra pass.
+    if (auroraStrength > .001 && reflected.y > .008)
+      sky += auroraLight(reflected, auroraPhase) * auroraStrength;
     float lit = clamp(.5 + dot(vSlope, vec2(5., 9.)) + dot(slope, vec2(1., 2.)) + vHeight * .45, 0., 1.);
     vec3 water = vTint * light * mix(.22, 1.72, lit);
     water = mix(water, sky, .065 + .85 * pow(grazing, 5.));
@@ -134,7 +141,13 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
   const flash = useContext(StormFlashContext);
   const mesh = useRef<InstancedMesh>(null);
   const material = useRef<ShaderMaterial>(null);
-  const preset = useWorldStore(s => s.map?.sky ?? "starry_night");
+  const map = useWorldStore(s => s.map);
+  const preset = map?.sky ?? "starry_night";
+  const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
+  const moon = useMemo(() => {
+    const sky = worldSkyLighting("starry_night");
+    return { horizon: new Color(sky.horizon), zenith: new Color(sky.zenith), sun: new Color(sky.keyColor) };
+  }, []);
   const readPose = useFleetPoseReader();
   const texture = useMemo(() => rippleTexture(), []);
   useEffect(() => () => texture.dispose(), [texture]);
@@ -144,6 +157,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       ...UniformsUtils.clone(UniformsLib.fog),
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
       strike: { value: new Vector3() },
+      auroraPhase: { value: 0 }, auroraStrength: { value: 0 },
       time: { value: 0 }, weatherTime: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
       sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
@@ -180,11 +194,21 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const strike = flash?.current;
     uniforms.strike.value.set(strike?.x ?? 0, strike?.z ?? 0, strike?.level ?? 0);
     uniforms.weatherTime.value = seconds % weatherSchedule;
-    uniforms.light.value = (preset === "foggy_day" ? 1 : .13) * (1 - .48 * weather.cloud);
-    if (preset === "foggy_day") daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
-    else {
-      uniforms.horizon.value.set(worldSkyLighting(preset).horizon).multiplyScalar(1 - .55 * weather.cloud);
-      uniforms.zenith.value.set(worldSkyLighting(preset).zenith).multiplyScalar(1 - .64 * weather.cloud);
+    const night = nightAt(preset, map?.map_id, seconds);
+    uniforms.light.value = (1 - .87 * night) * (1 - .48 * weather.cloud);
+    daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
+    uniforms.sun.value.set(worldSkyLighting(preset).keyColor);
+    uniforms.auroraStrength.value = 0;
+    if (night > 0) {
+      const sky = worldSkyLighting("starry_night");
+      moon.horizon.set(sky.horizon).multiplyScalar(1 - .55 * weather.cloud);
+      moon.zenith.set(sky.zenith).multiplyScalar(1 - .64 * weather.cloud);
+      uniforms.horizon.value.lerp(moon.horizon, night);
+      uniforms.zenith.value.lerp(moon.zenith, night);
+      uniforms.sun.value.lerp(moon.sun, night);
+      const band = auroraAt(seconds, camera.position.x, camera.position.z);
+      uniforms.auroraPhase.value = reduced?.matches || usePreferencesStore.getState().reducedMotion ? 0 : band.time;
+      uniforms.auroraStrength.value = band.intensity * night * .72;
     }
     uniforms.time.value = t;
     for (let i = 0; i < swells.length; i++) {

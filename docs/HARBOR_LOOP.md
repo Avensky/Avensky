@@ -29,7 +29,9 @@ Follow South Shoreline Avenue west from the workshop. Take the coast-side branch
 
 The liner is anchored at X −855, Z −24. Its procedural model and solid hull use the same World Builder transform. The deck and superstructure have stepped collision proxies. It is a stationary landmark. Passenger boarding, interiors, propulsion and cruise routes remain future work.
 
-See [storm review](WEATHER.md#harbor-storm-review) for repeatable weather times and the downhill drive.
+For the [aurora](WEATHER.md#aurora-night), watch the water and sky at 8:00 on the 20-minute world clock. The [cyclone](WEATHER.md#cyclone-passage) crosses this same overlook around 10:15. See [storm review](WEATHER.md#harbor-storm-review) for the downhill drive.
+
+For the [land tornado](WEATHER.md#land-tornado), follow South Shoreline Avenue east from the workshop instead. Watch the sand and mud trail at 16:22–17:22. Staying on the paved avenue avoids the funnel's local wind.
 
 ## Existing watercraft on this map
 

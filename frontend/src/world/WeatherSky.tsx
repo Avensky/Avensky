@@ -20,7 +20,8 @@ const fragmentShader = `
   uniform vec3 horizon, zenith, strike;
   uniform sampler2D clouds;
   ${weatherField}
-  uniform float seconds, haze, clearing;
+  uniform float seconds, haze, clearing, night;
+  uniform vec3 nightHorizon;
   varying vec3 direction;
   // The frame travels with the weather. Integer texture repeats make every
   // layer continuous when the presentation clock wraps at the end of a cycle.
@@ -116,25 +117,33 @@ const fragmentShader = `
       sky += vec3(.48, .62, .86) * strike.z * glow * glow * (.25 + .75 * detail);
     }
     float visibility = smoothstep(.0, .065, e) * (1. - haze * haze * .87);
-    gl_FragColor = vec4(mix(horizon, sky, visibility), 1.);
+    vec3 day = mix(horizon, sky, visibility);
+    // Let the horizon retain a warm edge during the transition.
+    day += vec3(.27, .062, .009) * night * (1. - night) * (1. - smoothstep(.04, .36, e));
+    gl_FragColor = vec4(mix(day, nightHorizon, night), 1.);
     #include <colorspace_fragment>
   }`;
 
 /** Far-depth sky runs only behind opaque scenery. Night retains the authored star field. */
-export function WeatherSky({ flash }: { flash: RefObject<StormFlash> }) {
+export function WeatherSky({ flash, night }: { flash: RefObject<StormFlash>; night: RefObject<number> }) {
   const mesh = useRef<Mesh<SphereGeometry, ShaderMaterial>>(null);
   const uniforms = useMemo(() => ({
     horizon: { value: new Color() }, zenith: { value: new Color() },
+    night: { value: 0 }, nightHorizon: { value: new Color() },
     seconds: { value: 0 }, haze: { value: 0 }, clearing: { value: 0 },
     clouds: { value: cloudNoise() }, strike: { value: new Vector3() },
   }), []);
   useEffect(() => () => uniforms.clouds.value.dispose(), [uniforms]);
-  useFrame(({ camera }) => {
+  useFrame(({ camera, scene }) => {
     if (!mesh.current) return;
+    mesh.current.visible = night.current < 1;
+    if (!mesh.current.visible) return;
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { cloud, fog } = weatherAt(time, camera.position.x, camera.position.z);
     const u = mesh.current.material.uniforms;
     daylight(u.horizon.value, cloud, u.zenith.value);
+    u.night.value = night.current;
+    if (scene.background instanceof Color) u.nightHorizon.value.copy(scene.background);
     u.seconds.value = time % weatherSchedule;
     u.haze.value = fog;
     // Warm rim light peaks as the fog breaks. Rain and storm have enough

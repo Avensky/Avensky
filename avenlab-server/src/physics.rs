@@ -74,6 +74,7 @@ pub struct PhysicsWorld {
     bridge_tick: u64,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
     has_impact_barriers: bool,
+    pub(crate) land_tornado: bool,
     map_json: std::sync::OnceLock<String>,
     map_revision: std::sync::OnceLock<String>,
     active_map: Option<Arc<BlockColliderFile>>, // currently active map
@@ -120,6 +121,7 @@ impl PhysicsWorld {
 
     fn install_map(&mut self, map: Arc<BlockColliderFile>) {
         self.map_revision.take();
+        self.land_tornado = false;
         self.drawbridges.clear();
         self.bridge_tick=0;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -200,6 +202,7 @@ impl PhysicsWorld {
         let mut snapshot = map.snapshot(&self.block_world);
         snapshot.map_revision = self.map_revision().map(str::to_string);
         snapshot.combat_allowed = self.combat_allowed;
+        snapshot.land_tornado = self.land_tornado.then_some(true);
         Some(snapshot)
     }
 
@@ -359,7 +362,10 @@ impl PhysicsWorld {
         self.barrages.clear();
         self.map_json.take();
         self.chunks_ready = false;
+        // Only the installed map can opt in. Editor worlds use install_map directly.
+        let tornado = crate::weather::tornado_site(&requested);
         self.install_map(requested);
+        self.land_tornado = tornado;
 
         self.update_loaded_blocks_around_players();
 
@@ -692,6 +698,7 @@ impl PhysicsWorld {
             simulation_time_s: 0.0,
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
+            land_tornado: false,
             map_json: Default::default(),
             map_revision: Default::default(),
             active_map: None,
@@ -2791,6 +2798,65 @@ mod tests {
         }
         assert!(world.bodies[handle].translation().x > seam_x + 5.0);
         assert_eq!(tags(&world), vec![Surface::Mud as u128; 4]);
+    }
+
+    #[test]
+    fn tornado_requires_the_installed_offroad_strip_and_clear_spawn_pads() {
+        let mut world = PhysicsWorld::new();
+        world.select_map("harbor_loop").unwrap();
+        let file = world.active_map_definition().unwrap().clone();
+        assert_eq!(world.map_snapshot().unwrap().land_tornado, Some(true));
+        let mut moved = file.clone();
+        moved.team_spawns.blue[0].local = [-244., -249.];
+        assert!(!crate::weather::tornado_site(&moved));
+        let mut broken = file.clone();
+        let strip = broken.authored_layout.as_mut().unwrap().objects.iter_mut()
+            .find(|o| o.id == "south-terrain-mud").unwrap();
+        strip.parts[0].solid = false;
+        assert!(!crate::weather::tornado_site(&broken));
+
+        // Even an exact copy in an isolated editor room cannot opt in.
+        let mut copy = serde_json::to_value(file).unwrap();
+        copy["land_tornado"] = serde_json::json!(true);
+        let editor = PhysicsWorld::from_editor_document(serde_json::from_value(copy).unwrap()).unwrap();
+        assert!(!editor.land_tornado);
+        assert!(serde_json::to_value(editor.map_snapshot()).unwrap().get("land_tornado").is_none());
+        world.select_map("road_precision").unwrap();
+        assert!(!world.land_tornado);
+        assert_eq!(world.map_snapshot().unwrap().land_tornado, None);
+    }
+
+    #[test]
+    fn tornado_crosswind_on_sand_keeps_the_frs_grounded_and_respects_cover() {
+        let run = |enabled: bool, roof: bool| {
+            let mut world = PhysicsWorld::new();
+            world.select_map("harbor_loop").unwrap();
+            let h = world.spawn_vehicle_for_player("trail".into(), [0.; 3], "frs", "red").unwrap();
+            let z = -248.6077;
+            let heading = Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::FRAC_PI_2);
+            world.bodies[h].set_position(Isometry::from_parts(vector![-290.5, 0.9, z].into(), heading), true);
+            if roof {
+                world.colliders.insert(ColliderBuilder::cuboid(15., 0.2, 9.)
+                    .translation(vector![-289., 8., z]).build());
+            }
+            for _ in 0..45 { world.step(SIMULATION_DT); }
+            if !enabled { world.land_tornado = false; }
+            world.simulation_time_s = 999.;
+            world.bodies[h].set_linvel(Vector::x() * 10., true);
+            let start = *world.bodies[h].translation();
+            for _ in 0..30 {
+                world.step(SIMULATION_DT);
+                assert!(world.wheels[&h].iter().all(|wheel| wheel.grounded));
+            }
+            let distance = world.bodies[h].translation() - start;
+            assert!(distance.x > 3. && distance.z.abs() < 0.15);
+            distance.z
+        };
+        let base = run(false, false);
+        let exposed = run(true, false);
+        let covered = run(true, true);
+        println!("FR-S tornado drift on sand: ordinary={base}, exposed={exposed}, covered={covered}");
+        assert!(exposed > base + 0.001 && covered.abs() < 0.001);
     }
 
     #[test]

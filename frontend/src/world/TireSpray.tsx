@@ -7,7 +7,9 @@ import { useRenderSettingsStore } from "../store/presentation/renderSettingsStor
 import { useWorldStore } from "../store/world/worldStore";
 import { rainCover } from "./rainCover";
 import { sprayCandidates, TireSprayPool } from "./tireSprayPool";
-import { roadWetness, weatherAt } from "./weather";
+import { roadWetness } from "./weather";
+import { surfaceWeatherAt, tornadoSite } from "./tornadoTrack";
+import { nightAt } from "./nightSky";
 
 const vertexShader = `
   attribute vec3 velocity;
@@ -69,7 +71,7 @@ export function TireSpray() {
         const [x, y, z] = pose.position;
         const wet = roadWetness(now, x, z);
         if (wet <= .01 || sheltered(x, y, z)) continue;
-        const wind = weatherAt(now, x, z);
+        const wind = surfaceWeatherAt(tornadoSite(map), now, x, z);
         pool.emit(pose, wet, wind.windX, wind.windZ);
       }
     }
@@ -77,7 +79,7 @@ export function TireSpray() {
     if (field.visible) {
       field.material.uniforms.seconds.value = now;
       field.material.uniforms.pixels.value = size.height * viewport.dpr * .5;
-      field.material.uniforms.light.value = map?.sky === "foggy_day" ? .8 : .16;
+      field.material.uniforms.light.value = .8 - .64 * nightAt(map?.sky ?? "starry_night", map?.map_id, now);
     }
   });
 

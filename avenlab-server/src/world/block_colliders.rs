@@ -193,6 +193,9 @@ pub struct ChunkColliderSnapshot {
 pub struct MapSnapshot {
     /// Runtime admission capability; authored map files cannot grant it.
     pub combat_allowed: bool,
+    /// Runtime-only capability. An editor copy may have the installed map's ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub land_tornado: Option<bool>,
     /// Admitted definition hash shared with authoritative spatial objectives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map_revision: Option<String>,
@@ -293,6 +296,7 @@ impl BlockColliderFile {
         collider_chunks.sort_by_key(|chunk| (chunk.z, chunk.x));
         MapSnapshot {
             combat_allowed: true,
+            land_tornado: None,
             map_revision: None,
             sky: self.sky,
             team_spawns: self.team_spawns.clone(),

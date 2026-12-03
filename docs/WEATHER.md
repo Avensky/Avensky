@@ -1,6 +1,6 @@
 # World weather
 
-Every live world uses its own simulation clock. Drivers at the same location and simulation time experience the same weather, including players who join late. The [cycle profile](../avenlab-server/src/assets/weather-cycle.json) controls both the browser and the server. Day and night remain map choices.
+Every live world uses its own simulation clock. Drivers at the same location and simulation time experience the same weather, including players who join late. The [cycle profile](../avenlab-server/src/assets/weather-cycle.json) controls both the browser and the server. The sky preset sets the default lighting. Harbor Loop also has a short [aurora night](#aurora-night) between fronts.
 
 | Local weather time | Phase | Rain intensity | Coastal swell | What changes |
 | --- | --- | ---: | ---: | --- |
@@ -42,6 +42,38 @@ For repeatable rain coverage, sample every 0.1 s over the 1,200 s schedule. Coun
 | Workshop approach (−383, −270) | 55.4% | 23.6% |
 | Anchorage (−855, −24) | 53.3% | 21.3% |
 | Harbor water (420, −420) | 55.8% | 23.0% |
+
+## Aurora night
+
+On Harbor Loop, take the western branch before the headland tunnel and park on the [overlook](HARBOR_LOOP.md#west-headland-overlook). Look slightly above the liner. The sky darkens as the fog clears. Green and violet curtains move above the mast and reflect in the waves.
+
+| World clock within each 20-minute cycle | Harbor Loop lighting |
+| --- | --- |
+| 7:00–7:35 | Fade from the daytime preset into night |
+| 7:35–8:25 | Stars and aurora when the local front clears. Try 8:00 from the turnout. |
+| 8:25–9:00 | Return to daylight before the cyclone |
+
+Existing night maps keep their night lighting. Their aurora also varies through the schedule. Other daytime maps stay in daylight. Darkness follows the shared clock, while local rain, cloud and fog obscure the curtains. The sampling direction and animation phase are shared by the sky and sea. Reduced motion holds both patterns still while the waves and weather continue. The sky group disappears underwater.
+
+Use [nightSky.ts](../frontend/src/world/nightSky.ts) for the timing and [aurora.ts](../frontend/src/world/aurora.ts) for the curtain pattern. The night window reuses the existing light sources and environment texture. The aurora adds one sky draw while visible. Each wave facet evaluates its reflected ray in the existing water pass. Profile both passes on a physical phone before adding more layers.
+
+## Land tornado
+
+On the **installed Harbor Loop**, leave the workshop heading east on South Shoreline Avenue. Look toward the optional sand and mud strip on the water side. Stay on the pavement to watch the whole passage outside the extra wind. The tunnel, garage, team pads and the paved loop keep ordinary weather.
+
+| World clock | Off-road strip |
+| --- | --- |
+| 16:22–16:34 | A cloud base lowers over the sand. Nearby drivers get a 12-second countdown and paved-route guidance. |
+| 16:34–17:14 | The funnel travels east from X −310 to −174 along Z −248.61. Dust gives way to mist as rain accumulates over the sand and mud. |
+| 17:14–17:22 | Ground contact ends and the funnel retracts. |
+
+The event repeats every 1,200 seconds. The warning only appears for nearby drivers within 220 m with the HUD visible. It uses the current simulation timestamp on a late join. Its distance is independent of the much smaller physical footprint. The wind sound carries beyond the strip, with cabin, roof, tunnel and mute settings applied.
+
+The server checks the two surface slabs, spawn clearance and map origin once on selection. Only an eligible installed map sends the optional `land_tornado` flag. A copied editor layout cannot enable it. If the strip changes, revalidate its boundaries before updating the gate. Keep the [shared profile](../avenlab-server/src/assets/weather-cycle.json), [browser track](../frontend/src/world/tornadoTrack.ts) and [server wind](../avenlab-server/src/weather.rs) together.
+
+Tangential wind reaches 18 m/s between 2 and 5 m from the center and blends back to the ordinary front at 10 m. It ramps in and out over three seconds at each end of the crossing. The same local direction steers rain and tire spray. The existing lateral load, speed threshold, shelter and acceleration cap still apply. There is no vehicle lift, damage, extra hull force or change to road grip from the vortex. The offshore waterspout remains visual.
+
+In a half-second FR-S simulation on sand at 10 m/s, the event moved the car sideways 2.18 cm. The baseline and a temporary roof over the same route both measured zero lateral drift. All four tires stayed grounded. Replay `tornado_crosswind_on_sand_keeps_the_frs_grounded_and_respects_cover` after changes to the profile.
 
 ## Simulation
 
@@ -128,10 +160,14 @@ The first scene to get right is a car parked just inside the Harbor workshop. Wa
 - [ ] **Connect terrain and sea.** Use World Builder elevations and shoreline data for hillside fog, exposed ridges, wind shadows and coastal whitecaps. Check the same front from the viaduct, shore and a ship at berth. Keep visible wave height and buoyancy in agreement across tile boundaries.
 - [ ] **Extend to large worlds.** After the [Harbor physics checks](HARBOR_PHYSICS_PLAN.md) and long-distance terrain and physics streaming tests pass, review the coast from a cruise deck. Once flight is playable, test cloud layers, storm avoidance and turbulence along a city-to-city route. Keep nearby detail bounded while the distant front stays visible.
 
-### 4. Review tornadoes over land
+### 4. Review tornadoes and auroras
 
 - [ ] Review the offshore funnel from both approaches, water level, night mode and a physical phone. Check motion reduction and simultaneous observers. Keep the liner and road signs legible.
-- [ ] Prototype a rare land funnel on a test route with a visible cloud base, dust over dry ground, mist over wet ground and enough warning to choose a detour. Keep spawn areas, garages and mandatory race routes clear. Test capped lateral loads and sheltered cars before enabling any additional forces. Keep destructive effects out of this pass.
+- [x] Implement the [test-strip tornado](#land-tornado), advance warning, paved alternative, bounded lateral wind, shelter and spawn checks.
+- [x] Add a [night window](#aurora-night) over the bay with world-aligned curtains, wave reflections and reduced motion.
+- [ ] Compare a late join on a phone with a desktop driver. Verify visibility from the workshop at 16:30 and the western turnout at 8:00. Review cockpit warning placement, road contrast at dusk, wet plume visibility and frame times over water.
+- [ ] Before adding more routes, let World Builder validate an optional path against roads, starts and roofed areas. Keep destructive effects out of the driving test.
+- [ ] Try longer aurora nights from a passenger deck and, once the flight milestone is playable, above the lower cloud layer. Preserve the shared sky direction across streamed terrain.
 
 ### Acceptance checks for each increment
 

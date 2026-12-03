@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Fog, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
 import { daylight, skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
@@ -10,6 +10,10 @@ import { weatherAt, weatherPeriod } from "./weather";
 import { WeatherAmbience } from "../audio/weatherAmbience";
 import { StormFlash, StormFlashContext } from "./stormFlash";
 import { StormLightning } from "./StormLightning";
+import { AuroraSky } from "./AuroraSky";
+import { nightAt } from "./nightSky";
+import { LandTornado } from "./LandTornado";
+import { surfaceWeatherAt, tornadoSite } from "./tornadoTrack";
 import { Waterspout } from "./Waterspout";
 import { WeatherSky } from "./WeatherSky";
 import { WorldRain, type RainMesh } from "./WorldRain";
@@ -32,14 +36,16 @@ for (let i = 0; i < positions.length; i += 3) {
 
 const ignoreStarHits = () => {};
 
-function NightStars() {
+function NightStars({ night }: { night: RefObject<number> }) {
   const points = useRef<Points<BufferGeometry, PointsMaterial>>(null);
   useFrame(({ camera }) => {
     if (!points.current) return;
+    points.current.visible = night.current > 0;
+    if (!points.current.visible) return;
     points.current.position.copy(camera.position);
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { cloud, fog } = weatherAt(time, camera.position.x, camera.position.z);
-    points.current.material.opacity = (1 - cloud) * (1 - fog);
+    points.current.material.opacity = night.current * (1 - cloud) * (1 - fog);
   });
   return <points ref={points} name="world-stars" raycast={ignoreStarHits} frustumCulled={false} renderOrder={-100}>
     <bufferGeometry>
@@ -54,6 +60,12 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const getScene = useThree(s => s.get), invalidate = useThree(s => s.invalidate);
   const sky = worldSkyLighting(preset);
   const day = preset === "foggy_day";
+  const night = useRef(day ? 0 : 1);
+  const afterDark = worldSkyLighting("starry_night");
+  const moon = useMemo(() => ({
+    horizon: new Color(afterDark.horizon), sky: new Color(afterDark.skyLight),
+    ground: new Color(afterDark.groundLight), key: new Color(afterDark.keyColor),
+  }), [afterDark]);
   const map = useWorldStore(s => s.map);
   const layoutObjects = map?.authored_layout?.objects;
   const localFlash = useRef(new StormFlash());
@@ -89,7 +101,9 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
     const { x, z } = camera.position;
-    const weather = weatherAt(time, x, z);
+    const weather = surfaceWeatherAt(tornadoSite(map), time, x, z);
+    const dim = night.current = nightAt(preset, map?.map_id, time);
+    const blend = (from: number, to: number) => from + (to - from) * dim;
     const submerged = submergedRef.current;
     const pulse = flash.current.level;
     if (heavens.current) heavens.current.visible = !submerged;
@@ -102,18 +116,26 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
         field.material.uniforms.rain.value = weather.rain;
       }
     }
-    if (key.current) key.current.intensity = sky.keyIntensity * (1 - weather.cloud * .78) + pulse * 1.45;
-    if (ambient.current) ambient.current.intensity = sky.ambient * (1 - weather.cloud * .28) + pulse * 1.1;
-    scene.environmentIntensity = (day ? .72 : 1) * (1 - weather.cloud * .42) + pulse * .55;
+    if (key.current) {
+      key.current.color.set(sky.keyColor).lerp(moon.key, dim);
+      key.current.intensity = blend(sky.keyIntensity, afterDark.keyIntensity) * (1 - weather.cloud * .78) + pulse * 1.45;
+    }
+    if (ambient.current) {
+      ambient.current.color.set(sky.skyLight).lerp(moon.sky, dim);
+      ambient.current.groundColor.set(sky.groundLight).lerp(moon.ground, dim);
+      ambient.current.intensity = blend(sky.ambient, afterDark.ambient) * (1 - weather.cloud * .28) + pulse * 1.1;
+    }
+    // Dim the existing reflection texture without rebuilding it at twilight.
+    scene.environmentIntensity = (day ? blend(.72, .085) : 1) * (1 - weather.cloud * .42) + pulse * .55;
     scene.fog = submerged ? underwaterFog : surfaceFog;
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
       const density = weather.fog;
-      scene.fog.near = sky.fogNear * (1 - density) + 12 * density;
-      scene.fog.far = sky.fogFar * (1 - density) + 145 * density;
-      if (day) daylight(scene.fog.color, weather.cloud);
-      else scene.fog.color.set(sky.horizon).multiplyScalar(1 - .55 * weather.cloud);
-      scene.fog.color.addScalar(pulse * (day ? .055 : .016));
+      scene.fog.near = blend(sky.fogNear, afterDark.fogNear) * (1 - density) + 12 * density;
+      scene.fog.far = blend(sky.fogFar, afterDark.fogFar) * (1 - density) + 145 * density;
+      daylight(scene.fog.color, weather.cloud);
+      moon.horizon.set(afterDark.horizon).multiplyScalar(1 - .55 * weather.cloud);
+      scene.fog.color.lerp(moon.horizon, dim).addScalar(pulse * blend(.055, .016));
       scene.background.copy(scene.fog.color);
     }
   }, -.1);
@@ -135,7 +157,12 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
     <group ref={heavens}>
-      {day ? <WeatherSky flash={flash} /> : <NightStars />}
+      {day && <WeatherSky flash={flash} night={night} />}
+      {(!day || map?.map_id === "harbor_loop") && <>
+        <NightStars night={night} />
+        <AuroraSky night={night} />
+      </>}
+      <LandTornado />
       <Waterspout />
     </group>
     <WorldRain rainRef={precipitation} />

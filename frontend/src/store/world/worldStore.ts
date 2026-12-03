@@ -82,6 +82,8 @@ export type MapSnapshot = {
   combat_world_id?: number;
   /** Hash of the installed server bundle, used to bind shared quest anchors. */
   map_revision?: string;
+  /** Set by the server only for the installed off-road weather test route. */
+  land_tornado?: boolean;
   sky?: WorldSkyPreset;
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;
