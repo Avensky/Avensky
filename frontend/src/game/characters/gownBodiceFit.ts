@@ -1,5 +1,4 @@
 import { DoubleSide, MathUtils, Ray, Triangle, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
-import { splitClothForBends } from "./wardrobeSurface";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { rebuildShortSkirtFabricNormals } from "./shortSkirtFabric";
 import { blendGownSkin } from "./gownDrape";
@@ -48,6 +47,7 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
   for (const mesh of meshes) {
     const layer = upperPanels[mesh.name];
     if (!layer) continue;
+    const court = mesh.name === "CLOTH_MEDIEVAL_04_2_1" || mesh.name === "CLOTH_MEDIEVAL_04_3_1";
     const nightdress = mesh.name === "CLOTH_LINEN_NIGHTGOWN_2_0";
     const bell = mesh.name.startsWith("CLOTH_MEDIEVAL_02_");
     const hood = layer === "hood" || layer === "cowl";
@@ -75,6 +75,10 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
       const target = layer === "outer" || layer === "cowl" ? .0145 : layer === "hood" ? .008 : .005;
       copy ??= source.clone();
       p.addScaledVector(n, MathUtils.clamp(target - gap, -.046, .035) * .93 * amount);
+      if (court && layer === "outer") {
+        // Round the free edge of the strap where the long silk strips used to start.
+        p.y -= .008 * MathUtils.smoothstep(across, .112, .159) * MathUtils.smoothstep(p.y, 1.365, 1.419);
+      }
       copy.getAttribute("position").setXYZ(i, p.x, p.y, p.z);
       blendGownSkin(copy, i, triangleWeights(body, vertices, bary, amount), 1 - amount);
     }
@@ -142,16 +146,13 @@ export function fitGownTrim(meshes: readonly SkinnedMesh[], authored: ReadonlyMa
   return out;
 }
 
-/** Carry a cuff ribbon or a slashed silk panel with the blouse directly underneath it. */
-export function fitSleeveOverlay(overlay: SkinnedMesh, blouse: SkinnedMesh, style: "ribbon-cuffs" | "court-panels") {
-  const court = style === "court-panels";
-  const top = court ? 1.45 : 1.23;
+/** Keep the Ribbon Waist cuff ribbon on the cloth underneath. */
+export function fitRibbonCuffs(overlay: SkinnedMesh, blouse: SkinnedMesh) {
+  const top = 1.23;
   const surface = wardrobeCoverageSurface(blouse.geometry, [.87, top]);
   if (!surface) return;
   const index = surface.geometry.getIndex()!, sleeve = blouse.geometry.getAttribute("position");
-  // A compact silk panel can span 19 cm across the elbow in a single triangle.
-  const split = court ? splitClothForBends(overlay.geometry, [-Infinity, .25, .28, .31, Infinity], p => Math.abs(p.x)) : undefined;
-  const source = split ?? overlay.geometry, positions = source.getAttribute("position");
+  const source = overlay.geometry, positions = source.getAttribute("position");
   const point = new Vector3(), bary = new Vector3(), triangle = new Triangle(), ray = new Ray();
   let fitted: BufferGeometry | undefined;
   for (const side of ["l", "r"]) {
@@ -165,17 +166,14 @@ export function fitSleeveOverlay(overlay: SkinnedMesh, blouse: SkinnedMesh, styl
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i);
       const across = point.x * Math.sign(wrist.x);
-      if (across < (court ? .135 : .22) || point.y < .87 || point.y > top) continue;
+      if (across < .22 || point.y < .87 || point.y > top) continue;
       const above = offset.subVectors(point, elbow).dot(lower) < 0;
       const axis = above ? upper : lower, start = above ? shoulder : elbow;
       const along = offset.subVectors(point, start).dot(axis) / axis.lengthSq();
-      const blend = court ? MathUtils.smoothstep(across, .135, .185)
-        * (above ? MathUtils.smoothstep(along, -.08, .20) : 1) : 1;
-      if (!blend) continue;
       ray.origin.copy(start).addScaledVector(axis, along);
       ray.direction.subVectors(point, ray.origin);
       const radius = ray.direction.length();
-      if (radius < .008 || (court && radius > .106)) continue;
+      if (radius < .008) continue;
       ray.direction.normalize();
       const hits = surface.raycast(ray, DoubleSide, Math.max(0, radius - .035), radius + .035);
       const hit = hits.sort((a, b) => b.distance - a.distance)[0];
@@ -185,12 +183,9 @@ export function fitSleeveOverlay(overlay: SkinnedMesh, blouse: SkinnedMesh, styl
       triangle.setFromAttributeAndIndices(sleeve, vertices[0], vertices[1], vertices[2]);
       if (!triangle.getBarycoord(hit.point, bary)) continue;
       fitted ??= source.clone();
-      // The long silk strips bridge the elbow curve, especially on the compact mesh.
-      const elbowRoom = 1 - MathUtils.smoothstep(Math.abs(above ? 1 - along : along), .09, .54);
-      const target = court ? Math.max(radius, hit.distance + .008 + .008 * elbowRoom) : hit.distance + .0035;
-      ray.at(MathUtils.lerp(radius, target, blend), point);
+      ray.at(hit.distance + .0035, point);
       fitted.getAttribute("position").setXYZ(i, point.x, point.y, point.z);
-      blendGownSkin(fitted, i, triangleWeights(blouse.geometry, vertices, bary, blend), 1 - blend);
+      blendGownSkin(fitted, i, triangleWeights(blouse.geometry, vertices, bary, 1), 0);
     }
   }
   surface.geometry.dispose();
@@ -199,6 +194,5 @@ export function fitSleeveOverlay(overlay: SkinnedMesh, blouse: SkinnedMesh, styl
     fitted.computeBoundingBox();
     fitted.computeBoundingSphere();
   }
-  split?.dispose();
   return fitted;
 }

@@ -10,6 +10,7 @@ export function matchGarmentPanelDyes(garment: Object3D, owned?: BufferGeometry[
   if (!(match instanceof Mesh) || Array.isArray(match.material)) return;
   const source = panel.geometry, uv = source.getAttribute("uv"), index = source.getIndex();
   if (!index || !uv) return;
+  const position = source.getAttribute("position");
   const original: number[] = [], matched: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
@@ -17,7 +18,15 @@ export function matchGarmentPanelDyes(garment: Object3D, owned?: BufferGeometry[
     const v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
     // The sleeve and cuff islands sit beside the blouse front and back. The last
     // flounce sits just above the trouser legs in the shared normal atlas.
-    const useMatch = blouse ? u > (v < .79 ? .243 : .2625) : isBottomFlounce(u, v);
+    // Extend silk beneath the armhole. The back and underarm facing are wider
+    // than the shoulder strap, which borders the visible contrasting bib.
+    let useMatch = blouse ? u > (v < .79 ? .243 : .2625) : isBottomFlounce(u, v);
+    if (blouse && position && !useMatch) {
+      const x = Math.abs(position.getX(a) + position.getX(b) + position.getX(c)) / 3;
+      const y = (position.getY(a) + position.getY(b) + position.getY(c)) / 3;
+      const z = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;
+      useMatch = x > (y < 1.305 || (z < -.03 && y < 1.366) ? .107 : .133);
+    }
     (useMatch ? matched : original).push(a, b, c);
   }
   if (!original.length || !matched.length) return;

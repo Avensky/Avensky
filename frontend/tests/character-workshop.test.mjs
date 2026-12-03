@@ -548,20 +548,20 @@ test("ribbon gown keeps the outward-facing panel across a UV seam and drops its 
   }
 });
 
-test("court sleeve facing removal keeps the joined silk shell and independent bodice facing", async () => {
+test("court dress removes both slashed sleeve patterns and retains the bodice and its facings", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
   const source = new BufferGeometry();
   let fitted;
   try {
     const { gownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/gownFacings.ts");
-    const panels = [[-.36, .36, 0], [.27, .34, .30], [-.35, -.29, -.31], [-.1, .1, 0]];
+    const panels = [[-.16, .16, 0], [.16, .34, .30], [-.16, -.29, -.31], [-.1, .1, 0]];
     const xyz = panels.flatMap(([a, b, c], i) => [a, 1.18, .06, b, 1.18, .06, c, 1.30, .06 - .001 * i]);
     source.setAttribute("position", new Float32BufferAttribute(xyz, 3));
     source.setIndex(Array.from({ length: 12 }, (_, i) => i));
     fitted = gownOuterSurface(source, "court-overdress");
     assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 9, 10, 11]);
     assert.equal(source.index.count, 12);
-    source.setIndex([3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    source.setIndex([0, 1, 2, 3, 4, 5, 9, 10, 11]);
     assert.equal(gownOuterSurface(source, "court-overdress"), undefined);
   } finally {
     fitted?.dispose();

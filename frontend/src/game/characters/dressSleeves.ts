@@ -1,4 +1,6 @@
-import { Float32BufferAttribute, MathUtils, Uint16BufferAttribute, Vector3, type BufferGeometry, type Skeleton } from "three";
+import { blendGownSkin } from "./gownDrape";
+import { gownOuterSurface } from "./gownFacings";
+import { Float32BufferAttribute, MathUtils, SkinnedMesh, type Object3D, Uint16BufferAttribute, Vector3, type BufferGeometry, type Skeleton } from "three";
 import { rebuildShortSkirtFabricNormals as rebuildClothNormals } from "./shortSkirtFabric";
 
 function sleeveArm(skeleton: Skeleton, side: "l" | "r") {
@@ -155,4 +157,122 @@ export function prepareDressSleeves(skeleton: Skeleton, fittedLinen: boolean, bo
     }
     return result;
   };
+}
+
+/** Use the continuous joined blouse sleeve in place of the slashed over-sleeve.
+ * The underlying blouse shares its armhole with the shoulder and has a separate
+ * cuff pattern. Keep that band, stopping before the ruffle over the fingers. */
+export function rebuildCourtSleeves(garment: Object3D) {
+  const blouse = garment.getObjectByName("CLOTH_MEDIEVAL_04_2_1");
+  const dress = garment.getObjectByName("CLOTH_MEDIEVAL_04_3_1");
+  if (!(blouse instanceof SkinnedMesh) || !(dress instanceof SkinnedMesh)) return;
+  const source = blouse.geometry, index = source.getIndex(), uv = source.getAttribute("uv");
+  const left = sleeveArm(blouse.skeleton, "l"), right = sleeveArm(blouse.skeleton, "r");
+  if (!index || !uv || !left || !right) return;
+  const faces: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    if (uv.getX(a) > .493 && uv.getY(a) > .94) continue;
+    faces.push(a, index.getX(i + 1), index.getX(i + 2));
+  }
+  if (!faces.length || faces.length === index.count) return;
+  const bodice = gownOuterSurface(dress.geometry, "court-overdress");
+  if (!bodice) return;
+  const fitted = source.clone().setIndex(faces);
+  const position = fitted.getAttribute("position");
+  const point = new Vector3(), center = new Vector3(), radial = new Vector3();
+  for (const arm of [left, right]) {
+    const side = Math.sign(arm.shoulder.x);
+    const across = new Vector3().crossVectors(arm.forearm, new Vector3(0, 0, 1)).normalize().multiplyScalar(side);
+    const forward = new Vector3().crossVectors(arm.forearm, across).normalize().multiplyScalar(side);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      if (point.x * side < .18) continue;
+      const { bend, upper, forearm } = armCoordinates(arm, point, radial, center);
+      const radius = radial.subVectors(point, center).length();
+      if (radius < .001) continue;
+      // Carry the fullness up the arm, ease the sharp fold at the elbow, and
+      // retain the authored gathers on the forearm leading into the band.
+      const blend = MathUtils.smoothstep(Math.abs(point.x), .18, .221) * MathUtils.smoothstep(upper, .08, .3);
+      const puff = 1 - MathUtils.smoothstep(bend, -.09, .001);
+      const fullness = .052 + .014 * puff + .006 * MathUtils.smoothstep(bend, .025, .095);
+      const target = MathUtils.lerp(radius, fullness, blend * .65);
+      point.copy(center).addScaledVector(radial, target / radius);
+      if (uv.getX(i) > .493 && uv.getY(i) < .94) {
+        // The two cuff islands run in opposite directions around the wrist.
+        const t = MathUtils.clamp((uv.getY(i) - .886) / .05, 0, 1);
+        const angle = -.65 - side * 2 * Math.PI * (uv.getX(i) - (side > 0 ? .4976 : .6005)) / .0901;
+        const band = MathUtils.smoothstep(t, .05, .60);
+        const r = .044 - .010 * t;
+        center.copy(arm.elbow).addScaledVector(arm.forearm, .82 + .207 * t)
+          .addScaledVector(across, r * Math.cos(angle)).addScaledVector(forward, r * Math.sin(angle));
+        point.addScaledVector(arm.forearm, (.82 + .207 * t - forearm) * MathUtils.smoothstep(t, .02, .28));
+        center.x -= side * .004 * t;
+        center.z += .003 * t;
+        point.lerp(center, band);
+        const hand = .24 * t;
+        blendGownSkin(fitted, i, new Map([[arm.lower, band * (1 - hand)], [arm.hand, band * hand]]), 1 - band);
+      }
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+  relaxCourtSeams(source, fitted, faces);
+  rebuildClothNormals(source, fitted);
+  fitted.computeBoundingBox();
+  fitted.computeBoundingSphere();
+  blouse.geometry = fitted;
+  dress.geometry = bodice;
+  return [fitted, bodice];
+}
+
+function relaxCourtSeams(source: BufferGeometry, fitted: BufferGeometry, faces: number[]) {
+  const position = fitted.getAttribute("position"), uv = fitted.getAttribute("uv");
+  const joints = fitted.getAttribute("skinIndex"), weights = fitted.getAttribute("skinWeight");
+  const point = new Vector3(), center = new Vector3();
+  // UV seams have independent vertices. Give both copies the same bind position
+  // and bone weights, including where the sleeve gathers into the cuff.
+  const original = source.getAttribute("position");
+  const sewn = new Map<string, number>();
+  const seam = new Uint32Array(position.count);
+  const vertices = new Set(faces);
+  for (const i of vertices) {
+    seam[i] = i;
+    if (Math.abs(original.getX(i)) < .13) continue;
+    const key = [original.getX(i), original.getY(i), original.getZ(i)].map(x => Math.round(x * 1e5)).join(",");
+    const twin = sewn.get(key);
+    if (twin === undefined) sewn.set(key, i);
+    else {
+      seam[i] = twin;
+      for (let k = 0; k < 4; k++) {
+        joints.setComponent(i, k, joints.getComponent(twin, k));
+        weights.setComponent(i, k, weights.getComponent(twin, k));
+      }
+    }
+  }
+  // Relax the narrow creases on the one continuous surface, pinning the shoulder
+  // and the finished edge. Accumulate across UV splits before moving any point.
+  const sums = new Float32Array(position.count * 4);
+  for (let pass = 0; pass < 3; pass++) {
+    sums.fill(0);
+    for (let i = 0; i < faces.length; i++) {
+      const a = seam[faces[i]], b = seam[faces[i % 3 === 2 ? i - 2 : i + 1]];
+      if (Math.abs(original.getX(a)) < .18) continue;
+      sums[4 * a] += position.getX(b);
+      sums[4 * a + 1] += position.getY(b);
+      sums[4 * a + 2] += position.getZ(b);
+      sums[4 * a + 3]++;
+    }
+    for (let i = 0; i < position.count; i++) {
+      const count = sums[4 * i + 3];
+      if (!count) continue;
+      const hem = uv.getX(i) > .493 ? MathUtils.smoothstep(uv.getY(i), .92, .934) : 0;
+      const mix = .55 * MathUtils.smoothstep(Math.abs(original.getX(i)), .18, .218) * (1 - hem);
+      point.fromBufferAttribute(position, i).lerp(center.fromArray(sums, 4 * i).divideScalar(count), mix);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+  for (const i of vertices) {
+    const twin = seam[i];
+    if (i !== twin) position.setXYZ(i, position.getX(twin), position.getY(twin), position.getZ(twin));
+  }
 }

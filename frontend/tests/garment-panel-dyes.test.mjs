@@ -39,3 +39,60 @@ test('court sleeves and the last rear flounce follow their matching live dyes wi
     await vite.close();
   }
 });
+
+test('court sleeves share seams as the wrist bends and stop before the hand ruffle', async () => {
+  const { Bone, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } = await import('three');
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true }, appType: 'custom' });
+  const skeleton = new Skeleton(['l', 'r'].flatMap((side, i) =>
+    [['upperarm', .128, 1.355, -.026], ['lowerarm', .278, 1.162, -.026], ['hand', .399, 1.022, .097]].map(([joint, x, y, z]) => {
+      const bone = new Bone();
+      bone.name = joint + '_' + side;
+      bone.position.set(i ? -x : x, y, z);
+      bone.updateMatrixWorld();
+      return bone;
+    })));
+  const garment = new Group();
+  const cloth = (name, points, uv) => {
+    const geometry = new BufferGeometry().setIndex(points.map((_, i) => i))
+      .setAttribute('position', new Float32BufferAttribute(points.flat(), 3))
+      .setAttribute('uv', new Float32BufferAttribute(uv.flat(), 2))
+      .setAttribute('skinIndex', new Uint16BufferAttribute(points.flatMap(() => [1, 0, 0, 0]), 4))
+      .setAttribute('skinWeight', new Float32BufferAttribute(points.flatMap(() => [1, 0, 0, 0]), 4));
+    geometry.computeVertexNormals();
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    mesh.bind(skeleton);
+    garment.add(mesh);
+    return mesh;
+  };
+  const sleeve = cloth('CLOTH_MEDIEVAL_04_2_1', [
+    [.35, 1.08, .03], [.36, 1.03, .12], [.40, 1.05, .10],
+    [.36, 1.03, .12], [.44, .96, .16], [.40, 1.05, .10],
+    [.44, .96, .16], [.47, .93, .20], [.45, .94, .18],
+  ], [[.31, .66], [.4, .70], [.39, .74], [.50, .886], [.57, .936], [.58, .886], [.50, .96], [.52, .96], [.56, .95]]);
+  const silk = cloth('CLOTH_MEDIEVAL_04_3_1', [
+    [-.16, 1.30, .04], [.16, 1.30, .04], [0, 1.15, .10],
+    [.16, 1.30, .04], [.34, 1.16, .07], [.37, 1.10, .08],
+    [-.16, 1.30, .04], [-.34, 1.16, .07], [-.37, 1.10, .08],
+  ], Array.from({ length: 9 }, () => [0, 0]));
+  const original = sleeve.geometry;
+  try {
+    const { rebuildCourtSleeves } = await vite.ssrLoadModule('/src/game/characters/dressSleeves.ts');
+    assert.equal(rebuildCourtSleeves(garment).length, 2);
+    assert.deepEqual([...silk.geometry.index.array], [0, 1, 2]);
+    assert.deepEqual([...sleeve.geometry.index.array], [0, 1, 2, 3, 4, 5]);
+    assert.equal(original.index.count, 9);
+    assert.notEqual(original, sleeve.geometry);
+    assert.deepEqual(sleeve.geometry.attributes.uv.array, original.attributes.uv.array);
+    const wrist = skeleton.bones[2];
+    assert(sleeve.getVertexPosition(4, new Vector3()).distanceTo(wrist.position) < .045);
+    wrist.rotateX(.85);
+    wrist.updateMatrixWorld();
+    for (const [a, b] of [[1, 3], [2, 5]]) {
+      assert(sleeve.getVertexPosition(a, new Vector3()).distanceTo(sleeve.getVertexPosition(b, new Vector3())) < 1e-6);
+    }
+    assert.equal(rebuildCourtSleeves(garment), undefined);
+  } finally {
+    await vite.close();
+  }
+});
