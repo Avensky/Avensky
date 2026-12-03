@@ -11,6 +11,8 @@ import { PerspectiveCamera, OrbitControls } from "@react-three/drei";
 import { InspectionCameraControls } from "../components/InspectionCameraControls";
 import { specialCameraPreset } from "../utils/drivingViews";
 import { starterDriverCameraPreset } from "../utils/starterDriverCamera";
+import { DriverWindshield } from "./DriverWindshield";
+import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
@@ -249,6 +251,9 @@ export default function Cameras() {
         positionSpeed={playerCameraPreset.positionSpeed}
         targetSpeed={playerCameraPreset.targetSpeed}
       />
+      {isDriving && inDriverSeat && !reducedMotion && playerId && playerVehicleId &&
+        vehicleSystems(playerVehicleId) === "road" &&
+        <DriverWindshield key={`${playerId}:${playerVehicleId}`} player={playerId} />}
       <VehicleCameraRig playerId={playerId} vehicleId={playerVehicleId ?? ""} enabled={rigActive} reducedMotion={reducedMotion} showMarker={cameraEditing && (cameraView === "chase" || cameraView === "bird")} />
       <OrbitControls
         ref={controlsRef}

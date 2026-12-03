@@ -8,6 +8,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { weatherAt, weatherPeriod } from "./weather";
 import { rainCover } from "./rainCover";
+import { StormLightning } from "./StormLightning";
 import { WeatherSky } from "./WeatherSky";
 import { WorldRain, type RainMesh } from "./WorldRain";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
@@ -35,7 +36,7 @@ function NightStars() {
     if (!points.current) return;
     points.current.position.copy(camera.position);
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const { cloud, fog } = weatherAt(time);
+    const { cloud, fog } = weatherAt(time, camera.position.x, camera.position.z);
     points.current.material.opacity = (1 - cloud) * (1 - fog);
   });
   return <points ref={points} name="world-stars" raycast={ignoreStarHits} frustumCulled={false} renderOrder={-100}>
@@ -54,6 +55,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const map = useWorldStore(s => s.map);
   const layoutObjects = map?.authored_layout?.objects;
   const sheltered = useMemo(() => rainCover(map), [map]);
+  const submergedRef = useRef(false);
   const heavens = useRef<Group>(null);
   const precipitation = useRef<RainMesh>(null);
   const key = useRef<DirectionalLight>(null);
@@ -75,17 +77,18 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   }, [getScene, invalidate, sky, day, skyColor, surfaceFog]);
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
-    const weather = weatherAt(time);
     const { x, y, z } = camera.position;
+    const weather = weatherAt(time, x, z);
     const water = waterSurfaceAt(waters, x, z, time);
     const submerged = water !== null && y < water - .25;
+    submergedRef.current = submerged;
     if (heavens.current) heavens.current.visible = !submerged;
     const field = precipitation.current;
     if (field) {
       field.visible = !submerged && weather.rain > 0 && !sheltered(x, y, z);
       if (field.visible) {
         field.material.uniforms.seconds.value = time % weatherPeriod;
-        field.material.uniforms.wind.value = weather.windMps;
+        field.material.uniforms.wind.value.set(weather.windX, weather.windZ);
         field.material.uniforms.rain.value = weather.rain;
       }
     }
@@ -122,6 +125,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   return <>
     <group ref={heavens}>{day ? <WeatherSky /> : <NightStars />}</group>
     <WorldRain rainRef={precipitation} />
+    <StormLightning submerged={submergedRef} />
     <hemisphereLight ref={ambient} args={[sky.skyLight, sky.groundLight, sky.ambient]} />
     <directionalLight ref={key} color={sky.keyColor} intensity={sky.keyIntensity}
       position={[-120, 180, -80]} castShadow={shadows} />

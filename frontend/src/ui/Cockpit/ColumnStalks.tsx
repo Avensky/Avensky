@@ -4,6 +4,7 @@ import { memo, useCallback } from "react";
 import { useControlRelease } from "../../controls/useControlRelease";
 import { useInputStore } from "../../store/input/inputStore";
 import { VehicleFlags, hasFlag } from "../../store/input/protocol/inputMasks";
+import { selectWipers, useWiperMode } from "./wiperMode";
 import { useCockpitState } from "./useCockpitState";
 import {
   Stalk,
@@ -12,6 +13,7 @@ import {
   stepTurnSignal,
 } from "./stalks/index";
 export const ColumnStalks = memo(function ColumnStalks({system,detailed=false}:{system?:"lights"|"wipers"|"cruise";detailed?:boolean}={}) {
+  const automaticWipers = useWiperMode(s => s.automatic);
   const state = useCockpitState(),
     flags = useInputStore((s) => s.input.vehicleMask);
   const clearWasher = useCallback(() => {
@@ -65,14 +67,14 @@ export const ColumnStalks = memo(function ColumnStalks({system,detailed=false}:{
         label="Wiper and washer stalk"
         words={["WASH", "WIPE"]}
         asset="windshield-wiper.svg"
-        mode={["OFF", "SLOW", "MID", "HIGH"][state.confirmed.wipers]}
+        mode={automaticWipers ? "AUTO" : ["OFF", "SLOW", "MID", "HIGH"][state.confirmed.wipers]}
         disabled={!state.extended}
         onUp={() => change({ washer: true }, 5)}
         onDown={() => change({}, 10)}
         onRelease={(direction) => {
           if (direction === 1) clearWasher();
         }}
-        onTurn={() => change({ wipers: (state.current.wipers + 1) % 4 }, 7)}
+        onTurn={() => selectWipers((state.current.wipers + 1) % 4)}
       />}
       {(!system||system==="cruise")&&<Stalk
         {...STALK_LAYOUTS.cruise}

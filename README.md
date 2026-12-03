@@ -55,7 +55,7 @@ The Rust server consumes the versioned `avenlab-physics` crate. The client recei
 
 Hawaii and Louisiana use the shared six-point displacement model. The [Harbor Loop handling notes](docs/HARBOR_LOOP.md#existing-watercraft-on-this-map) cover helm response, fuel endurance, moving decks and the server replay.
 
-[World weather](docs/WEATHER.md) rotates through clear skies, rain, storms and fog. The simulation and renderer share the same clock for wet tire grip, coastal swell, clouds and visibility.
+[World weather](docs/WEATHER.md) moves across the map. Drivers can see a storm approaching, feel crosswinds on exposed roads and use automatic or manual wipers. The simulation and renderer share local wind, rain, wet grip and swell.
 
 ## Deployment environments
 

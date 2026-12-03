@@ -2794,6 +2794,32 @@ mod tests {
     }
 
     #[test]
+    fn crosswind_pushes_a_moving_frs_in_both_directions_and_spares_tunnels() {
+        let run = |seconds: f64, covered: bool| {
+            let mut world = flat_world();
+            let h = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red").unwrap();
+            if covered {
+                world.colliders.insert(ColliderBuilder::cuboid(10., 0.2, 70.)
+                    .translation(vector![0., 8., 0.]).build());
+            }
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            world.simulation_time_s = seconds;
+            world.bodies[h].set_linvel(Vector::z() * 25., true);
+            let start = world.bodies[h].translation().x;
+            for _ in 0..60 { world.step(SIMULATION_DT); }
+            world.bodies[h].translation().x - start
+        };
+        let calm = run(12., false);
+        let left = run(140., false);
+        let right = run(120., false);
+        let inside = run(140., true);
+        println!("FR-S crosswind drift at 25 m/s: calm={calm}, left={left}, right={right}, tunnel={inside}");
+        assert!(left < calm && right > calm);
+        assert!((inside - calm).abs() < 0.001);
+        assert!(left.abs() < 0.35 && right.abs() < 0.35);
+    }
+
+    #[test]
     fn weather_changes_exposed_braking_and_preserves_sheltered_grip() {
         let brake = |seconds: f64, covered: bool| {
             let mut world = flat_world();

@@ -32,7 +32,7 @@ fn coastal_swell(x: f32, z: f32, seconds: f64) -> (f32, f32) {
         height += wave.amplitude * sin;
         vertical_speed -= wave.amplitude * omega * cos;
     }
-    let weather = crate::weather::conditions(seconds);
+    let weather = crate::weather::at(seconds, x, z);
     // The changing swell envelope also contributes to vertical water velocity.
     (
         height * weather.swell,

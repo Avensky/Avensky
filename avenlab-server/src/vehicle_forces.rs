@@ -122,7 +122,6 @@ impl PhysicsWorld {
         }
         let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.wheels == 0)
             .map(|ship| ship.body).collect();
-        let wetness = crate::weather::road_wetness(self.simulation_time_s);
         let deck_response = -(-7.0 * dt).exp_m1();
         let mut impulses = ImpulseAccumulator::new();
         let mut contacts = Vec::with_capacity(4);
@@ -313,14 +312,29 @@ impl PhysicsWorld {
                 let force = loads[id.index()];
                 impulses.at_points.push((contact.ground_normal * force * dt, contact.apply_point));
             }
-            // One overhead query per wet car, shared by all four wheels. Static
-            // roofs and tunnel ceilings shelter the road. Dynamic traffic does not.
-            let exposed = wetness > 0.0 && !vehicle.config.tracked && !contacts.is_empty()
+            // Share the overhead check between the rain and wind responses.
+            // Parked cars stay parked, and tunnel ceilings shield every wheel.
+            let position = *body_ro.translation();
+            let wetness = crate::weather::road_wetness(self.simulation_time_s, position.x, position.z);
+            let wind = crate::weather::wind(self.simulation_time_s, position.x, position.z);
+            let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
+            let exposed = !vehicle.config.tracked && (wetness > 0. || windy)
                 && self.query_pipeline.cast_ray(
                     &self.bodies, &self.colliders,
-                    &Ray::new(Point::from(*body_ro.translation()), Vector::y()),
+                    &Ray::new(Point::from(position), Vector::y()),
                     120.0, false, QueryFilter::only_fixed().exclude_sensors(),
                 ).is_none();
+            if exposed && windy && !disabled {
+                let [_, half_height, half_length] = vehicle.config.chassis_half_extents;
+                let area = 2. * half_length * (2. * half_height).max(1.1);
+                let center = body_ro.center_of_mass() + Vector::y() * (half_height * 0.45);
+                let shelter = self.query_pipeline.cast_ray(
+                    &self.bodies, &self.colliders, &Ray::new(center, -wind.normalize()),
+                    35., false, QueryFilter::only_fixed().exclude_sensors(),
+                ).map_or(1., |(_, distance)| (distance / 35.).clamp(0., 1.));
+                let force = crate::weather::side_force(body_ro, wind, area, false);
+                impulses.at_points.push((force * (shelter * dt), center));
+            }
             for contact in &mut contacts {
                 // Load sensitivity has one owner, after load redistribution.
                 // Previously the contact builder computed this and we overwrote it.
