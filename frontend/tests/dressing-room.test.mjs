@@ -184,6 +184,7 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     const { createRoot } = await import('react-dom/client');
     vite = await createServer({ define: {
       __VILLAGER_MODEL_URL__: JSON.stringify("/models/characters/villagers/villager-female/villager-female.garage.glb"),
+      __FITTED_HAIR_IDS__: JSON.stringify(['Village_Braid_01', 'Space_Buns']),
       __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(installed.map(item => item.id)),
       __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(installed.filter(item => item.mobileUrl).map(item => item.id)),
       __DRESSING_ROOM_REVISION_IDS__: JSON.stringify([revisedImport]),
@@ -736,6 +737,58 @@ test('dressing room lists whole outfits and keeps corsets in their own category'
     await open('underwear');
     await click(braCard);
     assert(!wearingBra() && find(braToggle).disabled, 'the selected top blocks the bra');
+    await act(async () => root.unmount()); root = null;
+
+    const bonnetChoice = { ...DEFAULT_CHARACTER, garments: { hat: 'hat-02' }, removedClothing: ['hat', 'bonnet-bow'],
+      appearance: { ...DEFAULT_CHARACTER.appearance, hair: 'Village_Braid_01', item_colors: { 'hat-02:hat': { color: '#123456' } } } };
+    const bonnetSaved = structuredClone(bonnetChoice);
+    root = createRoot(find('#root'));
+    await act(async () => root.render(h(Harness, { initial: bonnetChoice })));
+    const beforeBonnet = changes.length + trials.length;
+    await open('headwear', undefined, 'Bonnets');
+    assert.equal(find('[data-wardrobe-item="village-bonnet"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(find('[data-wardrobe-item="remove-hat"]'), null, 'Classic has no bonnet-removal card');
+    assert(find('[data-wardrobe-item="remove-bonnet-bow"]'), 'the bonnet bow remains an independent choice');
+    await click('[data-wardrobe-item="village-bonnet"]');
+    assert.match(find('.dressing-details').textContent, /Included with Classic Braid/);
+    assert.equal(find('[data-remove-try-on]'), null, 'the included bonnet has no detail-page removal action');
+    assert(find('[data-apparel-open-color]'), 'the included bonnet can still be dyed');
+    assert.equal(changes.length + trials.length, beforeBonnet, 'inspecting the included bonnet preserves the raw saved choice');
+    await click('[data-apparel-open-color]');
+    await selectColorChannel('Main');
+    await click('[aria-label="Main color: White"]');
+    assert.equal(changes.at(-1).appearance.item_colors['village-bonnet:hat'].color, '#ffffff');
+    assert.deepEqual(changes.at(-1).appearance.item_colors['hat-02:hat'], bonnetChoice.appearance.item_colors['hat-02:hat']);
+    assert.deepEqual(changes.at(-1).garments, bonnetChoice.garments);
+    assert.deepEqual(changes.at(-1).removedClothing, bonnetChoice.removedClothing);
+    for (const [collection, id] of [['Beanies', 'hat-02'], ['Visors', 'hat-01'], ['Medieval hoods', 'hood-02']]) {
+      await open('headwear', undefined, collection);
+      const count = changes.length + trials.length;
+      const card = `[data-wardrobe-item="${id}"]`;
+      assert.equal(find(card).getAttribute('aria-description'), 'Classic Braid includes its bonnet');
+      assert.equal(find(card).getAttribute('aria-pressed'), 'false');
+      await click(card);
+      assert.equal(changes.length + trials.length, count, 'inspecting incompatible headwear cannot replace the bonnet');
+      assert.equal(find('[data-apparel-open-color]'), null, 'an incompatible hat cannot change the included bonnet dye');
+      assert.equal(find('[data-remove-try-on]'), null);
+      assert.equal(find('[data-wardrobe-item="remove-hat"]'), null);
+    }
+    assert.deepEqual(bonnetChoice, bonnetSaved);
+    const bonnetNightgown = characterLook({ ...bonnetChoice, outfit: 'linen-nightgown' });
+    assert.equal(bonnetNightgown.garments.dress, 'linen-nightgown');
+    assert.deepEqual(bonnetNightgown.outfitRemovals, ['shoes'], 'barefoot sleepwear keeps its shoe removal while Classic keeps the bonnet');
+    const normalNightgown = characterLook({ ...bonnetChoice, outfit: 'linen-nightgown', appearance: { hair: 'natural' } });
+    assert.deepEqual(normalNightgown.outfitRemovals, ['hat', 'shoes']);
+    await act(async () => root.render(h(Harness, { key: 'natural-headwear', initial: {
+      ...bonnetChoice, appearance: { ...bonnetChoice.appearance, hair: 'natural' },
+    } })));
+    await open('headwear', undefined, 'Beanies');
+    assert.equal(find('[data-wardrobe-item="hat-02"]').getAttribute('aria-description'), null, 'switching away restores normal headwear controls');
+    assert(find('[data-wardrobe-item="remove-hat"]'), 'the saved headwear removal remains restorable with another hairstyle');
+    const normalTrials = trials.length;
+    await click('[data-wardrobe-item="hat-02"]');
+    assert.equal(trials.length, normalTrials + 1);
+    assert.equal(characterLook(trials.at(-1)).garments.hat, 'hat-02');
     await act(async () => root.unmount()); root = null;
 
     const rook = CHARACTERS.find(character => character.id === ROOK_ID);

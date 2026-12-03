@@ -86,7 +86,7 @@ const REMOVAL_CARDS: { category: Category; slot: WardrobeRemoval; label: string;
 ];
 type Item = {
   id: string; label: string; section: string; icon: Icon; description?: string; preview?: WardrobeTilePreview;
-  selected?: boolean; unavailable?: "Pack not installed";
+  selected?: boolean; unavailable?: "Pack not installed" | "Classic Braid includes its bonnet";
   color?: string; accent?: string; focus?: WardrobeFocus; choose?: () => void; remove?: () => void; clear?: (choice: CharacterChoice) => CharacterChoice;
   pieces?: "outfit" | readonly ClothingPiece[]; included?: boolean; set?: string; layer?: ClothingLayer;
   underwear?: UnderwearPiece;
@@ -156,7 +156,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const categoryRef = useRef<HTMLElement>(null);
   const focusDestination = useRef<string>(undefined);
   const look = characterLook(choice)!;
-  const { character, outfit, appearance, wardrobe, corset, garments, overEase, outfitRemovals, removedClothing } = look;
+  const { character, outfit, appearance, wardrobe, corset, garments, overEase, outfitRemovals, removedClothing, requiresBonnet } = look;
   const waistSelection = removedClothing.includes("corset") || removedClothing.includes("top") || hasSeparateWardrobeTop(choice) ? undefined : corset ?? wardrobe;
   const selectedPiece = useCharacterPreviewStore(s => s.selectedPiece);
   const camera = useCharacterPreviewStore(s => s.camera);
@@ -392,12 +392,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       preview: modelUrl && portrait ? { kind: "garment", modelUrl: portrait } : undefined,
       selected, focus: item.piece, pieces: [item.piece],
       layer: item.piece === "armor" ? "Outer" : GARMENT_LAYERS[item.slot],
-      unavailable: modelUrl ? undefined : "Pack not installed",
+      unavailable: requiresBonnet && item.slot === "hat" ? "Classic Braid includes its bonnet" : modelUrl ? undefined : "Pack not installed",
       description: item.description,
-      choose: modelUrl ? () => onTryOn(setWardrobeGarment(choice, item.slot, item.id)) : undefined,
+      choose: modelUrl && !(requiresBonnet && item.slot === "hat") ? () => onTryOn(setWardrobeGarment(choice, item.slot, item.id)) : undefined,
       remove: selected ? () => onTryOn(item.slot === "dress" || item.slot === "top" || item.slot === "skirt"
         ? setWardrobeRemoval(choice, item.slot, true) : clearGarment(choice)) : undefined,
-      clear: choice.garments?.[item.slot] === item.id ? clearGarment : undefined,
+      clear: choice.garments?.[item.slot] === item.id && !(requiresBonnet && item.slot === "hat") ? clearGarment : undefined,
     });
   }
   if (female) for (const item of villageWardrobeItems) {
@@ -414,13 +414,14 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       preview: installed && portrait && item.villageNode ? { kind: "garment", modelUrl: portrait, nodes: [item.villageNode] } : undefined,
       pieces: [item.piece], focus: item.piece,
       included: true, layer: GARMENT_LAYERS[item.slot], unavailable: installed ? undefined : "Pack not installed",
+      description: requiresBonnet && item.slot === "hat" ? "Included with Classic Braid. Choose another hairstyle to change headwear." : undefined,
       choose: installed && !selected ? () => onTryOn(setWardrobeGarment(choice, item.slot, item.id)) : undefined,
-      remove: selected ? () => onTryOn(setWardrobeRemoval(choice, removal, true)) : undefined,
+      remove: selected && !(requiresBonnet && item.slot === "hat") ? () => onTryOn(setWardrobeRemoval(choice, removal, true)) : undefined,
     });
   }
   const wearsBonnet = !removedClothing.includes("hat") && (!garments?.hat || garments.hat === "village-bonnet");
   if (female) for (const { category, slot, label, section: defaultSection, focus, layer } of REMOVAL_CARDS) {
-    if (outfitRemovals.includes(slot) || (slot === "bonnet-bow" && !wearsBonnet)) continue;
+    if (outfitRemovals.includes(slot) || (slot === "hat" && requiresBonnet) || (slot === "bonnet-bow" && !wearsBonnet)) continue;
     if (slot === "bracer" && !choice.garments?.bracer) continue;
     const section = slot === "hat" ? getWardrobeGarment(choice.garments?.hat ?? "village-bonnet")?.section ?? defaultSection : defaultSection;
     const name = slot === "hat" && !choice.garments?.hat ? "bonnet" : label;

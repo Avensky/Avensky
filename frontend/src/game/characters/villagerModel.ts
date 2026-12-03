@@ -25,6 +25,7 @@ import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
 import { bindFittedHair } from "./fittedHair";
+import { requiresVillageBonnet } from "./hairHeadwear";
 import { prepareStandaloneCorset, type StandaloneCorsetSource } from "./standaloneCorset";
 import { smoothUnderarmSkin } from "./villagerUnderarm";
 import { applyCorsetDye } from "./corsetDye";
@@ -90,7 +91,10 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   if (female && hairSource?.name === "Curly_01") root.getObjectByName("HEAD_FACE4")?.traverse(part => {
     if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
   });
-  const fittedHair = female && actorBody ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
+  // The restored crown penetrates the bonnet. Its paired style uses the
+  // original bundled braid, including when an older caller supplies the GLB.
+  const fittedHair = female && actorBody && !requiresVillageBonnet(hairSource?.name)
+    ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
   if (fittedHair) root.add(fittedHair);
   const mia = fittedHair?.name === "Mia_01" ? fittedHair : undefined;
   const curlyHair = fittedHair?.name.startsWith("Curly_") ?? false;
@@ -359,9 +363,10 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   const tuckedHair = headwear?.hideLongHair && model.root.getObjectByName(`wardrobe-${headwear.id}`);
   const cropped = look.appearance.hair === "cropped" || Boolean(tuckedHair);
   const tucksHair = model.trialGarments?.tucksHair;
-  // The bundled bonnet belongs to the stock braid. Fitted hairstyles cover the scalp themselves.
+  // Classic Braid includes the original bonnet; the full gown hood tucks both
+  // underneath it using the same covered-head behavior as the stock braid.
   const hood = model.trialGarments?.hood;
-  if (model.hat) model.hat.visible = !model.fittedHair && !hood;
+  if (model.hat) model.hat.visible = (!model.fittedHair || look.requiresBonnet) && !hood;
   if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
   if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && model.fittedHair.userData.curlyScalp);
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));

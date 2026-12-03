@@ -5,6 +5,7 @@ import type { LacedBodiceFinish } from "./lacedBodiceAppearance";
 import { resolveWardrobe, UNDERBUST_WARDROBE_SET } from "./wardrobe";
 import { getWardrobeGarment, wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces } from "./wardrobeGarments";
 import { ROOK_STARTER_PIECES, rookDorianEnabled } from "./rookDorian";
+import { requiresVillageBonnet } from "./hairHeadwear";
 
 export const UNDERWEAR_PIECES = ["bra", "briefs"] as const;
 export type UnderwearPiece = typeof UNDERWEAR_PIECES[number];
@@ -23,6 +24,7 @@ export const DRESS_UNDERWEAR_COLORS = { color: "#cc83a1", accent: "#f0b8ce" };
 
 export function clothingColorKey(choice: Pick<CharacterChoice, "outfit" | "wardrobe" | "wardrobeTrial" | "appearance" | "garments">, piece: ClothingPiece) {
   if (isUnderwearPiece(piece)) return `underwear:${piece}`;
+  if (piece === "hat" && requiresVillageBonnet(choice.appearance?.hair)) return "village-bonnet:hat";
   const garment = Object.values(choice.garments ?? {}).map(getWardrobeGarment).find(item => item?.piece === piece);
   const corset = resolveWardrobe(choice.wardrobeTrial, { includeRetired: true });
   const corsetSet = piece === "corset" ? corset?.set : undefined;

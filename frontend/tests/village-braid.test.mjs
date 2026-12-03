@@ -65,7 +65,7 @@ function fixture() {
   return { ...f, stock, hair, locks, topScene };
 }
 
-test('Classic Braid keeps the stock Top 03 nape fit, live rig, and independent source geometry', async () => {
+test('Classic Braid uses the original bonnet-compatible hair, Top 03 fit and live rig', async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   const f = fixture();
   const models = [];
@@ -82,45 +82,44 @@ test('Classic Braid keeps the stock Top 03 nape fit, live rig, and independent s
     const fitted = prepareVillager(f.actor, { ...options, hairSource: f.hair });
     const peer = prepareVillager(f.actor, { hairSource: f.hair });
     models.push(natural, fitted, peer);
-    const locks = fitted.fittedHair.children[0], peerLocks = peer.fittedHair.children[0];
-    const source = f.locks.geometry, originalPositions = source.attributes.position.array.slice();
+    const locks = fitted.longHair, peerLocks = peer.longHair;
+    const source = f.stock.geometry, originalPositions = source.attributes.position.array.slice();
     assert.equal(locks.geometry, source, 'preparing the actor does not yet allocate the collar geometry');
     applyVillagerLook(natural, naturalLook);
     applyVillagerLook(fitted, fittedLook);
     applyVillagerLook(peer, characterLook({ ...choice, garments: {}, appearance: fittedLook.appearance }));
     assert.equal(natural.hat.visible, true);
     assert.equal(natural.longHair.visible, true);
-    assert.equal(fitted.hat.visible, false, 'the separate fitted braid does not expose the bundled bonnet');
-    assert.equal(fitted.longHair.visible, false);
-    assert.equal(fitted.fittedHair.visible, true);
-    assert.equal(fitted.longHair.geometry, f.stock.geometry, 'the hidden stock braid stays authored');
-    assert.notEqual(locks.geometry, source, 'the bound fitted group receives Top 03 clearance');
+    assert.equal(fitted.hat.visible, true, 'Classic Braid always includes the original bonnet');
+    assert.equal(fitted.longHair.visible, true);
+    assert.equal(fitted.fittedHair, undefined, 'the crown repair cannot penetrate the bonnet, even from a cached GLB');
+    assert.notEqual(locks.geometry, source, 'the original braid receives Top 03 clearance');
     assert.deepEqual(locks.geometry.attributes.position.array, natural.longHair.geometry.attributes.position.array,
-      'the original nape receives exactly the same bend with or without its bonnet');
+      'the Classic and Natural selections receive exactly the same nape bend');
     assert.deepEqual(source.attributes.position.array, originalPositions);
     assert.equal(peerLocks.geometry, source, 'another actor without Top 03 keeps the source geometry');
-    assert.deepEqual(locks.geometry.attributes.position.array.slice(9), originalPositions.slice(9), 'the crown repair does not move');
+    assert.deepEqual(locks.geometry.attributes.position.array.slice(9), originalPositions.slice(9), 'the upper hair stays authored');
     assert(locks.geometry.attributes.position.getZ(0) < source.attributes.position.getZ(0) - .02);
     for (const attribute of ['normal', 'uv', 'skinIndex', 'skinWeight']) {
       assert.deepEqual(locks.geometry.attributes[attribute].array, source.attributes[attribute].array, attribute);
     }
     assert.deepEqual(locks.geometry.index.array, source.index.array);
     const head = fitted.root.getObjectByName('head');
-    assert.equal(locks.skeleton.bones[0], head, 'a differently ordered donor binds to the live actor head');
-    assert.notEqual(head, f.locks.skeleton.bones[0]);
+    assert.equal(locks.skeleton.bones[1], head, 'the original hair binds to this actor’s live head');
+    assert.notEqual(head, f.stock.skeleton.bones[1]);
     fitted.root.updateMatrixWorld(true); locks.skeleton.update();
     const before = locks.getVertexPosition(3, new Vector3());
     head.rotation.y = .4;
     fitted.root.updateMatrixWorld(true); locks.skeleton.update();
-    assert(locks.getVertexPosition(3, new Vector3()).distanceTo(before) > .001, 'the repaired crown follows a head turn');
-    assert.equal(f.locks.skeleton.bones[0].rotation.y, 0, 'the source rig is immutable');
+    assert(locks.getVertexPosition(3, new Vector3()).distanceTo(before) > .001, 'the original hair follows a head turn');
+    assert.equal(f.stock.skeleton.bones[1].rotation.y, 0, 'the source rig is immutable');
     const bent = locks.geometry;
     let disposed = 0;
     bent.addEventListener('dispose', () => { disposed++; });
     applyVillagerLook(fitted, fittedLook);
     assert.equal(locks.geometry, bent, 'reapplying a look reuses the prepared bend');
     fitted.dispose(); models.splice(models.indexOf(fitted), 1);
-    assert.equal(locks.geometry, source, 'disposing the outfit restores the fitted export');
+    assert.equal(locks.geometry, source, 'disposing the outfit restores its original source geometry');
     assert.equal(disposed, 1);
     assert.equal(peerLocks.geometry, source);
     assert.equal(natural.hat.visible, true, 'the independent original look keeps its bonnet');
@@ -146,7 +145,6 @@ test('Top 03 leaves hidden braids and unrelated fitted hairstyles unmodified', a
       ['cropped natural', undefined, 'cropped', false],
       ['cropped fitted', f.hair, 'cropped', false],
       ['hooded natural', undefined, 'natural', true],
-      ['hooded Classic Braid', f.hair, 'Village_Braid_01', true],
       ['unrelated fit', otherHair, 'Other_Cut', false],
     ]) {
       const garments = [{ item: top, scene: f.topScene }];
@@ -162,6 +160,42 @@ test('Top 03 leaves hidden braids and unrelated fitted hairstyles unmodified', a
           assert.equal(model.fittedHair.children[0].geometry, f.locks.geometry, `${label}: fitted source stays unchanged`);
           assert.equal(model.fittedHair.visible, label === 'unrelated fit', label);
         }
+      } finally { model.dispose(); }
+    }
+  } finally {
+    f.dispose();
+    await vite.close();
+  }
+});
+
+test('Classic Braid restores its bonnet over saved removals and follows the live head', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  const f = fixture();
+  try {
+    const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
+    const { characterLook, DEFAULT_CHARACTER } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+    const base = characterLook(DEFAULT_CHARACTER).appearance;
+    const look = characterLook({ ...DEFAULT_CHARACTER, removedClothing: ['hat', 'bonnet-bow'],
+      appearance: { ...base, hair: 'Village_Braid_01' }, garments: { hat: 'hood-01' } });
+    assert.equal(look.garments?.hat, undefined, 'a saved hood cannot replace the included bonnet');
+    assert.deepEqual(look.removedClothing, ['bonnet-bow'], 'the chin bow remains independently removable');
+    for (const hairSource of [f.hair, undefined]) {
+      const model = prepareVillager(f.actor, { hairSource, removedClothing: look.removedClothing });
+      try {
+        applyVillagerLook(model, look);
+        assert.equal(model.hat.visible, true, 'the bonnet also covers the stock fallback while fitted hair is unavailable');
+        assert.equal(model.longHair.visible, true);
+        assert.equal(model.fittedHair, undefined);
+        const head = model.root.getObjectByName('head');
+        const hat = model.hat;
+        assert(hat.skeleton.bones.includes(head), 'the included bonnet uses this actor’s live head');
+        model.root.updateMatrixWorld(true); hat.skeleton.update();
+        const before = hat.getVertexPosition(0, new Vector3());
+        head.rotation.y = .5;
+        model.root.updateMatrixWorld(true); hat.skeleton.update();
+        assert(hat.getVertexPosition(0, new Vector3()).distanceTo(before) > .001);
+        applyVillagerLook(model, look);
+        assert.equal(model.hat.visible, true, 'reapplying the saved look keeps its bonnet');
       } finally { model.dispose(); }
     }
   } finally {

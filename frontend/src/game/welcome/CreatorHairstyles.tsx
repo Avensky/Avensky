@@ -2,10 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
-  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
+  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, fittedHairAsset, characterAppearance, type CharacterAppearance, type CharacterChoice,
 } from "../characters/characterCatalog";
 import femaleBraid from "../characters/previews/hairstyle-female.webp?no-inline";
-import classicBraid from "../characters/previews/hairstyle-village-braid.webp?no-inline";
 import maleCut from "../characters/previews/hairstyle-male.webp?no-inline";
 import floraPhoto from "../characters/previews/hairstyle-flora.webp?no-inline";
 import plainWaves from "../characters/previews/hairstyle-flora-plain.webp?no-inline";
@@ -31,11 +30,12 @@ import { GameButton } from "../../components/GameButton";
 import { DEFAULT_HAIR_GROOM, type HairGroom } from "../characters/fittedWardrobe/hairGroom";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { useRookDorian } from "../characters/rookVisualState";
+import { requiresVillageBonnet } from "../characters/hairHeadwear";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorHairstyles.css";
 
 const cutPhotos: Record<string, string> = {
-  Village_Braid_01: classicBraid,
+  Village_Braid_01: femaleBraid,
   Flora_01: floraPhoto, Jasmine_01: jasminePhoto,
   Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Elara_01: elaraPhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
   Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
@@ -108,8 +108,8 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
     attempt.current = check;
     setMissing(undefined);
     setMessage("");
-    const style = installedHairStyles(choice.id).find(item => item.id === id && item.previewFromFile);
-    if (style && !ready.current.has(id)) {
+    const style = fittedHairAsset(choice.id, id);
+    if (style?.previewFromFile && !ready.current.has(id)) {
       setMessage("Loading " + style.label + "…");
       const available = await restoreHairFile(style) || await sharedHairAvailable(style, assetUrl(style.url), check.signal);
       if (check.signal.aborted) return;
@@ -176,7 +176,9 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
       </div>
     </div>}
     {detailId && message && <span className="creator-preview-caption" role="status">{message}</span>}
-    {detailId && !catalog && !options && !message && <span className="creator-preview-caption">This cut has no styling options.</span>}
+    {detailId && !options && !message && (requiresVillageBonnet(detailId) || !catalog) && <span className="creator-preview-caption">
+      {requiresVillageBonnet(detailId) ? "Includes the Village bonnet." : "This cut has no styling options."}
+    </span>}
     {detailId && options && (missing || selectedStyle?.id === detailId) && <div className="hairstyle-settings" data-controller-row role="group" aria-label="Hairstyle options">
       {options.map(([key, label]) => {
         const enabled = groom[key] !== false;

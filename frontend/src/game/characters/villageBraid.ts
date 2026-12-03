@@ -3,8 +3,8 @@ import { MathUtils, type Object3D, SkinnedMesh } from "three";
 /** Bend the Village braid back over Top 03's collar in Vesper's bind space. */
 export function fitVillageBraidOverCollar(hair?: Object3D) {
   const restores: (() => void)[] = [];
-  // The bonnet-free original is bound as a fitted group; the bundled braid is
-  // a single mesh. Both retain the same authored nape and need the same bend.
+  // Traverse the bundled mesh and any older fitted group. Both retain the
+  // same authored nape and need the same collar bend.
   hair?.traverse(part => {
     if (!(part instanceof SkinnedMesh)) return;
     const source = part.geometry;

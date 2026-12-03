@@ -1,6 +1,6 @@
 import type { Object3D } from "three";
 import { assetAvailable } from "../../assets/runtimeAssets";
-import { installedHairStyles, type CharacterLook } from "./characterCatalog";
+import { fittedHairAsset, type CharacterLook } from "./characterCatalog";
 import { fitsHairRig } from "./fittedHair";
 import { tennisDressBodyUrl, tennisFittingBodyUrl } from "./fittedWardrobe/alphaAssets";
 import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor, WARDROBE_BODY_DONOR_URLS } from "./wardrobeBody";
@@ -30,7 +30,7 @@ export type WardrobePreview = {
  * body or downgrade to stock hair for the rest of the world session. */
 export function resolveRetainedWardrobePreview(retained: WardrobePreview, sources: WardrobeAssetSources,
   previous?: WardrobePreview, hairFileUrl?: string) {
-  const style = installedHairStyles(retained.look.character.id).find(item => item.id === retained.look.appearance.hair);
+  const style = fittedHairAsset(retained.look.character.id, retained.look.appearance.hair);
   const url = !retained.hairSource && style ? hairFileUrl ?? style.url : undefined;
   const hairScene = url ? assetAvailable(url) ? sources[url] : null : undefined;
   const mesh = style && hairScene ? hairScene.getObjectByName(style.mesh) : undefined;
@@ -179,7 +179,7 @@ export function resolveWardrobePreview({
   if (corsetUrl) urls.add(corsetUrl);
   const assetUrls = [...urls];
   const pendingUrls = assetUrls.filter(asset => sourceFor(asset) === undefined);
-  const style = installedHairStyles(look.character.id).find(item => item.id === look.appearance.hair);
+  const style = fittedHairAsset(look.character.id, look.appearance.hair);
   const hairUrl = style && (hairFileUrl ?? style.url);
   const hairScene = hairUrl ? sourceFor(hairUrl) : undefined;
   const pendingHair = hairScene === undefined ? hairUrl : undefined;

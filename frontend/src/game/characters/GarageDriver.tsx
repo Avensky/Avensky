@@ -18,7 +18,7 @@ import { SELECTION_POSES, holdCharacterPose } from "./selectionPoses";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import packTops from "../../../../packages/wardrobe-catalog/pack7-top-exports.json";
 import { localHairUrl, restoreHairFile, subscribeHairFiles } from "./previewHairFile";
-import { installedHairStyles, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
+import { fittedHairAsset, ROOK_ID, VILLAGER_ID, characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
 import { GarageEmotePlayer, type VictoryPlayback } from "./GarageEmotePlayer";
 import { CharacterLoadingEffect } from "./CharacterLoadingEffect";
 import { SpaceBunsMotion } from "./fittedWardrobe/SpaceBunsMotion";
@@ -82,7 +82,8 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   url: string; look: CharacterLook; kind: WardrobeAssetTier; villageKind: WardrobeAssetTier; fallback: ReactNode;
 }) {
   const [active, setActive] = useState<WardrobePreview>();
-  const fileStyle = installedHairStyles(look.character.id).find(style => style.previewFromFile && style.id === look.appearance.hair);
+  const selectedHair = fittedHairAsset(look.character.id, look.appearance.hair);
+  const fileStyle = selectedHair?.previewFromFile ? selectedHair : undefined;
   const hairFileUrl = useSyncExternalStore(subscribeHairFiles, () => fileStyle && localHairUrl(fileStyle), () => undefined);
   useEffect(() => { if (fileStyle) void restoreHairFile(fileStyle); }, [fileStyle]);
   const topFile = packTops.find(item => item.id === look.garments?.top);
