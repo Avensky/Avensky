@@ -36,12 +36,20 @@ function underSideLacing(p: Vector3) {
   return Math.abs(p.z - centerZ) < .034;
 }
 
+// Retain a margin of the actual shin and knee behind each row of front eyelets.
+function underFrontLacing(p: Vector3) {
+  if (p.y < .145 || p.y > .685) return false;
+  const knee = Math.min(1, Math.max(0, (p.y - .29) / .25));
+  return Math.abs(Math.abs(p.x) - (.136 - .029 * knee)) < .057 && p.z > -.056 + .051 * knee;
+}
+
 export function prepareLacedTrouserCoverage(item: LacedTrouser, surfaces: readonly MeshBVH[]) {
   if (!surfaces.length) return;
   const coversRim = prepareWardrobeCoverage(surfaces, -.012, 1);
   const waist = item === "pants-02" ? .985 : 1.01;
   return (center: Vector3, a: Vector3, b: Vector3, c: Vector3) => {
     if (Math.abs(center.x) > .24 || center.y < .08 || center.y > 1.10) return false;
+    if (item === "pants-01" && (underFrontLacing(center) || underFrontLacing(a) || underFrontLacing(b) || underFrontLacing(c))) return false;
     if (item === "pants-02" && (underSideLacing(center) || underSideLacing(a) || underSideLacing(b) || underSideLacing(c))) return false;
     // The closed cloth from cuff to waistband continues to cover these faces when the knee bends.
     if (Math.min(a.y, b.y, c.y) > .135 && Math.max(a.y, b.y, c.y) < waist) return true;
