@@ -1,4 +1,5 @@
 import { HAIR_COLOR_ZONES, type HairColorZone } from "../characters/fittedWardrobe/hairColors";
+import { rookDorianEnabled } from "../characters/rookDorian";
 
 export type ColorStep = "skin" | "hair" | "eyes" | "makeup" | "brows";
 export type ColorChannel = HairColorZone | "brow_color" | "skin" | "eye_color" | "presets" | "makeup" | "eyeshadow" | "eyeliner";
@@ -11,7 +12,7 @@ const hairChannels = [...HAIR_COLOR_ZONES, "presets"] as const;
 const singleHairChannel = ["base"] as const;
 const channels = { makeup: ["makeup", "eyeshadow", "eyeliner"], brows: ["brow_color"], skin: ["skin"], eyes: ["eye_color"] } as const;
 
-export function creatorColorChannels(step: ColorStep, style: string): readonly ColorChannel[] {
-  if (step === "hair") return style === "cropped" ? singleHairChannel : hairChannels;
+export function creatorColorChannels(step: ColorStep, style: string, characterId = ""): readonly ColorChannel[] {
+  if (step === "hair") return style === "cropped" || rookDorianEnabled(characterId) ? singleHairChannel : hairChannels;
   return channels[step];
 }

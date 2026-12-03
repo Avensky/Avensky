@@ -8,6 +8,7 @@ import { hasAuthoredLacedBodiceFit, hasBindableStandaloneCorset, rebuiltUnderbus
 import { corsetModelUrls, corsetRenderChoice, isRebuiltHighCollarUrl, isRebuiltLacedBodiceUrl, isRebuiltUnderbustUrl, wardrobeModelUrls } from "./wardrobe";
 import { hasBindableWardrobeGarment, removalNeedsVillagerBody, replacesVillagerBody, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { getWardrobeGarment, hasWardrobeRevisionMesh, wardrobeGarmentModelUrl } from "./wardrobeGarments";
+import { acceptsRookModel } from "./rookDorian";
 
 const [fittingBodyUrl, legacyBodyUrl] = WARDROBE_BODY_DONOR_URLS;
 
@@ -68,6 +69,25 @@ export function resolveWardrobePreview({
   // A candidate omitted from the verified release is already unavailable.
   // Resolve a shipped fallback without throwing inside the live scene.
   const sourceFor = (url: string) => assetAvailable(url) ? sources[url] : null;
+  if (look.character.id === "jules-okafor") {
+    let url: string | undefined = preferredUrl;
+    const visited = new Set<string>();
+    while (url && !visited.has(url)) {
+      visited.add(url);
+      const scene = sourceFor(url);
+      if (scene === undefined) return { scene, pendingUrls: [url], optionalHairUrl: undefined, unavailable: false, preview: previous };
+      if (scene && acceptsRookModel(url, scene)) {
+        const same = previous?.scene === scene && !previous.garments.length;
+        const preview = same && previous.look === look ? previous
+          : { look, scene, garments: same ? previous.garments : [] };
+        return { scene, pendingUrls: [], optionalHairUrl: undefined, unavailable: false, preview };
+      }
+      // Decode success alone cannot promote an incomplete replacement actor.
+      // Keep the current actor until the complete fallback is ready.
+      url = __CHARACTER_MODEL_FALLBACKS__[url];
+    }
+    return { scene: null, pendingUrls: [], optionalHairUrl: undefined, unavailable: true, preview: previous };
+  }
   const preferredPortrait = __VILLAGER_PORTRAIT_URL__;
   const portrait = preferredPortrait && sourceFor(preferredPortrait) === null
     ? __CHARACTER_MODEL_FALLBACKS__[preferredPortrait] ?? preferredPortrait : preferredPortrait;

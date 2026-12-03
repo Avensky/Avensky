@@ -1,0 +1,147 @@
+# Rook — Dorian playable base and starter wardrobe
+
+The owner requested that the new Dorian body replace the playable Rook and
+start with the fitted shirt, trousers, belt and original shoes. Rook remains
+`jules-okafor`; the existing `night-run` and `race-crew` outfit IDs remain valid.
+This visual revision does not create a character slot, restart a career, grant
+another starter vehicle, or change Uri's separate NPC identity.
+
+## Activation and fallback
+
+The preferred logical path is
+`/models/characters/male/rook/rook-dorian.v1.glb`. The game and portrait use
+the same download. `rookActorUrls()` in
+[`character-model-paths.mts`](../../frontend/scripts/character-model-paths.mts)
+selects it only when the current asset source contains that URL. Staging
+builds use the sealed release manifest; local previews use installed files.
+
+**Delivery is pending.** The pending catalog must stay outside
+[`staging-private-asset-catalogs.json`](../../frontend/scripts/staging-private-asset-catalogs.json)
+until the private export has been uploaded and fully verified. Installing a
+local preview or merging this adapter is not evidence of a storage upload.
+The current staging release therefore continues to select the stock Rook.
+
+When the replacement is activated, the stock Rook remains its loading/error
+fallback. The prepared Dorian branch requires `avenskyRig: rook-dorian-v1`
+metadata and a compatible complete actor. A failed candidate must not replace
+an already visible actor with an empty scene. The Vesper selection and its
+existing portrait fallback are independent.
+
+## Source and body coverage
+
+The private master uses the original 209-joint Dorian reference rig, its
+authored face and hair, the untouched `SKM_SPYMAN_BODY(1).fbx` body, and the
+previously fitted shirt, trousers, belt and original shoes. The Uri runtime
+export has body surfaces removed under its fixed outfit and is not a suitable
+source for a complete playable body.
+
+The Rook master retains the full original body. Its runtime copy partitions
+all 9,995 original body polygons into disjoint groups: always visible, covered
+by shirt, covered by trousers, and covered by shoes. Hiding a covered group
+does not delete that geometry or discard it from the source. Preserve the
+source normals across the partition boundaries.
+
+The approved private export has these measured properties:
+
+| Property | Value |
+| --- | --- |
+| Runtime filename | `rook-dorian.v1.glb` |
+| Bytes | 18,382,468 |
+| SHA-256 | `7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed` |
+| Meshes / triangles | 16 / 104,004 |
+| Skin / joints | 1 / 209 |
+| Facial targets | 84 target entries across 6 meshes, 46 unique names |
+| Embedded animations | 0; player runtime owns poses |
+| Body coverage polygons | 4,089 visible; 2,512 shirt; 1,666 trousers; 1,728 shoes |
+
+The source-safe reproducible exporter and input digests are in
+[`scripts/characters/rook`](../../scripts/characters/rook/README.md).
+The private build report confirms unchanged original full-body topology,
+UVs and authoring weights, unchanged bind matrices, exhaustive disjoint
+coverage, and preserved corner normals. Runtime weights use at most four
+normalized influences. The optimizer reduces the source export by 76.2%
+through image resizing while retaining geometry, skinning, morph data,
+material bindings and protected face/hair images. These export checks do not
+replace the player-pose validation below.
+
+The shirt, trousers and belt are one fitted starter combination. In particular,
+the fitted shirt hem relies on the belt coverage. This revision does not
+approve independent removal or arbitrary mixing of those pieces, and does not
+make Vesper's garments compatible with the new male body. Original Dorian
+coat assemblies remain separately archived candidates in
+[Dorian original looks](DORIAN_ORIGINAL_LOOKS.md).
+
+## Appearance and animation contract
+
+The Dorian adapter uses explicit material and garment metadata instead of
+assuming the stock Rook mesh layout. Per-actor materials, face influences,
+bones and animation state retain their existing owners; cached source
+geometry and textures remain immutable. See
+[character rendering](../CHARACTER_RENDERING.md).
+
+Existing saved appearance values remain stored. The starter outfit uses the
+existing outfit/color choices, with controls for the actual shirt, trousers,
+belt and shoes. Unsupported controls must not modify an unrelated surface or
+silently discard a saved choice. This increment does not fit the other
+commercial male hair packs or add the archived coats to the live wardrobe.
+
+The export contains no Uri idle/talk/key-toss clips. Rook uses the existing
+player motion, vehicle boarding and driving systems against the actual new
+rig. Matching bone names alone is insufficient: validate the generated player
+poses and clothing coverage before activation. A second player must have a
+separate mutable skeleton and independent appearance.
+
+## Validation of the final export
+
+The private evidence package pins every report to the SHA-256 above. The
+production character preparation, appearance, locomotion, boarding and driving
+functions were exercised against this exact GLB:
+
+- 36 generated poses cover idle, walking, running, boarding, seated driving,
+  steering and exit. Boarding completed and exiting restored the standing hip
+  pose. The named steering pivot moved the wheel and both hands.
+- Two prepared instances share the 16 immutable geometries while retaining
+  independent skeletons, materials and facial influences.
+- Eleven WebGL views cover the front, back, three-quarter view, authored face,
+  blue eyes, glasses, blink, smile, garment/hair dyes, walking and running.
+  All returned WebGL error zero with no browser console errors or warnings.
+  The starter view renders 92,490 visible triangles in 15 draw calls; the full
+  export also retains the hidden body coverage meshes.
+- The neck coverage refinement restores 69 original body polygons at the open
+  shirt collar. No replacement neck geometry was created.
+
+These are local production-code fixtures, not a signed-in staging session or
+a physical-device performance result. The cockpit fixture uses the measured
+station and production IK, without the complete vehicle geometry or collision
+system. Separate local instances establish mutable resource isolation, not a
+two-player network test. The approximately 197 MiB RGBA8-plus-mip image budget
+is a decoded-size estimate, not measured GPU memory. Complete the remote
+readback, signed-in staging review and target-device performance check after
+the private asset is installed.
+
+## Private upload and promotion
+
+User approval for private storage and GitHub publication is already recorded.
+Use the established operator connection and writer identity described in
+the [private publishing instructions](../../scripts/assets/README.md).
+From that server, with the exact export in a private directory:
+
+```sh
+python3 scripts/assets/staging_upload.py \
+  --source /private/rook-exports \
+  --manifest frontend/scripts/pending-rook-character.json \
+  --server-identity --upload --verify-remote
+```
+
+This command validates the GLB and publishes its immutable
+`staging/objects/<sha256>` key. It does not create a second named browsing copy.
+Record the catalog commit, actual byte count and complete remote SHA-256
+verification. A GitHub deployment receipt or an authorization ticket is not an
+object upload receipt.
+
+After successful verification, rename the pending catalog to
+`frontend/scripts/staging-rook-character.json`, add that path to the private
+catalog registry, and merge the focused activation change. Verify the staging
+request's returned bytes and the displayed Rook separately. Keep model bytes,
+source textures, Blender masters and private transfer credentials outside
+public Git and frontend bundles. Do not promote this asset to production.

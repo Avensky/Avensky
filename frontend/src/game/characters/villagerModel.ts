@@ -4,7 +4,7 @@ import {
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { aimDriverJoint, driverArm } from "./garageEmotes";
 import { ROOK_ID, VILLAGER_ID, type CharacterLook } from "./characterCatalog";
-import { addVillagerFaceShapes, prepareVillagerFaceColors, prepareVillagerFaceLook } from "./villagerFace";
+import { addVillagerFaceShapes, driverEyeFit, prepareVillagerFaceColors, prepareVillagerFaceLook } from "./villagerFace";
 import { prepareVillagerFaceAccessories } from "./villagerFaceAccessories";
 import { cockpitWardrobe } from "./cockpitWardrobe";
 import { clothingColors, clothingPieceFor, type ClothingPiece } from "./clothingPieces";
@@ -32,6 +32,7 @@ import { getWardrobeGarment, wardrobeGarmentModelUrl, wardrobeRemovalPieces, war
 import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
 import { prepareBodyTattoo } from "./bodyTattoo";
 import { shareCharacterSkeletons } from "./characterSkeletons";
+import { applyRookDorianColors, prepareRookDorian, prepareRookIrisColors } from "./rookDorian";
 
 export function villagerModelUrl(look: CharacterLook, kind: "garage" | "portrait" = "garage", villageKind = kind) {
   if (look.character.id === ROOK_ID) return kind === "portrait" ? __ROOK_PORTRAIT_URL__ : __ROOK_MODEL_URL__;
@@ -78,6 +79,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 } = {}) {
   const root = clone(scene);
   root.name = female ? "garage-villager-female" : "garage-villager-male";
+  const rookDorian = prepareRookDorian(root);
   const disposeLining = prepareWardrobeLining(root);
   const disposeSkirt = prepareWardrobeSkirt(root);
   const disposeShoes = female ? prepareVillageShoes(root) : undefined;
@@ -118,7 +120,11 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const hairDyes = new Map<MeshStandardMaterial, ReturnType<typeof prepareHairDye>>();
   for (const part of [root, detachedCorset?.group]) part?.traverse(object => {
     if (!(object instanceof Mesh)) return;
-    if (object instanceof SkinnedMesh) skeletons.add(object.skeleton);
+    if (object instanceof SkinnedMesh) {
+      skeletons.add(object.skeleton);
+      // Geometry and textures are immutable; every actor owns its face weights.
+      if (object.morphTargetInfluences) object.morphTargetInfluences = [...object.morphTargetInfluences];
+    }
     const piece = clothingPieceFor(object);
     if (piece) { object.userData.clothingPiece = piece; if (!pieceMaterials.has(piece)) pieceMaterials.set(piece, new Map()); }
     if (piece === "skirt" || piece === "underskirt") {
@@ -161,7 +167,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const skirtRoom = skirtRadius === undefined || (fullBody && removedClothing.includes("skirt"))
     ? undefined : MathUtils.clamp(skirtRadius - .23, 0, .12);
   root.userData.skirtHandRoom = skirtRoom;
-  const releaseFaceShapes = addVillagerFaceShapes(root, female, animateFace);
+  const releaseFaceShapes = rookDorian ? () => {} : addVillagerFaceShapes(root, female, animateFace);
   const applyFaceLook = prepareVillagerFaceLook(root);
   const wardrobe = prepareWardrobe(root);
   const trialGarments = female ? prepareWardrobeGarments(root, garments, fullBody, detachedCorset, removedClothing) : undefined;
@@ -188,7 +194,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     }
   }
   const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
-  const applyFaceColors = prepareVillagerFaceColors(materials.values(), female);
+  const applyFaceColors = rookDorian ? prepareRookIrisColors(root) : prepareVillagerFaceColors(materials.values(), female);
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
   const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
@@ -196,7 +202,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     ? prepareCurlyScalp(curlyScalp, face, curlAtlas, Boolean(fittedHair?.userData.manePeak))
     : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
   if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
-  const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes);
+  const faceAccessories = prepareVillagerFaceAccessories(root, female, wetEyes, driverEyeFit(root, female));
   for (const side of ["l", "r"] as const) {
     const joints = driverArm(root, side);
     if (!joints) continue;
@@ -238,14 +244,14 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 
   cockpitWardrobe(root);
   root.updateMatrixWorld(true);
-  const shoes = root.getObjectByName(female ? "CLOTH_FEET_SHOES" : "CLOTH_FEET_BOOTS");
+  const shoes = rookDorian ? root.getObjectByName("Rook_Shoes") : root.getObjectByName(female ? "CLOTH_FEET_SHOES" : "CLOTH_FEET_BOOTS");
   const grounded = removedClothing.includes("shoes") ? root.getObjectByName("fitting-room-body") ?? shoes : shoes;
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
   shareCharacterSkeletons(detachedCorset ? [root, detachedCorset.group] : [root], skeletons, actorBody?.skeleton);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
-    hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway,
+    hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian,
     fitHair() {
       if (mia && actorBody && !releaseMiaFit) {
         releaseMiaFit = fitMiaPonytail(mia, root, fullBody ?? actorBody);
@@ -281,6 +287,13 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 }
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+  if (model.rookDorian) {
+    applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
+    model.applyFaceColors(look);
+    model.faceAccessories.setGlasses(look.appearance.glasses);
+    model.faceAccessories.setColors(clothingColors(look, "glasses"));
+    return;
+  }
   const harborDress = look.outfit.id === "dockwear" && !look.wardrobe;
   const savedWardrobe = look.wardrobe && model.detachedCorset && look.corset
     ? { ...look.wardrobe, waist: look.corset.waist } : look.wardrobe;

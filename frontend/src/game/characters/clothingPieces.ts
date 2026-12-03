@@ -4,6 +4,7 @@ import { characterAppearance, characterLook, VILLAGER_ID, type CharacterChoice, 
 import type { LacedBodiceFinish } from "./lacedBodiceAppearance";
 import { resolveWardrobe, UNDERBUST_WARDROBE_SET } from "./wardrobe";
 import { getWardrobeGarment, wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces } from "./wardrobeGarments";
+import { ROOK_STARTER_PIECES, rookDorianEnabled } from "./rookDorian";
 
 export const UNDERWEAR_PIECES = ["bra", "briefs"] as const;
 export type UnderwearPiece = typeof UNDERWEAR_PIECES[number];
@@ -30,6 +31,13 @@ export function clothingColorKey(choice: Pick<CharacterChoice, "outfit" | "wardr
   return `${variant}:${piece}`;
 }
 export function clothingColors(look: CharacterLook, piece: ClothingPiece) {
+  // Shirt replaces the old coat on Rook. Both keys address the same saved
+  // color across the replacement and its stock fallback, without a migration.
+  if (look.character.id === "jules-okafor" && (piece === "shirt" || piece === "coat")) {
+    const colors = look.appearance.item_colors;
+    const shirt = colors?.[`${look.outfit.id}:shirt`], coat = colors?.[`${look.outfit.id}:coat`];
+    return shirt && coat ? { ...coat, ...shirt } : shirt ?? coat;
+  }
   return look.appearance.item_colors?.[clothingColorKey({
     outfit: look.outfit.id, wardrobe: look.wardrobe, appearance: look.appearance, garments: look.garments,
     wardrobeTrial: look.corset,
@@ -51,9 +59,14 @@ export function underwearColors(look: CharacterLook, piece: UnderwearPiece): Req
 
 export function withClothingColors(choice: CharacterChoice, piece: ClothingPiece, colors?: PieceColors, variant?: string): CharacterChoice {
   const item_colors = { ...choice.appearance?.item_colors };
-  const key = variant ? `${variant}:${piece}` : clothingColorKey(choice, piece);
-  if (colors) item_colors[key] = { ...item_colors[key], ...colors };
+  const rookTop = choice.id === "jules-okafor" && (piece === "shirt" || piece === "coat");
+  const key = variant || rookTop ? `${variant ?? choice.outfit}:${piece}` : clothingColorKey(choice, piece);
+  const alias = rookTop ? `${variant ?? choice.outfit}:${piece === "shirt" ? "coat" : "shirt"}` : undefined;
+  const existing = rookTop ? { ...item_colors[`${variant ?? choice.outfit}:coat`], ...item_colors[`${variant ?? choice.outfit}:shirt`] }
+    : item_colors[key];
+  if (colors) item_colors[key] = { ...existing, ...colors };
   else delete item_colors[key];
+  if (alias) delete item_colors[alias];
   return { ...choice, appearance: { ...characterAppearance(choice), item_colors: Object.keys(item_colors).length ? item_colors : undefined } };
 }
 
@@ -64,24 +77,25 @@ export function braFitsWith(pieces: readonly ClothingPiece[], corsetSet?: string
 
 export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
   const female = choice.id === VILLAGER_ID;
+  const dorian = rookDorianEnabled(choice.id);
   const look = characterLook(choice);
   const wardrobe = look?.wardrobe;
-  const removed = look?.removedClothing ?? [];
+  const removed = dorian ? [] : look?.removedClothing ?? [];
   const corset = look?.corset;
   let pieces: ClothingPiece[] = female ? wardrobe
     ? ["corset", "skirt", "shoes", "hat"]
     : ["corset", "skirt", "sleeves", "underskirt", "shoes", "hat", "belt", ...((choice.appearance?.accent || choice.outfit === "shop-crew") ? ["bow" as const] : [])]
-    : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
-  if (corset) {
+    : dorian ? [...ROOK_STARTER_PIECES] : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
+  if (corset && female) {
     pieces = pieces.filter(piece => !wardrobeGarmentReplacements.top.some(replaced => replaced === piece));
     pieces.unshift("corset");
   }
-  const garments = Object.values(look?.garments ?? {}).map(getWardrobeGarment).filter(item => item !== undefined);
+  const garments = female ? Object.values(look?.garments ?? {}).map(getWardrobeGarment).filter(item => item !== undefined) : [];
   if (garments.length) {
     const replaced = new Set<ClothingPiece>(garments.flatMap(wardrobeReplacedPieces));
     pieces = [...new Set([...pieces.filter(piece => !replaced.has(piece)), ...garments.map(item => item.piece)])];
   }
-  if (!female && choice.appearance?.headwear === "hat") pieces.push("hat");
+  if (!female && !dorian && choice.appearance?.headwear === "hat") pieces.push("hat");
   if (choice.appearance?.glasses && choice.appearance.glasses !== "none") pieces.push("glasses");
   if (choice.prop === "shop-bag") pieces.push("bag");
   const hidden = new Set<ClothingPiece>(removed.flatMap(slot => wardrobeRemovalPieces[slot]));

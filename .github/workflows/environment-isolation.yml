@@ -21,6 +21,9 @@ on:
       - "frontend/tests/uri-prologue*.test.mjs"
       - "frontend/tests/uri-character*.test.mjs"
       - "frontend/tests/fixtures/uri-character.mjs"
+      - "frontend/src/game/characters/driverAppearance.ts"
+      - "frontend/tests/driver-appearance.test.mjs"
+      - "frontend/tests/fixtures/driver-appearance.json"
       - "frontend/tests/deployment-environment.test.mjs"
       - "frontend/tests/session-recovery.test.mjs"
       - "frontend/tests/staging-session-close.test.mjs"
@@ -52,6 +55,7 @@ on:
       - "avenlab-server/src/server.rs"
       - "avenlab-server/src/server/**"
       - "avenlab-server/src/alpha/character.rs"
+      - "avenlab-server/src/alpha/character/**"
       - "avenlab-server/src/alpha/progression.rs"
       - "avenlab-server/src/harbor_delivery.rs"
       - "avenlab-server/src/uri.rs"
@@ -85,6 +89,8 @@ jobs:
           node-version: "24"
       - name: Verify environment-specific WebSocket routing
         run: node --test frontend/tests/deployment-environment.test.mjs
+      - name: Verify the occupied-driver appearance contract
+        run: node --test frontend/tests/driver-appearance.test.mjs
       - name: Install frontend dependencies
         run: npm --prefix frontend ci
       - name: Type-check frontend integration
@@ -137,6 +143,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml deployment_env::tests
       - name: Verify account migration and outfit recovery
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml account_survives_a_restart
+      - name: Verify the occupied-driver palette matches the browser
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml gameplay_palette_matches_the_browser_without_fitting_assets
       - name: Verify shared delivery claims, persistence and map revisions
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::quests
       - name: Verify staging admission and active-session replacement

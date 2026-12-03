@@ -124,6 +124,30 @@ export function vesperActorUrls(asset: ReturnType<typeof findVillagerModel>, roo
   return { model: garage ?? portrait, portrait: portrait ?? garage };
 }
 
+export const rookDorianModelUrl = "/models/characters/male/rook/rook-dorian.v1.glb";
+
+export function rookActorUrls(asset: ReturnType<typeof findVillagerModel>, root = publicRoot, hasModel = hasCharacterModel) {
+  // Keep the stock actor available for an interrupted or invalid private-asset
+  // load. Selective checkouts may contain only its playable/portrait tiers.
+  const base = bundledVillagerPath("male");
+  const installed = (kind: "garage" | "portrait") => {
+    const path = `${base}.${kind}.glb`;
+    return hasModel(new URL(path, root)) ? `/${path}` : null;
+  };
+  const garage = characterLod(asset, "garage", hasModel) ?? asset?.sourceUrl ?? installed("garage");
+  const portrait = characterLod(asset, "portrait", hasModel) ?? asset?.sourceUrl ?? installed("portrait");
+  const fallback = garage ?? portrait;
+  // During a staging build hasModel reads the sealed release, not the local
+  // filesystem. A pending catalog must not make an unverified object active.
+  const dorian = hasModel(new URL(rookDorianModelUrl.slice(1), root));
+  return {
+    model: dorian ? rookDorianModelUrl : fallback,
+    portrait: dorian ? rookDorianModelUrl : portrait ?? garage,
+    dorian,
+    fallbacks: dorian && fallback ? { [rookDorianModelUrl]: fallback } : {},
+  };
+}
+
 const packedPortraitPath = characterPath + "portraits-generated/";
 export const packedPortraitDirectory = new URL(packedPortraitPath, publicRoot);
 

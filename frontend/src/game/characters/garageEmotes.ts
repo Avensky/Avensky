@@ -5,7 +5,7 @@ import {
   AnimationClip, Bone, BooleanKeyframeTrack, Euler, NumberKeyframeTrack, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack,
   type Object3D,
 } from "three";
-import { driverFaceTargets, VILLAGER_EYES } from "./villagerFace";
+import { driverEyeFit, driverFaceTargets } from "./villagerFace";
 import { availableVictoryEmotes } from "./victoryEmotes";
 import { availablePlayfulEmotes } from "./playfulEmotes";
 import { availableShyEmotes, QUIET_THANK_YOU } from "./shyEmotes";
@@ -321,7 +321,7 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
     .multiply(head.getWorldQuaternion(new Quaternion())).invert();
   const makeupAnchors = hasHeadProp && (() => {
     const stylized = root.name.endsWith("-stylized");
-    const face = VILLAGER_EYES[root.name.endsWith("-male") ? "male" : "female"];
+    const face = driverEyeFit(root);
     const restHead = root.worldToLocal(head.getWorldPosition(new Vector3()));
     return {
       lips: new Vector3(0, stylized ? 1.496 : face.lip, stylized ? .110 : face.z + .019).sub(restHead),
@@ -331,7 +331,8 @@ export function buildEmoteClips(root: Object3D, emotes: readonly Emote[], props?
   let lipAnchor: Vector3 | undefined;
   if (head && emotes.some(emote => emote.keys.some(([, pose]) => pose.rightAtLips))) {
     const restHead = root.worldToLocal(head.getWorldPosition(new Vector3()));
-    const lips = root.localToWorld(new Vector3(0, restHead.y - .014, .105));
+    const face = root.userData.rookFaceFit ? driverEyeFit(root) : undefined;
+    const lips = root.localToWorld(new Vector3(0, face?.lip ?? restHead.y - .014, face ? face.z + .019 : .105));
     lipAnchor = head.worldToLocal(lips);
   }
   const hairContact = head && emotes.some(emote => emote.keys.some(([, pose]) => pose.rightAtHair)) ? {

@@ -13,6 +13,8 @@ import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairSty
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
+import { rookDorianEnabled } from "../characters/rookDorian";
+import { useRookDorian } from "../characters/rookVisualState";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
 import { PersonalityPoints } from "./PersonalityPoints";
@@ -24,7 +26,9 @@ import "./characterCreator.css";
 
 export const CREATOR_STEPS = ["gender", "looks", "skin", "hairstyle", "hair", "eyes", "makeup", "personality"] as const;
 export type CreatorStep = typeof CREATOR_STEPS[number];
-const headerStops = ["back", ...CREATOR_STEPS] as const;
+export function creatorSteps(characterId: string): readonly CreatorStep[] {
+  return rookDorianEnabled(characterId) ? CREATOR_STEPS.filter(step => step !== "makeup") : CREATOR_STEPS;
+}
 const labels: Record<CreatorStep, string> = {
   gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", eyes: "Eyes", makeup: "Makeup", personality: "Personality",
 };
@@ -52,7 +56,9 @@ type Props = {
 
 export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, onBody, style, onStyle, onPreviewStyle,
   name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild, voiceBody, voice, suggestedVoice, onVoice, voicePace, onVoicePace }: Props) {
-  const index = CREATOR_STEPS.indexOf(step);
+  const steps = creatorSteps(choice.id);
+  const headerStops: readonly (CreatorStep | "back")[] = ["back", ...steps];
+  const index = steps.indexOf(step);
   const final = step === "personality";
   const panel = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLDivElement>(null);
@@ -87,9 +93,11 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }
   const scope = useId();
   const faceOptions = choice.id === VILLAGER_ID ? CHARACTER_APPEARANCE_OPTIONS.face_shape : CHARACTER_APPEARANCE_OPTIONS.face_shape.slice(0, 1);
+  const dorian = useRookDorian(choice.id);
+  useEffect(() => { if (dorian && step === "makeup") onStep("personality"); }, [dorian, step, onStep]);
 
   function go(next: CreatorStep) {
-    if (busy) return;
+    if (busy || !steps.includes(next)) return;
     if (next === step) {
       if (document.activeElement === backButton.current) selectedOption()?.focus({ preventScroll: true });
       return;
@@ -104,7 +112,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }
   function advance() {
     if (busy || hairPending) return;
-    if (!final) go(CREATOR_STEPS[index + 1]);
+    if (!final) go(steps[index + 1]);
     else if (canSubmit) onSubmit();
   }
 
@@ -214,7 +222,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       <AngledHeaderLeft leading={<GarageBrandTab ref={backButton} className="creator-back"
         aria-label={inspectedHair ? "Back to hairstyles" : final && buildSection ? "Back to character build" : "Back to character selection"} disabled={busy} onPress={back} />}>
         <nav className="angled-header-tabs" role="tablist" aria-label="Character creation steps">
-          {CREATOR_STEPS.map(key => <AngledGameTab key={key} id={scope + key} aria-label={labels[key]}
+          {steps.map(key => <AngledGameTab key={key} id={scope + key} aria-label={labels[key]}
             aria-controls={scope + "-panel"} selected={step === key} disabled={busy} onPress={() => go(key)}>
             {labels[key]}
           </AngledGameTab>)}

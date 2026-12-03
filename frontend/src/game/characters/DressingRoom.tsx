@@ -14,6 +14,7 @@ import type { WardrobeTilePreview } from "./WardrobeThumbnail";
 import { ApparelItemArt } from "./ApparelItemArt";
 import { apparelGarmentArt, apparelLayerArt } from "./apparelArt";
 import { SavedOutfits } from "./SavedOutfits";
+import { useRookDorian } from "./rookVisualState";
 import "./dressingRoom.css";
 import "./apparel.css";
 
@@ -173,9 +174,20 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const piece = camera !== "Selected item" && garments?.dress && pieces.includes("dress") ? "dress"
     : pieces.includes(selectedPiece) ? selectedPiece : pieces[0];
   const female = choice.id === VILLAGER_ID;
-  const categories = CATEGORIES.filter(item => ACCESSORY_CATEGORIES.has(item.id) === accessories && (female || !("femaleOnly" in item)));
+  const dorian = useRookDorian(choice.id);
+  const categories = CATEGORIES.filter(item => ACCESSORY_CATEGORIES.has(item.id) === accessories
+    && (female || !("femaleOnly" in item) || (dorian && ["tops", "trousers", "belts"].includes(item.id)))
+    && !(dorian && item.id === "headwear"));
+  const categoryAvailable = !openCategory || categories.some(item => item.id === openCategory);
+  useLayoutEffect(() => {
+    if (categoryAvailable) return;
+    // A settled legacy fallback may not provide the opened starter category.
+    // Retire that panel without changing the saved outfit or its dyes.
+    setEntry(undefined); setOpenCategory(undefined); setInspectedId(undefined);
+    setColorOpen(false); setCollection(undefined);
+  }, [categoryAvailable]);
   const hasAuthoredMale = choice.id === ROOK_ID && Boolean(__ROOK_MODEL_URL__);
-  const upperPiece = female ? "corset" : "coat";
+  const upperPiece = female ? "corset" : dorian ? "shirt" : "coat";
   const categoryFocus: Record<Category, WardrobeFocus> = {
     outfits: garments?.dress ? "Full body" : upperPiece, saved: "Full body", underwear: "Full body",
     corsets: "corset", tops: "shirt", bottoms: "skirt", trousers: "pants", bows: "bow",
@@ -257,10 +269,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     const garment = getWardrobeGarment(item.id);
     const preset = garment?.outfit ? garment : undefined;
     const installed = !preset || Boolean(wardrobeGarmentModelUrl(preset, "garage"));
-    const selected = !wardrobe && !corset && !choice.garments && !choice.removedClothing?.length && outfit.id === item.id;
+    const selected = (dorian || (!wardrobe && !corset && !choice.garments && !choice.removedClothing?.length)) && outfit.id === item.id;
     return {
-      id: item.id, label: item.name, section: preset?.section ?? (female ? "Dresses" : "Complete outfits"), icon: "outfits",
-      description: preset?.outfit?.description ?? OUTFIT_DESCRIPTIONS[item.id], pieces: "outfit",
+      id: item.id, label: dorian ? item.id === "race-crew" ? "Race crew" : "Night run" : item.name,
+      section: preset?.section ?? (female ? "Dresses" : "Complete outfits"), icon: "outfits",
+      description: dorian ? "A fitted shirt, trousers, leather belt and shoes. Customize each piece's color."
+        : preset?.outfit?.description ?? OUTFIT_DESCRIPTIONS[item.id], pieces: "outfit",
       selected: installed && selected, color: item.jacket, accent: item.trim, focus: preset ? "Full body" : undefined,
       unavailable: installed ? undefined : "Pack not installed",
       remove: selected && preset ? () => onTryOn(setWardrobeRemoval(choice, "dress", true)) : undefined,
@@ -292,6 +306,12 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     onTryOn({ ...choice, removedClothing: [...new Set([...(choice.removedClothing ?? []), ...OUTFIT_LAYERS])] });
     inspectItem(undefined);
     focusView("Full body");
+  }
+
+  function starterItem(piece: "shirt" | "pants" | "belt" | "shoes", label: string, section: string, icon: Icon, layer: ClothingLayer): Item[] {
+    return dorian ? [{ id: `starter-${piece}`, label, section, icon, layer, selected: true, included: true,
+      description: "Part of the starter outfit. Customize its color.", pieces: [piece], focus: piece,
+      preview: { kind: "outfit", choice, piece } }] : [];
   }
 
   const allItems: Record<Category, Item[]> = {
@@ -336,9 +356,9 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           ? next => ({ ...next, wardrobeTrial: undefined, wardrobeEase: undefined }) : undefined,
       };
     }) : [],
-    tops: [],
-    bottoms: [], trousers: [],
-    footwear: female ? [] : [{ id: "outfit-shoes", label: "Outfit boots", section: "Shoes", icon: "footwear", selected: !removedClothing.includes("shoes"),
+    tops: starterItem("shirt", "Starter shirt", "Shirts", "tops", "Middle"),
+    bottoms: [], trousers: starterItem("pants", "Starter trousers", "Trousers", "trousers", "Outer"),
+    footwear: female ? [] : dorian ? starterItem("shoes", "Starter shoes", "Shoes", "footwear", "Overwear") : [{ id: "outfit-shoes", label: "Outfit boots", section: "Shoes", icon: "footwear", selected: !removedClothing.includes("shoes"),
       preview: { kind: "outfit", choice: setWardrobeRemoval(choice, "shoes", false), piece: "shoes" },
       pieces: ["shoes"], included: true, layer: "Overwear", focus: "shoes",
       choose: removedClothing.includes("shoes") ? () => onTryOn(setWardrobeRemoval(choice, "shoes", false)) : undefined }],
@@ -346,7 +366,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       : hasAuthoredMale ? [] : options("headwear", "Hats", "headwear"),
     bows: [],
     glasses: options("glasses", "Glasses", "glasses"),
-    harnesses: [], belts: [], bracers: [],
+    harnesses: [], belts: starterItem("belt", "Starter belt", "Belts", "belt", "Overwear"), bracers: [],
     props: [
       { id: "empty-hands", label: "Empty hands", section: "Handheld props", icon: "props", focus: "Hands", selected: !choice.prop, choose: () => onPreviewProp({ ...choice, prop: undefined }) },
       { id: "shop-bag", label: "Shop bag", section: "Handheld props", icon: "props", focus: "bag", description: "Carry a shop bag to use the bag emotes.", pieces: ["bag"], selected: choice.prop === "shop-bag", choose: () => onPreviewProp({ ...choice, prop: "shop-bag" }),
@@ -690,7 +710,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
             </div>}
           </section>;
         })}
-        {catalogOpen && entry === "Middle" && category === "tops" && <WardrobePackPicker />}
+        {female && catalogOpen && entry === "Middle" && category === "tops" && <WardrobePackPicker />}
         {entry === "Outfits" && category === "outfits" && female && <div className="dressing-layer-options" data-controller-row>
           <button type="button" className="menu-control" data-remove-outfit disabled={outfitRemoved} onClick={removeOutfit}>Remove outfit</button>
         </div>}

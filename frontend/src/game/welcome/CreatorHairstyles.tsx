@@ -30,6 +30,7 @@ import { importHairFile, restoreHairFile, sharedHairAvailable, type HairExport }
 import { GameButton } from "../../components/GameButton";
 import { DEFAULT_HAIR_GROOM, type HairGroom } from "../characters/fittedWardrobe/hairGroom";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
+import { useRookDorian } from "../characters/rookVisualState";
 import { CreatorOption } from "./CreatorOption";
 import "./creatorHairstyles.css";
 
@@ -53,6 +54,7 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
   onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void; busy: boolean; scope?: "roster" | "catalog";
 }) {
   const appearance = characterAppearance(choice);
+  const dorian = useRookDorian(choice.id);
   const styles = useMemo(() => availableHairStyles(choice.id), [choice.id]);
   const portraits = useMemo(() => {
     const outfit = CHARACTERS.find(character => character.id === choice.id)?.outfits[0].id;
@@ -134,7 +136,7 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
     }
   }
   function portrait(style: typeof styles[number], index: number) {
-    const photo = style.id === "natural" ? choice.id === ROOK_ID ? maleCut : femaleBraid
+    const photo = style.id === "natural" ? choice.id === ROOK_ID ? dorian ? undefined : maleCut : femaleBraid
       : style.id === "Flora_01" && showingWaves ? wavePhoto : cutPhotos[style.id];
     return photo
       ? <span className="profile-portrait-frame" aria-hidden="true"><img className="character-portrait character-portrait--model"

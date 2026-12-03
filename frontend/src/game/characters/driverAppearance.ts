@@ -51,6 +51,7 @@ export function driverAppearance(choice: CharacterChoice | null | undefined): Dr
   };
   const dress = female && !choice.wardrobe && !["dockwear", "shop-crew"].includes(choice.outfit);
   const hat = !dress && (character.id === "mara-vega" || appearance?.headwear === "hat");
+  const top = pieceColor(dress ? "dress" : female ? "corset" : "coat", original ? authored?.top ?? fabric : fabric);
   return {
     body: female ? "female" : "male",
     skin: optionColor("skin", female ? "#d49673" : "#95553d"),
@@ -58,7 +59,8 @@ export function driverAppearance(choice: CharacterChoice | null | undefined): Dr
     hairStyle: female && appearance?.hair !== "cropped" ? "long" : "short",
     headwear: hat ? "hat" : "none",
     headwearColor: pieceColor("hat", "#e7cda0"),
-    top: pieceColor(dress ? "dress" : female ? "corset" : "coat", original ? authored?.top ?? fabric : fabric),
+    // Rook's starter shirt and legacy coat share the saved top color.
+    top: female ? top : pieceColor("shirt", top),
     bottom: pieceColor(dress ? "dress" : female ? "skirt" : "pants", original ? authored?.bottom ?? fabric : fabric),
   };
 }

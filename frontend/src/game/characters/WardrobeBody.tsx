@@ -4,6 +4,7 @@ import { ItemPreviewActions, WardrobeBackArrow, type ItemActions } from "./Wardr
 import "../welcome/characterCreator.css";
 import { CreatorColors } from "../welcome/CreatorColors";
 import { creatorColorChannels, colorChannelLabels, type ColorChannel } from "../welcome/creatorColorChannels";
+import { useRookDorian } from "./rookVisualState";
 import { CreatorHairstyles } from "../welcome/CreatorHairstyles";
 import { CreatorOption } from "../welcome/CreatorOption";
 import { BodyFeaturePreview } from "./BodyFeaturePreview";
@@ -47,11 +48,12 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   const panel = useRef<HTMLElement>(null);
   const focusTarget = useRef<string>(null);
   const appearance = characterAppearance(choice);
+  const dorian = useRookDorian(choice.id);
   const groom = appearance.hair_groom ?? DEFAULT_HAIR_GROOM;
   const look = characterLook(choice);
   const style = installedHairStyles(choice.id).find(item => item.id === appearance.hair);
   const colorStep = section && section !== "hairstyle" && section !== "tattoo" ? section : null;
-  const channels = colorStep ? creatorColorChannels(colorStep, appearance.hair) : [];
+  const channels = colorStep ? creatorColorChannels(colorStep, appearance.hair, choice.id) : [];
   const field = channels.length === 1 ? channels[0] : channel;
   const chooseChannel = channels.length > 1 && !field;
   const sectionTitle = section ? sections[section] : "Body";
@@ -85,6 +87,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   }
 
   useImperativeHandle(navigation, () => ({ back }));
+  useLayoutEffect(() => { if (dorian && (section === "tattoo" || section === "makeup")) setSection(null); }, [dorian, section]);
   useLayoutEffect(() => { focusWardrobeFeature(section); }, [section]);
   useLayoutEffect(() => () => focusWardrobeFeature(null), []);
   useLayoutEffect(() => {
@@ -135,7 +138,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     </header>}
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
-        {(Object.keys(sections) as BodySection[]).map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]}
+        {(Object.keys(sections) as BodySection[]).filter(id => !dorian || (id !== "tattoo" && id !== "makeup")).map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]}
           note={id === "tattoo" && !tattoosAvailable ? "Server update required" : undefined}
           data-body-section={id} disabled={disabled || (id === "tattoo" && !tattoosAvailable)} onPress={() => openSection(id)} />)}
       </div>

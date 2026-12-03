@@ -36,6 +36,8 @@ import { usePreparedHero } from "./usePreparedHero";
 import { useUIStore } from "../../store/menus/uiStore";
 import type { WardrobeRemoval } from "./wardrobeGarments";
 import { resolveWardrobePreview, type WardrobeAssetSources, type WardrobeAssetTier, type WardrobePreview } from "./wardrobePreviewAssets";
+import { rookDorianRoot } from "./rookDorian";
+import { commitRookVisual } from "./rookVisualState";
 
 const DRIVER_TILT: [number, number, number] = [-.095, -.16, -.045];
 type WardrobeAssetListener = (url: string, scene: Object3D | null | undefined) => void;
@@ -96,6 +98,13 @@ function VillagerDriver({ url: preferredUrl, look, kind, villageKind, fallback, 
   // A late optional hair or clothing download can prepare a different skeleton.
   // Finish boarding on the dressed rig the player saw walk up to the door.
   if (preview !== active && (!boarding || active?.look.character.id !== look.character.id)) setActive(preview);
+  useLayoutEffect(() => {
+    // Publish only the committed, requested actor. The handoff can render an
+    // outgoing and incoming ReadyVillager together, so neither child owns this
+    // capability. A portrait or a world NPC must not change the editor catalog.
+    if ((playback.rosterPreview || playback.previewPacks) && look.character.id === ROOK_ID
+      && active?.look.character.id === look.character.id) commitRookVisual(Boolean(rookDorianRoot(active.scene)));
+  }, [active, look.character.id, playback.rosterPreview, playback.previewPacks]);
   const failedRig = scene === null && active && active.look.character.id !== look.character.id;
   const onSettled = playback.onSettled;
   useLayoutEffect(() => {
