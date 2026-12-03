@@ -15,7 +15,9 @@ export function gownOuterSurface(source: BufferGeometry, layout: "ribbon-panels"
     return i;
   }
   const seams = new Map<string, number>();
-  for (let i = 0; i < position.count; i++) {
+  // The court silk strips touch the bodice at UV seams. Keep those patterns
+  // separate so the entire strip can be removed right up to the armhole.
+  if (layout === "ribbon-panels") for (let i = 0; i < position.count; i++) {
     const key = [position.getX(i), position.getY(i), position.getZ(i)].map(n => Math.round(n * 1e5)).join(",");
     const twin = seams.get(key);
     if (twin === undefined) seams.set(key, i);
@@ -47,15 +49,15 @@ export function gownOuterSurface(source: BufferGeometry, layout: "ribbon-panels"
     panel.faces.push(ia, ib, ic);
   }
   const faces: number[] = [];
-  let joinedSleeves = false;
+  let left = false, right = false;
   for (const panel of islands.values()) {
     if (layout === "court-overdress") {
-      // A continuous shell reaches both cuffs. False facings reach only one
-      // sleeve. The bodice facings reach neither cuff and stay in place.
-      const left = panel.faces.some(i => position.getX(i) > .23);
-      const right = panel.faces.some(i => position.getX(i) < -.23);
-      if (left !== right) continue;
-      joinedSleeves ||= left && right;
+      const reachesLeft = panel.faces.some(i => position.getX(i) > .23);
+      const reachesRight = panel.faces.some(i => position.getX(i) < -.23);
+      if (reachesLeft && reachesRight) return;
+      left ||= reachesLeft;
+      right ||= reachesRight;
+      if (reachesLeft || reachesRight) continue;
     } else {
       const axis = panel.center.multiplyScalar(3 / panel.faces.length);
       // Cuffs wrap their own arm. Front and back skirt panels wrap the torso axis.
@@ -64,6 +66,6 @@ export function gownOuterSurface(source: BufferGeometry, layout: "ribbon-panels"
     }
     for (const vertex of panel.faces) faces.push(vertex);
   }
-  if (!faces.length || faces.length === index.count || (layout === "court-overdress" && !joinedSleeves)) return;
+  if (!faces.length || faces.length === index.count || (layout === "court-overdress" && !(left && right))) return;
   return source.clone().setIndex(faces);
 }

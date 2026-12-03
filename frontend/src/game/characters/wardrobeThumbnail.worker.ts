@@ -1,3 +1,4 @@
+import { rebuildCourtSleeves } from "./dressSleeves";
 import { matchGarmentPanelDyes } from "./garmentPanelDyes";
 import { applyFrontLacedTrim } from "./frontLacedTrousers";
 import { LoadingManager, Vector3, type Object3D } from "three";
@@ -61,6 +62,7 @@ export async function renderWardrobeThumbnail(job: WardrobePortraitJob) {
     }
     const source = await loadPortraitAsset(loader, job.modelUrl);
     applyFrontLacedTrim(source);
+    rebuildCourtSleeves(source);
     matchGarmentPanelDyes(source);
     return await renderPortraitImage(source, frameItem(source, job.nodes), 256);
   } finally {
