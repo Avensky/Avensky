@@ -1,6 +1,7 @@
 import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D } from "three";
 import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
+import { rookDorianRoot, type RookFaceFit } from "./rookDorian";
 
 const FACE_SHAPES = ["smile", "brow", "blink"] as const;
 const VESPER_SOFT_CONTOUR = "vesper-soft-contour";
@@ -12,6 +13,10 @@ export const VILLAGER_EYES = {
   male: { x: .0282, y: 1.7219, z: .1105, radius: .0066, lip: 1.648 },
 };
 const faceMesh = (root: Object3D) => root.getObjectByName("HEAD_FACE4") ?? root.getObjectByName("HEAD_WARRIOR");
+
+export function driverEyeFit(root: Object3D, female = !root.name.endsWith("-male")): RookFaceFit {
+  return root.userData.rookFaceFit ?? VILLAGER_EYES[female ? "female" : "male"];
+}
 
 /** Use bind-pose position so color follows the skinned eyes and brows. */
 export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMaterial>, female: boolean) {
@@ -247,10 +252,16 @@ export function prepareVillagerFaceLook(root: Object3D) {
 
 export function driverFaceTargets(root: Object3D, shape: FaceShape) {
   const targets: { mesh: SkinnedMesh; index: number }[] = [];
-  faceMesh(root)?.traverse(mesh => {
+  const native = rookDorianRoot(root);
+  const channels = native ? shape === "blink" ? ["eyeBlinkLeft", "eyeBlinkRight"]
+    : shape === "smile" ? ["mouthSmileLeft", "mouthSmileRight"]
+      : shape === "brow" ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"] : [] : [shape];
+  (native ?? faceMesh(root))?.traverse(mesh => {
     if (!(mesh instanceof SkinnedMesh)) return;
-    const index = mesh.morphTargetDictionary?.[shape];
-    if (index !== undefined && mesh.morphTargetInfluences) targets.push({ mesh, index });
+    for (const channel of channels) {
+      const index = mesh.morphTargetDictionary?.[channel];
+      if (index !== undefined && mesh.morphTargetInfluences) targets.push({ mesh, index });
+    }
   });
   return targets;
 }

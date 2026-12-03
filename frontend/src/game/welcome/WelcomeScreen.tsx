@@ -11,7 +11,7 @@ import { savedCharacterAppearance, useSocialStore, type PlayerProfile } from "..
 import { formatCharacterName } from "../characters/characterName";
 import { CHARACTERS, characterAppearance, characterLook, ROOK_ID, type CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_STYLES, applyCreatorWardrobe, creatorChoice, type CharacterBody } from "../characters/characterStyles";
-import { CharacterCreator, CREATOR_STEPS } from "./CharacterCreator";
+import { CharacterCreator, CREATOR_STEPS, creatorSteps } from "./CharacterCreator";
 import { emptyBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
 import { suggestCharacterVoice, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { markNewGarageStory } from "../dialogue/garageStory";
@@ -259,7 +259,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
     clearFeedback();
     if (step === "register" && newPlayer) { setStep("create"); return; }
     if (screen === "create") {
-      const previous = CREATOR_STEPS[CREATOR_STEPS.indexOf(creatorStep) - 1];
+      const steps = creatorSteps(creation.choice.id);
+      const previous = steps[steps.indexOf(creatorStep) - 1];
       if (!leaveCreator && previous) { changeCreatorStep(previous); return; }
       if (player) { setStep("characters"); return; }
     }

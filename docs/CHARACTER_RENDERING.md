@@ -69,6 +69,13 @@ replaced stock parts. Do not blanket-hide additional body surfaces without
 checking the actual coverage through walking, running, sitting and outfit
 changes. Preserve exposed skin and authored garment boundaries.
 
+The [Dorian Rook revision](assets/ROOK_DORIAN_CHARACTER.md) retains a complete
+body split into visibility groups beneath its fitted starter outfit. Its
+metadata adapter must not run stock Rook/Vesper body sculpting or stock hair
+fitting on that geometry. Preserve the full body and authored normals in the
+private master, hide only the groups covered by the approved starter pieces,
+and retain independent mutable poses and materials for every actor.
+
 Skinned meshes currently disable frustum culling because their imported bounds
 describe a rest pose. This remains a measured cost for offscreen characters;
 the resource refactor does not claim to solve it. Simply turning those bounds

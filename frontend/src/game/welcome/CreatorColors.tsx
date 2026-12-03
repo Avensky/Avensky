@@ -36,7 +36,7 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
   const themes: Record<string, HairPalette> = appearance.hair === "Mia_01" ? ponytailThemes : HAIR_COLOR_THEMES;
   const look = characterLook(choice);
   const natural = characterLook({ id: choice.id, outfit: choice.outfit });
-  const channels = creatorColorChannels(step, appearance.hair);
+  const channels = creatorColorChannels(step, appearance.hair, choice.id);
   const requestedChannel = wardrobeField?.channel ?? requested;
   const channel = channels.includes(requestedChannel) ? requestedChannel : channels[0];
   const palette = appearanceHairPalette(appearance);

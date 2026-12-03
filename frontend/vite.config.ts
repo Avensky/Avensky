@@ -10,7 +10,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
-import { characterLod, findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, rookActorUrls, vesperActorUrls } from "./scripts/character-model-paths.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
 import { isStreamedAsset } from "./src/assets/assetPaths.ts";
@@ -56,6 +56,7 @@ function assetDefines(release: StagingRelease | null) {
     "/models/characters/shop-bag.glb",
   ].find(url => hasModel(new URL(`./public${url}`, import.meta.url)));
   const rook = findVillagerModel("male", hasModel);
+  const rookUrls = rookActorUrls(rook, publicRoot, hasModel);
   const vesper = findVillagerModel("female", hasModel);
   const { model: vesperModelUrl, portrait: authoredPortrait } = vesperActorUrls(vesper, publicRoot, hasModel);
   const portraitHash = authoredPortrait && release?.assets[authoredPortrait]?.sha256;
@@ -89,9 +90,13 @@ function assetDefines(release: StagingRelease | null) {
     __CHARACTER_BAG_URL__: JSON.stringify(bagModelUrl ?? null),
     __VILLAGER_MODEL_URL__: JSON.stringify(vesperModelUrl),
     __VILLAGER_PORTRAIT_URL__: JSON.stringify(packedPortrait ?? authoredPortrait),
-    __CHARACTER_MODEL_FALLBACKS__: JSON.stringify(packedPortrait && authoredPortrait ? { [packedPortrait]: authoredPortrait } : {}),
-    __ROOK_MODEL_URL__: JSON.stringify(characterLod(rook, "garage", hasModel) ?? rook?.sourceUrl ?? null),
-    __ROOK_PORTRAIT_URL__: JSON.stringify(characterLod(rook, "portrait", hasModel) ?? rook?.sourceUrl ?? null),
+    __CHARACTER_MODEL_FALLBACKS__: JSON.stringify({
+      ...(packedPortrait && authoredPortrait ? { [packedPortrait]: authoredPortrait } : {}),
+      ...rookUrls.fallbacks,
+    }),
+    __ROOK_MODEL_URL__: JSON.stringify(rookUrls.model),
+    __ROOK_PORTRAIT_URL__: JSON.stringify(rookUrls.portrait),
+    __ROOK_DORIAN_ENABLED__: JSON.stringify(rookUrls.dorian),
   };
 }
 

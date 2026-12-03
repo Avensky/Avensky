@@ -46,6 +46,7 @@ impl CharacterChoice {
         };
         let dress = female && self.wardrobe.is_none() && !matches!(self.outfit.as_str(), "dockwear" | "shop-crew");
         let hat = !dress && (self.id == "mara-vega" || appearance.is_some_and(|a| a.headwear == "hat"));
+        let top = piece_color(if dress { "dress" } else if female { "corset" } else { "coat" }, authored.map(|colors| colors.top.as_str()).unwrap_or(&fabric));
         Some(DriverAppearance {
             body: if female { "female" } else { "male" }.into(),
             skin: option_color("skin", appearance.map(|a| a.skin.as_str()), if female { "#d49673" } else { "#95553d" }),
@@ -54,7 +55,8 @@ impl CharacterChoice {
             hair_style: if female && !appearance.is_some_and(|a| a.hair == "cropped") { "long" } else { "short" }.into(),
             headwear: if hat { "hat" } else { "none" }.into(),
             headwear_color: piece_color("hat", "#e7cda0"),
-            top: piece_color(if dress { "dress" } else if female { "corset" } else { "coat" }, authored.map(|colors| colors.top.as_str()).unwrap_or(&fabric)),
+            // Match the full actor's starter-shirt / legacy-coat color alias.
+            top: if female { top } else { piece_color("shirt", &top) },
             bottom: piece_color(if dress { "dress" } else if female { "skirt" } else { "pants" }, authored.map(|colors| colors.bottom.as_str()).unwrap_or(&fabric)),
         })
     }

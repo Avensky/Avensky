@@ -35,6 +35,16 @@
     "driver": {"body":"male","skin":"#95553d","hair":"#211d23","hairStyle":"short","headwear":"hat","headwearColor":"#e7cda0","top":"#123456","bottom":"#654321"}
   },
   {
+    "name": "Rook starter shirt dye survives the occupied-driver palette",
+    "choice": {"id":"jules-okafor","outfit":"night-run","appearance":{"hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original","item_colors":{"night-run:shirt":{"color":"#112233"}}}},
+    "driver": {"body":"male","skin":"#95553d","hair":"#2b2127","hairStyle":"short","headwear":"none","headwearColor":"#e7cda0","top":"#112233","bottom":"#493851"}
+  },
+  {
+    "name": "Rook starter shirt takes precedence over a saved legacy coat dye",
+    "choice": {"id":"jules-okafor","outfit":"night-run","appearance":{"hair":"natural","hair_color":"original","skin":"original","headwear":"none","color":"original","item_colors":{"night-run:shirt":{"color":"#112233"},"night-run:coat":{"color":"#445566"}}}},
+    "driver": {"body":"male","skin":"#95553d","hair":"#2b2127","hairStyle":"short","headwear":"none","headwearColor":"#e7cda0","top":"#112233","bottom":"#493851"}
+  },
+  {
     "name": "saved red hair on the long style",
     "choice": {"id":"mara-vega","outfit":"dockwear","appearance":{"hair":"natural","hair_color":"red","skin":"original","headwear":"none","color":"original"}},
     "driver": {"body":"female","skin":"#d49673","hair":"#a32733","hairStyle":"long","headwear":"hat","headwearColor":"#e7cda0","top":"#223451","bottom":"#223451"}
