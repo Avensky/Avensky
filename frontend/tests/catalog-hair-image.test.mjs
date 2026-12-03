@@ -48,3 +48,20 @@ test("Mia's old color portrait is replaced even on the same release", async t =>
   const cached = await catalogHairImage(jobMia, "portrait", "test-release", () => assert.fail("angled portrait should be cached"));
   assert.equal(await cached.text(), "angled");
 });
+
+test("Classic Braid replaces an old bonnet-free portrait without changing the private asset release", async t => {
+  const classic = { ...job, look: { ...job.look, appearance: { hair: "Village_Braid_01" } } };
+  const old = encodeURIComponent(JSON.stringify(["top05-chestnut-three-quarter-v4", "same-release", "classic"]));
+  let stored = new Response("bare-crown", { headers: { "X-Avensky-Preview": old, "Content-Type": "image/webp" } });
+  globalThis.caches = { open: async () => ({
+    match: async () => stored.clone(),
+    put: async (_, response) => { stored = response; },
+    keys: async () => [],
+  }) };
+  t.after(() => { delete globalThis.caches; });
+  const image = await catalogHairImage(classic, "classic", "same-release", async () =>
+    new Blob(["braid-and-bonnet"], { type: "image/webp" }));
+  assert.equal(await image.text(), "braid-and-bonnet");
+  const cached = await catalogHairImage(classic, "classic", "same-release", () => assert.fail("reuse the bonnet portrait"));
+  assert.equal(await cached.text(), "braid-and-bonnet");
+});

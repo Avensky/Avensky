@@ -4,6 +4,7 @@ import type { PieceColors } from "./clothingPieces";
 import type { BriefsStyle } from "./wardrobeUnderwear";
 import type { AnimationFit, CharacterPersonality } from "./characterPersonality";
 import { restoreRetiredHair } from "./savedHair";
+import { requiresVillageBonnet } from "./hairHeadwear";
 import catalog from "../../../../packages/wardrobe-catalog/characters.json";
 import appearanceOptions from "../../../../packages/wardrobe-catalog/character-appearance.json";
 import fittedHair from "../../../../packages/wardrobe-catalog/fitted-hair.json";
@@ -64,6 +65,11 @@ export function installedHairStyles(characterId: string) {
     ? fittedHair.filter(style => __FITTED_HAIR_IDS__.includes(style.id)) : [];
 }
 
+/** Bonneted Classic Braid uses the actor's original hair and needs no extra GLB. */
+export function fittedHairAsset(characterId: string, hair: string) {
+  return requiresVillageBonnet(hair) ? undefined : installedHairStyles(characterId).find(style => style.id === hair);
+}
+
 // Retired cuts stay in the appearance catalog so saved characters still load.
 const selectableStockHair = CHARACTER_APPEARANCE_OPTIONS.hair.filter(style => style.id !== "cropped");
 export function availableHairStyles(characterId: string) {
@@ -122,6 +128,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const outfit = character?.outfits.find(item => item.id === choice?.outfit);
   if (!character || !outfit) return null;
   const appearance = characterAppearance(choice);
+  const requiresBonnet = character.id === VILLAGER_ID && requiresVillageBonnet(appearance.hair);
   const color = (field: "color" | "hair_color" | "skin" | "eye_color" | "brow_color") => {
     const option = appearanceOptions[field].find(option => option.id === appearance[field] && option.id !== "original");
     return option && "color" in option ? option.color : undefined;
@@ -129,9 +136,16 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const female = character.id !== ROOK_ID;
   const driver = findVehicleDriver(choice?.driver_id);
   const wardrobe = character.id === VILLAGER_ID ? resolveWardrobe(choice?.wardrobe) : undefined;
-  const trials = character.id === VILLAGER_ID ? visibleWardrobeGarments(choice) : undefined;
+  let trials = character.id === VILLAGER_ID ? visibleWardrobeGarments(choice) : undefined;
+  // The bonnet is included with this cut. Keep the saved headwear untouched so
+  // discarding a hairstyle preview or choosing another cut restores that look.
+  if (requiresBonnet && trials?.hat) {
+    trials = { ...trials };
+    delete trials.hat;
+  }
   const outfitGarment = character.id === VILLAGER_ID ? getWardrobeGarment(outfit.id) : undefined;
-  const savedRemovals = removedWardrobeLayers(choice);
+  const savedRemovals = requiresBonnet ? removedWardrobeLayers(choice).filter(slot => slot !== "hat")
+    : removedWardrobeLayers(choice);
   // The actor hides its bundled bottom layers in both cases. A separately
   // re-equipped petticoat arrives via the visible garments above.
   const removed = savedRemovals.includes("outer-skirt")
@@ -139,8 +153,9 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const usesOutfitGarment = outfitGarment?.outfit && !wardrobe && !choice?.wardrobeTrial
     && !choice?.garments?.top && !choice?.garments?.skirt && !choice?.garments?.pants && !choice?.garments?.dress && wardrobeGarmentModelUrl(outfitGarment, "garage");
   const wearsOutfitGarment = usesOutfitGarment && !removed.some(slot => slot === "dress" || slot === "top" || slot === "skirt");
-  const outfitRemovals: readonly WardrobeRemoval[] = !usesOutfitGarment ? NO_OUTFIT_REMOVALS
+  const outfitLayers: readonly WardrobeRemoval[] = !usesOutfitGarment ? NO_OUTFIT_REMOVALS
     : outfitGarment.outfit?.barefoot ? SLEEPWEAR_REMOVALS : OUTFIT_REMOVALS;
+  const outfitRemovals = requiresBonnet ? outfitLayers.filter(slot => slot !== "hat") : outfitLayers;
   const removedClothing = !outfitRemovals.length ? removed : !removed.length ? outfitRemovals
     : [...new Set([...removed, ...outfitRemovals])];
   // Older saved try-ons could combine a detached corset with an explicit top.
@@ -148,7 +163,7 @@ export function characterLook(choice: CharacterChoice | null | undefined) {
   const showCorset = character.id === VILLAGER_ID && !hasSeparateWardrobeTop(choice) && !removedClothing.includes("corset") && !removedClothing.includes("top");
   return {
     character: driver && driver.gender === character.gender ? { ...character, name: driver.name } : character,
-    outfit, appearance, female, removedClothing,
+    outfit, appearance, female, removedClothing, requiresBonnet,
     bra: character.id === VILLAGER_ID ? choice?.bra : undefined,
     wardrobe, outfitRemovals,
     corset: showCorset ? resolveWardrobe(choice?.wardrobeTrial, { includeRetired: true }) : undefined,

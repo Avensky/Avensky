@@ -68,17 +68,20 @@ atlases supply seams and quilting. Small repeating textures and distinct
 roughness values differentiate linen, twill, satin, quilted cloth and leather.
 
 The Hooded gown keeps its existing cut and outfit ID. Its front laces are
-skinned to the cloth, and the selected hairstyle stays visible under the hood.
+skinned to the cloth. The full integrated outfit retains its tucked-hair
+treatment and conceals the bonnet beneath the hood.
 The full-body fitting room opens the gown's palette for fabric, panels, hood
 and cuffs, and laces. These colors use the existing saved per-piece fields.
-Clearance between individual hairstyles and the hood remains a fitting task.
+Other hood/headwear combinations remain a fitting task.
 
 Source files under `frontend/src/public/models/characters/villager/` may use
 either the `village-` or `villager-` prefix. `npm run dev` and `npm run build`
 copy Vesper's original into Vite's public directory as needed and prepare the
 smaller portrait textures and Rook's garage LOD. Older flat paths under
 `frontend/public` are also accepted.
-Vesper's bonnet is part of her rig and stays equipped for both hairstyles.
+Vesper's bundled bonnet is part of her rig. Classic Braid pairs the original
+bonnet-compatible `HAIR_HAIR20` braid with that bonnet; the stock `natural` and
+`cropped` choices keep their existing headwear behavior.
 Rook's imported model uses its short hair and coat meshes with the editor's
 hair, skin, and clothing color choices.
 
@@ -337,6 +340,14 @@ colors on the player profile. Opening a saved look starts a fitting preview.
 The × cards toggle individual layers and retain the selected piece so it can
 be restored. Saved looks also keep those layer settings.
 Headwear has separate controls for the Village bonnet and its chin bow.
+Classic Braid (`Village_Braid_01`) requires the bonnet: removal and replacement
+controls are unavailable, and saved bonnet removals or alternative hat selections
+are overridden only while this style is active. Those saved choices resume after
+switching hairstyles. The chin-bow toggle remains independent. The full
+integrated Hooded gown still uses its covered-head treatment to keep the bonnet
+from overlapping the hood. The saved ID and dyes are unchanged. The bonnet-free
+repair was not accepted and its crown penetrated the bonnet, so its unchanged
+GLB is retained only for historical rollback and is not displayed for this style.
 The 14 numbered bow ties use their original skinned neck placement. Higher
 collars can cover part or all of an equipped bow. The Village neck bow has a
 fixed upper-spine and neck attachment because its source ribbon sits at the hip.

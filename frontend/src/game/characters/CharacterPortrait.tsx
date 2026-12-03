@@ -15,7 +15,7 @@ function portraitKey(look: CharacterLook, url: string, outfitUrl?: string) {
     .map(([key, values]) => [key, Object.entries(values).sort(([a], [b]) => a.localeCompare(b))]);
   const { wardrobe, corset, overEase, garments, removedClothing, bra } = look;
   return JSON.stringify([look.character.id, look.outfit.id, url, outfitUrl ?? null, hair, hair_color, skin, headwear,
-    color, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra]);
+    color, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra, look.requiresBonnet]);
 }
 
 /** Render the saved look from its authored model while the menus are idle. */
@@ -35,7 +35,7 @@ export function CharacterPortrait({ choice, label, welcomePreview, cacheOnly, ha
   const dress = !hairstylePreview && look?.garments?.dress ? getWardrobeGarment(look.garments.dress) : undefined;
   const dressUrl = dress?.outfit ? wardrobeGarmentModelUrl(dress, "portrait") : undefined;
   const key = !look || !url ? "" : hairstylePreview
-    ? JSON.stringify(["hairstyle-top05-chestnut", look.character.id, url, look.appearance.hair])
+    ? JSON.stringify(["hairstyle-top05-chestnut", look.character.id, url, look.appearance.hair, look.requiresBonnet])
     : portraitKey(look, url, dressUrl);
   const cached = useSyncExternalStore(subscribeCharacterPortrait, () => key ? peekCharacterPortrait(key) : null, () => null);
   const [failedKey, setFailedKey] = useState<string>();

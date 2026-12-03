@@ -1,33 +1,45 @@
 # Fitted hairstyles on staging
 
-The staging wardrobe has 18 fitted cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+The staging wardrobe has 18 named cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. The starter rigs also provide their default hair. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Classic Braid
 
-Classic Braid (`Village_Braid_01`) restores the crown and rear of Vesper’s original
-Village Lady hairstyle for use without its bonnet. The source Hair20 mesh is
-open where the bonnet covered it; neither the source FBX nor the shipped model
-contains a hidden complete cut. The fitted version adds matching strands over
-the actual Face4 scalp and joins them into the original braid. Its original
-front hairline, face locks, braid and matching texture atlas are retained.
+Classic Braid (`Village_Braid_01`) uses Vesper’s original bundled braid
+(`HAIR_HAIR20`) with its matching bonnet. The user did not accept the exposed,
+bonnet-free fit, and the repaired crown penetrated the bonnet in render review.
+The original braid is therefore used beneath the bonnet; the crown and ear/nape
+geometry repairs are retained only as historical rollback assets.
 
-The ear/nape revision fills the broad exposed wedges behind both ears and
-along the braid root with ten local swept tresses. Its 330 added vertices and
-400 triangles follow the authored back-scalp surfaces, keeping the ears exposed.
-The tips overlap original braid-root triangles with smooth shared attachment
-weights. Every vertex attribute and triangle of the first published crown repair
-remains exact. A small scalloped strand edge remains immediately behind the ears.
+While Classic Braid is active, saved bonnet removals and alternative hat
+selections are overridden in the displayed outfit. Bonnet removal and
+replacement controls are unavailable, while the chin-bow toggle remains
+independent. The saved headwear choices are retained and resume when the player
+switches to another hairstyle. The `natural` choice and legacy `stock` saves
+keep their existing behavior.
 
-The new selection binds to the existing 88-joint actor and uses the shared hair
-palette. Top 03 applies the same bounded nape bend used by the bundled braid.
-The `natural` choice and legacy `stock` saves keep Long braid and bonnet.
-Creation and Wardrobe share the Classic Braid portrait in Warm Chestnut with
-white Top 05. Headless WebGL inspection covers the front, sides, back, crown,
-opposing 35-degree head turns, +18/-15-degree head tilt, Top 03 and Top 05, and
-original, Warm Chestnut, dark and pale dyes. The ear/nape pass includes 34 close-up
-views across both outfits and an independent exact-rig check with no new folded
-triangles in the five reviewed poses. Physical-phone appearance and frame timing
-remain open.
+The full integrated Hooded gown retains its existing tucked-hair treatment and
+conceals the bonnet beneath the hood so the two head coverings do not overlap.
+This covered-head behavior does not change the saved hairstyle or headwear choice.
+
+The historical repaired GLB remains unchanged in the catalog/private revision:
+SHA-256
+`7a4fe831bde0c20de0e59390dd55f44b67baf64ab1730b575a2fed62b03ad6c1`,
+1,519,728 bytes. This asset is not displayed for the bonnet-required style.
+The saved style ID, shared dyes and original braid’s Top 03 nape bend are
+retained. This runtime/UI change requires no new private asset upload.
+Earlier geometry and motion checks do not establish acceptance of the exposed
+fit; validation of the bonnet-required configuration is recorded separately.
+
+The bonnet configuration was checked in the actual headless WebGL runtime in
+16 views across Top 03 and Top 05: both profiles, back, top, opposing 35-degree
+head turns and +18/-15-degree tilts. Those views use the production visibility
+rules, with `Village_Braid_01` selected, `HAIR_HAIR20` visible and no fitted-hair
+binding or repaired-GLB request. The bonnet covers the open scalp, and the added
+crown no longer penetrates its side panels. Creation and Wardrobe reuse the
+existing published 320-pixel original braid-and-bonnet profile card, with Warm
+Chestnut and white Top 05. No new private-derived preview image is published.
+The portrait cache recipe also changes for existing generated Classic images.
+Physical-phone appearance and frame timing remain to be reviewed.
 
 ## Space Buns & Loose Waves
 

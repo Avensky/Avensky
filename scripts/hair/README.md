@@ -128,15 +128,29 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
   --output /private/amber/hairstyle-amber.webp
 ```
 
-## Bonnet-free original braid
+## Classic Braid bonnet requirement and historical repair
 
-`village_braid.py` reproduces the reviewed **Classic Braid** (`Village_Braid_01`)
-from the pinned private Vesper actor that contains Hair20, Face4 and their original
-materials. The source hair has an open crown beneath its separate bonnet. The
-recipe first reproduces the published crown repair, then adds ten overlapping
-tresses behind the ears and into the nape. Both stages follow the actual Face4
-scalp and use the original hair atlas. It requires Python 3, NumPy and SciPy;
-none is a runtime dependency.
+**Classic Braid** (`Village_Braid_01`) now uses Vesper’s original bundled
+`HAIR_HAIR20` braid with its matching bonnet. The exposed, bonnet-free geometry
+repair was not accepted, and its crown strands penetrated the bonnet. The
+repaired GLB and digest remain in the catalog/private revision only for historical
+rollback; the runtime does not show that mesh with the bonnet. The saved style
+ID and shared dyes remain unchanged, with no new private upload. The separate
+`natural` hairstyle keeps its existing stock behavior.
+
+While Classic Braid is selected, the runtime overrides saved bonnet removals
+and alternative hat choices without discarding them. Bonnet removal/replacement
+controls are unavailable; the chin bow remains independently toggleable.
+Switching styles resumes the saved headwear choice. The full integrated Hooded
+gown retains its existing tucked-hair behavior and conceals the bonnet under
+the hood.
+
+`village_braid.py` remains the historical authoring recipe for the retained
+geometry. It starts from the pinned private Vesper actor containing Hair20,
+Face4 and their original materials, reproduces the crown repair, then adds ten
+local ear/nape tresses. Both stages use the actual Face4 scalp and original hair
+atlas. Reproduction requires Python 3, NumPy and SciPy; none is a runtime
+dependency, and running the recipe does not approve a bonnet-free fit.
 
 ```sh
 python3 scripts/hair/village_braid.py \
@@ -151,6 +165,16 @@ The input and output digests are pinned in the recipe. The resulting GLB is
 preserving all 16,729 vertices and 8,741 triangles of the published crown repair,
 including every vertex attribute. It adds no material or texture.
 
+Keep the input, derived GLB and receipt outside this public checkout. The fitter
+rejects a different source, a changed result, public-repository output paths and
+overwriting different output bytes. A receipt records the exact changed original
+indices and geometry checks. Those records describe the historical geometry
+experiment, not acceptance of an exposed hairstyle. The
+[staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records the
+current bonnet requirement and its validation separately.
+
+### Historical geometry checks
+
 The crown stage adds 1,287 vertices and 1,584 triangles, and its feathered
 correction settles 339 original vertices at the rear bonnet cut with a maximum
 displacement of 10.667 mm. The visible front, face locks and long braid remain
@@ -164,21 +188,10 @@ Each tip shares one attachment weight across its width, preventing small tip
 triangles from shearing during head motion. The first root row is buried
 slightly and uses feathered atlas pixels to soften the leading edge.
 
-Keep the input, derived GLB and receipt outside this public checkout. The fitter
-rejects a different source, a changed result, public-repository output paths and
-overwriting different output bytes. A receipt records the exact changed original
-indices and geometry checks. Rebuilding the private source reproduced the
-reviewed output digest. The independent audit verifies exact preservation of
-the published hair, skeleton and textures, plus zero new degenerate or reversed
-triangles at rest, opposing 35-degree head turns, and +18/-15-degree head tilts.
-
-The separate `natural` hairstyle retains the bonnet and existing saved behavior.
-The fitted variant uses the shared dye renderer and the same Top 03 nape bend.
-Its published card uses the final GLB, Warm Chestnut and white Top 05. The
-[staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records head
-turns, head tilt and clothing checks. A small scalloped strand edge remains
-behind the ears, with some exposed lower-hairline samples; physical-phone
-appearance and frame timing remain open. For a replacement, record the reviewed
-revision in the pending manifest and publish with `--pending --only Village_Braid_01`.
-Verify both private copies, then promote the exact digest and portrait. Keep the
-current runtime model active until that verification succeeds.
+Rebuilding the private source reproduced the pinned output digest. The
+independent audit verified exact preservation of the published crown repair,
+skeleton and textures, plus zero new degenerate or reversed triangles at rest,
+opposing 35-degree head turns, and +18/-15-degree head tilts. A small scalloped
+strand edge and some exposed lower-hairline samples remained behind the ears.
+These structural and motion checks passed, but did not establish an accepted
+appearance; the bonnet-free fit was subsequently rejected.
