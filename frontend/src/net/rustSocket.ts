@@ -34,6 +34,7 @@ import {useSelectionStore} from '../store/selection/selectionStore';
 import {useWorldCatalog} from '../store/selection/worldCatalog';
 import {HEROES, heroForVehicle, isMatchMode, useAlphaStore} from '../store/alpha/alphaStore';
 import {useRenderSettingsStore} from '../store/presentation/renderSettingsStore';
+import {useGameStore} from '../store/presentation/gameStore';
 const packetEncoder = new TextEncoder();
 
 let socket: WebSocket | null = null;
@@ -105,7 +106,11 @@ function resumeDeployment(){
   loginRecovery = null;
   useAlphaStore.getState().restoreMode(mode, teamSize);
   useRenderSettingsStore.getState().startSandbox(net.worldMap);
-  useUIStore.getState().setScreen("sandbox");
+  // A fresh tab starts in GALLERY, which cannot follow a vehicle in gameplay.
+  // Select the player camera before revealing the restored world. Same-tab
+  // reconnects bypass this branch and keep the player's chosen driving view.
+  useGameStore.setState({ camera: mode === "sandbox" ? "FIRST_PERSON" : "DEFAULT" });
+  useUIStore.getState().startModeLoading("sandbox", "Restoring your world…");
   armRecoveryTimeout(20);
  }
  const intent=resumeIntent,view=useSocialStore.getState().view,net=useNetworkStore.getState();

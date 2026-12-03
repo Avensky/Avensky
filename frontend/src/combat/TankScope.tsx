@@ -14,6 +14,7 @@ import {CANNON_SPEED,GRAVITY,planeFlight} from './ballistics';
 import {worldAim} from './turretPresentation';
 import {toggleTankScope} from './turretControls';
 import './tankScope.css';
+import {recordAppliedPlayerCamera} from '../game/modes/tools/worldEntryReadiness';
 
 export function TankScopeHUD(){
  const scope=useCombatStore(s=>s.scope);
@@ -63,7 +64,7 @@ function ScopeCamera({playerId}:{playerId:string}){
  const reduce=usePreferencesStore(s=>s.reducedMotion);
  useEffect(()=>()=>{buffers.geometry.dispose();(path.material as LineBasicMaterial).dispose();},[buffers,path]);
  const line = useRef<Line>(null);
- useFrame(({camera},dt)=>{
+ useFrame(({camera,clock},dt)=>{
   const pose=getInterpolated(playerId),c=pose?.combat;if(!pose||!c)return;
   const {p,q,direction,origin,look}=buffers;p.fromArray(pose.position);q.fromArray(pose.rotation);worldAim(direction,c.yaw,c.pitch);
   if(c.hull_locked&&c.lock_yaw!==undefined){const yaw=c.lock_yaw,pitch=c.lock_pitch??0;direction.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).applyQuaternion(q);}
@@ -73,6 +74,7 @@ function ScopeCamera({playerId}:{playerId:string}){
   if(lastShot.current>=0&&c.cannon_shot!==lastShot.current)kick.current=1;lastShot.current=c.cannon_shot??0;kick.current=Math.max(0,kick.current-dt*4);
   camera.position.copy(origin).addScaledVector(direction,cannon?-.5:0);camera.position.y+=.12;
   look.copy(camera.position).add(direction);look.setY(look.y+(reduce?0:kick.current*.028));camera.lookAt(look);
+  camera.updateMatrixWorld(true);recordAppliedPlayerCamera(camera,clock.elapsedTime,playerId,pose.vehicle_id,'scope');
   const now=performance.now();
   if(!cannon || now<nextArc.current)return;
   nextArc.current=now+100;

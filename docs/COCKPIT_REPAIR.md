@@ -6,6 +6,13 @@ and shared-hair updates that landed during validation. It repairs the BRZ first-
 cockpit on the existing vehicle and selected actor. The commercial source GLBs
 remain installed separately.
 
+The subsequent [world-entry audit](WORLD_ENTRY_AUDIT.md) exercises the actual
+world/hero/recovery path at Harbor coordinates. It corrects fresh-login camera
+selection, waits for a fully applied camera and seated eye before reveal, and
+repairs a skinned-crown measurement that previously displaced the eye with world
+elevation. The isolated origin-centered cockpit fixture did not establish those
+entry behaviors.
+
 ## Presentation and input ownership
 
 The native wheel, cluster, column controls and head unit declare their
