@@ -7,10 +7,9 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HULLS } from "../../vehicles/hullDimensions";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
-import { daylight } from "../WeatherSky";
 import { weatherAt } from "../weather";
 import { swells } from "../coastalWaves";
-import { worldSkyLighting } from "../worldSkyLighting";
+import { daylight, worldSkyLighting } from "../worldSkyLighting";
 
 // One small repeating height field for capillary ripples and broken foam.
 // Mipmaps suppress distant glints as the camera climbs above the harbor.

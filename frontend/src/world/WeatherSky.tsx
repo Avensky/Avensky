@@ -4,14 +4,7 @@ import { BackSide, Color, type Mesh, type ShaderMaterial, type SphereGeometry } 
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../store/session/networkStore";
 import { weatherAt, weatherPeriod } from "./weather";
-
-// Linear colors also used by the water reflection and the distance fog.
-const clear = new Color("#b9d7e7"), overcast = new Color("#637381");
-const blue = new Color("#397ec1"), slate = new Color("#233241");
-export function daylight(horizon: Color, cloud: number, zenith?: Color) {
-  horizon.copy(clear).lerp(overcast, Math.sqrt(cloud));
-  zenith?.copy(blue).lerp(slate, Math.sqrt(cloud));
-}
+import { daylight } from "./worldSkyLighting";
 
 const vertexShader = `
   varying vec3 direction;

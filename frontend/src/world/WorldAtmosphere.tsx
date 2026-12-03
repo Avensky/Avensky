@@ -1,14 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Fog, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
-import { skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
+import { daylight, skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
 import type { WorldSkyPreset } from "../store/world/worldStore";
 import {useWorldStore} from "../store/world/worldStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { weatherAt, weatherPeriod } from "./weather";
 import { rainCover } from "./rainCover";
-import { daylight, WeatherSky } from "./WeatherSky";
+import { WeatherSky } from "./WeatherSky";
 import { WorldRain, type RainMesh } from "./WorldRain";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
 
