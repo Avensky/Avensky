@@ -2,40 +2,112 @@
 
 Avensky keeps code, asset paths and SHA-256 release metadata in public GitHub. **Commercial GLBs, FBXs, source textures and raw license-controlled exports remain private**. Never commit vendor-owned bytes or put them into GitHub Actions artifacts.
 
-The uploader replaces collection-specific upload scripts and supports both list-based URL/hash/size manifests (the fitted hair pack) and URL-to-hash/size mappings (existing fitted garments). New hairstyles, dresses, accessories, character donors, and textures can use the same uploader after their metadata is approved.
+The general uploader, `staging_upload.py`, accepts list-based URL/hash/size manifests and URL-to-hash/size mappings. It validates the export header, length and SHA-256, then publishes immutable digest objects used by the game. Collection publishers additionally create named browsing copies; use the appropriate publisher when both copies are required.
 
-It checks each export's hash and exact byte count, rejects incomplete GLBs and unsafe paths, and uploads only to immutable private S3 keys under `staging/objects/` using AWS profile `avensky-lightsail`. Existing keys are not overwritten. **Staging deploys no longer require an independent approval/verification ceremony per release**; a missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private, and follow the original creator's terms for the permitted scope of evaluation.
+**Staging deploys do not require an independent approval ceremony per asset.** A missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private and follow the original creator's terms for evaluation.
 
-For routine hair and top releases, the fitting agent can [publish the next pack directly](#publish-the-next-pack) from its cloud workspace. The staging environment already supplies the publisher role. Use the host route below for an export that is already on the operator host.
+## Choose the existing storage route
+
+Avensky has an established server/publisher path for reading and uploading private storage. **Use the authorized operator-server connection first when that session is available.** Check the configured connection and private infrastructure notes before concluding that storage access is missing. Missing AWS credentials in a fitting workspace or a blocked direct S3 request describes that workspace, not the server's storage capability.
+
+| Available access | Where the transfer runs | Procedure |
+| --- | --- | --- |
+| Authorized operator session with the existing storage writer identity | On the connected host, after transferring the private exports there | [Server upload and verification](#publish-from-the-connected-staging-server); [Uri with both copies](#publish-uri-from-the-operator-host) |
+| Existing GitHub publisher plus an export host that can reach private S3 | GitHub issues the ticket; the export host sends and reads back the bytes | [Publish the next pack](#publish-the-next-pack), or the Uri ticket procedure below |
+| Verified wardrobe digest objects already in storage | Inside S3 through the publisher workflow | [Organize verified wardrobe copies](#organize-a-verified-manual-upload-inside-lightsail) |
+
+`--server-identity` selects credentials on the machine executing the uploader. It does **not** open SSH or use another machine's credentials. The staging game gateway serves GET/HEAD only. GitHub's deployment SSH key is restricted to site/game publication. Use the separate, already authorized operator connection for a shell or private file transfer. Do not infer an operator shell from a successful website deployment, invent a host alias, or expand the game reader's permissions to work around a missing connection.
+
+Keep existing user approval in effect and complete the available route without asking for the same upload permission again. If the host connection is not exposed to the current session, identify that concrete missing capability; do not describe it as a missing bucket or require the owner to set up storage again. Respect actual network or approval denials and report them precisely.
 
 ## Publish from the connected staging server
 
-**Where the connection lives.** The staging game streams released models from the private Lightsail bucket. Its HTTP gateway accepts GET and HEAD. GitHub's deployment key runs a restricted site/game receiver. For model uploads, use an authorized operator shell on the connected host or the existing authoring publisher. The shell's AWS identity needs permission to put the one new object. A working garage proves that reads work. It does not establish which identity can write.
+Run these commands **inside the established operator session**, from a checkout containing the approved catalog and asset scripts. Use the configured SSH alias or supported server connection recorded in private infrastructure notes. Transfer exports through that authorized connection into a private operator-owned directory outside the public checkout and served site. Keep credentials out of Git, CI logs and chat.
 
-**GitHub staging configuration.** The environment secret is `RELEASE_SSH_KEY`. Its matching variables are `RELEASE_HOST`, `RELEASE_KNOWN_HOSTS` and `RELEASE_USER`. The separate `STAGING_PLAYER_ONBOARDING` variable controls sign-in behavior. The receiver accepts only `publish-frontend` and `publish-staging-with-game` for a commit. A successful site publish confirms the website and release metadata. Record a separate object receipt for each private model.
+The host needs Python 3.11+, AWS CLI and its existing storage writer identity. The target is the private `caring-vegan` bucket in `us-west-2`. The configured publisher can create and read approved keys under `staging/objects/`; the game reader remains separate. If needed, `aws sts get-caller-identity` identifies the active principal locally. Use the same profile as for the upload and keep identity details private.
 
-**From a phone.** For an upload-ready delivery, extract the private package in Files. The **objects** directory contains the exported GLBs named with their exact catalog SHA-256. An operator signed into the Lightsail console can open the private bucket’s `staging/objects/` prefix and add the missing files inside that directory. Check each key first and skip existing objects. Keep the bucket’s existing private permissions. Use the receipt checks below. For a preview on just that device, the game accepts the same file through **Preview from Files**. No desktop install is required.
-
-1. From an authorized workstation, use the team's configured SSH alias to copy the fitted export and its small release manifest into a private directory owned by the operator, outside the served site. The Flora delivery package contains a single-model staging manifest and a copy of this uploader. For this host-based route, the operator needs the fitted bytes on that host. Record the approved host alias and role in the team's private infrastructure notes. Keep credentials out of Git, CI logs and chat.
-2. On that host, use the existing AWS CLI identity. `aws sts get-caller-identity` identifies the principal locally when STS is available. The following commands run from the extracted package. The first validates the GLB header, length and digest. The second conditionally creates exactly the listed object under `staging/objects/<sha256>`. For a named publisher profile, replace `--server-identity` with `--profile avensky-lightsail`.
+First validate the exports against their approved manifest:
 
 ```sh
-python3 staging_upload.py --source models --manifest catalog.json --server-identity
-python3 staging_upload.py --source models --manifest catalog.json --server-identity --upload
+python3 scripts/assets/staging_upload.py \
+  --source /private/exports \
+  --manifest /private/catalog.json \
+  --server-identity
 ```
 
-3. Verify the remote length and checksum. The uploader supplies an S3 SHA-256 checksum. S3 returns the digest in base64. Compare both values with the manifest. If the server returns an existing-object precondition, use the same verification. For a legacy object with no stored checksum, download it to a private temporary file with the reader identity and hash those bytes.
+Then conditionally upload and verify the remote objects:
 
 ```sh
-digest=$(python3 -c 'import json; print(json.load(open("catalog.json"))[0]["sha256"])')
-python3 -c 'import base64,json; e=json.load(open("catalog.json"))[0]; print(e["size"],base64.b64encode(bytes.fromhex(e["sha256"])).decode())'
-aws s3api head-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" --checksum-mode ENABLED --query '[ContentLength,ChecksumSHA256]'
+python3 scripts/assets/staging_upload.py \
+  --source /private/exports \
+  --manifest /private/catalog.json \
+  --server-identity --upload --verify-remote
 ```
 
-4. Add the matching row to the registered catalog and merge the focused PR. Staging can install these release coordinates before the upload succeeds. Record a pending upload in the release notes so another agent can finish it. Once the bytes and website are both published, open the style while signed in. Inspect its request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash in the signed-in browser, paste that request's same-origin URL into the following snippet. Keep session cookies on the host.
+To read and verify existing storage without writing, keep the same local reference exports and omit `--upload`:
+
+```sh
+python3 scripts/assets/staging_upload.py \
+  --source /private/exports \
+  --manifest /private/catalog.json \
+  --server-identity --verify-remote
+```
+
+For a configured named profile, replace `--server-identity` with `--profile avensky-lightsail`. Repeat `--manifest` for multiple collections. From an extracted pack containing the uploader and catalog, use `python3 staging_upload.py --source . --manifest catalog.json` with the same flags.
+
+This uploader creates **only `staging/objects/<full-sha256>`**. It sends `If-None-Match: *`, a SHA-256 checksum and the required `bucket-owner-full-control` ACL. `--verify-remote` checks exact byte count and full-object SHA-256 metadata; absent or composite checksum metadata causes a complete GET and local hash check. An existing object still needs verification. A dry run, ETag or successful PUT alone is insufficient.
+
+For readable folders, use the collection's issue/send publisher on the connected host, or organize already verified wardrobe digests using the existing copy workflow. Do not claim the general uploader created a second copy.
+
+### Publish Uri from the operator host
+
+Uri's publisher handles both the runtime digest and the named `characters/uri/` revision. Use a checkout of the approved main catalog, `frontend/scripts/staging-uri-character.json`, and place the matching export at `/private/exports/uri-dorian.v1.glb`. This route uses the host's existing writer identity through boto3's normal credential chain. If a named profile is already configured, select it with `AWS_PROFILE=avensky-lightsail` on the `issue` command. The host needs Python 3.11+, OpenSSL 3, boto3 and storage connectivity.
+
+Choose an unused private delivery directory, or reuse a retained recipient whose matching private key is available and whose certificate has at least fifteen minutes of validity remaining. The following example creates a recipient; replace `UNIQUE` with this delivery's private directory name:
+
+```sh
+umask 077
+python3 scripts/assets/wardrobe_delivery.py recipient /private/uri-delivery-UNIQUE
+python3 scripts/assets/uri_character_delivery.py issue \
+  /private/uri-delivery-UNIQUE/recipient.pem \
+  /private/uri-delivery-UNIQUE/ticket.cms
+python3 scripts/assets/uri_character_delivery.py send \
+  /private/exports/uri-dorian.v1.glb \
+  /private/uri-delivery-UNIQUE/private.pem \
+  /private/uri-delivery-UNIQUE/ticket.cms
+```
+
+When reusing a retained recipient, skip the `recipient` command and point `issue` and `send` at that recipient's private directory. Run `send` within fifteen minutes of `issue`. All model bytes and both readbacks stay on the operator host and in private storage. `issue` signs grants using that host's identity; it does not prove storage will accept them. `send` validates the exact catalog bytes, conditionally uploads both keys, and performs complete GET/size/SHA-256 checks for both destinations, including existing objects. Keep the private key and encrypted ticket private; do not print signed URLs.
+
+For the current Uri v1 catalog, the expected receipt fields are:
+
+| Field | Value |
+| --- | --- |
+| Catalog | `frontend/scripts/staging-uri-character.json` |
+| Logical URL | `/models/characters/npcs/uri/uri-dorian.v1.glb` |
+| Size | `18359120` bytes |
+| SHA-256 | `858ee7d4c1758ca2597a47ed4383afd8e1234d6fc09604fa47e77715d21cd3d6` |
+| Runtime key | `staging/objects/858ee7d4c1758ca2597a47ed4383afd8e1234d6fc09604fa47e77715d21cd3d6` |
+| Named copy | `staging/objects/characters/uri/uri-dorian--858ee7d4c175.glb` |
+
+These are expected coordinates, not an upload receipt. Derive later revisions from the approved catalog and publisher. Record success only after the sender prints:
+
+```text
+Verified uri-dorian.v1.glb at both private staging destinations
+```
+
+**Using GitHub-issued authorization instead:** the existing **Authorize private staging Uri character** workflow (`uri-character-upload.yml`) runs on main using `STAGING_ASSET_ROLE_ARN`. It uses the public `scripts/assets/uri-character-recipient.pem` and emits `uri-character-ticket`, containing `ticket.cms`. Download the matching artifact and use the same `send` command on the export host with the retained matching private key. For an unchanged catalog, rerun its matching authorization run when the ticket expires. After a catalog change, use the new automatic run or dispatch a fresh run on current main; an older run signs its older checkout. Verify the run's head SHA and catalog before downloading its ticket. Reuse a valid recipient; a certificate-only PR is unnecessary for an ordinary retry. If a new recipient is needed, commit only its public certificate in the focused catalog PR. One-day artifact retention does not extend the fifteen-minute ticket lifetime. GitHub issues grants; it does not receive or upload the private GLB.
+
+### Verify publication and game delivery separately
+
+Record the catalog/source commit, logical path, exact object keys, byte count and verified SHA-256 results. A sender that creates two copies must verify both. Keep receipts free of credentials and signed URLs. A successful authorization workflow confirms a ticket; a site deployment confirms source/catalog publication. Neither establishes a completed model upload.
+
+Add the matching row to the registered catalog and merge the focused PR. Staging can install release coordinates before the upload succeeds; record pending delivery accurately. After both bytes and website are published, open the style or character while signed in. Inspect its same-origin request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash, use that request's URL in the following snippet. Keep session cookies on the host.
 
 ```js
-const res = await fetch(prompt("Paste the staging model URL"));
+const url = new URL(prompt("Paste the staging model URL"), location.origin);
+if (url.origin !== location.origin) throw Error("Use the same staging origin");
+const res = await fetch(url);
 if (!res.ok) throw Error(String(res.status));
 const bytes = await res.arrayBuffer();
 const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -44,10 +116,17 @@ console.log(bytes.byteLength, Array.from(hash, n => n.toString(16).padStart(2, "
 
 | Observation | Next step |
 | --- | --- |
-| An agent has GitHub and can open sign-in, but has no server shell or publisher profile | Transfer the private package through the authorized operator session. Reuse the configured host or the Windows publisher below. |
-| The server can stream a model, but an upload returns AccessDenied | Check the [publisher identity and upload policy](#upload-returns-accessdenied). Keep the player-facing gateway read-only. |
+| The fitting workspace lacks an AWS profile or direct S3 access | Check the operator-server connection and run the sender there with the existing writer identity and private exports. |
+| The agent session does not expose the configured operator connection | State that session limitation. Check the GitHub ticket route only if an authorized export host can reach storage; do not report that Avensky lacks storage access. |
+| The ticket workflow succeeded, but no sender receipt exists | Run the collection sender and verify its required destinations; workflow success alone is authorization. |
+| The ticket expired, but its recipient/key still match | Refresh authorization for the matching catalog and retry with the retained key. A changed catalog needs a fresh current-main run or operator-host issue; do not rerun an obsolete catalog or rotate a valid recipient unnecessarily. |
+| The server can stream a model, but upload returns AccessDenied | Check the [publisher identity and upload policy](#upload-returns-accessdenied). Keep the game gateway read-only. |
 | The browser returns 401 | Sign in normally, then repeat the same-origin model request. |
-| A new model is missing after deploy | Compare the release's logical path, digest and size with the durable object and staging request. Check deployment and object publication separately. |
+| A new model is missing after deploy | Compare the deployed logical path, digest and size with storage and the staging request. Check deployment and object publication separately. |
+
+**Deployment connection:** `RELEASE_SSH_KEY` and `RELEASE_HOST`, `RELEASE_KNOWN_HOSTS`, `RELEASE_USER` configure the restricted receiver. It accepts only `publish-frontend` and `publish-staging-with-game` for a commit. This key is not an operator-shell or SCP/SFTP credential; use the established operator connection for storage work.
+
+**Optional phone fallback:** an operator already signed into Lightsail can extract a private package and upload the missing digest files inside `objects` to the bucket's `staging/objects/` prefix. Check existing keys and preserve private permissions. Then run the server verification above; console success alone is not a checksum receipt. **Preview from Files** is a local device preview and does not publish the model for other players.
 
 ## Upload returns AccessDenied
 
@@ -160,19 +239,21 @@ The private bucket has two views of each released model. The game reads `staging
 
 ### Enable the publisher once
 
+The established publisher role is `AvenskyStagingWardrobePublisher`, selected through `STAGING_ASSET_ROLE_ARN`. Reuse that configuration for routine releases. The following steps are for initial setup or configuration recovery, not a prerequisite to every upload.
+
 1. In the AWS account that owns `caring-vegan`, an IAM administrator runs [enable-wardrobe-role.sh](enable-wardrobe-role.sh) in AWS CloudShell. This sets up a dedicated role for Avensky’s main branch to read and write only `staging/objects/*`. It reuses an existing GitHub OIDC provider or creates one. For a previously created publisher role with this trust and grant, use its ARN directly. The game reader and deployment SSH key serve separate purposes.
 2. In the **Avensky/Avensky** repository, open **Settings → Environments → staging → Environment variables**. Set `STAGING_ASSET_ROLE_ARN` to the role ARN. A repository Actions variable of the same name also works. The first job reads the configuration inside staging. The signing job uses the trusted main-branch OIDC subject. For accounts with customized GitHub OIDC subjects, set the trust to the actual main-branch subject. The setup script uses this repository’s immutable owner and repository IDs.
 3. Run the private publisher below to confirm access. A successful ticket job authorizes delivery. The local publisher prints a confirmation for each model only after reading both objects back and hashing the actual bytes.
 
 ### Publish the next pack
 
-On the machine holding the private fits, use Python 3.11+, OpenSSL 3 and a GitHub CLI session with permission to dispatch workflows and download artifacts. From a checkout of the approved main catalog, run:
+On an authorized export host with storage connectivity, use Python 3.11+, OpenSSL 3 and a GitHub CLI session with permission to dispatch workflows and download artifacts. This can be the connected operator server. Use the [server route](#publish-from-the-connected-staging-server) when the fitting workspace cannot reach storage. From a checkout of the approved main catalog, run:
 
 ```sh
 python3 scripts/assets/wardrobe_delivery.py publish /private/Avensky-Staging-Wardrobe-Pack.zip
 ```
 
-The command checks the whole pack, requests a short-lived grant from GitHub Actions, and streams the GLBs **directly to the private bucket**. It accepts both the game ZIP and the named-folder ZIP. Existing correct objects pass readback and mismatches fail. Rerun after an interruption. For automatic delivery during fitting, add `--publish` to the existing `wardrobe_pack.py --source DIR --output PACK.zip` build command. For a single new or revised item, add `--only ID` to the build command, using its approved catalog ID (for example, `--only Iris_01`). Repeat the option for a small batch. Only those source GLBs are needed. Use the same selection when retrying `publish` or `send` on that ZIP. No workstation is needed when a cloud fitting agent holds the exports. The GitHub runner receives a public certificate and returns an encrypted ticket; model bytes stay on the private export machine and in the bucket.
+The command checks the whole pack, requests a short-lived grant from GitHub Actions, and streams the GLBs **directly to the private bucket**. It accepts both the game ZIP and the named-folder ZIP. Existing correct objects pass readback and mismatches fail. Rerun after an interruption. For automatic delivery during fitting, add `--publish` to the existing `wardrobe_pack.py --source DIR --output PACK.zip` build command. For a single new or revised item, add `--only ID` to the build command, using its approved catalog ID (for example, `--only Iris_01`). Repeat the option for a small batch. Only those source GLBs are needed. Use the same selection when retrying `publish` or `send` on that ZIP. No workstation is needed when a cloud fitting agent holds the exports and can reach the storage endpoint. The GitHub runner receives a public certificate and returns an encrypted ticket; model bytes stay on the private export machine and in the bucket.
 
 An explicit `--only` can select any current fitted-hair catalog ID, including
 `Space_Buns` and the older installed styles. Eligibility does not depend on
@@ -185,8 +266,8 @@ To stage replacements while testers continue using the current fits, put the pro
 
 For an agent with a GitHub connector and no authenticated local `gh` session:
 
-1. Run `python3 scripts/assets/wardrobe_delivery.py recipient /private/this-release` in a new private directory. Copy **only** its `recipient.pem` to `scripts/assets/upload-recipient.pem` in the focused catalog PR. Keep `private.pem` with the private pack. Merging the public certificate into main triggers **Authorize private wardrobe upload**. The same job can be re-run from Actions if the ticket expires while the recipient certificate is valid.
-2. Download the matching run’s `wardrobe-ticket` artifact and extract `ticket.cms`. Run `python3 scripts/assets/wardrobe_delivery.py send /private/pack.zip /private/this-release/private.pem /private/ticket.cms`. Record the verified filenames and any failures. A lost private key requires a fresh recipient. Upload links expire after fifteen minutes.
+1. Reuse the reviewed public recipient when its retained private key is available and the certificate has at least fifteen minutes of validity remaining. If a new recipient is needed, run `python3 scripts/assets/wardrobe_delivery.py recipient /private/this-release` in a new private directory. Copy **only** its `recipient.pem` to `scripts/assets/upload-recipient.pem` in the focused catalog PR. Keep `private.pem` with the private pack. Merging the public certificate into main triggers **Authorize private wardrobe upload**. A catalog-only merge with a reused recipient does not trigger this wardrobe workflow: dispatch a fresh authorization run on current main, or use `wardrobe_delivery.py issue` on the authorized operator host with the matching checkout. For an unchanged catalog, rerun its matching authorization run when the ticket expires. An older run signs its older checkout, so do not reuse it after a catalog or pending-revision change.
+2. Check the run's head SHA and catalog, then download its matching `wardrobe-ticket` artifact and extract `ticket.cms`. Run `python3 scripts/assets/wardrobe_delivery.py send /private/pack.zip /private/this-release/private.pem /private/ticket.cms`. Use the same `--pending` and `--only` selection when applicable. Record the verified filenames and any failures. A lost private key requires a fresh recipient. Upload links expire after fifteen minutes.
 
 For recovery, pass that same private ticket and key to
 `recover_private_hair.py --fetch --ticket /private/ticket.cms --key
@@ -199,7 +280,7 @@ For a manual Lightsail upload, build a second ZIP with `wardrobe_pack.py --sourc
 
 ### Organize a verified manual upload inside Lightsail
 
-For a batch already uploaded under its full digest keys, the **Organize verified staging wardrobe** workflow copies the model data inside S3. Its input is `scripts/assets/verified-wardrobe-sources.json`. Each entry maps a catalog SHA-256 to the quoted ETag from the same successful full-object GET used to verify its size and SHA-256. An ETag alone cannot establish that the model matches the catalog.
+For a wardrobe batch already uploaded under its full digest keys, the **Organize verified staging wardrobe** workflow copies the model data inside S3. It cannot ingest a new local export or create a missing source object. Its allowlist comes from the wardrobe catalogs and does not include Uri's character catalog; use the Uri publisher for that character. Its input is `scripts/assets/verified-wardrobe-sources.json`. Each entry maps a catalog SHA-256 to the quoted ETag from the same successful full-object GET used to verify its size and SHA-256. An ETag alone cannot establish that the model matches the catalog.
 
 Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above. Both PUT and COPY send the Lightsail ownership setting `bucket-owner-full-control`. The direct upload includes it in the signed headers. See the [Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html) and [Lightsail copy instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-copying-moving-bucket-objects.html).
 
