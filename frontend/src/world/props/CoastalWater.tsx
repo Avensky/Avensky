@@ -7,7 +7,7 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HULLS } from "../../vehicles/hullDimensions";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
-import { weatherAt, weatherPeriod } from "../weather";
+import { weatherAt, weatherSchedule } from "../weather";
 import { StormFlashContext } from "../stormFlash";
 import { weatherField } from "../weatherShader";
 import { swells } from "../coastalWaves";
@@ -179,7 +179,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const t = seconds % 240;
     const strike = flash?.current;
     uniforms.strike.value.set(strike?.x ?? 0, strike?.z ?? 0, strike?.level ?? 0);
-    uniforms.weatherTime.value = seconds % weatherPeriod;
+    uniforms.weatherTime.value = seconds % weatherSchedule;
     uniforms.light.value = (preset === "foggy_day" ? 1 : .13) * (1 - .48 * weather.cloud);
     if (preset === "foggy_day") daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
     else {

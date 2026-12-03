@@ -32,8 +32,6 @@ export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wirefr
   </mesh>;
 }
 
-export const scenicProp = (item: LayoutObject) => item.piece === "scenic-pine" || item.piece === "scenic-rock";
-
 function pineGeometry() {
   const positions: number[] = [], colors: number[] = [], indices: number[] = [];
   // Tapered trunk and overlapping branch layers. All pines share one mesh.

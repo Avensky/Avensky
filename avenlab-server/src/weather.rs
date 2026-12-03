@@ -1,4 +1,4 @@
-//! A traveling front on the simulation clock, shared by vehicles, hulls and the browser.
+//! Traveling fronts and a cyclone on the simulation clock, shared with the browser.
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
@@ -8,6 +8,7 @@ struct Cycle {
     phase_seconds: f64,
     transition_seconds: f64,
     front: Front,
+    cyclone: Cyclone,
     phases: [Phase; 4],
 }
 
@@ -17,6 +18,28 @@ struct Front {
     x: f64,
     z: f64,
     speed_mps: f64,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Cyclone {
+    cycles: u32,
+    pass_seconds: f64,
+    before_seconds: f64,
+    after_seconds: f64,
+    fade_seconds: f64,
+    x: f64,
+    z: f64,
+    vx: f64,
+    vz: f64,
+    eye_radius: f64,
+    wall_radius: f64,
+    outer_wall_radius: f64,
+    outer_radius: f64,
+    eye_wind_mps: f32,
+    wall_wind_mps: f32,
+    eye_swell: f32,
+    wall_swell: f32,
 }
 
 #[derive(serde::Deserialize)]
@@ -68,14 +91,70 @@ fn conditions(seconds: f64) -> Weather {
     }
 }
 
+struct CycloneSample {
+    influence: f32,
+    influence_rate: f32,
+    wall: f32,
+    wall_rate: f32,
+    tangent: Vector<f32>,
+}
+
+// Smoothstep and its time derivative at a fixed world position. Hulls need
+// the vertical velocity from both the moving eyewall and the storm fading.
+fn ramp(start: f64, end: f64, value: f64, rate: f64) -> (f32, f32) {
+    let u = ((value - start) / (end - start)).clamp(0., 1.);
+    let slope = 6. * u * (1. - u) / (end - start);
+    ((u * u * (3. - 2. * u)) as f32, (slope * rate) as f32)
+}
+
+fn cyclone_at(seconds: f64, x: f32, z: f32) -> Option<CycloneSample> {
+    let c = &CYCLE.cyclone;
+    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * c.cycles as f64;
+    let t = seconds.rem_euclid(period) - c.pass_seconds;
+    if t <= -c.before_seconds || t >= c.after_seconds {
+        return None;
+    }
+    let dx = x as f64 - (c.x + c.vx * t);
+    let dz = z as f64 - (c.z + c.vz * t);
+    let r = (dx * dx + dz * dz).sqrt();
+    if r >= c.outer_radius {
+        return None;
+    }
+    let (rise, rise_rate) = ramp(-c.before_seconds, c.fade_seconds - c.before_seconds, t, 1.);
+    let (fade, fade_rate) = ramp(c.after_seconds - c.fade_seconds, c.after_seconds, t, 1.);
+    let life = rise * (1. - fade);
+    let life_rate = rise_rate * (1. - fade) - rise * fade_rate;
+    // Both radial ramps are flat inside the eye, including at r = 0.
+    let inv_r = 1. / r.max(1.);
+    let radial_rate = -(dx * c.vx + dz * c.vz) * inv_r;
+    let (edge, edge_rate) = ramp(c.outer_wall_radius, c.outer_radius, r, radial_rate);
+    let (wall, wall_rate) = ramp(c.eye_radius, c.wall_radius, r, radial_rate);
+    Some(CycloneSample {
+        influence: life * (1. - edge),
+        influence_rate: life_rate * (1. - edge) - life * edge_rate,
+        wall,
+        wall_rate,
+        tangent: vector![(-dz * inv_r) as f32, 0., (dx * inv_r) as f32],
+    })
+}
+
 pub(crate) fn at(seconds: f64, x: f32, z: f32) -> Weather {
-    conditions(local_time(seconds, x, z))
+    let mut w = conditions(local_time(seconds, x, z));
+    if let Some(s) = cyclone_at(seconds, x, z) {
+        let c = &CYCLE.cyclone;
+        let span = c.wall_swell - c.eye_swell;
+        let swell_delta = c.eye_swell + span * s.wall - w.swell;
+        w.rain += (s.wall - w.rain) * s.influence;
+        w.swell_rate +=
+            (span * s.wall_rate - w.swell_rate) * s.influence + swell_delta * s.influence_rate;
+        w.swell += swell_delta * s.influence;
+    }
+    w
 }
 
 // Sample rain history at the road, even if the vehicle has just arrived.
 pub(crate) fn road_wetness(seconds: f64, x: f32, z: f32) -> f32 {
-    let t = local_time(seconds, x, z);
-    (conditions(t).rain + conditions(t - 10.).rain + conditions(t - 20.).rain) / 3.
+    (at(seconds, x, z).rain + at(seconds - 10., x, z).rain + at(seconds - 20., x, z).rain) / 3.
 }
 
 // Mirrors weather.ts. The slow change of heading takes five weather cycles.
@@ -95,7 +174,15 @@ pub(crate) fn wind(seconds: f64, x: f32, z: f32) -> Vector<f32> {
         + 0.55 * slow.sin();
     let speed = w.wind_mps * (1. + 0.55 * w.storm * gust as f32);
     let (sin, cos) = angle.sin_cos();
-    vector![cos as f32 * speed, 0., sin as f32 * speed]
+    let air = vector![cos as f32 * speed, 0., sin as f32 * speed];
+    if let Some(s) = cyclone_at(seconds, x, z) {
+        let c = &CYCLE.cyclone;
+        let eye = Vector::x() * c.eye_wind_mps;
+        let vortex = eye + (s.tangent * c.wall_wind_mps - eye) * s.wall;
+        air + (vortex - air) * s.influence
+    } else {
+        air
+    }
 }
 
 /// Lateral air load only. The drivetrain and hull already own longitudinal drag.
@@ -165,6 +252,50 @@ mod tests {
     }
 
     #[test]
+    fn cyclone_eye_keeps_residual_swell_and_wet_roads_between_opposing_winds() {
+        let eye = at(615., -631., -8.);
+        assert_eq!(eye.rain, 0.);
+        assert!((eye.swell - 1.3).abs() < 1e-5 && eye.swell_rate.abs() < 1e-5);
+        assert!((wind(615., -631., -8.) - Vector::x() * 0.8).norm() < 1e-5);
+        assert!((0.5..0.6).contains(&road_wetness(615., -631., -8.)));
+        for side in [-1., 1.] {
+            let x = -631. + side * 250.;
+            let w = at(615., x, -8.);
+            assert_eq!(w.rain, 1.);
+            assert!((w.swell - 1.65).abs() < 1e-5);
+            assert!((wind(615., x, -8.) - Vector::z() * (side * 20.)).norm() < 1e-5);
+        }
+        // Halfway up the wall and halfway back to the ordinary front.
+        assert!((at(615., -461., -8.).rain - 0.5).abs() < 1e-5);
+        assert!((wind(615., -461., -8.) - vector![0.4, 0., 10.]).norm() < 1e-5);
+        let edge = vector![-2.14396, 0., 16.53242];
+        for t in [-585., 615., 1815.] {
+            assert!((wind(t, -161., -8.) - edge).norm() < 1e-4);
+        }
+        assert_eq!(at(630., -368.5, 29.5).rain, 0.);
+        assert_eq!(at(630., -631., -8.).rain, 1.);
+    }
+
+    #[test]
+    fn moving_wall_and_fades_match_the_swell_velocity_seen_by_boats() {
+        // Include formation and dissipation, as well as an off-axis crossing.
+        for (x, z) in [(-1506., -133.), (-631., -8.), (-631., 153.), (856.5, 204.5)] {
+            for i in 0..=640 {
+                let t = 552. + i as f64 * 0.25;
+                let sample = at(t, x, z);
+                let rate = (at(t + 0.005, x, z).swell - at(t - 0.005, x, z).swell) / 0.01;
+                assert!(
+                    (rate - sample.swell_rate).abs() < 0.0003,
+                    "t={t}, x={x}, z={z}"
+                );
+                assert!((1.0..=1.65).contains(&sample.swell));
+                assert!((0.0..=1.0).contains(&sample.rain));
+                assert!(wind(t, x, z).norm() <= 20.00001);
+            }
+        }
+    }
+
+    #[test]
     fn crosswind_is_lateral_bounded_and_does_not_slide_parked_cars() {
         let mut body = RigidBodyBuilder::dynamic().additional_mass(1200.).build();
         body.recompute_mass_properties_from_colliders(&ColliderSet::new());
@@ -180,5 +311,7 @@ mod tests {
             Vector::zeros()
         );
         assert!(side_force(&body, gust * 20., 6., false).norm() <= body.mass() * 0.65);
+        let wall = wind(615., -631., 242.);
+        assert!(side_force(&body, wall, 300., true).norm() <= body.mass() * 0.06);
     }
 }

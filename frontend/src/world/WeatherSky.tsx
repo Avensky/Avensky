@@ -5,7 +5,7 @@ import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../store/session/networkStore";
 import { cloudNoise } from "./cloudNoise";
 import type { StormFlash } from "./stormFlash";
-import { weatherAt, weatherPeriod } from "./weather";
+import { weatherAt, weatherSchedule } from "./weather";
 import { weatherField } from "./weatherShader";
 import { daylight } from "./worldSkyLighting";
 
@@ -29,6 +29,38 @@ const fragmentShader = `
                 dot(point, vec2(-frontAxis.y, frontAxis.x))) / (cycleLength * frontSpeed);
   }
   float billows(vec2 p) { return texture2D(clouds, p).r; }
+  // Project a low cloud base below the normal deck. The eye and its edge
+  // follow the same world-space track as the rain, even from a moving car.
+  vec3 eyewall(vec3 sky, vec3 ray, float e, float light, vec3 track) {
+    vec2 offset = cameraPosition.xz - track.xy;
+    float height = max(30., 67. - cameraPosition.y);
+    vec2 point = offset + ray.xz * (height * inversesqrt(e * e + .0036));
+    float radius = length(point);
+    // Rotate the noise in Cartesian space to keep the spiral free of a seam.
+    // Outer bands trail the faster inner wall. Reuse the same cloud tile.
+    vec2 billowPoint = offset + ray.xz * (height * inversesqrt(e * e + .024));
+    float angle = min(length(billowPoint), 720.) * .0044 - seconds * .076;
+    float c = cos(angle), s = sin(angle);
+    vec2 uv = mat2(c, s, -s, c) * billowPoint * .0034;
+    float roll = billows(uv);
+    float tufts = billows(uv * 3.7 + .21 * roll);
+    float depth = .59 * roll + .41 * tufts;
+    vec2 band = cycloneBands(radius + 205. * (depth - .48));
+    float inside = 1. - cycloneBands(length(offset)).x;
+    // From inside, even the low rays which pass under the cloud base hit
+    // the far curtain. From outside, the near wall obscures the blue opening.
+    float veil = inside * (1. - smoothstep(.07, .22, e));
+    float gap = inside * (1. - band.x);
+    float lip = 4. * gap * (1. - gap);
+    float relief = clamp(3. * (roll - billows(uv + vec2(.035, .01))), -.3, .5);
+    vec3 wall = mix(vec3(.014, .027, .049), vec3(.19, .245, .30),
+      smoothstep(.28, .70, depth + .24 * relief));
+    wall += vec3(.94, .84, .68) * lip * (.24 + .48 * light) * (.68 + relief);
+    vec3 opening = mix(vec3(.53, .75, .89), vec3(.043, .23, .56), smoothstep(.12, .78, e));
+    opening += vec3(1., .81, .49) * (.11 * light + .69 * pow(light, 32.));
+    opening += vec3(.22, .21, .2) * smoothstep(.54, .8, tufts) * .38;
+    return mix(sky, mix(wall, opening, gap), track.z * max(veil, band.y));
+  }
   void main() {
     vec3 ray = normalize(direction);
     float e = max(0., ray.y);
@@ -75,6 +107,9 @@ const fragmentShader = `
       (1. - smoothstep(.08, .19 + .12 * shafts, e));
     sky = mix(sky, vec3(.049, .075, .105), curtain * .72);
 
+    vec3 track = cycloneTrack(seconds);
+    if (track.z > 0.) sky = eyewall(sky, ray, e, light, track);
+
     if (strike.z > 0.) {
       vec3 toward = normalize(vec3(strike.x, 245., strike.y) - cameraPosition);
       float glow = smoothstep(.78, 1., dot(toward, ray));
@@ -100,7 +135,7 @@ export function WeatherSky({ flash }: { flash: RefObject<StormFlash> }) {
     const { cloud, fog } = weatherAt(time, camera.position.x, camera.position.z);
     const u = mesh.current.material.uniforms;
     daylight(u.horizon.value, cloud, u.zenith.value);
-    u.seconds.value = time % weatherPeriod;
+    u.seconds.value = time % weatherSchedule;
     u.haze.value = fog;
     // Warm rim light peaks as the fog breaks. Rain and storm have enough
     // cloud cover to keep it suppressed while the front is overhead.
