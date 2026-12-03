@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, MathUtils, Triangle, Uint16BufferAttribute, Vector3, type Skeleton } from "three";
 import { MeshBVH, type HitPointInfo } from "three-mesh-bvh";
 
+export const BELL_SLEEVE_GOWN = "medieval-02";
 export const HOODED_GOWN = "medieval-05";
 export const LACED_LINEN_DRESS = "medieval-01";
 export const LINEN_NIGHTGOWN = "linen-nightgown";
@@ -8,7 +9,7 @@ export const LINEN_NIGHTGOWN_BINDING = "CLOTH_LINEN_NIGHTGOWN_1_1";
 export const LINEN_NIGHTGOWN_FABRIC = "CLOTH_LINEN_NIGHTGOWN_2_0";
 
 export function usesLongGownFit(id: string) {
-  return id === "medieval-02" || id === LINEN_NIGHTGOWN;
+  return id === BELL_SLEEVE_GOWN || id === LINEN_NIGHTGOWN;
 }
 
 export function needsCloseDressFit(id: string) {
@@ -75,7 +76,7 @@ export function prepareCloseDressFit(body: BufferGeometry, skeleton: Skeleton, i
         const seatEase = followsBody && point.z < -.025
           ? MathUtils.smoothstep(point.y, .66, .84) * (1 - MathUtils.smoothstep(point.y, .92, 1.01))
             * MathUtils.smoothstep(-point.z, .025, .087) : 0;
-        const kneeEase = id === "medieval-02" && point.z > .02
+        const kneeEase = id === BELL_SLEEVE_GOWN && point.z > .02
           ? MathUtils.smoothstep(point.y, .36, .50) * (1 - MathUtils.smoothstep(point.y, .57, .73))
             * MathUtils.smoothstep(point.z, .02, .115) : 0;
         if (id === LINEN_NIGHTGOWN && point.y < .24) {
