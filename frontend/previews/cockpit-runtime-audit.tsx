@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- This standalone browser audit owns its roots; it is not a Fast Refresh component module. */
-import { Suspense, useLayoutEffect, useRef } from "react";
+import { createRef, Suspense, useLayoutEffect, useRef } from "react";
 import { createRoot as createDOMRoot } from "react-dom/client";
 import { createRoot, extend, useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -16,7 +16,7 @@ import { getDriverWiperSweep } from "../src/effects/windshieldSurface";
 import { useWiperMode } from "../src/ui/Cockpit/wiperMode";
 import { DrivingOverlay } from "../src/ui/DrivingHUD";
 import { CockpitPanel } from "../src/ui/Cockpit/CockpitPanel";
-import { useNetworkStore as network, type VehicleColliderShape } from "../src/store/session/networkStore";
+import { useNetworkStore as network, type VehicleColliderShape, type WheelId, type WheelSnapshot } from "../src/store/session/networkStore";
 import { useGameStore as game } from "../src/store/presentation/gameStore";
 import { useUIStore as ui } from "../src/store/menus/uiStore";
 import { useInputStore as input } from "../src/store/input/inputStore";
@@ -52,6 +52,7 @@ const heroSource = await loader.loadAsync("/audit-hero.glb");
 const hero = prepareVillager(heroSource.scene, { female: true, animateFace: true });
 applyVillagerLook(hero, characterLook({ id: "mara-vega", outfit: "shop-crew" })!);
 const source = new THREE.Group(); source.add(hero.root);
+const localCar = createRef<THREE.Group>();
 let seat: ReturnType<typeof prepareLocalHeroSeat>;
 const collider: VehicleColliderShape = { chassis_half_extents: [.89, .35, 2.12], chassis_offset: [0, 0, 0], wheel_radius: .34,
   wheel_count: 4, nominal_wheel_center_y: .34 };
@@ -59,9 +60,32 @@ let entity = { id: "audit-driver", kind: "vehicle", room_id: 7, vehicle_id: "brz
   position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 18, rpm: 3200, gear: 3, fuel: 34, temp: 93,
   vehicle_mask: 97, player_mask: 0, cockpit_mask: 192, cabin_mask: 4100,
   boost_fraction: .74, condition: .92, ultimate_fraction: .68, telemetry_mask: 127,
+  wheels: [] as WheelSnapshot[],
   health: { hp: 83, max_hp: 100, defeated: false, damage_seq: 0 } };
 let behind = { ...entity, id: "audit-rear-car", position: [0, 0, -9], appearance: { body: "#e63e24" } };
 const rearRoster: RosterEntity[] = [{ id: behind.id, vehicle_id: "brz", collider }];
+const wheelSources: [WheelId, string][] = [["fl", "WHEEL_FL"], ["fr", "WHEEL_FR"], ["rl", "WHEEL_RL"], ["rr", "WHEEL_RR"]];
+let wheelHubs: { id: WheelId; carrier: THREE.Object3D; localAnchor: THREE.Vector3 }[] = [];
+function measureAuditWheelHubs() {
+  if (wheelHubs.length) return;
+  const scene = localCar.current?.parent, offset = alignment.getState().reports[entity.id]?.offset;
+  if (!scene || !offset) return;
+  // Reuse the actual measuredWheelHub carriers from Brz's loaded source. Until
+  // this fixture supplies its first wheel packet, they retain the imported
+  // source pose. The body alone has already received the visual-height offset.
+  const found = wheelSources.map(([id, name]) => {
+    const wheel = scene.getObjectByName(name), carrier = wheel?.parent?.parent;
+    if (!carrier || carrier.parent !== scene) return undefined;
+    return { id, carrier, localAnchor: carrier.position.clone().add(new THREE.Vector3().fromArray(offset)) };
+  });
+  if (found.every(hub => hub !== undefined)) wheelHubs = found;
+}
+function auditWheelSnapshots(pose: typeof entity): WheelSnapshot[] {
+  const body = new THREE.Vector3().fromArray(pose.position), rotation = new THREE.Quaternion().fromArray(pose.rotation);
+  return wheelHubs.map(({ id, localAnchor }) => ({ id,
+    position: localAnchor.clone().applyQuaternion(rotation).add(body).toArray(),
+    rotation: rotation.toArray(), wheel_speed: 0, radius: collider.wheel_radius, grounded: true }));
+}
 let tick = 0, time = 0, weatherOffset = 0;
 // The software renderer can spend seconds drawing one simulated 60 Hz frame.
 // Keep network-age and input timing on this controlled clock, so a diagnostic
@@ -69,6 +93,9 @@ let tick = 0, time = 0, weatherOffset = 0;
 const wallNow = performance.now.bind(performance);
 Object.defineProperty(performance, "now", { configurable: true, value: () => time * 1000 });
 const snapshot = () => {
+  measureAuditWheelHubs();
+  entity = { ...entity, wheels: auditWheelSnapshots(entity) };
+  behind = { ...behind, wheels: auditWheelSnapshots(behind) };
   network.getState().setSnapshot({ tick: ++tick, simulation_time_s: time + weatherOffset, entities: [entity, behind] } as never, performance.now());
   updateVehicleTelemetry();
 };
@@ -127,7 +154,7 @@ function Scene() {
     <mesh ref={rear} name="rear-traffic-marker" position={[0, 1.6, -13]}>
       <boxGeometry args={[1, 1, .5]} /><meshBasicMaterial color="#00ff5a" />
     </mesh>
-    <Suspense fallback={null}><Brz entityId={entity.id} /><RemoteFleet cars={rearRoster} /></Suspense>
+    <Suspense fallback={null}><Brz ref={localCar} entityId={entity.id} /><RemoteFleet cars={rearRoster} /></Suspense>
     <Actor /><Cameras /><DriverWindshield player={entity.id} />
   </>;
 }
@@ -242,6 +269,13 @@ const audit = {
   state() {
     const state = store.getState(), current = useDriverCockpit.getState();
     const camera = state.camera;
+    const body = new THREE.Vector3().fromArray(entity.position), inverse = new THREE.Quaternion().fromArray(entity.rotation).invert();
+    const wheelPoses = wheelHubs.map(({ id, carrier, localAnchor }) => {
+      const actual = carrier.getWorldPosition(new THREE.Vector3());
+      const expected = new THREE.Vector3().fromArray(entity.wheels.find(wheel => wheel.id === id)!.position);
+      return { id, actual: actual.toArray(), expected: expected.toArray(), error: actual.distanceTo(expected),
+        bodyRelative: actual.clone().sub(body).applyQuaternion(inverse).toArray(), localAnchor: localAnchor.toArray() };
+    });
     const mirror = state.scene.getObjectByName("driver-rear-view-mirror") as THREE.Mesh;
     const screen = state.scene.getObjectByName("Mesh116__Color_B05_1_0") as THREE.Mesh;
     const wheel = state.scene.getObjectByName("Mesh128__19_0");
@@ -254,7 +288,7 @@ const audit = {
       camera: camera.position.toArray(), look: camera.getWorldDirection(new THREE.Vector3()).toArray(),
       mirror: mirror && { visible: mirror.visible, position: mirror.getWorldPosition(new THREE.Vector3()).toArray() },
       screen: screen && { visible: screen.visible, materialCount: Array.isArray(screen.material) ? screen.material.length : 1 },
-      wheel: wheel?.quaternion.toArray(), telemetry: useVehicleTelemetryStore.getState().data,
+      wheel: wheel?.quaternion.toArray(), wheelPoses, telemetry: useVehicleTelemetryStore.getState().data,
       exit: document.querySelector(".driving-exit-action")?.textContent, input: inputSnapshot(),
       overlay: ui.getState().overlay, legacyWheels: document.querySelectorAll(".wheel-hud").length,
       legacyMaps: document.querySelectorAll(".hud-utilities .minimap").length,

@@ -125,8 +125,13 @@ The local real-model audit uses production `Brz`, `RemoteFleet`, `Cameras`,
 `DriverWindshield`, `DrivingOverlay` and seated-hero code with controlled network
 snapshots. The following car is outside the main camera's frustum, and the audit
 requires its actual installed fleet art to remain visible to the rear camera.
-It does not connect to
-the multiplayer server or modify a saved profile. The visual sources were:
+The controlled snapshots include all four measured source wheel hubs, with the
+same visual-height alignment as the body. Their world-space positions follow
+each scripted body pose through the production wheel snapshot path; every
+capture checks all four rendered hubs against those positions. This avoids
+leaving the local car's wheels behind as false traffic in the rear view.
+The audit does not connect to the multiplayer server or modify a saved profile.
+The visual sources were:
 
 | Source | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -187,9 +192,9 @@ page error. Every capture retained one native cockpit owner and zero legacy
 wheel, minimap or radio elements. Browser hit testing, dragging and release of
 the actual wheel passed at 1280 × 720, 844 × 390, 568 × 320 and 390 × 844.
 The actual rear fleet remained present throughout. At DPR 1, 0.75 and 2, its
-384 × 120 sensor image retained identical red-body bounds and 2,442 sampled
-red-paint pixels, verifying that canvas scaling neither crops nor resizes the
-camera image.
+384 × 120 sensor image retained identical red-body bounds and pixel counts,
+verifying that canvas scaling neither crops nor resizes the camera image.
+All four local wheel hubs followed every captured body pose.
 
 Rain used the authored 861-vertex curved windshield. Switching OFF during an
 active wiper pass preserved the moving sweep, then completed it and parked at

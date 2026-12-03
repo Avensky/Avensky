@@ -93,6 +93,12 @@ try {
   const capture = async name => {
     const state = await page.evaluate(() => window.audit.state());
     report.cases.push({ name, state });
+    assert.deepEqual(state.wheelPoses.map(wheel => wheel.id).sort(), ['fl', 'fr', 'rl', 'rr'],
+      name + ': the controlled snapshot includes all four measured wheel hubs');
+    for (const wheel of state.wheelPoses) {
+      assert(Number.isFinite(wheel.error) && wheel.error < 1e-5,
+        name + ': ' + wheel.id + ' follows the body through the production wheel snapshot path');
+    }
     await page.screenshot({ path: join(output, name + '.png') });
     const mirror = await page.evaluate(() => window.audit.mirrorImage());
     if (mirror) {
