@@ -27,7 +27,7 @@
   overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin;
 }
 .wardrobe-body-list { display: grid; align-content: start; gap: .45rem; }
-.wardrobe-body-grid, .character-body-style .creator-panel .creator-color-options {
+.wardrobe-body-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: max-content;
@@ -40,7 +40,7 @@
 .character-body-style .wardrobe-tattoo-options .creator-option { grid-template-rows: auto 1fr; place-items: stretch; }
 .character-body-style .wardrobe-tattoo-options .creator-check { inset: .25rem .4rem auto auto; transform: none; }
 
-.wardrobe-body-category, .character-body-style .creator-panel .creator-option:not(.hairstyle-card) {
+.wardrobe-body-category, .character-body-style .wardrobe-tattoo-options .creator-option {
   --frame-cut-tl: clamp(12px, 1.7vw, 24px);
   --frame-top-cut: 4px; --frame-bottom-cut: 4px;
   --frame-line-color: var(--app-line);
@@ -63,11 +63,11 @@
   flex: none; width: .45rem; height: .45rem; border: 1px solid #fff7; border-radius: 50%;
 }
 .wardrobe-body-category:is(:focus, [data-pressing]),
-.character-body-style .creator-panel .creator-option:not(.hairstyle-card):is(:focus-visible, [aria-pressed="true"], [data-wardrobe-navigation-focus]) {
+.character-body-style .wardrobe-tattoo-options .creator-option:is(:focus-visible, [aria-pressed="true"], [data-wardrobe-navigation-focus]) {
   --frame-line-color: var(--app-accent); --frame-line-width: 2px;
 }
 @media (hover: hover) {
-  .wardrobe-body-category:hover, .character-body-style .creator-panel .creator-option:not(.hairstyle-card):hover {
+  .wardrobe-body-category:hover, .character-body-style .wardrobe-tattoo-options .creator-option:hover {
     --frame-line-color: var(--app-accent);
   }
 }
@@ -79,19 +79,6 @@
 }
 .character-body-style .creator-preview-field { justify-content: flex-start; }
 .character-body-style :is(.creator-mix, .creator-preview-caption, .wardrobe-groom-amount) { flex: none; }
-.character-body-style .creator-panel .creator-color-options .creator-option {
-  min-width: 0; width: 100%; min-height: 44px; aspect-ratio: 1.5; padding: 0;
-}
-.character-body-style .creator-color-options .wardrobe-feature-preview {
-  width: 100%; height: 100%; stroke: none;
-}
-.character-body-style .creator-panel .creator-color-options .creator-check {
-  inset: .24rem .35rem auto auto; transform: none; font-size: 1rem; color: white;
-}
-.wardrobe-color-chip {
-  position: absolute; inset: auto auto .35rem .35rem; width: 24%; height: .37rem;
-  box-shadow: 0 0 0 1px #1119; pointer-events: none;
-}
 .wardrobe-groom-amount { justify-content: space-between; min-height: 44px; }
 .character-body-style .creator-panel .creator-option.wardrobe-custom-dye {
   background: conic-gradient(#c74e4e, #ccb745, #498757, #4a8aa8, #9853a2, #c74e4e);
@@ -113,10 +100,10 @@
   .wardrobe-body-picture { aspect-ratio: 1.2; }
 }
 @media (orientation: portrait) and (max-width: 760px) {
-  .character-page--editor.character-page--body:has(.creator-hairstyles, .hairstyle-detail) {
+  .character-page--editor.character-page--body:has(.creator-hairstyles, .hairstyle-detail, .creator-color-options) {
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 42%) auto;
   }
-  .wardrobe-body-grid:has(.wardrobe-body-category), .character-body-style .creator-panel .creator-color-options {
+  .wardrobe-body-grid:has(.wardrobe-body-category) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

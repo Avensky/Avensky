@@ -1,10 +1,10 @@
 import { HAIR_COLOR_ZONES, type HairColorZone } from "../characters/fittedWardrobe/hairColors";
-import { rookDorianEnabled } from "../characters/rookDorian";
+import { rookDorianEnabled } from "../characters/rookVisualState";
 
 export type ColorStep = "skin" | "hair" | "eyes" | "makeup" | "brows";
 export type ColorChannel = HairColorZone | "brow_color" | "skin" | "eye_color" | "presets" | "makeup" | "eyeshadow" | "eyeliner";
 export const colorChannelLabels: Record<ColorChannel, string> = {
-  brow_color: "Eyebrow tint", skin: "Skin tone", base: "Base", roots: "Roots", highlights: "Highlights", tips: "Tips", eye_color: "Eye color",
+  brow_color: "Eyebrow color", skin: "Skin tone", base: "Base", roots: "Roots", highlights: "Highlights", tips: "Tips", eye_color: "Eye color",
   presets: "Presets", makeup: "Lipstick", eyeshadow: "Eyeshadow", eyeliner: "Eyeliner",
 };
 

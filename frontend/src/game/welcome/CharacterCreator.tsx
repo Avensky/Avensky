@@ -14,7 +14,6 @@ import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../character
 import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
 import { creatorSteps, type CreatorStep } from "./creatorSteps";
-import { useRookDorian } from "../characters/rookVisualState";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
 import { PersonalityPoints } from "./PersonalityPoints";
@@ -25,7 +24,7 @@ import { CREATOR_BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, Charac
 import "./characterCreator.css";
 
 const labels: Record<CreatorStep, string> = {
-  gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", eyes: "Eyes", makeup: "Makeup", personality: "Personality",
+  gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", brows: "Eyebrow color", eyes: "Eyes", makeup: "Makeup", personality: "Personality",
 };
 const personalityIcons: Record<string, MenuIconName> = {
   neutral: "profile", friendly: "social", racer: "missions", mechanic: "garage", stoic: "explore", scientist: "concepts",
@@ -51,7 +50,7 @@ type Props = {
 
 export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, onBody, style, onStyle, onPreviewStyle,
   name, nameIssue, onName, busy, canSubmit, submitLabel, onBack, onSubmit, original, build, onBuild, voiceBody, voice, suggestedVoice, onVoice, voicePace, onVoicePace }: Props) {
-  const steps = creatorSteps(choice.id);
+  const steps = creatorSteps();
   const headerStops: readonly (CreatorStep | "back")[] = ["back", ...steps];
   const index = steps.indexOf(step);
   const final = step === "personality";
@@ -88,8 +87,6 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
   }
   const scope = useId();
   const faceOptions = choice.id === VILLAGER_ID ? CHARACTER_APPEARANCE_OPTIONS.face_shape : CHARACTER_APPEARANCE_OPTIONS.face_shape.slice(0, 1);
-  const dorian = useRookDorian(choice.id);
-  useEffect(() => { if (dorian && step === "makeup") onStep("personality"); }, [dorian, step, onStep]);
 
   function go(next: CreatorStep) {
     if (busy || !steps.includes(next)) return;
@@ -269,7 +266,7 @@ export function CharacterCreator({ step, onStep, choice, facePreview, onChoice, 
       </div>}
       {step === "hairstyle" && <CreatorHairstyles choice={choice} onChoice={onChoice} busy={busy}
         detailId={inspectedHair ? inspectedHair.id : undefined} onInspect={setHairDetail} captionInFooter />}
-      {(step === "skin" || step === "hair" || step === "eyes" || step === "makeup") &&
+      {(step === "skin" || step === "hair" || step === "brows" || step === "eyes" || step === "makeup") &&
         <CreatorColors key={step} step={step} choice={choice} onChoice={onChoice} busy={busy} onContinue={advance} />}
       {final && <>
         {!buildSection && <CharacterBuildTiles build={build} busy={busy} creator voiceLabel={CHARACTER_VOICES.find(item => item.id === voice)?.label ?? "Choose voice"} onOpen={chooseBuildSection}/>}

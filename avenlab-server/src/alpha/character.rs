@@ -560,17 +560,34 @@ mod wardrobe_tests {
             "highlightStrength":0.42,"tipBlend":0.77});
         for (body, outfit) in [("mara-vega", "dockwear"), ("jules-okafor", "race-crew")] {
             let entry = json!({"id":body,"outfit":outfit,"appearance":{
-                "hair":"natural","hair_color":"original","skin":"mahogany","headwear":"none","color":"original",
-                "makeup":"black","eyeshadow":"smoke","eyeliner":"cat-eye","hair_palette":palette
+                "hair":"natural","hair_color":"original","skin":"pearl","headwear":"none","color":"original",
+                "brow_color":"blond","eye_color":"hazel","makeup":"soft-rose",
+                "eyeshadow":"smoke","eyeliner":"cat-eye","hair_palette":palette
             }});
             let saved: CharacterChoice = serde_json::from_value(entry.clone()).unwrap();
             assert!(saved.is_equippable());
             assert_eq!(saved.driver_appearance().unwrap().hair, "#38261b");
             assert_eq!(serde_json::to_value(&saved).unwrap()["appearance"], entry["appearance"]);
-            for (field, invalid) in [("eyeshadow", json!("unknown")), ("eyeliner", json!("unknown")), ("makeup", json!("unknown"))] {
+            let public = serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap();
+            for field in ["skin", "brow_color", "eye_color", "makeup", "eyeshadow", "eyeliner"] {
+                assert_eq!(public["appearance"][field], entry["appearance"][field], "{body}/{field} reaches other players");
                 let mut bad = entry.clone();
-                bad["appearance"][field] = invalid;
+                bad["appearance"][field] = json!("unknown");
                 assert!(!serde_json::from_value::<CharacterChoice>(bad).unwrap().is_equippable());
+            }
+            for eye in ["original", "dorian-eye-16"] {
+                let mut textured = entry.clone();
+                textured["appearance"]["eye_color"] = json!(eye);
+                let saved: CharacterChoice = serde_json::from_value(textured.clone()).unwrap();
+                assert!(saved.is_equippable());
+                assert_eq!(serde_json::to_value(saved.public_cosmetics().unwrap()).unwrap()["appearance"], textured["appearance"]);
+            }
+            for makeup in ["none", "rose", "black"] {
+                let mut existing = entry.clone();
+                existing["appearance"]["makeup"] = json!(makeup);
+                let saved: CharacterChoice = serde_json::from_value(existing.clone()).unwrap();
+                assert!(saved.is_equippable(), "existing {body}/{makeup} remains valid");
+                assert_eq!(serde_json::to_value(&saved).unwrap()["appearance"], existing["appearance"]);
             }
             for (field, invalid) in [("highlights", json!("yellow")), ("highlightStrength", json!(-0.1)), ("tipBlend", json!(1.1))] {
                 let mut bad = entry.clone();

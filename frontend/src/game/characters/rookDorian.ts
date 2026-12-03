@@ -1,6 +1,7 @@
 import { Bone, Box3, Color, Matrix4, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, type Object3D } from "three";
 import type { CharacterLook } from "./characterCatalog";
-import { createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { AUTHORED_IRIS_TINT_GLSL, NATIVE_IRIS_REFERENCE, createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { publishNativeIrisImage } from "./nativeEyePreviewStore";
 import { rookDorianRoot, type RookFaceFit } from "./driverFaceRig";
 import { applyLightSkinTone } from "./skinPigments";
 export { rookDorianEnabled } from "./rookVisualState";
@@ -98,6 +99,7 @@ export function prepareRookIrisColors(root: Object3D) {
       if (!(material instanceof MeshStandardMaterial) || material.userData.appearanceRole !== "iris" || prepared.has(material)) continue;
       prepared.add(material);
       originalMaps.set(material, material.map);
+      publishNativeIrisImage(material.map?.image);
       const position = part.geometry.getAttribute("position");
       if (!position) continue;
       // GLTFLoader expands geometry.boundingBox for every eye-look morph.
@@ -112,19 +114,18 @@ export function prepareRookIrisColors(root: Object3D) {
       const eyeX = fit?.x ?? .02796109;
       const color = new Color(), strength = { value: 0 };
       dyes.push({ color, strength });
-      material.customProgramCacheKey = () => "rook-dorian-iris-v1";
+      const reference = new Color(NATIVE_IRIS_REFERENCE);
+      material.customProgramCacheKey = () => "rook-dorian-iris-v2";
       material.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, { rookIrisColor: { value: color }, rookIrisStrength: strength });
+        Object.assign(shader.uniforms, { rookIrisColor: { value: color }, rookIrisReference: { value: reference }, rookIrisStrength: strength });
         shader.vertexShader = "varying vec3 vRookEyeBind;\n" + shader.vertexShader.replace("#include <begin_vertex>",
           "#include <begin_vertex>\nvRookEyeBind = position;");
-        shader.fragmentShader = "varying vec3 vRookEyeBind;\nuniform vec3 rookIrisColor;\nuniform float rookIrisStrength;\n"
+        shader.fragmentShader = "varying vec3 vRookEyeBind;\nuniform vec3 rookIrisColor, rookIrisReference;\nuniform float rookIrisStrength;\n" + AUTHORED_IRIS_TINT_GLSL
           + shader.fragmentShader.replace("#include <map_fragment>", `
             #include <map_fragment>
             float radial = length(vec2(abs(vRookEyeBind.x) - ${eyeX.toFixed(8)}, vRookEyeBind.y - ${eyeY.toFixed(8)})) / ${(fit?.radius ?? .0066).toFixed(8)};
             float irisMask = (1.0 - smoothstep(0.90, 1.08, radial)) * step(${(bounds.max.z - .004).toFixed(8)}, vRookEyeBind.z);
-            float detail = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-            vec3 pigment = rookIrisColor * (0.55 + 1.5 * sqrt(detail));
-            pigment = mix(vec3(0.0015), pigment, smoothstep(0.28, 0.42, radial));
+            vec3 pigment = tintAuthoredIris(diffuseColor.rgb, rookIrisColor, rookIrisReference);
             diffuseColor.rgb = mix(diffuseColor.rgb, pigment, irisMask * rookIrisStrength);
           `);
       };
@@ -141,6 +142,11 @@ export function prepareRookIrisColors(root: Object3D) {
       dye.color.set(look.iris);
       dye.strength.value = look.appearance.eye_color && look.appearance.eye_color !== "original" ? 1 : 0;
     }
+  }, undefined, () => {
+    // A missing variant must not masquerade as the selected eyes. The UI reports
+    // that failure while the actor safely returns to its untouched native PNG.
+    for (const [material, map] of originalMaps) material.map = map;
+    for (const dye of dyes) dye.strength.value = 0;
   });
   registerAuthoredEyes(prepared, selection);
   return selection;

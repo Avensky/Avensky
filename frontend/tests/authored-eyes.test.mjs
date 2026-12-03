@@ -30,7 +30,7 @@ test.before(async () => {
 });
 test.after(async () => { await vite?.close(); });
 
-test("the entire original eye set and old saved appearance IDs remain addressable", () => {
+test("the entire authored eye set and natural saved appearance IDs remain selectable", () => {
   assert.equal(eyes.AUTHORED_EYES.length, 18);
   assert.equal(new Set(eyes.AUTHORED_EYES.map(row => row.id)).size, 18);
   const choices = catalog.CHARACTER_APPEARANCE_OPTIONS.eye_color;
@@ -39,7 +39,7 @@ test("the entire original eye set and old saved appearance IDs remain addressabl
     assert.match(row.url, /^\/textures\/characters\/eyes\/dorian-eye-\d{2}\.v1\.webp$/);
   }
   for (const id of ["brown", "hazel", "green", "blue", "gray", "dark-walnut", "storm-blue", "obsidian", "espresso", "charcoal", "pine", "midnight", "plum"]) {
-    assert.equal(choices.find(choice => choice.id === id)?.legacy, true);
+    assert.ok(choices.some(choice => choice.id === id && !choice.legacy), `${id} remains a visible natural color`);
     const saved = { id: "jules-okafor", outfit: "night-run", appearance: { ...catalog.characterAppearance(null), eye_color: id } };
     assert.equal(catalog.characterAppearance(saved).eye_color, id);
   }
@@ -47,7 +47,7 @@ test("the entire original eye set and old saved appearance IDs remain addressabl
   assert.deepEqual(eyes.AUTHORED_EYES.slice(0, 3).map(row => row.style), ["natural", "natural", "natural"]);
 });
 
-test("the eye selector offers original textures and preserves the currently saved legacy option", async () => {
+test("the eye selector offers natural colors and authored textures while preserving the saved choice", async () => {
   const { CreatorColors } = await vite.ssrLoadModule("/src/game/welcome/CreatorColors.tsx");
   function render(id) {
     const choice = { id: "jules-okafor", outfit: "night-run", appearance: { ...catalog.characterAppearance(null), eye_color: id } };
@@ -56,14 +56,18 @@ test("the eye selector offers original textures and preserves the currently save
   }
   const original = render("original");
   assert.equal((original.match(/data-eye-texture=/g) ?? []).length, 18);
-  assert.ok(!original.includes('data-creator-option="obsidian"'));
+  assert.ok(original.includes('data-creator-option="obsidian"'));
+  assert.ok(original.includes("Natural colors"));
+  assert.ok(original.includes("Character eye textures"));
+  assert.ok(original.indexOf('data-creator-option="obsidian"') < original.indexOf('data-creator-option="dorian-eye-02"'),
+    "natural colors are grouped before authored variants");
   assert.ok(original.includes('aria-label="Ember slit"'));
   assert.ok(original.includes('/textures/characters/eyes/dorian-eye-17.v1.webp'));
   const saved = render("obsidian");
   const savedButton = saved.match(/<[^>]*data-creator-option="obsidian"[^>]*>/)?.[0];
   assert.ok(savedButton?.includes('aria-pressed="true"'));
   assert.equal((saved.match(/data-eye-texture=/g) ?? []).length, 18);
-  assert.ok(!saved.includes('data-creator-option="hazel"'));
+  assert.ok(saved.includes('data-creator-option="hazel"'));
 });
 
 test("actors share decoded eye textures without disposing another actor's active choice", async () => {

@@ -2,11 +2,21 @@
 
 ## Selection and compatibility
 
-The eye selector uses the 18 complete, original Dorian eyeball color maps in
-`packages/wardrobe-catalog/eye-textures.json`. Natural options appear first;
-crystal, star, sigil, mechanical and slit pupils have descriptive labels. The
-catalog records the original filenames, dimensions, SHA-256, byte count and
-versioned logical URL. Original image bytes remain private, outside Git.
+Creation and Wardrobe use the same `CreatorColors` cards and option catalog.
+The eye selector starts with **Natural colors**: Character default and the 13
+existing color IDs. **Character eye textures** contains the 18 complete Dorian
+eyeball maps in `packages/wardrobe-catalog/eye-textures.json`. Crystal, star,
+sigil, mechanical and slit pupils have descriptive labels. The catalog records
+the original filenames, dimensions, SHA-256, byte count and versioned logical
+URL. Original image bytes remain private, outside Git.
+
+Rook's actual default is the **embedded `Uri_Eyes_Brown` 1024×1024 PNG** in
+`rook-dorian.v1.glb` (641,203 bytes; SHA-256
+`59fdd4d8f839ecba5164e7f98c4a479e6983e1825d5bf6062bda090ab5b015f5`).
+It is separate from the 18 selectable WebP maps. Natural colors recolor this
+original map with a monotonic pigment transfer: black pupil and rim remain
+dark, white catchlights remain white, and the fiber contrast is retained.
+Character default bypasses recoloring and restores the exact original map.
 
 The separate `T_EYES_1_1` through `T_EYES_1_14` family contains iris-only images;
 those are not interchangeable full eyeball maps. Masks and normal maps are also
@@ -22,17 +32,20 @@ their own verified UV or bind-space adapter before adopting this library.
 
 Both currently selectable bodies, Rook and Vesper, expose the same choices.
 Uri's separately authored NPC appearance remains unchanged. “Character default”
-retains each model's existing eye behavior. All 13 previous eye IDs remain valid
-for saved characters; a currently selected legacy choice remains visible and
-selected. Other legacy dyes are omitted from the new picker. Opening the picker
-does not migrate, reset or save an appearance.
+retains each model's existing eye behavior. All 13 previous eye IDs remain
+selectable and valid for saved characters. Opening the picker does not migrate,
+reset or save an appearance.
 
 ## Loading and ownership
 
 Static picker thumbnails crop the actual iris image and require no additional
-WebGL canvas. Choices are offered when their logical image is present in the
-active asset release, with an already saved choice retained even if its image
-is temporarily unavailable.
+WebGL canvas. Rook's natural-color cards use a cached 128-pixel crop of the eye
+map from the actor already loaded in memory, with the same pigment transfer as
+the live shader. There is no extra GLB download or renderer for these cards.
+All 18 texture choices remain visible; a missing active-release entry disables
+its card with an Unavailable label. A saved selection remains selected even
+when unavailable. Loading and preview failures are explicit rather than
+replaced with a flat color approximation.
 
 The live and portrait paths decode with `createImageBitmap`, no image flip,
 no premultiplication and no browser color conversion. Textures use sRGB GPU
@@ -40,8 +53,11 @@ decoding and the same image orientation as the authored glTF maps. A reference
 counted cache shares a decoded texture only while actors or pending selections
 use it; each actor retains its own material clones and selection state.
 
-Switches retain the last valid eyes until the replacement decodes. Failed or
-stale requests cannot overwrite the latest choice. Releasing the last lease
+Switches retain the last valid eyes while the replacement decodes. If an authored
+Rook texture fails, his untouched embedded eye map is restored, his saved choice
+stays selected, and its card announces **Eye texture unavailable**. Select another
+eye option, then return to retry. A late failure cannot overwrite a newer natural
+choice. Vesper retains her existing last-valid-eye fallback. Releasing the last lease
 disposes the GPU texture and closes its owned bitmap; source glTF textures are
 never disposed by this cache. Model disposal must call `disposeAuthoredEyes`.
 Portraits await `waitForAuthoredEyes` before rendering. Demand-rendered scenes
@@ -56,7 +72,79 @@ baked pores and facial shading. Multiplying by an ordinary pale sRGB swatch
 alone would darken these baked maps. Existing skin IDs and their saved behavior
 are unchanged, and the gain helper is never applied to clothing, hair or eyes.
 
-## Local visual evidence, December 3, 2026
+## Creator parity and native-eye detail correction, December 3, 2026
+
+The follow-up creator correction adds the same nine creation steps to both
+starter bodies, including **Eyebrow color** and **Makeup**. Native Rook supports
+separate brow pigment, lipstick, eyeshadow and three liner shapes. The face
+pigment masks use native bind coordinates and move with blink and expression
+morphs. They preserve the original skin and brow maps, chain the existing
+material hooks, and modify only each actor's cloned materials. Legacy Rook
+`makeup: "rose"` stays bare; the explicit new `soft-rose` selection supplies Rose
+lip pigment. Switching bodies retains an active saved makeup choice in the UI.
+
+A renderer-free Chromium DOM fixture verified 32 actual-source layout cases:
+skin, brows, eyes and makeup in both creation and Wardrobe at 1440×900,
+390×844, 360×640 and 844×390. With the production components and CSS, every
+appearance card exceeded 44×44 pixels, labels fit, selected captions stayed
+anchored, and option grids scrolled without horizontal overflow or page errors.
+Keyboard checks preserved eyebrow selections across arrow navigation, Q/E
+step changes and Escape; Wardrobe Enter/Back preserved selections and restored
+the originating category's focus. This fixture omitted the character renderer
+and private images, so it verifies UI layout and navigation, separately from
+the native-model render checks below.
+
+The actual private Rook GLB was rendered again with the production appearance
+code in Chromium software WebGL. The eye review covered 13 comparison states,
+including Original, natural recolors and authored variants 02, 16, 17 and 18.
+The old color shader flattened fibers and colored white highlights; the new
+transfer preserves those details. Original, Original after variant restoration,
+and the fallback after a forced HTTP 503 produced byte-identical PNGs (SHA-256
+`0021fcef03e363deec70e5286a0cc5953a546bfb7b708706deaefd7687924916`).
+The five-state failure/retry review retained the selected failed ID, restored
+the native 1024-square map, then successfully decoded the full 1254-square
+variant 17 on retry. Every completed eye capture returned WebGL error 0.
+
+Separate face renders covered blond brows, all five lighter complexions, Rose
+and red lips, shadow and liner, front and quarter views, blink and smile. Default,
+face-reset, skin-reset and legacy-Rose renders were byte-identical (SHA-256
+`4423457cbaf736f95faa3f7b9e4986e3853c55e050e49b728f5937b00e77a139`).
+The isolated face scene stayed at 14 draws, 92,488 triangles and 27 textures,
+with WebGL error 0. These checks establish local appearance and restoration;
+they do not establish physical-phone GPU performance.
+
+Final local validation was run on the focused change rebased onto
+`e46e3655f988faaf65982480438fa0c1e1d8e5a6`:
+
+- `npm --prefix frontend run typecheck` and `npm --prefix frontend run lint`
+  passed before the conflict-free rebase. The staging build below also compiled
+  the rebased TypeScript.
+- From `frontend`, the following focused suite passed 52 tests with no failures.
+  Its one skipped private-model test was then run against the verified Rook GLB
+  with `AVENLAB_ROOK_ASSET` set to that file and
+  `AVENLAB_ROOK_REQUIRE_ASSETS=1`; it passed. All 53 distinct focused checks
+  therefore passed across the two invocations.
+
+```sh
+node --test --test-concurrency=1 \
+  tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs \
+  tests/player-onboarding.test.mjs tests/creator-appearance-parity.test.mjs \
+  tests/rook-dorian.test.mjs tests/rook-face-colors.test.mjs tests/authored-eyes.test.mjs \
+  tests/native-iris-pigment.test.mjs tests/eye-preview.test.mjs tests/native-eye-failure.test.mjs \
+  tests/rook-shirt-fit.test.mjs tests/rook-props-wardrobe.test.mjs tests/rook-native-props.test.mjs
+
+# With the private-model environment described above:
+node --test --test-name-pattern='licensed Rook source' tests/rook-shirt-fit.test.mjs
+```
+
+- `VITE_PLAYER_ONBOARDING=1 VITE_DEPLOY_ENV=staging
+  VITE_RUST_WS_URL=wss://api-staging.avensky.com/ws/
+  npm --prefix frontend run build -- --mode staging` passed on the rebased
+  change. Vite reported its existing large-chunk warning, without build errors.
+- The expanded Rust cosmetics save/public round-trip check is wired into
+  `environment-isolation.yml`; it was not run in the local fitting workspace.
+
+## Earlier texture-library visual evidence, December 3, 2026
 
 The actual Rook GLB and all three Vesper representations were loaded into
 headless Chromium software WebGL using the production appearance code and
