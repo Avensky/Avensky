@@ -100,6 +100,22 @@ pub const TANK_RESOURCES: ResourceConfig = ResourceConfig {
     impact_damage_multiplier: 0.3,
 };
 
+/// Gameplay fuel and cooling budgets for sustained Harbor runs. The tank's
+/// accelerated consumption would exhaust the larger vessel during launch.
+pub const fn vessel_resources(capacity_liters: f32, idle_liters_per_hour: f32) -> ResourceConfig {
+    ResourceConfig {
+        model: DrivetrainConfig {
+            fuel_capacity_liters: capacity_liters,
+            idle_liters_per_hour,
+            fuel_rate_multiplier: 1.0,
+            thermal_capacity_kj_per_c: capacity_liters * 10.0,
+            cooling_multiplier: capacity_liters * 0.13,
+            ..TANK_RESOURCES.model
+        },
+        ..TANK_RESOURCES
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct HudCalibration {
     pub forward_gears:u8,

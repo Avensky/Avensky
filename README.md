@@ -53,6 +53,8 @@ vehicle-specific installations remain planned; 3v3 keeps its existing kits.
 
 The Rust server consumes the versioned `avenlab-physics` crate. The client receives game state over WebSocket. A future experiment can use the same model or simulation package at that boundary. Soft-body solvers and automotive signal research belong in private projects. Review redistribution rights for each model before a public source release or portfolio deployment.
 
+Hawaii and Louisiana use the shared six-point displacement model. The [Harbor Loop handling notes](docs/HARBOR_LOOP.md#existing-watercraft-on-this-map) cover helm response, fuel endurance, moving decks and the server replay.
+
 ## Deployment environments
 
 Development, staging, and production use different game WebSocket endpoints and player-data volumes. The production browser client uses `wss://api.avensky.com/ws/`. Staging uses its own endpoint and volume. See [Deployment environments](docs/DEPLOYMENT_ENVIRONMENTS.md) for build modes and the staging Compose file. See [Player accounts and onboarding](docs/PLAYER_ONBOARDING.md) for the staged SQLite migration and rollout.

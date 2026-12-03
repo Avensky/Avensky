@@ -25,7 +25,7 @@ The water envelope supplies room for future helicopter takeoff, hover, turns, br
 
 ## Existing watercraft on this map
 
-Harbor Loop reuses the server's existing Hawaii rescue ship and Louisiana watercraft configurations, propulsion and buoyancy solver. It does not introduce another naval simulation.
+Hawaii and Louisiana use the six-point displacement model from the public physics crate. Each ship floats at its own draft. A stationary helm holds course. Build forward speed to turn, or coast with the engine off and steer while water is flowing past the rudder. Steering reverses when backing. Brake slows motion through the water. Both ships have their own fuel reserves for longer trips.
 
 The server reads two editable non-solid `naval-berth` markers:
 
@@ -38,7 +38,17 @@ The berth must remain at the water datum. Launch checks sample the yawed beam an
 
 The same checks protect the existing Harbor Canal berths. A clear center berth is retained. If static fleet scenery obstructs it, the server checks one seaward alternative at X = −320 m for red or +320 m for blue, retaining the original Z and heading. Occupation by a live vessel still rejects another launch; it does not create an extra berth. Neither candidate may bypass the water or collision checks.
 
-This pass also fixes force ownership at the existing naval integration boundary: Rapier's persistent force and torque totals are cleared before the unchanged hull solver supplies the current substep. Without that reset, successive buoyancy calls accumulated force and the original Canal regression launched its ship far above the water.
+The server replay holds full helm at rest for four seconds, accelerates straight for ten seconds, then holds full port helm under power for another ten seconds. Both ships stayed within 3 cm of their design height at the end of the turn.
+
+| Harbor Loop vessel | Heading change at rest | Speed after straight launch | Heading change under power |
+| --- | ---: | ---: | ---: |
+| Hawaii rescue ship | 0.000° | 6.80 m/s | 28.00° port |
+| Louisiana | 0.000° | 6.36 m/s | 16.90° port |
+
+A separate fifteen-minute drivetrain replay holds full throttle at 90% of rated speed. Hawaii finished with 2,576 of 4,000 L and Louisiana with 15,985 of 24,000 L. Both finished at 87.8 °C. These are gameplay fuel and cooling presets.
+
+Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. Leaving the deck releases the assist. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor. The water surface is flat and still.
+
 
 The docked Big E remains a fixed map object. It has no carrier propulsion, buoyancy, pitching deck or moving-parent attachment system. The existing Hawaii/Louisiana solver uses a simplified hull and does not provide full wave simulation. Carrier navigation and helicopter landing behavior must not be inferred from an aerial concept image or this blockout.
 
@@ -83,7 +93,7 @@ cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
 
 The frontend tests exercise deterministic template/export identity, installed-map parity, live-editor budgets, physical deck support and clearance, a bidirectional closed driving route, deep open water, spawn support, open workshop bays, the carved tunnel and nested group membership. A surface regression checks that bare shoreline sits below pavement, the floor and forecourt share a clean threshold, and straight road slabs meet without overlapping top faces. The forecourt is a plain authored parking slab, so it does not depend on a stretched road model or its missing-asset fallback. The Rust tests exercise both existing vessels floating and propelling from Harbor Loop's authored berths, rotated berth placement, and rejection of unsafe or occupied berths. They also retain the earlier Harbor Canal naval regression tests.
 
-Initial implementation checks passed: the five Harbor Loop tests plus five installed-world catalog tests (10/10), all five naval tests (5/5), and both generator/catalog consistency checks. The naval suite includes the original Canal buoyancy regression and confirms safe legacy fallback, clear-center preservation and rejection of an obstructed fallback. No external physics implementation or tuning was changed.
+Initial implementation checks passed: the five Harbor Loop tests plus five installed-world catalog tests (10/10), all five naval tests (5/5), and both generator/catalog consistency checks. The naval suite includes the original Canal buoyancy regression and confirms safe legacy fallback, clear-center preservation and rejection of an obstructed fallback. Those initial checks preceded the 0.1.3 displacement update.
 
 ### Integration verification, December 1, 2026
 
