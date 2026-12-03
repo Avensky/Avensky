@@ -8,17 +8,42 @@ The general uploader, `staging_upload.py`, accepts list-based URL/hash/size mani
 
 ## Choose the existing storage route
 
-Avensky has an established server/publisher path for reading and uploading private storage. **Use the authorized operator-server connection first when that session is available.** Check the configured connection and private infrastructure notes before concluding that storage access is missing. Missing AWS credentials in a fitting workspace or a blocked direct S3 request describes that workspace, not the server's storage capability.
+**GitHub Actions already has private storage access.** The existing `AvenskyStagingWardrobePublisher` role is selected through the staging environment variable `STAGING_ASSET_ROLE_ARN`. Use it for authorized, narrowly scoped storage jobs. SSH and AWS credentials in the fitting workspace are not prerequisites to a GitHub-side read or upload. A blocked direct S3 request describes that execution environment; it does not remove GitHub's or the operator server's storage authority.
 
 | Available access | Where the transfer runs | Procedure |
 | --- | --- | --- |
+| GitHub Actions and the existing staging role; checking the pending Rook digest | The runner streams and hashes the exact private object, without a local reference export | [Verify pending Rook from GitHub](#verify-the-pending-rook-object-from-github) |
+| GitHub Actions, an approved upload manifest and a supported private source accessible to the runner | A scoped GitHub sender can publish and read back the approved export | Establish the private source transfer before claiming an upload. The Rook verifier below only reads existing storage. |
 | Authorized operator session with the existing storage writer identity | On the connected host, after transferring the private exports there | [Server upload and verification](#publish-from-the-connected-staging-server); [Uri with both copies](#publish-uri-from-the-operator-host) |
 | Existing GitHub publisher plus an export host that can reach private S3 | GitHub issues the ticket; the export host sends and reads back the bytes | [Publish the next pack](#publish-the-next-pack), or the Uri ticket procedure below |
 | Verified wardrobe digest objects already in storage | Inside S3 through the publisher workflow | [Organize verified wardrobe copies](#organize-a-verified-manual-upload-inside-lightsail) |
 
-`--server-identity` selects credentials on the machine executing the uploader. It does **not** open SSH or use another machine's credentials. The staging game gateway serves GET/HEAD only. GitHub's deployment SSH key is restricted to site/game publication. Use the separate, already authorized operator connection for a shell or private file transfer. Do not infer an operator shell from a successful website deployment, invent a host alias, or expand the game reader's permissions to work around a missing connection.
+Storage authority and getting private export bytes to the sender are separate. A supported private download, transfer integration, or an already connected export host can supply the source. Merely having GitHub repository access does not transfer a local GLB to a runner. A workspace-only path or an upload ticket is not an external source URL. Never place the model, raw source data, credentials or signed source URLs in public Git, workflow inputs or logs. Committing the exact approved catalog and a focused sender is ordinary authorized implementation; missing source delivery is a transfer capability, not a request to set up storage again.
 
-Keep existing user approval in effect and complete the available route without asking for the same upload permission again. If the host connection is not exposed to the current session, identify that concrete missing capability; do not describe it as a missing bucket or require the owner to set up storage again. Respect actual network or approval denials and report them precisely.
+`--server-identity` selects credentials on the machine executing the uploader. It does **not** open SSH or use another machine's credentials. An authorized operator connection remains an alternative when exposed. The staging game gateway serves GET/HEAD only, and GitHub's deployment SSH key is restricted to site/game publication. Do not infer an operator shell from a successful deployment, invent a connection, or expand the game reader's permissions.
+
+Keep existing user approval in effect and complete the available route without asking for the same upload permission again. Report an unavailable private source transfer or tool operation precisely after checking the supported routes. Respect actual network or approval denials; a new ticket does not override them.
+
+## Verify the pending Rook object from GitHub
+
+The **Verify private staging Rook** workflow, [verify-rook-storage.yml](../../.github/workflows/verify-rook-storage.yml), checks storage using the existing role. It needs neither SSH nor the private model in GitHub. Main-branch changes to the focused workflow, verifier, tests, request metadata or pending Rook catalog start the check automatically. It also supports **Run workflow** on main. To request a fresh current-main check through a GitHub connector that cannot dispatch workflows, change only `requestId` in [rook-storage-verification-request.json](rook-storage-verification-request.json) in a focused PR. This metadata cannot select a source, bucket, key or different character. Rerunning an old run still checks its old checkout; confirm the run's source commit.
+
+The configuration job reads `STAGING_ASSET_ROLE_ARN` in the `staging` environment. The reader job has no environment, preserving the existing main-branch OIDC subject. It adds an inline session policy containing only `s3:GetObject` for the exact `caring-vegan/staging/objects/<sha256>` key derived from [pending-rook-character.json](../../frontend/scripts/pending-rook-character.json). It accepts only `/models/characters/male/rook/rook-dorian.v1.glb`, an exact lowercase SHA-256 and bounded integer byte count. It does not list the bucket, write objects or change IAM. A session policy restricts the existing role's permissions; it does not grant new access. [AWS session policy rules](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html)
+
+The verifier performs a full `GetObject` without a byte range. It requires HTTP 200 and the exact content length, hashes bounded stream chunks through EOF, then checks the GLB v2 header, declared length, observed length and SHA-256. SDK connect/read timeouts, limited retries and the five-minute job timeout bound the check. Private bytes remain in the runner's streaming buffers; the artifact contains only `rook-storage-verification.json`, never the GLB or temporary directories.
+
+The artifact name includes the run ID and attempt. Its small receipt records the source commit, request ID, exact key, expected and observed bytes/hash, timestamp, `found`, `verified` and a fixed error code where needed:
+
+| Receipt | Meaning |
+| --- | --- |
+| `status: verified`, `found: true`, `verified: true` | The complete object matches the committed pending release. This is storage readback evidence. |
+| `status: missing`, `found: false`, `verified: false` | S3 explicitly reported `NoSuchKey`/404. The workflow fails; source delivery is still needed. |
+| `status: error`, `found: true`, `verified: false` | S3 returned an object, but its response, stream, GLB header, size or hash failed verification. |
+| `status: error`, `found: null`, `verified: false` | The check could not establish availability, for example because access or setup failed. |
+
+An access-denied 403 is **not proof of absence**: S3 can return it for a missing key when the reader lacks `ListBucket`. Keep that result as an error rather than broadening this verification session. [AWS GetObject behavior](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html) A safe `verification_not_completed` receipt is initialized before SDK installation and AWS authentication so those later failures cannot look verified. Failures before receipt preparation remain visible workflow/setup failures.
+
+Only a full matching read returns success; missing and all errors return nonzero. Artifact preservation runs on failure without swallowing the failed check. This workflow does not upload new bytes, activate Rook or modify the asset catalog registry. Follow [Rook's pending delivery and promotion](../../docs/assets/ROOK_DORIAN_CHARACTER.md#private-upload-and-promotion) after actual verification, then check the signed-in game request and appearance separately.
 
 ## Publish from the connected staging server
 
@@ -102,7 +127,7 @@ Verified uri-dorian.v1.glb at both private staging destinations
 
 Record the catalog/source commit, logical path, exact object keys, byte count and verified SHA-256 results. A sender that creates two copies must verify both. Keep receipts free of credentials and signed URLs. A successful authorization workflow confirms a ticket; a site deployment confirms source/catalog publication. Neither establishes a completed model upload.
 
-Add the matching row to the registered catalog and merge the focused PR. Staging can install release coordinates before the upload succeeds; record pending delivery accurately. After both bytes and website are published, open the style or character while signed in. Inspect its same-origin request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash, use that request's URL in the following snippet. Keep session cookies on the host.
+Add the matching row to the registered catalog and merge the focused PR. For pending Rook and replacements using a pending catalog, first obtain a successful full readback of every required destination; keep their entries outside the active catalog until then. Other staging candidates can install release coordinates before the upload succeeds; record pending delivery accurately. After both bytes and website are published, open the style or character while signed in. Inspect its same-origin request in the Network panel. Check the release ID, HTTP 200 and byte length. To confirm the served hash, use that request's URL in the following snippet. Keep session cookies on the host.
 
 ```js
 const url = new URL(prompt("Paste the staging model URL"), location.origin);
@@ -116,17 +141,18 @@ console.log(bytes.byteLength, Array.from(hash, n => n.toString(16).padStart(2, "
 
 | Observation | Next step |
 | --- | --- |
-| The fitting workspace lacks an AWS profile or direct S3 access | Check the operator-server connection and run the sender there with the existing writer identity and private exports. |
-| The agent session does not expose the configured operator connection | State that session limitation. Check the GitHub ticket route only if an authorized export host can reach storage; do not report that Avensky lacks storage access. |
+| The fitting workspace lacks an AWS profile or direct S3 access | Use the existing GitHub role for supported scoped storage jobs. For pending Rook, run the readback workflow above. An available operator connection is another route. |
+| GitHub has storage access, but the private export is only in the fitting workspace | Identify a supported private transfer to the sender. A runner cannot read another workspace's local path; this does not require SSH or new storage credentials. |
+| The agent session does not expose an operator connection or a runner-readable private source | Report the missing transfer capability after checking the available integrations. Keep GitHub's storage authority and source delivery distinct. |
 | The ticket workflow succeeded, but no sender receipt exists | Run the collection sender and verify its required destinations; workflow success alone is authorization. |
 | The ticket expired, but its recipient/key still match | Refresh authorization for the matching catalog and retry with the retained key. A changed catalog needs a fresh current-main run or operator-host issue; do not rerun an obsolete catalog or rotate a valid recipient unnecessarily. |
 | The server can stream a model, but upload returns AccessDenied | Check the [publisher identity and upload policy](#upload-returns-accessdenied). Keep the game gateway read-only. |
 | The browser returns 401 | Sign in normally, then repeat the same-origin model request. |
 | A new model is missing after deploy | Compare the deployed logical path, digest and size with storage and the staging request. Check deployment and object publication separately. |
 
-**Deployment connection:** `RELEASE_SSH_KEY` and `RELEASE_HOST`, `RELEASE_KNOWN_HOSTS`, `RELEASE_USER` configure the restricted receiver. It accepts only `publish-frontend` and `publish-staging-with-game` for a commit. This key is not an operator-shell or SCP/SFTP credential; use the established operator connection for storage work.
+**Deployment connection:** `RELEASE_SSH_KEY` and `RELEASE_HOST`, `RELEASE_KNOWN_HOSTS`, `RELEASE_USER` configure the restricted receiver. It accepts only `publish-frontend` and `publish-staging-with-game` for a commit. This key is not an operator-shell or SCP/SFTP credential. Use the existing GitHub publisher or an independently available operator connection for storage work.
 
-**Optional phone fallback:** an operator already signed into Lightsail can extract a private package and upload the missing digest files inside `objects` to the bucket's `staging/objects/` prefix. Check existing keys and preserve private permissions. Then run the server verification above; console success alone is not a checksum receipt. **Preview from Files** is a local device preview and does not publish the model for other players.
+**Optional phone fallback:** an operator already signed into Lightsail can extract a private package and upload the missing digest files inside `objects` to the bucket's `staging/objects/` prefix. Check existing keys and preserve private permissions. Then use [GitHub's pending Rook verifier](#verify-the-pending-rook-object-from-github) for that exact asset, or the applicable server verification above; console success alone is not a checksum receipt. **Preview from Files** is a local device preview and does not publish the model for other players.
 
 ## Upload returns AccessDenied
 

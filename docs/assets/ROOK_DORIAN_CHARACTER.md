@@ -122,9 +122,19 @@ the private asset is installed.
 ## Private upload and promotion
 
 User approval for private storage and GitHub publication is already recorded.
-Use the established operator connection and writer identity described in
-the [private publishing instructions](../../scripts/assets/README.md).
-From that server, with the exact export in a private directory:
+GitHub Actions has storage access through the existing staging publisher role.
+First use [Verify private staging Rook](../../scripts/assets/README.md#verify-the-pending-rook-object-from-github)
+to check the exact pending digest with a full GET and hash, without needing
+SSH or a local copy on the runner. A successful receipt establishes that the
+bytes are already available. A missing result fails verification; an access
+error leaves availability unknown.
+
+If delivery is still needed, a GitHub-side sender needs a supported private
+source transfer for the exact export. The verifier does not supply that
+transfer or upload new bytes. The established operator connection and writer
+identity remain an alternative described in the
+[private publishing instructions](../../scripts/assets/README.md).
+On an available operator server, with the exact export in a private directory:
 
 ```sh
 python3 scripts/assets/staging_upload.py \
@@ -135,13 +145,16 @@ python3 scripts/assets/staging_upload.py \
 
 This command validates the GLB and publishes its immutable
 `staging/objects/<sha256>` key. It does not create a second named browsing copy.
-Record the catalog commit, actual byte count and complete remote SHA-256
-verification. A GitHub deployment receipt or an authorization ticket is not an
-object upload receipt.
+Run the GitHub verifier for a complete readback even when the uploader accepted
+S3's full-object checksum metadata. Record the catalog commit, actual byte
+count and complete remote SHA-256 verification. A GitHub deployment receipt or
+an authorization ticket is not an object readback receipt.
 
 After successful verification, rename the pending catalog to
 `frontend/scripts/staging-rook-character.json`, add that path to the private
-catalog registry, and merge the focused activation change. Verify the staging
+catalog registry, and merge the focused activation change. That activation PR
+must also update or retire the pending-specific verifier and its tests so they
+do not keep targeting the renamed file. Verify the staging
 request's returned bytes and the displayed Rook separately. Keep model bytes,
 source textures, Blender masters and private transfer credentials outside
 public Git and frontend bundles. Do not promote this asset to production.
