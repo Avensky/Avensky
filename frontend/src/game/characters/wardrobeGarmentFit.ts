@@ -30,12 +30,12 @@ import { insideBraNeckline, insideBriefs, prepareWardrobeUnderwear, type BraStyl
 import { getWardrobeActorBody, isWardrobeBodyDonor, sharesWardrobeRig } from "./wardrobeBody";
 import { BELL_SLEEVE_GOWN, HOODED_GOWN, LACED_LINEN_DRESS, LINEN_NIGHTGOWN, LINEN_NIGHTGOWN_BINDING, LINEN_NIGHTGOWN_FABRIC,
   RIBBON_WAIST_GOWN, needsCloseDressFit, prepareCloseDressFit, usesLongGownFit } from "./wardrobeDressFit";
-import { ribbonGownOuterSurface } from "./ribbonGownFacings";
+import { gownOuterSurface } from "./gownFacings";
 import { fitBoundGownHem } from "./boundGownHem";
 import { fitLacedLinenLayers, LACED_LINEN_OVERDRESS, LACED_LINEN_SHIRT, LACED_LINEN_UNDERSKIRT } from "./lacedLinenLayers";
 import { hoodedGownColors, prepareHoodedGown } from "./hoodedGown";
 import { fitGownSkirts, fitHangingCuffs } from "./gownDrape";
-import { fitGownBodices, fitGownTrim, fitRibbonCuffs, hasGownFit } from "./gownBodiceFit";
+import { fitGownBodices, fitGownTrim, fitSleeveOverlay, hasGownFit } from "./gownBodiceFit";
 import { fitBellSleeveGown, insideBellGown } from "./bellSleeveGown";
 import { prepareDressSleeves } from "./dressSleeves";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
@@ -550,6 +550,7 @@ export function prepareWardrobeGarments(
     const dyeableBelt = ORIGINAL_DRESS_BELT_COLORS.has(item.id);
     const linenNightgown = item.id === LINEN_NIGHTGOWN;
     const ribbonGown = item.id === RIBBON_WAIST_GOWN;
+    const courtDress = item.id === "medieval-04";
     const boundLinen = linenNightgown || ribbonGown;
     const bindingName = ribbonGown ? "CLOTH_MEDIEVAL_03_1_1" : LINEN_NIGHTGOWN_BINDING;
     const fitSleeves = isTailoredDress && prepareDressSleeves(original.skeleton, linenNightgown, full);
@@ -592,17 +593,19 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
-    if (ribbonGown) {
+    if (ribbonGown || courtDress) {
       for (const mesh of garmentMeshes) {
-        if (mesh.name !== "CLOTH_MEDIEVAL_03_0_1" && mesh.name !== bindingName) continue;
-        const shell = ribbonGownOuterSurface(mesh.geometry);
+        const panel = courtDress ? mesh.name === "CLOTH_MEDIEVAL_04_3_1"
+          : mesh.name === "CLOTH_MEDIEVAL_03_0_1" || mesh.name === bindingName;
+        if (!panel) continue;
+        const shell = gownOuterSurface(mesh.geometry, courtDress ? "court-overdress" : "ribbon-panels");
         if (shell) {
           mesh.geometry = shell;
           fittedGarments.push(shell);
         }
       }
     }
-    const trimSources = item.id === "medieval-03" || item.id === "medieval-04"
+    const trimSources = ribbonGown || courtDress
       ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
     if (item.id === "pants-01") applyFrontLacedTrim(garment);
     if (item.id === "pants-01" || item.id === "pants-02") restored.lacedTrousers = item.id;
@@ -672,6 +675,18 @@ export function prepareWardrobeGarments(
       restored.linedBellGown = fit.lined;
     }
     if (item.id === LACED_LINEN_DRESS) fittedGarments.push(...fitLacedLinenLayers(garmentMeshes));
+    if (courtDress) {
+      const silk = garmentMeshes.find(mesh => mesh.name === "CLOTH_MEDIEVAL_04_3_1");
+      const blouse = garmentMeshes.find(mesh => mesh.name === "CLOTH_MEDIEVAL_04_2_1");
+      if (silk && blouse) {
+        restored.gownSleeves = true;
+        const fit = fitSleeveOverlay(silk, blouse, "court-panels");
+        if (fit) {
+          silk.geometry = fit;
+          fittedGarments.push(fit);
+        }
+      }
+    }
     if (boundLinen) {
       const fabricName = ribbonGown ? "CLOTH_MEDIEVAL_03_2_0" : LINEN_NIGHTGOWN_FABRIC;
       const fabric = garmentMeshes.find(mesh => mesh.name === fabricName);
@@ -679,7 +694,7 @@ export function prepareWardrobeGarments(
       if (fabric && binding) {
         restored.linenNightgown = linenNightgown;
         restored.gownSleeves ||= ribbonGown;
-        const cuffs = ribbonGown && fitRibbonCuffs(binding, fabric);
+        const cuffs = ribbonGown && fitSleeveOverlay(binding, fabric, "ribbon-cuffs");
         if (cuffs) {
           binding.geometry = cuffs;
           fittedGarments.push(cuffs);

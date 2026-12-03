@@ -118,11 +118,10 @@ export function fitWardrobeSurface(source: BufferGeometry, boundaries: readonly 
   return geometry;
 }
 
-export function splitSkirtForBends(geometry: BufferGeometry, heights: readonly number[]) {
-  // The compact model has triangles spanning both the hip and the knee.
-  // Add vertices across that transition before applying the shared weights.
-  const segments = heights.slice(1).flatMap((top, i) => {
-    const segment = fitWardrobeSurface(geometry, [p => p.y - heights[i], p => top - p.y], 0, true);
+/** Give long triangles vertices at a joint before binding the fabric across the bend. */
+export function splitClothForBends(geometry: BufferGeometry, cuts: readonly number[], coordinate: Boundary = p => p.y) {
+  const segments = cuts.slice(1).flatMap((end, i) => {
+    const segment = fitWardrobeSurface(geometry, [p => coordinate(p) - cuts[i], p => end - coordinate(p)], 0, true);
     return segment ? [segment] : [];
   });
   const fitted = segments.length ? mergeGeometries(segments) : undefined;

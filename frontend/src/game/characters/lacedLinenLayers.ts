@@ -1,7 +1,7 @@
 import { DoubleSide, Float32BufferAttribute, MathUtils, Ray, Uint16BufferAttribute, Vector3,
   type BufferGeometry, type SkinnedMesh } from "three";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
-import { splitSkirtForBends } from "./wardrobeSurface";
+import { splitClothForBends } from "./wardrobeSurface";
 
 export const LACED_LINEN_SHIRT = "CLOTH_MEDIEVAL_01_0_0";
 export const LACED_LINEN_OVERDRESS = "CLOTH_MEDIEVAL_01_1_1";
@@ -23,7 +23,7 @@ export function fitLacedLinenLayers(meshes: readonly SkinnedMesh[]) {
     const shirt = mesh.name === LACED_LINEN_SHIRT;
     const underskirt = mesh.name === LACED_LINEN_UNDERSKIRT;
     if (!shirt && mesh !== outer && !underskirt) continue;
-    const split = underskirt ? splitSkirtForBends(mesh.geometry, [-Infinity, .55, .68, .78, .86, .94, Infinity]) : undefined;
+    const split = underskirt ? splitClothForBends(mesh.geometry, [-Infinity, .55, .68, .78, .86, .94, Infinity]) : undefined;
     const geometry = split ?? mesh.geometry.clone();
     const position = geometry.getAttribute("position");
     const oldJoints = geometry.getAttribute("skinIndex"), oldWeights = geometry.getAttribute("skinWeight");
