@@ -23,20 +23,25 @@ def pack_rows(only=None, pending=False, *, include_installed=False):
     rows = []
     names = set()
     default_ids = set()
-    catalogs = [("fitted-hair.json", "hairstyles"), ("pack7-top-exports.json", "tops")]
+    catalogs = [("fitted-hair.json", "hairstyles", ".glb"), ("pack7-top-exports.json", "tops", ".glb")]
     if only:
         # The trouser trial uses its own recipient. Keep it out of general upload tickets.
-        catalogs.append(("trouser-exports.json", "trousers"))
+        catalogs.append(("trouser-exports.json", "trousers", ".glb"))
         if "local-tennis-dress" in only:
-            catalogs.append(("tennis-export.json", "dresses"))
-    for filename, folder in catalogs:
+            catalogs.append(("tennis-export.json", "dresses", ".glb"))
+        if any(item.startswith("dorian-eye-") for item in only):
+            # Eyes use the same verified pack transport, with their own scoped ticket.
+            catalogs.append(("eye-textures.json", "eyes", ".webp"))
+    for filename, folder, extension in catalogs:
         path = CATALOG / filename
         approved = read_manifest(path)
         for item in json.loads(path.read_text()):
             row = {key: item[key] for key in ("id", "label", "url", "sha256", "size")}
             sha, _ = approved[row["url"]]
             slug = re.sub(r"[^a-z0-9]+", "-", row["label"].lower()).strip("-")
-            name = f"{folder}/{slug}--{sha[:12]}.glb"
+            if Path(row["url"]).suffix.lower() != extension:
+                raise AssetError("Unexpected asset type for " + row["label"])
+            name = f"{folder}/{slug}--{sha[:12]}{extension}"
             if not slug or name in names:
                 raise AssetError("Missing or duplicate wardrobe filename for " + row["label"])
             names.add(name)
@@ -53,7 +58,8 @@ def pack_rows(only=None, pending=False, *, include_installed=False):
             if row["url"] in revisions:
                 sha, size = revisions[row["url"]]
                 prefix = row["browsePath"].rsplit("--", 1)[0]
-                pending_rows.append({**row, "sha256": sha, "size": size, "browsePath": f"{prefix}--{sha[:12]}.glb"})
+                extension = Path(row["browsePath"]).suffix
+                pending_rows.append({**row, "sha256": sha, "size": size, "browsePath": f"{prefix}--{sha[:12]}{extension}"})
         rows = pending_rows
     elif not only and not include_installed:
         rows = [row for row in rows if row["id"] in default_ids]
@@ -84,7 +90,7 @@ def build(source, output, folders_only=False, only=None, pending=False):
                 archive.write(Path(__file__).with_name("staging_upload.py"), "staging_upload.py")
                 archive.writestr("Readme.txt", """Avensky staging wardrobe pack
 
-On staging.avensky.com, open Wardrobe > Body > Hairstyle, choose a pending cut and press Load wardrobe pack. The same control is in Wardrobe > Middle > Tops. Select this ZIP directly. Each fitted model is checked and saved for this device.
+For a supported hairstyle or top pack, on staging.avensky.com open Wardrobe > Body > Hairstyle or Wardrobe > Middle > Tops and press Load wardrobe pack. These controls import fitted models for this device. Eye texture packs use the private publisher below and become available when their verified catalog is activated.
 
 To publish for everyone from a phone, extract the ZIP and sign into the Lightsail console. In the private caring-vegan bucket in us-west-2, upload the files INSIDE objects to staging/objects/. Their names are the expected SHA-256 keys. Keep objects private and skip existing keys.
 
@@ -101,12 +107,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--folders-only", action="store_true", help="Build a Lightsail folder upload with readable GLB names")
+    parser.add_argument("--folders-only", action="store_true", help="Build a Lightsail folder upload with readable asset names")
     parser.add_argument("--only", action="append", metavar="ID", help="Include this catalog ID (repeat for more); default is the full pack")
     parser.add_argument("--publish", action="store_true", help="Send the verified pack directly to private staging after building it")
     parser.add_argument("--pending", action="store_true", help="Use reviewed replacements awaiting staging readback")
     args = parser.parse_args()
-    print(f"Packed {build(args.source, args.output, args.folders_only, args.only, args.pending)} verified models in {args.output}")
+    print(f"Packed {build(args.source, args.output, args.folders_only, args.only, args.pending)} verified assets in {args.output}")
     if args.publish:
         from wardrobe_delivery import publish_auto
         publish_auto(args.output, pack_rows(args.only, args.pending))
