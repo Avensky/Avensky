@@ -44,6 +44,7 @@ import { fitKaftanSleeves } from "./kaftanSleeves";
 import { fitKaftanOuterTrim } from "./kaftanSurfaces";
 import { fitKaftanContour } from "./kaftanContour";
 import { fitKaftanFrontPanels } from "./kaftanFrontPanels";
+import { fitArmorContour } from "./armorFit";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
 
 export type WardrobeGarmentSource = { item: NonNullable<ReturnType<typeof getWardrobeGarment>>; scene: Object3D; authoredFit?: boolean };
@@ -691,6 +692,7 @@ export function prepareWardrobeGarments(
       }
     }
     fitDress?.dispose();
+    if (full && item.piece === "armor") fittedGarments.push(...fitArmorContour(garmentMeshes, full, item.id));
     if (kaftanSources) {
       fittedGarments.push(...fitKaftanOuterTrim(garmentMeshes, kaftanSources));
       if (full) fittedGarments.push(...fitKaftanContour(garmentMeshes, full, item.id));
