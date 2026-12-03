@@ -239,7 +239,8 @@
     "url": "/models/characters/male/wardrobe/alpha/rcut-08.glb",
     "sha256": "3d0c3efa893f51eb570593f94b3f1785cb650b7c913dcfedf8076e28bf199304",
     "size": 1321376,
-    "previewFromFile": true
+    "previewFromFile": true,
+    "alsoFits": "mara-vega"
   },
   {
     "id": "RCut_10",
@@ -338,7 +339,8 @@
     "sha256": "06886500bb4f419f1ee84ec5a06beda492c605dd186e12fcd4a1013cef43d9b1",
     "size": 3627232,
     "pairedHair": "Bridget_01",
-    "previewFromFile": true
+    "previewFromFile": true,
+    "deferred": true
   },
   {
     "id": "Rook_Camille",
@@ -349,7 +351,8 @@
     "sha256": "d0feedc88d2c197a5d85ecfccc46c8362bd3d0d930acdbb810036b37d9921ea3",
     "size": 3527452,
     "pairedHair": "Camille_01",
-    "previewFromFile": true
+    "previewFromFile": true,
+    "deferred": true
   },
   {
     "id": "Rook_Mia",
@@ -360,7 +363,8 @@
     "sha256": "6c3f512ae23616328f8bed2f85daeef5445207cb7775c876b00a0dfd36ab561b",
     "size": 7445292,
     "pairedHair": "Mia_01",
-    "previewFromFile": true
+    "previewFromFile": true,
+    "deferred": true
   },
   {
     "id": "Rook_Yuki",
@@ -371,7 +375,8 @@
     "sha256": "188ea1ce741e841ae256205c687090fcf182e9e9f22eeed7bf02a577827892bd",
     "size": 6662768,
     "pairedHair": "Yuki_01",
-    "previewFromFile": true
+    "previewFromFile": true,
+    "deferred": true
   },
   {
     "id": "VCut_01",

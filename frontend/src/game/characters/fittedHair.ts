@@ -5,6 +5,37 @@ import { manePeakGeometry } from "./fittedWardrobe/manePeak.ts";
 import { scalpContactGeometry } from "./fittedWardrobe/scalpContact.ts";
 import { settledHairGeometry } from "./fittedWardrobe/settledHair.ts";
 
+// Only the pinned Tied Locs export uses this cross-rig path. Its two weighted
+// joints occupy the same slots in both palettes. Never borrow Rook's inverses.
+const locsWeights = new WeakMap<BufferGeometry, boolean>();
+function canTransferLocs(source: Object3D, actor: Skeleton): source is SkinnedMesh {
+  if (source.name !== "RCut_08" || !(source instanceof SkinnedMesh) || source.children.length
+    || actor.bones.length !== 88 || source.skeleton?.bones.length !== 209
+    || Array.isArray(source.material) || source.material.name !== "Chestnut DREADLOCKS") return false;
+  for (const rig of [source.skeleton, actor]) {
+    if (rig.bones[5]?.name !== "spine_05" || rig.bones[8]?.name !== "head"
+      || rig.boneInverses.length !== rig.bones.length) return false;
+  }
+  const geometry = source.geometry;
+  const cached = locsWeights.get(geometry);
+  if (cached !== undefined) return cached;
+  const { position, skinIndex, skinWeight, uv } = geometry.attributes;
+  if (position?.count !== 24012 || geometry.index?.count !== 108576 || uv?.count !== position.count
+    || skinIndex?.count !== position.count || skinWeight?.count !== position.count
+    || skinIndex.itemSize !== 4 || skinWeight.itemSize !== 4) return false;
+  for (let i = 0; i < position.count; i++) {
+    for (let j = 0; j < 4; j++) {
+      const joint = skinIndex.getComponent(i, j);
+      if (joint >= actor.bones.length || (skinWeight.getComponent(i, j) && joint !== 5 && joint !== 8)) {
+        locsWeights.set(geometry, false);
+        return false;
+      }
+    }
+  }
+  locsWeights.set(geometry, true);
+  return true;
+}
+
 // Blender and the shipped Vesper GLB serialize the same bind pose in different joint orders.
 function hairBindings(source: Object3D, actor: Skeleton) {
   const names = new Map(actor.bones.map((bone, index) => [bone.name, { bone, inverse: actor.boneInverses[index] }]));
@@ -24,11 +55,22 @@ function hairBindings(source: Object3D, actor: Skeleton) {
 }
 
 export function fitsHairRig(source: Object3D | undefined, actor: Skeleton | undefined) {
-  return Boolean(source && actor && hairBindings(source, actor));
+  return Boolean(source && actor && (canTransferLocs(source, actor) || hairBindings(source, actor)));
 }
 
 export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, scalpSurface?: BufferGeometry) {
   if (!source) return;
+  if (canTransferLocs(source, actor)) {
+    const geometry = scalpContactGeometry("VCut_08", source.geometry, "Chestnut DREADLOCKS", scalpSurface);
+    if (!geometry) return;
+    const group = new Group(), bound = source.clone(false);
+    group.name = source.name;
+    bound.geometry = geometry;
+    bound.bind(actor, source.bindMatrix);
+    bound.frustumCulled = false;
+    group.add(bound);
+    return group;
+  }
   const bindings = hairBindings(source, actor);
   if (!bindings) return;
   const group = new Group();

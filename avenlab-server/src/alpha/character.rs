@@ -315,6 +315,8 @@ struct FittedHair {
     id: String,
     #[serde(rename = "characterId", default)]
     character_id: Option<String>,
+    #[serde(rename = "alsoFits", default)]
+    also_fits: Option<String>,
     #[serde(rename = "editableGroom", default)]
     editable_groom: bool,
 }
@@ -519,7 +521,8 @@ impl CharacterChoice {
             .all(|(field, value)| value.is_none_or(|value| {
                 (field == "color" && hex_color(value))
                     || (field == "hair" && FITTED_HAIR.iter().any(|style| {
-                        style.id == value && style.character_id.as_deref().unwrap_or("mara-vega") == self.id
+                        style.id == value && (style.character_id.as_deref().unwrap_or("mara-vega") == self.id
+                            || style.also_fits.as_deref() == Some(self.id.as_str()))
                     }))
                     || APPEARANCES
                         .get(field)
@@ -643,6 +646,8 @@ mod wardrobe_tests {
         assert!(equippable(value.clone()));
         value["appearance"]["hair"] = json!("RCut_01");
         assert!(!equippable(value.clone()));
+        value["appearance"]["hair"] = json!("RCut_08");
+        assert!(equippable(value.clone()), "Tied Locs has a Vesper bind fit");
         value["appearance"]["hair"] = json!("hair-99");
         assert!(!equippable(value.clone()));
         value["id"] = json!("jules-okafor");

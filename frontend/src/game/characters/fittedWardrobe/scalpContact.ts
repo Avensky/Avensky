@@ -81,7 +81,49 @@ function sampleScalp(head: BufferGeometry, origin: Vector3) {
       lerp(padded(sign, j, k), padded(sign, j + 1, k), y - j),
       lerp(padded(sign, j, k + 1), padded(sign, j + 1, k + 1), y - j), z - k);
   }
-  return { scalp, side };
+  // Horizontal slices follow the nape without pulling the tips upward.
+  // Use the last complete slice where the face primitive ends at the neck.
+  const slices = new Map<number, number>();
+  const horizontal = new Ray();
+  function section(j: number, k: number) {
+    const key = 256 * j + k;
+    let distance = slices.get(key);
+    if (distance === undefined) {
+      const theta = k * angle;
+      horizontal.direction.set(-Math.sin(theta), 0, Math.cos(theta));
+      horizontal.origin.copy(origin).addScaledVector(horizontal.direction, -.14);
+      horizontal.origin.y += j * .002;
+      const hit = tree.raycastFirst(horizontal, DoubleSide, 0, .105);
+      distance = hit ? .14 - hit.distance : 0;
+      slices.set(key, distance);
+    }
+    return distance;
+  }
+  function neckline(p: Vector3) {
+    const row = Math.max(p.y / .002, origin === vesper ? -25 : -60);
+    const col = Math.atan2(p.x, -p.z) / angle;
+    const j = Math.floor(row), k = Math.floor(col);
+    const a = section(j, k), b = section(j, k + 1), c = section(j + 1, k), d = section(j + 1, k + 1);
+    if (!a || !b || !c || !d) return 0;
+    const radius = lerp(lerp(a, b, col - k), lerp(c, d, col - k), row - j);
+    // Vesper's neck continues on the torso mesh, tapering another 9 mm
+    // below the last complete ring of the face. Rook has a continuous neck.
+    return origin === vesper ? radius - .009 * smoothstep(-p.y, .050, .082) : radius;
+  }
+  // Interpolate the skull between the cheek and the groove behind the ear.
+  // A ray through the middle of that interval would measure the outer rim.
+  function templeWidth(p: Vector3) {
+    const sign = Math.sign(p.x), row = Math.max(p.y / .002, -25), j = Math.floor(row);
+    const at = (k: number) => lerp(width(sign, j, k), width(sign, j + 1, k), row - j);
+    const z = p.z / .002, k = Math.floor(z);
+    const surface = lerp(at(k), at(k + 1), z - k);
+    if (z < -14 || z > 6) return surface;
+    const skull = lerp(at(-14), at(6), (z + 14) / 20);
+    // Above the helix the actual temple bulges slightly past that chord.
+    const top = origin === vesper ? -.004 : .002;
+    return lerp(skull, surface, smoothstep(p.y, top - .005, top));
+  }
+  return { scalp, side, neckline, templeWidth };
 }
 
 function fitStrands(style: string, material: string, source: BufferGeometry, origin: Vector3,
@@ -91,6 +133,12 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
   const inner = /inner[ _]crown/i.test(material);
   const tied = /Cut_(02|03|13)$/.test(style);
   const swept = style.endsWith("_01"), broken = style.endsWith("_10");
+  // Only loose, long lengths pass over the ear. A long tail tied up at
+  // the back still has a short, swept-up base on the sides.
+  const tuck = !transfer && !/Cut_(08|14|18)$/.test(style);
+  const flipped = style.endsWith("_04");
+  const shag = /Cut_(01|04|15)$/.test(style);
+  const rearRim = backing && /^[RV]Cut_(10|17|19|20)$/.test(style);
   const close = tied || broken || style.endsWith("_05");
   const clearance = backing ? .0008 : inner ? .00135 : tied ? .0023 : .0018;
   // Long faces can span the ear rim even when both ends clear it.
@@ -105,19 +153,35 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
     if (transfer && (p.y <= -.076 || p.y >= .037 || p.z <= -.052 || p.z >= .06)) continue;
     const rear = smoothstep(-p.z, .025, .068);
     const lower = -.012 - (broken ? .104 : .058) * rear;
+    // Carry Swept Layers' continuous under-strands down into the fold,
+    // through the thin area just above the ear and along the upper nape.
+    // Re-measure after extending the rim so it still fits the skin.
+    if (swept && backing) {
+      const side = 1 - smoothstep(p.z, .024, .054);
+      const drop = origin === vesper ? .023 : .017;
+      p.y -= lerp(.008, drop, side) * (1 - smoothstep(p.y, .021, .077));
+    }
+    if (rearRim) {
+      if (style.endsWith("_19")) {
+        const corner = smoothstep(p.z, .044, .056) * (1 - smoothstep(p.z, .062, .076));
+        p.y -= .006 * corner * (1 - smoothstep(p.y, .037, .066));
+      }
+      const low = 1 - smoothstep(p.y, .013, .065);
+      p.y -= (origin === vesper ? .038 : .033) * low * smoothstep(-p.z, .001, .021) * (1 - smoothstep(-p.z, .040, .069));
+    }
     const r = p.length();
-    if (r < .04 || r > .16 || p.y < (broken ? -.13 : -.104)) continue;
+    if (r < .04 || r > (flipped ? .21 : .16) || p.y < (broken || swept ? -.13 : -.104)) continue;
     const range = 1 - smoothstep(r, .129, .16);
     const region = range * smoothstep(p.y, lower - .014, lower + .016);
     if (!transfer && region) {
-      // Extend the original Swept Layers under-strands around the part.
-      if (swept && backing) p.y -= .008 * (1 - smoothstep(p.y, .036, .078));
       p.normalize();
       const skin = sample.scalp(p);
       if (skin) {
         const gap = r - skin;
         const front = smoothstep(p.z, .3, .85);
-        const crown = swept && backing ? .009 * smoothstep(p.y, .4, .93) : 0;
+        // Keep the solid foundation under the textured locks. Compress only
+        // the air between the raised crown cards and their roots.
+        const crown = swept && backing ? .008 * smoothstep(p.y, .31, .89) : 0;
         const excess = gap - clearance - crown;
         // Increase compression gradually toward the fringe and the loose
         // nape. Bound the travel so outer layers keep their shape and order.
@@ -125,7 +189,14 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
         const strength = (close ? .67 : .51) + .12 * front;
         const shift = excess < 0 ? Math.min(.016, -excess * (backing || inner ? .985 : .96))
           : backing ? -.95 * excess : -cap * Math.tanh(strength * excess / cap);
-        p.multiplyScalar(r + shift * region * smoothstep(gap, -.026, -.012));
+        let radius = r + shift * region * smoothstep(gap, -.026, -.012);
+        if (swept && !backing && p.y > .48) {
+          // Keep strand order across the part while closing the air gaps
+          // visible from the side. Blend out before reaching the fringe.
+          const layer = .009 + .0018 * Math.tanh((radius - skin - .009) / .012);
+          radius = lerp(radius, skin + layer, smoothstep(p.y, .48, .83));
+        }
+        p.multiplyScalar(radius);
       } else p.multiplyScalar(r);
     }
     // Pull free bangs closer below the brow without projecting them onto
@@ -134,10 +205,48 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
       p.z -= .017 * (1 - region) * smoothstep(p.z, .085, .121) * smoothstep(p.y, -.097, -.033);
     }
     const x = Math.abs(p.x);
-    const temple = smoothstep(x, .036, .049) * (1 - smoothstep(x, .092, .12))
+    if (shag && p.y < -.012) {
+      // Shorten the lowest tufts around the lobe. Leave the fringe and
+      // the longer tips at the back at their original lengths.
+      const lobe = smoothstep(x, .037, .056)
+        * smoothstep(p.z, -.053, -.023) * (1 - smoothstep(p.z, .005, .046));
+      p.y += lobe * (-.012 - p.y) * (flipped ? .73 : .52);
+    }
+    // Flipped Center Part has wide outward curls beside the ear.
+    const side = smoothstep(x, .036, .049) * (flipped ? 1 : 1 - smoothstep(x, .092, .12));
+    const temple = side
       * smoothstep(p.y, -.076, -.055) * (1 - smoothstep(p.y, .013, .037))
       * smoothstep(p.z, -.052, longSpan ? -.037 : -.03) * (1 - smoothstep(p.z, .035, .06));
-    if (temple && !backing) {
+    if (tuck) {
+      // Guide the sides back into the fold, keeping the sideburn in front.
+      const fold = temple * (1 - smoothstep(p.z, -.004, .012));
+      const ends = smoothstep(-p.y, .025, .067) * smoothstep(p.z, -.060, -.030)
+        * (1 - smoothstep(p.z, 0, .021)) * side * (1 - smoothstep(-p.y, .078, .101));
+      p.z -= .008 * fold + (rearRim ? 0 : .018) * ends;
+      p.y += ((swept && backing) || rearRim ? 0 : .005) * fold * smoothstep(p.y, -.025, -.006);
+      const contact = temple * smoothstep(p.z, -.048, -.029);
+      if (contact) {
+        const width = sample.templeWidth(p);
+        if (width) {
+          const offset = width + (backing ? .0006 : .0014);
+          p.x += Math.sign(p.x) * contact * (offset - x) * (flipped ? .99 : .95);
+        }
+      }
+      const nape = smoothstep(-p.z, .027, .046) * smoothstep(-p.y, -.022, .015)
+        * (1 - (swept ? smoothstep(-p.y, .115, .13) : smoothstep(-p.y, .078, .105)))
+        * (1 - smoothstep(-p.z, .098, .125));
+      if (nape) {
+        const skin = sample.neckline(p);
+        if (skin) {
+          const radius = Math.hypot(p.x, p.z);
+          const excess = radius - skin - (backing ? .0008 : .0017);
+          const shift = MathUtils.clamp(excess * (excess > 0 && !swept ? .88 : .98), -.012, swept ? .038 : .028);
+          const scale = 1 - nape * shift / radius;
+          p.x *= scale;
+          p.z *= scale;
+        }
+      }
+    } else if (temple && !backing) {
       const skin = sample.side(p, longSpan ? -.022 : -.052);
       if (skin) {
         const sideburn = smoothstep(p.z, .003, .012) * smoothstep(p.y, -.063, -.039);
@@ -151,7 +260,7 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
     // The Vesper face primitive stops above the neck. Tuck the loose
     // Broken Side Part ends toward the neckline below its last skin row.
     if (broken && !backing) {
-      p.z += .019 * smoothstep(-p.y, .049, .098) * smoothstep(-p.z, .066, .097);
+      p.z += .019 * smoothstep(-p.y, .078, .105) * smoothstep(-p.z, .066, .097);
     }
     p.add(origin);
     moved.setXYZ(i, p.x, p.y, p.z);
@@ -181,7 +290,9 @@ export function scalpContactGeometry(style: string, source: BufferGeometry, mate
     sample = sampleScalp(head, origin);
     surfaces.set(head, sample);
   }
-  const locs = style === "RCut_08" ? fitTiedLocs(source, origin, sample.scalp) : undefined;
+  const locs = style.endsWith("Cut_08") ? fitTiedLocs(source, origin, sample.scalp, rook) : undefined;
+  // A mismatched export must never place unconverted Rook vertices on Vesper.
+  if (style === "VCut_08" && !locs) return;
   const moved = locs ?? fitStrands(style, material, source, origin, sample, transfer);
   const copy = new BufferGeometry();
   copy.name = source.name;

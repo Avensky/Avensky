@@ -1,25 +1,27 @@
 # Fitted hairstyles on staging
 
-Vesper has 32 fitted choices, including her 18 existing styles and 14 new cuts. Rook has 19 fitted choices alongside his starter hair. Each character loads a separate rig-bound export, even for the same haircut.
+Rook offers Natural and the 15 active male cuts. Vesper offers her 18 existing styles and all 15 active male cuts. Both pickers use the same availability rules. Missing private exports stay out of the picker.
 
 | Source | Rook | Vesper |
 | --- | --- | --- |
-| New 20-cut collection | 01–06, 08, 10, 13–15, 17–20 | 01–06, 10, 13–15, 17–20 |
-| Existing Vesper collection | Sleek Side-Part Bob, Face-Framing Low Buns, Braided Ponytail, Flipped Collarbone Bob | All 18 existing styles |
+| Male collection | 01–06, 08, 10, 13–15, 17–20 | 01–06, 08, 10, 13–15, 17–20 |
+| Female collection | Deferred until after alpha | All 18 existing styles |
 
-Only switch to a paired cut when the target rig has its own installed export. Keep 07, 09, 11, 12 and 16 out of both pickers pending fit corrections. Cut 08 passed only on Rook. Review the hairline, crown, ears and neck through head turns before enabling further transfers. Keep the commercial source and fitted GLBs in private storage. Verify both storage copies and check the signed-in picker separately after each release.
+Fourteen cuts have separate Rook and Vesper exports. Tied Locs uses the same private file and saved ID (`RCut_08`) on both actors. Its Vesper fit translates the bundle between head centers, refits the front roots and binds to Vesper's own skeleton. Only the reviewed mesh, joint slots and weight channels qualify. Keep 07, 09, 11, 12 and 16 out of both pickers pending their separate fit reviews.
 
- Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+Sleek Side-Part Bob, Face-Framing Low Buns, Braided Ponytail and Flipped Collarbone Bob are deferred on Rook. The catalog retains the private revisions and pair information. Opening an older Rook save displays Natural with the original dye and leaves the stored choice untouched. Switching from these styles on Vesper to Rook selects Natural. See the [two post-alpha fitting goals](CHARACTER_CREATION_PLAN.md#post-alpha-fitting-goals).
+
+Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Scalp contact on the shared collection
 
-The 15 Rook cuts and 14 Vesper transfers fit to each actor's skin in the rest pose. The fit draws the roots and fringe closer to the scalp while preserving the outer layers. Side rays trace the ears and cheeks separately so the hair can cover the ear and return to the skin in front of it. The four long styles transferred to Rook only get ear clearance.
+Short and tied sides follow the skull between the cheek and the groove behind the ear. The fit estimates the skull beneath the ear from two nearby skin samples. It guides the ends rearward and measures horizontal slices along the nape. Loose Shoulder Waves and Feathered Mullet keep their long sections outside the ear. Tied Locs keeps its hanging lengths and adds a dye-aware fade to the actor’s own skin material.
 
-Swept Layers extends its existing under-strands at the part. Broken Side Part tucks in at the nape. Tied Locs moves each front tube and its strand cards together, leaving the rear bundle alone. If the loc topology changes, the standard fit takes over. A missing or unindexed head leaves the source geometry in use.
+Swept Layers seats the upper cards closer to their backing and extends the existing under-strands above both ears. Broken Side Part, Split Fringe, Swept Back Ponytail and Messy Fringe extend their under-strands behind the ears. Swept Back Ponytail also has a small correction at the front hairline.
 
-The result is cached per head, hair geometry, style and material. No extra cap, draw call or per-frame projection is needed. Catalog portraits use `scalp-contact-v2`. The source GLBs, saved selections, dyes and skin weights are unchanged.
+Geometry is cached per head, hair, style and material. The fit preserves UVs, skin weights and source geometry. It adds no draw call or per-frame geometry traversal. Catalog portraits use `scalp-contact-v3`. All private file digests remain unchanged.
 
-Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` for synthetic contact, binding and cache checks. For a visual check on both actors, inspect Swept Layers from above, Spiked Topknot and High Straight Ponytail at both ears, Round Curtain Crop in profile and Broken Side Part from behind. Check Rook's Tied Locs at the forehead. Repeat in a head turn and compare the wardrobe with the equipped look.
+Run `cd frontend && node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/tied-locs-fade.test.mjs tests/catalog-hair-image.test.mjs tests/wardrobe-preview.test.mjs tests/hub-characters.test.mjs`. For visual checks, inspect both sides and the crown of Swept Layers, turn Broken Side Part away from the camera and follow the nape. Check Tied Locs with a dark and light dye, compare both actors, and verify the scalp treatment disappears under a hood. Repeat in the creator, Wardrobe and equipped garage view on a physical phone.
 
 ## Bow and loose-length fit pass
 

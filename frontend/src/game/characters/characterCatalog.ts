@@ -82,7 +82,8 @@ export function characterMakeupOptions(characterId: string, active?: string) {
 
 export function installedHairStyles(characterId: string) {
   if (typeof __FITTED_HAIR_IDS__ === "undefined") return [];
-  return fittedHair.filter(style => (style.characterId ?? VILLAGER_ID) === characterId && __FITTED_HAIR_IDS__.includes(style.id));
+  return fittedHair.filter(style => !style.deferred && __FITTED_HAIR_IDS__.includes(style.id)
+    && ((style.characterId ?? VILLAGER_ID) === characterId || style.alsoFits === characterId));
 }
 
 /** Bonneted Classic Braid uses the actor's original hair and needs no extra GLB. */
@@ -144,8 +145,14 @@ export function starterDriverChoice(driver: VehicleDriver): CharacterChoice {
   };
 }
 
+// Keep the original save and private export intact while the four transfers are on hold.
+const deferredHair = new Set(fittedHair.filter(style => style.deferred).map(style => style.id));
+
 export function characterAppearance(choice: CharacterChoice | null | undefined): CharacterAppearance {
   const appearance = (choice && restoreRetiredHair(choice).appearance) ?? DEFAULT_APPEARANCE;
+  if (choice?.id === ROOK_ID && deferredHair.has(appearance.hair)) {
+    return { ...appearance, hair: "natural", hair_groom: undefined };
+  }
   return choice?.id === VILLAGER_ID && appearance.headwear !== "hat"
     ? { ...appearance, headwear: "hat" } : appearance;
 }

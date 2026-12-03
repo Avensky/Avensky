@@ -41,6 +41,12 @@ test("hub cosmetics validate atomically and survive the real transport lifecycle
     network.setState({ room_id: 7, playerId: "owner", connected: true });
     const receive = value => socket.onmessage({ data: JSON.stringify(value) });
 
+    await t.test("only Tied Locs can use the same male export on Vesper", () => {
+      const withCut = hair => identities(1, [{ id: "owner", character: { ...look,
+        appearance: { ...look.appearance, hair, hair_groom: undefined } } }]);
+      assert.ok(decodeHubCharacters(withCut("RCut_08"), 7));
+      assert.equal(decodeHubCharacters(withCut("RCut_01"), 7), null);
+    });
     await t.test("identity can precede motion and remains the same resource across 100 movement updates", () => {
       receive(identities(1));
       const confirmed = hub.getState().characters.owner;
