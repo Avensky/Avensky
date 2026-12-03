@@ -1104,6 +1104,36 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => radio.setRadioPower(true));
           assert.equal(radio.useRadioStore.getState().playing, true);
           assert.equal(count, 1, "power cycling reuses the same Audio owner");
+
+          await click("Radio source");
+          const stationMenu = by("Radio stations");
+          const rap = [...stationMenu.querySelectorAll("button")].find(button => button.textContent === "Rap");
+          await act(async () => rap.click());
+          assert.equal(by("Radio source").getAttribute("aria-expanded"), "false");
+          assert.equal(radio.useRadioStore.getState().stationId, "block-party");
+          assert.match(element.src, /^\/audio\/radio\/.*\.(mp3|m4a)$/);
+          assert.equal(localStorage.getItem("avenlab.radio.station.v1"), "block-party");
+          const tracks = new Set();
+          const size = radio.useRadioStore.getState().trackCount;
+          for (let i = 0; i < size; i++) {
+            tracks.add(radio.useRadioStore.getState().credits.id);
+            if (i < size - 1) await act(async () => radio.nextRadioTrack());
+          }
+          assert.equal(tracks.size, size, "every track plays before the station reshuffles");
+          const lastTrack = radio.useRadioStore.getState().credits.id;
+          await act(async () => {
+            element.ended = true;
+            element.onended();
+            element.ended = false;
+          });
+          assert.notEqual(radio.useRadioStore.getState().credits.id, lastTrack);
+          assert.equal(radio.useRadioStore.getState().trackIndex, 0);
+          await click("Radio source");
+          assert.equal(document.querySelectorAll(".radio-credits a").length, 2);
+          await act(async () => radio.loadRadioFiles(files));
+          assert.equal(radio.useRadioStore.getState().stationId, null);
+          assert.equal(radio.useRadioStore.getState().credits, null);
+          assert.equal(count, 1, "both sources use the same Audio owner");
         } finally {
           URL.createObjectURL = create;
           URL.revokeObjectURL = revoke;

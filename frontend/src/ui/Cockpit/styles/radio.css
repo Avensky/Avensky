@@ -170,3 +170,41 @@
   height: 20px;
   padding: 0;
 }
+
+.radio-stations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid var(--app-border, #525b65);
+  background: var(--app-panel, #091b22);
+  color: var(--app-text, #b7e0e4);
+}
+
+.radio-single-row .radio-stations {
+  position: absolute;
+  inset: auto 0 calc(100% + 4px);
+  z-index: 2;
+}
+
+.radio-stations button {
+  min-height: 34px;
+  color: inherit;
+  background: var(--app-raised, #142d36);
+}
+
+.radio-stations button[aria-pressed="true"] {
+  outline: 1px solid var(--app-accent, #b7e0e4);
+  outline-offset: -2px;
+}
+
+.radio-credits {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.radio-credits a {
+  color: inherit;
+  text-decoration: underline;
+}

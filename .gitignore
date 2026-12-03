@@ -25,3 +25,5 @@ avenlab-server/runtime/
 !.env.staging.example
 
 /frontend/local-garage-audio/
+
+/frontend/public/audio/radio/

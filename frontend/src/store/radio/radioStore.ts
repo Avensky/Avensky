@@ -1,12 +1,21 @@
 import { create } from "zustand";
 import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
+import stations from "./stations.json";
+
+export const radioStations = stations;
+type Station = typeof radioStations[number];
+type StationTrack = Station["tracks"][number];
+type QueueTrack = { local: File } | { broadcast: StationTrack };
+
 type RadioState = {
   powered: boolean;
   track: string;
   title: string;
   artist: string;
   station: string;
+  stationId: string | null;
+  credits: StationTrack | null;
   playing: boolean;
   volume: number;
   muted: boolean;
@@ -17,6 +26,17 @@ type RadioState = {
   trackIndex: number;
 };
 const POWER_KEY = "avenlab.radio.powered.v1";
+const STATION_KEY = "avenlab.radio.station.v1";
+
+function savedStation() {
+  try {
+    const id = localStorage.getItem(STATION_KEY);
+    return radioStations.find(station => station.id === id) ?? radioStations[0];
+  } catch {
+    return radioStations[0];
+  }
+}
+
 function savedPower() {
   try {
     return localStorage.getItem(POWER_KEY) !== "false";
@@ -29,7 +49,9 @@ export const useRadioStore = create<RadioState>(() => ({
   track: "NO SOURCE",
   title: "",
   artist: "",
-  station: "LOCAL AUDIO",
+  station: savedStation().name,
+  stationId: savedStation().id,
+  credits: null,
   playing: false,
   volume: 0.6,
   muted: false,
@@ -50,8 +72,26 @@ export function announceRadioEquipment(equipmentNotice: string) {
 }
 let audio: HTMLAudioElement | null = null,
   source: string | null = null,
-  queue: File[] = [],
+  queue: QueueTrack[] = [],
+  activeStation: Station | null = null,
   playAttempt = 0;
+const rotations = new Map<string, { tracks: QueueTrack[]; index: number }>();
+
+function rotation(tracks: StationTrack[], previous?: StationTrack) {
+  const remaining = [...tracks];
+  const ordered: QueueTrack[] = [];
+  while (remaining.length) {
+    const eligible = remaining.filter(track => track.artist !== previous?.artist);
+    const alternatives = remaining.filter(track => track.id !== previous?.id);
+    const pool = eligible.length ? eligible : alternatives.length ? alternatives : remaining;
+    const track = pool[Math.floor(Math.random() * pool.length)];
+    remaining.splice(remaining.indexOf(track), 1);
+    ordered.push({ broadcast: track });
+    previous = track;
+  }
+  return ordered;
+}
+
 function playing(value: boolean) {
   // A late media event must never re-enable the RADIO flag after power-off.
   value = value && useRadioStore.getState().powered;
@@ -61,6 +101,7 @@ function playing(value: boolean) {
 function player() {
   if (!audio) {
     audio = new Audio();
+    audio.preload = "none";
     audio.onplay = () => {
       if (!useRadioStore.getState().powered) {
         stopRadio();
@@ -76,7 +117,7 @@ function player() {
       if (!audio?.ended || !useRadioStore.getState().powered) return;
       playing(false);
       const i = useRadioStore.getState().trackIndex;
-      if (i + 1 < queue.length) void selectTrack(i + 1);
+      if (activeStation || i + 1 < queue.length) void advanceRadioTrack();
     };
     audio.onerror = () => {
       if (!useRadioStore.getState().powered) return;
@@ -120,7 +161,8 @@ export async function setRadioPower(powered: boolean) {
     // Private/blocked storage must not prevent the physical power switch.
   }
   if (!powered) stopRadio();
-  else await startRadio();
+  else if (source) await startRadio();
+  else await tuneRadioStation(savedStation().id);
 }
 export function setRadioVolume(value: number) {
   if (!Number.isFinite(value)) return;
@@ -136,7 +178,7 @@ export function toggleRadioMute() {
 export async function toggleRadio() {
   if (!useRadioStore.getState().powered) return;
   if (!source) {
-    reportAudio("CHOOSE LOCAL AUDIO FILES");
+    await tuneRadioStation(savedStation().id);
     return;
   }
   if (player().paused) await startRadio();
@@ -144,39 +186,75 @@ export async function toggleRadio() {
 }
 async function selectTrack(index: number) {
   if (!queue.length) return;
-  const element = player(),
-    i = (index + queue.length) % queue.length,
-    file = queue[i];
+  const element = player();
+  const i = (index + queue.length) % queue.length;
+  const entry = queue[i];
+  const credit = "broadcast" in entry ? entry.broadcast : null;
   stopRadio();
-  if (source) URL.revokeObjectURL(source);
-  source = URL.createObjectURL(file);
+  if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
+  const file = "local" in entry ? entry.local : null;
+  source = "local" in entry ? URL.createObjectURL(entry.local) : `/audio/radio/${entry.broadcast.file}`;
   element.src = source;
   const state = useRadioStore.getState();
   element.volume = state.muted ? 0 : state.volume;
-  const parts = file.name.replace(/\.[^.]+$/, "").split(/\s+-\s+/, 2);
+  const parts = file?.name.replace(/\.[^.]+$/, "").split(/\s+-\s+/, 2) ?? [];
+  if (activeStation) rotations.set(activeStation.id, { tracks: queue, index: i });
   useRadioStore.setState({
-    title: parts.length === 2 ? parts[1] : parts[0],
-    artist: parts.length === 2 ? parts[0] : "",
-    track: file.name,
+    title: credit?.title ?? (parts.length === 2 ? parts[1] : parts[0] ?? ""),
+    artist: credit?.artist ?? (parts.length === 2 ? parts[0] : ""),
+    track: file?.name ?? credit?.title ?? "NO SOURCE",
+    station: activeStation?.name ?? "LOCAL AUDIO",
+    stationId: activeStation?.id ?? null,
+    credits: credit,
     playing: false,
     message: "",
     trackCount: queue.length,
     trackIndex: i,
   });
-  // Loading a playlist while off prepares it without silently restoring power.
+  // Tuning and loading files with power off prepare the queue for the next power-on.
   await startRadio();
 }
+
+export async function tuneRadioStation(id: string) {
+  const station = radioStations.find(entry => entry.id === id);
+  if (!station) return;
+  if (activeStation?.id === id && source) {
+    await startRadio();
+    return;
+  }
+  try {
+    localStorage.setItem(STATION_KEY, id);
+  } catch {
+    // The selected station still plays when storage is blocked.
+  }
+  activeStation = station;
+  const previous = rotations.get(id);
+  queue = previous?.tracks ?? rotation(station.tracks);
+  await selectTrack(previous?.index ?? 0);
+}
+
 export async function loadRadioFiles(files: File[]) {
   if (!files.length) return;
-  queue = files.slice(0, 100);
+  activeStation = null;
+  queue = files.slice(0, 100).map(local => ({ local }));
   await selectTrack(0);
 }
 export async function loadRadioFile(file: File) {
   await loadRadioFiles([file]);
 }
+
+async function advanceRadioTrack() {
+  const { trackIndex, credits } = useRadioStore.getState();
+  if (activeStation && trackIndex + 1 >= queue.length) {
+    queue = rotation(activeStation.tracks, credits ?? undefined);
+    await selectTrack(0);
+  } else {
+    await selectTrack(trackIndex + 1);
+  }
+}
+
 export async function nextRadioTrack() {
-  if (useRadioStore.getState().powered && queue.length > 1)
-    await selectTrack(useRadioStore.getState().trackIndex + 1);
+  if (useRadioStore.getState().powered && queue.length > 1) await advanceRadioTrack();
 }
 export function restartRadio() {
   if (audio && source && useRadioStore.getState().powered) {
