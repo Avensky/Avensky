@@ -52,7 +52,7 @@ jobs:
       - run: node --test deploy/staging-access/portal.test.mjs
       # Vite test servers restart on wardrobe catalog updates. Run suite files sequentially
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
-      - run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs
+      - run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs tests/village-braid.test.mjs
         working-directory: frontend
       - name: Verify character resource ownership and animation work
         run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/hub-motion-work.test.mjs

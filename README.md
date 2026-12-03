@@ -85,6 +85,8 @@ Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml` from the roo
 
 The fitting-room pass covers Space Buns & Loose Waves, the villager hairstyle with its hair piece, and Mia Braided Ponytail. The fitted space buns bind to the current actor rig and use a spring with clearance against the moving shoulders and dress. The garage and Wardrobe use the equipped character’s hairstyle, palette, and saved Mia grooming. Older device outfit presets restore their hairstyle when selected.
 
+Classic Braid is a bonnet-free version of Vesper’s original braid. Its restored crown follows the existing head and uses the original strand textures. The original Long braid and bonnet remains a separate choice. The [hair review guide](docs/STAGING_HAIR_PREVIEW.md#classic-braid) records the fitted variant and its remaining phone review.
+
 The fitted GLBs are installed separately. The hair and wardrobe catalog entries resolve against the installed models in local development or the verified asset manifest in staging. See [asset clearance](docs/ASSET_CLEARANCE.md) and [private staging assets](docs/CLOUD_ASSETS.md) for the asset release procedure. The scoped shoulder check covered 318 walk poses and 244 steering and pedal poses in the private alpha. Headwear and physical-device performance remain to be verified.
 
 ## Credits

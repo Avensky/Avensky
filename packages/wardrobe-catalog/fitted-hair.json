@@ -1,5 +1,14 @@
 [
   {
+    "id": "Village_Braid_01",
+    "label": "Classic Braid",
+    "mesh": "Village_Braid_01",
+    "url": "/models/characters/female/wardrobe/alpha/village-braid.glb",
+    "sha256": "cc3dba3ab13b71a27f9484c2c434e63452542fc163e1242714e246de44cf45fc",
+    "size": 1494888,
+    "previewFromFile": true
+  },
+  {
     "id": "Flora_01",
     "label": "Crown Braid & Cascading Waves",
     "mesh": "Flora_01",

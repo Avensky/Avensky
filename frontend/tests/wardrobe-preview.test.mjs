@@ -17,6 +17,55 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
       expectedHairStyles.map(({ id, label, url, mesh }) => [id, label, url, mesh]));
     assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), ["natural", ...installed.map(style => style.id)]);
     assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
+    const classic = installed.find(style => style.id === "Village_Braid_01");
+    assert.ok(classic, "Classic Braid is a separate fitted selection");
+    assert.equal(classic.label, "Classic Braid");
+    assert.equal(classic.mesh, "Village_Braid_01");
+    assert.equal(availableHairStyles(VILLAGER_ID).find(style => style.id === "natural")?.label, "Natural");
+  } finally {
+    await server.close();
+  }
+});
+
+test("Classic Braid saves separately while original braid-and-bonnet saves retain their IDs and colors", async () => {
+  const server = await wardrobePreviewServer();
+  try {
+    const { characterAppearance, characterLook, VILLAGER_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { applyCreatorWardrobe } = await server.ssrLoadModule("/src/game/characters/characterStyles.ts");
+    const { restoreLocalOutfitHair, localOutfitHairLabel } = await server.ssrLoadModule("/src/game/characters/fittedWardrobe/localOutfitHair.ts");
+    const palette = { base: "#654231", roots: "#3d2924", highlights: "#a67550", tips: "#825136", highlightStrength: .4, tipBlend: .6 };
+    const base = { id: VILLAGER_ID, outfit: "dockwear", garments: { top: "top-03" }, removedClothing: ["bonnet-bow"] };
+    for (const hair of ["natural", "Village_Braid_01"]) {
+      const saved = { ...base, appearance: { ...characterAppearance(base), hair, hair_palette: palette } };
+      const stored = JSON.parse(JSON.stringify(saved));
+      const restored = restoreLocalOutfitHair(stored);
+      assert.deepEqual(restored, stored, "current saved choices need no migration");
+      const look = characterLook(restored);
+      assert.equal(look.appearance.hair, hair);
+      assert.deepEqual(look.appearance.hair_palette, palette);
+      const changedOutfit = applyCreatorWardrobe({ id: VILLAGER_ID, outfit: "race-crew" }, restored);
+      assert.equal(changedOutfit.appearance.hair, hair, "a wardrobe change keeps the chosen braid");
+      assert.deepEqual(changedOutfit.appearance.hair_palette, palette);
+    }
+    const localClassic = { ...base, appearance: { ...characterAppearance(base), hair: "natural" }, localHair: {
+      id: "Village_Braid_01", original: false, palette, groom: { pieces: {}, volume: .5, thickness: .5 },
+    } };
+    const imported = restoreLocalOutfitHair(localClassic);
+    assert.equal(imported.appearance.hair, "Village_Braid_01");
+    assert.deepEqual(imported.appearance.hair_palette, palette);
+    assert.equal(imported.appearance.hair_groom, undefined, "the original braid has no editable groom channels");
+    assert.deepEqual(imported.garments, base.garments);
+    assert.deepEqual(imported.removedClothing, base.removedClothing);
+    assert.equal(localOutfitHairLabel(localClassic), "Classic Braid");
+    for (const id of ["stock", "hair-01"]) {
+      const legacy = { ...localClassic, localHair: { ...localClassic.localHair, id } };
+      const restored = restoreLocalOutfitHair(legacy);
+      assert.equal(restored.appearance.hair, "natural", "legacy stock selections keep the braid and bonnet");
+      assert.equal(restored.appearance.hair_groom, undefined);
+      assert.deepEqual(restored.garments, base.garments);
+      assert.deepEqual(restored.removedClothing, base.removedClothing);
+      assert.equal(localOutfitHairLabel(legacy), "Long braid and bonnet");
+    }
   } finally {
     await server.close();
   }

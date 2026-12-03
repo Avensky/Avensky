@@ -845,7 +845,8 @@ export function prepareWardrobeGarments(
     });
   }
   if (!group.children.length && !replacements.size) return;
-  const collarBraid = !tucksHair && group.getObjectByName("wardrobe-top-03") ? root.getObjectByName("HAIR_HAIR20") : undefined;
+  const collarBraid = !tucksHair && group.getObjectByName("wardrobe-top-03")
+    ? root.getObjectByName("Village_Braid_01") ?? root.getObjectByName("HAIR_HAIR20") : undefined;
   let restoreBraid: ReturnType<typeof fitVillageBraidOverCollar>;
   // The High Collar's over fit encloses Vesper's entire Village belt.
   const coveredBelt = corset?.updateShoulders

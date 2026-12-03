@@ -5,6 +5,7 @@ import {
   CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, installedHairStyles, characterAppearance, type CharacterAppearance, type CharacterChoice,
 } from "../characters/characterCatalog";
 import femaleBraid from "../characters/previews/hairstyle-female.webp?no-inline";
+import classicBraid from "../characters/previews/hairstyle-village-braid.webp?no-inline";
 import maleCut from "../characters/previews/hairstyle-male.webp?no-inline";
 import floraPhoto from "../characters/previews/hairstyle-flora.webp?no-inline";
 import plainWaves from "../characters/previews/hairstyle-flora-plain.webp?no-inline";
@@ -33,6 +34,7 @@ import { CreatorOption } from "./CreatorOption";
 import "./creatorHairstyles.css";
 
 const cutPhotos: Record<string, string> = {
+  Village_Braid_01: classicBraid,
   Flora_01: floraPhoto, Jasmine_01: jasminePhoto,
   Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Elara_01: elaraPhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
   Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
