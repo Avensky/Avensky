@@ -489,6 +489,10 @@
   padding: 0;
   background: linear-gradient(225deg, #101516dc, #10151600 75%) !important;
   border-color: transparent !important;
+  /* The heart owns interaction feedback; the 44 px target stays invisible. */
+  outline: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 .character-emote-favorite .menu-icon {
   display: block;
@@ -500,7 +504,16 @@
   pointer-events: none;
 }
 .character-emote-favorite[aria-pressed="true"] .menu-icon { color: #f04452; fill: currentColor; }
-.character-emote-favorite:is(:focus-visible, [data-wardrobe-navigation-focus]:focus) { border-color: var(--app-accent) !important; }
+.character-emote-favorite:is(:focus-visible, [data-wardrobe-navigation-focus]:focus, :active) .menu-icon {
+  stroke: var(--app-accent);
+  stroke-width: 2.5;
+}
+@media (hover: hover) {
+  .character-emote-favorite:hover .menu-icon {
+    stroke: var(--app-accent);
+    stroke-width: 2.5;
+  }
+}
 .character-playback { display: flex; gap: 4px; flex: none; align-self: center; pointer-events: auto; }
 .pose-sequence-controls { display: grid; gap: 8px; overflow-y: auto; min-height: 0; }
 .emote-creator { display: grid; gap: 8px; }

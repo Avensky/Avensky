@@ -417,9 +417,27 @@ export function GameController() {
             navigationSticks = "stations";
           }
         } else releaseRosterSticks();
+        // The current wheel owns directional aiming; Actions and Map keep the
+        // ordinary menu controls. Publish neutral too so a new wheel page can
+        // require a fresh tilt without polling the controller a second time.
+        let radialTilted = false;
+        if (ui.overlay === "tactical" && !keyboardOpen && !performanceOverlayHasFocus()) {
+          const left = { x: axis(pad.axes[0], 0), y: axis(pad.axes[1], 0) };
+          const right = { x: axis(pad.axes[2], 0), y: axis(pad.axes[3], 0) };
+          const aim = Math.hypot(left.x, left.y) >= Math.hypot(right.x, right.y) ? left : right;
+          const deadzone = Math.max(.28, usePreferencesStore.getState().controllerDeadzone);
+          const tilted = Math.hypot(aim.x, aim.y) >= deadzone;
+          const consumed = !window.dispatchEvent(new CustomEvent("avensky:tactical-aim", {
+            detail: tilted ? aim : { x: 0, y: 0 }, cancelable: true,
+          }));
+          if (consumed) {
+            navigationSticks = false;
+            radialTilted = tilted;
+          }
+        }
         // A fresh press or deliberate stick tilt changes automatic hints. A held or
         // drifting stick must not immediately steal them back from touch or typing.
-        const tilted = pad.axes.some(value => Math.abs(value) >= (stickActive ? .25 : .5));
+        const tilted = radialTilted || pad.axes.some(value => Math.abs(value) >= (stickActive ? .25 : .5));
         if ((tilted && !stickActive) || edges.some(Boolean)) reportMenuDevice("controller");
         stickActive = tilted;
         const direction = menuDirections.read(pad, edges, now, navigationSticks);

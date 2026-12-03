@@ -83,9 +83,24 @@ The direct Comms button opens the existing tactical categories in one press;
 Back closes to the world and restores focus to Comms. A category or its Map
 returns to Comms first. Comms opened from Actions still returns to Actions.
 The existing keyboard/controller Actions shortcuts remain unchanged.
-Those commands are **local
-previews**, not messages sent to other players; this limitation is shown inside
-Comms. The Map keeps the existing personal ping behavior. Mission Log and
+Comms uses a circular ring with six equal category sectors and eight command
+sectors per category. The selected choice is repeated in the center. Mouse and
+touch select the curved sector itself; a swipe, cancelled pointer, opening
+release or press released on another sector does not activate a command.
+Unavailable choices explain their requirement without selecting another choice.
+
+Either controller stick aims directly at a sector; A confirms and B returns one
+layer. A new page requires neutral before another stick selection, and a small
+angular margin keeps the highlight steady near a divider. D-pad/arrows follow
+the visible positions; LB/RB or Q/E cycle choices. Keyboard 1–8 selects the
+numbered sector once, including numpad keys. Tab and Shift+Tab stay within the
+foreground dialog. The central Map/Back control remains separately reachable.
+In short landscape layouts the header and hints move beside the circle so it
+keeps its shape and useful touch area.
+
+Most commands are **local previews**, with that limitation shown inside Comms.
+On-foot Social lines addressed to nearby Harbor drivers retain their existing
+server-validated conversation route. The Map keeps its personal ping behavior. Mission Log and
 Controls use their established pages, with Back returning to Actions and its
 originating tile. Controls opens the page for the active input device.
 

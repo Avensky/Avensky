@@ -335,21 +335,26 @@ and physical-device checks remain necessary before merging.
 
 ## Tactical communication and minimap (local alpha prototype)
 
-The driving HUD has a Comms launcher below the existing minimap, a layered
-category wheel, and eight commands per category. The six categories are
+The driving HUD has a separate Comms launcher beside the physical controls,
+a circular category wheel, and eight commands per category. The six categories are
 Movement, Objective, Support, Awareness, Social and Vehicle. All 48 commands
 come directly from the catalog, with neutral fallback subtitles and no
 personality/level gate. Selecting a command closes the wheel. Social lines addressed to nearby drivers on foot use the server-confirmed Harbor conversation. Other commands and solo selections display a local preview.
 
-Controls: Shift+C opens/closes the wheel; arrows/D-pad or left stick navigate,
-Enter/A confirms, Escape/B backs up a layer. The controller opener is View
-while both bumpers are held (existing View shortcuts retain their normal
-behavior otherwise). The touch launcher opens the same wheel. Opening the
+Controls: the Comms launcher opens categories directly. Shift+C and View while
+both bumpers are held retain their optional Actions menu, which includes Comms.
+Either stick aims at a sector, arrows/D-pad follow its visible position, and
+LB/RB or Q/E cycle choices. Enter/A confirms; Escape/B backs up a layer.
+Keyboard 1–8 selects the numbered sector once. The touch launcher opens the
+same wheel; deliberate sector taps activate, while swipes and cancelled
+gestures do not. The active label appears in the center, and each newly opened
+page requires a neutral stick before aiming. Opening the
 overlay releases driving inputs through existing menu routing; multiplayer
 simulation does not pause. The central Minimap action opens the map layer
 but does not create a ping. D-pad/arrows move a map cursor, A/Enter places
 the personal marker on the map, LB/RB or Q/E zooms. Touch and mouse may tap
-directly within the rendered map. The wheel uses themed chamfered controls.
+directly within the rendered map. Curved sectors use the existing theme colors;
+the surrounding Back/Close controls retain their shared chamfered frames.
 
 Pings use the SVG screen transform and the coordinate captured at press,
 including off-road points within the displayed map. Reject outside clicks,

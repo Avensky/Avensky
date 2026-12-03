@@ -159,6 +159,22 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       assert.equal(request.target, null); assert.equal(request.world_id, 4);
       assert.equal(input.getState().input.handbrake, 0); assert.equal(game.getState().camera, "DEFAULT");
     });
+    await check("the actual keyboard preserves interior native Tab and the dialog still wraps at both boundaries", async () => {
+      await openByKeyboard();
+      const interior = await key("keydown", "Tab", { key: "Tab" });
+      assert.equal(interior.defaultPrevented, false, "native Tab can advance between interior controls");
+      const reverseInterior = await key("keydown", "Tab", { key: "Tab", shiftKey: true });
+      assert.equal(reverseInterior.defaultPrevented, false, "native Shift+Tab can move back inside the dialog");
+      await act(async () => tile("controls").focus());
+      const end = await key("keydown", "Tab", { key: "Tab" });
+      assert.equal(end.defaultPrevented, true, "the last control wraps rather than leaving the modal");
+      assert.equal(document.activeElement.dataset.tacticalHeader, "clear-popups");
+      const start = await key("keydown", "Tab", { key: "Tab", shiftKey: true });
+      assert.equal(start.defaultPrevented, true);
+      assert.equal(focusId(), "controls");
+      assert.equal(input.getState().input.throttle, 0);
+      assert.equal(input.getState().input.handbrake, 0);
+    });
     await check("B steps from a command category to Comms to Actions, and Escape closes only the root", async () => {
       await openByController();
       await select("comms"); await tap(0);
@@ -192,6 +208,66 @@ test("Actions owns actual keyboard/controller input through nested menus and bac
       assert.equal(input.getState().input.handbrake, 0); assert.equal(input.getState().input.throttle, 0);
       await button(7, false); await button(7, true); assert.equal(input.getState().input.throttle, 1);
       assert.equal(game.getState().camera, "DEFAULT");
+    });
+    await check("radial aiming uses a whole stick vector and a radial deadzone without repeated cardinal steps", async () => {
+      await act(async () => { refresh(); document.querySelector('[data-comms-launcher]').click(); });
+      await poll(); await poll();
+      const aims = [], actions = [];
+      const aim = event => aims.push(event);
+      const action = event => actions.push(event.detail);
+      window.addEventListener("avensky:tactical-aim", aim);
+      window.addEventListener("avensky:tactical-action", action);
+      try {
+        pad.axes = [.19, .19, 0, 0]; await poll();
+        assert.deepEqual(aims.at(-1).detail, { x: 0, y: 0 }, "small diagonal drift remains neutral");
+        assert.equal(aims.at(-1).defaultPrevented, true, "the current ring owns even neutral samples");
+        pad.axes = [.2, .2, 0, 0]; await poll();
+        assert.deepEqual(aims.at(-1).detail, { x: .2, y: .2 }, "diagonal aim uses vector magnitude, not independent axis deadzones");
+        pad.axes = [0, -.8, .3, .3]; await poll();
+        assert.deepEqual(aims.at(-1).detail, { x: 0, y: -.8 }, "a weaker second stick cannot supply half of the aim direction");
+        assert.equal(focusId(), "movement");
+        pad.axes = [.2, .2, -.8, -.5]; await poll();
+        assert.deepEqual(aims.at(-1).detail, { x: -.8, y: -.5 });
+        assert.equal(focusId(), "vehicle", "the stronger right stick can point directly at a category");
+        await poll(); await poll();
+        assert.equal(focusId(), "vehicle");
+        assert.deepEqual(actions, [], "held radial aim does not also step around the menu");
+        await tap(15); await tap(5);
+        assert.deepEqual(actions, ["right", "next_tab"], "D-pad and bumper presses remain routed while a stick is held");
+        await act(async () => preferences.getState().update({ controllerDeadzone: .4 }));
+        pad.axes = [.25, .25, 0, 0]; await poll();
+        assert.deepEqual(aims.at(-1).detail, { x: 0, y: 0 }, "the player's larger deadzone is honored");
+        assert.equal(input.getState().input.throttle, 0); assert.equal(input.getState().input.steer, 0);
+      } finally {
+        window.removeEventListener("avensky:tactical-aim", aim);
+        window.removeEventListener("avensky:tactical-action", action);
+      }
+    });
+    await check("a held radial direction cannot choose the next wheel page until the stick returns to neutral", async () => {
+      await act(async () => { refresh(); document.querySelector('[data-comms-launcher]').click(); });
+      await poll(); await poll();
+      pad.axes = [-.8, -.5, 0, 0]; await poll();
+      assert.equal(focusId(), "vehicle");
+      await tap(0);
+      assert(document.querySelector('[data-actions-page="vehicle"]'));
+      const first = document.querySelector('.tactical-segment[data-tactical-id]')?.dataset.tacticalId;
+      assert(first);
+      assert.equal(focusId(), first);
+      await poll(); await poll();
+      assert.equal(focusId(), first, "held category aim does not jump the command selection");
+      pad.axes.fill(0); await poll();
+      assert.equal(focusId(), first, "neutral retains the current command rather than firing it");
+      pad.axes = [-.8, -.5, 0, 0]; await poll();
+      assert.notEqual(focusId(), first, "a deliberate new tilt can select another command");
+      await tap(1);
+      assert(document.querySelector('[data-actions-page="comms"]'));
+      assert.equal(focusId(), "vehicle");
+      await poll(); assert.equal(focusId(), "vehicle");
+      await tap(1);
+      assert.equal(ui.getState().overlay, null);
+      await poll();
+      assert.equal(input.getState().input.steer, 0, "held menu aim cannot become vehicle steering after close");
+      assert.equal(input.getState().input.handbrake, 0);
     });
     await check("Map, Mission Log and Controls return through their real parents with the originating Actions tile focused", async () => {
       await openByController();
