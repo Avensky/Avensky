@@ -41,8 +41,8 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
     // Run only when the layout changes. Snapshot positions and telemetry never
     // poll geometry; gauges, the score and corner actions own space before
     // the utility column. Pause and the driving actions own their own space.
-    const upperTargets = () => [...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud,.hub-target'), ...document.querySelectorAll('.ctf-match-hud,.touch-pause-button,.driving-essentials')];
-    const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions,.drive-comms-slot,.hub-comms-slot,.hub-actions,.hub-move-stick,.hub-quest-dialogue')];
+    const upperTargets = () => [...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud,.hub-target'), ...document.querySelectorAll('.ctf-match-hud,.gameplay-header')];
+    const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions,.drive-actions-slot,.drive-comms-slot,.hub-comms-slot,.hub-actions,.hub-move-stick,.hub-quest-dialogue')];
     const readTargets = () => [element, ...upperTargets(), ...physicalTargets()];
     let baseline = 8;
     const resetBaseline = () => {
@@ -55,7 +55,6 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
       const bounds=element.getBoundingClientRect();
       let top=baseline;
       for (const node of upperTargets()) {
-        if (node.matches('.driving-essentials') && window.innerWidth > 600) continue;
         const rect=node.getBoundingClientRect();
         if(!rect.width||!rect.height)continue;
         if(rect.right>bounds.left && rect.left<bounds.right)top=Math.max(top,rect.bottom+8);

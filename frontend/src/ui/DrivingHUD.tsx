@@ -23,13 +23,12 @@ import { HudGroup } from "./HudGroup";
 
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { useMenuInputDevice } from "../components/controller/useMenuInputDevice";
-import { isMobileBrowser } from "../controls/inputDevice";
-import { useUIStore } from "../store/menus/uiStore";
 import { HubHud } from "../game/hub/HubHud";
 import { useHubStore } from "../game/hub/hubStore";
 import { useNetworkStore } from "../store/session/networkStore";
-import { MenuIcon } from "../components/menus/MenuIcon";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
+import { GameplayHeader } from "./GameplayHeader";
+import { DrivingEssentials } from "./DrivingEssentials";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
   const device = useMenuInputDevice();
@@ -45,16 +44,10 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
       {!walking && !hud && !touch && <div className="drive-comms-fallback" data-driving-controls inert={inspector}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-        <CommsLauncher />
+        <DrivingEssentials><CommsLauncher /></DrivingEssentials>
       </div>}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
-      {(touch || isMobileBrowser()) && (
-        <button className="touch-pause-button" type="button"
-          aria-label="Pause menu" aria-keyshortcuts="Escape" title="Pause menu"
-          onClick={event => { event.stopPropagation(); useUIStore.getState().openPause(); }}>
-          <MenuIcon name="settings" />
-        </button>
-      )}
+      <GameplayHeader walking={walking} />
     </>
   );
 }

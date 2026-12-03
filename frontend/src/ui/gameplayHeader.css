@@ -1,0 +1,40 @@
+@import "../../public/images/angled-header.css";
+
+.gameplay-header {
+  --menu-angled-header-height: calc(var(--angled-outer-base) * var(--menu-text-scale, 1));
+  --joined-action-fill: var(--angled-tab-surface, var(--app-panel));
+  --joined-action-rule: 1px;
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  right: 0;
+  z-index: 24;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  color: var(--app-text);
+  font: italic 750 .72rem/1 system-ui, sans-serif;
+}
+.gameplay-header .driving-camera-action {
+  --action-width: calc(94px + var(--angled-tab-cut));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+}
+.gameplay-camera-label { line-height: var(--action-icon-size); font-size: calc(.66rem * var(--menu-text-scale, 1)); }
+.gameplay-camera-key { display: flex; align-items: center; line-height: 1; }
+.gameplay-camera-key .keyboard-key { min-height: 17px; padding: 0 3px; font-size: .61rem; }
+.gameplay-camera-key .controller-key { height: 17px; min-width: 20px; font-size: .57rem; }
+.gameplay-header button:disabled { opacity: .5; cursor: default; }
+.gameplay-header button { font: inherit; }
+.gameplay-header button:focus-visible { --joined-action-rule: 3px; --joined-action-fill: var(--app-raised); outline: 0; }
+@media (max-width: 600px) and (orientation: portrait) {
+  /* Classic gauges span most of a narrow screen. Keep their upper rim below
+     the corner actions; competitive rooms retain their score clearance. */
+  .driving-hud:not([data-ctf-match="true"]):has(~ .gameplay-header) .hud-top-left {
+    top: calc(env(safe-area-inset-top, 0px) + max(44px, calc(var(--angled-outer-base) * var(--menu-text-scale, 1))) + 8px);
+  }
+}
+@media (orientation: landscape) {
+  .gameplay-header { top: 0; }
+}

@@ -13,12 +13,12 @@ lever has its own latch.
 | Service brake | Space | LT | Brake pedal |
 | Brake, then reverse | S | LT, with RT released, in automatic Drive | Reverse/pedal controls |
 | Momentary e-brake | Hold B | Hold B | See the separate parking-lever behavior below |
-| Change driving camera | C; F6 also works | View | Camera |
+| Change driving camera | C; F6 also works | View | Camera in the top-right header |
 | Get out | F | Y | Actions → Get out |
 | Get back in / interact | F | Y | Get in / contextual action |
-| Open Actions | Shift+C | LB + RB + View | Actions |
+| Open Actions | Shift+C | LB + RB + View | Actions beside the physical controls |
 | Open Comms | Actions → Comms, or select the Comms button | Actions → Comms | Comms beside the physical driving controls |
-| Pause | Esc | Start | Upper-right cog (Pause menu) |
+| Pause | Esc | Start | Top-right header cog (Pause menu) |
 
 Driving-key hints follow the saved bindings. C is reserved for camera and F for
 contextual interaction; F still serves its established combat action in an
@@ -45,9 +45,17 @@ remain available. Competitive rooms retain their separate combat policy.
 
 ### Actions and Comms
 
-The persistent driving row contains **Camera** and **Actions**. A separate
-**Comms** button sits immediately above the physical driving controls on the
-right, within reach of the right thumb. Its reserved row does not cover the
+**Camera** and the **Pause** cog share the top-right gameplay header. The
+top-center Actions/Camera toolbar is removed. **Actions** and its optional,
+dismissible brake hints sit near the physical driving controls. With the
+optional HUD hidden on keyboard/controller, Actions and its hints remain
+reachable in the lower-right fallback. Camera is omitted while walking; the
+Pause cog remains available. This layout uses the existing input bindings and
+world authority.
+
+The separate **Comms** button keeps its existing slot immediately above the
+physical driving controls on the right, within reach of the right thumb. Its
+reserved row does not cover the
 handbrake's transparent press area, shifter or pedals. Opening or collapsing
 the map does not move it. With the optional HUD hidden on keyboard/controller,
 Comms uses a lower-right fallback. On foot, Comms sits just above the nearby
@@ -164,8 +172,10 @@ selected character or vehicle.
 
 ## Maintenance and verification
 
-Keep Camera and Actions outside hideable instrument groups. Use the active
-input device for glyphs, including a controller connected to a phone, and read
+Keep Camera and Pause in the top-right header and Actions beside the physical
+controls, outside hideable instrument groups. Keep the top-center view clear.
+Use the active input device for glyphs, including a controller connected to a
+phone, and read
 remappable keys from preferences. Keep touch targets at least 44 px and the
 Pause cog inside the safe area, clear of the map and interactions. Walking,
 driving, garage preview, menus and text entry each own their inputs explicitly.
@@ -181,6 +191,9 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
 - Try Get out stopped and moving, return beside the same car, and verify an
   unsupported vehicle does not send an invented exit request.
 - Verify View modifier chords and focused performance controls independently.
+- Check the header and lower Actions control in phone portrait and short
+  landscape, including an expanded map and hidden optional HUD. The existing
+  Comms entry and character-preparation Cancel action must remain reachable.
 - Open Actions from driving and walking with the optional HUD hidden. Confirm
   disabled reasons, one server request per press, Comms/map Back paths and
   Mission Log/Controls return focus. Swipes and pointer cancellation must not

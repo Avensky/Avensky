@@ -2,10 +2,16 @@ import { useAppTheme } from "../src/theme";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Dashboard from "../src/ui/Dashboard/Dashboard";
-import { DrivingHUD } from "../src/ui/DrivingHUD";
+import { DrivingOverlay } from "../src/ui/DrivingHUD";
 import { Keyboard } from "../src/controls/Keyboard";
 import { CockpitPanel } from "../src/ui/Cockpit/CockpitPanel";
+import { PauseMenu } from "../src/game/menus/PauseMenu";
 import { SettingsMenu } from "../src/game/menus/SettingsMenu";
+import { TacticalLifecycle, TacticalWheel } from "../src/ui/Tactical/TacticalWheel";
+import { useHubStore as hub } from "../src/game/hub/hubStore";
+import { useHubTransitionStore as transitions } from "../src/game/hub/hubTransitionStore";
+import { useGameStore as game } from "../src/store/presentation/gameStore";
+import "../src/index.css";
 import "../src/components/menus/menus.css";
 import { useNetworkStore as network } from "../src/store/session/networkStore";
 import { useVehicleConfigStore as config } from "../src/store/session/vehicleConfigStore";
@@ -54,6 +60,8 @@ let startAt = 0,
 function setup() {
   network.getState().setConnected(true);
   network.getState().setPlayerId("review");
+  network.setState({ room_id: 0 });
+  hub.setState({ world: 0 });
   config.getState().receive("review", {
     max_speed: 70,
     hud: {
@@ -292,6 +300,7 @@ world.getState().setMap({
 setup();
 prefs.persist.setOptions({ name: "avenlab-cockpit-preview-only" });
 rendering.persist.setOptions({ name: "avenlab-preview-render-only" });
+rendering.getState().update({ hud: true });
 debugView.persist.setOptions({ name: "avenlab-preview-debug-only" });
 prefs.getState().update({
   ...DEFAULT_PREFERENCES,
@@ -305,10 +314,14 @@ publish();
 export function PreviewApp() {
   useAppTheme();
   const overlay = ui((s) => s.overlay);
-  if (overlay === "cockpit") return <CockpitPanel />;
-  if (overlay === "settings") return <SettingsMenu />;
-  if (overlay)
-    return (
+  const hud = rendering((s) => s.hud);
+  let content;
+  if (overlay === "cockpit") content = <CockpitPanel />;
+  else if (overlay === "settings") content = <SettingsMenu />;
+  else if (overlay === "pause") content = <PauseMenu />;
+  else if (overlay === "tactical") content = <TacticalWheel />;
+  else if (overlay)
+    content = (
       <div style={{ padding: 30 }}>
         <p>{overlay.toUpperCase()} OPENS IN THE RUNNING GAME</p>
         <button onClick={() => ui.getState().openCockpit("console")}>
@@ -317,19 +330,29 @@ export function PreviewApp() {
         <button onClick={() => ui.getState().closeOverlay()}>CLOSE</button>
       </div>
     );
-  return layout ? (
+  else content = layout ? <DrivingOverlay hud={hud} /> : <Dashboard />;
+  return (
     <>
       <Keyboard />
-      <DrivingHUD />
+      <TacticalLifecycle />
+      {content}
     </>
-  ) : (
-    <Dashboard />
   );
 }
 const root = createRoot(document.getElementById("root")!);
 root.render(<PreviewApp />);
 setInterval(publish, 100);
 const api = {
+  setWalking(value: boolean) {
+    hub.setState({
+      world: 0,
+      actors: value ? { review: { id: "review", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } } : {},
+      nearby: value ? { kind: "vehicle", id: "review", label: "your BRZ", reachable: true } : null,
+    });
+  },
+  setPreparing(value: boolean) {
+    transitions.setState({ preparing: value ? { actorId: "review", vehicle: "brz", kind: hub.getState().actors.review ? "enter" : "exit" } : null });
+  },
   setResourceMask(value: number) {
     sampleResourceMask = value;
     publish();
@@ -355,6 +378,8 @@ const api = {
     publish();
   },
   input,
+  rendering,
+  game,
   prefs,
   telemetry,
   network,

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
-import { DrivingEssentials } from "../../ui/DrivingEssentials";
 import { CommsLauncher, TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
@@ -89,7 +88,6 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   }, [walking]);
   if (!walking) return <div className="hub-controls" data-walking="false">
     <div className="hub-driving-stack">
-      <DrivingEssentials />
       {preparing && <div className="hub-transition-preparation"><span>Preparing character…</span>
         <button type="button" onClick={cancelHubTransitionPreparation}><ControlGlyph controller="B" keyboard="Esc" />Cancel</button>
       </div>}
