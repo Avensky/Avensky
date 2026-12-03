@@ -1,15 +1,20 @@
-import { useMemo } from 'react';
+import type { ShaderMaterial } from 'three';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { LayoutObject } from '../../worldBuilder/document/layoutDocument';
 
 /** Only the water curtain animates. The separate rock terminus owns collision. */
 export function ExcavatedWaterfall({ item }: { item: LayoutObject }) {
   const uniforms = useMemo(() => ({ time: { value: 0 } }), []);
-  useFrame((_, dt) => { uniforms.time.value = (uniforms.time.value + Math.min(dt, .1)) % 1000; });
+  const material = useRef<ShaderMaterial>(null);
+  useFrame((_, dt) => {
+    const time = material.current?.uniforms.time;
+    if (time) time.value = (time.value + Math.min(dt, .1)) % 1000;
+  });
   return <mesh position={[item.position[0], item.position[1] + item.size[1] / 2, item.position[2]]}
     rotation={[0, item.yaw * Math.PI / 180, 0]} scale={item.size}>
     <boxGeometry />
-    <shaderMaterial uniforms={uniforms} transparent depthWrite={false} toneMapped={false}
+    <shaderMaterial ref={material} uniforms={uniforms} transparent depthWrite={false} toneMapped={false}
       vertexShader={'varying vec3 local; void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}'}
       fragmentShader={`uniform float time; varying vec3 local;
         void main(){

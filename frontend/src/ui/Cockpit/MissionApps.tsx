@@ -3,7 +3,7 @@ import { useUIStore } from "../../store/menus";
 import { useMissionRadioStore } from "../../store/missions";
 import { useNavigationStore } from "../../store/world";
 import { ctfObjectiveLine } from "../../game/stats/ctfObjective";
-import { useHarborMissionSummary } from "../../game/hub/HarborMissionLog";
+import { useHarborMissionSummary } from "../../game/hub/harborMissionSummary";
 import { GameButton } from "../../components/GameButton";
 import { ControlGlyph } from "../../components/controller";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";

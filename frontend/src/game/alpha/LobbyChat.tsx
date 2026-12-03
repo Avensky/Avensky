@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { formatCharacterName } from "../characters/characterName";
 import { useConnectionView } from "../../store/session/networkViews";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -130,7 +130,7 @@ export function LobbyChat({ driving = false }: { driving?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [connected, profile, expanded, context, effective]);
+  }, [connected, profile, expanded, context, effective, setNotice]);
   useEffect(()=>{if(notices.length){setExpanded(true);wake();}},[notices,wake]);
   const timeline = useMemo(
     () =>

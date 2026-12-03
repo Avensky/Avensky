@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import {memo,useEffect,type CSSProperties} from 'react';
 import {isDrivingScreen,useUIStore} from '../store/menus/uiStore';
 import {useMotionView,type MotionState} from '../store/session/networkViews';
@@ -109,9 +110,11 @@ function watchCombatFeedback(){
 const NoticeLine=memo(function NoticeLine({line}:{line:GameNotice}){
   // A delayed React commit starts at the remaining lifetime, not a full replay.
   // Memoization keeps existing animations from jumping when another line enters.
-  const delay=-Math.max(0,performance.now()-line.created);
-  return <span className="combat-notice-line" data-tone={line.tone} data-channel={line.channel}
-    style={{'--notice-slot':line.slot,animationDelay:`${delay}ms`,animationDuration:`${NOTICE_LIFETIME_MS}ms`} as CSSProperties}>{line.text}</span>;
+  const attach = useCallback((node: HTMLSpanElement | null) => {
+    if (node) node.style.animationDelay = -Math.max(0, performance.now() - line.created) + "ms";
+  }, [line.created]);
+  return <span ref={attach} className="combat-notice-line" data-tone={line.tone} data-channel={line.channel}
+    style={{'--notice-slot':line.slot,animationDuration:`${NOTICE_LIFETIME_MS}ms`} as CSSProperties}>{line.text}</span>;
 });
 
 export function CombatNotices(){
@@ -120,8 +123,7 @@ export function CombatNotices(){
   const channels=usePreferencesStore(s=>s.notificationChannels);
   useEffect(watchCombatFeedback,[]);
   if(!visible)return null;
-  const now=performance.now();
-  const current=lines.filter(line=>line.expires>now&&channels[line.channel]);
+  const current=lines.filter(line=>channels[line.channel]);
   return <aside className="combat-notices" aria-live="polite" aria-atomic="false">
     {current.map(line=><NoticeLine line={line} key={line.id}/>)}
     {current.length>0&&<button type="button" className="combat-notice-clear" aria-label="Clear hit and status popups"

@@ -1,3 +1,4 @@
+import { AuditionStatus } from "./AuditionStatus";
 import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
 import type { CharacterBody } from "../characters/characterStyles";
@@ -7,11 +8,6 @@ import { VOICE_PACES, equippedCharacterVoice, nextVoicePace, voicesForBody, type
 import { auditionModes, auditionModeLabel, type AuditionMode, garageIdleVoiceSamples, characterAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } from "./voiceAudition";
 import { useRecordedVoice } from "./useRecordedVoice";
 
-
-function AuditionStatus({ message, stop }: { message: string; stop: () => void }) {
-  useEffect(() => stop, [stop]);
-  return <p className="sr-only" role="status">{message}</p>;
-}
 
 export function useVoiceAudition() {
   const character = useSocialStore(selectEquippedCharacter);

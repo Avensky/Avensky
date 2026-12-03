@@ -87,7 +87,7 @@ function markerSelector() {
  };
 }
 export function CtfFlagMarkers(){
- const selectFlags=useMemo(markerSelector,[]);
+ const selectFlags=useMemo(() => markerSelector(),[]);
  const flags=useMotionView(selectFlags);
  const captureKey=useMotionView(s=>{
   const match=s.snapshot?.match_state,objective=match?getCtfCaptureObjective(match,s.getMe()??undefined):null;

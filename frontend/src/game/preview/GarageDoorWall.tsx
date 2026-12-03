@@ -9,19 +9,20 @@ const bounds = new Box3(new Vector3(...garageDoorWallBounds.min), new Vector3(..
 
 export function GarageDoorWall({ surface, detailed, cullOutsideShot = false }: { surface?: Material; detailed: boolean; cullOutsideShot?: boolean }) {
   const group = useRef<Group>(null);
-  const view = useMemo(() => ({ valid: false, frustum: new Frustum(), projection: new Matrix4(), previous: new Matrix4() }), []);
+  const view = useMemo(() => ({ frustum: new Frustum(), projection: new Matrix4(), previous: new Matrix4() }), []);
+  const valid = useRef(false);
   useFrame(({ camera }) => {
     if (!group.current || !cullOutsideShot) return;
     camera.updateWorldMatrix(true, false);
     view.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (view.valid && view.previous.equals(view.projection)) return;
-    view.valid = true;
+    if (valid.current && view.previous.equals(view.projection)) return;
+    valid.current = true;
     view.previous.copy(view.projection);
     group.current.visible = view.frustum.setFromProjectionMatrix(view.projection).intersectsBox(bounds);
   }, -.4);
   // Vehicle mode can use other cameras for reflections, which need their own frustum.
   useLayoutEffect(() => {
-    view.valid = false;
+    valid.current = false;
     if (group.current) group.current.visible = true;
   }, [view, cullOutsideShot]);
   const infill = useRef<InstancedMesh>(null);

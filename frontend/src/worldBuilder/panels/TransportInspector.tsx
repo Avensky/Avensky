@@ -30,7 +30,13 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
   const [level,setLevel]=useState("all");
   const [draft,setDraft]=useState<Lots>(null);
   const marker=useRef<SVGPathElement>(null);
-  useEffect(()=>{setRunning(false);setReport("");setDraft(null);},[doc]);
+  const [previewDocument, setPreviewDocument] = useState(doc);
+  if (previewDocument !== doc) {
+    setPreviewDocument(doc);
+    setRunning(false);
+    setReport("");
+    setDraft(null);
+  }
   useEffect(()=>{
     if(!course || !running || !marker.current) return;
     const car=startPilot(course), pin=marker.current;

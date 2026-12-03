@@ -174,7 +174,7 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const previewHero=useAlphaStore(s=>s.previewHero);
   const previewVehicle=previewHero==='hawaii-rescue'||previewHero==='louisiana'?previewHero:preview;
   const overrides = useRenderSettingsStore((s) => s.vehicleOverrides);
-  const selectRoster = useMemo(createRosterSelector, []);
+  const selectRoster = useMemo(() => createRosterSelector(), []);
   const entities = useMotionView(selectRoster);
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
   const lampCars=useMemo(()=>entities.filter(e=>['glb','hybrid'].includes(overrides[e.id]??mode)),[entities,overrides,mode]);

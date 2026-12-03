@@ -1,4 +1,5 @@
-import { ScreenNotice, useScreenNotice } from "../../components/menus/ScreenNotice";
+import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { GarageCredentialFields } from "./GarageCredentialFields";
 import { GarageOrbitSurface } from "../preview/GarageOrbitSurface";
 import { GameButton } from "../../components/GameButton";

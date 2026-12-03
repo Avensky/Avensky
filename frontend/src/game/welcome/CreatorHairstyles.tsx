@@ -74,12 +74,15 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
   const showingWaves = inspectedStyle === "Flora_01";
   const options = inspectedStyle ? removablePieces[inspectedStyle] : undefined;
   const catalog = scope === "catalog";
+  const [previousDetail, setPreviousDetail] = useState(detailId);
+  if (previousDetail !== detailId) {
+    setPreviousDetail(detailId);
+    if (!detailId) { setMissing(undefined); setMessage(""); }
+  }
   useLayoutEffect(() => {
     if (!detailId && lastDetail.current) {
       attempt.current?.abort();
       skipFocusPreview.current = !catalog;
-      setMissing(undefined);
-      setMessage("");
     }
     lastDetail.current = detailId;
   }, [catalog, detailId]);
@@ -125,8 +128,6 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
       await importHairFile(style, file);
       if (check?.signal.aborted) return;
       ready.current.add(style.id);
-      setMissing(undefined);
-      setMessage("");
       selectHair(style.id, fileGroom);
     } catch (error) {
       if (!check?.signal.aborted) setMessage(error instanceof Error ? error.message : "The fitted file could not be opened.");

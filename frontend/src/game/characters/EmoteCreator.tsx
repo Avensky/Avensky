@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useState } from "react";
 import { CHARACTER_POSE_GROUPS } from "./posePack";
 import { CREATED_EMOTE_ID, CREATOR_EASE, CREATOR_FACING, CREATOR_HANDS, CREATOR_MAX_FRAMES, creatorTimeline, defaultEmoteFrame, writeCreatedEmotes, type CreatedEmote, type EmoteFrame } from "./emoteAuthoring";

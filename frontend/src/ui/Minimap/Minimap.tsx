@@ -5,7 +5,8 @@ import { linePoints } from "../../navigation/lanes/lanePilot";
 import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
-import {HarborChart,harborRoads,isHarbor} from "./HarborChart";
+import { HarborChart } from "./HarborChart";
+import { harborRoads, isHarbor } from "./harborChartGeometry";
 import {MapPlayerMarkers} from "./MapPlayerMarkers";
 import { useHudPanelsStore } from "../../store/hud/hudPanelsStore";
 import { useMapTelemetryStore } from "../../store/telemetry";
@@ -303,7 +304,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         <span className="map-north">N</span>
         <MissionReadout />
       </div>
-      {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL　 R · REPAIR　 DARK SECTORS · UNSURVEYED</small>}
+      {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
         {gate && <button type="button" aria-label="Show Quayside Circuit" title={circuit?"Quayside Circuit":"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>setShowCircuit(!showCircuit)}>{circular?"⚑":"Circuit"}</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}

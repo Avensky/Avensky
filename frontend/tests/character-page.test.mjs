@@ -1281,7 +1281,7 @@ test('Wardrobe gives touch the footer space and restores hints for the active ke
     const {usePreferencesStore: prefs} = await load('store/preferences/preferencesStore.ts');
     const {reportMenuDevice, listenForMenuInput} = await load('controls/activeMenuDevice.ts');
     releaseInput = listenForMenuInput();
-    const {SCREEN_NOTICE_MS} = await load('components/menus/ScreenNotice.tsx');
+    const {SCREEN_NOTICE_MS} = await load('components/menus/useScreenNotice.ts');
     const {createRoot} = await import('react-dom/client');
     prefs.setState({inputDevice:'browser'});
     reportMenuDevice('touch');
@@ -1355,7 +1355,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
     root = createRoot(document.getElementById('root'));
     const key = code => act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', {code, bubbles:true, cancelable:true})));
     const controller = action => act(async () => routeMenuAction(action));
-    const {SCREEN_NOTICE_MS} = await load('components/menus/ScreenNotice.tsx');
+    const {SCREEN_NOTICE_MS} = await load('components/menus/useScreenNotice.ts');
     for (const [entry, selector] of [['wardrobe', '.dressing-camera-shortcuts'], ['vehicle', '.hero-workshop-picker[data-vehicle-picker]']]) {
       prefs.setState({menuHeaderStyle:entry === 'wardrobe' ? 'angled' : 'classic'});
       if (entry === 'wardrobe') t.mock.timers.enable({apis:['setTimeout']});

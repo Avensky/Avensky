@@ -67,7 +67,7 @@ test("late packets cause fewer held frames without reversing render time",async(
   const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error"});
   try{
     const {PhysicsInterpolationBuffer}=await vite.ssrLoadModule("/src/hooks/usePhysicsInterpolator.ts");
-    const {charted,harborRoads}=await vite.ssrLoadModule("/src/ui/Minimap/HarborChart.tsx");
+    const {charted,harborRoads}=await vite.ssrLoadModule("/src/ui/Minimap/harborChartGeometry.ts");
     assert.equal(charted("8000000000000001",-399,-399),true);
     assert.equal(charted("8000000000000001",399,399),true);
     assert.equal(charted("8000000000000001",99,99),false);

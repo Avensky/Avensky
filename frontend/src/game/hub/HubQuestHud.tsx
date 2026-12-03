@@ -38,7 +38,7 @@ export function HubQuestHud({ walking }: { walking: boolean }) {
   const language = voice && nativeLanguage(voice) === "es" ? "es" : "en";
   const key = view && inezLineId(view, meetUri);
   const dialog = Boolean(walking && view?.npc.owned && inRange);
-  const expiresAt = performance.now() + ((view?.npc.available_at ?? 0) - (view?.server_now ?? 0)) * 1000 - (Date.now() - receivedAt);
+  const expiresAt = receivedAt - performance.timeOrigin + ((view?.npc.available_at ?? 0) - (view?.server_now ?? 0)) * 1000;
   useWorldDialogueAudio(voices && dialog, view && key && dialog ? {
     id: JSON.stringify(["inez", view.world_id, view.career_id, view.npc.available_at, key, language]),
     url: inezVoiceUrl(language, key), expiresAt,

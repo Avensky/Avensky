@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestSocial } from "../../net/socialClient";
 import { canEditCharacter, useUIStore } from "../../store/menus/uiStore";

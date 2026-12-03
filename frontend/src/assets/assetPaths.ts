@@ -8,7 +8,7 @@ export function isStreamedAsset(path: string) {
 
 export function isAssetPath(path: string) {
   return isStreamedAsset(path) && path.split("/").slice(1).every(part =>
-    part !== "." && part !== ".." && !/[\\%?#\u0000-\u001f\u007f]/.test(part) && part.length > 0,
+    part !== "." && part !== ".." && !/[\\%?#]/.test(part) && !Array.from(part).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) && part.length > 0,
   );
 }
 

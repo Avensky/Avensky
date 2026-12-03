@@ -28,7 +28,7 @@ test('character interactions wait for parts belonging to the requested vehicle',
     const {usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
     const {useVehicleStudioStore:studio}=await load('game/heroes/vehicleStudioStore.ts');
     const {useCharacterPreviewStore:preview}=await load('game/characters/characterPreviewStore.ts');
-    const {PANEL_INTERACTIONS,SIT_IN_CHAIR}=await load('game/characters/garageInteractions.tsx');
+    const {PANEL_INTERACTIONS,SIT_IN_CHAIR}=await load('game/characters/garageInteractions.ts');
     prefs.setState({reducedMotion:false});
     social.setState({view:{profile:{id:'readiness-driver',name:'Driver',progression:{character:DEFAULT_CHARACTER}}}});
     ui.getState().setScreen('heroes','character');

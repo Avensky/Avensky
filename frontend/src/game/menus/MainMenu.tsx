@@ -1,4 +1,5 @@
-import { ScreenNotice, useScreenNotice } from "../../components/menus/ScreenNotice";
+import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { MenuIcon } from "../../components/menus/MenuIcon";
@@ -56,13 +57,14 @@ function GarageStations() {
   const touchStart = useRef<{ pointerId: number; selected: number } | null>(null);
   const pendingStation = useRef<{ index: number } | undefined>(undefined);
   const [stationNotice, setStationNotice] = useState<{ index: number }>();
+  if (stationNotice && stationNotice.index !== selectedIndex) setStationNotice(undefined);
   const showStationResult = useScreenNotice();
   const selectedStation = MAIN_MENU_ITEMS[selectedIndex];
   useEffect(() => {
     if (selectedStation?.id === "wardrobe" || selectedStation?.id === "vehicle")
       void loadGarageWorkshop().catch(() => {});
     if (pendingStation.current?.index !== selectedIndex) pendingStation.current = undefined;
-    setStationNotice(previous => previous?.index === selectedIndex ? previous : undefined);
+
   }, [selectedStation, selectedIndex]);
 
   const openStation = useCallback(() => {

@@ -63,7 +63,7 @@ const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ d
 
 
 function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "vehicle" | "character" | null; onDialogueReady: (ready: boolean) => void }) {
-  const Workshop = loadedGarageWorkshop() ?? LazyWorkshop;
+  const [Workshop] = useState(() => loadedGarageWorkshop() ?? LazyWorkshop);
   const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "attributes" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);

@@ -1,4 +1,3 @@
-import { assetUrl } from "../../assets/runtimeAssets";
 import type { Piece } from "../document/layoutDocument.ts";
 import { kitAsset } from "../mapKit/catalog.ts";
 import { modelAsset } from "../models/modelCatalog.ts";
@@ -70,10 +69,11 @@ export function objectPortrait(key: string, create: () => Promise<PortraitObject
 }
 
 async function renderPortrait(source: PortraitSource): Promise<string> {
-  const [three, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
+  const [three, { GLTFLoader }, { DRACOLoader }, { assetUrl }] = await Promise.all([
     import("three"),
     import("three/addons/loaders/GLTFLoader.js"),
     import("three/addons/loaders/DRACOLoader.js"),
+    import("../../assets/runtimeAssets.ts"),
   ]);
   const decoder = new DRACOLoader();
   decoder.setDecoderPath("/draco/");

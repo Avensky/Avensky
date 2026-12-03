@@ -36,7 +36,7 @@ function NightStars() {
 }
 
 export function WorldAtmosphere({ preset, shadows, detailedReflections }: { preset: WorldSkyPreset; shadows: boolean; detailedReflections: boolean }) {
-  const scene = useThree(s => s.scene), gl = useThree(s => s.gl), invalidate = useThree(s => s.invalidate);
+  const getScene = useThree(s => s.get), invalidate = useThree(s => s.invalidate);
   const sky = worldSkyLighting(preset);
   const day = preset === "foggy_day";
   const layoutObjects = useWorldStore(s => s.map?.authored_layout?.objects);
@@ -46,6 +46,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const underwaterColor=useMemo(()=>new Color('#113744'),[]);
   const skyColor=useMemo(()=>new Color(sky.horizon),[sky]);
   useLayoutEffect(() => {
+    const { scene, gl } = getScene();
     const background = scene.background, fog = scene.fog;
     const exposure = gl.toneMappingExposure;
     scene.background = skyColor;
@@ -53,14 +54,15 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     gl.toneMappingExposure = day ? 0.84 : 1;
     invalidate();
     return () => { scene.background = background; scene.fog = fog; gl.toneMappingExposure = exposure; invalidate(); };
-  }, [scene, gl, invalidate, sky, day, skyColor, surfaceFog]);
-  useFrame(({camera})=>{
+  }, [getScene, invalidate, sky, day, skyColor, surfaceFog]);
+  useFrame(({camera, scene})=>{
     const waterSurface = waterSurfaceAt(waters, camera.position.x, camera.position.z);
     const submerged=waterSurface!==null&&camera.position.y<waterSurface-.25;
     const fog=submerged?underwaterFog:surfaceFog;
     if(scene.fog!==fog){scene.fog=fog;scene.background=submerged?underwaterColor:skyColor;invalidate();}
   });
   useLayoutEffect(() => {
+    const { scene } = getScene();
     const previous = scene.environment, intensity = scene.environmentIntensity, rotation = scene.environmentRotation.clone();
     const texture = skyReflectionMap(preset, detailedReflections);
     scene.environment = texture;
@@ -74,7 +76,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       texture.dispose();
       invalidate();
     };
-  }, [scene, invalidate, preset, detailedReflections, day]);
+  }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
     {!day && <NightStars />}
     <hemisphereLight args={[sky.skyLight, sky.groundLight, sky.ambient]} />

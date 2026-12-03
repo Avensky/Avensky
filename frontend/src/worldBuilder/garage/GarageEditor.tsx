@@ -1,4 +1,5 @@
-import { ScreenNotice, useScreenNotice } from "../../components/menus/ScreenNotice";
+import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { ControlGlyph, type ControlGlyphProps } from "../../components/controller/ControlGlyph";

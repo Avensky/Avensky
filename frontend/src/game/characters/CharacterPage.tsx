@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
 import { isMirrorMakeupEmote, MAKEUP_EMOTES } from "./mirrorCheck";
 import { useFittingTurnStore } from "./fittingControlsStore";
@@ -27,7 +27,7 @@ import { CHARACTER_PERSONALITIES, type AnimationFit } from "./characterPersonali
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { FittingAngleRail, FittingZoomRail } from "./FittingCameraToolbar";
 import { DressingRoom, type WardrobeNavigation } from "./DressingRoom";
-import { applyWardrobeItem, type PreviewSlot } from "./WardrobeItemPreview";
+import { applyWardrobeItem, type PreviewSlot } from "./applyWardrobeItem";
 import { WardrobeBody } from "./WardrobeBody";
 import { clothingColorKey, UNDERWEAR_PIECES } from "./clothingPieces";
 import { FittingRotationControls } from "./FittingRotationControls";

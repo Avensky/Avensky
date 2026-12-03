@@ -76,7 +76,9 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
     mask.needsUpdate = true;
   }
   const material = surfaceMaterial(mask);
-  return { geometry, state, lift, material, dispose() {
+  return { geometry, state, lift, material, upload() {
+    state.needsUpdate = lift.needsUpdate = true;
+  }, dispose() {
     geometry.dispose();
     material.dispose();
     mask?.dispose();

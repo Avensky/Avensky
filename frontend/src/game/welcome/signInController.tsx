@@ -1,4 +1,4 @@
-import { createScreenNotice } from "../../components/menus/ScreenNotice";
+import { createScreenNotice } from "../../components/menus/useScreenNotice";
 import { useState } from "react";
 import { GameButton } from "../../components/GameButton";
 import { GarageCredentialFields } from "./GarageCredentialFields";

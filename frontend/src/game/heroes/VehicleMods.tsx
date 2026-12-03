@@ -103,10 +103,14 @@ export function VehicleMods({
     ? savedTransmission ?? profile.defaultTransmission
     : null;
   const [paddlesEnabled, setPaddlesEnabled] = useState(profile.paddleShifters);
+  const [paddleVehicle, setPaddleVehicle] = useState(vehicle);
+  if (paddleVehicle !== vehicle) {
+    setPaddleVehicle(vehicle);
+    setPaddlesEnabled(profile.paddleShifters);
+  }
   useEffect(() => {
     if (profile.defaultTransmission && !profile.transmissions.includes(selectedTransmission ?? profile.defaultTransmission))
       setTransmission(vehicle, profile.defaultTransmission);
-    setPaddlesEnabled(profile.paddleShifters);
   }, [profile, selectedTransmission, setTransmission, vehicle]);
 
   useEffect(() => { onSummaryChange?.(summary); }, [summary, onSummaryChange]);

@@ -5,9 +5,11 @@ import type { CharacterVoiceId } from "./characterVoices";
 import { garageIdleVoiceSamples, recordedVoiceUrl } from "./voiceAudition";
 import { characterSpeech } from "./characterSpeech";
 
-function loadTakes() {
+function loadTakes(voice: CharacterVoiceId) {
   const cache = new Map<string, Promise<AudioBuffer | null>>();
-  return (context: AudioContext, url: string) => {
+  return (context: AudioContext, entryId: string) => {
+    const url = recordedVoiceUrl(voice, entryId);
+    if (!url) return Promise.resolve(null);
     const existing = cache.get(url);
     if (existing) return existing;
     const next = fetch(url)
@@ -26,7 +28,7 @@ function loadTakes() {
 }
 
 export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene: string | null, voice: CharacterVoiceId, line: DialogueSnapshot | null) {
-  const clip = useMemo(() => loadTakes(), [voice]);
+  const clip = useMemo(() => loadTakes(voice), [voice]);
   const [readyContext, setReadyContext] = useState<AudioContext | null>(null);
   const playing = useRef<{ stop: () => void; idle: boolean } | null>(null);
   const played = useRef<string | null>(null);
@@ -68,8 +70,7 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
   useEffect(() => {
     if (!enabled || !scene || !readyContext) return;
     for (const entryId of ["garage.enter.001", ...garageIdleVoiceSamples.map(sample => sample.entryId)]) {
-      const url = recordedVoiceUrl(voice, entryId);
-      if (url) void clip(readyContext, url);
+      void clip(readyContext, entryId);
     }
   }, [enabled, scene, voice, readyContext, clip]);
 
@@ -98,7 +99,7 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
     const lease = characterSpeech.reserve("hero", `hero:${cue}`, stop);
     if (!lease) return;
     playing.current = { stop, idle: line.triggerId.startsWith("idle.") };
-    void clip(readyContext, url).then(buffer => {
+    void clip(readyContext, line.entryId).then(buffer => {
       if (!buffer || cancelled || !lease.current() || document.hidden || readyContext.state !== "running" ||
           performance.now() >= line.expiresAt) { stop(); return; }
       source = readyContext.createBufferSource();

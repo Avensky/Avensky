@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useConnectionView } from "../../store/session/networkViews";
 import {useScoreboardStore} from '../../store/hud/scoreboardStore';
 import { unavailableHeroes } from "./heroAvailability";
@@ -148,7 +148,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
       pending.current = false;
       setBusy(false);
     }
-  }, [overlay]);
+  }, [overlay, setStatus]);
   const choose = useCallback(
     async (id: string) => {
       if (pending.current || planned) return;
@@ -181,7 +181,7 @@ export function HeroSelection({ overlay = false }: { overlay?: boolean } = {}) {
         setBusy(false);
       }
     },
-    [planned, customWorld, overlay, inMode, connected, view, mode],
+    [planned, customWorld, overlay, inMode, connected, view, mode, setStatus],
   );
   const confirm = useCallback(() => {
     const active = document.activeElement as HTMLElement | null;

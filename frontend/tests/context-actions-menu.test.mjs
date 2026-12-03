@@ -36,7 +36,7 @@ test("Actions presents live capabilities and owns each menu gesture", async t =>
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { useCombatNotices: notices } = await load("combat/combatNoticeStore.ts");
-    const { createScreenNotice } = await load("components/menus/ScreenNotice.tsx");
+    const { createScreenNotice } = await load("components/menus/useScreenNotice.ts");
     const { useMissionRadioStore: radio } = await load("store/missions/missionRadioStore.ts");
     transport = await load("net/rustSocket.ts");
     transport.connectRustServer();

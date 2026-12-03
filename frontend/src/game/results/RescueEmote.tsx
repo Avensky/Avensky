@@ -28,7 +28,7 @@ function Pickup({model,still,finish}:{model:string;still:boolean;finish:()=>void
   useFrame(({camera},dt)=>{
     if(!still)time.current=Math.min(RESCUE_DURATION,time.current+Math.min(dt,.06));
     const p=rescueFlight(still?4.4:time.current);
-    if (rotor && !still) rotor.rotation.y=(rotor.rotation.y+dt*15)%(2*Math.PI);
+    if (rotor && !still) rotor.rotation.set(rotor.rotation.x, (rotor.rotation.y+dt*15)%(2*Math.PI), rotor.rotation.z);
     chassis.current.position.set(p.x,p.y,0);chassis.current.rotation.z=p.pitch;
     heli.current.position.set(p.helicopterX,p.helicopterY,0);
     sling.current.visible=p.sling>0;

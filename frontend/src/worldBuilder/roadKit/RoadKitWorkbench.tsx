@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { MenuLogo } from "../../components/menus/MenuLogo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import bundle from "virtual:road-kit-bundle";
