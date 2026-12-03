@@ -1,4 +1,5 @@
 import { DoubleSide, MathUtils, Ray, Triangle, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
+import { refinePanelEdges } from "./fittedWardrobe/wedgePanels";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { rebuildShortSkirtFabricNormals } from "./shortSkirtFabric";
 import { blendGownSkin } from "./gownDrape";
@@ -35,6 +36,23 @@ export function hasGownFit(id: string) {
   return id === "linen-nightgown" || /^medieval-0[1-5]$/.test(id);
 }
 
+function courtArmholes(mesh: SkinnedMesh) {
+  const bones = mesh.skeleton?.bones;
+  if (!bones) return;
+  const spine = bones.findIndex(bone => bone.name === "spine_04");
+  const sides = ["l", "r"].map(side => ({
+    spine,
+    arm: bones.findIndex(bone => bone.name === "upperarm_" + side),
+    collar: bones.findIndex(bone => bone.name === "clavicle_" + side),
+  }));
+  if (sides.every(({ arm, collar }) => Math.min(spine, arm, collar) >= 0)) return sides;
+}
+
+function frontArmhole(a: Vector3, b: Vector3) {
+  const x = Math.abs(a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  return x > .088 && x < .178 && y > 1.255 && y < 1.39 && a.z + b.z > 0;
+}
+
 /** Seat the neckline on the shoulder and leave a separate clearance for cloth worn over the blouse. */
 export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeometry) {
   const surface = wardrobeCoverageSurface(body, [1.025, 1.48]);
@@ -48,10 +66,14 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
     const layer = upperPanels[mesh.name];
     if (!layer) continue;
     const court = mesh.name === "CLOTH_MEDIEVAL_04_2_1" || mesh.name === "CLOTH_MEDIEVAL_04_3_1";
+    const armholes = court && courtArmholes(mesh);
     const nightdress = mesh.name === "CLOTH_LINEN_NIGHTGOWN_2_0";
     const bell = mesh.name.startsWith("CLOTH_MEDIEVAL_02_");
     const hood = layer === "hood" || layer === "cowl";
-    const source = mesh.geometry, position = source.getAttribute("position");
+    // Long strap triangles span the entire bend. Split only their front edges
+    // before fitting so the silk can follow the blouse through a backward reach.
+    const refined = armholes && layer === "outer" ? refinePanelEdges(mesh.geometry, .03, frontArmhole) : undefined;
+    const source = refined ?? mesh.geometry, position = source.getAttribute("position");
     let copy: BufferGeometry | undefined;
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i);
@@ -64,6 +86,8 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
         * (1 - MathUtils.smoothstep(p.y, 1.455, 1.475))
         * (1 - MathUtils.smoothstep(across, .146, .206));
       if (amount <= 0 || !surface.closestPointToPoint(p, hit, 0, .075)) continue;
+      const root = armholes ? MathUtils.smoothstep(across, .086, .126) * (1 - MathUtils.smoothstep(across, .176, .205))
+        * MathUtils.smoothstep(p.y, 1.18, 1.249) * (1 - MathUtils.smoothstep(p.y, 1.367, 1.405)) : 0;
       const face = hit.faceIndex * 3, a = index.getX(face), b = index.getX(face + 1), c = index.getX(face + 2);
       tri.setFromAttributeAndIndices(skin, a, b, c);
       if (!tri.getBarycoord(hit.point, bary)) continue;
@@ -74,13 +98,28 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
       const gap = tmp.subVectors(p, hit.point).dot(n);
       const target = layer === "outer" || layer === "cowl" ? .0145 : layer === "hood" ? .008 : .005;
       copy ??= source.clone();
-      p.addScaledVector(n, MathUtils.clamp(target - gap, -.046, .035) * .93 * amount);
+      // At the crease, nearest skin alternates between the arm and torso.
+      // Keep the curved cloth bridge and seat the lining behind the silk.
+      p.addScaledVector(n, MathUtils.clamp(target - gap, -.046, .035) * .93 * amount * (1 - .68 * root));
+      if (root && layer === "blouse") p.z -= .013 * root * MathUtils.smoothstep(p.z, .018, .043);
       if (court && layer === "outer") {
+        p.z += .006 * root * MathUtils.smoothstep(p.z, .005, .05);
         // Round the free edge of the strap where the long silk strips used to start.
         p.y -= .008 * MathUtils.smoothstep(across, .112, .159) * MathUtils.smoothstep(p.y, 1.365, 1.419);
       }
       copy.getAttribute("position").setXYZ(i, p.x, p.y, p.z);
-      blendGownSkin(copy, i, triangleWeights(body, vertices, bary, amount), 1 - amount);
+      const influence = triangleWeights(body, vertices, bary, amount * (1 - root));
+      if (root && armholes) {
+        // Both layers use the same transition from the rib cage through the
+        // clavicle to the arm. Keep the front of the strap nearer the chest.
+        const { arm, collar, spine } = armholes[p.x > 0 ? 0 : 1];
+        const reach = MathUtils.smoothstep(Math.abs(p.x) - .044 * MathUtils.smoothstep(p.z, .012, .062), .111, .188);
+        const lift = MathUtils.smoothstep(p.y, 1.228, 1.365);
+        for (const [joint, weight] of [[arm, reach], [collar, (1 - reach) * lift], [spine, (1 - reach) * (1 - lift)]]) {
+          influence.set(joint, (influence.get(joint) ?? 0) + root * weight);
+        }
+      }
+      blendGownSkin(copy, i, influence, (1 - amount) * (1 - root));
     }
     if (copy) {
       rebuildShortSkirtFabricNormals(source, copy);
@@ -89,6 +128,7 @@ export function fitGownBodices(meshes: readonly SkinnedMesh[], body: BufferGeome
       mesh.geometry = copy;
       fitted.push(copy);
     }
+    refined?.dispose();
   }
   surface.geometry.dispose();
   return fitted;

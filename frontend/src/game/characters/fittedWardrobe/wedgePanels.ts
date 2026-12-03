@@ -3,7 +3,14 @@ import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, Vector3 
 // Subdivide the long edges in the leather. Leave all other triangles and
 // their vertex indices intact, including the shared insole and sidewall.
 export function refineWedgePanels(source: BufferGeometry, panel: Set<number>, limit = .006) {
-  if (!panel.size || Object.values(source.morphAttributes).some(attributes => attributes?.length)) return;
+  if (panel.size) return refinePanelEdges(source, limit, undefined, panel);
+}
+
+// Select an edge by its two bind positions so adjacent triangles (including
+// separate UV islands) agree on each split at the boundary of a moving panel.
+export function refinePanelEdges(source: BufferGeometry, limit: number,
+  region?: (a: Vector3, b: Vector3) => boolean, panel?: ReadonlySet<number>) {
+  if (!Number.isFinite(limit) || limit <= 0 || Object.values(source.morphAttributes).some(attributes => attributes?.length)) return;
   const index = source.index, pos = source.getAttribute("position");
   const count = index?.count ?? pos.count;
   const midpoint = new Map<string, number>(), parents: [number, number][] = [];
@@ -22,9 +29,13 @@ export function refineWedgePanels(source: BufferGeometry, panel: Set<number>, li
   const triangles: number[] = [], offsets = new Map<number, number>();
   const boundaries = new Set([0, count, source.drawRange.start, source.drawRange.start + source.drawRange.count]);
   for (const group of source.groups) { boundaries.add(group.start); boundaries.add(group.start + group.count); }
+  function lengthSquared(a: number, b: number) {
+    const length = positions[a].distanceToSquared(positions[b]);
+    return length > limit * limit && region && !region(positions[a], positions[b]) ? 0 : length;
+  }
   function triangle(a: number, b: number, c: number) {
-    const ab = positions[a].distanceToSquared(positions[b]), bc = positions[b].distanceToSquared(positions[c]);
-    const ca = positions[c].distanceToSquared(positions[a]);
+    const ab = lengthSquared(a, b), bc = lengthSquared(b, c);
+    const ca = lengthSquared(c, a);
     if (Math.max(ab, bc, ca) <= limit * limit) { triangles.push(a, b, c); return; }
     if (bc > ab && bc >= ca) { triangle(b, c, a); return; }
     if (ca > ab && ca > bc) { triangle(c, a, b); return; }
@@ -34,7 +45,7 @@ export function refineWedgePanels(source: BufferGeometry, panel: Set<number>, li
   for (let i = 0; i < count; i += 3) {
     if (boundaries.has(i)) offsets.set(i, triangles.length);
     const a = index?.getX(i) ?? i, b = index?.getX(i+1) ?? i+1, c = index?.getX(i+2) ?? i+2;
-    if (panel.has(i / 3)) triangle(a,b,c);
+    if (!panel || panel.has(i / 3)) triangle(a,b,c);
     else triangles.push(a,b,c);
   }
   if (!parents.length) return;
