@@ -36,6 +36,8 @@ const storySamples = resolveSamples([
   { entryId: "idle.story.luma", label: "Harbor radio · Luma Vex" },
   { entryId: "wardrobe.hair.work", label: "Wardrobe · Ready for the shop" },
   { entryId: "garage.edit.light", label: "Editor · Garage lights" },
+  { entryId: "idle.story.socket_joke", label: "Banter · Missing socket" },
+  { entryId: "vehicle.select.inspection", label: "Banter · Parking" },
 ]);
 
 const socials = catalog.commands.flatMap(command => {
@@ -70,7 +72,7 @@ const takes = import.meta.glob<string>("./takes/*.mp3", { eager: true, query: "?
 export function recordedVoiceUrl(voice: CharacterVoiceId, entryId: string) {
   const name = `${voice}-${entryId}.mp3`;
   if ((entryId === "garage.origin.shop" || entryId === "idle.story.hum") && storyTakes["family-" + name]) return storyTakes["family-" + name];
-  return storyTakes[name] ?? takes[`./takes/${name}`];
+  return storyTakes[name] ?? storyTakes[`banter-${nativeLanguage(voice)}-${name}`] ?? takes[`./takes/${name}`];
 }
 
 export function inezVoiceUrl(language: "en" | "es", lineId: string): string | undefined {

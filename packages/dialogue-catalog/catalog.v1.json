@@ -17609,6 +17609,236 @@
           "emoteCue": null
         }
       ]
+    },
+    {
+      "id": "idle.story.socket_joke",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.socket_joke.01",
+          "text": "I bought a ten-millimeter socket for every drawer. Now every drawer is missing one.",
+          "subtitle": "I bought a ten-millimeter socket for every drawer. Now every drawer is missing one.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "idle.story.good_plates",
+      "type": "line",
+      "triggerId": "idle.story",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "beat",
+            "op": "eq",
+            "value": "home"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "idle.story.good_plates.01",
+          "text": "Mom saved the good plates for company. I live alone now, so I guess I have to invite myself over.",
+          "subtitle": "Mom saved the good plates for company. I live alone now, so I guess I have to invite myself over.",
+          "speaker": "self",
+          "personalityPreference": "guardian",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.poke.clock_in",
+      "type": "line",
+      "triggerId": "garage.poke",
+      "category": "social",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.poke.clock_in.01",
+          "text": "Three taps? If that's the time clock, I want overtime.",
+          "subtitle": "Three taps? If that's the time clock, I want overtime.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "wardrobe.item.pockets",
+      "type": "line",
+      "triggerId": "wardrobe.item",
+      "category": "wardrobe",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "garmentCategory",
+            "op": "eq",
+            "value": "coat"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "wardrobe.item.pockets.01",
+          "text": "Real pockets. Finally, somewhere to put the car keys.",
+          "subtitle": "Real pockets. Finally, somewhere to put the car keys.",
+          "speaker": "self",
+          "personalityPreference": "analyst",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "vehicle.select.inspection",
+      "type": "line",
+      "triggerId": "vehicle.select",
+      "category": "vehicle",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {},
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "vehicle.select.inspection.01",
+          "text": "The car looks ready for inspection. My parking might need a second opinion.",
+          "subtitle": "The car looks ready for inspection. My parking might need a second opinion.",
+          "speaker": "self",
+          "personalityPreference": "rebel",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
+    },
+    {
+      "id": "garage.edit.dust",
+      "type": "line",
+      "triggerId": "garage.edit",
+      "category": "idle",
+      "language": "en-US",
+      "tags": [
+        "garage_banter"
+      ],
+      "eligibility": {
+        "predicates": [
+          {
+            "field": "editKind",
+            "op": "eq",
+            "value": "lighting"
+          }
+        ]
+      },
+      "provenance": {
+        "origin": "original Avensky dialogue draft",
+        "thirdPartyText": false,
+        "publicationReview": "pending"
+      },
+      "lines": [
+        {
+          "id": "garage.edit.dust.01",
+          "text": "Much better. Now even the dust has stage lighting.",
+          "subtitle": "Much better. Now even the dust has stage lighting.",
+          "speaker": "self",
+          "personalityPreference": "joker",
+          "emotion": "amused",
+          "delivery": "conversational, understated",
+          "voiceProfile": "character_assigned",
+          "audio": {
+            "status": "pending",
+            "assetId": null
+          },
+          "emoteCue": null
+        }
+      ]
     }
   ]
 }

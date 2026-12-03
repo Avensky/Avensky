@@ -17,8 +17,8 @@ def verify(path, expected):
             raise ValueError(f"Unexpected SHA-256 for {path}")
 
 
-def write_pack(name, lines, render, semitones=0, credit=None):
-    packs = ROOT / "frontend/src/game/dialogue/packs"
+def write_pack(name, lines, render, semitones=0, credit=None, output_dir=None):
+    packs = output_dir or ROOT / "frontend/src/game/dialogue/packs"
     filters = ["loudnorm=I=-19:TP=-2:LRA=11"]
     if semitones:
         filters.insert(0, f"rubberband=pitch={2 ** (semitones / 12):.6f}:formant=preserved")
