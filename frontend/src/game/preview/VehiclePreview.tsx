@@ -18,7 +18,7 @@ import { PreviewTurntable } from "./PreviewTurntable";
 import { DEFAULT_PREVIEW_PLATFORM } from "./previewPlacement";
 import { useSocialStore } from "../../store/social/socialStore";
 import { usePlayerCharacter } from "../characters/localOutfits";
-import { blendCharacterCamera, clothingFrame, orbitFittingCamera, orientFittingCameraOffset } from "../characters/clothingFraming";
+import { blendCharacterCamera, clothingFrame, orbitFittingCamera, orientFittingCameraOffset, resetInspectionOrbit } from "../characters/clothingFraming";
 import { createGarageOrbitIdle } from "./garageOrbitIdle";
 import { FITTING_BODY_DIRECTION, fullBodyZoom, type FittingBodyFrame } from "../characters/fullBodyFraming";
 import { createFittingActorTransform } from "../characters/fittingStage";
@@ -82,6 +82,7 @@ function createPreviewAim() {
     itemKey: "", itemCenter: new Vector3(), itemDistance: 1,
     anchors: new Map<string, Object3D>(), cameraMin: new Vector3(), cameraMax: new Vector3(),
     renderedVehicle: undefined as string | undefined, renderedView: "", drivingSetShot: undefined as string | undefined, inStation: false, held: false,
+    renderedInspectionRevision: null as number | null,
     heldPosition: new Vector3(), heldTarget: new Vector3(), heldOffset: new Vector2(), heldFov: 0, heldNear: 0,
     initializedCamera: null as ThreePerspectiveCamera | null,
   };
@@ -279,10 +280,10 @@ export function VehiclePreview({
     const viewKey = wardrobe ? `wardrobe:${wardrobe.camera}:${wardrobe.focusRevision}:${insideCar}:${characterOnly}` : `garage:${garageView}`;
     const firstFrame = aim.initializedCamera !== camera;
     const viewChanged = aim.renderedView !== viewKey;
+    const inspection = characterOnly && !insideCar ? wardrobe : null;
     if (firstFrame || viewChanged) {
-      orbitIdle.current?.cancel();
-      rotation.yaw = 0;
-      rotation.pitch = 0;
+      if (resetInspectionOrbit(rotation, firstFrame ? null : aim.renderedInspectionRevision, inspection))
+        orbitIdle.current?.cancel();
     }
     if (firstFrame || viewChanged || stationActive && !aim.inStation) aim.held = false;
     else if (vehicleId && aim.renderedVehicle && vehicleId !== aim.renderedVehicle) {
@@ -297,6 +298,7 @@ export function VehiclePreview({
     }
     aim.renderedVehicle = vehicleId;
     aim.renderedView = viewKey;
+    aim.renderedInspectionRevision = inspection?.focusRevision ?? null;
     aim.inStation = stationActive;
 
     position.set(...cameraPosition);

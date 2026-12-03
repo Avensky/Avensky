@@ -29,6 +29,16 @@ export function orientFittingCameraOffset(offset: Vector3, actorRotation: Quater
   return offset.applyQuaternion(characterOnly ? STAGE_FITTING_FRONT : actorRotation);
 }
 
+/** Item browsing can reframe a region without undoing the player's inspection angle. */
+export function resetInspectionOrbit(orbit: { yaw: number; pitch: number }, previousFocusRevision: number | null,
+  view: { focusRevision: number; preserveOrbitRevision: number | null } | null) {
+  // A preservation request belongs to one focus change, never a later camera or mode change.
+  if (previousFocusRevision !== null && view && previousFocusRevision !== view.focusRevision
+    && view.preserveOrbitRevision === view.focusRevision) return false;
+  orbit.yaw = orbit.pitch = 0;
+  return true;
+}
+
 /** Orbit the current close-up at its existing distance, keeping the eye above the floor. */
 export function orbitFittingCamera(position: Vector3, target: Vector3, yaw: number, pitch: number, sphere: Spherical) {
   sphere.setFromVector3(position.sub(target));

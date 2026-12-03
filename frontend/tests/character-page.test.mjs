@@ -187,6 +187,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
   try {
     vite = await createServer({ define: { __FITTED_HAIR_IDS__: JSON.stringify(['Space_Buns', 'Mia_01']), __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['gothic-skirt-04', 'top-01', 'medieval-05']) },
       server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error',
+      optimizeDeps: { noDiscovery: true, include: [] },
       plugins: [{
         name: 'count-fit-review-keys',
         enforce: 'pre',
@@ -210,6 +211,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     const { useHeroLoadouts: loadouts, FACTORY_APPEARANCE } = await load('vehicles/cosmetics/heroLoadouts.ts');
     const { useAlphaStore: alpha } = await load('store/alpha/alphaStore.ts');
     const { usePreviewZoom: zoom } = await load('game/preview/previewZoomStore.ts');
+    const { useVehicleBrowsePreview: browsePreview } = await load('game/preview/vehicleBrowsePreviewStore.ts');
     const { useCharacterPreviewStore: preview } = await load('game/characters/characterPreviewStore.ts');
     const fitKeys = await load('game/characters/fitReviewStore.ts');
     const { routeMenuAction: route } = await load('controls/inputRouting.ts');
@@ -223,6 +225,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     };
     social.getState().receive(view);
     loadouts.getState().adopt('driver', 'brz', { brz: { ...FACTORY_APPEARANCE, body: '#ef2244' } });
+    browsePreview.setState({ visibleVehicle: 'brz' });
     ui.setState({ screen: 'heroes', overlay: null, isModeLoading: false });
     const { createRoot } = await import('react-dom/client');
     root = createRoot(document.getElementById('root'));
@@ -721,7 +724,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
     await click('#character-editor-tab-emotes');
     await openEmotes();
-    await select('Animation clothing fit', 'fitted');
+    await click('[data-hand-fit="fitted"]');
     await click('#character-editor-tab-appearance');
     assert.equal(requests.length, 1);
     assert.ok(find('[data-equip-outfit]'), `Equip action for ${JSON.stringify(drafts.at(-1))}`);
@@ -942,7 +945,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-emotes');
     assert.deepEqual(drafts.at(-1).garments, { skirt: 'gothic-skirt-04', top: 'top-01' });
     await openEmotes();
-    await select('Animation clothing fit', 'fitted');
+    await click('[data-hand-fit="fitted"]');
     assert.equal(drafts.at(-1).appearance.animation_fit, 'fitted');
     await click('#character-editor-tab-appearance');
     await browseWardrobe('outfits', 'Gowns');

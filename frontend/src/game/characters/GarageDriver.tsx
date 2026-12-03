@@ -31,7 +31,7 @@ import type { GarageCockpit } from "../preview/garageCockpit";
 import { PreviewLoadingStatus } from "../preview/PreviewLoadingSeal";
 import { prepareGaragePointLights } from "../preview/garagePointLights";
 import { isCompactPreview } from "../preview/previewBudget";
-import { failCockpitPreview, useCharacterPreviewStore } from "./characterPreviewStore";
+import { failCockpitPreview, refreshClothingFraming, useCharacterPreviewStore } from "./characterPreviewStore";
 import { usePreparedHero } from "./usePreparedHero";
 import { useUIStore } from "../../store/menus/uiStore";
 import type { WardrobeRemoval } from "./wardrobeGarments";
@@ -227,9 +227,7 @@ function PreparedVillager({ model, look, bag, previewPacks, leanFit, mirrorFit, 
     invalidate();
   }, [model, look, previewPacks, invalidate]);
   useLayoutEffect(() => {
-    if (model.trialGarments && useCharacterPreviewStore.getState().camera === "Selected item") {
-      useCharacterPreviewStore.setState(state => ({ focusRevision: state.focusRevision + 1 }));
-    }
+    if (model.trialGarments) refreshClothingFraming();
   }, [model]);
 
   return <group name="garage-driver" ref={stage} rotation={upright ? [0, 0, 0] : DRIVER_TILT}>

@@ -400,6 +400,12 @@
 }
 .character-page .character-motion-inspector .menu-control { min-height: 44px; box-sizing: border-box; }
 .character-motion-inspector > .character-emote-browser { flex: none; min-width: 0; }
+.fitting-hands { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 8px; flex: none; min-width: 0; margin-bottom: 6px; pointer-events: auto; }
+.fitting-hands-label { font-size: .72rem; font-weight: 750; color: var(--app-muted); }
+.fitting-hands-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.fitting-hands-options .menu-control { min-width: 44px; min-height: 44px; padding: 4px 6px; line-height: 1.1; }
+.fitting-hands-options .menu-control[aria-pressed="true"] { border-color: var(--app-accent); color: var(--app-accent); box-shadow: inset 0 -2px var(--app-accent); }
+.fitting-hands-hint { grid-column: 2; margin: 0; color: var(--app-muted); font-size: .64rem; line-height: 1.2; }
 .character-emote-browser[hidden], .character-emote-content[hidden], .motion-library-filters[hidden],
 .character-emote-categories[hidden], .pose-sequence-controls[hidden] { display: none; }
 .character-emote-content {
@@ -430,6 +436,14 @@
   align-content: start;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  /* Scroll the inspector's tools above a complete card row instead of crushing
+     the library. Keep its own scroller so returning from details retains place. */
+  .character-motion-inspector { overflow-y: auto; overscroll-behavior: contain; }
+  .character-motion-inspector .character-emote-content,
+  .character-motion-inspector .character-emote-results { flex: none; min-height: 0; }
+  .character-motion-inspector .character-emotes { flex: none; height: clamp(180px, 50dvh, 240px); min-height: 180px; }
 }
 .motion-tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; }
 .motion-tile { position: relative; min-width: 0; }

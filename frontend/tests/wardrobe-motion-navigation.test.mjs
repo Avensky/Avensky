@@ -24,6 +24,7 @@ async function workshopFixture() {
   const vite = await createServer({
     define: { __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["top-01"]), __FITTED_HAIR_IDS__: JSON.stringify(["Mia_01", "Space_Buns"]) },
     server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
   });
   const load = path => vite.ssrLoadModule("/src/" + path);
   await load("game/characters/CharacterPage.tsx");
@@ -35,6 +36,7 @@ async function workshopFixture() {
   const { routeMenuAction } = await load("controls/inputRouting.ts");
   const client = await load("net/socialClient.ts");
   const requests = [];
+  let cosmeticsRevision = 1;
   client.setSocialConnection({ readyState: WebSocket.OPEN, send: value => requests.push(JSON.parse(value)) });
   const equipped = { id: "mara-vega", outfit: "dockwear", appearance: { hair: "Mia_01", personality: "friendly" } };
   social.setState({ view: { profile: { id: "motion-owner", active_character_id: "motion-career", name: "Ava",
@@ -63,7 +65,7 @@ async function workshopFixture() {
   return { find, click, tab, back, choose, preview, previews, requests, equipped, ui, social, selectEquippedCharacter, load,
     async acknowledge(request) {
       await act(async () => client.receiveSocialResult({ request_id: request.request_id, ok: true,
-        data: { character: request.character, cosmetics_revision: 2 } }));
+        data: { character: request.character, cosmetics_revision: ++cosmeticsRevision } }));
     },
     async close() {
       await act(async () => root.unmount());
@@ -143,15 +145,13 @@ test("a staged hairstyle or prop stays separate from animation-fit saves", async
     });
     await f.tab("emotes");
     assert.equal(f.previews.at(-1).appearance.hair, "Space_Buns");
-    await f.click("[data-emote-filters]");
-    await f.choose('[aria-label="Animation clothing fit"]', "fitted");
+    await f.click('[data-hand-fit="fitted"]');
     await act(async () => t.mock.timers.tick(350));
     assert.equal(f.requests.length, 1);
     assert.equal(f.requests[0].character.appearance.hair, "Mia_01", "the fit setting cannot commit the staged hairstyle");
     assert.equal(f.requests[0].character.appearance.animation_fit, "fitted");
     await f.acknowledge(f.requests[0]);
     assert.equal(f.previews.at(-1).appearance.hair, "Space_Buns");
-    await f.back();
     await f.back();
     assert.equal(f.find('[aria-label="Body customization"]'), body);
     assert(!body.closest("[hidden]"));
@@ -169,8 +169,7 @@ test("a staged hairstyle or prop stays separate from animation-fit saves", async
     assert.equal(f.previews.at(-1).prop, "shop-bag");
     const accessories = f.find('[data-dressing-section="accessories"]');
     await f.tab("emotes");
-    await f.click("[data-emote-filters]");
-    await f.choose('[aria-label="Animation clothing fit"]', "full");
+    await f.click('[data-hand-fit="full"]');
     await act(async () => t.mock.timers.tick(350));
     assert.equal(f.requests.length, 2);
     assert.equal(f.requests[1].character.prop, undefined, "the fit setting cannot commit the staged handheld prop");
@@ -205,6 +204,114 @@ test("the local emote draft survives visiting Poses and controller Back returns 
     assert.equal(document.activeElement.dataset.emoteGroup, "Gestures");
     assert.equal(f.requests.length, 0);
   } finally { await f.close(); }
+});
+
+test("Hands is directly available in both motion tabs and saves the existing modes through controller and touch", async t => {
+  const f = await workshopFixture();
+  try {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { routeMenuAction } = await f.load("controls/inputRouting.ts");
+    const { usePreferencesStore: preferences } = await f.load("store/preferences/preferencesStore.ts");
+    await f.tab("emotes");
+    const controls = () => {
+      const group = f.find('[aria-label="Hand spacing"]');
+      assert(!group.closest("[hidden],[inert]"), "Hands does not require opening Filters");
+      const buttons = [...group.querySelectorAll("[data-hand-fit]")];
+      assert.deepEqual(buttons.map(button => button.textContent), ["Auto", "Close", "Wide"]);
+      assert(buttons.every(button => button.closest("[data-controller-row]")?.dataset.controllerColumns === "3"));
+      assert.equal(document.querySelector('[aria-label="Animation clothing fit"]'), null, "there is one shared fit control");
+      return buttons;
+    };
+    let buttons = controls();
+    assert.equal(buttons[0].getAttribute("aria-pressed"), "true");
+    const checkPlayback = () => {
+      assert.equal(f.preview.getState().emote.id, "pose-attentive");
+      assert.equal(f.preview.getState().playbackPaused, true);
+      assert.equal(f.preview.getState().loopEmote, true);
+    };
+    await act(async () => {
+      preferences.getState().update({ inputDevice: "controller" });
+      f.preview.setState({ emote: { id: "pose-attentive" }, playbackPaused: true, loopEmote: true });
+      buttons[0].focus();
+      routeMenuAction("right");
+    });
+    assert.equal(document.activeElement, buttons[1], "controller Right reaches Close within the row");
+    await act(async () => routeMenuAction("activate"));
+    checkPlayback();
+    await act(async () => t.mock.timers.tick(350));
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].character.appearance.animation_fit, "fitted");
+    await f.acknowledge(f.requests[0]);
+
+    await f.tab("poses");
+    buttons = controls();
+    assert.equal(buttons[1].getAttribute("aria-pressed"), "true", "Poses sees the same saved setting");
+    await act(async () => {
+      preferences.getState().update({ inputDevice: "touch" });
+      f.preview.setState({ emote: { id: "pose-attentive" }, playbackPaused: true, loopEmote: true });
+      for (const type of ["pointerdown", "pointerup", "click"]) buttons[2].dispatchEvent(new window.PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerType: "touch", pointerId: 8, isPrimary: true, button: 0,
+        clientX: 90, clientY: 20, detail: type === "click" ? 1 : 0,
+      }));
+    });
+    checkPlayback();
+    await act(async () => t.mock.timers.tick(350));
+    assert.equal(f.requests.length, 2, "one touch gesture submits one fit change");
+    assert.equal(f.requests[1].character.appearance.animation_fit, "full");
+    await f.acknowledge(f.requests[1]);
+    await f.click('[data-hand-fit="auto"]');
+    checkPlayback();
+    await act(async () => t.mock.timers.tick(350));
+    assert.equal(f.requests.length, 3);
+    assert.equal(f.requests[2].character.appearance.animation_fit, "auto");
+    await f.acknowledge(f.requests[2]);
+    await f.tab("emotes");
+    buttons = controls();
+    assert.equal(buttons[0].getAttribute("aria-pressed"), "true");
+    await f.click('[data-hand-fit="auto"]');
+    await act(async () => t.mock.timers.tick(350));
+    assert.equal(f.requests.length, 3, "pressing the active mode does not rebuild or save it again");
+    assert.equal(f.selectEquippedCharacter(f.social.getState()).appearance.animation_fit, "auto");
+    const { SIT_IN_CHAIR } = await f.load("game/characters/garageInteractions.ts");
+    const { GARAGE_LEAN_ID } = await f.load("game/characters/garageLean.ts");
+    const { OPEN_BRZ_HOOD } = await f.load("game/characters/brzHoodMotion.ts");
+    for (const id of [SIT_IN_CHAIR, GARAGE_LEAN_ID, OPEN_BRZ_HOOD]) {
+      await act(async () => f.preview.setState({ emote: { id } }));
+      assert(controls().every(button => button.disabled), "contact interactions keep their current rig until stopped");
+      assert.match(f.find(".fitting-hands-hint").textContent, /standing pose/);
+    }
+    await act(async () => f.preview.setState({ emote: { id: "pose-attentive" } }));
+    assert(controls().every(button => !button.disabled), "a standing pose can be adjusted while paused");
+  } finally { t.mock.timers.reset(); await f.close(); }
+});
+
+test("Hands changes on an outfit trial stay in the trial until Equip and returning restores the saved fit", async t => {
+  const f = await workshopFixture();
+  try {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    await f.click("[data-apparel-entry=outfits]");
+    await f.click("[data-category=saved]");
+    await f.click('[aria-label="Fitting rehearsal"]');
+    const original = f.previews.at(-1);
+    await f.tab("poses");
+    await f.click('[data-hand-fit="full"]');
+    await act(async () => t.mock.timers.tick(350));
+    assert.equal(f.previews.at(-1).appearance.animation_fit, "full");
+    assert.deepEqual(f.previews.at(-1).garments, original.garments);
+    assert.equal(f.previews.at(-1).outfit, original.outfit);
+    assert.equal(f.previews.at(-1).appearance.hair, original.appearance.hair);
+    assert.deepEqual(f.selectEquippedCharacter(f.social.getState()), f.equipped);
+    assert.equal(f.requests.length, 0, "adjusting hands cannot implicitly equip the trial outfit");
+    await f.tab("emotes");
+    assert.equal(f.find('[data-hand-fit="full"]').getAttribute("aria-pressed"), "true");
+    await f.tab("appearance");
+    assert(!f.find("[data-equip-outfit]").closest("[hidden]"), "the originating preview keeps explicit Equip");
+    await f.click('[aria-label="Clear saved outfit preview"]');
+    await f.tab("poses");
+    assert.equal(f.find('[data-hand-fit="auto"]').getAttribute("aria-pressed"), "true");
+    assert.deepEqual(f.previews.at(-1).garments, f.equipped.garments);
+    assert.equal(f.requests.length, 0);
+  } finally { t.mock.timers.reset(); await f.close(); }
 });
 
 test("entering a cockpit from Filters reveals its motions and the first Back exits the cockpit", async () => {
