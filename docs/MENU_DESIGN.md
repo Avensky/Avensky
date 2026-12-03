@@ -74,6 +74,15 @@ On Wardrobe Details, the secondary cycle runs **Camera angles → Rotate and pla
 
 In Wardrobe, a drag beginning on the character turns the body. A drag beginning in the room orbits the camera. Keep that choice for the whole gesture, even if the pointer crosses the silhouette. A tap on the character can still play a gesture. Center the pose play/pause control between the two body-rotation arrows. The two outer double arrows orbit the garage camera. A tap turns the selected subject by 15 degrees. Holding the arrow turns it continuously until release. Cancel a hold when the controls lose focus or close. The middle button toggles playback once per press. Leave the space around these controls open to the scene.
 
+Browsing Accessories, including preview, Equip, Discard and Back, keeps the
+player's current inspection angle while reframing the selected item. Only an
+explicit camera choice, Reset, or a change of scene/vehicle context resets
+that orbit immediately; the normal inactivity ease-back still applies.
+Keep **Hands: Auto / Close / Wide** visible in both Emotes and
+Poses: Close brings lowered arms inward for pants and narrow dresses, while
+Wide makes room for fuller skirts. This is one shared fit preference and
+retains the selected motion and its paused frame during adjustment.
+
 Give the left rail camera angles that help with the active task. Apparel includes close-ups of worn items. Body offers the hair, eyes and makeup shots used by its editors. Keep animation choices in Emotes. Use two columns of camera buttons on landscape phones and one in portrait or on desktop. Directional focus follows the visible rows and columns. Check the last preset and the full bottom row on a short landscape phone.
 
 Align the first camera angle and Reset view at the top of the preview. Give angle presets, Reset and Hide 30 px glyphs on 40 px faces. Their faces sit just above the 34 px turn circles in size and all five turn controls and both rails keep 44 px touch targets. Put Reset view above the zoom slider and Hide interface below it. Give the slider a longer travel distance when height permits, preserving both end buttons on short screens. Give both buttons pronounced top-left and bottom-right cuts with a continuous themed edge. Reset returns to the current shot at its default zoom. Hide removes the controls, including the eye itself, and keeps the live preview running. The first deliberate touch, key or controller input restores the interface and its focus. Check that this input cannot also equip an item, change a tab or turn the camera.

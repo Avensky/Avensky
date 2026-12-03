@@ -54,6 +54,17 @@ change that setting only; saving it must not accidentally equip the pending
 item. Return to the originating garment/hair controls with explicit Equip and
 Discard still available.
 
+Expose the shared **Hands: Auto / Close / Wide** control directly in both
+Emotes and Poses. Auto follows the outfit; Close relaxes lowered arms toward
+the body for pants and narrow dresses; Wide leaves more room for full skirts.
+Keep the existing `animation_fit` values (`auto`, `fitted`, `full`) and the
+measured garment-clearance floor. Do not pull deliberately raised or
+contact-bound hands off their authored targets. A fit change while paused
+must rebuild the selected motion against the new fit at its current playhead,
+then stay paused so the player can inspect the adjustment before replaying.
+Finish or leave a contact interaction before changing fit; its seated,
+leaning, vehicle-panel or mirror sampler keeps ownership of the current rig.
+
 ### Drawn preview cards
 
 Generate representative body drawings offline from the authored pose/motion

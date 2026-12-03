@@ -24,7 +24,8 @@ import { CharacterEmoteList, type PreviewEmote, type PreviewEmoteGroup } from ".
 import { EmoteFinderShortcuts } from "./EmoteFinderShortcuts";
 import { unlockVehicleAudio } from "../../audio/sharedAudio";
 import { GARAGE_STATIONS } from "../preview/garageStations";
-import { CHARACTER_PERSONALITIES, type AnimationFit } from "./characterPersonality";
+import { CHARACTER_PERSONALITIES } from "./characterPersonality";
+import { HandSpacingControls } from "./HandSpacingControls";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { FittingAngleRail, FittingZoomRail } from "./FittingCameraToolbar";
 import { DressingRoom, type WardrobeNavigation } from "./DressingRoom";
@@ -33,6 +34,7 @@ import { WardrobeBody } from "./WardrobeBody";
 import { clothingColorKey, UNDERWEAR_PIECES } from "./clothingPieces";
 import { FittingRotationControls } from "./FittingRotationControls";
 import { characterTurnLocked } from "./characterPreviewStage";
+import { GARAGE_LEAN_ID } from "./garageLean";
 import { PLAYER_ONBOARDING } from "../welcome/config";
 import { useGarageDrive } from "../preview/garageDriveStore";
 import { CLOSE_DRIVER_DOOR, CLOSE_PASSENGER_DOOR, ENTER_DRIVER, ENTER_PASSENGER, OPEN_DRIVER_DOOR, OPEN_PASSENGER_DOOR,
@@ -553,12 +555,6 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       </div>}
       <div id={emoteBrowserId + "-filters"} className="motion-library-filters" hidden={!emoteFiltersOpen || insideCar || !!emoteDetail}>
         <EmoteFinderShortcuts search={emoteSearch} onSearch={query => { chooseEmoteGroup("All"); setEmoteSearch(query); }} />
-        {locked && <label className="character-setting" data-controller-row>Clothing fit<select className="menu-control" aria-label="Animation clothing fit" value={appearance.animation_fit ?? "auto"}
-          onChange={event => editPreviewAppearance({ ...wardrobeChoice, appearance: {
-            ...characterAppearance(wardrobeChoice), animation_fit: event.target.value as AnimationFit,
-          } })}>
-          <option value="auto">Auto · match outfit</option><option value="full">Full skirt · more room</option><option value="fitted">Fitted · relaxed arms</option>
-        </select></label>}
         <div className="character-emote-categories" data-controller-row data-controller-columns="auto">
           {emoteCategory("Personality", "My style")}{emoteCategory("Garage")}{emoteCategory("Interactions")}
           {emoteCategory("Best")}{!locked && emoteCategory("Pose pack", "Poses")}
@@ -680,6 +676,14 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const framing = <FittingZoomRail insideCar={insideCar} />;
   const rotation = <FittingRotationControls key={tab} characterDisabled={rotationDisabled} garageDisabled={insideCar}
     paused={playbackPaused} reducedMotion={reducedMotion} onTogglePose={togglePose} />;
+  const handSpacingLocked = rotationDisabled || brzExiting || Boolean(garagePanelForEmote(emote?.id))
+    || emote?.id === SIT_IN_CHAIR || emote?.id === GARAGE_LEAN_ID;
+  const handSpacing = <HandSpacingControls value={appearance.animation_fit ?? "auto"}
+    disabled={!editingAllowed || handSpacingLocked}
+    disabledReason={handSpacingLocked ? "Return to a standing pose to adjust hands." : undefined}
+    onChange={animation_fit => editPreviewAppearance({ ...wardrobeChoice, appearance: {
+      ...characterAppearance(wardrobeChoice), animation_fit,
+    } })} />;
 
   useImperativeHandle(wardrobeNavigation, () => ({ back() {
     if (tab === "poses") return poseNavigation.current?.back() ?? false;
@@ -752,11 +756,13 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
         onPreview={playEmote} progressionDisabled={!editingAllowed} />}
       {tab === "emotes" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector character-emote-inspector" aria-label="Emotes">
+        {handSpacing}
         {emoteBrowser}
         {emoteResultsPanel}
         {playback}
       </section>}
       {tab === "poses" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector" aria-label="Poses">
+        {handSpacing}
         <CharacterPosePack disabled={reducedMotion} navigation={poseNavigation} state={poseState} onChange={setPoseState} />
       </section>}
       {!fitting && angles}

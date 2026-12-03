@@ -115,13 +115,14 @@ const CORSET_PREVIEW_WAISTS: Partial<Record<string, WardrobeChoice["waist"]>> = 
   "gothic-02": "tucked",
   "gothic-05": "tucked",
 };
-function focusView(camera: "Face" | "Hands" | "Full body") {
-  useCharacterPreviewStore.setState(s => ({ camera, zoom: 1, emote: null, focusRevision: s.focusRevision + 1 }));
+function focusView(camera: "Face" | "Hands" | "Full body", preserveOrbit = false) {
+  useCharacterPreviewStore.setState(s => ({ camera, zoom: 1, emote: null, focusRevision: s.focusRevision + 1,
+    preserveOrbitRevision: preserveOrbit ? s.focusRevision + 1 : null }));
 }
 
-function inspectWardrobe(focus: WardrobeFocus) {
-  if (focus === "Face" || focus === "Hands" || focus === "Full body") focusView(focus);
-  else focusClothingPiece(focus);
+function inspectWardrobe(focus: WardrobeFocus, preserveOrbit = false) {
+  if (focus === "Face" || focus === "Hands" || focus === "Full body") focusView(focus, preserveOrbit);
+  else focusClothingPiece(focus, preserveOrbit);
 }
 
 /** One live scene; browsing the catalog never changes or saves the equipped look. */
@@ -476,13 +477,13 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     if (category === "props") {
       inspectItem("empty-hands");
       onPreviewProp(next);
-      focusView("Hands");
+      focusView("Hands", accessories);
       return;
     }
     inspectItem(undefined);
     if (next.appearance !== choice.appearance || next.outfit !== choice.outfit || next.wardrobe !== choice.wardrobe) onChange(next);
     else onTryOn(next);
-    inspectWardrobe(categoryFocus[category]);
+    inspectWardrobe(categoryFocus[category], accessories);
   }
 
   function enterLayer(next: ApparelEntry) {
@@ -494,7 +495,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     setOpenCategory(next);
     setCollection(group);
     const representative = entriesFor(next).find(item => item.focus && item.icon !== "remove" && (!group || collectionFor(next, item) === group));
-    inspectWardrobe(next === "outfits" && entry === "Outfits" ? "Full body" : representative?.focus ?? categoryFocus[next]);
+    inspectWardrobe(next === "outfits" && entry === "Outfits" ? "Full body" : representative?.focus ?? categoryFocus[next], accessories);
   }
   function closeColors() {
     focusDestination.current = "[data-apparel-open-color]";
@@ -503,7 +504,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   function closeDetails(focus = inspected?.focus ?? categoryFocus[category]) {
     focusDestination.current = `[data-wardrobe-item="${inspectedId}"]`;
     inspectItem(undefined);
-    inspectWardrobe(focus);
+    inspectWardrobe(focus, accessories);
   }
 
   function back() {
@@ -615,7 +616,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
         focusDestination.current = "[data-apparel-title]";
         inspectItem(item.id);
         item.choose?.();
-        inspectWardrobe(item.focus ?? categoryFocus[category]);
+        inspectWardrobe(item.focus ?? categoryFocus[category], accessories);
       }}>
       <span className="dressing-item-art" style={{ "--item-color": item.color ?? "var(--app-muted)", "--item-accent": item.accent ?? item.color ?? "var(--app-accent)" } as CSSProperties}>
         <ApparelItemArt item={item} look={look}><WardrobeIcon name={item.icon} /></ApparelItemArt>
@@ -706,7 +707,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
               {listed.filter(item => item.icon === "remove").map(item =>
                 <button key={item.id} type="button" className="menu-control" data-wardrobe-item={item.id} onClick={() => {
                   item.choose?.();
-                  inspectWardrobe(item.focus ?? categoryFocus[category]);
+                  inspectWardrobe(item.focus ?? categoryFocus[category], accessories);
                 }}>{item.label}</button>)}
             </div>}
           </section>;

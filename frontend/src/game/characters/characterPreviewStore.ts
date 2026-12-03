@@ -27,6 +27,7 @@ export const useCharacterPreviewStore = create<{
   viewport: { left: number; top: number; width: number; height: number } | null;
   selectedPiece: ClothingPiece;
   focusRevision: number;
+  preserveOrbitRevision: number | null;
   playbackPaused: boolean;
   automaticEmotes: boolean;
   camera: Camera;
@@ -48,7 +49,7 @@ export const useCharacterPreviewStore = create<{
   brzHoodBusy: boolean;
   leanAvailable: boolean;
   mirrorAvailable: boolean;
-}>(() => ({ viewport: null, selectedPiece: "corset", focusRevision: 0, playbackPaused: false, automaticEmotes: true,
+}>(() => ({ viewport: null, selectedPiece: "corset", focusRevision: 0, preserveOrbitRevision: null, playbackPaused: false, automaticEmotes: true,
   camera: "Full body", zoom: 1, emote: null, loopEmote: false, cockpitVehicle: null, cockpitAvailable: false,
   cockpitError: null, insideCar: false, brzDoorReady: false, brzDoorBusy: false, brzPassengerAvailable: false,
   brzPassenger: false, brzExitSupported: false, brzExitReady: false, brzExiting: false,
@@ -61,6 +62,15 @@ export function failCockpitPreview(message: string) {
   }
 }
 
-export function focusClothingPiece(selectedPiece: ClothingPiece) {
-  useCharacterPreviewStore.setState(s => ({ selectedPiece, camera: "Selected item", zoom: 1, emote: null, focusRevision: s.focusRevision + 1 }));
+export function focusClothingPiece(selectedPiece: ClothingPiece, preserveOrbit = false) {
+  useCharacterPreviewStore.setState(s => ({ selectedPiece, camera: "Selected item", zoom: 1, emote: null,
+    focusRevision: s.focusRevision + 1, preserveOrbitRevision: preserveOrbit ? s.focusRevision + 1 : null }));
+}
+
+/** Loaded geometry refreshes its bounds without reviving an older camera request. */
+export function refreshClothingFraming() {
+  useCharacterPreviewStore.setState(state => state.camera === "Selected item" ? {
+    focusRevision: state.focusRevision + 1,
+    preserveOrbitRevision: state.preserveOrbitRevision === state.focusRevision ? state.focusRevision + 1 : null,
+  } : state);
 }

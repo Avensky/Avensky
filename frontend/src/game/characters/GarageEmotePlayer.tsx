@@ -5,6 +5,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { AnimationMixer, LoopOnce, MathUtils, type AnimationAction, type Group, type Object3D } from "three";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { selectCharacterSlot, useSocialStore } from "../../store/social/socialStore";
 import { GARAGE_REST_SECONDS, automaticGarageEmoteIds, buildEmoteClips, buildGarageEmotes, findGaragePreviewEmote, garageBreathing, type Emote } from "./garageEmotes";
 import { driverFaceTargets } from "./villagerFace";
 import { skipHiddenCharacterRaycasts } from "./characterPreviewRaycast";
@@ -59,6 +60,49 @@ function leaveCabin(current: CabinState | null, restSeconds: number) {
 }
 
 type PropState = { props: Map<EmoteProp, EmotePropModel>; fitFlag?: () => void };
+type PreviewRequest = CabinState["preview"];
+type PreviewActions = PropState & { mixer: AnimationMixer; idle: AnimationAction; actions: Map<string, AnimationAction> };
+type ActionSample = { time: number; weight: number; paused: boolean; enabled: boolean };
+type PausedPreview = {
+  root: Object3D;
+  owner: string;
+  request: PreviewRequest;
+  idle: ActionSample;
+  active: (ActionSample & { id: string }) | null;
+  release: { elapsed: number; weight: number } | null;
+  rest: number;
+  next: number;
+  elapsed: number;
+  blink: number;
+};
+
+let pausedRigHandoffs = new WeakMap<Object3D, PausedPreview>();
+useCharacterPreviewStore.subscribe((next, previous) => {
+  if (!next.playbackPaused || next.insideCar || next.emote !== previous.emote) pausedRigHandoffs = new WeakMap();
+});
+
+function previewOwner() {
+  const state = useSocialStore.getState();
+  return JSON.stringify([state.view?.profile.id ?? state.profileOwner, selectCharacterSlot(state)]);
+}
+
+function fittingPivot(root: Object3D) {
+  for (let parent = root.parent; parent; parent = parent.parent) {
+    if (parent.name === "fitting-character-pivot") return parent;
+  }
+  return null;
+}
+
+function actionSample(action: AnimationAction): ActionSample {
+  return { time: action.time, weight: action.getEffectiveWeight(), paused: action.paused, enabled: action.enabled };
+}
+
+function restoreAction(action: AnimationAction, sample: ActionSample) {
+  action.reset().setEffectiveWeight(sample.weight).play();
+  action.time = sample.time;
+  action.paused = sample.paused;
+  action.enabled = sample.enabled;
+}
 
 function compileGarageClip(root: Object3D, emote: Emote, state: PropState, selection = false) {
   if (emote.prop && !state.props.has(emote.prop)) {
@@ -69,6 +113,30 @@ function compileGarageClip(root: Object3D, emote: Emote, state: PropState, selec
     if (emote.prop === "flag") state.fitFlag = bindFlagPoleGrip(root, prop);
   }
   return buildEmoteClips(root, [emote], state.props)[0];
+}
+
+function previewAction(root: Object3D, current: PreviewActions, preview: NonNullable<PreviewRequest>, options: {
+  previewPacks: boolean; bag: boolean; leanFit?: GarageLeanFit; mirrorFit?: MirrorCheckFit; chair?: Object3D;
+}) {
+  const existing = current.actions.get(preview.id);
+  if (existing) return existing;
+  const { previewPacks, bag, leanFit, mirrorFit, chair } = options;
+  const created = previewPacks ? preview.created : undefined;
+  const pose = previewPacks ? posePackEmote(preview.id, preview.sequence) : undefined;
+  if (preview.id === SIT_IN_CHAIR || created) current.idle.stop();
+  const interaction = preview.id === SIT_IN_CHAIR ? chairSitClip(root, chair) : undefined;
+  if (preview.id === SIT_IN_CHAIR && !interaction) return null;
+  const emote = interaction ?? (created ? createdEmoteClip(created) : pose)
+    ?? (previewPacks ? makeupPreviewEmote(preview.id, mirrorFit) : undefined)
+    ?? (preview.id === GARAGE_LEAN_ID && leanFit ? garageLeanPose(leanFit) : findGaragePreviewEmote(preview.id, bag));
+  if (!emote) return undefined;
+  // A replacement rig must compile against its own rest skeleton and UUIDs.
+  current.idle.stop();
+  const action = current.mixer.clipAction(compileGarageClip(root, emote, current)).setLoop(LoopOnce, 1);
+  action.clampWhenFinished = Boolean(pose || interaction);
+  current.actions.set(preview.id, action);
+  current.idle.reset().play();
+  return action;
 }
 
 function setBlinkWeight(targets: ReturnType<typeof driverFaceTargets>, weight: number) {
@@ -83,6 +151,9 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
   const lastInteraction = useRef<string | undefined>(undefined);
   const heldProp = useRef<Group>(null);
   const chairSeat = useRef<Group>(null);
+  const pausedPreview = useRef<PausedPreview | null>(null);
+  const previewFits = useRef({ leanFit, mirrorFit });
+  useLayoutEffect(() => { previewFits.current = { leanFit, mirrorFit }; }, [leanFit, mirrorFit]);
   const panel = useContext(GaragePanelTarget);
   const onGarageIdleAnimation = useContext(GarageIdleAnimation);
   const panelPlayback = useRef<{
@@ -190,6 +261,12 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
   }, [previewPacks, mirrorFit, reducedMotion]);
 
   useEffect(() => {
+    const pivot = fittingPivot(root), owner = previewOwner();
+    // The fitting pivot survives useCommittedResource's intentional null/model
+    // commit. It scopes the handoff to this actor surface, even across unmount.
+    const checkpoint = pausedPreview.current ?? (pivot ? pausedRigHandoffs.get(pivot) : null);
+    pausedPreview.current = null;
+    if (pivot) pausedRigHandoffs.delete(pivot);
     if (baseClips.current?.root !== root || baseClips.current.bag !== bag) baseClips.current = null;
     if (reducedMotion) return;
     const mixer = new AnimationMixer(root);
@@ -218,13 +295,54 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
     const props = new Map<EmoteProp, EmotePropModel>();
     player.current = { mixer, idle, actions, props,
       automatic, active, release: null, cabin: null, doorOnly: false, driveSeconds: 0, take: null, rest: restSeconds, next: 0, clicked: null, blink, elapsed: 0, preview: null };
+    const state = player.current;
+    const view = useCharacterPreviewStore.getState();
+    // StrictMode also rebinds this same rig after effect cleanup. The request
+    // and owner guards apply equally to that replay and a replacement model.
+    if (checkpoint && checkpoint.root.name === root.name && checkpoint.owner === owner
+      && previewPacks && !selection && !victory && view.playbackPaused
+      && !view.insideCar && view.emote === checkpoint.request) {
+      const request = checkpoint.active && checkpoint.request?.id === checkpoint.active.id ? checkpoint.request : checkpoint.active && { id: checkpoint.active.id };
+      const resumed = request ? previewAction(root, state, request, {
+        previewPacks, bag, ...previewFits.current, chair: chairSeat.current ?? undefined,
+      }) : undefined;
+      if (!checkpoint.active || resumed) {
+        state.preview = checkpoint.request;
+        state.active = resumed ?? null;
+        state.release = checkpoint.release;
+        state.rest = checkpoint.rest; state.next = checkpoint.next; state.elapsed = checkpoint.elapsed;
+        restoreAction(idle, checkpoint.idle);
+        if (resumed && checkpoint.active) restoreAction(resumed, checkpoint.active);
+        // Do not advance time or clear pause: sample the recompiled fit once.
+        mixer.update(0);
+        state.fitFlag?.();
+        contextFit.current = JSON.stringify([previewFits.current.mirrorFit, previewFits.current.leanFit]);
+        if (heldProp.current) heldProp.current.visible = keepHeldProp(checkpoint.active?.id, checkpoint.request?.id === SIT_IN_CHAIR);
+        setBlinkWeight(blink, checkpoint.blink);
+        root.updateMatrixWorld(true);
+        invalidate();
+      }
+    }
     if (selection) {
-      const state = player.current;
       state.roster = new RosterEmotePlayback(mixer, idle, emote => compileGarageClip(root, emote, state, true));
       invalidate();
     }
     return () => {
-      player.current?.cabin?.stop();
+      const view = useCharacterPreviewStore.getState();
+      // The request object distinguishes the current take from a replay of the
+      // same ID. Cabin/panel samplers retain their separate interaction owner.
+      if (previewPacks && view.playbackPaused && !selection && !victory && !state.cabin && !panelPlayback.current
+        && !view.insideCar && !garagePanelForEmote(view.emote?.id) && !garageDoorForEmote(view.emote?.id) && state.preview === view.emote) {
+        const id = state.active && [...state.actions].find(([, action]) => action === state.active)?.[0];
+        pausedPreview.current = {
+          root, owner, request: state.preview, idle: actionSample(idle),
+          active: state.active && id ? { id, ...actionSample(state.active) } : null,
+          release: state.release && { ...state.release }, rest: state.rest, next: state.next, elapsed: state.elapsed,
+          blink: blink[0]?.mesh.morphTargetInfluences?.[blink[0].index] ?? 0,
+        };
+        if (pivot) pausedRigHandoffs.set(pivot, pausedPreview.current);
+      }
+      state.cabin?.stop();
       player.current = null;
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
@@ -471,7 +589,6 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
       current.idle.setEffectiveWeight(1);
     }
     const sequence = previewPacks ? view.emote?.sequence : undefined;
-    const created = previewPacks ? view.emote?.created : undefined;
     let continueFromHold = false;
     if (!victory && preview !== current.preview && current.active) {
       // A matching held pose is already the first frame of the next sequence.
@@ -501,28 +618,11 @@ export function GarageEmotePlayer({ root, bag = false, previewPacks = false, lea
         }
         contextFit.current = nextFit;
       }
-      let action = preview ? current.actions.get(preview.id) : undefined;
-      if (!action && preview) {
-        const pose = previewPacks ? posePackEmote(preview.id, sequence) : undefined;
-        if (preview.id === SIT_IN_CHAIR || created) current.idle.stop();
-        const interaction = preview.id === SIT_IN_CHAIR ? chairSitClip(root, chairSeat.current ?? undefined) : undefined;
-        if (preview.id === SIT_IN_CHAIR && !interaction) {
-          useCharacterPreviewStore.setState({ emote: null, cockpitError: "A chair is unavailable for this driver." });
-          current.idle.reset().play();
-          return;
-        }
-        const emote = interaction ?? (created ? createdEmoteClip(created) : pose)
-          ?? (previewPacks ? makeupPreviewEmote(preview.id, mirrorFit) : undefined)
-          ?? (preview.id === GARAGE_LEAN_ID && leanFit ? garageLeanPose(leanFit) : findGaragePreviewEmote(preview.id, bag));
-        if (emote) {
-          // The solver needs the rest skeleton. Release mixer bindings before
-          // compiling one clip, then keep it for the rest of this preview.
-          current.idle.stop();
-          action = current.mixer.clipAction(compileGarageClip(root, emote, current)).setLoop(LoopOnce, 1);
-          action.clampWhenFinished = Boolean(pose || interaction);
-          current.actions.set(preview.id, action);
-          current.idle.reset().play();
-        }
+      const action = preview ? previewAction(root, current, preview, { previewPacks, bag, leanFit, mirrorFit, chair: chairSeat.current ?? undefined }) : undefined;
+      if (action === null) {
+        useCharacterPreviewStore.setState({ emote: null, cockpitError: "A chair is unavailable for this driver." });
+        current.idle.reset().play();
+        return;
       }
       if (action) {
         const weight = continueFromHold ? 1 : 0;
