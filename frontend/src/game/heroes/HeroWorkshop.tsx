@@ -103,7 +103,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
  const inputDevice=useMenuInputDevice();
- const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details, .character-motion-inspector");
+ const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details, .character-motion-inspector, .wardrobe-settings-inspector");
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
@@ -124,10 +124,20 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   ?selectedCharacterTab:visibleCharacterTabs[0].id;
  const motionReturnTab=useRef<CharacterTab>("appearance");
  const motionReturnFocus=useRef<HTMLElement|null>(null);
- const restoreMotionFocus=useRef(false);
+ const [settingsReturnTab,setSettingsReturnTab]=useState<Exclude<CharacterTab,"settings">>("appearance");
+ const characterPreviewTab=characterTab==="settings"?settingsReturnTab:characterTab;
+ const settingsSourceFocus=useRef<HTMLElement|null>(null);
+ const settingsReturnFocus=useRef<HTMLElement|null>(null);
+ const returnFocus=useRef<HTMLElement|null>(null);
  const changeCharacterTab=(next:CharacterTab)=>{
-  if(wardrobeEntry&&(next==="emotes"||next==="poses")&&characterTab!=="emotes"&&characterTab!=="poses")
-   motionReturnTab.current=characterTab;
+  if(next===characterTab)return;
+  if(wardrobeEntry&&next==="settings"&&characterTab!=="settings"){
+   setSettingsReturnTab(characterTab);
+   const origin=settingsSourceFocus.current;
+   settingsReturnFocus.current=origin&&!origin.closest("[hidden],[inert]")?origin:null;
+  }
+  if(wardrobeEntry&&(next==="emotes"||next==="poses")&&characterPreviewTab!=="emotes"&&characterPreviewTab!=="poses")
+   motionReturnTab.current=characterPreviewTab;
   setCharacterTab(next);
  };
  const [characterReady,setCharacterReady]=useState(false);
@@ -211,12 +221,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
  useLayoutEffect(()=>{useVehicleStudioStore.getState().setActiveTab(garageSession?studioTab:null);},[garageSession,studioTab]);
  useLayoutEffect(()=>()=>useVehicleStudioStore.getState().setActiveTab(null),[]);
- useLayoutEffect(()=>{onCharacterViewChange?.(characterOpen?characterTab:null);},[characterOpen,characterTab,onCharacterViewChange]);
+ useLayoutEffect(()=>{onCharacterViewChange?.(characterOpen?characterPreviewTab:null);},[characterOpen,characterPreviewTab,onCharacterViewChange]);
  useLayoutEffect(()=>()=>onCharacterViewChange?.(null),[onCharacterViewChange]);
  useEffect(()=>{
-  if(restoreMotionFocus.current){
-   restoreMotionFocus.current=false;
-   const origin=motionReturnFocus.current;
+  if(returnFocus.current){
+   const origin=returnFocus.current;
+   returnFocus.current=null;
    if(origin&&root.current?.contains(origin)&&!origin.closest("[hidden],[inert]")&&!origin.matches(":disabled,[aria-disabled=true]")){
     origin.focus({preventScroll:true});return;
    }
@@ -270,8 +280,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   if(page==="character"){
    if(wardrobeNavigation.current?.back())return;
+   if(wardrobeEntry&&characterTab==="settings"){
+    returnFocus.current=settingsReturnFocus.current;setCharacterTab(settingsReturnTab);return;
+   }
    if(wardrobeEntry&&(characterTab==="emotes"||characterTab==="poses")){
-    restoreMotionFocus.current=true;setCharacterTab(motionReturnTab.current);return;
+    returnFocus.current=motionReturnFocus.current;setCharacterTab(motionReturnTab.current);return;
    }
    const parent=previousCharacterPage.current;
    await leaveCharacter(parent==="main"?leaveWorkshop:()=>setPage(parent));
@@ -382,8 +395,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  return <><section {...pressOwner} ref={root} data-preserve-touch-layout={characterOpen||undefined}
   onFocusCapture={characterOpen?event=>{
     wardrobeToolbars.remember(event.target);
-    if(wardrobeEntry&&characterTab!=="emotes"&&characterTab!=="poses"&&event.target.closest("[data-wardrobe-focus-group]"))
-      motionReturnFocus.current=event.target as HTMLElement;
+    if(wardrobeEntry&&characterTab!=="settings"&&event.target.closest("[data-wardrobe-focus-group]")){
+      settingsSourceFocus.current=event.target as HTMLElement;
+      if(characterTab!=="emotes"&&characterTab!=="poses")motionReturnFocus.current=event.target as HTMLElement;
+    }
   }:undefined}
   onPointerUpCapture={event=>{
     pressOwner.onPointerUpCapture(event);
@@ -414,7 +429,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    {characterOpen&&<AssetBoundary resetKey={JSON.stringify([owner,characterSlot,characterLoadAttempt])}
     fallback={<div className="hero-workshop-pending menu-panel-frame" role="alert"><p>Character controls couldn’t load.</p><div data-controller-row><GameButton variant="menu" onPress={retryCharacter} data-retry-character>Retry</GameButton></div></div>}>
     <Suspense fallback={<p className="hero-workshop-pending menu-panel-frame" role="status">Preparing character controls…</p>}>
-     <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab}
+     <CharacterPage key={JSON.stringify([owner,characterSlot])} onPreview={onCharacterPreviewChange} onReady={setCharacterReady} tab={characterTab} previewTab={characterPreviewTab}
        beforeClose={beforeCharacterClose} wardrobeNavigation={wardrobeNavigation}/>
     </Suspense>
    </AssetBoundary>}

@@ -2,7 +2,7 @@
 export const WARDROBE_TABS = [
   { id: "appearance", label: "Apparel" }, { id: "body", label: "Body" },
   { id: "emotes", label: "Emotes" }, { id: "poses", label: "Poses" },
-  { id: "accessories", label: "Accessories" },
+  { id: "accessories", label: "Accessories" }, { id: "settings", label: "Settings" },
 ] as const;
 export const GROWTH_TABS = [
   { id: "attributes", label: "Stats" }, { id: "traits", label: "Traits" },

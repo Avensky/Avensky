@@ -7,7 +7,7 @@ const choices: readonly { value: AnimationFit; label: string; description: strin
   { value: "full", label: "Wide", description: "More room around wide skirts." },
 ];
 
-/** Both motion libraries edit the same existing outfit-fit preference. */
+/** Wardrobe Settings edits the outfit-fit preference shared by both motion libraries. */
 export function HandSpacingControls({ value, disabled, disabledReason, onChange }: {
   value: AnimationFit;
   disabled: boolean;

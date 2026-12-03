@@ -2,8 +2,9 @@
 
 ## Direction and current scope
 
-The December 2, 2026 direction is **Wardrobe → Apparel / Body / Emotes / Poses /
-Accessories**. Emotes and poses belong beside Body so a player can check the
+The December 2, 2026 direction, with the December 3 Settings follow-up, is
+**Wardrobe → Apparel / Body / Emotes / Poses / Accessories / Settings**.
+Emotes and poses belong beside Body so a player can check the
 outfit or hairstyle they are trying on without leaving its preview. This
 supersedes the older Character-only Emotes placement. Character growth and
 personality remain character features; the motion library uses that saved
@@ -34,6 +35,7 @@ different evidence requirements.
 | --- | --- | --- |
 | Wardrobe → Emotes | Find and play a motion on the current look | Drawn body tiles, search, favorites, saved personality and optional filters; selected motion remains easy to replay |
 | Wardrobe → Poses | Hold a pose to inspect fit | Drawn pose tiles with a clear selected state; retain the existing start pose → one motion → end pose composition as an optional tool |
+| Wardrobe → Settings | Adjust shared wardrobe controls | Outfit fit starts with Hands: Auto / Close / Wide; preserve the current preview and return to the originating inspector |
 | Create emote | Make a personal motion from pose steps | Existing bounded pose-step editor, explicit Preview and Save, and device-local save wording |
 | Review | Report a fit or animation issue | Deliberate disclosure for the existing fit-review tools, not the default screen after every selection |
 | Gameplay | Walk, run, drive and interact | Existing gameplay controllers and authoritative interaction timing, separate from freely selected garage performances |
@@ -54,8 +56,13 @@ change that setting only; saving it must not accidentally equip the pending
 item. Return to the originating garment/hair controls with explicit Equip and
 Discard still available.
 
-Expose the shared **Hands: Auto / Close / Wide** control directly in both
-Emotes and Poses. Auto follows the outfit; Close relaxes lowered arms toward
+Expose the shared **Hands: Auto / Close / Wide** control in **Wardrobe →
+Settings → Outfit fit**, leaving both motion inspectors free for tiles.
+Keep the originating inspector mounted but hidden while Settings is open;
+retain its search, scroll, focus and preview session. Back returns there before
+unwinding its own detail or outfit preview. A Settings visit must not restart
+the motion, change the scene context or implicitly equip a staged item.
+Auto follows the outfit; Close relaxes lowered arms toward
 the body for pants and narrow dresses; Wide leaves more room for full skirts.
 Keep the existing `animation_fit` values (`auto`, `fitted`, `full`) and the
 measured garment-clearance floor. Do not pull deliberately raised or
