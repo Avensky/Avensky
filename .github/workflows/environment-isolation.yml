@@ -51,6 +51,7 @@ on:
       - "frontend/src/game/preview/garageDepartureTarget.ts"
       - "frontend/src/game/preview/garageParkingStore.ts"
       - "frontend/src/vehicles/VehicleReadiness.tsx"
+      - "frontend/src/vehicles/vehiclePresentation.ts"
       - "frontend/src/vehicles/VehicleRoster.tsx"
       - "frontend/src/vehicles/vehicleIdentity.ts"
       - "frontend/tests/garage-world-preload.test.mjs"
