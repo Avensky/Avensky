@@ -15,7 +15,7 @@ import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardr
 import { WardrobePackPicker } from "./WardrobePackPicker";
 import type { WardrobeTilePreview } from "./WardrobeThumbnail";
 import { ApparelItemArt } from "./ApparelItemArt";
-import { apparelGarmentArt, apparelLayerArt } from "./apparelArt";
+import { apparelGarmentArt, apparelLayerArt, rookLayerArt } from "./apparelArt";
 import { SavedOutfits } from "./SavedOutfits";
 import { useRookDorian } from "./rookVisualState";
 import "./dressingRoom.css";
@@ -676,9 +676,9 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   }
 
   function layerArt(key: ApparelEntry) {
-    if (dorian) return originalArt(key === "Middle" ? "shirt" : key === "Outer" ? "pants" : key === "Overwear" ? "coat" : undefined)
-      ?? <WardrobeIcon name="outfits" />;
-    return <img src={apparelLayerArt[key]} loading="lazy" decoding="async" alt="" draggable={false} />;
+    const src = dorian ? rookLayerArt[key] : apparelLayerArt[key];
+    if (!src) return <WardrobeIcon name="outfits" />;
+    return <img src={src} loading="lazy" decoding="async" alt="" draggable={false} />;
   }
 
   return <>
@@ -689,7 +689,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
           {!catalogOpen && <>
             <AppearanceHeading title={entry ?? (accessories ? "Accessories" : "Apparel")} section="apparel"
               parent={entry ? "Apparel" : "Garage"} onBack={entry ? back : onRootBack} />
-            <div className="dressing-category-grid apparel-grid" data-controller-row data-controller-columns="auto">
+            <div className="dressing-category-grid apparel-grid" data-rook-layers={dorian && !accessories && !entry || undefined} data-controller-row data-controller-columns="auto">
               {accessories ? categories.map(({ id, icon, label }) => allItems[id].length > 0 && categoryTile(id, icon, allItems[id], label))
               : entry ? categories.map(({ id, icon }) => {
                 const candidates = entriesFor(id);

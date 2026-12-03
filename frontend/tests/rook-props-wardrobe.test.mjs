@@ -120,6 +120,15 @@ test("Rook glasses and bag share explicit preview, dye, Discard and saved Equip 
       return JSON.parse(JSON.stringify(request.character));
     };
     await show("appearance");
+    const layers = [...document.querySelectorAll("[data-rook-layers] [data-apparel-entry]")];
+    assert.deepEqual(layers.map(tile => tile.dataset.apparelEntry), ["outfits", "middle", "outer", "overwear"]);
+    for (const tile of layers) {
+      const image = tile.querySelector("img");
+      assert.ok(image.src.includes("rook-" + tile.dataset.apparelEntry + ".webp"));
+      assert.equal(image.alt, "");
+      assert.equal(tile.querySelector(".wardrobe-thumbnail"), null, "layer artwork needs no model render");
+      assert.equal(tile.textContent, tile.getAttribute("aria-label"));
+    }
     await open("outfits");
     await click('[data-wardrobe-item="race-crew"]');
     assert.equal(current().outfit, "race-crew");
