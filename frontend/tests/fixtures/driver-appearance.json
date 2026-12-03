@@ -12,7 +12,7 @@
   {
     "name": "cropped hair and individually dyed Village layers",
     "choice": {"id":"mara-vega","outfit":"dockwear","appearance":{"hair":"cropped","hair_color":"copper","skin":"deep","headwear":"none","color":"#112233","item_colors":{"dockwear:corset":{"color":"#aabbcc"},"dockwear:skirt":{"color":"#223344"},"dockwear:hat":{"color":"#556677"}}}},
-    "driver": {"body":"female","skin":"#85513c","hair":"#ae5837","hairStyle":"short","headwear":"hat","headwearColor":"#556677","top":"#aabbcc","bottom":"#223344"}
+    "driver": {"body":"female","skin":"#7f624d","hair":"#ae5837","hairStyle":"short","headwear":"hat","headwearColor":"#556677","top":"#aabbcc","bottom":"#223344"}
   },
   {
     "name": "saved Gothic wardrobe palette",
@@ -22,7 +22,7 @@
   {
     "name": "dress silhouette uses its main color and removes bundled hat",
     "choice": {"id":"mara-vega","outfit":"linen-nightgown","appearance":{"hair":"natural","hair_color":"original","skin":"warm","headwear":"hat","color":"original","item_colors":{"linen-nightgown:dress":{"color":"#ccddee"}}}},
-    "driver": {"body":"female","skin":"#bb7953","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#e7cda0","top":"#ccddee","bottom":"#ccddee"}
+    "driver": {"body":"female","skin":"#b18b69","hair":"#7c573c","hairStyle":"long","headwear":"none","headwearColor":"#e7cda0","top":"#ccddee","bottom":"#ccddee"}
   },
   {
     "name": "undyed Gothic silhouette retains authored fabric colors",
@@ -57,7 +57,7 @@
   {
     "name": "Classic Braid retains its dyed bonnet with a dress despite saved removal and replacement",
     "choice": {"id":"mara-vega","outfit":"linen-nightgown","garments":{"hat":"hood-01"},"removedClothing":["hat","bonnet-bow"],"appearance":{"hair":"Village_Braid_01","hair_color":"original","skin":"warm","headwear":"none","color":"original","item_colors":{"linen-nightgown:dress":{"color":"#ccddee"},"village-bonnet:hat":{"color":"#112233"},"linen-nightgown:hat":{"color":"#445566"},"hood-01:hat":{"color":"#778899"}}}},
-    "driver": {"body":"female","skin":"#bb7953","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#112233","top":"#ccddee","bottom":"#ccddee"}
+    "driver": {"body":"female","skin":"#b18b69","hair":"#7c573c","hairStyle":"long","headwear":"hat","headwearColor":"#112233","top":"#ccddee","bottom":"#ccddee"}
   },
   {
     "name": "Classic Braid undyed bonnet does not inherit an outfit hat dye",
