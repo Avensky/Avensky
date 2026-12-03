@@ -1,6 +1,6 @@
 import { Bone, DoubleSide, MathUtils, Ray, Matrix4, Skeleton, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
 
-import { splitSkirtForBends } from "./wardrobeSurface";
+import { splitClothForBends } from "./wardrobeSurface";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { rebuildShortSkirtFabricNormals } from "./shortSkirtFabric";
 
@@ -141,9 +141,9 @@ export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
     // Add rings before skinning so long triangles cannot bridge the knee or hip
     // bend while the adjacent layer follows its curve.
     const layeredRibbon = mesh === ribbonOverdress || mesh.name === "CLOTH_MEDIEVAL_03_2_0";
-    const split = layeredRibbon ? splitSkirtForBends(mesh.geometry, [-Infinity, .42, .50, .58, .68, .76, .84, .92, 1.00, Infinity])
+    const split = layeredRibbon ? splitClothForBends(mesh.geometry, [-Infinity, .42, .50, .58, .68, .76, .84, .92, 1.00, Infinity])
       : mesh.name === "CLOTH_MEDIEVAL_04_5_0" && needsSeatSubdivision(mesh.geometry, .85)
-      ? splitSkirtForBends(mesh.geometry, [-Infinity, .85, Infinity]) : undefined;
+      ? splitClothForBends(mesh.geometry, [-Infinity, .85, Infinity]) : undefined;
     const source = split ?? mesh.geometry, position = source.getAttribute("position");
     const ribbonBase = shell && mesh.name === "CLOTH_MEDIEVAL_03_2_0";
     let geometry: BufferGeometry | undefined = split;

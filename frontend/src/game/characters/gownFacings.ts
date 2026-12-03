@@ -1,9 +1,9 @@
 import { Vector3, type BufferGeometry } from "three";
 
-/** Each ribbon panel was exported with a separately triangulated inner copy.
+/** Each outer panel was exported with a separately triangulated inner copy.
  * Keep the entire outward-facing island, including its locally reversed folds.
  * The fabric material already draws the underside of this same surface. */
-export function ribbonGownOuterSurface(source: BufferGeometry) {
+export function gownOuterSurface(source: BufferGeometry, layout: "ribbon-panels" | "court-overdress") {
   const index = source.getIndex(), position = source.getAttribute("position");
   if (!index || !position) return;
   const parent = Uint32Array.from({ length: position.count }, (_, i) => i);
@@ -47,14 +47,23 @@ export function ribbonGownOuterSurface(source: BufferGeometry) {
     panel.faces.push(ia, ib, ic);
   }
   const faces: number[] = [];
+  let joinedSleeves = false;
   for (const panel of islands.values()) {
-    const axis = panel.center.multiplyScalar(3 / panel.faces.length);
-    // Cuffs wrap their own arm. Front and back skirt panels wrap the torso axis.
-    if (Math.abs(axis.x) < .19) axis.set(0, axis.y, .018);
-    if (panel.volume >= axis.dot(panel.normal)) {
-      for (const vertex of panel.faces) faces.push(vertex);
+    if (layout === "court-overdress") {
+      // A continuous shell reaches both cuffs. False facings reach only one
+      // sleeve. The bodice facings reach neither cuff and stay in place.
+      const left = panel.faces.some(i => position.getX(i) > .23);
+      const right = panel.faces.some(i => position.getX(i) < -.23);
+      if (left !== right) continue;
+      joinedSleeves ||= left && right;
+    } else {
+      const axis = panel.center.multiplyScalar(3 / panel.faces.length);
+      // Cuffs wrap their own arm. Front and back skirt panels wrap the torso axis.
+      if (Math.abs(axis.x) < .19) axis.set(0, axis.y, .018);
+      if (panel.volume < axis.dot(panel.normal)) continue;
     }
+    for (const vertex of panel.faces) faces.push(vertex);
   }
-  if (!faces.length || faces.length === index.count) return;
+  if (!faces.length || faces.length === index.count || (layout === "court-overdress" && !joinedSleeves)) return;
   return source.clone().setIndex(faces);
 }

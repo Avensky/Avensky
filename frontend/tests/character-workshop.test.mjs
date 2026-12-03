@@ -532,18 +532,40 @@ test("ribbon gown keeps the outward-facing panel across a UV seam and drops its 
   const original = new BufferGeometry();
   let fitted;
   try {
-    const { ribbonGownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/ribbonGownFacings.ts");
+    const { gownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/gownFacings.ts");
     // Two front-panel triangles use separate UV vertices at their common edge.
     const panel = [-.1, .6, .14, .1, .6, .14, .1, 1.1, .13, -.1, .6, .14, .1, 1.1, .13, -.1, 1.1, .13];
     const facing = panel.map((value, i) => i % 3 === 2 ? value - .004 : value);
     original.setAttribute("position", new Float32BufferAttribute([...panel, ...facing], 3));
     original.setIndex([0, 1, 2, 3, 4, 5, 6, 8, 7, 9, 11, 10]);
-    fitted = ribbonGownOuterSurface(original);
+    fitted = gownOuterSurface(original, "ribbon-panels");
     assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 3, 4, 5]);
     assert.equal(original.index.count, 12);
   } finally {
     fitted?.dispose();
     original.dispose();
+    await vite.close();
+  }
+});
+
+test("court sleeve facing removal keeps the joined silk shell and independent bodice facing", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  const source = new BufferGeometry();
+  let fitted;
+  try {
+    const { gownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/gownFacings.ts");
+    const panels = [[-.36, .36, 0], [.27, .34, .30], [-.35, -.29, -.31], [-.1, .1, 0]];
+    const xyz = panels.flatMap(([a, b, c], i) => [a, 1.18, .06, b, 1.18, .06, c, 1.30, .06 - .001 * i]);
+    source.setAttribute("position", new Float32BufferAttribute(xyz, 3));
+    source.setIndex(Array.from({ length: 12 }, (_, i) => i));
+    fitted = gownOuterSurface(source, "court-overdress");
+    assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 9, 10, 11]);
+    assert.equal(source.index.count, 12);
+    source.setIndex([3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert.equal(gownOuterSurface(source, "court-overdress"), undefined);
+  } finally {
+    fitted?.dispose();
+    source.dispose();
     await vite.close();
   }
 });
