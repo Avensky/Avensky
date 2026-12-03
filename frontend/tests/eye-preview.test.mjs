@@ -131,3 +131,67 @@ test("a decoded eye failure remains explicit even when its preview image loaded,
     assert.equal(tile.getAttribute("aria-live"), null);
   });
 });
+
+test("authored color cards share the original crop and recolor its actual pixels, with a stable fallback when canvas access fails", async () => {
+  await previews(async ({ vite, render }) => {
+    const { AuthoredEyePreview } = await vite.ssrLoadModule("/src/game/characters/AuthoredEyePreview.tsx");
+    const { authoredEye } = await vite.ssrLoadModule("/src/game/characters/authoredEyes.ts");
+    const { tintIrisPixels } = await vite.ssrLoadModule("/src/game/characters/irisPigment.ts");
+    const { publishAuthoredEyePreview, requestAuthoredEyePreview } = await vite.ssrLoadModule("/src/game/characters/authoredEyePreviewStore.ts");
+    const source = new Uint8ClampedArray(128 * 128 * 4);
+    for (let i = 0; i < source.length; i += 4) source.set([141, 146, 147, 255], i);
+    source.set([0, 0, 0, 255], 0); source.set([255, 255, 255, 128], 4);
+    let captures = 0, canvases = 0, stored, failCanvas = false;
+    const context = { drawImage() { captures++; }, getImageData() { return { width: 128, height: 128, data: source }; },
+      createImageData(width, height) { return { data: new Uint8ClampedArray(width * height * 4) }; },
+      putImageData(image) { stored = image.data.slice(); } };
+    const originalCreate = document.createElement.bind(document);
+    document.createElement = (tag, options) => {
+      const element = originalCreate(tag, options);
+      if (tag === "canvas") {
+        canvases++;
+        element.getContext = () => failCanvas ? null : context;
+        element.toDataURL = () => "data:image/png;base64," + Buffer.from(stored).toString("base64");
+      }
+      return element;
+    };
+    try {
+      for (const color of ["#4c8db8", "#658847"]) {
+        await render(h(AuthoredEyePreview, { id: "dorian-eye-02", color }));
+        const image = document.querySelector("img");
+        assert.equal(image.crossOrigin, "anonymous", "CDN textures request CORS before a canvas reads them");
+        Object.defineProperties(image, { naturalWidth: { configurable: true, value: 1024 }, naturalHeight: { configurable: true, value: 1024 } });
+        await act(async () => {
+          image.dispatchEvent(new Event("load"));
+          await new Promise(resolve => setTimeout(resolve, 10));
+        });
+        const tile = document.querySelector("[data-eye-texture]");
+        assert.equal(tile.dataset.eyePreviewState, "loaded");
+        assert.ok(tile.classList.contains("native-eye-preview"), "the recolored crop fills the iris tile without recropping it");
+        assert.deepEqual(new Uint8ClampedArray(Buffer.from(tile.querySelector("img").src.split(",")[1], "base64")),
+          tintIrisPixels(source, color, authoredEye("dorian-eye-02").color, true));
+      }
+      assert.equal(captures, 1, "changing color keeps the same original crop");
+      failCanvas = true;
+      await render(h(AuthoredEyePreview, { id: "dorian-eye-03", color: "#4c8db8" }));
+      const image = document.querySelector("img");
+      Object.defineProperties(image, { naturalWidth: { value: 1024 }, naturalHeight: { value: 1024 } });
+      await act(async () => image.dispatchEvent(new Event("load")));
+      let tile = document.querySelector("[data-eye-texture]");
+      assert.equal(tile.dataset.eyePreviewState, "unavailable");
+      assert.match(tile.textContent, /Color preview unavailable/);
+      assert.match(tile.getAttribute("aria-label"), /showing the original texture/);
+      assert.match(tile.querySelector("img").src, /dorian-eye-03\.v1\.webp$/);
+      const afterFailure = canvases;
+      await act(async () => {
+        publishAuthoredEyePreview("dorian-eye-03", image);
+        requestAuthoredEyePreview("dorian-eye-03", "#4c8db8");
+        await new Promise(resolve => setTimeout(resolve, 10));
+      });
+      assert.equal(canvases, afterFailure, "a blocked canvas does not start a retry loop");
+      await render(h(AuthoredEyePreview, { id: "dorian-eye-03" }));
+      tile = document.querySelector("[data-eye-texture]");
+      assert.equal(tile.dataset.eyePreviewState, "loaded", "original-color cards remain usable after a recoloring failure");
+    } finally { document.createElement = originalCreate; }
+  });
+});

@@ -99,7 +99,7 @@ function entryFor(category: Category, item: Item): ApparelEntry {
 }
 
 function categoryLabel(category: Category, entry: ApparelEntry) {
-  if (category === "outfits") return entry === "Outfits" ? "Complete outfits" : "Dresses";
+  if (category === "outfits") return entry === "Outfits" ? "Complete outfits" : entry === "Overwear" ? "Coats" : "Dresses";
   if (category === "tops" && entry === "Outer") return "Armor";
   if (category === "bottoms" && entry === "Inner") return "Petticoats";
   if (category === "footwear") return entry === "Inner" ? "Socks" : "Shoes";
@@ -180,7 +180,7 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const female = choice.id === VILLAGER_ID;
   const dorian = useRookDorian(choice.id);
   const categories = CATEGORIES.filter(item => ACCESSORY_CATEGORIES.has(item.id) === accessories
-    && (female || !("femaleOnly" in item) || (dorian && ["tops", "trousers", "belts"].includes(item.id)))
+    && (female || !("femaleOnly" in item) || (dorian && ["tops", "trousers", "belts", "harnesses"].includes(item.id)))
     && !(dorian && item.id === "headwear"));
   const categoryAvailable = !openCategory || categories.some(item => item.id === openCategory);
   useLayoutEffect(() => {
@@ -271,16 +271,16 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
   const completeOutfits = character.outfits.filter(item => item.id !== "shop-crew").map((item): Item => {
     const garment = getWardrobeGarment(item.id);
     const preset = garment?.outfit ? garment : undefined;
-    const installed = !preset || Boolean(wardrobeGarmentModelUrl(preset, "garage"));
+    const installed = (!preset || Boolean(wardrobeGarmentModelUrl(preset, "garage"))) && (!preset?.nativeRig || dorian);
     const selected = (dorian || (!wardrobe && !corset && !choice.garments && !choice.removedClothing?.length)) && outfit.id === item.id;
     return {
-      id: item.id, label: dorian ? item.id === "race-crew" ? "Race crew" : "Night run" : item.name,
+      id: item.id, label: preset?.label ?? (dorian ? item.id === "race-crew" ? "Race crew" : "Night run" : item.name),
       section: preset?.section ?? (female ? "Dresses" : "Complete outfits"), icon: "outfits",
-      description: dorian ? "A fitted shirt, trousers, leather belt and shoes. Customize each piece's color."
-        : preset?.outfit?.description ?? OUTFIT_DESCRIPTIONS[item.id], pieces: "outfit",
+      description: preset?.outfit?.description ?? (dorian ? "A fitted shirt, trousers, leather belt and shoes. Customize each piece's color."
+        : OUTFIT_DESCRIPTIONS[item.id]), pieces: "outfit",
       selected: installed && selected, color: item.jacket, accent: item.trim, focus: preset ? "Full body" : undefined,
       unavailable: installed ? undefined : "Pack not installed",
-      remove: selected && preset ? () => onTryOn(setWardrobeRemoval(choice, "dress", true)) : undefined,
+      remove: selected && preset && !preset.nativeRig ? () => onTryOn(setWardrobeRemoval(choice, "dress", true)) : undefined,
       preview: installed ? { kind: "outfit", choice: outfitChoice(item.id) } : undefined,
       choose: installed ? () => onPreviewOutfit(outfitChoice(item.id)) : undefined,
       clear: !wardrobe && outfit.id === item.id && outfit.id !== character.outfits[0].id
@@ -311,14 +311,20 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
     focusView("Full body");
   }
 
-  function starterItem(piece: "shirt" | "pants" | "belt" | "shoes", label: string, section: string, icon: Icon, layer: ClothingLayer): Item[] {
-    return dorian ? [{ id: `starter-${piece}`, label, section, icon, layer, selected: true, included: true,
-      description: "Part of the starter outfit. Customize its color.", pieces: [piece], focus: piece,
+  const originalOutfit = getWardrobeGarment(look.garments?.dress);
+  function nativeItem(piece: ClothingPiece, label: string, section: string, icon: Icon, layer: ClothingLayer): Item[] {
+    const original = originalOutfit?.nativeRig === "rook-dorian-v1";
+    const shown = original ? originalOutfit.pieces?.includes(piece) : ["shirt", "pants", "belt", "shoes"].includes(piece);
+    return dorian && shown ? [{ id: `${original ? originalOutfit.id : "starter"}-${piece}`,
+      label: original ? piece === "collar" ? "Original tie" : `Original ${clothingPieceLabel(piece).toLowerCase()}` : label,
+      section, icon, layer, selected: true, included: true,
+      description: original ? `Included with ${originalOutfit.label}. Change the complete outfit to keep its original fit.`
+        : "Part of the starter outfit. Customize its color.", pieces: [piece], focus: piece,
       preview: { kind: "outfit", choice, piece } }] : [];
   }
 
   const allItems: Record<Category, Item[]> = {
-    outfits: completeOutfits,
+    outfits: [...completeOutfits, ...nativeItem("coat", "Coat", "Coats", "outfits", "Overwear")],
     saved: [],
     underwear: female ? UNDERWEAR_PIECES.map((item): Item => {
       const revealed = pieces.includes(item);
@@ -359,9 +365,9 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
           ? next => ({ ...next, wardrobeTrial: undefined, wardrobeEase: undefined }) : undefined,
       };
     }) : [],
-    tops: starterItem("shirt", "Starter shirt", "Shirts", "tops", "Middle"),
-    bottoms: [], trousers: starterItem("pants", "Starter trousers", "Trousers", "trousers", "Outer"),
-    footwear: female ? [] : dorian ? starterItem("shoes", "Starter shoes", "Shoes", "footwear", "Overwear") : [{ id: "outfit-shoes", label: "Outfit boots", section: "Shoes", icon: "footwear", selected: !removedClothing.includes("shoes"),
+    tops: nativeItem("shirt", "Starter shirt", "Shirts", "tops", "Middle"),
+    bottoms: [], trousers: nativeItem("pants", "Starter trousers", "Trousers", "trousers", "Outer"),
+    footwear: female ? [] : dorian ? nativeItem("shoes", "Starter shoes", "Shoes", "footwear", "Overwear") : [{ id: "outfit-shoes", label: "Outfit boots", section: "Shoes", icon: "footwear", selected: !removedClothing.includes("shoes"),
       preview: { kind: "outfit", choice: setWardrobeRemoval(choice, "shoes", false), piece: "shoes" },
       pieces: ["shoes"], included: true, layer: "Overwear", focus: "shoes",
       choose: removedClothing.includes("shoes") ? () => onTryOn(setWardrobeRemoval(choice, "shoes", false)) : undefined }],
@@ -369,7 +375,8 @@ export function DressingRoom({ choice, equippedChoice = choice, onChange, onPrev
       : hasAuthoredMale ? [] : options("headwear", "Hats", "headwear"),
     bows: [],
     glasses: options("glasses", "Glasses", "glasses"),
-    harnesses: [], belts: starterItem("belt", "Starter belt", "Belts", "belt", "Overwear"), bracers: [],
+    harnesses: nativeItem("harness", "Harness", "Harnesses", "harness", "Overwear"),
+    belts: [...nativeItem("belt", "Starter belt", "Belts", "belt", "Overwear"), ...nativeItem("collar", "Tie", "Ties", "belt", "Overwear")], bracers: [],
     props: [
       { id: "empty-hands", label: "Empty hands", section: "Handheld props", icon: "props", focus: "Hands", selected: !choice.prop, choose: () => onPreviewProp({ ...choice, prop: undefined }) },
       { id: "shop-bag", label: "Shop bag", section: "Handheld props", icon: "props", focus: "bag", description: "Carry a shop bag to use the bag emotes.", pieces: ["bag"], selected: choice.prop === "shop-bag", choose: () => onPreviewProp({ ...choice, prop: "shop-bag" }),

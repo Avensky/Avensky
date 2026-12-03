@@ -252,9 +252,7 @@ jobs:
         run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/tech-yard.test.mjs
       - name: Verify game master permissions and world selection
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml game_master_
-      - name: Verify saved body customization
-        run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml body_tattoo_is_optional
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml cosmetics_and_hair_zones_validate_and_round_trip
+      - name: Verify character customization and server regressions
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet

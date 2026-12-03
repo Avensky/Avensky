@@ -40,7 +40,8 @@ function assetDefines(release: StagingRelease | null) {
   }]));
 
   const dressingRoomImports: { id: string; url: string; mobileUrl?: string; revisionUrl?: string; retired?: boolean }[] =
-    [wardrobeCatalogFile, discoveredWardrobeCatalogFile, new URL("../packages/wardrobe-catalog/fitted-garments.json", import.meta.url)]
+    [wardrobeCatalogFile, discoveredWardrobeCatalogFile, new URL("../packages/wardrobe-catalog/fitted-garments.json", import.meta.url),
+      new URL("../packages/wardrobe-catalog/rook-original-outfits.json", import.meta.url)]
       .flatMap(file => JSON.parse(readFileSync(file, "utf8")));
   const activeImports = dressingRoomImports.filter(item => !item.retired);
   const garmentFile = (url: string) => new URL(`./public${url}`, import.meta.url);

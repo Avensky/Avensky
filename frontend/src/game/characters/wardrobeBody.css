@@ -1,17 +1,19 @@
-.character-page--body .character-body-style.menu-panel-frame {
+.character-page--editor.character-page--body .character-body-style {
+  display: flex;
+  flex-direction: column;
   align-self: stretch;
   justify-content: flex-start;
+  min-width: 0;
   min-height: 0;
   overflow: clip;
   padding: clamp(.4rem, 1.2vw, 1rem);
   gap: clamp(.3rem, .9vh, .65rem);
+  pointer-events: auto;
+  touch-action: pan-y;
+  text-shadow: 0 1px 4px #000;
 }
-.wardrobe-body-heading, .wardrobe-groom-amount, .wardrobe-groom-amount > div {
+.wardrobe-groom-amount, .wardrobe-groom-amount > div {
   display: flex; align-items: center; gap: .5rem;
-}
-.wardrobe-body-heading { flex: none; }
-.wardrobe-body-heading h2 {
-  margin: 0; font-size: calc(clamp(1.15rem, 2.5vw, 1.8rem) * var(--menu-text-scale, 1)); line-height: 1.18;
 }
 .wardrobe-body-back {
   display: grid; place-items: center; width: 44px; min-height: 44px;
@@ -43,8 +45,8 @@
 .wardrobe-body-category, .character-body-style .wardrobe-tattoo-options .creator-option {
   --frame-cut-tl: clamp(12px, 1.7vw, 24px);
   --frame-top-cut: 4px; --frame-bottom-cut: 4px;
-  --frame-line-color: var(--app-line);
-  border: 0; padding: 0; background: var(--app-raised); color: var(--app-text);
+  --frame-line-color: var(--garage-menu-line, var(--app-line));
+  border: 0; padding: 0; background: var(--garage-menu-row, var(--app-raised)); color: var(--garage-menu-ink, var(--app-text));
 }
 .wardrobe-body-category {
   display: grid; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch;
@@ -91,17 +93,15 @@
   .character-page--editor.character-page--body {
     --inspector-width: clamp(320px, 44%, 40rem);
   }
-  .character-page--body .character-body-style.menu-panel-frame {
-    align-self: start; max-height: 100%;
-  }
-  .character-body-style .wardrobe-body-options, .character-body-style .creator-preview-field {
-    flex: 0 1 auto;
-  }
+  .character-page--body .character-body-style { max-height: 100%; }
   .wardrobe-body-picture { aspect-ratio: 1.2; }
 }
 @media (orientation: portrait) and (max-width: 760px) {
   .character-page--editor.character-page--body:has(.creator-hairstyles, .hairstyle-detail, .creator-color-options) {
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 42%) auto;
+  }
+  .character-page--editor.character-page--body:has(.creator-eye-field) {
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 52%) auto;
   }
   .wardrobe-body-grid:has(.wardrobe-body-category) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

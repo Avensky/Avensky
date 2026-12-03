@@ -60,7 +60,7 @@ test('rig, animation and material role variants never share incompatible morphs'
     actor(source, { material: 'MAT_LashBrow' }), actor(source.clone())];
   try {
     assert.equal(new Set(actors.map(({ mesh }) => mesh.geometry)).size, actors.length);
-    assert.deepEqual(Object.keys(actors[2].mesh.morphTargetDictionary), ['vesper-soft-contour']);
+    assert.deepEqual(Object.keys(actors[2].mesh.morphTargetDictionary), ['vesper-soft-contour', 'vesper-defined-contour']);
     assert.deepEqual(Object.keys(actors[1].mesh.morphTargetDictionary), ['smile', 'brow', 'blink']);
     assert.notDeepEqual([...actors[0].mesh.geometry.morphAttributes.position[0].array],
       [...actors[3].mesh.geometry.morphAttributes.position[0].array]);

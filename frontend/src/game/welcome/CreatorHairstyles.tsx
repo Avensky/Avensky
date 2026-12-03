@@ -143,14 +143,15 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
           src={photo} width={320} height={320} loading="lazy" decoding="async" alt="" /></span>
       : <ProfilePortrait choice={portraits[index]} welcomePreview={scope} hairstylePreview />;
   }
-  const featuredId = detailId ?? (!catalog ? inspectedStyle : undefined);
+  // Creation already shows the live character. Reserve the extra portrait for
+  // an inspected wardrobe item, where it accompanies Equip/Discard.
+  const featuredId = catalog ? detailId : undefined;
   const featuredIndex = styles.findIndex(style => style.id === featuredId);
   const featured = featuredIndex < 0 ? null : <div className="hairstyle-detail-picture chamfered-frame" data-hairstyle-portrait={featuredId}>
     {portrait(styles[featuredIndex], featuredIndex)}
   </div>;
   return <div className={detailId ? "creator-preview-field hairstyle-detail" : "creator-preview-field"}>
     {detailId ? featured : <div className={catalog ? "hairstyle-browser" : "hairstyle-browser creator-hairstyle-browser"}>
-      {featured}
       <div className="creator-hairstyle-choices">
         <div className="creator-options creator-hairstyles" role="group" aria-label="Hairstyles" data-controller-row data-controller-columns="auto">
           {styles.map((style, index) => {

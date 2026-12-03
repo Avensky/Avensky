@@ -3,7 +3,7 @@ export const NATIVE_IRIS_REFERENCE = "#68422b";
 
 /** Recolor the authored fibers; keep the artist's pupil, rim and catchlights. */
 export const AUTHORED_IRIS_TINT_GLSL = `
-  vec3 tintAuthoredIris(vec3 sourceRgb, vec3 targetRgb, vec3 referenceRgb) {
+  vec3 tintIrisPigment(vec3 sourceRgb, vec3 targetRgb, vec3 referenceRgb, float neutralPigment) {
     vec3 source = clamp(sourceRgb, vec3(0.0), vec3(1.0));
     vec3 target = clamp(targetRgb, vec3(0.001), vec3(0.999));
     vec3 reference = clamp(referenceRgb, vec3(0.001), vec3(0.999));
@@ -17,10 +17,13 @@ export const AUTHORED_IRIS_TINT_GLSL = `
     float chroma = (brightest - darkest) / max(brightest, 0.00001);
     float detail = dot(source, vec3(0.2126, 0.7152, 0.0722));
     // Neutral reflections and the deep pupil/rim remain the original pixels.
-    float pigment = smoothstep(0.04, 0.20, chroma)
+    float pigment = mix(smoothstep(0.04, 0.20, chroma), 1.0, neutralPigment)
       * smoothstep(0.002, 0.018, detail)
       * (1.0 - smoothstep(0.45, 0.90, darkest));
     return mix(sourceRgb, transferred, pigment);
+  }
+  vec3 tintAuthoredIris(vec3 sourceRgb, vec3 targetRgb, vec3 referenceRgb) {
+    return tintIrisPigment(sourceRgb, targetRgb, referenceRgb, 0.0);
   }
 `;
 
@@ -35,16 +38,21 @@ const rgb = (hex: string) => [1, 3, 5].map(offset => fromSrgb(parseInt(hex.slice
 
 /** The same linear-light transfer as the actor shader, for cached 2D thumbnails. */
 export function tintNativeIrisPixels(source: Uint8ClampedArray, color: string): Uint8ClampedArray {
+  return tintIrisPixels(source, color, NATIVE_IRIS_REFERENCE);
+}
+
+/** Authored gray irises have neutral pigment too; bright glints and pupils stay intact. */
+export function tintIrisPixels(source: Uint8ClampedArray, color: string, referenceColor: string, neutralPigment = false): Uint8ClampedArray {
   const output = source.slice();
-  if (!/^#[\da-f]{6}$/i.test(color)) return output;
-  const reference = rgb(NATIVE_IRIS_REFERENCE), target = rgb(color).map(value => clamp(value, .001, .999));
+  if (!/^#[\da-f]{6}$/i.test(color) || !/^#[\da-f]{6}$/i.test(referenceColor)) return output;
+  const reference = rgb(referenceColor).map(value => clamp(value, .001, .999)), target = rgb(color).map(value => clamp(value, .001, .999));
   const gain = target.map((value, i) => value * (1 - reference[i]) / (reference[i] * (1 - value)));
   for (let offset = 0; offset < source.length; offset += 4) {
     const red = fromSrgb(source[offset] / 255), green = fromSrgb(source[offset + 1] / 255), blue = fromSrgb(source[offset + 2] / 255);
     const brightest = Math.max(red, green, blue), darkest = Math.min(red, green, blue);
     const chroma = (brightest - darkest) / Math.max(brightest, .00001);
     const detail = .2126 * red + .7152 * green + .0722 * blue;
-    const pigment = smooth(.04, .20, chroma) * smooth(.002, .018, detail) * (1 - smooth(.45, .90, darkest));
+    const pigment = (neutralPigment ? 1 : smooth(.04, .20, chroma)) * smooth(.002, .018, detail) * (1 - smooth(.45, .90, darkest));
     if (pigment === 0) continue;
     for (let channel = 0; channel < 3; channel++) {
       const value = channel === 0 ? red : channel === 1 ? green : blue;

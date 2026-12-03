@@ -1,0 +1,104 @@
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { GameButton } from "../../components/GameButton";
+import { SecondaryTabRow } from "../../components/menus/SecondaryTabRow";
+import { assetAvailable } from "../../assets/runtimeAssets";
+import type { MenuAction } from "../../controls/inputRouting";
+import { useTextKeyboardStore } from "../../store/text/keyboardStore";
+import { characterAppearance, type CharacterAppearance, type CharacterChoice } from "../characters/characterCatalog";
+import { authoredEye } from "../characters/authoredEyes";
+import { EyeAppearancePreview } from "../characters/EyeAppearancePreview";
+import { EYE_COLORS, EYE_TYPES, eyeAppearancePatch, resolveEyeAppearance, type EyeChannel } from "../characters/eyeAppearance";
+import { CreatorOption } from "./CreatorOption";
+import "./creatorColors.css";
+import "./creatorEyes.css";
+
+const channels = ["eye_type", "eye_color"] as const;
+const labels = { eye_type: "Eye type", eye_color: "Eye color" };
+
+/** Shared by creation and Wardrobe: changing one eye channel retains the other. */
+export function CreatorEyes({ choice, onChoice, busy = false, onContinue, wardrobe = false }: {
+  choice: CharacterChoice; onChoice: (next: CharacterChoice, change: Partial<CharacterAppearance>) => void;
+  busy?: boolean; onContinue?: () => void; wardrobe?: boolean;
+}) {
+  const [channel, setChannel] = useState<EyeChannel>("eye_type");
+  const id = useId();
+  const group = useRef<HTMLDivElement>(null);
+  const restoringFocus = useRef(false);
+  const appearance = characterAppearance(choice);
+  const current = resolveEyeAppearance(appearance);
+  const values = channel === "eye_type" ? EYE_TYPES : EYE_COLORS;
+  const active = channel === "eye_type" ? current.type : current.color;
+  const typeLabel = EYE_TYPES.find(option => option.id === current.type)?.label;
+  const colorLabel = EYE_COLORS.find(option => option.id === current.color)?.label;
+
+  function focusSelected() {
+    if (group.current?.closest("[inert]")) return;
+    const selected = group.current?.querySelector<HTMLElement>('[aria-pressed="true"]:not([aria-disabled="true"])')
+      ?? group.current?.querySelector<HTMLElement>('[data-creator-option]:not([aria-disabled="true"])');
+    restoringFocus.current = true;
+    selected?.focus({ preventScroll: true });
+    restoringFocus.current = false;
+  }
+  function openChannel(next: EyeChannel) {
+    if (busy) return;
+    if (channel === next) focusSelected();
+    else setChannel(next);
+  }
+  useLayoutEffect(focusSelected, [channel]);
+  const cycle = useEffectEvent((event: Event) => {
+    const action = (event as CustomEvent<MenuAction>).detail;
+    if (busy || group.current?.closest("[inert]") || useTextKeyboardStore.getState().session) return;
+    if (action === "previous_option" || action === "next_option") openChannel(channel === "eye_type" ? "eye_color" : "eye_type");
+  });
+  useEffect(() => {
+    // Wardrobe reserves triggers for moving between toolbars and reaches these
+    // tabs with arrows; creator forwards trigger/1/3 actions here once.
+    if (wardrobe) return;
+    window.addEventListener("avenlab:panel-action", cycle);
+    return () => window.removeEventListener("avenlab:panel-action", cycle);
+  }, [wardrobe]);
+
+  function pick(value: string) {
+    const type = authoredEye(channel === "eye_type" ? value : current.type);
+    if (busy || (type && !assetAvailable(type.url)) || active === value) return;
+    const patch = eyeAppearancePatch(appearance, channel, value);
+    onChoice({ ...choice, appearance: { ...(choice.appearance ?? appearance), ...patch } }, patch);
+  }
+  function confirm() {
+    if (channel === "eye_type") openChannel("eye_color");
+    else onContinue?.();
+  }
+
+  return <>
+    <SecondaryTabRow navigation={wardrobe ? "arrows" : "triggers"}
+      className="creator-color-channels creator-eye-channels" aria-label="Eye settings">
+      {channels.map(key => <GameButton key={key} variant="custom" role="tab" data-creator-channel={key}
+        id={id + key} aria-selected={channel === key} aria-controls={id + "-eyes"} disabled={busy}
+        onPress={() => openChannel(key)}>{labels[key]}</GameButton>)}
+    </SecondaryTabRow>
+    <div id={id + "-eyes"} className="creator-preview-field creator-eye-field" data-color-field={channel}
+      role="tabpanel" aria-labelledby={id + channel}>
+      <div ref={group} key={channel} className="creator-options creator-color-options creator-appearance-options creator-eye-options"
+        data-controller-row data-controller-columns="auto" role="group" aria-label={labels[channel] + " options"}>
+        {values.map(option => {
+          const preview = { ...appearance, ...eyeAppearancePatch(appearance, channel, option.id) };
+          const type = authoredEye(resolveEyeAppearance(preview).type);
+          const unavailable = Boolean(type && !assetAvailable(type.url));
+          const color = "color" in option && typeof option.color === "string" ? option.color : undefined;
+          return <CreatorOption key={option.id} id={option.id} label={option.label} selected={active === option.id}
+            className="creator-appearance-card" hideTooltip busy={busy || unavailable}
+            onFocusOption={() => { if (onContinue && !restoringFocus.current) pick(option.id); }}
+            onPick={() => pick(option.id)} onConfirm={onContinue ? confirm : undefined}>
+            <span className="creator-appearance-picture">
+              <EyeAppearancePreview appearance={preview} characterId={choice.id} />
+              {color && <span className="creator-appearance-color" aria-hidden="true" style={{ backgroundColor: color }} />}
+            </span>
+            <span className="creator-appearance-label">{option.label}</span>
+            {unavailable && <small className="creator-appearance-status">Unavailable</small>}
+          </CreatorOption>;
+        })}
+      </div>
+      <span className="creator-preview-caption creator-eye-caption">{typeLabel} · {colorLabel}</span>
+    </div>
+  </>;
+}

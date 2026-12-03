@@ -1,8 +1,9 @@
 import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
-import { driverFaceTargets, faceMesh, FACE_SHAPES, VESPER_SOFT_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
-import { createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { driverFaceTargets, faceMesh, FACE_SHAPES, FACE_LOOKS, VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
+import { AUTHORED_IRIS_TINT_GLSL, authoredEye, createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { resolveEyeAppearance } from "./eyeAppearance";
 export { driverEyeFit, driverFaceTargets, VILLAGER_EYES } from "./driverFaceRig";
 
 const softBand = (distance: number, inner: number, outer: number) => 1 - MathUtils.smoothstep(distance, inner, outer);
@@ -14,6 +15,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const irisDarkness = { value: 0 };
   const authoredMap = { value: null as Texture | null };
   const authoredStrength = { value: 0 };
+  const authoredTintStrength = { value: 0 };
+  const authoredReference = { value: new Color() };
   const irisMaterials: MeshStandardMaterial[] = [];
   const browColor = { value: new Color() };
   const browStrength = { value: 0 };
@@ -101,7 +104,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
     const iris = material.name === (female ? "MAT_Details" : "MAT_Eyes");
     if (!iris && material.name !== "MAT_LashBrow") continue;
     if (iris) irisMaterials.push(material);
-    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v1" : "villager-brow";
+    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v2" : "villager-brow";
     material.onBeforeCompile = shader => {
       shader.uniforms.faceTint = iris ? irisColor : browColor;
       shader.uniforms.eyeCenter = { value: new Vector2(fit.x, fit.y) };
@@ -110,6 +113,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       shader.uniforms.browStrength = browStrength;
       shader.uniforms.authoredEyeMap = authoredMap;
       shader.uniforms.authoredEyeStrength = authoredStrength;
+      shader.uniforms.authoredEyeTintStrength = authoredTintStrength;
+      shader.uniforms.authoredEyeReference = authoredReference;
       shader.uniforms.authoredEyeFront = { value: fit.z - .004 };
       shader.vertexShader = "varying vec3 vFaceBind;\n" + shader.vertexShader.replace(
         "#include <begin_vertex>", "#include <begin_vertex>\nvFaceBind = position;",
@@ -122,8 +127,10 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
         uniform float browStrength;
         uniform sampler2D authoredEyeMap;
         uniform float authoredEyeStrength;
+        uniform float authoredEyeTintStrength;
+        uniform vec3 authoredEyeReference;
         uniform float authoredEyeFront;
-        ` + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
+        ` + (iris ? AUTHORED_IRIS_TINT_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
           #include <map_fragment>
           vec2 eye = (vec2(abs(vFaceBind.x), vFaceBind.y) - eyeCenter) / irisRadius;
           float radial = length(eye);
@@ -142,6 +149,8 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
               vFaceBind.y - eyeCenter.y) / irisRadius;
             vec2 eyeUv = vec2(0.5) + vec2(authoredEye.x, -authoredEye.y) * 0.203;
             vec3 originalPigment = texture2D(authoredEyeMap, eyeUv).rgb;
+            vec3 selectedPigment = tintIrisPigment(originalPigment, faceTint, authoredEyeReference, 1.0);
+            originalPigment = mix(originalPigment, selectedPigment, authoredEyeTintStrength);
             float front = step(authoredEyeFront, vFaceBind.z);
             diffuseColor.rgb = mix(diffuseColor.rgb, originalPigment, irisMask * front);
           }
@@ -165,13 +174,18 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       material.envMapIntensity = env * MathUtils.lerp(1, .15, darkness);
     }
   }
-  const selection = createAuthoredEyeSelection(texture => {
+  const selection = createAuthoredEyeSelection((texture, look) => {
+    const eyes = resolveEyeAppearance(look.appearance);
     authoredMap.value = texture;
     authoredStrength.value = 1;
+    authoredReference.value.set(authoredEye(eyes.type)?.color ?? "#8a7347");
+    authoredTintStrength.value = eyes.color === "original" ? 0 : 1;
+    irisColor.value.set(look.iris);
     updateCorneas(0);
   }, look => {
     authoredMap.value = null;
     authoredStrength.value = 0;
+    authoredTintStrength.value = 0;
     irisColor.value.set(look.iris);
     const { r, g, b } = irisColor.value;
     irisDarkness.value = 1 - MathUtils.smoothstep(.2126 * r + .7152 * g + .0722 * b, .045, .145);
@@ -213,10 +227,11 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
       const brow = new Float32Array(positions.count * 3);
       const blink = new Float32Array(positions.count * 3);
       const contour = alternative ? new Float32Array(positions.count * 3) : undefined;
+      const defined = alternative ? new Float32Array(positions.count * 3) : undefined;
       for (let i = 0; i < positions.count; i++) {
         const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
         const side = Math.abs(x), offset = i * 3;
-        if (contour) {
+        if (contour && defined) {
           const forward = MathUtils.smoothstep(z, .046, .078);
           const jaw = softBand(Math.abs(y - 1.487), .007, .024) * softBand(Math.abs(side - .047), .013, .029)
             * MathUtils.smoothstep(z, .025, .054);
@@ -226,6 +241,16 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
           contour[offset] = Math.sign(x) * (.0062 * cheek + .0015 * jaw) - .10 * x * nose;
           contour[offset + 1] = .0015 * cheek - .0008 * chin;
           contour[offset + 2] = .004 * cheek - .0055 * nose + .0025 * chin;
+          // A narrower cheek and broader, slightly longer jaw. The eye sockets,
+          // mouth seam and scalp retain their authored fit on all three looks.
+          const mouth = 1 - softBand(Math.abs(y - fit.lip), .008, .020) * softBand(side, .024, .040);
+          const definedCheek = softBand(Math.abs(y - 1.526), .004, .030) * softBand(Math.abs(side - .047), .006, .032)
+            * (1 - MathUtils.smoothstep(y, 1.542, 1.551)) * forward * mouth;
+          const definedJaw = softBand(Math.abs(y - 1.487), .004, .030) * softBand(Math.abs(side - .047), .006, .033)
+            * MathUtils.smoothstep(z, .025, .054) * mouth;
+          defined[offset] = Math.sign(x) * (-.0022 * definedCheek + .0035 * definedJaw + .0012 * chin) + .05 * x * nose;
+          defined[offset + 1] = .0010 * definedCheek - .0018 * chin;
+          defined[offset + 2] = -.0008 * definedCheek + .0014 * nose + .0020 * chin;
         }
         if (!animate) continue;
         const front = MathUtils.smoothstep(z, fit.z - .024, fit.z - .005);
@@ -252,8 +277,8 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
 
       const geometry = mesh.geometry.clone();
       geometry.morphTargetsRelative = true;
-      const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR] : [])];
-      const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour ? [contour] : [])];
+      const shapeNames = [...(animate ? FACE_SHAPES : []), ...(contour ? [VESPER_SOFT_CONTOUR, VESPER_DEFINED_CONTOUR] : [])];
+      const offsets = [...(animate ? [smile, brow, blink] : []), ...(contour && defined ? [contour, defined] : [])];
       geometry.morphAttributes.position = offsets.map((offsets, i) => {
         const attribute = new Float32BufferAttribute(offsets, 3);
         attribute.name = shapeNames[i];
@@ -269,8 +294,10 @@ export function addVillagerFaceShapes(root: Object3D, female = true, animate = t
 }
 
 export function prepareVillagerFaceLook(root: Object3D) {
-  const targets = driverFaceTargets(root, VESPER_SOFT_CONTOUR);
+  const looks = FACE_LOOKS.map(id => ({ id, targets: driverFaceTargets(root, id) }));
   return (shape: string | undefined) => {
-    for (const { mesh, index } of targets) mesh.morphTargetInfluences![index] = shape === VESPER_SOFT_CONTOUR ? 1 : 0;
+    for (const { id, targets } of looks) {
+      for (const { mesh, index } of targets) mesh.morphTargetInfluences![index] = shape === id ? 1 : 0;
+    }
   };
 }

@@ -71,7 +71,7 @@ function appearance(value: unknown, character: string): boolean {
     if (entry === undefined) continue;
     if (field === "color" && hex(entry)) continue;
     if (field === "hair" && fittedHair.some(item => item.id === entry && (item.characterId ?? "mara-vega") === character)) continue;
-    if (!options.some(item => item.id === entry) || (field === "face_shape" && !female && entry !== "original")) return false;
+    if (!options.some(item => item.id === entry && (!("characterId" in item) || !item.characterId || item.characterId === character))) return false;
   }
   if (!optional(value.accent, hex) || !optional(value.hair_palette, palette)
     || !optional(value.item_colors, colors => itemColors(colors, character))

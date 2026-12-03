@@ -1,6 +1,6 @@
 # Dorian / SpyMan original looks
 
-Updated 2026-12-02. The seven numbered source FBXs are complete native outfit
+Updated 2026-12-03. The seven numbered source FBXs are complete native outfit
 assemblies. This record preserves their provenance and private archive status.
 The [compact manifest](dorian-original-looks.json) records their exact source
 filenames, SHA-256 values, byte lengths, geometry counts and rig variants. It is
@@ -20,8 +20,8 @@ contract, the key handoff, or any saved player career. The existing
 | Reconstructed materials | Supplied maps and explicit fallback choices documented; original-engine appearance is unverified |
 | Private editable native master | Reopened seven scenes; source fingerprints unchanged and all 27 used images packed |
 | Private all-influence archive GLBs | All seven final native files passed the local structural and bone-support audit; exact hashes and byte lengths are in the compact manifest |
-| Original-look runtime registration | None; archived candidates only |
-| Private upload | Owner authorized; remote delivery and readback remain unverified because the execution environment restricted the upload |
+| Rook wardrobe derivatives | Seven complete native outfit derivatives use the existing wardrobe catalog and player rig; see the separate runtime record below |
+| Private upload | All seven Rook derivatives have matching full GET/size/SHA-256 receipts for both digest and named copies; this does not establish delivery of the all-influence archive files |
 | Physical-device and full-world review | Not performed for these original looks |
 
 The private evidence records are `native_variants_manifest.json`,
@@ -157,13 +157,59 @@ and collision review. The separate look 01 experiment is named
 `dorian-original-01-top4-experimental.glb`; it is excluded from the seven native
 archives and is not registered for runtime use.
 
-## Delivery and future admission
+## Rook wardrobe derivatives
 
-The owner authorized private storage upload and source-safe GitHub changes.
-Upload and remote hash readback are still unverified because the execution
-environment restricted network approval. A local archive, a merged document,
-or a successful frontend deployment cannot establish private model delivery.
-No original-look asset URL is added to the runtime catalogs by this record.
+The playable Rook (`jules-okafor`, `rook-dorian-v1`) can use all seven original
+outfit assemblies as complete wardrobe choices. The metadata catalog is
+[`rook-original-outfits.json`](../../packages/wardrobe-catalog/rook-original-outfits.json).
+The reproducible exporter is
+[`export_original_outfits.py`](../../scripts/characters/rook/export_original_outfits.py).
+The source FBXs, full-weight archives, private textures and initial Uri export
+remain separate. These derivatives retain each assembly's native garments,
+matching cut body, jeans and shoes; they omit donor heads/hair and bind to the
+current Rook's independently owned skeleton. The selected head, hair, face
+appearance and compatible props therefore survive an outfit change.
+
+The adapter validates the complete-outfit marker, native rig, expected garment
+pieces and exactly one cut body before hiding any starter mesh. An invalid or
+failed candidate leaves the current actor visible. Binding uses actor-relative
+transforms and the donor inverse bind matrices, with a new skeleton palette for
+each actor. Source geometries remain immutable. Outfit materials retain their
+authored maps and receive independent per-piece dyes; the cut body uses that
+actor's skin material. Selecting a complete native outfit does not advertise
+arbitrary combinations with the fitted starter shirt or female garments.
+
+The seven runtime objects were published using the same private pack and
+conditional sender as the female wardrobe. [PR #313](https://github.com/Avensky/Avensky/pull/313)
+prepared their exact catalog and scoped issuer, and
+[run 47119936205](https://github.com/Avensky/Avensky/actions/runs/47119936205)
+issued the encrypted ticket at main commit
+`0f2e85075c86ef891c724afa470564f7127d4549`. The subsequent sender completed full
+GET/byte-length/SHA-256 checks of all fourteen destinations: seven immutable
+`staging/objects/<sha256>` keys and their readable
+`staging/objects/outfits/rook-originals/<label>--<digest-prefix>.glb` copies.
+Exact bytes and digests live in the catalog. The source directory and sender
+receipt remain private. Ticket issuance alone is not that upload receipt.
+
+Local production-code validation covered all seven outfits in three-quarter
+views, plus long-coat side, back and raised-arm views. The maximum measured
+rest-pose bind discrepancy was below `2.8e-7` meters. All twenty production
+emote pose samples produced finite transforms. The inspected views showed no
+rest-pose body clipping, detached hands or neck gaps and returned no WebGL
+errors. These checks cover the new runtime derivatives, not the old
+`dorian-original-01-top4-experimental.glb` experiment.
+
+Physical-phone frame times, full-world collisions, coat simulation and a
+two-player network session were not measured. Staging deployment and a local
+production-code fixture are separate evidence. The source contains no coat
+physics or animations; it uses the player's existing motion system.
+
+## Uri selection and archive admission
+
+The all-influence native archives remain private preservation files. Their
+upload has not been established by the Rook derivative receipts. A local
+archive, catalog or successful frontend deployment cannot establish delivery
+of a different byte stream.
 
 Before selecting any original look for Uri, verify the final private files and
 their exact hashes, choose a target-runtime skinning policy, author and check

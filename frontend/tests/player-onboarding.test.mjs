@@ -58,6 +58,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
       assert.equal(characterAuditionSamples(voice.id).some(brother), Object.hasOwn(locales, voice.id));
     }
     const { isEquippableOutfit, installedHairStyles } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { commitRookVisual } = await vite.ssrLoadModule("/src/game/characters/rookVisualState.ts");
     const { listenForMenuInput, reportMenuDevice }=await vite.ssrLoadModule("/src/controls/activeMenuDevice.ts");
     const { useTextKeyboardStore: keyboard }=await vite.ssrLoadModule("/src/store/text/keyboardStore.ts");
     const client=await vite.ssrLoadModule("/src/net/socialClient.ts");
@@ -163,7 +164,9 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
       assert.equal(caption.textContent.trim(), label);
       assert.ok(caption.firstElementChild.matches(".creator-panel-title"), "the preview name uses the themed creator title");
       assert.equal(caption.nextElementSibling, next(), "the name sits directly above Continue");
-      assert.equal(document.querySelector(".creator-panel").textContent.includes(label), false, "the visible name only appears in the footer");
+      if (document.querySelector(".creator-hairstyle-browser")) {
+        assert.equal(document.querySelector(".creator-panel").textContent.includes(label), false, "the gallery name stays outside the scrolling options");
+      } else assertCreatorHeading(label);
     };
     const select = async name => {
       const item = ["Continue", "Create character"].includes(name) ? next() : button(name) ?? secondaryTabs().find(tab => tab.textContent === name);
@@ -174,22 +177,22 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
         item.dispatchEvent(tap);
       });
     };
-    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyebrow color", "Eyes", "Makeup", "Personality"]);
+    assert.deepEqual(steps().map(stepName), ["Gender", "Looks", "Skin tone", "Hairstyle", "Hair color", "Eyebrow color", "Eyes", "Makeup", "Voice", "Personality"]);
     assert.equal(activeStep(), "Gender");
     assert.equal(previews.at(-1).choice.appearance.hair, "Village_Braid_01");
     assert.equal(previews.at(-1).creatorFrame, "body");
     assert.equal(previews.at(-1).creatorEmotes, "basic");
     await jumpTo("Hairstyle");
     assertPreviewCaption("Classic Braid");
-    const featuredHair = () => document.querySelector("[data-hairstyle-portrait]").dataset.hairstylePortrait;
-    assert.equal(featuredHair(), "Village_Braid_01");
+    const featuredHair = () => document.querySelector("[data-hairstyle-portrait]");
+    assert.equal(featuredHair(), null, "creation uses its live actor instead of a duplicate hairstyle portrait");
     assert.equal(button("Natural"), undefined, "Vesper offers the finished bonneted braid instead of Natural");
     assert.equal(button("Close crop"), undefined, "the retired cap is never offered as a new cut");
     assert.equal(button("Side-swept short"), undefined);
     assert.ok(!button("Loose Curl Mane"), "retired Curly fits stay out of the picker");
     await select("Space Buns & Loose Waves");
     assertHairstyleCaption("Space Buns & Loose Waves");
-    assert.equal(featuredHair(), "Space_Buns");
+    assert.equal(featuredHair(), null);
     assert.equal(previews.at(-1).choice.appearance.hair, "Space_Buns");
     assert.equal(document.querySelector('[aria-label="Hairstyle options"]'), null);
     assert.equal(document.activeElement, button("Back to hairstyle gallery"));
@@ -210,18 +213,16 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.ok(document.querySelector('[aria-label="Hairstyles"]'), "focus previews a cut without opening details");
     await act(async () => panelAction("activate"));
     assertHairstyleCaption(flora.label);
-    assert.equal(featuredHair(), flora.id);
-    const portrait = () => document.querySelector("[data-hairstyle-portrait] img").getAttribute("src");
-    const braidOn = portrait();
+    assert.equal(featuredHair(), null);
     await act(async () => panelAction("right"));
     assert.equal(document.activeElement, button("Crown braid"));
     await act(async () => panelAction("activate"));
     assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, false);
     assert.equal(button("Crown braid").getAttribute("aria-pressed"), "false");
-    assert.notEqual(portrait(), braidOn, "the large preview reflects removal");
+    assert.equal(featuredHair(), null, "grooming edits remain visible on the single live actor");
     await act(async () => panelAction("activate"));
     assert.equal(button("Crown braid").getAttribute("aria-pressed"), "true");
-    assert.equal(portrait(), braidOn, "the same toggle puts the braid back on");
+    assert.equal(previews.at(-1).choice.appearance.hair_groom.crown_braid, true, "the same toggle puts the braid back on");
     await act(async () => panelAction("activate"));
     await act(async () => panelAction("right"));
     assert.equal(document.activeElement, next());
@@ -238,6 +239,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     await select("Classic Braid");
     await jumpTo("Gender");
     const focusedGender = document.activeElement;
+    assert.equal(focusedGender, button("Female"), "switching sections focuses the current choice rather than the previous Back control");
     for (const direction of ["up", "down"]) {
       await act(async () => panelAction(direction));
       assert.ok(document.activeElement.matches("[data-creator-option]"));
@@ -253,12 +255,20 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(button("Female").getAttribute("aria-pressed"), "true", "keyboard navigation continues from the touched tile");
     await act(async () => panelAction("right"));
     assert.equal(activeStep(), "Gender");
+    await act(async () => commitRookVisual(true));
     await select("Continue");
     assert.equal(activeStep(), "Looks");
     assert.equal(previews.at(-1).creatorFrame, "looks");
     assert.ok(button("Look 1"));
+    assert.ok(button("Look 2"));
+    assert.ok(button("Look 3"));
+    await select("Look 3");
+    assert.equal(previews.at(-1).choice.appearance.face_shape, "rook-defined-contour");
+    await jumpTo("Looks");
+    assert.equal(button("Look 3").getAttribute("aria-pressed"), "true", "a real male face selection survives revisiting Looks");
     assert.doesNotMatch(document.querySelector('[role="tabpanel"]').textContent, /Mara Vega|Rook Okafor/);
     await jumpTo("Skin tone");
+    await act(async () => commitRookVisual(false));
     for (const id of ["alabaster", "pearl", "ivory", "light-rose", "light-peach"]) {
       assert.ok(document.querySelector(`[data-color-field="skin"] [data-creator-option="${id}"]`), `${id} is available during male creation`);
     }
@@ -298,11 +308,20 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     await select("Continue");
     assert.equal(activeStep(), "Eyes");
     assert.equal(previews.at(-1).creatorFrame, "eyes");
-    assert.equal(secondaryTabs().length, 0);
+    assert.deepEqual(secondaryTabs().map(tab => tab.textContent), ["Eye type", "Eye color"]);
     assert.equal(document.querySelectorAll("[data-eye-texture]").length, 18);
-    assert.ok(document.querySelector("[data-creator-option=hazel]"), "natural eyes remain available alongside the authored textures");
+    assert.ok(document.querySelector("[data-creator-option=original]"), "the original eye texture remains a selectable type");
     await select("Natural amber");
-    assert.equal(previews.at(-1).choice.appearance.eye_color, "dorian-eye-16");
+    assert.equal(previews.at(-1).choice.appearance.eye_type, "dorian-eye-16");
+    assert.equal(previews.at(-1).choice.appearance.eye_color, "original");
+    await act(async () => panelAction("next_option"));
+    assert.equal(activeChannel(), "Eye color");
+    await select("Blue");
+    assert.equal(previews.at(-1).choice.appearance.eye_type, "dorian-eye-16", "recoloring retains the selected detailed eye type");
+    assert.equal(previews.at(-1).choice.appearance.eye_color, "blue");
+    await act(async () => panelAction("previous_option"));
+    assert.equal(activeChannel(), "Eye type");
+    assert.equal(button("Natural amber").getAttribute("aria-pressed"), "true");
     await select("Continue");
     assert.equal(activeStep(), "Makeup");
     assert.equal(previews.at(-1).creatorFrame, "makeup");
@@ -322,7 +341,16 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assertPreviewCaption("Classic");
     await select("Cat eye");
     assertPreviewCaption("Cat eye");
-    await jumpTo("Personality");
+    await select("Continue");
+    assert.equal(activeStep(), "Voice");
+    assertCreatorHeading("Voice");
+    assert.equal(previews.at(-1).creatorFrame, "face");
+    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, 10);
+    await act(async () => document.querySelector('[data-creator-option="voice-next-line"]').focus());
+    await act(async () => panelAction("down"));
+    assert.equal(document.activeElement, next(), "the standalone Voice tab exposes Continue to controller navigation");
+    await act(async () => panelAction("activate"));
+    assert.equal(activeStep(), "Personality");
     assert.deepEqual([...document.querySelectorAll("[data-build-tile]")].map(tile=>tile.getAttribute("data-build-tile")), ["attributes","traits","specialties","style","talents","voice"]);
     assert.equal(button("Neutral"), undefined, "style choices are hidden on the landing layer");
     await select("Attributes");
@@ -366,6 +394,11 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     await act(async () => panelAction("back"));
     await select("Style");
     await select("Stoic");
+    await jumpTo("Voice");
+    assert.equal(voiceOption("quick").getAttribute("aria-pressed"), "true", "the primary Voice tab shares the personality voice selection");
+    assert.ok(button("Voice pace, Relaxed"), "voice pace is shared across both entry points");
+    await select("Continue");
+    assert.equal(activeStep(), "Personality");
     assert.doesNotMatch(document.querySelector('[role="tabpanel"]').textContent, /Starter hair|First wardrobe/);
     assert.equal(previews.at(-1).choice.appearance.hair, hair.hair);
     assert.deepEqual(previews.at(-1).choice.appearance.hair_palette, hair.hair_palette);
@@ -421,7 +454,9 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(create.action,"character_create_styled");
     const fox=create.character;
     assert.equal(fox.appearance.skin,"pearl");
-    assert.equal(fox.appearance.eye_color,"dorian-eye-16");
+    assert.equal(fox.appearance.eye_type,"dorian-eye-16");
+    assert.equal(fox.appearance.eye_color,"blue");
+    assert.equal(fox.appearance.face_shape,"rook-defined-contour");
     assert.equal(fox.appearance.brow_color,"blond");
     assert.equal(fox.appearance.hair_color,"copper");
     assert.deepEqual(fox.appearance.hair_palette, hair.hair_palette, "the chosen palette survives registration and creation");

@@ -3,6 +3,7 @@ import catalog from "../../../../packages/wardrobe-catalog/eye-textures.json";
 import { assetUrl } from "../../assets/runtimeAssets";
 import type { CharacterLook } from "./characterCatalog";
 import { beginAuthoredEyeLoad } from "./authoredEyeStatus";
+import { resolveEyeAppearance } from "./eyeAppearance";
 
 /** Original, unmodified eyeball color maps. Material clones own the selection. */
 export const AUTHORED_EYES = catalog;
@@ -81,27 +82,34 @@ export type EyeSelection = ((look: CharacterLook) => void) & { ready: () => Prom
 
 /** Keep the last valid eyes visible until a newer request has fully decoded. */
 export function createAuthoredEyeSelection(
-  applyTexture: (texture: Texture) => void,
+  applyTexture: (texture: Texture, look: CharacterLook) => void,
   applyLegacy: (look: CharacterLook) => void,
   cache: Cache = textures,
   restoreOriginal?: () => void,
 ): EyeSelection {
   let generation = 0, disposed = false, requested = "", activeId = "";
   let active: Lease | undefined, pending: Lease | undefined;
+  let activeTexture: Texture | undefined, latestLook: CharacterLook;
   let ready = Promise.resolve();
   const select = (look: CharacterLook) => {
     if (disposed) return;
-    const option = authoredEye(look.appearance.eye_color);
+    latestLook = look;
+    const option = authoredEye(resolveEyeAppearance(look.appearance).type);
     if (!option) {
       generation++;
       requested = activeId = "";
       pending?.release(); pending = undefined;
       applyLegacy(look);
-      active?.release(); active = undefined;
+      active?.release(); active = undefined; activeTexture = undefined;
       ready = Promise.resolve();
       return;
     }
-    if (requested === option.id) return;
+    if (requested === option.id) {
+      // Color is independent from texture selection. Reuse the decoded image,
+      // including the latest color if it changes while that image is loading.
+      if (activeId === option.id && activeTexture) applyTexture(activeTexture, look);
+      return;
+    }
     const version = ++generation;
     requested = option.id;
     pending?.release();
@@ -109,8 +117,9 @@ export function createAuthoredEyeSelection(
     pending = lease;
     ready = lease.texture.then(texture => {
       if (disposed || version !== generation) return;
-      applyTexture(texture);
+      applyTexture(texture, latestLook);
       active?.release(); active = lease; activeId = option.id;
+      activeTexture = texture;
       pending = undefined;
     }).catch(() => {
       lease.release();
@@ -118,7 +127,7 @@ export function createAuthoredEyeSelection(
       pending = undefined;
       if (restoreOriginal) {
         restoreOriginal();
-        active?.release(); active = undefined;
+        active?.release(); active = undefined; activeTexture = undefined;
         requested = activeId = "";
       } else requested = activeId;
     });
@@ -127,7 +136,7 @@ export function createAuthoredEyeSelection(
     if (disposed) return;
     disposed = true; generation++;
     pending?.release(); active?.release();
-    pending = active = undefined;
+    pending = active = undefined; activeTexture = undefined;
   } });
 }
 

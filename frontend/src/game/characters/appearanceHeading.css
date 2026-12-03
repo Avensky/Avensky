@@ -1,0 +1,36 @@
+.appearance-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  pointer-events: auto;
+}
+.appearance-heading .creator-panel-title,
+.character-controls .appearance-heading h2 {
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--garage-menu-accent, var(--app-accent));
+  font-size: calc(1.1rem * var(--menu-text-scale, 1));
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.appearance-back {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--garage-menu-accent, var(--app-accent));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.appearance-back svg { width: 24px; height: 24px; }
+.appearance-back:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
