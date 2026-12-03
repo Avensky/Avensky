@@ -15,6 +15,8 @@ pub struct AuthoredLayout {
     pub title: String,
     pub base: LayoutBase,
     pub objects: Vec<LayoutObject>,
+    #[serde(default, rename = "tornadoRoute", skip_serializing_if = "Option::is_none")]
+    pub tornado_route: Option<TornadoAnchor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spawns: Option<Vec<LayoutSpawn>>,
     /// Geographic editor ownership only. Physics still uses the flat objects.
@@ -25,6 +27,15 @@ pub struct AuthoredLayout {
     #[serde(default = "default_solid")]
     pub repeat: bool,
 }
+/// Only a strip reference and direction are editable. Rebuild the swept area
+/// against the current geometry and spawns each time the server admits a map.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TornadoAnchor {
+    pub object_id: String,
+    pub reverse: bool,
+}
+
 /// Editor marker only; the exported team_spawns table owns runtime spawning.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutSpawn {

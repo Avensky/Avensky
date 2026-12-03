@@ -68,7 +68,7 @@ const vertexShader = `
 const fragmentShader = `
   #include <fog_pars_fragment>
   uniform vec3 horizon, zenith, sun, strike;
-  uniform float light, time, auroraPhase, auroraStrength;
+  uniform float light, time, auroraPhase, auroraStrength, localRain, mist;
   ${auroraShader}
   uniform sampler2D ripples;
   uniform vec4 vessel[2], motion[2];
@@ -130,7 +130,18 @@ const fragmentShader = `
       float trail = pow(alignment, 48.) + .35 * pow(alignment, 8.);
       water += vec3(.51, .68, 1.) * strike.z * (.07 + 1.25 * trail + .35 * foam);
     }
-    if (!gl_FrontFacing) water = mix(water, vTint * .35, .74);
+    // The distant water darkens under the approaching rain before it
+    // reaches the viewer. Leave the near wake and underwater view intact.
+    if (gl_FrontFacing) {
+      vec2 delta = vWorld.xz - cameraPosition.xz;
+      float farWater = smoothstep(36. * 36., 225. * 225., dot(delta, delta));
+      water *= 1. - .43 * farWater * max(0., vRain - localRain);
+      // Look down onto a low layer of mist from the viaduct or headland.
+      float above = smoothstep(12., 40., cameraPosition.y - vWorld.y);
+      water = mix(water, horizon, .65 * above * mist * farWater);
+    } else {
+      water = mix(water, vTint * .35, .74);
+    }
     gl_FragColor = vec4(water, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -158,6 +169,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
       strike: { value: new Vector3() },
       auroraPhase: { value: 0 }, auroraStrength: { value: 0 },
+      localRain: { value: 0 }, mist: { value: 0 },
       time: { value: 0 }, weatherTime: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
       sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
@@ -194,6 +206,8 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     const strike = flash?.current;
     uniforms.strike.value.set(strike?.x ?? 0, strike?.z ?? 0, strike?.level ?? 0);
     uniforms.weatherTime.value = seconds % weatherSchedule;
+    uniforms.localRain.value = weather.rain;
+    uniforms.mist.value = weather.fog * (1 - weather.rain);
     const night = nightAt(preset, map?.map_id, seconds);
     uniforms.light.value = (1 - .87 * night) * (1 - .48 * weather.cloud);
     daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);

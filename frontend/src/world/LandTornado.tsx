@@ -7,7 +7,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { useWorldStore } from "../store/world/worldStore";
 import { cloudNoise } from "./cloudNoise";
 import { StormFlashContext } from "./stormFlash";
-import { tornadoAt, tornadoSite } from "./tornadoTrack";
+import { tornadoAt, tornadoSite, type TornadoSite } from "./tornadoTrack";
 
 // One depth-tested sheet. Narrow the lower rows to avoid shading empty
 // screen space on either side of the funnel when driving past it.
@@ -88,7 +88,7 @@ export function LandTornado() {
   return site ? <Column site={site} day={map?.sky === "foggy_day"} /> : null;
 }
 
-function Column({ site, day }: { site: boolean; day: boolean }) {
+function Column({ site, day }: { site: TornadoSite; day: boolean }) {
   const mesh = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const flash = useContext(StormFlashContext);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);

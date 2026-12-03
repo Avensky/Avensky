@@ -112,6 +112,9 @@ pub struct QuickplayEligibility { pub objective: String }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BlockColliderFile {
+    /// Recomputed on validation. Never trusted from a document or saved with it.
+    #[serde(skip)]
+    pub(crate) tornado_route: Option<crate::weather::TornadoRoute>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quickplay: Option<QuickplayEligibility>,
     #[serde(default)]
@@ -196,6 +199,8 @@ pub struct MapSnapshot {
     /// Runtime-only capability. An editor copy may have the installed map's ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub land_tornado: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tornado_route: Option<crate::weather::TornadoRoute>,
     /// Admitted definition hash shared with authoritative spatial objectives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map_revision: Option<String>,
@@ -297,6 +302,7 @@ impl BlockColliderFile {
         MapSnapshot {
             combat_allowed: true,
             land_tornado: None,
+            tornado_route: self.tornado_route,
             map_revision: None,
             sky: self.sky,
             team_spawns: self.team_spawns.clone(),
@@ -392,7 +398,7 @@ pub fn load_block_collider_file(
 }
 
 /// Shared validation for disk maps and bounded live-editor documents.
-pub fn validate_block_collider_file(file: BlockColliderFile) -> anyhow::Result<BlockColliderFile> {
+pub fn validate_block_collider_file(mut file: BlockColliderFile) -> anyhow::Result<BlockColliderFile> {
     if let Some(layout) = &file.authored_layout {
         layout.validate(&file.map_id)?;
         if layout.replaces_base() && !layout.repeat {
@@ -443,6 +449,7 @@ pub fn validate_block_collider_file(file: BlockColliderFile) -> anyhow::Result<B
         );
     }
 
+    file.tornado_route = crate::weather::TornadoRoute::validate(&file)?;
     Ok(file)
 }
 
