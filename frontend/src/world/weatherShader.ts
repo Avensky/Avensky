@@ -4,6 +4,25 @@ import cycle from "../../../avenlab-server/src/assets/weather-cycle.json" with {
 // position lets distant clouds and waves change before the front reaches the camera.
 const { phases, phaseSeconds, transitionSeconds, front, cyclone: c } = cycle;
 const gl = (value: number) => value.toFixed(6);
+// These time branches are uniform over a draw. Inactive tracks cost no
+// distance or fade evaluation when this field is sampled for wet pavement.
+const regions = cycle.regions.map(r => {
+  const spot = r.satellite;
+  const secondary = spot ? `
+      vec2 offset = (delta - vec2(${gl(spot.x)}, ${gl(spot.z)})) / ${gl(spot.scale)};
+      r2 = min(r2, dot(offset, offset));` : "";
+  return `
+    if (abs(clockTime - ${gl(r.peakSeconds)}) < ${gl(r.halfSeconds)}) {
+      float age = clockTime - ${gl(r.peakSeconds)};
+      vec2 center = vec2(${gl(r.x)}, ${gl(r.z)}) + age * vec2(${gl(r.vx)}, ${gl(r.vz)});
+      vec2 delta = (p - center) / vec2(${gl(r.radiusX)}, ${gl(r.radiusZ)});
+      float r2 = dot(delta, delta);${secondary}
+      float life = 1. - smoothstep(${gl(r.halfSeconds - r.fadeSeconds)}, ${gl(r.halfSeconds)}, abs(age));
+      float influence = life * (1. - smoothstep(.25, 1., r2));
+      return mix(base, vec3(${gl(r.rain)}, ${gl(r.cloud)}, ${gl(r.swell)}), influence);
+    }`;
+}).join("");
+
 export const weatherField = `
   const vec2 frontAxis = vec2(${gl(front.x)}, ${gl(front.z)});
   const float frontSpeed = ${gl(front.speedMps)};
@@ -27,6 +46,7 @@ export const weatherField = `
     int i = min(3, int(t / ${gl(phaseSeconds)}));
     float end = float(i + 1) * ${gl(phaseSeconds)};
     vec3 base = mix(states[i], states[(i + 1) % 4], smoothstep(end - ${gl(transitionSeconds)}, end, t));
+    float clockTime = mod(seconds, cycleLength * ${gl(c.cycles)});${regions}
     vec3 track = cycloneTrack(seconds);
     if (track.z <= 0.) return base;
     vec2 bands = cycloneBands(distance(p, track.xy));

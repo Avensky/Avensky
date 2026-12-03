@@ -161,7 +161,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
     <group ref={heavens}>
-      {day && <WeatherSky flash={flash} night={night} visibility={visibility} />}
+      <WeatherSky flash={flash} night={night} visibility={visibility} />
       {(!day || map?.map_id === "harbor_loop") && <>
         <NightStars night={night} />
         <AuroraSky night={night} />

@@ -2,6 +2,7 @@
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
+mod regional;
 mod route;
 pub(crate) use route::TornadoRoute;
 
@@ -13,6 +14,7 @@ struct Cycle {
     front: Front,
     cyclone: Cyclone,
     tornado: Tornado,
+    regions: Vec<regional::Region>,
     phases: [Phase; 4],
 }
 
@@ -157,7 +159,12 @@ fn cyclone_at(seconds: f64, x: f32, z: f32) -> Option<CycloneSample> {
 
 pub(crate) fn at(seconds: f64, x: f32, z: f32) -> Weather {
     let mut w = conditions(local_time(seconds, x, z));
-    if let Some(s) = cyclone_at(seconds, x, z) {
+    if let Some(region) = regional::sample(seconds, x, z) {
+        let delta = region.track.swell - w.swell;
+        w.rain += (region.track.rain - w.rain) * region.influence;
+        w.swell_rate = w.swell_rate * (1. - region.influence) + delta * region.rate;
+        w.swell += delta * region.influence;
+    } else if let Some(s) = cyclone_at(seconds, x, z) {
         let c = &CYCLE.cyclone;
         let span = c.wall_swell - c.eye_swell;
         let swell_delta = c.eye_swell + span * s.wall - w.swell;
@@ -192,7 +199,10 @@ pub(crate) fn wind(seconds: f64, x: f32, z: f32) -> Vector<f32> {
     let speed = w.wind_mps * (1. + 0.55 * w.storm * gust as f32);
     let (sin, cos) = angle.sin_cos();
     let air = vector![cos as f32 * speed, 0., sin as f32 * speed];
-    if let Some(s) = cyclone_at(seconds, x, z) {
+    if let Some(region) = regional::sample(seconds, x, z) {
+        let target = vector![region.track.wind_x, 0., region.track.wind_z];
+        air + (target - air) * region.influence
+    } else if let Some(s) = cyclone_at(seconds, x, z) {
         let c = &CYCLE.cyclone;
         let eye = Vector::x() * c.eye_wind_mps;
         let vortex = eye + (s.tangent * c.wall_wind_mps - eye) * s.wall;

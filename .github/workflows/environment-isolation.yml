@@ -96,6 +96,8 @@ on:
       - "frontend/src/world/WorldAtmosphere.tsx"
       - "frontend/src/world/WorldRain.tsx"
       - "frontend/src/world/WeatherSky.tsx"
+      - "frontend/src/world/skyShader.ts"
+      - "frontend/tests/helpers/weatherGl.mjs"
       - "frontend/src/world/AuroraSky.tsx"
       - "frontend/src/world/aurora.ts"
       - "frontend/src/world/nightSky.ts"

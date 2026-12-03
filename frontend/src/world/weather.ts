@@ -10,6 +10,33 @@ export function smooth(a: number, b: number, v: number) {
   return f * f * (3 - 2 * f);
 }
 
+/** Fixed world tracks use the same clock and origin as the cyclone. Their
+ * windows are disjoint, so only one ellipse needs a spatial test per sample. */
+export function regionalTrack(seconds: number) {
+  const now = ((seconds % weatherSchedule) + weatherSchedule) % weatherSchedule;
+  for (const track of cycle.regions) {
+    const age = now - track.peakSeconds;
+    if (Math.abs(age) >= track.halfSeconds) continue;
+    const life = 1 - smooth(track.halfSeconds - track.fadeSeconds, track.halfSeconds, Math.abs(age));
+    return { track, x: track.x + age * track.vx, z: track.z + age * track.vz, life };
+  }
+}
+
+export function regionalAt(seconds: number, x: number, z: number) {
+  const region = regionalTrack(seconds);
+  if (!region) return;
+  const { track, life } = region;
+  const u = (x - region.x) / track.radiusX, v = (z - region.z) / track.radiusZ;
+  let r2 = u * u + v * v;
+  // A smaller inland cell leaves a gap of ordinary weather between showers.
+  const spot = track.satellite;
+  if (spot) {
+    const a = (u - spot.x) / spot.scale, b = (v - spot.z) / spot.scale;
+    r2 = Math.min(r2, a * a + b * b);
+  }
+  if (r2 < 1) return { track, influence: life * (1 - smooth(.25, 1, r2)) };
+}
+
 /** World-space track. Clients can seek directly to either side of the eye. */
 export function cycloneTrack(seconds: number) {
   const elapsed = ((seconds % weatherSchedule) + weatherSchedule) % weatherSchedule - cyclone.passSeconds;
@@ -46,6 +73,8 @@ function sample(local: number) {
 function rainAt(seconds: number, delay: number, x: number, z: number) {
   const { a, b, blend } = sample(seconds - delay);
   const rain = a.rain + (b.rain - a.rain) * blend;
+  const region = regionalAt(seconds, x, z);
+  if (region) return rain + (region.track.rain - rain) * region.influence;
   const cell = cycloneAt(seconds, x, z);
   return cell ? rain + (cell.wall - rain) * cell.influence : rain;
 }
@@ -80,6 +109,15 @@ export function weatherAt(seconds: number, x = 0, z = 0) {
     windX: Math.cos(angle) * windMps, windZ: Math.sin(angle) * windMps,
     swell: mix(a.swell, b.swell),
   };
+  const region = regionalAt(seconds, x, z);
+  if (region) {
+    const { track, influence } = region;
+    for (const key of ["rain", "cloud", "fog", "storm", "windX", "windZ", "swell"] as const) {
+      weather[key] += (track[key] - weather[key]) * influence;
+    }
+    weather.windMps = Math.hypot(weather.windX, weather.windZ);
+    return weather;
+  }
   const cell = cycloneAt(seconds, x, z);
   if (!cell) return weather;
 
