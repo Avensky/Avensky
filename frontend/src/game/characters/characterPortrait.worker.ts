@@ -79,7 +79,7 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
       if (!source && look.appearance.hair !== "natural" && !look.requiresBonnet) throw Error("The hairstyle preview is unavailable.");
       model = await prepareHairPortrait(actor, source || undefined, look, loadScene);
       const root = model.root;
-      const cut = model.fittedHair ?? root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
+      const cut = model.fittedHair ?? root.getObjectByName("Rook_Hair_Coat") ?? root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
       if (!cut) throw Error("The hairstyle preview is unavailable.");
       const parts = [cut];
       if (model.hat?.visible) parts.push(model.hat);

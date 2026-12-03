@@ -309,6 +309,8 @@ static CAST: LazyLock<Vec<Character>> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct FittedHair {
     id: String,
+    #[serde(rename = "characterId", default)]
+    character_id: Option<String>,
     #[serde(rename = "editableGroom", default)]
     editable_groom: bool,
 }
@@ -512,7 +514,9 @@ impl CharacterChoice {
             .all(|(field, value)| value.is_none_or(|value| {
                 if field == "face_shape" && self.id != "mara-vega" && value != "original" { return false; }
                 (field == "color" && hex_color(value))
-                    || (field == "hair" && self.id == "mara-vega" && FITTED_HAIR.iter().any(|style| style.id == value))
+                    || (field == "hair" && FITTED_HAIR.iter().any(|style| {
+                        style.id == value && style.character_id.as_deref().unwrap_or("mara-vega") == self.id
+                    }))
                     || APPEARANCES
                         .get(field)
                         .is_some_and(|options| options.iter().any(|option| option.id == value))
@@ -577,16 +581,20 @@ mod wardrobe_tests {
     }
 
     #[test]
-    fn fitted_hair_saves_only_on_vespers_rig() {
+    fn fitted_hair_saves_only_on_its_target_rig() {
         let mut value = json!({"id":"mara-vega","outfit":"dockwear","appearance":{
             "hair":"Amber_01","hair_color":"original","skin":"original","headwear":"none","color":"original"
         }});
         let equippable = |v| serde_json::from_value::<CharacterChoice>(v).unwrap().is_equippable();
         assert!(equippable(value.clone()));
+        value["appearance"]["hair"] = json!("RCut_01");
+        assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("hair-99");
         assert!(!equippable(value.clone()));
         value["id"] = json!("jules-okafor");
         value["outfit"] = json!("night-run");
+        value["appearance"]["hair"] = json!("RCut_01");
+        assert!(equippable(value.clone()));
         value["appearance"]["hair"] = json!("Amber_01");
         assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("natural");

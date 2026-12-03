@@ -14,9 +14,23 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
     const { availableHairStyles, installedHairStyles, ROOK_ID, VILLAGER_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const installed = installedHairStyles(VILLAGER_ID);
     assert.deepEqual(installed.map(({ id, label, url, mesh }) => [id, label, url, mesh]),
-      expectedHairStyles.map(({ id, label, url, mesh }) => [id, label, url, mesh]));
+      expectedHairStyles.filter(s => (s.characterId ?? VILLAGER_ID) === VILLAGER_ID).map(({ id, label, url, mesh }) => [id, label, url, mesh]));
     assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), installed.map(style => style.id));
-    assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural"]);
+    const rook = expectedHairStyles.filter(s => s.characterId === ROOK_ID);
+    assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural", ...rook.map(s => s.id)]);
+    const { creatorChoice } = await server.ssrLoadModule("/src/game/characters/characterStyles.ts");
+    const male = creatorChoice("", "male");
+    male.appearance.hair = "RCut_01";
+    assert.equal(creatorChoice("", "male", male).appearance.hair, "RCut_01");
+    const female = creatorChoice("", "female", male);
+    assert.equal(female.appearance.hair, "VCut_01");
+    assert.equal(creatorChoice("", "male", female).appearance.hair, "RCut_01");
+    for (const row of expectedHairStyles.filter(s => s.pairedHair)) {
+      const other = expectedHairStyles.find(s => s.id === row.pairedHair);
+      assert.equal(other?.pairedHair, row.id);
+      assert.notEqual(other.characterId ?? VILLAGER_ID, row.characterId ?? VILLAGER_ID);
+      assert.notEqual(other.sha256, row.sha256);
+    }
     const classic = installed.find(style => style.id === "Village_Braid_01");
     assert.ok(classic, "Classic Braid is a separate fitted selection");
     assert.equal(classic.label, "Classic Braid");

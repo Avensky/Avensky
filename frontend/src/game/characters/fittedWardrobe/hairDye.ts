@@ -2,10 +2,10 @@ import { Color, Vector2, Vector3, type BufferGeometry, type MeshStandardMaterial
 import { DEFAULT_HAIR_PALETTE, type HairPalette } from "./hairColors";
 import { DEFAULT_HAIR_GROOM, HAIR_PIECES, type HairGroom } from "./hairGroom";
 
-export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferGeometry, curly: boolean, tailOffset?: Vector3, male = false, waves = false, finger?: Vector3) {
+export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferGeometry, curly: boolean, tailOffset?: Vector3, male: boolean | "dorian" = false, waves = false, finger?: Vector3) {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
-  // Convert the taller warrior's authored hair coordinates into the shared head profile.
-  const rigHeight = male ? .172 : 0;
+  // Convert the taller rigs’ authored hair coordinates into the shared head profile.
+  const rigHeight = male === "dorian" ? .107 : male ? .172 : 0;
   const inverseLength = 1 / Math.max(.085, 1.642 + rigHeight - (geometry.boundingBox?.min.y ?? 1.5));
   const validVector = (name: string) => {
     const attribute = geometry.getAttribute(name);
@@ -30,7 +30,7 @@ export function prepareHairDye(material: MeshStandardMaterial, geometry: BufferG
   const shape = groomShape ? { value: new Vector2() } : undefined;
   const styling = waves && groomColor ? { value: new Vector2(1, 1) } : undefined;
   const uniforms = {
-    avenskyHairRigOffset: { value: new Vector2(rigHeight, male ? .020 : 0) },
+    avenskyHairRigOffset: { value: new Vector2(rigHeight, male === "dorian" ? .037 : male ? .020 : 0) },
     avenskyHairBase: { value: new Color() },
     avenskyHairRoots: { value: new Color() },
     avenskyHairHighlights: { value: new Color() },

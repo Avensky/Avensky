@@ -1,6 +1,15 @@
 # Fitted hairstyles on staging
 
-The wardrobe has 18 named cuts. The 15 native Pomiya styles, Braided Ponytail, Space Buns & Loose Waves and Classic Braid make up the intended alpha lineup. Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
+Vesper has 32 fitted choices, including her 18 existing styles and 14 new cuts. Rook has 19 fitted choices alongside his starter hair. Each character loads a separate rig-bound export, even for the same haircut.
+
+| Source | Rook | Vesper |
+| --- | --- | --- |
+| New 20-cut collection | 01–06, 08, 10, 13–15, 17–20 | 01–06, 10, 13–15, 17–20 |
+| Existing Vesper collection | Sleek Side-Part Bob, Face-Framing Low Buns, Braided Ponytail, Flipped Collarbone Bob | All 18 existing styles |
+
+Only switch to a paired cut when the target rig has its own installed export. Keep 07, 09, 11, 12 and 16 out of both pickers pending fit corrections. Cut 08 passed only on Rook. Review the hairline, crown, ears and neck through head turns before enabling further transfers. Keep the commercial source and fitted GLBs in private storage. Verify both storage copies and check the signed-in picker separately after each release.
+
+ Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
 ## Bow and loose-length fit pass
 
