@@ -1,0 +1,159 @@
+[
+  {
+    "id": "dorian-original-01",
+    "label": "Long coat \u00b7 open shirt",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "coat",
+    "pieces": [
+      "coat",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original long coat, open shirt, jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-01.v1.glb",
+    "sha256": "619ce69463c3515171d73292fc4cedf0aae7fe294677d9278ca7a66d3ae0abe2",
+    "size": 13535576
+  },
+  {
+    "id": "dorian-original-02",
+    "label": "Turtleneck \u00b7 harness",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "shirt",
+    "pieces": [
+      "harness",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original turtleneck and leather harness with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-02.v1.glb",
+    "sha256": "c926cc0777cc3b867502ca71690652105ab3cfaf05754614bf43db7cd52bde41",
+    "size": 13560080
+  },
+  {
+    "id": "dorian-original-03",
+    "label": "Long coat \u00b7 shirt and tie",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "coat",
+    "pieces": [
+      "coat",
+      "collar",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original long coat, collared shirt and tie with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-03.v1.glb",
+    "sha256": "76ac294071455ed62aabdb4cf6722a5566e32fbeba133d56af989e7597732c26",
+    "size": 13553876
+  },
+  {
+    "id": "dorian-original-04",
+    "label": "Short coat \u00b7 shirt and tie",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "coat",
+    "pieces": [
+      "coat",
+      "collar",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original short coat, collared shirt and tie with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-04.v1.glb",
+    "sha256": "305238c15c387d34260d13b4507c6e78bb320b6a373d5d060813a57b32f098d4",
+    "size": 13553876
+  },
+  {
+    "id": "dorian-original-05",
+    "label": "Long coat \u00b7 turtleneck",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "coat",
+    "pieces": [
+      "coat",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original long coat and turtleneck with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-05.v1.glb",
+    "sha256": "c622ac9f4a45ae6deedec70f286be98581829f39562db81f24b6f2374a4c4e6f",
+    "size": 13549056
+  },
+  {
+    "id": "dorian-original-06",
+    "label": "Shirt and tie \u00b7 harness",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "shirt",
+    "pieces": [
+      "collar",
+      "harness",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original shirt, tie and leather harness with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-06.v1.glb",
+    "sha256": "c96d85507ef6b1e6392a760a39694951119703d7f0b99115f9ff0ef47f3a60e5",
+    "size": 13531632
+  },
+  {
+    "id": "dorian-original-07",
+    "label": "Open shirt \u00b7 harness",
+    "characterId": "jules-okafor",
+    "nativeRig": "rook-dorian-v1",
+    "section": "Original collection",
+    "category": "outfits",
+    "slot": "dress",
+    "piece": "shirt",
+    "pieces": [
+      "harness",
+      "pants",
+      "shirt",
+      "shoes"
+    ],
+    "outfit": {
+      "description": "The original open shirt and leather harness with jeans and shoes."
+    },
+    "url": "/models/characters/male/wardrobe/dorian/dorian-original-07.v1.glb",
+    "sha256": "898c6e77d358ce658fab5c46b756cb31f9e8153d5a5d367c278f40841e9a9a4c",
+    "size": 13513344
+  }
+]
