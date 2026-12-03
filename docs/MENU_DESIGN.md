@@ -6,6 +6,8 @@ For in-world quest details, work apps, texts, voicemail and maps, follow [Quest 
 
 Mobile Pause access is an upper-right corner cog with an accessible **Pause menu** label and a safe-area-aware 44 × 44 CSS pixel target. Reserve its space beside the navigation/app area; it must not overlap maps or contextual interactions. Do not restore centered Pause text. Follow [the HUD region contract](QUEST_PRESENTATION.md#hud-regions-and-pause-access) in walking, driving and hidden-HUD layouts.
 
+The world HUD has no persistent Actions toolbar, Actions launcher or attached brake-hint strip. Keep Camera/Pause in the upper-right header, direct Comms beside the physical controls and a compact direct Get out control for supported vehicles. On foot, retain Run, Jump and the nearby interaction action. These controls remain usable with optional instrument groups hidden. The existing keyboard/controller Actions shortcut can still open its overlay; removing its persistent launcher must not remove touch interaction, Mission Log or Map access. See [driving controls](DRIVING_CONTROLS.md).
+
 ## Each input has a job
 
 | Intent | Controller | Keyboard | Behavior |

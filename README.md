@@ -23,13 +23,18 @@ If you received the transfer bundle, follow its **START-HERE.md** before install
 **Space** is the normal brake; hold **B** for the e-brake. **C / F6** changes the
 driving camera and **F** gets out after stopping in a supported shared world.
 On a standard controller, use **LT** to brake/reverse, **B** for the e-brake,
-**View** for camera and **Y** to get out or interact. The live controls show
-saved keyboard bindings and the active device, with a persistent **Camera +
-Actions** row. Actions includes Get out, Comms, Map, Mission Log and Controls;
-open it with Shift+C or controller LB+RB+View. It stays available on foot and
-with optional instruments hidden. The private garage uses F/Y to park and C/F6/View for its two
+**View** for camera and **Y** to get out or interact. **Camera** and the **Pause**
+cog use the top-right header; **Get out** and **Comms** sit beside the physical
+controls. The persistent Actions toolbar and its brake-hint strip are removed.
+The optional Actions menu still opens with Shift+C or controller LB+RB+View
+and includes Get out, Comms, Map, Mission Log and Controls, including on foot
+and with optional instruments hidden. Driver view stays attached to the
+displayed car while menus are open; look-around turns about the seated eye.
+The private garage uses F/Y to park and C/F6/View for its two
 manual views. See [driving controls](docs/DRIVING_CONTROLS.md) for the complete
 context and the distinct latched parking lever.
+The [camera and controls repair record](docs/DRIVING_VIEW_REPAIR.md) documents
+the seated view, garage glass and associated validation limits.
 
 Quest details, work status and earned AVB are in **Mission Log** (`L` or
 Actions → Mission Log). The compact radio/mission area carries brief updates;

@@ -16,7 +16,7 @@ import { HudGroup } from "./HudGroup";
 import Pedals from "./Pedals";
 import { TouchStick } from "../controls/TouchControls";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
-import { DrivingEssentials } from "./DrivingEssentials";
+import { DrivingExitControl } from "./DrivingExitControl";
 
 export default function ControlsPanel({ controlsOnly = false }: { controlsOnly?: boolean }) {
   const armed=useCombatStore(s=>s.enabled);
@@ -35,11 +35,9 @@ export default function ControlsPanel({ controlsOnly = false }: { controlsOnly?:
         data-aim-controls={aimControls}
         aria-label="Drive controls"
       >
-        {/* The transparent handbrake area is also a press target. Give Actions and Comms
+        {/* The transparent handbrake area is also a press target. Give exit and Comms
             their own row; bottom anchoring keeps every physical control put. */}
-        <div className="drive-actions-slot"><DrivingEssentials>
-          <div className="drive-comms-slot"><CommsLauncher /></div>
-        </DrivingEssentials></div>
+        <div className="drive-comms-slot"><DrivingExitControl /><CommsLauncher /></div>
         {(expanded||aimControls) && (
           <div className="dock-equipment">
             <div

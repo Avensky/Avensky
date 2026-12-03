@@ -160,7 +160,10 @@ export default function Cameras() {
   const editorSession = useSocialStore(s => s.view?.alpha?.active?.mode === "editor");
   const cameraEditing = editorSession && workspace === "vehicle" && overlay === "world_builder";
   const expectedMode = cameraView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON";
-  const rigActive = editorSession && (overlay === null || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
+  // Menus own input, not the moving camera attachment. Retain the editor rig's
+  // exact profile beneath them instead of handing off to a different default.
+  const rigActive = editorSession && overlay !== "vehicle_select" &&
+    (overlay !== "world_builder" || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
   const socket = driverEyeSockets[playerVehicleId ?? ""];
   if (!profile && socket && camMode === "FIRST_PERSON") {
     playerCameraPreset.offset = [...socket];
@@ -173,25 +176,32 @@ export default function Cameras() {
       profile.y + Math.sin(pitch)*20, profile.z + Math.cos(yaw)*Math.cos(pitch)*20];
   }
   const controlsRef = useRef<ThreeOrbitControls | null>(null);
+  const walkingActive = walking && Boolean(playerId) && screen === "sandbox" && !editor;
+  const scopeActive = scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
+  const inspectionActive = editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select";
+  const inDriverSeat = camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
+    overlay !== "vehicle_select" && (!editor || rigActive);
   // Run before camera (-1) and model (0). Keep the frame clock alive in
   // editor mode too. Negative priority retains automatic R3F rendering.
   useFrame(() => beginVehicleRenderFrame(), -100);
   useEffect(() => releaseVehicleRenderFrameClock, []);
   // Run after chase, scope, orbit and the vehicle camera rig place their eye.
   useFrame(({camera}) => {
-    if (screen !== 'sandbox') return;
+    // A seated camera follows the displayed chassis, including beneath an
+    // elevated deck. The exterior floor guard must not move it out of the car.
+    if (screen !== 'sandbox' || inDriverSeat) return;
     const p=camera.position;
     const map=useWorldStore.getState().map;
     p.y=Math.max(p.y,sinkingWreck?cameraSeabed(map):cameraGround(map,p.x,p.z));
   }, -.01);
 
-  if (walking && playerId && screen === "sandbox" && !editor) return <>
+  if (walkingActive) return <>
     <PerspectiveCamera makeDefault fov={fov} near={.05} />
     <HubCamera player={playerId} />
   </>;
-  if(scope&&screen==='sandbox'&&overlay===null&&playerVehicleId)return <TankScopeRig playerId={playerId}/>;
+  if(scopeActive)return <TankScopeRig playerId={playerId}/>;
 
-  if (editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select") {
+  if (inspectionActive) {
     return (
       <>
         <PerspectiveCamera makeDefault fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : fov} near={0.05} />
@@ -208,6 +218,8 @@ export default function Cameras() {
     (screen === "sandbox_setup");
 
   const isChanging = screen === "sandbox" && overlay === "vehicle_select";
+  // World simulation continues beneath menus. Keep following the car;
+  // canUseDrivingCamera separately prevents menu input from turning it.
   const isDriving =
     screen === "sandbox" &&
     !editor &&
@@ -222,12 +234,15 @@ export default function Cameras() {
         near={0.05}
         position={[0, 7, 12]}
       />
+      {/* Each view/vehicle starts at its own anchor instead of easing from the previous seat. */}
       <PlayerCameraControls
+        key={`${playerId}:${playerVehicleId}:${isChanging ? "vehicle_select" : camMode}`}
+        firstPerson={inDriverSeat}
         worldAligned={playerCameraPreset.worldAligned}
         maxYaw={camMode === "BIRDS_EYE" ? 0 : Math.PI * 0.65}
         maxPitch={camMode === "BIRDS_EYE" ? 0 : 0.45}
         playerId={playerId}
-        enabled={(isChanging || (isDriving && (overlay === null || cameraEditing))) && !rigActive}
+        enabled={(isChanging || isDriving) && !rigActive}
         offset={isChanging ? [7, 3.5, -8] : playerCameraPreset.offset}
         targetOffset={isChanging ? [0, .5, 0] : playerCameraPreset.targetOffset}
         sourceModelOffset={Boolean(starter) && !isChanging}

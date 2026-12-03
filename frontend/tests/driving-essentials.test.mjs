@@ -5,7 +5,7 @@ import { createServer } from "vite";
 import { act, createElement as h, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 
-test("world controls retain corner Camera and route contextual interactions through lower Actions", async t => {
+test("world controls remove the Actions toolbar while retaining direct Camera, Comms and guarded interaction", async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map(), sent = [];
   let vite, root, transport;
@@ -27,6 +27,7 @@ test("world controls retain corner Camera and route contextual interactions thro
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { DrivingOverlay } = await load("ui/DrivingHUD.tsx");
     const { TacticalWheel, TacticalLifecycle } = await load("ui/Tactical/TacticalWheel.tsx");
+    const { openTactical } = await load("ui/Tactical/tacticalStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts");
     const { useHubStore: hub } = await load("game/hub/hubStore.ts");
     const transitions = await load("game/hub/hubTransitionStore.ts");
@@ -54,32 +55,29 @@ test("world controls retain corner Camera and route contextual interactions thro
     root = createRoot(document.getElementById("root"));
     await act(async () => root.render(h(Harness)));
     const cameraButton = () => document.querySelector(".driving-camera-action");
-    const launcher = () => document.querySelector("[data-actions-launcher]");
-    const contextAction = () => document.querySelector('[data-tactical-id="context"]');
+    const exitButton = () => document.querySelector(".driving-exit-action");
+    const assertNoToolbar = () => assert.equal(document.querySelector("[data-actions-launcher], .driving-essentials, .driving-brake-hints"), null);
     const openActions = async () => act(async () => {
       network.setState(state => ({ snapshot: { ...state.snapshot, received_at_ms: performance.now() } }));
-      launcher().click();
+      openTactical("actions");
     });
     const closeActions = async () => act(async () => document.querySelector('[data-tactical-header="close"]').click());
 
-    await t.test("hidden optional HUD retains corner Camera, remap-aware brakes and one lower Actions launcher", async () => {
+    await t.test("hidden optional HUD retains direct controls without an Actions toolbar or brake strip", async () => {
       assert.equal(document.querySelector(".driving-hud"), null);
       assert(document.querySelector("[data-driving-controls]"));
-      assert.match(document.querySelector(".driving-brake-hints").textContent, /SpaceService brake.*BE-brake · hold/);
+      assertNoToolbar();
       assert.match(cameraButton().getAttribute("aria-label"), /Change camera.*Chase/);
       assert(cameraButton().closest(".gameplay-header"), "Camera stays in the corner header when optional widgets are hidden");
-      assert.equal(document.querySelector(".hub-driving-stack [data-actions-launcher], .hub-driving-stack .driving-camera-action"), null, "the old center toolbar has no interactive controls");
-      assert.equal(launcher().getAttribute("aria-label"), "Open actions");
-      assert.equal(document.querySelectorAll("[data-actions-launcher]").length, 1);
-      assert(launcher().closest(".drive-comms-fallback"), "Actions remains reachable beside the lower Comms fallback");
+      assert.equal(document.querySelector(".hub-driving-stack .driving-camera-action"), null, "the old center toolbar has no interactive controls");
+      assert.equal(exitButton().getAttribute("aria-label"), "Get out");
+      assert(exitButton().closest(".drive-comms-fallback"), "touch interaction remains directly available without an Actions menu");
       assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
       assert(document.querySelector('.drive-comms-fallback[data-driving-controls] [data-comms-launcher]'), "hidden keyboard HUD retains a direct reachable Comms entry");
-      assert.equal(document.querySelector(".driving-exit-action"), null);
       assert.equal(document.querySelector(".driving-help-action"), null);
       assert.equal(document.querySelector(".hub-actions"), null, "the old driving exit chip is not duplicated");
       await act(async () => preferences.getState().update({ bindings: { ...preferences.getState().bindings, brake: "KeyI", handbrake: "KeyG" } }));
-      const hints = document.querySelector(".driving-brake-hints");
-      assert.deepEqual([...hints.querySelectorAll("[data-keyboard-key]")].map(element => element.dataset.keyboardKey), ["I", "G"]);
+      assertNoToolbar();
     });
     await t.test("clicking camera advances the actual view without releasing held throttle", async () => {
       input.getState().setAnalogFromSource("keyboard", { throttle: 1 });
@@ -91,25 +89,25 @@ test("world controls retain corner Camera and route contextual interactions thro
       assert.equal(game.getState().camera, "BIRDS_EYE");
       input.getState().releaseControls();
     });
-    await t.test("driving hint dismissal persists through menus and reload hydration without changing inputs", async () => {
+    await t.test("saved hint preferences and closing the shortcut menu cannot restore the removed toolbar", async () => {
       input.getState().setAnalogFromSource("keyboard", { throttle: .6, brake: .4 });
-      await act(async () => document.querySelector('[aria-label="Clear driving hints"]').click());
-      assert.equal(document.querySelector(".driving-brake-hints"), null);
-      assert(cameraButton()); assert(launcher());
+      await act(async () => preferences.getState().update({ drivingHints: false }));
+      assertNoToolbar();
+      assert(cameraButton()); assert(exitButton());
       assert.equal(input.getState().input.throttle, .6);
       assert.equal(input.getState().input.brake, .4);
       const saved = localStorage.getItem("avenlab-preferences-v1");
       assert.equal(JSON.parse(saved).state.drivingHints, false);
       await openActions(); await closeActions();
-      assert.equal(document.querySelector(".driving-brake-hints"), null, "closing Actions must not restore dismissed help");
+      assertNoToolbar();
       await act(async () => {
         preferences.getState().update({ drivingHints: true });
         localStorage.setItem("avenlab-preferences-v1", saved);
         await preferences.persist.rehydrate();
       });
-      assert.equal(document.querySelector(".driving-brake-hints"), null, "device preference survives hydration");
+      assertNoToolbar();
       await act(async () => preferences.getState().update({ drivingHints: true }));
-      assert.match(document.querySelector(".driving-brake-hints").textContent, /IService brake.*GE-brake · hold/);
+      assertNoToolbar();
       input.getState().releaseControls();
     });
     await t.test("scope and vehicle inspection disable Camera while Pause remains reachable", async () => {
@@ -128,21 +126,38 @@ test("world controls retain corner Camera and route contextual interactions thro
       await act(async () => { game.setState({ editor: false }); ui.getState().closeOverlay(); });
       assert.equal(cameraButton().disabled, false);
     });
-    await t.test("Actions explains exit limits and requests the server without inventing a walker", async () => {
-      await act(async () => network.setState({ snapshot: snapshot({ speed: 1.01 }) }));
-      await openActions();
-      assert.equal(contextAction().getAttribute("aria-disabled"), "true");
-      assert.match(contextAction().textContent, /Stop to get out/);
+    await t.test("direct Get out rejects orphan, dragged, cancelled and stale-session touch releases", async () => {
+      const pointer = (type, x = 20) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperties(event, { pointerType: { value: "touch" }, pointerId: { value: 1 },
+          button: { value: 0 }, clientX: { value: x }, clientY: { value: 20 } });
+        exitButton().dispatchEvent(event);
+      };
       const count = sent.filter(value => value.type === "hub_interact").length;
-      await act(async () => contextAction().click());
+      await act(async () => pointer("pointerup"));
+      await act(async () => { pointer("pointerdown"); pointer("pointermove", 40); pointer("pointerup", 40); });
+      await act(async () => { pointer("pointerdown"); pointer("pointercancel"); pointer("pointerup"); });
+      await act(async () => pointer("pointerdown"));
+      await act(async () => world.setState({ map: { map_id: "harbor_gate", map_revision: "harbor-r2" } }));
+      await act(async () => pointer("pointerup"));
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count);
+      assert.equal(transitions.hubTransitionLocked("me"), false, "invalid gestures must not begin character preparation");
+      await act(async () => world.setState({ map: { map_id: "harbor_gate", map_revision: "harbor-r1" } }));
+    });
+    await t.test("direct Get out obeys exit limits and requests the server without inventing a walker", async () => {
+      await act(async () => network.setState({ snapshot: snapshot({ speed: 1.01 }) }));
+      assert.equal(exitButton().getAttribute("aria-disabled"), "true");
+      assert.match(exitButton().textContent, /Stop to get out/);
+      const count = sent.filter(value => value.type === "hub_interact").length;
+      await act(async () => exitButton().click());
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count);
       await act(async () => network.setState({ snapshot: snapshot({ vehicle_id: "tank" }) }));
-      assert.match(contextAction().textContent, /unavailable for this vehicle/);
+      assert.equal(exitButton(), null, "unsupported vehicles do not expose a touch exit");
       await act(async () => { hub.setState({ world: null }); network.setState({ snapshot: snapshot() }); });
-      assert.match(contextAction().textContent, /unavailable in this world/);
+      assert.equal(exitButton(), null, "worlds without walking support do not expose a touch exit");
       await act(async () => hub.setState({ world: 4 }));
-      assert.equal(contextAction().getAttribute("aria-disabled"), "false");
-      await act(async () => contextAction().click());
+      assert.equal(exitButton().getAttribute("aria-disabled"), "false");
+      await act(async () => exitButton().click());
       assert.equal(ui.getState().overlay, null);
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "opening the door waits for both prepared rigs");
       assert.equal(transitions.useHubTransitionStore.getState().preparing?.actorId, "me");
@@ -156,8 +171,7 @@ test("world controls retain corner Camera and route contextual interactions thro
         transitions.hubTransitionAssetReady("me", "vehicle");
       });
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "late readiness cannot revive cancelled preparation");
-      await openActions();
-      await act(async () => contextAction().click());
+      await act(async () => exitButton().click());
       await act(async () => transitions.hubTransitionAssetReady("me", "hero"));
       assert.equal(sent.filter(value => value.type === "hub_interact").length, count, "hero readiness alone does not send the request");
       await act(async () => transitions.hubTransitionAssetReady("me", "vehicle"));
@@ -167,21 +181,21 @@ test("world controls retain corner Camera and route contextual interactions thro
       assert.equal(hub.getState().actors.me, undefined, "only a server actor update can make the player walk");
       assert.equal(ui.getState().overlay, null);
       assert.equal(document.querySelector(".hub-transition-preparation"), null, "a sent request is no longer locally cancellable");
-      await openActions();
-      assert.equal(contextAction().getAttribute("aria-disabled"), "true");
-      assert.match(contextAction().textContent, /Waiting for confirmation/);
+      assert.equal(exitButton().getAttribute("aria-disabled"), "true");
+      assert.match(exitButton().textContent, /Waiting/);
+      await act(async () => exitButton().click());
+      assert.equal(sent.filter(value => value.type === "hub_interact").length, count + 1, "pending confirmation blocks duplicate touch requests");
       await act(async () => receiveHubResult({ world_id: 4, request: request.request, message: "No clear ground beside your car door." }));
       assert.equal(transitions.hubTransitionLocked("me"), false, "a rejected request releases preparation ownership");
       assert.equal(hub.getState().pending, null);
-      await closeActions();
+      assert.equal(exitButton().getAttribute("aria-disabled"), "false");
     });
-    await t.test("a controller on a phone keeps View / LT / B hints and discovers Controls inside Actions", async () => {
+    await t.test("a controller on a phone keeps direct View / Y controls and the optional shortcut menu", async () => {
       Object.defineProperty(navigator, "userAgent", { value: "iPhone Mobile", configurable: true });
       await act(async () => preferences.getState().update({ inputDevice: "controller" }));
       assert(cameraButton().querySelector('[data-controller-key="VIEW"]'));
-      assert.match(launcher().getAttribute("title"), /LB \+ RB \+ View/);
-      assert(document.querySelector('.driving-brake-hints [data-controller-key="LT"]'));
-      assert(document.querySelector('.driving-brake-hints [data-controller-key="B"]'));
+      assert(exitButton().querySelector('[data-controller-key="Y"]'));
+      assertNoToolbar();
       assert.equal(document.querySelector(".driving-hud"), null, "a phone controller does not force the hidden touch HUD back on");
       assert.equal(document.querySelector(".driving-controls-help"), null);
       await openActions();
@@ -189,6 +203,16 @@ test("world controls retain corner Camera and route contextual interactions thro
       assert(document.querySelector('[data-tactical-id="comms"]'));
       assert.equal(document.querySelector('[data-tactical-id="controls"]').getAttribute("aria-disabled"), "false");
       await closeActions();
+    });
+    await t.test("touch retains physical controls and direct Comms/Get out with optional HUD hidden", async () => {
+      await act(async () => preferences.getState().update({ inputDevice: "touch" }));
+      assert(document.querySelector(".driving-hud"), "the physical touch controls remain available");
+      assert(document.querySelector(".drive-dock .drive-comms-slot .driving-exit-action"));
+      assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
+      assert(document.querySelector(".drive-dock .drive-comms-slot [data-comms-launcher]"));
+      assert.equal(exitButton().querySelector("[data-controller-key], [data-keyboard-key]"), null);
+      assertNoToolbar();
+      await act(async () => preferences.getState().update({ inputDevice: "controller" }));
     });
     await t.test("walking removes car-camera controls and retains a clickable controller interaction", async () => {
       await act(async () => hub.setState({ actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } }, selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
@@ -199,7 +223,9 @@ test("world controls retain corner Camera and route contextual interactions thro
       assert(action.querySelector('[data-controller-key="Y"]'));
       assert.match(action.textContent, /Get in BRZ/);
       assert.equal(document.querySelector(".hub-move-stick"), null);
-      assert(document.querySelector(".hub-actions [data-actions-launcher]"), "walking exposes the same Actions entry point");
+      assertNoToolbar();
+      assert(document.querySelector(".hub-actions .hub-run-action"));
+      assert(document.querySelector(".hub-actions .hub-jump-action"));
       assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
       assert(document.querySelector(".hub-actions .hub-comms-slot [data-comms-launcher]"), "walking keeps Comms beside the interaction controls");
       const count = sent.filter(value => value.type === "hub_interact").length;

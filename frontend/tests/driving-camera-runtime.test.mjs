@@ -1,0 +1,226 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { act, createElement, StrictMode } from "react";
+import { createRoot, extend } from "@react-three/fiber";
+import { JSDOM } from "jsdom";
+import * as THREE from "three";
+import { createServer } from "vite";
+
+// Exercise the production camera owner tree. Keeping PerspectiveCamera,
+// PlayerCameraControls and OrbitControls real catches camera ownership/order
+// regressions that a follower-only unit test cannot observe.
+test("production driving camera follows a translated and rotated vehicle across view changes", async t => {
+  const dom = new JSDOM("<canvas></canvas>", { url: "http://localhost/", pretendToBeVisual: true });
+  // This fixture never loads visual assets; use the existing serve-only local
+  // staging option so a packaged asset release is not a test prerequisite.
+  const localPreview = process.env.AVENSKY_LOCAL_HUB_PREVIEW;
+  process.env.AVENSKY_LOCAL_HUB_PREVIEW = "1";
+  const previous = new Map();
+  for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document,
+    localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) })) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+  let vite, renderer;
+  try {
+    vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+    const { default: Cameras } = await vite.ssrLoadModule("/src/effects/Cameras.tsx");
+    const { useNetworkStore: network } = await vite.ssrLoadModule("/src/store/session/networkStore.ts");
+    const { useGameStore: game } = await vite.ssrLoadModule("/src/store/presentation/gameStore.ts");
+    const { useUIStore: ui } = await vite.ssrLoadModule("/src/store/menus/uiStore.ts");
+    const { useDebugViewStore: debug } = await vite.ssrLoadModule("/src/store/presentation/debugViewStore.ts");
+    const { useWorldStore: world } = await vite.ssrLoadModule("/src/store/world/worldStore.ts");
+    const { useHubStore: hub } = await vite.ssrLoadModule("/src/game/hub/hubStore.ts");
+    const { useVehicleEditorStore: vehicleEditor } = await vite.ssrLoadModule("/src/worldBuilder/vehicleEditor/vehicleEditorStore.ts");
+    const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
+    const { useCombatStore: combat } = await vite.ssrLoadModule("/src/combat/combatStore.ts");
+    const { useVisualAlignmentStore: alignment } = await vite.ssrLoadModule("/src/store/presentation/visualAlignmentStore.ts");
+    const rotation = (pitch, yaw, roll = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, "YXZ")).toArray();
+    const collider = { chassis_half_extents: [.89, .35, 2.12], chassis_offset: [0, 0, 0], wheel_radius: .34, wheel_count: 4, nominal_wheel_center_y: .34 };
+    let entity = { id: "driver", kind: "vehicle", room_id: 7, vehicle_id: "brz", collider,
+      position: [682, 17, -924], rotation: rotation(0, 1.14), speed: 0, rpm: 900, gear: 1 };
+    let snapshotTick = 10;
+    const sourceTranslation = [.12, -.855, -.04];
+    network.setState({ connected: true, playerId: entity.id, room_id: 7, snapshot: { tick: snapshotTick, entities: [entity] } });
+    game.setState({ camera: "DEFAULT", editor: false });
+    ui.setState({ screen: "sandbox", overlay: null });
+    debug.setState({ interpolationEnabled: false });
+    world.setState({ map: null }); hub.setState({ actors: {} });
+    vehicleEditor.setState({ cameras: {}, view: "chase", replay: 0 }); social.setState({ view: null });
+    alignment.setState({ reports: { driver: { model: "brz", offset: sourceTranslation } } });
+
+    const canvas = document.querySelector("canvas");
+    extend(THREE); renderer = createRoot(canvas);
+    await renderer.configure({ frameloop: "never", size: { width: 844, height: 390, top: 0, left: 0 },
+      gl: { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
+    let store, now = 1;
+    await act(async () => { store = renderer.render(createElement(StrictMode, null, createElement(Cameras))); });
+    const frames = async (count = 1) => act(async () => {
+      for (let i = 0; i < count; i++) {
+        store.getState().advance(now += 1 / 60, false);
+        store.getState().scene.updateMatrixWorld(true);
+      }
+    });
+    const localEye = () => store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position))
+      .applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation).invert());
+    const localLook = () => store.getState().camera.getWorldDirection(new THREE.Vector3())
+      .applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation).invert());
+    const report = label => t.diagnostic(`${label}: ${JSON.stringify({ camera: store.getState().camera.position.toArray(), local: localEye().toArray(), cameraId: store.getState().camera.uuid })}`);
+    const close = (actual, expected, label, tolerance = 1e-5) => assert(actual.distanceTo(new THREE.Vector3().fromArray(expected)) < tolerance,
+      `${label}: actual ${actual.toArray()} expected ${expected}`);
+    const move = async changes => {
+      entity = { ...entity, ...changes };
+      await act(async () => network.setState({ snapshot: { tick: ++snapshotTick, entities: [entity] } }));
+      await frames();
+    };
+    const pointer = (type, clientX, clientY) => {
+      const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX, clientY });
+      Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: "touch" } });
+      canvas.dispatchEvent(event);
+    };
+    await frames(); report("default initial");
+    close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
+    const eye = [.36 + sourceTranslation[0], 1.03 + sourceTranslation[1], -.02 + sourceTranslation[2]];
+    const forward = new THREE.Vector3(0, -.04, 20.02).normalize().toArray();
+    await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+    await frames(); report("first-person switch first frame");
+    await t.test("entering first person places the eye in the cabin on its first frame", () => {
+      close(localEye(), eye, "first-person switch must not glide through the chassis");
+      close(localLook(), forward, "first-person view faces the vehicle's authored forward direction");
+    });
+    await frames(180); report("first-person settled");
+    close(localEye(), eye, "first-person source-model eye resolves into chassis space");
+    await move({ position: [729, 31, -860], rotation: rotation(.17, 2.2, .04), speed: 28 });
+    report("first-person moving/turning/elevated");
+    close(localEye(), eye, "first-person remains car-relative when vehicle translates, pitches and turns");
+    close(localLook(), forward, "first-person orientation follows the turning and pitching chassis");
+    await act(async () => game.setState({ camera: "BIRDS_EYE" }));
+    await frames(); report("bird switch first frame");
+    await t.test("bird view selects its world-aligned anchor immediately", () => {
+      close(store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position)), [0, 36, -.01], "bird view must not rotate the old cabin offset into world space");
+    });
+    await frames(180); report("bird settled");
+    close(store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position)), [0, 36, -.01], "bird eye is world aligned", 1e-4);
+    await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+    await frames(180); report("first-person after bird");
+    close(localEye(), eye, "first-person recovers after bird view");
+    await act(async () => ui.setState({ overlay: "pause" }));
+    await move({ position: [760, 35, -819], rotation: rotation(.14, 2.45, -.02) });
+    report("first-person with pause overlay after vehicle motion");
+    await t.test("an open overlay cannot detach the displayed eye from a moving vehicle", () => {
+      close(localEye(), eye, "camera attachment continues while an overlay owns input");
+    });
+    const overlayDirection = store.getState().camera.getWorldDirection(new THREE.Vector3());
+    await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 200); });
+    await frames(30);
+    await t.test("following behind a menu does not allow menu gestures to turn the camera", () => {
+      assert(overlayDirection.angleTo(store.getState().camera.getWorldDirection(new THREE.Vector3())) < 1e-5);
+    });
+    await act(async () => pointer("pointerup", 360, 200));
+    await act(async () => ui.setState({ overlay: null }));
+    await frames(); report("first-person after closing overlay");
+    close(localEye(), eye, "first-person reattaches on overlay close");
+
+    const beforeLook = store.getState().camera.getWorldDirection(new THREE.Vector3());
+    await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 200); });
+    await frames(60); report("first-person looking sideways");
+    await t.test("first-person look changes direction around a fixed driver eye", () => {
+      assert(beforeLook.angleTo(store.getState().camera.getWorldDirection(new THREE.Vector3())) > .15, "real canvas look gesture must turn the view");
+      close(localEye(), eye, "look-around must not orbit the eye around chassis origin");
+    });
+    await act(async () => pointer("pointerup", 360, 200));
+    await frames(180);
+
+    await move({ position: [760, 2, -819], rotation: rotation(0, 2.45), speed: 20 });
+    await act(async () => world.setState({ map: {
+      layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },
+      collider_chunks: [{ boxes: [{ kind: "road", center: [760, 10, -819], half_extents: [20, 1, 20] }] }],
+    } }));
+    await frames(); report("first-person beneath elevated bridge");
+    await t.test("an overhead bridge does not lift a lower-level cabin camera", () => {
+      close(localEye(), eye, "eye remains attached when a deck exists above its X/Z");
+    });
+    await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 340, 180); });
+    await move({ position: [766, 3, -813], rotation: rotation(.08, 2.9) });
+    await frames(30); report("first-person moving and looking beneath elevated bridge");
+    await t.test("turning and look-around under a bridge retain the driver eye", () => {
+      close(localEye(), eye, "head look, car motion and overhead collision compose without displacing the eye");
+    });
+    await act(async () => pointer("pointerup", 340, 180));
+
+    await act(async () => {
+      renderer.render(null);
+      world.setState({ map: null });
+      network.setState({ snapshot: null });
+    });
+    await act(async () => renderer.render(createElement(StrictMode, null, createElement(Cameras))));
+    await frames();
+    await move({ position: [-1200, 48, 1380], rotation: rotation(.12, -1.3, -.03), speed: 12 });
+    report("late snapshot after first-person camera remount");
+    await t.test("a late vehicle snapshot places a freshly mounted first-person camera immediately", () => {
+      close(localEye(), eye, "first available pose attaches a newly mounted driving camera");
+    });
+    await act(async () => alignment.setState({ reports: { driver: { model: "ae86", offset: [-.04, -.81, .07] } } }));
+    await move({ vehicle_id: "ae86", position: [-1180, 51, 1392], rotation: rotation(-.08, -2.1, .04) });
+    report("first-person immediately after changing vehicle model");
+    const ae86Eye = [-.397 - .04, 1.05 - .81, .08 + .07];
+    await t.test("changing vehicle identity selects the new driver's seat without crossing cabins", () => {
+      close(localEye(), ae86Eye, "AE86 starts at its own authored eye on the first frame");
+    });
+    await move({ position: [-1160, -3, 1420], rotation: rotation(.35, -2.4, 1.6), health: { defeated: true, last_damage_kind: "water" } });
+    await t.test("a rolling sinking wreck keeps its driver camera attached to the cabin", () => {
+      close(localEye(), ae86Eye, "driver eye follows wreck rotation while chase may retain an upright view");
+    });
+
+    // Remembered FIRST_PERSON does not imply that the driver owns this camera:
+    // inspection and scope are earlier branches in the production owner tree.
+    await move({ position: [-1160, 2, 1420], rotation: rotation(0, 0), health: undefined });
+    await act(async () => {
+      world.setState({ map: {
+        layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },
+        collider_chunks: [{ boxes: [{ kind: "road", center: [-1160, 10, 1420], half_extents: [20, 1, 20] }] }],
+      } });
+      social.setState({ view: { alpha: { active: { mode: "editor" } } } });
+      vehicleEditor.setState({ view: "driver" });
+      game.setState({ editor: true });
+    });
+    await frames(); report("inspection owns camera with first-person remembered");
+    await t.test("inspection retains its exterior floor guard when first person is remembered", () => {
+      close(store.getState().camera.position, [-1154, 11.35, 1413], "inspection owns the camera and retains the non-driver terrain guard");
+    });
+
+    await act(async () => { game.setState({ editor: false }); combat.setState({ enabled: true, scope: true }); });
+    await move({ vehicle_id: "tank", combat: { enabled: true, role: "assault", x: 0, y: 1.5, z: 0,
+      yaw: 0, pitch: 0, hull_locked: false, cannon_shot: 0 } });
+    report("tank scope owns camera with first-person remembered");
+    await t.test("scope keeps its own mount and exterior guard instead of the remembered driver eye", () => {
+      assert.equal(store.getState().camera.position.x, -1160);
+      assert.equal(store.getState().camera.position.y, 11.35, "scope retains its existing terrain guard");
+      assert(Math.abs(Math.abs(store.getState().camera.position.z - 1420) - 3.6) < 1e-5, "scope uses the cannon mount rather than the driver seat");
+    });
+
+    await act(async () => {
+      combat.setState({ enabled: false, scope: false });
+      world.setState({ map: null });
+      game.setState({ editor: false, camera: "FIRST_PERSON" });
+      vehicleEditor.setState({ view: "driver", cameras: {} });
+    });
+    await move({ vehicle_id: "brz", position: [800, 4, -800], rotation: rotation(0, 1.2), combat: undefined });
+    const editorEye = [-.32, .4, .25];
+    close(localEye(), editorEye, "an unsaved editor driver preview starts at DEFAULT_DRIVER");
+    await act(async () => ui.setState({ overlay: "pause" }));
+    await move({ position: [838, 11, -771], rotation: rotation(.15, 2.3, -.04) });
+    report("editor driver preview retains its unsaved profile beneath pause");
+    await t.test("opening pause preserves the editor rig's exact unsaved driver eye while moving", () => {
+      close(localEye(), editorEye, "pause must not hand an editor preview to a different authored driver-eye default");
+    });
+  } finally {
+    if (renderer) await act(async () => renderer.unmount());
+    await vite?.close(); dom.window.close();
+    if (localPreview === undefined) delete process.env.AVENSKY_LOCAL_HUB_PREVIEW;
+    else process.env.AVENSKY_LOCAL_HUB_PREVIEW = localPreview;
+    for (const [name, value] of previous) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name];
+  }
+});

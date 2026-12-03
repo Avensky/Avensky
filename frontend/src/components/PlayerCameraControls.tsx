@@ -19,6 +19,7 @@ type PlayerCameraControlsProps = {
   offset?: [number, number, number];
   targetOffset?: [number, number, number];
   sourceModelOffset?: boolean;
+  firstPerson?: boolean;
   positionSpeed?: number;
   targetSpeed?: number;
   enabled?: boolean;
@@ -34,6 +35,7 @@ export function PlayerCameraControls({
   offset = [0, 2.2, -5.5],
   targetOffset = [0, 1, 5],
   sourceModelOffset = false,
+  firstPerson = false,
   positionSpeed = 7,
   targetSpeed = 10,
   enabled = true,
@@ -113,7 +115,7 @@ export function PlayerCameraControls({
     // Keep the chase camera level through a wreck's rollover animation. The
     // vehicle still moves and sinks normally; only its camera frame is held.
     if (!pose.health?.defeated) lastUprightRotation.current = [...pose.rotation];
-    const cameraPose = pose.health?.defeated && lastUprightRotation.current
+    const cameraPose = !firstPerson && pose.health?.defeated && lastUprightRotation.current
       ? { ...pose, rotation: lastUprightRotation.current }
       : pose;
     if (!looking.current) {
@@ -138,17 +140,22 @@ export function PlayerCameraControls({
       targetSpeed,
       delta,
       worldAligned,
+      firstPerson,
     );
     // Copy the shared displayed pose plus local view offsets. No extra world
     // lerp, velocity prediction, wheel compensation or raw-snapshot follow.
     camera.position.copy(follower.current!.position);
-    const map=useWorldStore.getState().map;
-    const ground=cameraGround(map,camera.position.x,camera.position.z);
     const target=follower.current!.target;
     // The dead wreck remains a live Rapier body until recovery. Follow its
     // sinking pose underwater, instead of pinning the eye above the sea skin.
     const sinking=pose.health?.defeated && pose.health.last_damage_kind==='water';
-    if(!sinking)camera.position.y=Math.max(camera.position.y,ground);
+    // The car's authoritative contacts place a driver eye. An X/Z terrain
+    // guard can mistake a bridge above it for the floor and eject the camera
+    // from its seat; only exterior views use that guard.
+    if (!firstPerson && !sinking) {
+      const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z);
+      camera.position.y=Math.max(camera.position.y,ground);
+    }
     camera.lookAt(target);
     const shell=useNetworkStore.getState().getMe()?.combat?.cannon_shot;
     if(shell!==undefined){if(recoil.current.shot>=0&&shell!==recoil.current.shot)recoil.current.kick=1;recoil.current.shot=shell;}

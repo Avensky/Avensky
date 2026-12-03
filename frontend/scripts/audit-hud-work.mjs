@@ -21,7 +21,7 @@ const outputArg = outputIndex < 0 ? null : process.argv[outputIndex + 1];
 if (outputIndex >= 0 && (!outputArg || outputArg.startsWith('--'))) throw new Error('--output requires a file path');
 const output = outputArg ? resolve(outputArg) : null;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
-const sourceFiles = ['ui/DrivingHUD.tsx', 'ui/DrivingEssentials.tsx', 'ui/ControlsPanel.tsx',
+const sourceFiles = ['ui/DrivingHUD.tsx', 'ui/DrivingExitControl.tsx', 'ui/ControlsPanel.tsx',
   'ui/Tactical/TacticalWheel.tsx', 'ui/hud/UtilityDock.tsx', 'ui/hud/observeHudLayout.ts',
   'game/hub/HubHud.tsx', 'store/session/networkViews.ts', 'store/telemetry/vehicleTelemetryStore.ts'];
 const sourceHashes = Object.fromEntries(await Promise.all(sourceFiles.map(async path =>

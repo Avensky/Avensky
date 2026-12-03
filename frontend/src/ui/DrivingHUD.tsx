@@ -28,7 +28,7 @@ import { useHubStore } from "../game/hub/hubStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
 import { GameplayHeader } from "./GameplayHeader";
-import { DrivingEssentials } from "./DrivingEssentials";
+import { DrivingExitControl } from "./DrivingExitControl";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
   const device = useMenuInputDevice();
@@ -44,7 +44,7 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
       {!walking && (hud || touch) && <DrivingHUD controlsOnly={!hud} />}
       {!walking && !hud && !touch && <div className="drive-comms-fallback" data-driving-controls inert={inspector}
         onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-        <DrivingEssentials><CommsLauncher /></DrivingEssentials>
+        <DrivingExitControl /><CommsLauncher />
       </div>}
       <HubHud drivingVehicle={drivingVehicle} walking={walking} showMissions={hud} />
       <GameplayHeader walking={walking} />

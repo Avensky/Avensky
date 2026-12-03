@@ -18,11 +18,10 @@ on:
       - "frontend/src/ui/drivingHud.css"
       - "frontend/src/ui/GameplayHeader.tsx"
       - "frontend/src/ui/gameplayHeader.css"
-      - "frontend/src/ui/DrivingEssentials.tsx"
+      - "frontend/src/ui/DrivingExitControl.tsx"
       - "frontend/src/ui/DrivingHintDismiss.tsx"
       - "frontend/src/ui/ControlsPanel.tsx"
       - "frontend/src/ui/Cockpit/styles/layout.css"
-      - "frontend/src/ui/drivingEssentials.css"
       - "frontend/src/ui/hud/UtilityDock.tsx"
       - "frontend/src/ui/hud/utilityDock.css"
       - "frontend/src/game/hub/**"
@@ -37,13 +36,24 @@ on:
       - "frontend/src/game/preview/garageParkingCamera.ts"
       - "frontend/src/game/preview/garageBoarding.ts"
       - "frontend/src/game/preview/garageCockpit.ts"
+      - "frontend/src/game/preview/prepareGarageFleetVehicle.ts"
       - "frontend/src/game/preview/garageDriveMotion.ts"
       - "frontend/src/game/preview/garageStations.ts"
       - "frontend/src/game/characters/garageEmotes.ts"
       - "frontend/src/game/preview/RosterGaragePreview.tsx"
+      - "frontend/src/effects/Cameras.tsx"
+      - "frontend/src/components/PlayerCameraControls.tsx"
+      - "frontend/src/utils/cameraFollow.ts"
+      - "frontend/src/utils/cameraGround.ts"
+      - "frontend/src/utils/starterDriverCamera.ts"
+      - "frontend/src/utils/cameraDrag.ts"
       - "frontend/src/components/controller/ControllerGuide.tsx"
       - "frontend/src/performance/PerformanceOverlay.tsx"
       - "frontend/tests/driving-essentials*.test.mjs"
+      - "frontend/tests/driving-camera-runtime.test.mjs"
+      - "frontend/tests/starter-driver-camera.test.mjs"
+      - "frontend/tests/camera-drag.test.mjs"
+      - "frontend/tests/garage-fleet-glass.test.mjs"
       - "frontend/tests/context-actions*.test.mjs"
       - "frontend/tests/quest-presentation.test.mjs"
       - "frontend/tests/starter-armament.test.mjs"
@@ -82,6 +92,10 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/driving-essentials*.test.mjs
+          tests/driving-camera-runtime.test.mjs
+          tests/starter-driver-camera.test.mjs
+          tests/camera-drag.test.mjs
+          tests/garage-fleet-glass.test.mjs
           tests/context-actions*.test.mjs
           tests/menu-routing.test.mjs
           tests/garage-drive-controls.test.mjs

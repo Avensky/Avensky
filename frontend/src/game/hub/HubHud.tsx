@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
-import { CommsLauncher, TacticalLauncher } from "../../ui/Tactical/TacticalWheel";
+import { CommsLauncher } from "../../ui/Tactical/TacticalWheel";
 import { UtilityDock } from "../../ui/hud/UtilityDock";
 import { observeHudLayout, setHudStyle } from "../../ui/hud/observeHudLayout";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -123,7 +123,6 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
         {!touch && <ControlGlyph controller="Y" keyboard="F" />}
         {locked ? "Getting ready…" : waiting ? "Waiting…" : reachable ? label : contextual ? target?.reachable ? label : "Walk closer to interact" : "Walk to your parked car"}
       </button>}
-      <TacticalLauncher subtitle={touch ? undefined : "Interact · Comms"} />
     </div>
   </div>;
 }
