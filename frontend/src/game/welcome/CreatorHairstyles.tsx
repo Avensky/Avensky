@@ -54,7 +54,8 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
 }) {
   const appearance = characterAppearance(choice);
   const dorian = useRookDorian(choice.id);
-  const styles = useMemo(() => availableHairStyles(choice.id), [choice.id]);
+  const styles = useMemo(() => availableHairStyles(choice.id).filter(style =>
+    choice.id !== ROOK_ID || dorian || !("mesh" in style)), [choice.id, dorian]);
   const portraits = useMemo(() => {
     const outfit = CHARACTERS.find(character => character.id === choice.id)?.outfits[0].id;
     return styles.map(style => outfit ? {

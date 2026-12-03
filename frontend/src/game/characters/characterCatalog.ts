@@ -61,8 +61,8 @@ export const ROOK_ID = "jules-okafor";
 export const DEFAULT_CHARACTER: CharacterChoice = { id: VILLAGER_ID, outfit: CHARACTERS[0].outfits[0].id };
 
 export function installedHairStyles(characterId: string) {
-  return characterId === VILLAGER_ID && typeof __FITTED_HAIR_IDS__ !== "undefined"
-    ? fittedHair.filter(style => __FITTED_HAIR_IDS__.includes(style.id)) : [];
+  if (typeof __FITTED_HAIR_IDS__ === "undefined") return [];
+  return fittedHair.filter(style => (style.characterId ?? VILLAGER_ID) === characterId && __FITTED_HAIR_IDS__.includes(style.id));
 }
 
 /** Bonneted Classic Braid uses the actor's original hair and needs no extra GLB. */

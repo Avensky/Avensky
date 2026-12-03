@@ -31,7 +31,7 @@ import { prepareStandaloneCorset, type StandaloneCorsetSource } from "./standalo
 import { smoothUnderarmSkin } from "./villagerUnderarm";
 import { applyCorsetDye } from "./corsetDye";
 import { getWardrobeGarment, wardrobeGarmentModelUrl, wardrobeRemovalPieces, wardrobeReplacedPieces, type WardrobeRemoval } from "./wardrobeGarments";
-import { getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
+import { getHairSkeleton, getWardrobeActorBody, getWardrobeBodyDonor, isWardrobeBodyDonor } from "./wardrobeBody";
 import { prepareBodyTattoo } from "./bodyTattoo";
 import { shareCharacterSkeletons } from "./characterSkeletons";
 import { applyRookDorianColors, prepareRookDorian, prepareRookIrisColors } from "./rookDorian";
@@ -98,9 +98,14 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   });
   // The restored crown penetrates the bonnet. Its paired style uses the
   // original bundled braid, including when an older caller supplies the GLB.
-  const fittedHair = female && actorBody && !requiresVillageBonnet(hairSource?.name)
-    ? bindFittedHair(hairSource, actorBody.skeleton, scalpSurface) : undefined;
-  if (fittedHair) root.add(fittedHair);
+  const hairRig = female || rookDorian ? getHairSkeleton(root) : undefined;
+  const fittedHair = hairRig && !requiresVillageBonnet(hairSource?.name)
+    ? bindFittedHair(hairSource, hairRig, scalpSurface) : undefined;
+  if (fittedHair) {
+    root.add(fittedHair);
+    const stock = rookDorian && root.getObjectByName("Rook_Hair_Coat");
+    if (stock) stock.visible = false;
+  }
   const mia = fittedHair?.name === "Mia_01" ? fittedHair : undefined;
   const curlyHair = fittedHair?.name.startsWith("Curly_") ?? false;
   const head = root.getObjectByName("head");
@@ -156,7 +161,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       if (detachedCorset?.authoredLacedBodice && part === detachedCorset.group) copy.userData.rebuiltLacedBodice = true;
       const taggedHair = object.geometry.hasAttribute("_avensky_groom") || object.geometry.hasAttribute("_avensky_tail");
       if ((copy.map && copy.name === "MAT_Hair") || (fittedPart && (copy.map || taggedHair))) {
-        hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, !female, waves && fittedPart, fittedPart ? ponySway?.touchPoint : undefined));
+        hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, rookDorian ? "dorian" : !female, waves && fittedPart, fittedPart ? ponySway?.touchPoint : undefined));
       }
       // Fitted primitives can share a source material but export different groom channels.
       if (fittedPart) {
@@ -313,6 +318,10 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 }
 
 export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+  const palette = appearanceHairPalette(look.appearance);
+  for (const setPalette of model.hairDyes.values()) {
+    setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
+  }
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
     model.applyFaceColors(look);
@@ -392,12 +401,8 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   const hood = model.trialGarments?.hood;
   if (model.hat) model.hat.visible = (!model.fittedHair || look.requiresBonnet) && !hood;
   if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
-  if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && model.fittedHair.userData.curlyScalp);
+  if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && (model.fittedHair.userData.curlyScalp || model.fittedHair.name.startsWith("VCut_")));
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
-  const palette = appearanceHairPalette(look.appearance);
-  for (const setPalette of model.hairDyes.values()) {
-    setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
-  }
   if (model.longHair) model.longHair.visible = hood ? Boolean(model.hoodFringe) : !model.fittedHair && !cropped && !tucksHair;
   if (model.bow) model.bow.visible = !look.removedClothing.includes("bow")
     && (Boolean(look.appearance.accent) || look.outfit.id === "shop-crew");
