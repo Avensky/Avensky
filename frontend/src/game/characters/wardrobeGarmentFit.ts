@@ -29,12 +29,13 @@ import { prepareWardrobeCoverage, wardrobeCoverageSurface as bodySurface } from 
 import { insideBraNeckline, insideBriefs, prepareWardrobeUnderwear, type BraStyle, type BriefsStyle } from "./wardrobeUnderwear";
 import { getWardrobeActorBody, isWardrobeBodyDonor, sharesWardrobeRig } from "./wardrobeBody";
 import { BELL_SLEEVE_GOWN, HOODED_GOWN, LACED_LINEN_DRESS, LINEN_NIGHTGOWN, LINEN_NIGHTGOWN_BINDING, LINEN_NIGHTGOWN_FABRIC,
-  needsCloseDressFit, prepareCloseDressFit, usesLongGownFit } from "./wardrobeDressFit";
-import { fitLinenNightgownHem } from "./linenNightgownHem";
+  RIBBON_WAIST_GOWN, needsCloseDressFit, prepareCloseDressFit, usesLongGownFit } from "./wardrobeDressFit";
+import { ribbonGownOuterSurface } from "./ribbonGownFacings";
+import { fitBoundGownHem } from "./boundGownHem";
 import { fitLacedLinenLayers, LACED_LINEN_OVERDRESS, LACED_LINEN_SHIRT, LACED_LINEN_UNDERSKIRT } from "./lacedLinenLayers";
 import { hoodedGownColors, prepareHoodedGown } from "./hoodedGown";
 import { fitGownSkirts, fitHangingCuffs } from "./gownDrape";
-import { fitGownBodices, fitGownTrim, hasGownFit } from "./gownBodiceFit";
+import { fitGownBodices, fitGownTrim, fitRibbonCuffs, hasGownFit } from "./gownBodiceFit";
 import { fitBellSleeveGown, insideBellGown } from "./bellSleeveGown";
 import { prepareDressSleeves } from "./dressSleeves";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
@@ -548,6 +549,9 @@ export function prepareWardrobeGarments(
     const isTailoredDress = item.slot === "dress" && needsCloseDressFit(item.id);
     const dyeableBelt = ORIGINAL_DRESS_BELT_COLORS.has(item.id);
     const linenNightgown = item.id === LINEN_NIGHTGOWN;
+    const ribbonGown = item.id === RIBBON_WAIST_GOWN;
+    const boundLinen = linenNightgown || ribbonGown;
+    const bindingName = ribbonGown ? "CLOTH_MEDIEVAL_03_1_1" : LINEN_NIGHTGOWN_BINDING;
     const fitSleeves = isTailoredDress && prepareDressSleeves(original.skeleton, linenNightgown, full);
     let fabricColor: Color | undefined;
     for (const { part, lining } of wardrobeMeshCandidates({ item, scene }, removeSleeves)) {
@@ -588,6 +592,16 @@ export function prepareWardrobeGarments(
       garment.add(mesh);
     }
     if (!garmentMeshes.length) continue;
+    if (ribbonGown) {
+      for (const mesh of garmentMeshes) {
+        if (mesh.name !== "CLOTH_MEDIEVAL_03_0_1" && mesh.name !== bindingName) continue;
+        const shell = ribbonGownOuterSurface(mesh.geometry);
+        if (shell) {
+          mesh.geometry = shell;
+          fittedGarments.push(shell);
+        }
+      }
+    }
     const trimSources = item.id === "medieval-03" || item.id === "medieval-04"
       ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
     if (item.id === "pants-01") applyFrontLacedTrim(garment);
@@ -631,7 +645,7 @@ export function prepareWardrobeGarments(
       // Fitting the fabric can take it closer to the body, while the fasteners
       // and belts need to retain the space given by the authored layers.
       let fitted = fit?.(source) ?? (lining ? undefined : fitDress?.fit(source, mesh.name, raisedDetail));
-      if (!lining && fitSleeves) fitted = fitSleeves(source, fitted, mesh.name === LINEN_NIGHTGOWN_BINDING,
+      if (!lining && fitSleeves) fitted = fitSleeves(source, fitted, mesh.name === bindingName,
         item.id === LACED_LINEN_DRESS && mesh.name === LACED_LINEN_SHIRT);
       if (fitted) {
         if (fitShortSkirt && mesh.userData.wardrobePart === "fabric") rebuildShortSkirtFabricNormals(mesh.geometry, fitted);
@@ -658,12 +672,19 @@ export function prepareWardrobeGarments(
       restored.linedBellGown = fit.lined;
     }
     if (item.id === LACED_LINEN_DRESS) fittedGarments.push(...fitLacedLinenLayers(garmentMeshes));
-    if (linenNightgown) {
-      const fabric = garmentMeshes.find(mesh => mesh.name === LINEN_NIGHTGOWN_FABRIC);
-      const binding = garmentMeshes.find(mesh => mesh.name === LINEN_NIGHTGOWN_BINDING);
+    if (boundLinen) {
+      const fabricName = ribbonGown ? "CLOTH_MEDIEVAL_03_2_0" : LINEN_NIGHTGOWN_FABRIC;
+      const fabric = garmentMeshes.find(mesh => mesh.name === fabricName);
+      const binding = garmentMeshes.find(mesh => mesh.name === bindingName);
       if (fabric && binding) {
-        restored.linenNightgown = true;
-        const fit = fitLinenNightgownHem(binding.geometry, fabric.geometry);
+        restored.linenNightgown = linenNightgown;
+        restored.gownSleeves ||= ribbonGown;
+        const cuffs = ribbonGown && fitRibbonCuffs(binding, fabric);
+        if (cuffs) {
+          binding.geometry = cuffs;
+          fittedGarments.push(cuffs);
+        }
+        const fit = fitBoundGownHem(binding.geometry, fabric.geometry, ribbonGown ? .162 : .196);
         if (fit) {
           fabric.geometry = fit.skirt;
           binding.geometry = fit.binding;
@@ -915,6 +936,7 @@ export function prepareWardrobeGarments(
   let socksFitted = false;
   return {
     tucksHair,
+    hood: hoodedGown ? group.getObjectByName(`wardrobe-${HOODED_GOWN}`) : undefined,
     scalpCap,
     apply(look: CharacterLook) {
       if (collarBraid?.visible && !restoreBraid) restoreBraid = fitVillageBraidOverCollar(collarBraid);

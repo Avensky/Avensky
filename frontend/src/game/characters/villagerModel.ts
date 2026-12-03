@@ -13,6 +13,7 @@ import { prepareWardrobeLining } from "./wardrobeLining";
 import { fitBundledGothicWaist, prepareWardrobeSkirt } from "./wardrobeSkirt";
 import { prepareVillageShoes } from "./wardrobeShoes";
 import { prepareVillageNeckBows } from "./neckBowFit";
+import { fitHoodFringe } from "./hoodedGown";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
@@ -227,6 +228,12 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     root.add(crop);
     root.getObjectByName("head")?.attach(crop);
   }
+  // The hood covers the crown and nape. Keep the stock face-framing locks in its opening.
+  const longHair = root.getObjectByName("HAIR_HAIR20");
+  const hood = trialGarments?.hood;
+  const hoodFringe = hood && longHair instanceof SkinnedMesh
+    ? fitHoodFringe(longHair.geometry, hood) : undefined;
+  if (hoodFringe && longHair instanceof SkinnedMesh) longHair.geometry = hoodFringe;
   const scalpCap = trialGarments?.scalpCap ? prepareScalpCap(root) : undefined;
 
   cockpitWardrobe(root);
@@ -244,7 +251,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
         releaseMiaFit = fitMiaPonytail(mia, root, fullBody ?? actorBody);
       }
     },
-    longHair: root.getObjectByName("HAIR_HAIR20"),
+    longHair, hoodFringe,
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
       releaseMiaFit?.();
@@ -264,6 +271,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       materials.forEach(material => material.dispose());
       pieceMaterials.forEach(palette => palette.forEach(material => material.dispose()));
       skeletons.forEach(skeleton => skeleton.dispose());
+      hoodFringe?.dispose();
       crop?.geometry.dispose();
       crop?.material.dispose();
       scalpCap?.geometry.dispose();
@@ -339,23 +347,28 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   const cropped = look.appearance.hair === "cropped" || Boolean(tuckedHair);
   const tucksHair = model.trialGarments?.tucksHair;
   // The bundled bonnet belongs to the stock braid. Fitted hairstyles cover the scalp themselves.
-  if (model.hat) model.hat.visible = !model.fittedHair;
-  if (model.fittedHair) model.fittedHair.visible = !cropped && !tucksHair;
-  if (model.scalpCap) model.scalpCap.visible = !(model.fittedHair?.visible && model.fittedHair.userData.curlyScalp);
+  const hood = model.trialGarments?.hood;
+  if (model.hat) model.hat.visible = !model.fittedHair && !hood;
+  if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
+  if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && model.fittedHair.userData.curlyScalp);
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
   const palette = appearanceHairPalette(look.appearance);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
   }
-  if (model.longHair) model.longHair.visible = !model.fittedHair && !cropped && !tucksHair;
+  if (model.longHair) model.longHair.visible = hood ? Boolean(model.hoodFringe) : !model.fittedHair && !cropped && !tucksHair;
   if (model.bow) model.bow.visible = !look.removedClothing.includes("bow")
     && (Boolean(look.appearance.accent) || look.outfit.id === "shop-crew");
   if (model.crop) {
-    model.crop.visible = cropped && !tucksHair && !model.scalpCap;
+    model.crop.visible = !hood && cropped && !tucksHair && !model.scalpCap;
     model.crop.material.color.set(look.hair);
   }
   model.scalpCap?.material.color.set(look.hair);
   model.trialGarments?.apply(look);
+  if (hood && headwear) {
+    const hat = model.root.getObjectByName(`wardrobe-${headwear.id}`);
+    if (hat) hat.visible = false;
+  }
   model.fitHair();
   if (model.hat?.visible) model.bonnet?.setBowVisible(!look.removedClothing.includes("bonnet-bow"));
 }

@@ -174,7 +174,9 @@ test('personality kits change the wardrobe and base emotes while keeping persona
     const { restoreLocalOutfitHair } = await vite.ssrLoadModule('/src/game/characters/fittedWardrobe/localOutfitHair.ts');
     const oldCards = { ...edited, appearance: { ...edited.appearance, hair: 'hair-12' } };
     for (const choice of [creatorChoice('street', 'female', oldCards), restoreLocalOutfitHair(oldCards),
-      restoreLocalOutfitHair({ ...racer, localHair: { id: 'hair-12', palette: edits.hair_palette, original: false } })]) {
+      restoreLocalOutfitHair({ ...racer, localHair: { id: 'hair-12', palette: edits.hair_palette, original: false } }),
+      ...['Curly_01', 'Curly_02', 'Curly_03'].map(hair =>
+        restoreLocalOutfitHair({ ...racer, appearance: { ...racer.appearance, hair } }))]) {
       assert.equal(choice.appearance.hair, 'natural');
       assert.deepEqual(choice.appearance.hair_palette, edits.hair_palette);
       assert.equal(choice.appearance.hair_groom, undefined);

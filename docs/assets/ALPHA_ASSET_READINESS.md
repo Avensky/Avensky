@@ -26,9 +26,7 @@ Updated 2026-12-02. This is an approval/integration tracker, **not** a statement
 | Underwear and bras | Integrated functionality, not independent final sign-off | V-cut/boxer briefs and classic/pushup bra controls merged in AvenLab | Verify skin clipping, colors, saves on phone |
 | Espresso hair cards 01–12 | Retired from alpha | 11 active fits archived. The original Long Waves slot had already moved to Flora. | Revisit individual cuts in a future collection. |
 | CC-character detailed hairstyle | Textured fit proof, not final alpha pass | Fitted to Vesper; 13 controls and six material groups; 64,984 triangles | Mobile LODs, hairline, clothing contact and animation |
-| Loose Curl Mane (`Curly_01`) | Private staging candidate | Vesper export with UVs, alpha cutout and the 88-joint rig. Rendered at both full head turns with the stock dress in the local garage. | Color QA, headwear, mobile LOD and device QA, public delivery review |
-| Curly High Ponytail (`Curly_02`) | Private staging candidate | Vesper export with refined sideburn and nape strands. Rendered at both full head turns with the stock dress in the local garage. | Movement, color QA, headwear, mobile LOD and device QA, public delivery review |
-| Side-Swept Curls (`Curly_03`) | Private staging candidate | Vesper export with refined sideburn and nape strands. Rendered at both full head turns with the stock dress in the local garage. | Movement, color QA, headwear, mobile LOD and device QA, public delivery review |
+| Loose Curl Mane, Curly High Ponytail, Side-Swept Curls | Retired from alpha | Existing saves restore starter hair and retain the dye. | Archived |
 | Pose collection | Preview-capable draft, not merged alpha-ready | Draft PR #37 reports 117 community poses + four native poses | In-app render, fingers, props, skirt levels, clothing |
 | Vehicles | Existing game vehicles; ungraded as complete set | BRZ/AE86 material/LOD performance instrumentation in draft PR #36 | Interaction, damage/respawn, controls, multiplayer/device QA |
 | World/maps | In development | City renderer audit draft PR #38 | At least one fully playable map + device performance and multiplayer QA |

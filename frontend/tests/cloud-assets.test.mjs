@@ -44,9 +44,10 @@ test("staging automatically includes all approved private hair and fitted wardro
   assert.equal(classic.editableGroom, undefined);
   const paths = Object.keys(release.assets).filter(url => url.startsWith("/models/characters/female/hair/"));
   const retired = JSON.parse(readFileSync(new URL("../../packages/wardrobe-catalog/retired-hair.json", import.meta.url), "utf8"));
-  assert.deepEqual(hair.filter(style => !style.previewFromFile).map(style => style.id).sort(), ["Curly_01", "Curly_02", "Curly_03", "Mia_01", "Space_Buns"]);
+  assert.deepEqual(hair.filter(style => !style.previewFromFile).map(style => style.id).sort(), ["Mia_01", "Space_Buns"]);
   assert.ok(hair.every(style => !Object.hasOwn(retired, style.id)));
-  assert.deepEqual(paths.sort(), hair.filter(style => style.id.startsWith("Curly_")).map(style => style.url).sort());
+  assert.deepEqual(paths, []);
+  for (const id of ["Curly_01", "Curly_02", "Curly_03"]) assert.equal(retired[id], "natural");
   assert.equal(hair.find(style => style.id === "Jasmine_01")?.label, "Bow-Tied Ribbon Curls");
   const braided = hair.find(style => style.id === "Mia_01");
   assert.equal(braided?.label, "Braided Ponytail");

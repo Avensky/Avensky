@@ -495,8 +495,8 @@ test("the linen hem and skirt share the same skinned seam and keep the upper bin
   const originalBinding = mergeGeometries([lower, upper]);
   let fit;
   try {
-    const { fitLinenNightgownHem } = await vite.ssrLoadModule("/src/game/characters/linenNightgownHem.ts");
-    fit = fitLinenNightgownHem(originalBinding, fabric);
+    const { fitBoundGownHem } = await vite.ssrLoadModule("/src/game/characters/boundGownHem.ts");
+    fit = fitBoundGownHem(originalBinding, fabric);
     assert(fit);
     const seam = geometry => {
       const { position, skinIndex, skinWeight } = geometry.attributes;
@@ -523,6 +523,27 @@ test("the linen hem and skirt share the same skinned seam and keep the upper bin
     fit?.binding.dispose();
     fit?.skirt.dispose();
     for (const geometry of [fabric, lower, upper, originalBinding]) geometry.dispose();
+    await vite.close();
+  }
+});
+
+test("ribbon gown keeps the outward-facing panel across a UV seam and drops its doubled facing", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  const original = new BufferGeometry();
+  let fitted;
+  try {
+    const { ribbonGownOuterSurface } = await vite.ssrLoadModule("/src/game/characters/ribbonGownFacings.ts");
+    // Two front-panel triangles use separate UV vertices at their common edge.
+    const panel = [-.1, .6, .14, .1, .6, .14, .1, 1.1, .13, -.1, .6, .14, .1, 1.1, .13, -.1, 1.1, .13];
+    const facing = panel.map((value, i) => i % 3 === 2 ? value - .004 : value);
+    original.setAttribute("position", new Float32BufferAttribute([...panel, ...facing], 3));
+    original.setIndex([0, 1, 2, 3, 4, 5, 6, 8, 7, 9, 11, 10]);
+    fitted = ribbonGownOuterSurface(original);
+    assert.deepEqual(Array.from(fitted.index.array), [0, 1, 2, 3, 4, 5]);
+    assert.equal(original.index.count, 12);
+  } finally {
+    fitted?.dispose();
+    original.dispose();
     await vite.close();
   }
 });
