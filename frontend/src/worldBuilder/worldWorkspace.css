@@ -31,17 +31,17 @@
 .ww-panel {
   position: absolute; z-index: 3; top: var(--ww-top); right: var(--ww-edge); bottom: var(--ww-bottom);
   width: var(--ww-panel); min-width: 0; min-height: 0; display: flex; flex-direction: column;
-  box-sizing: border-box; overflow: hidden; border: 1px solid var(--app-line);
-  background: color-mix(in srgb, var(--app-panel) 94%, transparent); pointer-events: auto;
+  box-sizing: border-box; overflow: hidden; border: 0;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--app-panel) 73%, transparent), color-mix(in srgb, var(--app-panel) 91%, transparent)); pointer-events: auto;
 }
 .ww-panel[hidden] { display: none; }
-.ww-panel-heading { position: relative; flex: none; min-height: 44px; box-sizing: border-box; padding: 9px 62px 9px 11px; border-bottom: 1px solid var(--app-line); }
+.ww-panel-heading { position: relative; flex: none; min-height: 44px; box-sizing: border-box; padding: 9px 62px 9px 11px; border-bottom: 0; }
 .ww-panel-heading[data-has-update="true"] { padding-right: 116px; }
 .ww-status-trigger { position: absolute; top: 0; right: 56px; width: 54px; padding: 3px; font-size: .8em; }
 .ww-status-announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ww-projects .ww-panel-heading { padding-right: 11px; }
 .ww-panel-heading small { font-size: .7em; color: var(--app-muted); letter-spacing: .1em; }
-.ww-panel-heading h2 { margin: 2px 0 0; font-size: 1.4em; line-height: 1.15; font-weight: 750; overflow-wrap: anywhere; }
+.ww-panel-heading h2 { color:var(--app-accent); font-style:italic; margin: 2px 0 0; font-size: 1.4em; line-height: 1.15; font-weight: 750; overflow-wrap: anywhere; }
 .ww-panel-scroll {
   flex: 1 1 auto; min-height: 0; padding: var(--ww-gap); overflow: auto; overflow-x: hidden;
   overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--app-muted) transparent;
@@ -66,12 +66,12 @@
 .ww-danger { color: var(--app-text); --frame-line-color: color-mix(in srgb, #d46e63 75%, var(--app-line)); }
 .ww-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ww-gap); align-content: start; }
 .ww-tile {
-  --frame-line-color: var(--app-line); --frame-cut-tl: 14px; --frame-top-cut: 4px; --frame-bottom-cut: 5px;
+  --frame-line-color: transparent; --frame-cut-tl: 10px; --frame-top-cut: 10px; --frame-bottom-cut: 10px;
   display: flex; flex-direction: column; min-width: 0; min-height: 100px; padding: 0; border: 0;
-  overflow: hidden; background: var(--app-raised); color: var(--app-text); text-align: left;
+  overflow: hidden; background: transparent; color: var(--app-text); text-align: left;
   touch-action: pan-y; pointer-events: auto;
 }
-.ww-tile-art { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1.4; overflow: hidden; }
+.ww-tile-art { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 1.4; overflow: hidden; background: linear-gradient(155deg,var(--app-raised),color-mix(in srgb,var(--app-panel) 78%,#728283)); }
 .ww-tile-art > img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .ww-tile-art > .le-icon { width: 42%; height: 42%; color: var(--app-accent); }
 .ww-tile-art > .le-portrait { width: 100%; height: 100%; display: grid; place-items: center; }
@@ -80,8 +80,25 @@
 .ww-tile-art .le-portrait-kind, .ww-tile-art figcaption { display: none; }
 .ww-tile-art .world-portrait { width: 100%; height: 100%; margin: 0; border: 0; }
 .ww-tile-art .world-portrait canvas { width: 100%; height: 100%; object-fit: cover; }
-.ww-tile-caption { display: flex; flex-direction: column; gap: 3px; padding: 8px; min-height: 44px; justify-content: center; background: color-mix(in srgb, var(--app-panel) 70%, transparent); }
-.ww-tile-caption strong { font-size: 1em; line-height: 1.2; overflow-wrap: anywhere; }
+.ww-tile-caption { display:flex; flex-direction:column; gap:2px; padding:6px 5px 8px; min-width:0; max-width:100%; box-sizing:border-box; }
+.ww-tile-art > canvas { width:100%; height:100%; object-fit:contain; }
+.ww-tile-art > svg { max-width:100%; max-height:100%; }
+.ww-tile[data-selected="true"] .ww-tile-art::after { content:"✓"; position:absolute; top:4px; right:8px; font-size:1.35em; font-weight:900; color:var(--app-accent); text-shadow:0 1px 4px #000; }
+.ww-landscape > div:not([hidden]) > * + * { margin-top:9px; }
+.ww-landscape > * + * { margin-top:8px; }
+.ww-primary { width:100%; background:var(--app-accent); color:var(--app-panel); font-weight:800; font-style:italic; }
+.ww-primary:is([data-pressing],:focus-visible) { color:var(--app-accent); }
+.ww-landscape > strong { color:var(--app-accent); font-size:1.1em; font-style:italic; }
+.ww-panel:has(.ww-samples) { background:linear-gradient(to left,color-mix(in srgb,var(--app-panel) 80%,transparent),color-mix(in srgb,var(--app-panel) 38%,transparent)); }
+.ww-samples .ww-tile-art { aspect-ratio:1.25; }
+@media (min-width:1050px) and (min-height:670px) {
+  .world-workspace:has(.ww-samples) { --ww-panel:clamp(396px,39vw,640px); }
+  .ww-samples { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .ww-samples .ww-tile:first-child { grid-area:1 / 1 / 3 / 3; }
+  .ww-samples .ww-tile:first-child .ww-tile-art { flex:1; }
+  .ww-samples .ww-tile:nth-child(n+6) { grid-column:span 2; }
+}
+.ww-tile-caption strong { color:var(--app-accent); font-style:italic; font-weight:800; font-size:1.1em; line-height: 1.2; overflow-wrap: anywhere; }
 .ww-tile-caption small { color: var(--app-muted); font-size: .78em; }
 .ww-add-mark { position: absolute; right: 9px; top: 0; color: var(--app-accent); font-size: 2.5em; font-weight: 700; text-shadow: 0 2px 7px #000; }
 .ww-plus { font-size: 3.5em; color: var(--app-accent); font-weight: 400; }

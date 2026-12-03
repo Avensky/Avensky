@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { WorldLayout } from "../document/layoutDocument";
 import { valleyDefault, valleyLimits, varyValley, type ValleyRecipe } from "../document/valleyProfile";
-import { valleyAlignment, valleyStats } from "../generation/riverValley";
+import { LandscapePlacement } from "./LandscapePlacement";
+import { riverValley, valleyAlignment, valleyStats } from "../generation/riverValley";
 import { reviewValley } from "../generation/valleyRevision";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
@@ -57,7 +58,8 @@ export function ValleyPlan({recipe=valleyDefault,active,select,move,changed=[]}:
   </svg>;
 }
 
-export function RiverValleyTools({base,create,done}:{
+export function RiverValleyTools({base,create,done,enter}:{
+  enter:(id:string)=>void;
   base:WorldLayout;create:(layout:WorldLayout)=>void;done:()=>void;
 }) {
   const [draft, setDraft] = useState(base);
@@ -108,7 +110,8 @@ export function RiverValleyTools({base,create,done}:{
     s.commit(review.doc);
     reset(); done();
   };
-  return <div ref={panel} className="rv-tools">
+  return <LandscapePlacement base={base} name="River Valley" enter={enter} disabled={!!review} generate={()=>riverValley(recipe)}>
+    <div ref={panel} className="rv-tools">
     <ValleyPlan recipe={recipe} active={active} select={review ? undefined : select}
       move={(i,n)=>adjust(i,"offset",n)} changed={review?.reaches}/>
     <div className="rv-stats"><span>{stats.length} m road</span><span>{stats.crossing ? stats.crossing+" m bridge" : "Bank road"}</span><span>{(stats.grade*100).toFixed(1)}% max</span></div>
@@ -151,5 +154,5 @@ export function RiverValleyTools({base,create,done}:{
         <WorldButton onPress={()=>preview()}>Review valley</WorldButton>
       </div>
     </>}
-  </div>;
+  </div></LandscapePlacement>;
 }

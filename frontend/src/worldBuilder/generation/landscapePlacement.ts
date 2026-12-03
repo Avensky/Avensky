@@ -1,0 +1,82 @@
+import { parseLayout, type LayoutGroup, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { scopeBounds } from "../document/layoutScopes.ts";
+import { withLayoutMap, type MapDocument } from "../document/mapDocument.ts";
+
+export const sides=["North","East","South","West"] as const;
+type Side=typeof sides[number];
+export const livePieceLimit=2048;
+
+// Reserve authored land, planned districts and spawns. The harbor's ambient ocean
+// can surround the addition. Rivers and lakes keep their own water and bed.
+function occupied(base:WorldLayout) {
+  const objects=base.objects.filter(o=>!(o.piece==="coastal-water-visual" && o.id.startsWith("sea-")));
+  const bounds=scopeBounds({...base,objects},null);
+  const points=base.spawns?.map(s=>s.position) ?? [];
+  const extent=bounds ?? (points.length ? {min:[...points[0]] as V3,max:[...points[0]] as V3} : null);
+  if (extent) for (const p of points) for (const i of [0,2]) {
+    extent.min[i]=Math.min(extent.min[i],p[i]-6);
+    extent.max[i]=Math.max(extent.max[i],p[i]+6);
+  }
+  return extent;
+}
+
+export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, map?:MapDocument|null) {
+  const area=scopeBounds(source,null);
+  if (!area) throw Error("This landscape has no pieces.");
+  const previous=occupied(base);
+  const shift:V3=[0,0,0];
+  if (previous) {
+    const axis=side==="East" || side==="West" ? 0 : 2;
+    const cross=2-axis;
+    shift[axis]=side==="East" || side==="South" ? Math.ceil(previous.max[axis]+12-area.min[axis])
+      : Math.floor(previous.min[axis]-12-area.max[axis]);
+    shift[cross]=Math.round((previous.max[cross]+previous.min[cross]-area.max[cross]-area.min[cross])/2);
+  }
+  // Keep water visible above a flat support plane on legacy drafts.
+  const water=source.objects.find(o=>o.piece==="coastal-water-visual");
+  if (water && base.ground!==false) shift[1]=Math.max(0,(map?.surface.road_y??0)+.2-water.position[1]);
+  const move=(point:V3)=>point.map((n,i)=>n+shift[i]) as V3;
+  const ids=new Set([...base.objects,...(base.groups??[])].map(o=>o.id));
+  let n=1;
+  while ([...ids].some(id=>id==="land-"+n || id.startsWith("land-"+n+"-"))) n++;
+  const id="land-"+n;
+  const key=(key:string)=>id+"-"+key;
+  // Reduce only incoming decoration when the live piece or shape budget is tight.
+  // Preserve the existing project, road panels, water, terrain and tunnel geometry.
+  const decor=source.objects.filter(o=>o.piece==="scenic-pine" || o.piece==="scenic-rock");
+  const omit=new Set<string>();
+  const reserve=Math.max(0,base.objects.length+source.objects.length-livePieceLimit);
+  const thin=(n:number)=>{
+    omit.clear();
+    for(let i=0;i<n;i++) omit.add(decor[Math.floor(i*decor.length/n)].id);
+  };
+  if (reserve<=decor.length) thin(reserve);
+  const assemble=()=>{
+    const objects=source.objects.filter(o=>!omit.has(o.id)).map(o=>({...o,id:key(o.id),position:move(o.position)}));
+    const members=new Set(source.groups?.flatMap(g=>g.objectIds));
+    const groups:LayoutGroup[]=[
+      ...(base.groups??[]),
+      {id,kind:"district",parentId:null,name:source.title,
+        objectIds:source.objects.filter(o=>!omit.has(o.id) && !members.has(o.id)).map(o=>key(o.id))},
+      ...(source.groups??[]).map((g):LayoutGroup=>({
+        id:key(g.id),name:g.name,kind:"block",parentId:id,objectIds:g.objectIds.filter(member=>!omit.has(member)).map(key),
+        ...(g.bounds ? {bounds:{min:move(g.bounds.min),max:move(g.bounds.max)}} : {}),
+      })),
+    ];
+    const empty=!base.objects.length && !base.spawns?.length && base.base==="replace";
+    return parseLayout({...base,groups,objects:[...base.objects,...objects],
+      ...(empty ? {spawns:source.spawns?.map(s=>({...s,position:move(s.position)}))} : {}),
+      ...(base.base==="replace" && base.repeat!==false ? {repeat:false} : {}),
+    });
+  };
+  let doc:WorldLayout;
+  try { doc=assemble(); }
+  catch(error) {
+    if (!(error instanceof Error) || !/Layout limit: .* shapes/.test(error.message) || !decor.length) throw error;
+    thin(decor.length);
+    doc=assemble();
+  }
+  const bytes=new TextEncoder().encode(JSON.stringify(map ? withLayoutMap(map,doc) : doc)).length;
+  return {base,doc,id,shift,previous,omitted:omit.size,area:{min:move(area.min),max:move(area.max)},
+    live:doc.objects.length<=livePieceLimit && bytes<=2*1024*1024};
+}

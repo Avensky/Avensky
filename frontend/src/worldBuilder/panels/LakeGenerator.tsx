@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
-import { lakeAlignment, lakeDefault, type LakeRecipe } from "../generation/lakeAster";
+import type { WorldLayout } from "../document/layoutDocument";
+import { LandscapePlacement } from "./LandscapePlacement";
+import { lakeAster, lakeAlignment, lakeDefault, type LakeRecipe } from "../generation/lakeAster";
 
 export function LakePlan({ seed = lakeDefault.seed }: { seed?: number }) {
   const route = useMemo(() => lakeAlignment(seed), [seed]);
@@ -19,7 +21,7 @@ export function LakePlan({ seed = lakeDefault.seed }: { seed?: number }) {
   </svg>;
 }
 
-export function LakeGenerator({ create }: { create: (recipe: LakeRecipe) => void }) {
+export function LakeGenerator({ create,base,enter }: { base: WorldLayout; enter:(id:string)=>void; create: (recipe: LakeRecipe) => void }) {
   const [value,setValue] = useState(String(lakeDefault.seed));
   const [relief,setRelief] = useState(lakeDefault.relief);
   const [forest,setForest] = useState(lakeDefault.forest);
@@ -29,7 +31,7 @@ export function LakeGenerator({ create }: { create: (recipe: LakeRecipe) => void
     const next = route[(i+1)%route.length].center;
     return sum + (covered && !s.tunnel ? 0 : Math.hypot(...next.map((v,j) => v-s.center[j])));
   },0));
-  return <>
+  return <LandscapePlacement base={base} enter={enter} name="Lake Aster" disabled={!valid} generate={()=>lakeAster({seed,relief,forest})}>
     <div style={{height:"clamp(100px,24vh,205px)"}}>{valid && <LakePlan seed={seed}/>}</div>
     <p className="ww-note">{valid ? length(false)+" m circuit · "+length(true)+" m tunnel in gold" : "Enter a whole number from 0 to 4294967295."}</p>
     <label className="ww-field"><span>Map seed</span><input inputMode="numeric" maxLength={10}
@@ -47,5 +49,5 @@ export function LakeGenerator({ create }: { create: (recipe: LakeRecipe) => void
     </div>
     <p className="ww-note">Create a separate local project. Your current draft stays saved.</p>
     <WorldButton disabled={!valid} onPress={() => create({seed,relief,forest})}>Create Lake Aster</WorldButton>
-  </>;
+  </LandscapePlacement>;
 }

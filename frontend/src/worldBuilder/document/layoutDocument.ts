@@ -3,6 +3,7 @@ import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid
 import {coastalTerrain} from '../generation/coastalTerrain.ts';
 import {glassDamage} from './libraryCatalog.ts';
 import { kitAsset, kitPieces } from "../mapKit/catalog.ts";
+import { fencePieces, isFence } from "../fences/catalog.ts";
 import { harborPieces, railDamage } from "../generation/harborPieces.ts";
 import { streetProps } from "../props/streetPropCatalog.ts";
 import { validateDestruction, type DestructionSettings } from "../../combat/destruction.ts";
@@ -137,6 +138,7 @@ const RAW_PIECES: Piece[] = [
   ...kitPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "World Builder Map Kit" })),
   ...harborPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "Harbor Infrastructure" })),
   ...streetProps,
+  ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({
     id: `vehicle-${a.id}`,
     label: `${a.label} background`,
@@ -519,7 +521,7 @@ export function addPiece(
         solid: piece.solid !== false,
         parts: structuredClone(piece.parts),
         ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
-        ...(piece.id==="highway-guardrail"?{destruction:{...railDamage}}:{}),
+        ...(isFence(piece.id)?{destruction:{...railDamage}}:{}),
         ...(piece.road ? { road: structuredClone(piece.road) } : {}),
         ...(piece.model ? { model: structuredClone(piece.model) } : {}),
         ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),
