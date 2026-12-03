@@ -1,6 +1,6 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, Color } from "three";
+import { AdditiveBlending, Color, type ShaderMaterial } from "three";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { UI_THEMES } from "../../theme/catalog";
 
@@ -82,15 +82,17 @@ export function GarageMaterialization({ progress, footprint, offset, subject, ac
   }), [theme, width, length]);
   const sparks = useMemo(() => Float32Array.from({ length: 144 }, (_, index) =>
     ((Math.floor(index / 3) + 1) * [.61803399, .75487767, .56984029][index % 3]) % 1), []);
+  const circle = useRef<ShaderMaterial>(null);
   useFrame(({ gl }) => {
-    if (!active) return;
-    uniforms.progress.value = progress.current;
-    uniforms.pixelRatio.value = Math.min(gl.getPixelRatio(), 2);
+    if (!active || !circle.current) return;
+    // Both materials share the same uniform objects.
+    circle.current.uniforms.progress.value = progress.current;
+    circle.current.uniforms.pixelRatio.value = Math.min(gl.getPixelRatio(), 2);
   }, -.6);
   return <group name={subject + "-materialization"} visible={active} position={[offset[0], .037, offset[1]]}>
     <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
       <planeGeometry args={[width, length]} />
-      <shaderMaterial vertexShader={circleVertex} fragmentShader={circleFragment} uniforms={uniforms}
+      <shaderMaterial ref={circle} vertexShader={circleVertex} fragmentShader={circleFragment} uniforms={uniforms}
         transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
     </mesh>
     <points frustumCulled={false} raycast={() => null}>

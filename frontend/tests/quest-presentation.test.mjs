@@ -17,7 +17,7 @@ test('Harbor work uses compact apps and a deliberate Mission Log reader', async 
   vite=await createServer({mode:'staging',publicDir:new URL('../public',import.meta.url).pathname,define:{'import.meta.env.VITE_RUST_WS_URL':JSON.stringify('ws://localhost:9999')},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
   const load=path=>vite.ssrLoadModule('/src/'+path);
   const {HubHud}=await load('game/hub/HubHud.tsx'),{HubFeedback}=await load('game/hub/HubFeedback.tsx'),{MissionsMenu}=await load('game/menus/MissionsMenu.tsx'),{Keyboard}=await load('controls/Keyboard.ts');
-  const {clearScreenNotices}=await load('components/menus/ScreenNotice.tsx');
+  const {clearScreenNotices}=await load('components/menus/useScreenNotice.ts');
   const quest=await load('game/hub/hubQuestStore.ts'),uri=await load('game/hub/uriPrologueStore.ts'),client=await load('net/socialClient.ts');
   const {useNetworkStore:net}=await load('store/session/networkStore.ts'),{useHubStore:hub}=await load('game/hub/hubStore.ts'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{useWorldStore:world}=await load('store/world/worldStore.ts'),{useSocialStore:social}=await load('store/social/socialStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts'),{useMissionRadioStore:radio}=await load('store/missions/missionRadioStore.ts'),{useNavigationStore:nav}=await load('store/world/navigationStore.ts'),{useHudPanelsStore:panels}=await load('store/hud/hudPanelsStore.ts');
   transport=await load('net/rustSocket.ts');client.setSocialConnection(transport.connectRustServer());

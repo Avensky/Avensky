@@ -76,7 +76,7 @@ export function DebugMenu() {
   const debug = useDebugViewStore();
   const back = useUIStore((s) => s.backToParentMenu);
   // Entity poses update at network rate; menu membership changes much less often.
-  const selectRoster = useMemo(createRosterSelector, []);
+  const selectRoster = useMemo(() => createRosterSelector(), []);
   const roster = useMotionView(selectRoster);
   const captureSettings = useCaptureSettingsStore();
   const label = captureSettings.label;

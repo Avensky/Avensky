@@ -2,7 +2,7 @@ import { useMotionView } from "../store/session/networkViews";
 import {useSightCue} from './sightCue';
 import {ScopeAimControls} from './ScopeAimControls';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {useFrame,useThree} from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import {PerspectiveCamera} from '@react-three/drei';
 import {BufferAttribute,BufferGeometry,Line,LineBasicMaterial,Quaternion,Vector3} from 'three';
 import {useCombatStore} from './combatStore';
@@ -56,22 +56,23 @@ export function TankScopeRig({playerId}:{playerId:string}){
  return <><PerspectiveCamera makeDefault fov={fov} near={.1}/><ScopeAimControls/><ScopeCamera playerId={playerId}/></>;
 }
 function ScopeCamera({playerId}:{playerId:string}){
- const {camera}=useThree(),{getInterpolated}=useVehiclePhysicsInterpolator(playerId);
+ const {getInterpolated}=useVehiclePhysicsInterpolator(playerId);
  const buffers=useMemo(()=>{const geometry=new BufferGeometry();geometry.setAttribute('position',new BufferAttribute(new Float32Array(65*3),3));return {geometry,p:new Vector3(),q:new Quaternion(),direction:new Vector3(),origin:new Vector3(),look:new Vector3()};},[]);
  const path=useMemo(()=>new Line(buffers.geometry,new LineBasicMaterial({color:0x7cebe0,transparent:true,opacity:.65,depthTest:true})),[buffers]);
  const lastShot=useRef(-1),kick=useRef(0),nextArc=useRef(0);
  const reduce=usePreferencesStore(s=>s.reducedMotion);
  useEffect(()=>()=>{buffers.geometry.dispose();(path.material as LineBasicMaterial).dispose();},[buffers,path]);
- useFrame((_,dt)=>{
+ const line = useRef<Line>(null);
+ useFrame(({camera},dt)=>{
   const pose=getInterpolated(playerId),c=pose?.combat;if(!pose||!c)return;
   const {p,q,direction,origin,look}=buffers;p.fromArray(pose.position);q.fromArray(pose.rotation);worldAim(direction,c.yaw,c.pitch);
   if(c.hull_locked&&c.lock_yaw!==undefined){const yaw=c.lock_yaw,pitch=c.lock_pitch??0;direction.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).applyQuaternion(q);}
   const cannon=pose.vehicle_id==='tank';
-  path.visible=cannon;
+  if (line.current) line.current.visible=cannon;
   origin.set(c.x,c.y,c.z).applyQuaternion(q).add(p).addScaledVector(direction,cannon?4.1:1.2);
   if(lastShot.current>=0&&c.cannon_shot!==lastShot.current)kick.current=1;lastShot.current=c.cannon_shot??0;kick.current=Math.max(0,kick.current-dt*4);
   camera.position.copy(origin).addScaledVector(direction,cannon?-.5:0);camera.position.y+=.12;
-  look.copy(camera.position).add(direction);look.y+=reduce?0:kick.current*.028;camera.lookAt(look);
+  look.copy(camera.position).add(direction);look.setY(look.y+(reduce?0:kick.current*.028));camera.lookAt(look);
   const now=performance.now();
   if(!cannon || now<nextArc.current)return;
   nextArc.current=now+100;
@@ -79,7 +80,7 @@ function ScopeCamera({playerId}:{playerId:string}){
   for(let i=0;i<=64;i++){const t=time*i/64;const travel=CANNON_SPEED*t;positions.setXYZ(i,origin.x+direction.x*travel,origin.y+direction.y*travel-.5*GRAVITY*t*t,origin.z+direction.z*travel);}
   uploadTrajectory(buffers.geometry);
  },-1);
- return <primitive object={path} dispose={null}/>;
+ return <primitive object={path} ref={line} dispose={null}/>;
 }
 
 /** Imperative GPU upload; this buffer is not React render state. */

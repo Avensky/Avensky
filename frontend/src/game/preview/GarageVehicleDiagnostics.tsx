@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import {
   EMPTY_GARAGE_TEST, garageMounts, useGarageDiagnostics,
   type GarageMount, type GaragePoint, type GarageVehicleTest,

@@ -1,25 +1,14 @@
-import { StrictMode, useEffect } from 'react'
+import { StagingLoadError } from "./StagingLoadError";
+import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client'
 import { endPlayerSession } from './net/endPlayerSession'
-import './index.css'
+import './index.css';
 import App from './App.tsx'
 import { useGLTF } from '@react-three/drei'
 import { stagingAssetsEnabled } from './assets/runtimeAssets'
 import { AssetBoundary } from './components/debugger/AssetBoundary'
 // Serve mesh decoding with the app, including when a CDN is unreachable.
 useGLTF.setDecoderPath('/draco/')
-
-function StagingLoadError() {
-  useEffect(() => {
-    document.getElementById('startup-screen')?.remove();
-    window.dispatchEvent(new CustomEvent('avensky:entry-view', { detail: 'recovery' }));
-  }, [])
-  return <main role="alert">
-    <h1>Staging could not load</h1>
-    <p>Check that you have staging access and reload. If the problem persists, ask the staging operator to check the asset release.</p>
-    <button onClick={() => location.reload()}>Reload</button>
-  </main>
-}
 
 let game: Root | undefined;
 function mountGame() {

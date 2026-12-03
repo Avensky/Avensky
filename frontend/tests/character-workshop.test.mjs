@@ -37,7 +37,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
     assert.throws(() => writeCreatedEmotes("one", [{ ...draft, frames: [{ ...frames[0], hold: -10 }] }]));
     assert.deepEqual(readCreatedEmotes("one"), [draft]);
 
-    const { chairSitClip, CHAIR_SEAT } = await load("garageInteractions.tsx");
+    const { chairSitClip, CHAIR_SEAT } = await load("garageInteractions.ts");
     const stage = new Group();
     stage.position.set(1, .1, 3);
     stage.rotation.y = .7;
@@ -75,7 +75,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
     assert.equal(chairSitClip(actor, undefined), undefined);
 
     const { createVehiclePartRig } = await vite.ssrLoadModule("/src/game/preview/vehiclePartRig.ts");
-    const { preparePanelOpening } = await load("garageInteractions.tsx");
+    const { preparePanelOpening } = await load("garageInteractions.ts");
     const car = new Group();
     const mesh = (name, dimensions, position) => {
       const part = new Mesh(new BoxGeometry(...dimensions));
@@ -149,7 +149,7 @@ test("workshop authoring saves bounded pose tracks and resolves fitted chair tar
 
     const { BRZ_HOOD_SECONDS, BRZ_INSPECT_SECONDS, BRZ_TWEAK_SECONDS, CLOSE_BRZ_HOOD, INSPECT_BRZ_ENGINE,
       TWEAK_BRZ_ENGINE, sampleBrzHood } = await load("brzHoodMotion.ts");
-    const { CLOSE_DRIVER_DOOR, ENTER_PASSENGER, garageDoorForEmote, garagePanelForEmote } = await load("garageInteractions.tsx");
+    const { CLOSE_DRIVER_DOOR, ENTER_PASSENGER, garageDoorForEmote, garagePanelForEmote } = await load("garageInteractions.ts");
     assert.equal(garageDoorForEmote(ENTER_PASSENGER), "passenger-door");
     const openDriverDoor = { part: "door-left", pivot: gripPivot, handle: driverGrip, axis: "y", closed: 0, open: -1, angle: -1 };
     const closeDoor = preparePanelOpening(rig, openDriverDoor, false, true, normal => normal.set(1, 0, 0), CLOSE_DRIVER_DOOR);

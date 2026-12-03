@@ -1,4 +1,4 @@
-import { useScreenNotice } from "../../components/menus/ScreenNotice";
+import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
 import { WeaponEditor } from "../../combat/WeaponEditor";
 import type { MenuAction } from "../../controls/inputRouting";

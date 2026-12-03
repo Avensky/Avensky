@@ -57,15 +57,17 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
 }
 
 export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:string}){
-  const prev=useRef<{layout:WorldLayout;id:number|undefined;ids:Set<string>}|null>(null);
+  const prev=useRef<{layout:WorldLayout;id:number|undefined;destroyed:string;ids:Set<string>}|null>(null);
   const serial=useRef(0);
   const [falls,setFalls]=useState<Fall[]>([]);
-  useEffect(()=>{
+  useFrame(()=>{
     const snap=useNetworkStore.getState().snapshot;
-    const ids=new Set(destroyed.split('|').filter(Boolean)),old=prev.current;
+    const old=prev.current;
     const id=useNetworkStore.getState().room_id??undefined;
-    if(!snap){prev.current=null;setFalls([]);return;}
-    prev.current={layout,id,ids};
+    if(!snap){if(old){prev.current=null;setFalls([]);}return;}
+    if(old?.layout===layout && old.id===id && old.destroyed===destroyed)return;
+    const ids=new Set(destroyed.split('|').filter(Boolean));
+    prev.current={layout,id,destroyed,ids};
     // Joining a damaged world starts with its confirmed gap.
     if(!old||old.layout!==layout||old.id!==id){setFalls([]);return;}
     const start=performance.now();
@@ -73,7 +75,7 @@ export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:st
       item,key:++serial.current,start,angle:bridgeAngle(snap.tick,snap.drawbridge),
     }));
     setFalls(current=>[...current.filter(f=>ids.has(f.item.id)),...added].slice(-16));
-  },[layout,destroyed]);
+  });
   useEffect(()=>{
     if(!falls.length)return;
     const remaining=3400-(performance.now()-falls[0].start);

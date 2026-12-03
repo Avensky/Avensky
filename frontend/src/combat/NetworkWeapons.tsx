@@ -29,7 +29,7 @@ export function NetworkWeapons() {
   const allowed=useCombatAllowed(),map=useWorldStore(state=>state.map);
   const ids=useMotionView(useShallow(state=>armedVehicleIds(state,map)));
   const bases=useRef<InstancedMesh>(null),barrels=useRef<InstancedMesh>(null);
-  const dirty=useRef({bases:false,barrels:false});
+  const dirty=useRef({bases:false,barrels:false, mark(part: "bases" | "barrels") { this[part] = true; }});
   const capacity=Math.max(10,ids.length);
   useFrame(()=>{
     if(!bases.current||!barrels.current)return;
@@ -47,7 +47,7 @@ export function NetworkWeapons() {
 
 const hidden=new Matrix4().makeScale(0,0,0);
 type Batch=RefObject<InstancedMesh|null>;
-const Turret=memo(function Turret({id,index,bases,barrels,dirty}:{id:string;index:number;bases:Batch;barrels:Batch;dirty:RefObject<{bases:boolean;barrels:boolean}>}){
+const Turret=memo(function Turret({id,index,bases,barrels,dirty}:{id:string;index:number;bases:Batch;barrels:Batch;dirty:RefObject<{bases:boolean;barrels:boolean;mark(part: "bases" | "barrels"): void}>}){
   const chassis=useMotionView(s=>snapshotEntity(s.snapshot, id)?.vehicle_id);
   const role=useMotionView(s=>{
     const c=snapshotEntity(s.snapshot,id)?.combat;
@@ -64,21 +64,23 @@ const Turret=memo(function Turret({id,index,bases,barrels,dirty}:{id:string;inde
       const tube=new Object3D();tube.scale.set(kit.bore,kit.bore,kit.length*(precision?1.35:1));
       tube.position.set(x,.1,-tube.scale.z/2);gun.add(tube);return tube;
     });
-    return {mount,pivot,gun,stand,base,tubes,direction:new Vector3(),inverse:new Quaternion()};
+    return {mount,pivot,gun,stand,base,tubes,direction:new Vector3(),inverse:new Quaternion(),
+      setVisible(visible: boolean) { mount.visible = visible; },
+    };
   },[chassis,role,browning]);
   const {getInterpolated}=useVehiclePhysicsInterpolator(id);
   useFrame(()=>{
     if(!bases.current||!barrels.current)return;
     const pose=getInterpolated(id),c=pose?.combat;
-    rig.mount.visible=Boolean(pose&&c);
+    rig.setVisible(Boolean(pose&&c));
     if(pose&&c){
       placeRoofTurret(rig.mount,rig.pivot,rig.gun,pose,c,rig.direction,rig.inverse);
       rig.stand.position.copy(rig.pivot.position);
       rig.mount.updateMatrixWorld();
     }
-    if(writeInstanceMatrix(bases.current,index,c&&!browning?rig.base.matrixWorld:hidden))dirty.current.bases=true;
-    if(writeInstanceMatrix(barrels.current,index*2,c&&!browning?rig.tubes[0].matrixWorld:hidden))dirty.current.barrels=true;
-    if(writeInstanceMatrix(barrels.current,index*2+1,c&&!browning&&rig.tubes[1]?rig.tubes[1].matrixWorld:hidden))dirty.current.barrels=true;
+    if(writeInstanceMatrix(bases.current,index,c&&!browning?rig.base.matrixWorld:hidden))dirty.current.mark("bases");
+    if(writeInstanceMatrix(barrels.current,index*2,c&&!browning?rig.tubes[0].matrixWorld:hidden))dirty.current.mark("barrels");
+    if(writeInstanceMatrix(barrels.current,index*2+1,c&&!browning&&rig.tubes[1]?rig.tubes[1].matrixWorld:hidden))dirty.current.mark("barrels");
   },-2);
   return browning ? <><primitive object={rig.mount} dispose={null}/>
     <Suspense fallback={null}><BrowningModel stand={rig.stand} gun={rig.gun}/></Suspense></> : null;

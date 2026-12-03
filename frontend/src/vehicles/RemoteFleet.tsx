@@ -32,10 +32,10 @@ function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42}:BatchPro
   const meshes=useRef<(InstancedMesh|null)[]>([]);
   const turret=useMemo(()=>parts.find(part=>part.name==='turret'),[parts]);
   const getInterpolated=useFleetPoseReader();
-  const scratch=useMemo(()=>({vehicle:new Object3D(),part:new Object3D(),base:new Matrix4(),matrix:new Matrix4(),
-    aim:new Vector3(),inverse:new Quaternion(),yaw:new Quaternion(),pivot:new Vector3(),color:new Color(),oldColor:new Color(),dirty:[] as boolean[],paintDirty:false}),[]);
+  const scratch=useRef(useMemo(()=>({vehicle:new Object3D(),part:new Object3D(),base:new Matrix4(),matrix:new Matrix4(),
+    aim:new Vector3(),inverse:new Quaternion(),yaw:new Quaternion(),pivot:new Vector3(),color:new Color(),oldColor:new Color(),dirty:[] as boolean[],paintDirty:false}),[]));
   useFrame(()=>{
-    const s=scratch,network=useNetworkStore.getState();
+    const s=scratch.current,network=useNetworkStore.getState();
     s.dirty.fill(false);s.paintDirty=false;
     for(const [i,car] of cars.entries()){
       const pose=getInterpolated(car.id),c=pose?.combat;
@@ -118,7 +118,7 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
       point.fromArray(pose.position);
       const distance=me?point.distanceTo(local):point.distanceTo(camera.position);
       // Include body extents and movement between 10 Hz visibility checks.
-      sphere.center.copy(point);sphere.radius=Math.hypot(...asset.size)*.5+4;
+      sphere.set(point,Math.hypot(...asset.size)*.5+4);
       const visible=frustum.intersectsSphere(sphere);
       point.applyMatrix4(camera.matrixWorldInverse);
       const depth=-point.z,perspective=camera.projectionMatrix.elements[15]===0;
@@ -147,7 +147,7 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
       const finish=normalizePaintFinish(finishValue),metallic=metallicOf(Number(metalValue));
       const tier=levels.get(car.id),model=car.vehicle_id;
       if(!tier||!model)continue;
-      const art=fleetArt(model,tier);
+      const art=fleetArt(model,tier,version);
       if(!art)continue;
       const key=model+'-'+art.tier+'-'+finish+'-'+metallic;
       const group=batches.get(key)??{model,...art,finish,metallic,cars:[]};

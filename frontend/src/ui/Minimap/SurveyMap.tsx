@@ -5,7 +5,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { useMotionView } from "../../store/session/networkViews";
 import { useMapTelemetryStore } from "../../store/telemetry";
 import { startVehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
-import { harborRoads, isHarbor } from "./HarborChart";
+import { harborRoads, isHarbor } from "./harborChartGeometry";
 import { useSurvey, personalChart } from "./surveyedCells";
 import type { DebugAabbBox } from "../../store/session/networkStore";
 import "./surveyMap.css";

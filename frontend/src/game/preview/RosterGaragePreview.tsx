@@ -53,7 +53,17 @@ function UnavailableRosterActor({ settled }: { settled: (available: boolean) => 
   return null;
 }
 
-type ActorShot = GarageEntryShot & Partial<Pick<CharacterGarageShot, "fitPortrait">>;
+type ActorShot = GarageEntryShot & { rigId?: string } & Partial<Pick<CharacterGarageShot, "fitPortrait">>;
+
+function setActorAvailability(shot: ActorShot, asset: { available?: boolean }, available: boolean, mode: CharacterGarageView) {
+  asset.available = available;
+  if (mode !== "main") shot.subject = available ? "ready" : "unavailable";
+}
+
+function bindActorInput(shot: ActorShot, actor: NonNullable<ActorShot["actor"]>) {
+  shot.actor = actor;
+  return () => { if (shot.actor === actor) delete shot.actor; };
+}
 
 function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelection & { shot: ActorShot }) {
   const pivot = useRef<Group>(null);
@@ -63,9 +73,8 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
   const camera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   const settled = useCallback((available: boolean, rigId?: string) => {
-    if (available && rigId !== choice.id) return;
-    actorAsset.available = available;
-    if (mode !== "main") shot.subject = available ? "ready" : "unavailable";
+    if (available && (rigId !== choice.id || (shot.rigId && rigId !== shot.rigId))) return;
+    setActorAvailability(shot, actorAsset, available, mode);
     invalidate();
   }, [actorAsset, shot, mode, choice.id, invalidate]);
   useFrame(() => {
@@ -91,7 +100,7 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
     const ray = new Raycaster(), xy = new Vector2();
     const nearActor = new Box3(new Vector3(-.75, -.1, -.75), new Vector3(.75, 2.05, .75));
     const hits: Intersection[] = [];
-    shot.actor = {
+    return bindActorInput(shot, {
       turn,
       poke: mode === "main" ? notifyCharacterPoke : undefined,
       hit(clientX, clientY) {
@@ -108,8 +117,7 @@ function RosterActor({ choice, mode, creatorEmotes, shot }: GarageCharacterSelec
         });
         return hits.length > 0;
       },
-    };
-    return () => { delete shot.actor; };
+    });
   }, [gl, camera, invalidate, shot, mode]);
   return <group name="roster-character-pivot" ref={pivot} userData={{ actorAsset }} rotation-y={ROSTER_HEADING}>
     <PreviewContactShadow footprint={[.52, .46]} />
@@ -154,7 +162,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes 
     if (departureView) return boardingCamera(model, departureView === "still");
     if (roomEditorOpen) return garageRoomEditorCamera(editorFrame);
     if (station) return garageMenuCamera(station, garageStationAnchor(station, stationPose, garageParkingPose));
-    return rosterCamera(mode === "main" ? "roster" : mode, creatorFrame);
+    return Object.assign(rosterCamera(mode === "main" ? "roster" : mode, creatorFrame), { rigId: creatorRig });
   }, [departureView, driving, model, roomEditorOpen, editorFrame, mode, station, stationPose, creatorFrame, creatorRig]);
   useLayoutEffect(() => {
     setGaragePreview({ shot, loadBayDetail: mode === "main", demand: true, shadows: false, contents: <>

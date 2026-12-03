@@ -12,7 +12,11 @@ const red = new Color('#ff482b'), blue = new Color('#55aeff');
 export function NitrousExhaust({cars}: {cars:RosterEntity[]}) {
   const batch = useRef<InstancedMesh>(null);
   const read = useFleetPoseReader();
-  const scratch = useMemo(() => ({body:new Object3D(), flame:new Object3D(), offset:new Vector3()}),[]);
+  const scratch = useMemo(() => {
+    const flame = new Object3D();
+    flame.rotation.x = -Math.PI / 2;
+    return { body: new Object3D(), flame, offset: new Vector3() };
+  }, []);
   const capacity = Math.max(1, cars.reduce((n,car) => n + (exhaustOutlets[car.vehicle_id ?? '']?.length ?? 0)*2, 0));
   useFrame(({clock}) => {
     if (!batch.current) return;
@@ -32,7 +36,6 @@ export function NitrousExhaust({cars}: {cars:RosterEntity[]}) {
         for (const core of [false,true]) {
           const length = (core ? .44 : .76)*pulse;
           flame.position.set(outlet[0], floor+outlet[1], outlet[2]-length/2);
-          flame.rotation.x = -Math.PI/2;
           flame.scale.set(core ? .060 : .095, length, core ? .060 : .095);
           flame.updateMatrix(); flame.matrix.premultiply(body.matrix);
           writeInstanceMatrix(batch.current,count,flame.matrix);

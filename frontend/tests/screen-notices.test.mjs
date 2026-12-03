@@ -13,7 +13,7 @@ test("screen notices replace a source, expire independently, and release a close
   let vite, root, act;
   try {
     vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
-    const { createScreenNotice, clearScreenNotices, SCREEN_NOTICE_MS, useScreenNotice } = await vite.ssrLoadModule("/src/components/menus/ScreenNotice.tsx");
+    const { createScreenNotice, clearScreenNotices, SCREEN_NOTICE_MS, useScreenNotice } = await vite.ssrLoadModule("/src/components/menus/useScreenNotice.ts");
     const { createElement, act: reactAct } = await import("react");
     const { createRoot } = await import("react-dom/client");
     act = reactAct;

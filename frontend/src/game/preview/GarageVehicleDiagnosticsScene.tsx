@@ -23,7 +23,10 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup }: { vehicle: str
       root.add(lamp, lamp.target);
       return lamp;
     });
-    return { root, lamps };
+    return { root, lamps, setBeam(index: number, active: boolean, high: boolean) {
+      lamps[index].visible = active;
+      lamps[index].intensity = high ? 135 : 75;
+    } };
   }, [lampCount]);
   const overlay = useRef<InstancedMesh>(null);
   const mountMarkers = useRef<Array<Mesh | null>>([]);
@@ -45,7 +48,7 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup }: { vehicle: str
           lens.lift.getX(0) !== Math.fround(lift)) {
         lens.state.setXYZW(0, mode, brake, left, right);
         lens.lift.setX(0, lift);
-        lens.state.needsUpdate = lens.lift.needsUpdate = true;
+        lens.upload();
       }
     }
     if (test.markers || active) {
@@ -54,13 +57,12 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup }: { vehicle: str
         if (popup) point.sub(popupPivot).applyAxisAngle(xAxis, lift).add(popupPivot);
         mountMarkers.current[index]?.position.copy(point);
         const beam = beams.lamps[index];
-        beam.visible = active;
+        beams.setBeam(index, active, high);
         beam.position.copy(point);
         beam.target.position.set(point.x + Math.sign(point.x) * .18, point.y + (high ? .05 : -.32), point.z + 6);
-        beam.intensity = high ? 135 : 75;
       }
     } else {
-      for (const beam of beams.lamps) beam.visible = false;
+      beams.lamps.forEach((_, index) => beams.setBeam(index, false, high));
     }
     if (test.nitrous) {
       for (const [index, [x, y, z]] of exhaust.entries()) {

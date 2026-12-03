@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import catalog from "../../../../packages/dialogue-catalog/catalog.v1.json";
 import { WHEELS, commandsForWheel, type Wheel } from "../../../../packages/dialogue-catalog/tactical.mjs";
 import { GameButton } from "../../components/GameButton";
@@ -8,7 +8,7 @@ import { useMenuInputDevice } from "../../components/controller/useMenuInputDevi
 import { MenuIcon, type MenuIconName } from "../../components/menus/MenuIcon";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
-import { clearScreenNotices } from "../../components/menus/ScreenNotice";
+import { clearScreenNotices } from "../../components/menus/useScreenNotice";
 import { useCombatStore } from "../../combat/combatStore";
 import { dismissCombatNotices } from "../../combat/combatNoticeStore";
 import { requestSocial } from "../../net/socialClient";
@@ -149,16 +149,16 @@ export function TacticalWheel() {
   const hasPing = Boolean(ping && ping.session === openingSession);
   const isGroup = page !== "actions" && page !== "comms" && page !== "map";
   const close = () => useUIStore.getState().closeOverlay();
-  const valid = () => useUIStore.getState().overlay === "tactical" && openingSession !== null &&
-    tacticalSession() === openingSession && tacticalInputAllowed();
+  const valid = useCallback(() => useUIStore.getState().overlay === "tactical" && openingSession !== null &&
+    tacticalSession() === openingSession && tacticalInputAllowed(), [openingSession]);
 
-  function back() {
+  const back = useCallback(() => {
     setNotice("");
     if (page === "map") setPage(mapParent);
     else if (isGroup) setPage("comms");
     else if (page === "comms" && openingEntry === "actions") setPage("actions");
-    else close();
-  }
+    else useUIStore.getState().closeOverlay();
+  }, [page, mapParent, isGroup, openingEntry, setNotice]);
   function open(next: Page) {
     if (!valid()) return;
     if (next === "map") {
@@ -261,7 +261,7 @@ export function TacticalWheel() {
     }
     window.addEventListener("avensky:tactical-action", onAction);
     return () => window.removeEventListener("avensky:tactical-action", onAction);
-  }, [page, openingSession]);
+  }, [page, openingSession, back, valid]);
 
   const entries = isGroup ? commandsForWheel(catalog, page as Wheel) : [];
   const title = page === "actions" ? "Actions" : page === "comms" ? "Comms" : page === "map" ? "Map" : labels[page];

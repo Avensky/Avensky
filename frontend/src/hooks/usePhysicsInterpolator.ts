@@ -181,7 +181,7 @@ export class PhysicsInterpolationBuffer {
     // A confirmed blink jumps on its first authoritative pose. Do not fly the
     // camera through the gap or interpolate the burst back toward the origin.
     const blink = Boolean((pose.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS) &&
-      !Boolean((prior?.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS);
+      !((prior?.resource_mask ?? 0) & ResourceFlags.BLINK_STRESS);
     if (!history || receivedMs - history.lastReceivedMs > STALE_GAP_MS || blink) {
       history = { frames: [], lastReceivedMs: receivedMs };
       this.histories.set(id, history);

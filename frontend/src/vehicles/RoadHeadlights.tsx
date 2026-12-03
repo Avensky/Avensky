@@ -29,13 +29,16 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       root.add(lamp,lamp.target);
       return lamp;
     });
-    return {root, lights, offset:new Vector3()};
+    return {root, lights, offset:new Vector3(),
+      setVisible(visible: boolean) { root.visible = visible; },
+      setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
+    };
   },[mounts]);
-  useEffect(() => { for (const light of rig.lights) light.castShadow = shadows; }, [rig, shadows]);
+  useEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
   useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
   useFrame((_,dt) => {
     const pose = read(car.id);
-    rig.root.visible = Boolean(pose && mounts);
+    rig.setVisible(Boolean(pose && mounts));
     if (!pose || !mounts) return;
     rig.root.position.fromArray(pose.position);
     rig.root.quaternion.fromArray(pose.rotation);
@@ -47,8 +50,8 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
       if(car.vehicle_id==='ae86'){
         const [,y,z]=mounts[i];
         const dy=y-AE_HINGE[1], dz=z-AE_HINGE[2], a=lift.current;
-        lamp.position.y=AE_HINGE[1]+dy*Math.cos(a)-dz*Math.sin(a);
-        lamp.position.z=AE_HINGE[2]+dy*Math.sin(a)+dz*Math.cos(a);
+        lamp.position.setY(AE_HINGE[1]+dy*Math.cos(a)-dz*Math.sin(a));
+        lamp.position.setZ(AE_HINGE[2]+dy*Math.sin(a)+dz*Math.cos(a));
       }
       applyHeadlightBeam(lamp,on,high);
     }

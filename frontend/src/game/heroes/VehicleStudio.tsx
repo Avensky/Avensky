@@ -1,3 +1,4 @@
+import { VEHICLE_APPEARANCE_TABS, STOCK_VEHICLE_SUMMARY, vehicleStudioSection } from "./vehicleStudioTabs";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
 import { useId, useState, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
@@ -12,28 +13,6 @@ import { VehicleUpgradeProgress } from "./VehicleMods";
 import { drivetrainProfileFor } from "./vehicleDrivetrainOptions";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { PreviewZoom } from "../preview/PreviewZoom";
-
-export const VEHICLE_STUDIO_TABS = [
-  { id: "paint", label: "Appearance" },
-  { id: "performance", label: "Performance" },
-  { id: "abilities", label: "Abilities" },
-] as const;
-
-export const VEHICLE_APPEARANCE_TABS = [
-  { id: "paint", label: "Paint" },
-  { id: "body", label: "Body" },
-  { id: "lighting", label: "Lights" },
-  { id: "studio", label: "Portrait" },
-] as const;
-
-export function vehicleStudioSection(tab: VehicleStudioTab) {
-  return tab === "performance" || tab === "abilities" ? tab : "paint";
-}
-
-export type { VehicleStudioTab };
-export type { VehiclePerformanceSummary } from "./vehiclePerformance";
-
-export const STOCK_VEHICLE_SUMMARY = getVehicleStockPerformance("gt86");
 
 type GarageStat = { key: string; label: string; valueText: string; ratio: number; title?: string };
 

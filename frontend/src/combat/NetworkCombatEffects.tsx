@@ -16,11 +16,11 @@ const MARK_LIMIT=64,BURST_LIMIT=48,MARK_LIFE=12;
  * initial-snapshot replay, permanent debris or unbounded per-bullet scene nodes. */
 export function NetworkCombatEffects(){
  const flashes=useRef<InstancedMesh>(null),scorches=useRef<InstancedMesh>(null),beams=useRef<InstancedMesh>(null);
- const state=useMemo(()=>({snapshot:null as PhysicsSnapshot|null,observed:new Map<string,PhysicsEntitySnapshot>(),
-  live:new Set<string>(),bursts:[] as Burst[],marks:[] as Mark[],beams:[] as Beam[],room:-1}),[]);
+ const state=useRef(useMemo(()=>({snapshot:null as PhysicsSnapshot|null,observed:new Map<string,PhysicsEntitySnapshot>(),
+  live:new Set<string>(),bursts:[] as Burst[],marks:[] as Mark[],beams:[] as Beam[],room:-1}),[]));
  const scratch=useRef(new Object3D());
  useFrame(({clock})=>{
-  const network=useNetworkStore.getState(),snapshot=network.connected?network.snapshot:null,now=clock.elapsedTime,s=state;
+  const network=useNetworkStore.getState(),snapshot=network.connected?network.snapshot:null,now=clock.elapsedTime,s=state.current;
   // Only receipt of a new snapshot can create shots. An idle render frame
   // need not walk every vehicle or upload empty instance matrices.
   if(snapshot!==s.snapshot){

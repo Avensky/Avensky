@@ -25,13 +25,11 @@ export function WorldsPage({
   onStatus: (message: string) => void;
 }) {
   const [name, setName] = useState("MY WORLD"),
-    [map, setMap] = useState(view.maps[0] ?? "");
+    [selectedMap, setMap] = useState(view.maps[0] ?? "");
   const installed = useWorldCatalog(s=>s.maps);
   const availableMaps = view.maps.filter(id=>installed.some(item=>item.id===id));
   useEffect(()=>{void refreshInstalledWorlds();},[]);
-  useEffect(()=>{
-    if(!availableMaps.includes(map))setMap(availableMaps[0]??"");
-  },[availableMaps.join('|'),map]);
+  const map = availableMaps.includes(selectedMap) ? selectedMap : availableMaps[0] ?? "";
   const [password, setPassword] = useState(""),
     [listed, setListed] = useState(false),
     [capacity, setCapacity] = useState(10);

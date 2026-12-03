@@ -42,7 +42,8 @@ export function useWorldDialogueAudio(enabled: boolean, line: { id: string; url?
   useLayoutEffect(() => () => { playing.current?.(); }, [audible]);
   const id = line?.id, url = line?.url;
   const deadline = useRef(0);
-  deadline.current = line?.expiresAt ?? 0;
+  const expiresAt = line?.expiresAt ?? 0;
+  useLayoutEffect(() => { deadline.current = expiresAt; }, [expiresAt]);
   useEffect(() => {
     playing.current?.();
     if (!audible || !id || !url || !ready || document.hidden || played.current === id) return;

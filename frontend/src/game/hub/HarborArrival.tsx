@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createScreenNotice } from "../../components/menus/ScreenNotice";
+import { createScreenNotice } from "../../components/menus/useScreenNotice";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useWorldStore } from "../../store/world/worldStore";
 

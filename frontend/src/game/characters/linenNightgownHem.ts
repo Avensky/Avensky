@@ -51,7 +51,7 @@ export function fitLinenNightgownHem(binding: BufferGeometry, fabric: BufferGeom
     const face = sample.faceIndex * 3;
     const a = atlasIndex.getX(face), b = atlasIndex.getX(face + 1), c = atlasIndex.getX(face + 2);
     triangle.setFromAttributeAndIndices(bindingPosition, a, b, c);
-    triangle.getBarycoord(sample.point, bary) ?? bary.set(1, 0, 0);
+    if (!triangle.getBarycoord(sample.point, bary)) bary.set(1, 0, 0);
     hemUv.setXY(i, originalUv.getX(a) * bary.x + originalUv.getX(b) * bary.y + originalUv.getX(c) * bary.z,
       originalUv.getY(a) * bary.x + originalUv.getY(b) * bary.y + originalUv.getY(c) * bary.z);
   }

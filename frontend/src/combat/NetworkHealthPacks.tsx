@@ -20,11 +20,12 @@ function packTexture(){
 
 export function NetworkHealthPacks(){
  const packages=useRef<InstancedMesh>(null),hits=useRef<InstancedMesh>(null),trail=useRef<LineSegments>(null);
- const texture=useMemo(packTexture,[]);
+ const texture=useMemo(() => packTexture(),[]);
  useEffect(()=>()=>texture.dispose(),[texture]);
  const positions=useMemo(()=>new Float32Array(LIMIT*6),[]),scratch=useMemo(()=>new Object3D(),[]),nextPoint=useMemo(()=>new Vector3(),[]);
- const state=useMemo(()=>({room:-1,snapshot:null as PhysicsSnapshot|null,packets:new Map<string,Observed>(),live:new Set<string>()}),[]);
+ const frameState=useRef(useMemo(()=>({room:-1,snapshot:null as PhysicsSnapshot|null,packets:new Map<string,Observed>(),live:new Set<string>()}),[]));
  useFrame(({clock,camera},delta)=>{
+  const state = frameState.current;
   const network=useNetworkStore.getState(),room=network.connected?network.getMe()?.room_id??-1:-1;
   const snapshot=room>=0?network.snapshot:null,now=clock.elapsedTime;
   if(snapshot!==state.snapshot||room!==state.room){

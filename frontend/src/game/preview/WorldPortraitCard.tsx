@@ -5,11 +5,14 @@ import './environmentPortrait.css';
 import {savedWorldPortrait} from './worldPortraitSource';
 
 export function WorldPortraitCard({map}:{map:MapDefinition}){
+ return <Portrait key={map.id} map={map}/>;
+}
+
+function Portrait({map}:{map:MapDefinition}){
  const canvas=useRef<HTMLCanvasElement>(null),[status,setStatus]=useState('LOADING MAP PREVIEW');
  useEffect(()=>{
   let current=true;const abort=new AbortController();
   const show=(shapes:WorldShape[])=>{if(!current)return;if(canvas.current)drawWorldPortrait(canvas.current,shapes);setStatus(shapes.length?'MAP GEOMETRY PREVIEW':'PREVIEW PENDING');};
-  setStatus('LOADING MAP PREVIEW');
   let saved:unknown=null;
   try{saved=savedWorldPortrait(map.id,localStorage);}catch{/* Storage may be disabled. */}
   if(saved){show(worldPreviewShapes(saved));return()=>{current=false;abort.abort();};}

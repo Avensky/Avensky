@@ -17,7 +17,7 @@ export function NearbySpeech() {
   const covered = useUIStore(s => Boolean(s.overlay) || s.isModeLoading);
   const inez = useBoundHubQuest(), uri = useBoundUri();
   const uriLine = useUriStore(s => s.line);
-  const visible = line && !covered && !inez?.npc.owned && !uri?.npc.owned && !(uri && uriLine) && performance.now() < line.expiresAt;
+  const visible = line && !covered && !inez?.npc.owned && !uri?.npc.owned && !(uri && uriLine);
   useWorldDialogueAudio(voices, visible && line.voice ? {
     id: `${world}:${line.id}`, url: socialVoiceUrl(line.voice, line.language, line.intent), expiresAt: line.expiresAt,
   } : null, "peer");

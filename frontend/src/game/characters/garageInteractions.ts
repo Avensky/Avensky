@@ -1,11 +1,13 @@
-import { createContext, type Ref, type RefObject } from "react";
+import { createContext, type RefObject } from "react";
 import { MathUtils, Quaternion, Vector3, type Group, type Object3D } from "three";
 import { posePackEmote } from "./posePack";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand, type Emote } from "./garageEmotes";
 import type { VehiclePartHinge } from "../preview/vehiclePartRig";
 import type { BrzClearance } from "../preview/brzApproach";
-import { BRZ_HOOD_SECONDS, BRZ_INSPECT_SECONDS, BRZ_TWEAK_SECONDS, CLOSE_BRZ_HOOD, INSPECT_BRZ_ENGINE, OPEN_BRZ_HOOD,
-  TWEAK_BRZ_ENGINE, sampleBrzEngine, sampleBrzHood } from "./brzHoodMotion";
+import {
+BRZ_HOOD_SECONDS, BRZ_INSPECT_SECONDS, BRZ_TWEAK_SECONDS, CLOSE_BRZ_HOOD, INSPECT_BRZ_ENGINE, OPEN_BRZ_HOOD,
+TWEAK_BRZ_ENGINE, sampleBrzEngine, sampleBrzHood
+} from "./brzHoodMotion";
 import { BRZ_WRENCH_REACH, createBrzWrench } from "./brzWrench";
 
 export const OPEN_DRIVER_DOOR = "interact-driver-door";
@@ -234,7 +236,7 @@ export function preparePanelOpening(root: Object3D, hinge: VehiclePartHinge, ins
   };
 }
 export const CHAIR_SEAT = "emote-chair-seat";
-const SEAT_HEIGHT = .45;
+export const SEAT_HEIGHT = .45;
 
 export function chairSitClip(root: Object3D, seat: Object3D | undefined): Emote | undefined {
   const left = root.getObjectByName("thigh_l");
@@ -266,19 +268,4 @@ export function chairSitClip(root: Object3D, seat: Object3D | undefined): Emote 
       [1, { ...sit, ...handsOverLap, rise: shift.y, sway: shift.x, travel: shift.z, turn }],
     ],
   };
-}
-
-export function InteractionChair({ visible, seatRef }: { visible: boolean; seatRef: Ref<Group> }) {
-  return <group name="garage-emote-chair" position={[0, .005, -.3]} visible={visible}>
-    <group name={CHAIR_SEAT} ref={seatRef} position={[0, SEAT_HEIGHT, 0]} />
-    <mesh position={[0, SEAT_HEIGHT - .03, 0]} castShadow>
-      <boxGeometry args={[.48, .06, .46]} /><meshStandardMaterial color="#303a3f" roughness={.9} />
-    </mesh>
-    <mesh position={[0, .72, -.207]} castShadow>
-      <boxGeometry args={[.47, .35, .055]} /><meshStandardMaterial color="#303a3f" roughness={.9} />
-    </mesh>
-    {[-.195, .195].flatMap(x => [-.175, .175].map(z => <mesh key={`${x}:${z}`} position={[x, .21, z]} castShadow>
-      <boxGeometry args={[.036, .42, .036]} /><meshStandardMaterial color="#626c71" metalness={.6} roughness={.55} />
-    </mesh>))}
-  </group>;
 }
