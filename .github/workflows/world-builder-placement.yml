@@ -1,0 +1,28 @@
+name: World Builder placement
+on:
+  pull_request:
+    paths:
+      - 'frontend/src/worldBuilder/**'
+      - 'frontend/tests/world-*.test.mjs'
+      - 'frontend/tests/lake-aster.test.mjs'
+      - 'frontend/tests/river-valley.test.mjs'
+      - '.github/workflows/world-builder-placement.yml'
+permissions:
+  contents: read
+jobs:
+  placement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - name: Check rail fitting, district previews and project history
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/world-fence-placement.test.mjs tests/world-workspace.test.mjs tests/lake-aster.test.mjs tests/river-valley.test.mjs

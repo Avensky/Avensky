@@ -172,6 +172,35 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
     });
 
+    await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
+      const id = await createAPI();
+      const before = layout.getState().doc;
+      const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      for (const name of ["Lake Aster","River Valley"]) {
+        await click(named("Landscape")); await click(tile(name));
+        await click(named("Add to this map"));
+        await click(named("East"));
+        assert.equal(layout.getState().doc,before);
+        assert.equal(useValleyPreview.getState().preview.base,before);
+        await back();
+        assert.equal(useValleyPreview.getState().preview,null);
+        await click(named("Add to this map"));
+        await click(named("Add "+name));
+        assert.equal(projects.getState().activeProjectId,id);
+        assert.equal(layout.getState().doc.title,before.title);
+        assert.ok(layout.getState().doc.objects.length>before.objects.length);
+        assert.equal(navigation.getState().scopeId,"land-1");
+        await click(named("Undo"));
+        assert.deepEqual(layout.getState().doc,before);
+      }
+      await click(named("Routes")); await click(tile("Road Rails"));
+      assert.ok(named("Install Road Fence Kit"));
+      await click(tile("Outside bend")); await click(named("Place Here"));
+      assert.equal(layout.getState().doc.objects.at(-1).piece,"rail-bend-a");
+      await click(named("Undo"));
+      assert.deepEqual(layout.getState().doc,before);
+    });
+
     await t.test("river review, Back, one-step undo and save keep the original project intact", async () => {
       const original = await createAPI();
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
