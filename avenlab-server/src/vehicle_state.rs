@@ -9,6 +9,8 @@ use crate::powertrain::{Powertrain, ResourceConfig};
 #[derive(Serialize, Clone, Copy, Debug)]
 pub struct VehicleConfig {
     pub tracked: bool,
+    #[serde(skip)]
+    pub all_terrain_tires: bool,
     pub hull_hp: f32,
     pub front_wheel_drive: bool,
     #[serde(skip)]

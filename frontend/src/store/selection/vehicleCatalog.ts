@@ -55,17 +55,17 @@ export const vehicleCatalog: VehicleDefinition[] = [
   },
   {
     id: "sierra", name: "GMC Sierra 1500 AT4X", role: "tank",
-    description: "Armored pickup with a single roof gun and four-wheel suspension.",
+    description: "Armored pickup with a roof gun and all-terrain tires for sand and mud.",
     stats: {armor:80,speed:58,handling:52,support:20},
   },
   {
     id: "fortuner", name: "Toyota Fortuner", role: "healer",
-    description: "Mechanic SUV with health packs and teammate recovery.",
+    description: "Mechanic SUV with all-terrain tires, health packs and teammate recovery.",
     stats: {armor:55,speed:59,handling:62,support:95},
   },
   {
     id: "landcruiser", name: "Toyota Land Cruiser", role: "utility",
-    description: "Logistics support SUV. Dedicated resupply is in development.",
+    description: "Logistics SUV on all-terrain tires. Dedicated resupply is in development.",
     stats: {armor:65,speed:55,handling:58,support:75},
   },
   {

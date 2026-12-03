@@ -155,3 +155,21 @@ test('land spawns, workshop bays, tunnel and hierarchy remain usable at human sc
   assert(!district.has('harbor-loop-carrier'), 'offshore infrastructure stays at world scope');
   assert.equal(scopeObjects(layout, 'harbor-empty-block').length, 0);
 });
+
+
+test('loose surfaces meet each other and the paved avenue without an overlapping top or a lip', () => {
+  const sand = layout.objects.find(item => item.piece === 'terrain-sand');
+  const mud = layout.objects.find(item => item.piece === 'terrain-mud');
+  assert.equal(sand.position[0] + sand.size[0] / 2, mud.position[0] - mud.size[0] / 2);
+  for (const strip of [sand, mud]) {
+    const [x, , z] = strip.position;
+    const edge = z - strip.size[2] / 2;
+    assert.equal(pieceById(strip.piece).color, strip.color);
+    assert.equal(strip.position[1] + strip.size[1], 0);
+    for (const [offset, expected] of [[-.03, 'excavated-road'], [.03, strip.piece]]) {
+      const below = [x, -.01, edge + offset];
+      assert.deepEqual(layout.objects.filter(item => occupies(item, below)).map(item => item.piece), [expected]);
+      assert(!solidAt([x, .01, edge + offset]));
+    }
+  }
+});

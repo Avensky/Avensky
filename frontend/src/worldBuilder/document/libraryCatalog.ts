@@ -204,6 +204,16 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
+  {
+    id: "terrain-sand", label: "Loose sand", category: "blocks", collection: "Off-road terrain",
+    description: "Soft sand that scrubs speed. All-terrain tires carry momentum.",
+    size: [16, .25, 32], color: "#c9ac75", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
+  {
+    id: "terrain-mud", label: "Wet mud", category: "blocks", collection: "Off-road terrain",
+    description: "Low-grip mud. All-terrain tires help with starts and steering.",
+    size: [16, .25, 32], color: "#705542", parts: [box([0, .5, 0], [1, 1, 1])],
+  },
   ...(['fuel-station', 'repair-shop', 'service-center'] as const).map((id): Piece => ({
     id, label: id === 'fuel-station' ? 'Fuel station' : id === 'repair-shop' ? 'Repair shop' : 'Service center',
     category: 'garages',

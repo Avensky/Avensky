@@ -13,6 +13,7 @@ The template and installed source come from [`harborLoop.ts`](../frontend/src/wo
 | Water datum and seabed | Water at approximately Y = −8 m; explicit seabed at Y = −60.04 m; no hidden support floor |
 | Detailed shore | An approximately 840 × 700 m U-shaped district, with buildings at ordinary dimensions |
 | Return loop | Approximately 2.57 km of connected road centerline, including both directions through the bridge and western headland tunnel |
+| Off-road strip | On the water side of South Shoreline Avenue just east of the workshop, 90 m of loose sand meets 90 m of wet mud. The 20 m wide strip meets the paved lane at the same height. Compare the Sierra AT4X, Fortuner or Land Cruiser with the FR-S. Both surfaces are also available in the World Creator terrain library. |
 | Curved high bridge | 48 physical slab segments, approximately 717 m along the deck; highest road surface +32 m; maximum sampled grade below 15% |
 | Navigation opening | Central water passage has no bridge piers within 125 m of its centerline; central underside clearance is approximately 39.5 m above water |
 | Headland tunnel | 160 m long, with an 18 m authored road corridor and 8 m clearance; the hill collision is actually cut away |
@@ -67,7 +68,7 @@ Check the generated map without rewriting it:
 node scripts/build-harbor-loop.mjs --check
 ```
 
-The initial source has 689 objects, 2,033 explicit parts and approximately 397 KB of compact map JSON. It stays below the live editor's stricter 2 MiB document, 2,048-object, 512 raw-box and 5 km cell limits. The map has no raw road/building boxes or additional base visual assets; its geometry is in the authored layout. The general authored-shape limit remains 16,384.
+The source with the off-road strip has 691 objects, 2,035 explicit parts and approximately 398 KB of compact map JSON. It stays below the live editor's stricter 2 MiB document, 2,048-object, 512 raw-box and 5 km cell limits. The map has no raw road/building boxes or additional base visual assets; its geometry is in the authored layout. The general authored-shape limit remains 16,384.
 
 Most surrounding space uses only water and seabed tiles. The carrier uses the existing installed asset; no new model pack is required. These are source geometry and payload budgets, not physical-device frame-time measurements.
 

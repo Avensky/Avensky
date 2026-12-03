@@ -167,6 +167,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    all_terrain_tires: false,
     hull_hp: 500.0,
     front_wheel_drive: false,
     tracked: false,
@@ -291,6 +292,7 @@ pub const MINI: VehicleConfig = VehicleConfig {
 // Measured hub positions in chassis space. The front axle uses the midpoint
 // of the Fortuner source's slightly asymmetric left/right tire centers.
 pub const FORTUNER: VehicleConfig = VehicleConfig {
+    all_terrain_tires: true,
     mass: 2100.0, engine_force: 12_960.0, brake_force: 11300.0, max_speed: 45.0,
     chassis_half_extents: [0.93,0.80,2.398], center_of_mass_height: 0.64,
     front_axle_z: 1.4003, rear_axle_z: -1.3497, front_track_width: 1.5434,
@@ -298,6 +300,7 @@ pub const FORTUNER: VehicleConfig = VehicleConfig {
 };
 
 pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
+    all_terrain_tires: true,
     mass: 2450.0, engine_force: 14_280.0, brake_force: 12800.0, max_speed: 43.0,
     chassis_half_extents: [0.966,0.82,2.464], center_of_mass_height: 0.67,
     front_axle_z: 1.5258, rear_axle_z: -1.3272, front_track_width: 1.6860,
@@ -307,6 +310,7 @@ pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
 // The AT4X is a wheeled Tank. Its independent hull capacity does not enable
 // tracked pivot steering, the Vanguard cannon, scope or directional barrier.
 pub const SIERRA: VehicleConfig = VehicleConfig {
+    all_terrain_tires: true,
     hull_hp: 900.0, mass: 2650.0, engine_force: 15_720.0, brake_force: 14100.0,
     max_speed: 45.0, chassis_half_extents: [1.045,0.92,2.934], center_of_mass_height: 0.68,
     front_axle_z: 2.0058, rear_axle_z: -1.7030, front_track_width: 1.7235,
@@ -349,6 +353,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    all_terrain_tires: false,
     hull_hp: 500.0,
     front_wheel_drive: false,
     tracked: false,
@@ -407,6 +412,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    all_terrain_tires: false,
     hull_hp: 1200.0,
     front_wheel_drive: false,
     tracked: true,

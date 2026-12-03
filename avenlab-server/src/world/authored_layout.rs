@@ -229,10 +229,11 @@ impl AuthoredLayout {
                 .translation(vector![origin[0] + object.position[0], origin[1] + object.position[1], origin[2] + object.position[2]])
                 .rotation(vector![0.0, object.yaw.to_radians(), 0.0]).build();
             let handle = bodies.insert(root);
+            let surface = crate::loose_surface::Surface::for_piece(&object.piece);
             for part in object.parts.iter().filter(|p| p.solid) {
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
-                    .collision_groups(groups).friction(1.2).restitution(0.0).build();
+                    .user_data(surface as u128).collision_groups(groups).friction(1.2).restitution(0.0).build();
                 colliders.insert_with_parent(shape, handle, bodies);
             }
             handles.push(handle);

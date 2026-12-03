@@ -31,6 +31,7 @@ mod state;
 use avenlab_physics::suspension as suspension_contact;
 mod vehicle_debug;
 mod vehicle_forces;
+mod loose_surface;
 use avenlab_physics::tracked_drive;
 mod vehicle_setup;
 mod vehicle_state;

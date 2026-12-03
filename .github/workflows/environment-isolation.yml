@@ -57,6 +57,12 @@ on:
       - "avenlab-server/src/uri.rs"
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
+      - "avenlab-server/src/vehicle_forces.rs"
+      - "avenlab-server/src/vehicle_setup.rs"
+      - "avenlab-server/src/loose_surface.rs"
+      - "avenlab-server/src/world/authored_layout.rs"
+      - "avenlab-server/src/assets/blocks/harbor_loop_colliders.json"
+      - "frontend/tests/harbor-loop.test.mjs"
       - "avenlab-server/src/rail_impact_tests.rs"
       - "avenlab-server/src/world_sessions.rs"
       - "avenlab-server/src/world/block_colliders.rs"
@@ -97,6 +103,8 @@ jobs:
           node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
       - name: Verify the editable transport maps and first circuit
         run: |
+          node scripts/build-harbor-loop.mjs --check
+          node --test frontend/tests/harbor-loop.test.mjs
           node scripts/build-harbor-exchange.mjs --check
           node scripts/build-highway-lanes.mjs --check
           node scripts/build-driving-map.mjs --check
@@ -143,6 +151,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
+      - name: Verify wheel support, traction control and loose terrain in the driving simulation
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
       - name: Verify starter car impacts and protected structural barriers
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml rail_impact_tests
