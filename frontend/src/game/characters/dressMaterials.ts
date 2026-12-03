@@ -1,4 +1,5 @@
-import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, type Material } from "three";
+import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, type Material, type Object3D } from "three";
+import { shortSkirtWeave } from "./shortSkirtFabric";
 
 const brass = new Color("#b39160");
 export const ORIGINAL_DRESS_BELT_COLORS: ReadonlyMap<string, string> = new Map([
@@ -67,8 +68,40 @@ export function restoreDressMaterial(material: Material, id: string, channel: st
   const finish = dressFinish(id, material.name, channel);
   const { roughness, relief } = finishSettings[finish];
   if (material.normalMap) material.normalScale.multiplyScalar(relief);
-  if (hasUVs && !material.map) material.map = fabricMap(finish);
+  if (hasUVs && !material.map) {
+    // The kaftans' atlas carries the seams; fine threads keep the broad linen
+    // panels from reading as the larger check pattern used by the other gowns.
+    material.map = /^medieval-kaftan-0[1-5]$/.test(id) && finish === "linen" ? shortSkirtWeave() : fabricMap(finish);
+  }
   if (finish === "leather") material.color.multiplyScalar(.56);
   material.metalness = 0;
   material.roughness = roughness;
+}
+
+/** Use the worn kaftan's finish in standalone cards without mutating source materials. */
+export function prepareKaftanPortraitMaterials(root: Object3D) {
+  const owned: { mesh: Mesh; source: Material | Material[]; material: Material | Material[] }[] = [];
+  root.traverse(part => {
+    if (!(part instanceof Mesh)) return;
+    const style = /^CLOTH_KAFTAN_(0[1-5])_/.exec(part.name)?.[1];
+    if (!style) return;
+    const source = part.material;
+    const clone = (original: Material) => {
+      const material = original.clone();
+      const data = original.userData;
+      const channel = String(data.tintChannel ?? data.color_slot ?? part.userData.wardrobePart ?? "fabric");
+      restoreDressMaterial(material, `medieval-kaftan-${style}`, channel, part.geometry.hasAttribute("uv"));
+      return material;
+    };
+    const material = Array.isArray(source) ? source.map(clone) : clone(source);
+    part.material = material;
+    owned.push({ mesh: part, source, material });
+  });
+  if (!owned.length) return;
+  return () => {
+    for (const { mesh, source, material } of owned.splice(0)) {
+      if (mesh.material === material) mesh.material = source;
+      for (const part of Array.isArray(material) ? material : [material]) part.dispose();
+    }
+  };
 }

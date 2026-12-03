@@ -40,6 +40,9 @@ import { fitGownSkirts, fitHangingCuffs } from "./gownDrape";
 import { fitGownBodices, fitGownTrim, fitRibbonCuffs, hasGownFit } from "./gownBodiceFit";
 import { fitBellSleeveGown, insideBellGown } from "./bellSleeveGown";
 import { prepareDressSleeves, rebuildCourtSleeves } from "./dressSleeves";
+import { fitKaftanSleeves } from "./kaftanSleeves";
+import { fitKaftanOuterTrim } from "./kaftanSurfaces";
+import { fitKaftanContour } from "./kaftanContour";
 import { ORIGINAL_DRESS_BELT_COLORS, restoreDressMaterial } from "./dressMaterials";
 
 export type WardrobeGarmentSource = { item: NonNullable<ReturnType<typeof getWardrobeGarment>>; scene: Object3D; authoredFit?: boolean };
@@ -558,6 +561,7 @@ export function prepareWardrobeGarments(
     const linenNightgown = item.id === LINEN_NIGHTGOWN;
     const ribbonGown = item.id === RIBBON_WAIST_GOWN;
     const courtDress = item.id === "medieval-04";
+    const kaftan = /^medieval-kaftan-0[1-5]$/.test(item.id);
     const boundLinen = linenNightgown || ribbonGown;
     const bindingName = ribbonGown ? "CLOTH_MEDIEVAL_03_1_1" : LINEN_NIGHTGOWN_BINDING;
     const fitSleeves = isTailoredDress && prepareDressSleeves(original.skeleton, linenNightgown, full);
@@ -612,6 +616,7 @@ export function prepareWardrobeGarments(
     }
     const trimSources = ribbonGown || courtDress
       ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
+    const kaftanSources = kaftan ? new Map(garmentMeshes.map(mesh => [mesh.name, mesh.geometry])) : undefined;
     if (item.id === "pants-01") {
       applyFrontLacedTrim(garment);
       const fabric = garmentMeshes.find(mesh => mesh.name === "CLOTH_PANTS_01_FABRIC");
@@ -654,7 +659,7 @@ export function prepareWardrobeGarments(
     const fitSkirt = skirtBody && skirtSurfaces.length ? prepareGothicSkirtFit(skirtBody, skirtSurfaces, item.id, original.skeleton, authoredFit) : undefined;
     const sockBody = item.slot === "socks" && restored.feet && full ? bodySurface(full) : undefined;
     const fitSocks = sockBody && prepareShoelessSockFit(sockBody);
-    const fitDress = isTailoredDress && full && !isHoodedGown
+    const fitDress = isTailoredDress && full && !isHoodedGown && !kaftan
       ? prepareCloseDressFit(full, original.skeleton, item.id) : undefined;
     if (fitDress && (usesLongGownFit(item.id) || item.id === LACED_LINEN_DRESS)) root.userData.longGown = true;
     for (const { geometry } of skirtSurfaces) geometry.dispose();
@@ -685,6 +690,15 @@ export function prepareWardrobeGarments(
       }
     }
     fitDress?.dispose();
+    if (kaftanSources) {
+      fittedGarments.push(...fitKaftanOuterTrim(garmentMeshes, kaftanSources));
+      if (full) fittedGarments.push(...fitKaftanContour(garmentMeshes, full, item.id));
+      const sleeves = fitKaftanSleeves(garmentMeshes, kaftanSources);
+      if (sleeves) {
+        fittedGarments.push(...sleeves.geometries);
+        disposeGownCuffs = sleeves.disposeCuffs;
+      }
+    }
     if (full && hasGownFit(item.id)) fittedGarments.push(...fitGownBodices(garmentMeshes, full));
     if (trimSources) fittedGarments.push(...fitGownTrim(garmentMeshes, trimSources));
     if (item.id === BELL_SLEEVE_GOWN) {
@@ -768,7 +782,9 @@ export function prepareWardrobeGarments(
           if (fitsHardware) tuckedSkirtSurfaces.push(surface);
         }
       }
-      if (item.slot === "skirt" || item.slot === "dress") {
+      // A low bell sleeve does not make the skirt wider. Measure the kaftan's
+      // body panels so its cuffs do not force the hands away from the hips.
+      if ((item.slot === "skirt" || item.slot === "dress") && !(kaftan && mesh.name.includes("_SLEEVE_"))) {
         const position = mesh.geometry.getAttribute("position"), point = new Vector3();
         for (let i = 0; i < position.count; i++) {
           point.fromBufferAttribute(position, i);
