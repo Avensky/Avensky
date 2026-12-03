@@ -1,25 +1,20 @@
 import { Bone, Box3, Color, Matrix4, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, type Object3D } from "three";
 import type { CharacterLook } from "./characterCatalog";
 import { createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
+import { rookDorianRoot, type RookFaceFit } from "./driverFaceRig";
 import { applyLightSkinTone } from "./skinPigments";
 export { rookDorianEnabled } from "./rookVisualState";
+export { rookDorianRoot, type RookFaceFit } from "./driverFaceRig";
 
 export const ROOK_STARTER_PIECES = ["shirt", "pants", "belt", "shoes"] as const;
 export type RookStarterPiece = typeof ROOK_STARTER_PIECES[number];
 // sRGB equivalents of the authored material tint. Each starter piece currently
 // has one dyeable material; separate accent controls would have no visible effect.
 const starterColors: Record<RookStarterPiece, string> = { shirt: "#525b63", pants: "#505967", belt: "#69482f", shoes: "#2c2824" };
-export type RookFaceFit = { x: number; y: number; z: number; radius: number; lip: number };
 const coverage = ["shirt", "pants", "shoes"];
 const requiredBones = ["pelvis", "spine_02", "head", ...["l", "r"].flatMap(side =>
   ["upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball"].map(joint => `${joint}_${side}`))];
 const checked = new WeakMap<Object3D, boolean>();
-
-export function rookDorianRoot(root: Object3D): Object3D | undefined {
-  let found: Object3D | undefined;
-  root.traverse(part => { if (part.userData.avenskyRig === "rook-dorian-v1") found ??= part; });
-  return found;
-}
 
 function tag(part: Object3D, key: string): unknown {
   return part.userData[key] ?? (part.parent ? tag(part.parent, key) : undefined);

@@ -1,23 +1,11 @@
 import { Color, Float32BufferAttribute, MathUtils, SkinnedMesh, Vector2, Vector4, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import type { CharacterLook } from "./characterCatalog";
 import { acquireSharedFaceGeometry } from "./sharedFaceGeometry";
-import { rookDorianRoot, type RookFaceFit } from "./rookDorian";
+import { driverFaceTargets, faceMesh, FACE_SHAPES, VESPER_SOFT_CONTOUR, VILLAGER_EYES } from "./driverFaceRig";
 import { createAuthoredEyeSelection, registerAuthoredEyes } from "./authoredEyes";
-
-const FACE_SHAPES = ["smile", "brow", "blink"] as const;
-const VESPER_SOFT_CONTOUR = "vesper-soft-contour";
-type FaceShape = typeof FACE_SHAPES[number] | typeof VESPER_SOFT_CONTOUR;
+export { driverEyeFit, driverFaceTargets, VILLAGER_EYES } from "./driverFaceRig";
 
 const softBand = (distance: number, inner: number, outer: number) => 1 - MathUtils.smoothstep(distance, inner, outer);
-export const VILLAGER_EYES = {
-  female: { x: .0275, y: 1.5583, z: .0895, radius: .006, lip: 1.501 },
-  male: { x: .0282, y: 1.7219, z: .1105, radius: .0066, lip: 1.648 },
-};
-const faceMesh = (root: Object3D) => root.getObjectByName("HEAD_FACE4") ?? root.getObjectByName("HEAD_WARRIOR");
-
-export function driverEyeFit(root: Object3D, female = !root.name.endsWith("-male")): RookFaceFit {
-  return root.userData.rookFaceFit ?? VILLAGER_EYES[female ? "female" : "male"];
-}
 
 /** Use bind-pose position so color follows the skinned eyes and brows. */
 export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMaterial>, female: boolean) {
@@ -285,20 +273,4 @@ export function prepareVillagerFaceLook(root: Object3D) {
   return (shape: string | undefined) => {
     for (const { mesh, index } of targets) mesh.morphTargetInfluences![index] = shape === VESPER_SOFT_CONTOUR ? 1 : 0;
   };
-}
-
-export function driverFaceTargets(root: Object3D, shape: FaceShape) {
-  const targets: { mesh: SkinnedMesh; index: number }[] = [];
-  const native = rookDorianRoot(root);
-  const channels = native ? shape === "blink" ? ["eyeBlinkLeft", "eyeBlinkRight"]
-    : shape === "smile" ? ["mouthSmileLeft", "mouthSmileRight"]
-      : shape === "brow" ? ["browInnerUp", "browOuterUpLeft", "browOuterUpRight"] : [] : [shape];
-  (native ?? faceMesh(root))?.traverse(mesh => {
-    if (!(mesh instanceof SkinnedMesh)) return;
-    for (const channel of channels) {
-      const index = mesh.morphTargetDictionary?.[channel];
-      if (index !== undefined && mesh.morphTargetInfluences) targets.push({ mesh, index });
-    }
-  });
-  return targets;
 }
