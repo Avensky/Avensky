@@ -118,7 +118,10 @@ test("a cold Enter World waits for its own character and equipped car and report
     const body = new Group(); body.add(new Group()); car.add(body);
     store.getState().scene.add(car);
     const head = () => driver.getObjectByName("head").getWorldPosition(new Vector3());
-    const home = head(); frame(1);
+    const home = head();
+    car.userData.tier = "seed"; frame(5);
+    assert(head().distanceTo(home) < .001, "the coarse exterior cannot start boarding even when its children are mounted");
+    car.userData.tier = "full"; frame(1);
     assert.equal(finished, 0); assert(head().distanceTo(home) > .4, "the visible actor approaches the loaded car first");
     frame(9);
     assert(finished > 0);

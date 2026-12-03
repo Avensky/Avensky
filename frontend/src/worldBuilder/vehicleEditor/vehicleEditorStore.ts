@@ -23,11 +23,17 @@ export const useVehicleEditorStore = create(persist<{
     view: CameraView;
     replay: number;
     setCamera: (id: string, camera: CameraProfile) => void;
+    resetCamera: (id: string) => void;
     setView: (view: CameraView) => void;
     save: (id: string, tuning: Tuning) => void;
 }>((set, get) => ({
     presets: {}, cameras: {}, view: 'chase', replay: 0,
     setCamera: (id, camera) => set(s => ({ cameras: { ...s.cameras, [id]: camera } })),
+    resetCamera: id => set(s => {
+        if (!Object.hasOwn(s.cameras, id)) return s;
+        const cameras = { ...s.cameras }; delete cameras[id];
+        return { cameras };
+    }),
     setView: view => { useGameStore.setState({ camera: view === 'driver' || view === 'approach' ? 'FIRST_PERSON' : view === 'bird' ? 'BIRDS_EYE' : 'DEFAULT' }); set(s => ({ view, replay: s.replay + 1 })); },
     save: (id, tuning) => set(s => ({ presets: { ...s.presets, [id]: { tuning, camera: get().cameras[id] ?? DEFAULT_DRIVER } } })),
 }), { name: 'avenlab-vehicle-editor-v1', version: 1,

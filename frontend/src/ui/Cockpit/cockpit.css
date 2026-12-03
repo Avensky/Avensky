@@ -257,6 +257,45 @@
 .cockpit-system .wash-button {
   margin-top: 10px;
 }
+.wiper-controls {
+  max-width: 380px;
+}
+.wiper-controls .cockpit-segments button,
+.wiper-controls .wash-button,
+.wiper-rain-assist {
+  min-height: 44px;
+}
+.wiper-rain-assist {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: 10px;
+}
+.wiper-interval {
+  margin-top: 12px;
+  text-align: left;
+}
+.wiper-interval label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+.wiper-interval input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--theme-accent, #d6b879);
+}
+.wiper-actions {
+  display: flex;
+  gap: 8px;
+}
+.wiper-actions button {
+  flex: 1;
+  min-width: 0;
+}
 .cruise-readout {
   color: #8ca06e;
   background: #0d150c;

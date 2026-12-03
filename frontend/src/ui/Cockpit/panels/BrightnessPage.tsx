@@ -1,12 +1,26 @@
 import { usePreferencesStore } from "../../../store/preferences/index";
 import Dashboard from "../../Dashboard/Dashboard";
 import { HudVisibilityToggle } from "./HudVisibilityToggle";
+import { useCockpitView } from "../cockpitView";
+import { useMotionView } from "../../../store/session/networkViews";
+import { useVehicleEditorStore } from "../../../worldBuilder/vehicleEditor/vehicleEditorStore";
+import { useGameStore } from "../../../store/presentation/gameStore";
+import { useSocialStore } from "../../../store/social/socialStore";
+import "../worldCockpit.css";
 
 /** Display settings use the same saved preferences as the driving HUD. The
  * preview mounts the real instruments, so color, engine dimming and brightness
  * cannot drift into a separate mock. No vehicle command is sent here. */
 export function BrightnessPage() {
   const level = usePreferencesStore((s) => s.dashboardBrightness);
+  const integrated = useCockpitView(s => s.integrated);
+  const centerConsole = useCockpitView(s => s.centerConsole);
+  const vehicle = useMotionView(s => s.getMe()?.vehicle_id ?? null);
+  const savedView = useVehicleEditorStore(s => vehicle ? Boolean(s.cameras[vehicle]) : false);
+  const editorSession = useSocialStore(s => s.view?.alpha?.active?.mode === "editor");
+  const editorView = useVehicleEditorStore(s => s.view);
+  const cameraMode = useGameStore(s => s.camera);
+  const editing = editorSession && editorView !== "chase" && cameraMode === (editorView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON");
   const percent = Math.round(level * 100);
   const change = (value: number) =>
     usePreferencesStore.getState().update({
@@ -61,6 +75,21 @@ export function BrightnessPage() {
           </button>
           <HudVisibilityToggle id="gauges" label="Dashboard on driving HUD" />
         </div>
+      </fieldset>
+      <fieldset className="dashboard-preferences">
+        <legend>DRIVER VIEW · FR-S / BRZ</legend>
+        <button type="button" aria-pressed={integrated} onClick={() => useCockpitView.setState({ integrated: !integrated })}>
+          Integrated dashboard instruments
+        </button>
+        <p>Touch the wheel to steer, hold its hub for the horn, or select a stalk for its controls.</p>
+        {vehicle && <button type="button" className="cockpit-reset-view" disabled={!savedView || editing}
+          onClick={() => useVehicleEditorStore.getState().resetCamera(vehicle)}>Reset driver view</button>}
+        {editing ? <p>Exit vehicle camera editing to reset the driving view.</p> : savedView && <p>Your saved view is active. Reset restores this vehicle’s default driver view.</p>}
+        <button type="button" aria-pressed={centerConsole} onClick={() => useCockpitView.setState({ centerConsole: !centerConsole })}>
+          CENTER CONSOLE DISPLAY
+        </button>
+        <p>The center display has NAV, RADIO and CAR pages. Select a page, then tap its readout for full controls. Floating widgets return when the console is out of view or too small.</p>
+        <p>Racing gauges sit flush beside the center vents. Car condition, engine temperature and nitrous use the car’s readings. Special appears in combat modes.</p>
       </fieldset>
       <div className="dashboard-preview" aria-label="Dashboard preview">
         <Dashboard />

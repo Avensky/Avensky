@@ -49,6 +49,9 @@ const nonWindowGlass = /(?:red|amber|ambar|orange|oarnge|blue)_?glass|glass_?sur
 /** Vehicle windows start with the neutral tinted-glass profile. Lamp
  * covers, mirrors, and colored marker lenses keep their authored materials. */
 export function isVehicleWindowMaterial(name: string, object?: Object3D, model?: string) {
+  // WINDSHIELD_WIPERS is opaque hardware, even though its assembly name
+  // contains "windshield". Do not tint the rubber into disappearing glass.
+  if (/wiper/i.test(object?.name ?? "")) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
   if (nonWindowGlass.test(name)) return false;
   const candidates = [name, object?.name ?? ""];

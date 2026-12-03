@@ -1,10 +1,13 @@
 /** Steering-column composition and command wiring. Layout lives in stalks/geometry;
  * Stalk owns gestures, inputStore owns requests, and Rust owns confirmations. */
-import { memo, useCallback } from "react";
-import { useControlRelease } from "../../controls/useControlRelease";
+import { memo } from "react";
 import { useInputStore } from "../../store/input/inputStore";
+import { useUIStore } from "../../store/menus/uiStore";
 import { VehicleFlags, hasFlag } from "../../store/input/protocol/inputMasks";
-import { selectWipers, useWiperMode } from "./wiperMode";
+import {
+  selectWipers, setWiperInterval, useWiperMode, WIPER_MODES,
+  WIPER_INTERVAL_MIN, WIPER_INTERVAL_MAX,
+} from "./wiperMode";
 import { useCockpitState } from "./useCockpitState";
 import {
   Stalk,
@@ -16,11 +19,6 @@ export const ColumnStalks = memo(function ColumnStalks({system,detailed=false}:{
   const automaticWipers = useWiperMode(s => s.automatic);
   const state = useCockpitState(),
     flags = useInputStore((s) => s.input.vehicleMask);
-  const clearWasher = useCallback(() => {
-    const s = useInputStore.getState();
-    if ((s.input.cockpit_mask ?? 0) & 4096) s.setCockpit({ washer: false }, 5);
-  }, []);
-  useControlRelease(clearWasher);
   const detent = hasFlag(flags, VehicleFlags.BLINKER_RIGHT)
     ? 1
     : hasFlag(flags, VehicleFlags.BLINKER_LEFT)
@@ -65,16 +63,21 @@ export const ColumnStalks = memo(function ColumnStalks({system,detailed=false}:{
         {...STALK_LAYOUTS.wipers}
         {...(detailed?{scale:1.6,spacing:64,reach:40}: {})}
         label="Wiper and washer stalk"
-        words={["WASH", "WIPE"]}
+        words={["MIST", "NEXT"]}
         asset="windshield-wiper.svg"
-        mode={automaticWipers ? "AUTO" : ["OFF", "SLOW", "MID", "HIGH"][state.confirmed.wipers]}
+        mode={automaticWipers ? "RAIN" : WIPER_MODES[state.confirmed.wipers]}
         disabled={!state.extended}
-        onUp={() => change({ washer: true }, 5)}
-        onDown={() => change({}, 10)}
-        onRelease={(direction) => {
-          if (direction === 1) clearWasher();
+        onUp={() => change({}, 10)}
+        onDown={() => {
+          if (automaticWipers || state.current.wipers < 3)
+            selectWipers(automaticWipers ? 1 : state.current.wipers + 1);
         }}
-        onTurn={() => selectWipers((state.current.wipers + 1) % 4)}
+        onTurn={() => {
+          if (!automaticWipers && state.current.wipers === 1) {
+            const seconds = useWiperMode.getState().intervalSeconds;
+            setWiperInterval(seconds >= WIPER_INTERVAL_MAX ? WIPER_INTERVAL_MIN : seconds + 1);
+          } else useUIStore.getState().openCockpit("wipers");
+        }}
       />}
       {(!system||system==="cruise")&&<Stalk
         {...STALK_LAYOUTS.cruise}

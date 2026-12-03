@@ -1,0 +1,54 @@
+.world-cockpit-controls { position:absolute; inset:0; pointer-events:none; }
+.world-cockpit-target { position:absolute; top:0; left:0; pointer-events:auto; touch-action:none; }
+.world-cockpit-target[hidden] { display:none; }
+.world-cockpit-target>button { width:100%; height:100%; min-height:44px; padding:10px; border:1px solid transparent; border-radius:50%; color:#f8e7c6; background:rgba(19,24,27,.2); opacity:.48; cursor:pointer; touch-action:manipulation; }
+.world-cockpit-target>button>img { display:block; width:22px; height:22px; margin:auto; filter:brightness(0) invert(1); pointer-events:none; }
+.world-cockpit-target>button:hover,.world-cockpit-target>button:focus-visible { opacity:1; border-color:#dfb66e; background:rgba(19,24,27,.8); outline:2px solid #dfb66e; outline-offset:2px; }
+.world-cockpit-wheel .steering-control { width:100%; height:100%; border:0; background:none; box-shadow:none; border-radius:50%; }
+.world-cockpit-wheel .steering-control:focus-visible { outline:2px solid #dfb66e; outline-offset:3px; }
+.world-cockpit-wheel .touch-stick-thumb { opacity:0; }
+.world-cockpit-wheel .steering-control[data-active=true] .touch-stick-thumb { opacity:.75; }
+.world-cockpit-horn { position:absolute; left:34%; top:34%; width:32%; height:32%; min-width:44px; min-height:44px; border:1px solid transparent; border-radius:45%; background:transparent; color:#f8e7c6; cursor:pointer; padding:0; }
+.world-cockpit-horn span { opacity:0; font-size:10px; font-weight:700; letter-spacing:.08em; }
+.world-cockpit-horn:hover,.world-cockpit-horn:focus-visible { outline:2px solid #dfb66e; background:#171d22b3; }
+.world-cockpit-horn:hover span,.world-cockpit-horn:focus-visible span { opacity:1; }
+.world-cockpit-instruments>button { opacity:0; border-radius:8px; font-size:9px; letter-spacing:.05em; padding:2px; }
+.world-cockpit-instruments>button:hover,.world-cockpit-instruments>button:focus-visible { opacity:1; }
+.cockpit-mount-options { display:flex; gap:8px; flex-wrap:wrap; margin-block:12px; }
+.cockpit-mount-options button { min-height:44px; flex:1 1 130px; }
+.cockpit-mount-options button[aria-pressed=true] { border-color:var(--app-accent,#dfb66e); background:#5a482a88; }
+.futuristic-hud[data-cockpit=true] { display:block; width:180px; max-width:30vw; min-height:0; padding:6px 8px; }
+.futuristic-hud[data-cockpit=true] .future-resources { width:100%; margin:0; padding:0; }
+.world-cockpit-console { z-index:2; }
+.center-console-display { box-sizing:border-box; display:grid; grid-template-rows:minmax(0,1fr) 44px; width:100%; height:100%; min-width:144px; min-height:44px; overflow:hidden; border-radius:4px; background:#080e14; box-shadow:0 0 0 2px #11171c,0 0 0 3px #394149; color:#e9edf0; font:500 11px/1.2 system-ui,sans-serif; }
+.center-console-display[data-readout=false] { grid-template-rows:44px; }
+.center-console-tabs { display:grid; grid-template-columns:repeat(3,minmax(44px,1fr)); gap:1px; min-width:0; height:44px; background:#303942; }
+.center-console-tabs>button { box-sizing:border-box; min-width:44px; min-height:44px; padding:4px 2px; border:0; border-radius:0; background:#10171e; color:#b9c5d1; font:700 10px/1 system-ui,sans-serif; letter-spacing:.03em; cursor:pointer; touch-action:manipulation; }
+.center-console-tabs>button[aria-selected=true] { color:#ffd38a; background:#352a1c; box-shadow:inset 0 -2px #d8a85f; }
+.center-console-tabs>button:hover,.center-console-tabs>button:focus-visible,.center-console-page button:focus-visible { outline:2px solid #dfb66e; outline-offset:-2px; color:#fff2d6; }
+.center-console-page { min-width:0; min-height:0; overflow:hidden; }
+.center-console-page button { box-sizing:border-box; min-height:44px; min-width:44px; margin:0; border:0; border-radius:0; background:#0b121be6; color:#e9edf0; text-align:left; cursor:pointer; touch-action:manipulation; }
+.center-console-open { display:flex; flex-direction:column; justify-content:center; gap:4px; width:100%; height:100%; padding:5px 8px; overflow:hidden; }
+.center-console-open strong,.center-console-open small { display:block; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:inherit; }
+.center-console-open strong { font-weight:700; color:#f5d79f; }
+.center-console-open small { font-size:9px; color:#bccad5; }
+.center-console-navigation { position:relative; width:100%; height:100%; }
+.center-console-navigation>.center-console-open { position:absolute; inset:0; justify-content:flex-end; background:linear-gradient(transparent,#081018f5); }
+.console-navigation-glance { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.console-navigation-glance .map-viewport { position:absolute; inset:0; width:100%; height:100%; min-height:0; aspect-ratio:auto; border:0; border-radius:0; background:#16242d; }
+.console-navigation-glance .gps-map { display:block; width:100%; height:100%; }
+.console-navigation-glance :is(.map-north,.map-mission,.gps-controls,.gps-status) { display:none; }
+.center-console-radio { display:grid; grid-template-columns:minmax(0,1fr) 44px; height:100%; }
+.center-console-radio>.center-console-play { padding:12px; border-left:1px solid #303942; }
+.center-console-play svg { display:block; width:20px; height:20px; }
+.center-console-play:disabled { opacity:.4; }
+.cockpit-car-status { grid-column:1/-1; width:100%; }
+.cockpit-car-status h2 { margin:0 0 8px; font-size:18px; }
+.cockpit-car-status p { margin:0 0 12px; color:var(--app-muted,#b5c3cd); font-size:13px; }
+.cockpit-car-status dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:0 0 20px; }
+.cockpit-car-status dl>div { padding:14px; border:1px solid var(--app-line,#4b5560); border-radius:6px; background:var(--app-panel,#111922); }
+.cockpit-car-status dt { font-size:12px; }
+.cockpit-car-status dd { margin:8px 0; color:var(--app-accent,#dfb66e); font-size:26px; font-variant-numeric:tabular-nums; }
+.cockpit-car-status small { color:var(--app-muted,#aabbc8); font-size:11px; }
+.cockpit-car-status [data-warning=true] dd { color:#ff996e; }
+.dashboard-preferences .cockpit-reset-view { min-height:44px; padding:8px 12px; }

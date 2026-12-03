@@ -143,8 +143,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(ui.getState().screen, "sandbox");
     assert.equal(game.getState().camera, "DEFAULT");
     assert.equal(parking.getState().committingDeparture, true);
+    assert.deepEqual(parking.getState().departureTarget, {
+      worldId: hub.id, map: hub.map, playerId, vehicle: "brz", ownerId: "account", careerId: "driver",
+    });
     parking.getState().completeDeparture();
     assert.equal(parking.getState().committingDeparture, false);
+    assert.equal(parking.getState().departureTarget, null);
     assert.equal(parking.getState().driving, false);
   });
 
@@ -174,6 +178,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     const spawn = await nextRequest();
     assert.equal(spawn.vehicle, "sierra");
     assert.equal(spawn.garage_departure, join.garage_departure);
+    assert.deepEqual(parking.getState().departureTarget, {
+      worldId: hub.id, map: hub.map, playerId, vehicle: "sierra", ownerId: "account", careerId: "driver",
+    });
     parking.getState().cancelDeparture();
     assert.equal(parking.getState().departurePhase, "outside", "pending spawn owns this final shot");
     socket.receive(validSpawn(spawn.vehicle));

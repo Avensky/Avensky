@@ -18,7 +18,7 @@ import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
 import { characterEmoteNeedsGarage } from "./characters/characterPreviewStage";
 import { HarborArrival } from "./hub/HarborArrival";
 import { HubFeedback } from "./hub/HubFeedback";
-import { GarageWorldReveal } from "./preview/GarageWorldReveal";
+import { GarageWorldReveal, GarageWorldReadinessDeadline } from "./preview/GarageWorldReveal";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
 import "../theme/theme.css";
@@ -116,6 +116,7 @@ export function GameUI() {
     <div ref={surface} className="relative game-wrapper" data-garage-handoff={garageHandoff || undefined}
       inert={garageHandoff} aria-busy={garageHandoff || undefined} data-live-world={screen === "sandbox" || undefined} data-world-cover={worldCover || undefined}>
       <HeroLoadoutSync />
+      {garageHandoff && <GarageWorldReadinessDeadline />}
       <MinimapSessionLifecycle />
       <TacticalLifecycle />
       <CtfMissionLifecycle />

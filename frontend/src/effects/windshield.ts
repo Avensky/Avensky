@@ -1,7 +1,12 @@
 // The paired blades share a sweep angle. A single strip records how much
 // rain has accumulated at each angle since a blade last crossed it.
 export const sweepBins = 128;
-const period = [0, 2.25, 1.3, .8];
+
+// Game animation tuning, not timings specified by the FR-S owner's manual.
+// The two-bit cockpit protocol maps to OFF / INT / LO / HI.
+const period = [0, 1.3, 1.3, .8];
+const singlePeriod = .85;
+const epsilon = 1e-8;
 
 export function automaticPeriod(rain: number) {
   return rain < .035 ? 0 : 2.45 - Math.min(1, rain) * 1.65;
@@ -10,59 +15,107 @@ export function automaticPeriod(rain: number) {
 export class Windshield {
   readonly levels = new Uint8Array(sweepBins);
   private readonly wet = new Float32Array(sweepBins);
-  private time = -1;
-  private phase = 0;
+  private time: number | null = null;
+  private elapsed = 0;
   private duration = 0;
-  private oneShot = false;
-  private extraPass = false;
+  private dwell = 0;
+  private pendingPasses = 0;
+  private washerHeld = false;
+  private mistHeld = false;
   water = 0;
   sweep = 0;
 
-  step(time: number, rain: number, manual: number | null, wash: boolean, once: boolean) {
-    // Use the buffered vehicle time. A stalled connection freezes the blades.
-    if (this.time < 0 || time < this.time || time - this.time > 1) {
+  get active() { return this.duration > 0; }
+
+  /** A new world/session may explicitly reset the glass. Presentation-clock
+   * jitter is not a new session and must never reset a moving blade. */
+  reset() {
+    this.time = null;
+    this.elapsed = this.duration = this.dwell = this.pendingPasses = 0;
+    this.water = this.sweep = 0;
+    this.washerHeld = this.mistHeld = false;
+    this.wet.fill(0);
+    this.levels.fill(0);
+  }
+
+  step(time: number, rain: number, manual: number | null, wash: boolean, once: boolean, intervalSeconds = 3) {
+    if (!Number.isFinite(time)) return;
+    rain = Number.isFinite(rain) ? Math.min(1, Math.max(0, rain)) : 0;
+    const speed = manual === null ? automaticPeriod(rain) : period[manual] ?? 0;
+    const interval = Number.isFinite(intervalSeconds) ? Math.min(10, Math.max(2, intervalSeconds)) : 3;
+    if (this.time === null) {
       this.time = time;
-      this.phase = this.duration = this.sweep = 0;
       this.water = rain * .55;
       this.wet.fill(this.water);
       this.levels.fill(this.water * 255);
-      this.oneShot = this.extraPass = false;
     }
-    const dt = time - this.time;
-    this.time = time;
-    const speed = manual === null ? automaticPeriod(rain) : period[manual];
-    if ((once || wash) && !this.oneShot) {
-      this.duration = .85;
-      this.extraPass = wash;
-    }
-    this.oneShot = once || wash;
-    if (dt <= 0) return;
-    const amount = (wash ? 5 : rain > 0 ? rain * .82 : -.35) * dt;
-    if (!this.water && amount <= 0 && !this.duration && !speed) return;
-    this.water = Math.min(1, Math.max(0, this.water + amount));
+    if (time < this.time) return;
 
-    // Stop only at the park position. Cover the full angular interval that
-    // elapsed, including either reversal between consecutive rendered frames.
-    const old = this.sweep;
-    if (!this.duration) this.duration = speed;
-    const prev = this.phase;
-    this.phase += this.duration ? dt / this.duration : 0;
-    const crossedTop = (prev < .5 && this.phase >= .5) || this.phase >= 1.5;
-    const crossedPark = this.phase >= 1;
-    if (crossedPark) {
-      this.duration = this.extraPass ? .85 : speed;
-      this.extraPass = false;
-      this.phase = this.duration ? this.phase % 1 : 0;
+    // A held MIST bit is one request. Pulling the washer keeps wiping; release
+    // adds two complete passes after the current one. Neither changes a
+    // running pass's duration, even when the control changes at the reversal.
+    if (once && !this.mistHeld && !wash) this.pendingPasses++;
+    if (!wash && this.washerHeld) this.pendingPasses = Math.max(this.pendingPasses, 2);
+    this.mistHeld = once;
+    this.washerHeld = wash;
+
+    // The adaptive snapshot buffer can move presentation time backwards.
+    // Freeze until it catches up. A stalled clock likewise freezes both water
+    // and blades. After a long gap, resume the existing pass visibly instead
+    // of snapping it to park or skipping several unseen cycles.
+    const delta = time - this.time;
+    if (delta <= 0) return;
+    this.time = time;
+    let remaining = delta > 1 ? .1 : delta;
+    const rate = wash ? 5 : rain > 0 ? rain * .82 : -.35;
+    if (manual !== 1 || wash || this.pendingPasses) this.dwell = 0;
+
+    while (remaining > epsilon) {
+      if (!this.duration) {
+        if (this.dwell > epsilon) {
+          const wait = Math.min(remaining, this.dwell);
+          this.accumulate(rate * wait);
+          this.dwell -= wait;
+          remaining -= wait;
+          continue;
+        }
+        this.dwell = 0;
+        if (wash) this.duration = singlePeriod;
+        else if (this.pendingPasses) {
+          this.pendingPasses--;
+          this.duration = singlePeriod;
+        } else this.duration = speed;
+        if (!this.duration) {
+          this.accumulate(rate * remaining);
+          break;
+        }
+      }
+
+      const previous = this.elapsed / this.duration;
+      const advance = Math.min(remaining, this.duration - this.elapsed);
+      this.accumulate(rate * advance);
+      this.elapsed += advance;
+      remaining -= advance;
+      const phase = Math.min(1, this.elapsed / this.duration);
+      const oldSweep = this.sweep;
+      this.sweep = .5 - .5 * Math.cos(2 * Math.PI * phase);
+      const low = Math.min(oldSweep, this.sweep);
+      const high = previous < .5 && phase >= .5 ? 1 : Math.max(oldSweep, this.sweep);
+      const from = Math.floor(low * (sweepBins - 1)), to = Math.ceil(high * (sweepBins - 1));
+      this.wet.fill(0, from, to + 1);
+
+      if (phase >= 1 - epsilon) {
+        // Adopt the next mode/speed only after a complete outward and return
+        // pass. Carry leftover seconds, not a fraction of the old speed.
+        this.elapsed = this.duration = this.sweep = 0;
+        this.dwell = manual === 1 && !wash && !this.pendingPasses ? interval : 0;
+      }
     }
-    this.sweep = .5 - .5 * Math.cos(2 * Math.PI * this.phase);
-    const low = crossedPark ? 0 : Math.min(old, this.sweep);
-    const high = crossedTop ? 1 : Math.max(old, this.sweep);
-    const moving = old > 0 || this.sweep > 0 || crossedPark;
-    const from = Math.floor(low * (sweepBins - 1)), to = Math.ceil(high * (sweepBins - 1));
-    for (let i = 0; i < sweepBins; i++) {
-      const cleared = moving && i >= from && i <= to;
-      this.wet[i] = cleared ? 0 : Math.min(1, Math.max(0, this.wet[i] + amount));
-      this.levels[i] = this.wet[i] * 255;
-    }
+    for (let i = 0; i < sweepBins; i++) this.levels[i] = this.wet[i] * 255;
+  }
+
+  private accumulate(amount: number) {
+    this.water = Math.min(1, Math.max(0, this.water + amount));
+    for (let i = 0; i < sweepBins; i++) this.wet[i] = Math.min(1, Math.max(0, this.wet[i] + amount));
   }
 }

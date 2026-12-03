@@ -1,56 +1,79 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, createElement } from "react";
+import { act, createElement, Suspense } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import * as THREE from "three";
 import { createServer } from "vite";
 
-test("the parked car is driveable from its own grounded exterior while a detailed model is unavailable", async () => {
+test("a cold parked car stays hidden until the world's full source is ready and preserves its shared materials", async () => {
+  let release;
+  const assets = { sources: new Map(), requests: [], gate: new Promise(resolve => { release = resolve; }) };
+  globalThis.__GARAGE_FULL_VEHICLE__ = assets;
   const vite = await createServer({ appType: "custom", logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false },
-    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({ id: "test", paths: {} }) },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false }, plugins: [{
+      name: "parked-full-asset", enforce: "pre",
+      resolveId(id) { if (id.endsWith("/assets/useAssetGLTF")) return "\0virtual:parked-full-asset"; },
+      load(id) { if (id === "\0virtual:parked-full-asset") return `
+        export function useAssetGLTF(url) {
+          const asset = globalThis.__GARAGE_FULL_VEHICLE__;
+          asset.requests.push(url);
+          const scene = asset.sources.get(url);
+          if (!scene) throw asset.gate;
+          return { scene };
+        }
+      `; },
+    }],
   });
   extend(THREE);
   const renderer = createRoot(new EventTarget());
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const makeSource = (width, length) => {
+    const scene = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, 1.2, length), new THREE.MeshStandardMaterial({ color: "#aabbcc" }));
+    body.name = "full-authored-body"; body.material.name = "body"; body.position.y = .6;
+    scene.add(body);
+    return scene;
+  };
+  const brz = makeSource(2, 4.4), sierra = makeSource(2.4, 6);
   try {
     const { GarageParkedVehicle } = await vite.ssrLoadModule("/src/game/preview/GarageParkedVehicle.tsx");
     const { garageParkingVehicle } = await vite.ssrLoadModule("/src/game/preview/garageParkingVehicle.ts");
-    const { fleetArt } = await vite.ssrLoadModule("/src/vehicles/fleetAssets.ts");
+    const { vehicleModelUrl } = await vite.ssrLoadModule("/src/vehicles/assetCatalog.ts");
     const { useHeroLoadouts, FACTORY_APPEARANCE } = await vite.ssrLoadModule("/src/vehicles/cosmetics/heroLoadouts.ts");
     const loadouts = useHeroLoadouts.getState();
     await renderer.configure({ frameloop: "never", size: { width: 640, height: 360, top: 0, left: 0 },
       gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     let store, footprint;
-    const onFootprint = size => { footprint = size; };
-    const factory = fleetArt("brz", "medium").scene.getObjectByName("paint").material;
-    const original = factory.color.getHexString();
+    const factory = brz.children[0].material, original = factory.color.getHexString();
     loadouts.adopt("driver", "brz", { brz: { ...FACTORY_APPEARANCE, body: "#e40822", finish: "matte" } });
-    await act(async () => { store = renderer.render(createElement(GarageParkedVehicle, { onFootprint })); });
-    const car = store.getState().scene.getObjectByName("garage-parked-vehicle");
-    assert.equal(car.userData.tier, "seed");
-    assert.equal(car.userData.model, "brz");
-    const exterior = car.children[0];
+    await act(async () => { store = renderer.render(createElement(Suspense, { fallback: null },
+      createElement(GarageParkedVehicle, { onFootprint: size => { footprint = size; } }))); });
+    const car = () => store.getState().scene.getObjectByName("garage-parked-vehicle");
+    assert.equal(car(), undefined, "a cold request never exposes the embedded fleet seed");
+    assert.deepEqual([...new Set(assets.requests)], [vehicleModelUrl("brz")]);
+    await act(async () => { assets.sources.set(vehicleModelUrl("brz"), brz); release(); });
+    assert.equal(car().userData.tier, "full");
+    assert.equal(car().userData.model, "brz");
+    const exterior = car().children[0];
     const bounds = new THREE.Box3().setFromObject(exterior);
     assert.ok(Math.abs(bounds.min.y) < .001);
     assert.ok(Math.abs(bounds.max.x + bounds.min.x) < .001 && Math.abs(bounds.max.z + bounds.min.z) < .001);
-    assert.ok(footprint.width > 1.85 && footprint.width < 2.1 && footprint.length > 4 && footprint.length < 4.6);
+    assert.ok(Math.abs(footprint.width - 2) < .001 && Math.abs(footprint.length - 4.4) < .001);
     assert.ok(Math.abs(footprint.height - bounds.max.y) < .001);
-    const paint = exterior.getObjectByName("paint").material;
-    assert.notEqual(paint, factory);
-    assert.equal(paint.color.getHexString(), "e40822");
+    const painted = exterior.getObjectByName("full-authored-body");
+    assert.equal(painted.geometry, brz.children[0].geometry, "the garage retains the cached geometry used by the world");
+    assert.notEqual(painted.material, factory);
+    assert.equal(painted.material.color.getHexString(), "e40822");
     assert.equal(factory.color.getHexString(), original);
-    assert.match(paint.customProgramCacheKey(), /garage-point-lights-room$/);
-    const shader = { fragmentShader: '#include <emissivemap_fragment>\n#include <lights_fragment_begin>' };
-    paint.onBeforeCompile(shader);
-    assert.match(shader.fragmentShader, /diffuseColor\.rgb \* vec3\(\.31, \.28, \.24\)/,
-      'bounded lighting retains the parked vehicle finish');
+    assert.match(painted.material.customProgramCacheKey(), /garage-point-lights-room$/);
 
+    assets.sources.set(vehicleModelUrl("sierra"), sierra);
     await act(async () => loadouts.adopt("driver", "sierra"));
-    assert.equal(car.userData.model, "sierra");
+    assert.equal(car().userData.model, "sierra");
     assert.ok(footprint.length > 5.5 && footprint.width > 2.2);
     await act(async () => loadouts.adopt("driver", "louisiana"));
-    assert.equal(car.userData.model, "brz");
+    assert.equal(car().userData.model, "brz");
     assert.equal(useHeroLoadouts.getState().defaultHero, "louisiana");
     for (const favorite of ["tank", "hawaii-rescue", "louisiana", "unknown"]) {
       const loan = garageParkingVehicle(favorite);
@@ -60,8 +83,11 @@ test("the parked car is driveable from its own grounded exterior while a detaile
     }
     assert.equal(garageParkingVehicle("sierra").loaner, false);
   } finally {
+    release();
     await act(async () => renderer.unmount());
     await vite.close();
+    for (const source of [brz, sierra]) for (const mesh of source.children) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    delete globalThis.__GARAGE_FULL_VEHICLE__;
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
 });

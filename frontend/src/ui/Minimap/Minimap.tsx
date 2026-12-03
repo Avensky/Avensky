@@ -408,3 +408,11 @@ export const Minimap = memo(function Minimap({
     </section>
   );
 });
+
+/** The head-unit glance uses the same installed roads, route and mission source.
+ * Its enclosing console button opens the full map; this copy owns no input. */
+export const ConsoleNavigationGlance = memo(function ConsoleNavigationGlance() {
+  return <div className="console-navigation-glance" aria-hidden="true" inert>
+    <MapContent circular />
+  </div>;
+});

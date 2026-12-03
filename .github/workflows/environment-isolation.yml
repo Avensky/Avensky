@@ -32,7 +32,27 @@ on:
       - "frontend/tests/garage-session-navigation.test.mjs"
       - "frontend/tests/garage-drive-admission.test.mjs"
       - "frontend/tests/garage-chunk-recovery.test.mjs"
+      - "frontend/tests/garage-destination-readiness.test.mjs"
+      - "frontend/tests/garage-world-reveal.test.mjs"
+      - "frontend/tests/garage-parked-vehicle.test.mjs"
+      - "frontend/tests/garage-board-driver.test.mjs"
+      - "frontend/tests/garage-parking-drive.test.mjs"
+      - "frontend/tests/vehicle-identity.test.mjs"
+      - "frontend/src/game/GameUI.tsx"
       - "frontend/src/game/alpha/worldEntryLoading.ts"
+      - "frontend/src/game/alpha/preloadGarageDestination.ts"
+      - "frontend/src/game/alpha/driveIntoOpenWorld.ts"
+      - "frontend/src/game/preview/GarageWorldReveal.tsx"
+      - "frontend/src/game/preview/GarageParkedVehicle.tsx"
+      - "frontend/src/game/preview/GarageBoardingPerformance.tsx"
+      - "frontend/src/game/preview/GarageParkingMotion.tsx"
+      - "frontend/src/game/preview/GarageVehicleLoading.tsx"
+      - "frontend/src/game/preview/prepareGarageParkedVehicle.ts"
+      - "frontend/src/game/preview/garageDepartureTarget.ts"
+      - "frontend/src/game/preview/garageParkingStore.ts"
+      - "frontend/src/vehicles/VehicleReadiness.tsx"
+      - "frontend/src/vehicles/VehicleRoster.tsx"
+      - "frontend/src/vehicles/vehicleIdentity.ts"
       - "frontend/tests/garage-world-preload.test.mjs"
       - "frontend/tests/garage-angled-clearance.test.mjs"
       - "frontend/src/game/preview/garageDoorLayout.ts"
@@ -144,7 +164,7 @@ jobs:
           node scripts/build-harbor-gate.mjs --check
           node scripts/sync-world-builder-map.mjs
           cd frontend
-          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
+          node --test --test-concurrency=1 tests/garage-world-preload.test.mjs tests/garage-destination-readiness.test.mjs tests/garage-drive-admission.test.mjs tests/garage-chunk-recovery.test.mjs tests/garage-world-reveal.test.mjs tests/garage-parked-vehicle.test.mjs tests/vehicle-identity.test.mjs tests/garage-board-driver.test.mjs tests/garage-departure-route.test.mjs tests/garage-angled-clearance.test.mjs tests/garage-parking-drive.test.mjs tests/garage-structure.test.mjs
       - name: Verify the editable transport maps and first circuit
         run: |
           node scripts/build-harbor-loop.mjs --check

@@ -29,6 +29,8 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
 import { GameplayHeader } from "./GameplayHeader";
 import { DrivingExitControl } from "./DrivingExitControl";
+import { useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
+import { WorldCockpitControls } from "./Cockpit/WorldCockpitControls";
 
 export function DrivingOverlay({ hud }: { hud: boolean }) {
   const device = useMenuInputDevice();
@@ -61,6 +63,10 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
     drop = usePreferencesStore((s) => s.wheelDrop);
   const groups = usePreferencesStore((s) => s.hudGroups);
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
+  const integratedInstruments = useDriverCockpit(s => s.instruments);
+  const integratedWheel = useDriverCockpit(s => s.wheel);
+  const integratedStalks = useDriverCockpit(s => s.stalks);
+  const integrated = useDriverCockpit(s => s.active);
   const needsTelemetry =
     groups.ignition || groups.shifter || groups.parking ||
     (!controlsOnly && (groups.wheel || groups.stalks || groups.display ||
@@ -113,31 +119,32 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
     >
       {!controlsOnly && (
         <div className="hud-top-left">
-          <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
+          {!integratedInstruments && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
             <Dashboard />
-          </HudGroup>
+          </HudGroup>}
           {groups.teammates && <TeammateHUD />}
         </div>
       )}
-      {(groups.wheel || groups.stalks) && (
+      {((groups.wheel && !integratedWheel) || (groups.stalks && !integratedStalks)) && (
         <section className="hud-group wheel-hud" data-hud-group={groups.wheel ? "wheel" : "stalks"} aria-label={groups.wheel ? "STEERING group" : "WHEEL LEVERS group"}>
           <div
             className="wheel-stage"
             style={{ "--wheel-drop": drop } as CSSProperties}
           >
-            <Steering />
+            <Steering showStalks={!integratedStalks} showWheel={!integratedWheel} />
           </div>
         </section>
       )}
+      {integrated && <WorldCockpitControls />}
 
-      {groups.futuristic && groups.ignition && <div className="wheel-ignition-station"><DrivingIgnition/></div>}
+      {groups.futuristic && groups.ignition && !integrated && <div className="wheel-ignition-station"><DrivingIgnition/></div>}
       {!controlsOnly && (
         <>
           <EditorDriveBar />
           <CenterCombatDock>
             <ActiveEffectsBar />
             <WeaponSelector />
-            {groups.futuristic && <FuturisticHUD />}
+            {groups.futuristic && <FuturisticHUD cockpit={integratedInstruments} />}
           </CenterCombatDock>
           <BridgeControls />
           <CombatNotices />
@@ -146,7 +153,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
           {groups.chat && <ChatDock />}
         </>
       )}
-      <ControlsPanel controlsOnly={controlsOnly} />
+      <ControlsPanel controlsOnly={controlsOnly} cockpitInstruments={integratedInstruments} />
     </div>
   );
 }

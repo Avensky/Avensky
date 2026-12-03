@@ -34,10 +34,8 @@ import { Camaro } from "./Camaro";
 import { Supra } from "./Supra";
 import { Tank } from "./Tank";
 import {NavalVessel} from './NavalVessel';
-
-function normalizeVehicleId(vehicleId?: string | null) {
-  return vehicleId?.trim().toLowerCase().replaceAll("_", "-") ?? "";
-}
+import { VehiclePresentation } from "./VehicleReadiness";
+import { canonicalVehicleId } from "./vehicleIdentity";
 
 function VehicleFallback({
   entity,
@@ -74,9 +72,9 @@ function NetworkVehicle({
   entity: RosterEntity;
   mode: VisualMode;
 }) {
-  if (mode === "hidden") return null;
+  if (mode === "hidden") return <VehiclePresentation entityId={entity.id} vehicleId={canonicalVehicleId(entity.vehicle_id)} allowEmpty />;
   if (mode === "collider" || mode === "geometry") {
-    return entity.collider ? (
+    return <VehiclePresentation entityId={entity.id} vehicleId={canonicalVehicleId(entity.vehicle_id)}>{entity.collider ? (
       <ColliderVehicle
         id={entity.id}
         shape={entity.collider}
@@ -84,7 +82,7 @@ function NetworkVehicle({
       />
     ) : (
       <VehicleFallback entity={entity} loading />
-    );
+    )}</VehiclePresentation>;
   }
   return (
     <>
@@ -97,7 +95,7 @@ function NetworkVehicle({
 }
 
 function GlbVehicle({ entity }: { entity: RosterEntity }) {
-  const vehicleId = normalizeVehicleId(entity.vehicle_id);
+  const vehicleId = canonicalVehicleId(entity.vehicle_id);
 
   let model: ReactNode;
 
@@ -118,32 +116,18 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
       model = <Cx30 entityId={entity.id} />;
       break;
     case "ae86":
-    case "toyota-ae86":
       model = <Ae86 entityId={entity.id} />;
       break;
 
     case "brz":
-    case "subaru-brz":
-    case "frs":
-    case "fr-s":
-    case "scion-frs":
-    case "scion-fr-s":
-    case "gt86":
-    case "toyota-gt86":
       model = <Brz entityId={entity.id} />;
       break;
 
     case "camaro":
-    case "camaro-2017":
       model = <Camaro entityId={entity.id} />;
       break;
 
     case "supra":
-    case "supra-2020":
-    case "gr-supra":
-    case "toyota-supra":
-    case "a90":
-    case "toyota-a90":
       model = <Supra entityId={entity.id} />;
       break;
 
@@ -163,7 +147,10 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
   }
 
   const loading = <VehicleExterior entity={{...entity,vehicle_id:vehicleId}}/>;
-  return <AssetBoundary fallback={loading}><Suspense fallback={loading}>{model}</Suspense></AssetBoundary>;
+  const unavailable = <VehiclePresentation entityId={entity.id} vehicleId={vehicleId} state="failed">{loading}</VehiclePresentation>;
+  return <AssetBoundary resetKey={vehicleId} fallback={unavailable}><Suspense fallback={loading}>
+    <VehiclePresentation entityId={entity.id} vehicleId={vehicleId}>{model}</VehiclePresentation>
+  </Suspense></AssetBoundary>;
 }
 
 export const VehicleRoster = memo(function VehicleRoster() {

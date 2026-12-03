@@ -12,7 +12,7 @@ test("starter Driver defaults use the authored side/eye and all existing starter
   for (const vehicle of ["brz", " Subaru_BRZ ", "frs", "fr-s", "scion-frs", "SCION_FR-S", "gt86", "toyota-gt86"]) {
     assert.equal(starterDriverModel(vehicle), "brz");
     const preset = starterDriverCameraPreset("FIRST_PERSON", vehicle);
-    near(preset.offset, [.36, 1.03, -.02]); near(preset.targetOffset, [.36, .99, 20]);
+    near(preset.offset, [.03, .98, -.10]); near(preset.targetOffset, [.03, .98 - Math.tan(8 * Math.PI / 180) * 20.10, 20]);
   }
   for (const vehicle of ["ae86", " Toyota_AE86 "]) {
     assert.equal(starterDriverModel(vehicle), "ae86");
@@ -29,12 +29,31 @@ test("saved body-local profiles and other vehicle/views bypass the authored star
     assert.equal(starterDriverCameraPreset("FIRST_PERSON", vehicle), undefined);
 });
 
+test("default cockpit framing keeps the physical steering center left and reachable in both phone orientations", () => {
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [568, 320]]) {
+    const preset = starterDriverCameraPreset("FIRST_PERSON", "brz", false, { aspect: width / height, fov: 75 });
+    const camera = new PerspectiveCamera(75, width / height, .05, 100);
+    camera.position.fromArray(preset.offset); camera.lookAt(new Vector3(...preset.targetOffset));
+    camera.updateWorldMatrix(true, false);
+    const wheel = new Vector3(.36, .686, .252).project(camera);
+    const screenX = (wheel.x + 1) / 2, screenY = (1 - wheel.y) / 2;
+    assert.ok(screenX >= .12 && screenX <= .31, `wheel should stay within left thumb reach at ${width}x${height}: ${screenX}`);
+    assert.ok(screenY >= .7 && screenY < 1, `wheel center must remain onscreen: ${screenY}`);
+    assert.ok(wheel.z > -1 && wheel.z < 1);
+    if (width > height) {
+      const upperConsole = new Vector3(.001, .794, .379).project(camera);
+      assert.ok(Math.abs(upperConsole.x) < .15, "flush center gauges stay near the screen center");
+      assert.ok(upperConsole.y > -1 && upperConsole.y < .2, "upper console remains below the road");
+    }
+  }
+});
+
 test("source conversion translates both points using caller-owned tuples", () => {
   const preset = starterDriverCameraPreset("FIRST_PERSON", "brz"), outPosition = [0, 0, 0], outTarget = [0, 0, 0];
   const position = [...preset.offset], target = [...preset.targetOffset];
   for (let frame = 0; frame < 200; frame++) translateSourceCamera(preset.offset, preset.targetOffset,
     { x: .12, y: -.855, z: -.04 }, outPosition, outTarget);
-  near(outPosition, [.48, .175, -.06]); near(outTarget, [.48, .135, 19.96]);
+  near(outPosition, [.15, .125, -.14]); near(outTarget, [.15, .98 - Math.tan(8 * Math.PI / 180) * 20.10 - .855, 19.96]);
   assert.deepEqual(preset.offset, position); assert.deepEqual(preset.targetOffset, target);
 });
 

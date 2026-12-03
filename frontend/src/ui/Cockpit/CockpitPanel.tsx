@@ -2,6 +2,7 @@ import {ColumnStalks} from './ColumnStalks';
 import {SteeringSystemPicker} from './panels/SteeringSystemPicker';
 import { TurretPage } from "./panels/TurretPage";
 import { cockpitParent } from "./panels/tabs";
+import { VehicleStatusPage } from "./panels/VehicleStatusPage";
 /** Cockpit shell: shared header/theme, focused pages and confirmed footer.
  * Pages subscribe only while mounted; tabs/navigation and page APIs live in panels/. */
 import { useEffect, useRef } from "react";
@@ -114,6 +115,7 @@ export function CockpitPanel() {
         <div {...contact} className="cockpit-content">
           {(tab === "drive" || tab === "vehicle") && (
             <div className="cockpit-drive-layout">
+              {tab === "vehicle" && <VehicleStatusPage />}
               <DriveControls />
             </div>
           )}

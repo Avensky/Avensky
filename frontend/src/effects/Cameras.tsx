@@ -17,7 +17,7 @@ import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
 import { useEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -131,12 +131,14 @@ const driverEyeSockets: Record<string, [number, number, number]> = {
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
+  const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const reducedMotion = usePreferencesStore((s) => s.reducedMotion);
   const overlay = useUIStore((s) => s.overlay);
   const screen = useUIStore((state) => state.screen);
   const camMode = useGameStore((state) => state.camera);
   const editor = useGameStore((state) => state.editor);
   const playerId = useConnectionView(state => state.playerId);
+  const playerWorld = useConnectionView(state => state.room_id);
   const walking = useHubStore(state => Boolean(playerId && state.actors[playerId]));
   const playerVehicleId = useMotionView(
     (state) =>
@@ -154,7 +156,7 @@ export default function Cameras() {
   const workspace = useBuilderStore(s => s.workspace);
   const cameraView = useVehicleEditorStore(s => s.view);
   const profile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
-  const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile));
+  const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile), { aspect, fov });
   if (starter) {
     playerCameraPreset.offset = starter.offset;
     playerCameraPreset.targetOffset = starter.targetOffset;
@@ -251,9 +253,9 @@ export default function Cameras() {
         positionSpeed={playerCameraPreset.positionSpeed}
         targetSpeed={playerCameraPreset.targetSpeed}
       />
-      {isDriving && inDriverSeat && !reducedMotion && playerId && playerVehicleId &&
+      {isDriving && playerId && playerVehicleId &&
         vehicleSystems(playerVehicleId) === "road" &&
-        <DriverWindshield key={`${playerId}:${playerVehicleId}`} player={playerId} />}
+        <DriverWindshield key={`${playerWorld}:${playerId}:${playerVehicleId}`} player={playerId} visible={inDriverSeat && !reducedMotion} />}
       <VehicleCameraRig playerId={playerId} vehicleId={playerVehicleId ?? ""} enabled={rigActive} reducedMotion={reducedMotion} showMarker={cameraEditing && (cameraView === "chase" || cameraView === "bird")} />
       <OrbitControls
         ref={controlsRef}

@@ -17,18 +17,26 @@ import Pedals from "./Pedals";
 import { TouchStick } from "../controls/TouchControls";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
 import { DrivingExitControl } from "./DrivingExitControl";
+import { useLayoutEffect, useRef } from "react";
+import { bindCockpitBlocker, useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
 
-export default function ControlsPanel({ controlsOnly = false }: { controlsOnly?: boolean }) {
+export default function ControlsPanel({ controlsOnly = false, cockpitInstruments = false }: { controlsOnly?: boolean; cockpitInstruments?: boolean }) {
   const armed=useCombatStore(s=>s.enabled);
   const allowed=useCombatAllowed();
   const groups = usePreferencesStore(s=>s.hudGroups);
   const layout = usePreferencesStore((s) => s.touchLayout);
+  const integrated = useDriverCockpit(s => s.active);
+  const physicalControls = useRef<HTMLElement>(null);
   const aimControls=!controlsOnly&&allowed&&armed&&groups.turret;
   const expanded=groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists);
+  useLayoutEffect(() => physicalControls.current ? bindCockpitBlocker("drive-dock", physicalControls.current,
+    ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment") : undefined,
+    [groups, layout, integrated, aimControls, expanded]);
   return (
     <>
       {!controlsOnly && <UtilityDock />}
       <aside
+        ref={physicalControls}
         className="drive-dock"
         data-futuristic={groups.futuristic}
         data-expanded={expanded}
@@ -61,8 +69,8 @@ export default function ControlsPanel({ controlsOnly = false }: { controlsOnly?:
         {groups.futuristic && aimControls && <VehicleAbilityActions/>}
         {/* This row defines the shared radio/HVAC width in styles/layout.css. */}
         <div className="console-foot-controls">
-          {!groups.futuristic && <DrivingIgnition/>}
-          {(!controlsOnly && !groups.futuristic &&
+          {(!groups.futuristic || integrated) && <DrivingIgnition/>}
+          {(!controlsOnly && (!groups.futuristic || cockpitInstruments) &&
             <HudGroup
               id="assists"
               title="DRIVING ASSISTS"

@@ -78,14 +78,27 @@ export function prepareBrzHardware(root: Group) {
     : new Vector3(0, 1, 0);
   const left = split(WIPER_LEFT, "brz-wiper-left", [-.637, .748, -.929]);
   const right = split(WIPER_RIGHT, "brz-wiper-right", [-.270, .768, -.949]);
+  // Contact ends of the export's separate rubber components, in the same
+  // checked source frame as the moving meshes. Rain projects these segments
+  // about the actual pivot/axis instead of guessing a circular screen arc.
+  function wipe(pivot: Group | undefined, near: readonly [number, number, number], far: readonly [number, number, number], radians: number) {
+    if (!pivot || !(wiperSource instanceof Mesh)) return undefined;
+    const metadata = { axis: axis.toArray(),
+      near: localPoint(wiperSource, near).sub(pivot.position).toArray(),
+      far: localPoint(wiperSource, far).sub(pivot.position).toArray(), radians };
+    pivot.userData.windshieldWiper = metadata;
+    return metadata;
+  }
+  const leftWipe = wipe(left, [-.364731, .816511, -.854375], [.160885, .812880, -.898458], -1.01);
+  const rightWipe = wipe(right, [.226249, .805533, -.902343], [.674086, .813133, -.725336], -.86);
   split(PARKING_BRAKE, "brz-parking-brake", [-.081, .446, .052]);
   split(SHIFT_KNOB, "brz-shift-knob", [-.002, .54, -.255]);
   return {
     objects: assemblies.map(item => item.root),
     prop,
-    wipers: left && right ? (amount: number) => {
-      left.quaternion.setFromAxisAngle(axis, -amount * 1.01);
-      right.quaternion.setFromAxisAngle(axis, -amount * .86);
+    wipers: left && right && leftWipe && rightWipe ? (amount: number) => {
+      left.quaternion.setFromAxisAngle(axis, amount * leftWipe.radians);
+      right.quaternion.setFromAxisAngle(axis, amount * rightWipe.radians);
     } : undefined,
     dispose() { for (const assembly of assemblies.reverse()) assembly.dispose(); },
   };

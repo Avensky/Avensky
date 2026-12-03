@@ -12,4 +12,4 @@ export const COCKPIT_TABS: { id: CockpitTab; label: string }[] = [
   { id: "navigation", label: "GPS" },
 ];
 
-export const cockpitParent = (tab: CockpitTab): CockpitTab => ["lights","wipers","cruise"].includes(tab) ? "lights" : tab === "climate" ? "radio" : tab;
+export const cockpitParent = (tab: CockpitTab): CockpitTab => ["lights","wipers","cruise"].includes(tab) ? "lights" : tab === "climate" ? "radio" : tab === "vehicle" ? "drive" : tab;

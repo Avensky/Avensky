@@ -54,7 +54,7 @@ export function GarageBoardingPerformance({ model, characterId }: { model: Vehic
       // The two asset owners wake the canvas when their real meshes mount; a slow
       // download does not spend frames polling, or send an empty car to the Harbor.
       if (!actor?.isGroup || !driver || actorAsset?.rigId !== characterId || !actorAsset?.available ||
-          vehicle?.userData.model !== model || !vehicle.children[0]?.children.length) return;
+          vehicle?.userData.model !== model || vehicle.userData.tier !== "full" || !vehicle.children[0]?.children.length) return;
       try {
         boarding.current = boardGarageCar(actor, driver, model, garageDepartureAudio());
       } catch (error) {

@@ -25,11 +25,26 @@ async function installedSnapshot(world: SocialWorld, signal: AbortSignal): Promi
 }
 
 export async function preloadGarageDestination(world: SocialWorld, signal: AbortSignal) {
-  const [map, runtime] = await Promise.all([
-    installedSnapshot(world, signal),
-    import("../modes/preloadWorldApproach"),
-    import("../modes/WorldContents"),
-  ]);
   signal.throwIfAborted();
-  runtime.preloadWorldApproach(map);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let abort: (() => void) | undefined;
+  try {
+    const [map, runtime] = await Promise.race([
+      Promise.all([
+        installedSnapshot(world, signal),
+        import("../modes/preloadWorldApproach"),
+        import("../modes/WorldContents"),
+      ]),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(Error("The Harbor files are still loading. Try Enter World again.")), 45000);
+        abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+      }),
+    ]);
+    signal.throwIfAborted();
+    runtime.preloadWorldApproach(map);
+  } finally {
+    clearTimeout(timeout);
+    if (abort) signal.removeEventListener("abort", abort);
+  }
 }

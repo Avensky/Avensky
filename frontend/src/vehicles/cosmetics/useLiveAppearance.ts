@@ -21,14 +21,18 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
  const confirmed=useMotionView(useShallow(s=>snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE));
  const appearance=normalizeHeroAppearance(changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed);
+ // Expose only the current instance-owned window materials. View rigs can
+ // clear their own glass without touching the cached GLB or another car.
+ const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
  const applied=useRef<{root:Object3D;simplifyTransmission:boolean;appearance:HeroAppearance;restore:()=>void}|null>(null);
- useEffect(()=>{const state=applied;return()=>{state.current?.restore();state.current=null;};},[]);
+ useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
  useFrame(()=>{
   const root=ref.current;if(!root)return;
   if(applied.current?.root===root&&applied.current.appearance===appearance&&applied.current.simplifyTransmission===simplifyTransmission)return;
   applied.current?.restore();
+  glassMaterials.current.clear();
   const originals=new Map<Mesh,Material|Material[]>(),owned=new Map<Material,Map<boolean,Material>>();
   const own=(material:Material,object:Mesh)=>{
    if(!(material instanceof MeshStandardMaterial))return material;
@@ -38,6 +42,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
    let variants=owned.get(material);if(!variants){variants=new Map();owned.set(material,variants);}
    const existing=variants.get(windowGlass);if(existing)return existing;
    const clone=windowGlass?createVehicleMaterial(material,true,model):material.clone();
+   if(windowGlass&&clone instanceof MeshPhysicalMaterial)glassMaterials.current.add(clone);
    if(simpleGlass&&clone instanceof MeshPhysicalMaterial){
     // Transmission asks Three to render the opaque scene into a second target.
     // Tinted glass keeps the local cockpit transparent in a crowded fight.
@@ -59,4 +64,5 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
   applied.current={root,simplifyTransmission,appearance,restore:()=>{for(const [mesh,material]of originals)mesh.material=material;for(const variants of owned.values())for(const material of variants.values())material.dispose();}};
  });
+ return glassMaterials;
 }
