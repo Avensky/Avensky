@@ -26,6 +26,32 @@ def geometry_fixture():
     return source, faces[:1].copy(), result, faces, np.zeros(3, dtype=bool)
 
 
+def ear_nape_fixture():
+    published, old_faces, _, _, _ = geometry_fixture()
+    points = []
+    triangles = []
+    for row in range(11):
+        v = row / 10
+        width = .006 * (1 - .95 * braid.smooth(.75, 1, v))
+        for column in range(3):
+            points.append([(column - 1) * width, 1.560 - .045 * v, -.030])
+    for row in range(10):
+        for column in range(2):
+            a = 3 + row * 3 + column
+            triangles.extend([[a, a + 1, a + 3], [a + 1, a + 4, a + 3]])
+    new = {
+        'POSITION': np.asarray(points, dtype=np.float32),
+        'NORMAL': np.tile([0., 0., -1.], (33, 1)).astype(np.float32),
+        'TANGENT': np.tile([1., 0., 0., 1.], (33, 1)).astype(np.float32),
+        'TEXCOORD_0': np.tile([.43, .5], (33, 1)).astype(np.float32),
+        'JOINTS_0': np.tile([8, 0, 0, 0], (33, 1)).astype(np.uint8),
+        'WEIGHTS_0': np.tile([1., 0., 0., 0.], (33, 1)).astype(np.float32),
+    }
+    result = {key: np.concatenate([value, new[key]]) for key, value in published.items()}
+    faces = np.concatenate([old_faces, np.asarray(triangles, dtype=np.uint16)])
+    return published, old_faces, result, faces
+
+
 class VillageBraidTests(unittest.TestCase):
     def test_pinned_source_required_before_decoding(self):
         with self.assertRaisesRegex(braid.FitError, 'reviewed private revision'):
@@ -132,6 +158,39 @@ class VillageBraidTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b'reviewed')
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_ear_nape_pass_preserves_every_published_attribute(self):
+        fixture = ear_nape_fixture()
+        evidence = braid.validate_ear_nape_extension(*fixture)
+        self.assertEqual(evidence['coherent_tip_attachments'], 1)
+        self.assertEqual(evidence['monotonic_tip_approaches'], 1)
+        for semantic in fixture[0]:
+            with self.subTest(semantic=semantic):
+                mutated = ear_nape_fixture()
+                mutated[2][semantic][0, 0] += 1
+                with self.assertRaisesRegex(braid.FitError, 'Published'):
+                    braid.validate_ear_nape_extension(*mutated)
+
+    def test_ear_nape_additions_stay_behind_ears_and_below_crown(self):
+        for position in ([.080, 1.550, -.030], [0, 1.600, -.030],
+                         [0, 1.530, .010], [0, 1.490, -.030]):
+            with self.subTest(position=position):
+                fixture = ear_nape_fixture()
+                fixture[2]['POSITION'][3] = position
+                with self.assertRaisesRegex(braid.FitError, 'local support'):
+                    braid.validate_ear_nape_extension(*fixture)
+
+    def test_tips_reject_cross_section_weight_switching(self):
+        fixture = ear_nape_fixture()
+        fixture[2]['JOINTS_0'][-1, 0] = 7
+        with self.assertRaisesRegex(braid.FitError, 'coherent attachment'):
+            braid.validate_ear_nape_extension(*fixture)
+
+    def test_tips_reject_folded_terminal_rows(self):
+        fixture = ear_nape_fixture()
+        fixture[2]['POSITION'][-6:-3, 1] = 1.510
+        with self.assertRaisesRegex(braid.FitError, 'winding|overshoots'):
+            braid.validate_ear_nape_extension(*fixture)
+
     @unittest.skipUnless(os.environ.get('AVENSKY_PRIVATE_VILLAGER_SOURCE'),
                          'Licensed actor supplied only in a private authoring environment')
     def test_private_rebuild_matches_reviewed_digest(self):
@@ -141,7 +200,11 @@ class VillageBraidTests(unittest.TestCase):
         self.assertEqual(len(output), braid.OUTPUT_BYTES)
         self.assertEqual(receipt['status'], 'fitted-candidate')
         self.assertEqual(receipt['validation']['changed_original_vertices'], 339)
-        self.assertEqual(receipt['added_triangles'], 1584)
+        self.assertEqual(receipt['added_triangles'], 1984)
+        self.assertEqual(receipt['ear_nape']['baseline_sha256'], braid.PUBLISHED_SHA256)
+        self.assertEqual(receipt['ear_nape']['added_triangles'], 400)
+        self.assertEqual(receipt['ear_nape']['validation']['published_vertices_preserved'], 16729)
+        self.assertEqual(receipt['ear_nape']['validation']['coherent_tip_attachments'], 10)
         self.assertEqual(braid.digest(source), braid.SOURCE_SHA256)
 
 

@@ -1,10 +1,13 @@
 """Rebuild the reviewed bonnet-free Village Braid from one private licensed actor.
 
 Python 3, NumPy and SciPy are authoring dependencies only. Input and output hashes
-are pinned. The actual Face4 scalp drives 33 overlapping tresses. Only a feathered
+are pinned. The actual Face4 scalp drives 33 crown tresses and ten local ear/nape tresses. Only a feathered
 rear-cut region of the original hair changes; the visible front, face locks and
 long braid are preserved, as are all original UVs, topology, textures and weights.
 Two small source crown cards are explicitly protected from the cut adjustment.
+The later ear/nape pass preserves every published crown/front/braid attribute
+and triangle, fits only to the back-scalp islands/upper neck, and anchors its
+tapered ends to original braid-root triangles with coherent skinning.
 
 Run with --source /private/actor.glb --output /private/village-braid.glb.
 The GLB and receipt must stay outside the public repository. This script neither
@@ -22,8 +25,10 @@ import struct
 import numpy as np
 from scipy.spatial import cKDTree
 SOURCE_SHA256 = 'd9d139faaef9b34a0b0b92fe1eb9b7c2d15dceae54f3e19776fdee65dc69c686'
-OUTPUT_SHA256 = 'cc3dba3ab13b71a27f9484c2c434e63452542fc163e1242714e246de44cf45fc'
-OUTPUT_BYTES = 1494888
+PUBLISHED_SHA256 = 'cc3dba3ab13b71a27f9484c2c434e63452542fc163e1242714e246de44cf45fc'
+PUBLISHED_BYTES = 1494888
+OUTPUT_SHA256 = '7a4fe831bde0c20de0e59390dd55f44b67baf64ab1730b575a2fed62b03ad6c1'
+OUTPUT_BYTES = 1519728
 CROWN_TIP_VERTEX_IDS = tuple(range(10318, 10330)) + tuple(range(11536, 11545))
 
 class FitError(ValueError):
@@ -89,7 +94,7 @@ def encode_glb(document, binary):
     raw = struct.pack('<III', 1179937895, 2, 12 + 8 + len(j) + 8 + len(binary)) + struct.pack('<II', len(j), 1313821514) + j + struct.pack('<II', len(binary), 5130562) + binary
     return raw
 
-def build(raw):
+def _build_crown(raw):
     require(digest(raw) == SOURCE_SHA256, 'Source actor does not match the reviewed private revision')
     D, B, A = read_glb(raw)
     hp = D['meshes'][9]['primitives'][0]
@@ -343,7 +348,7 @@ def build(raw):
     doc['buffers'] = [{'byteLength': len(binary)}]
     output = encode_glb(doc, bytes(binary))
     sha, size = (digest(output), len(output))
-    require(sha == OUTPUT_SHA256 and size == OUTPUT_BYTES, 'Rebuild differs from the reviewed result')
+    require(sha == PUBLISHED_SHA256 and size == PUBLISHED_BYTES, 'Crown rebuild differs from the accepted baseline')
     report = {
         'status': 'fitted-candidate',
         'source_sha256': SOURCE_SHA256,
@@ -373,6 +378,280 @@ def build(raw):
     report['original_max_displacement_mm'] = validation['max_original_displacement_mm']
     report['validation'] = validation
     return (output, report)
+
+
+
+def build(raw):
+    """Rebuild the accepted crown, then add the reviewed local ear/nape coverage."""
+    baseline, report = _build_crown(raw)
+    output, local = _add_ear_nape(baseline, raw)
+    require(digest(output) == OUTPUT_SHA256 and len(output) == OUTPUT_BYTES,
+            'Ear/nape rebuild differs from the reviewed result')
+    report['output_sha256'] = OUTPUT_SHA256
+    report['output_bytes'] = OUTPUT_BYTES
+    report['added_vertices'] += local['added_vertices']
+    report['added_triangles'] += local['added_triangles']
+    report['output_triangles'] += local['added_triangles']
+    require(report['added_triangles'] <= 2000, 'Combined added triangle budget exceeded')
+    report['ear_nape'] = local
+    return output, report
+
+
+def _add_ear_nape(raw, actor_raw):
+    require(digest(raw) == PUBLISHED_SHA256, 'Ear/nape additions require the accepted published crown')
+    require(digest(actor_raw) == SOURCE_SHA256, 'Ear/nape donor does not match the private actor')
+    D, B, A = read_glb(raw)
+    S, SB, SA = read_glb(actor_raw)
+    hp = D['meshes'][0]['primitives'][0]
+    old = {k: A(i) for k, i in hp['attributes'].items()}
+    old_faces = A(hp['indices']).reshape(-1, 3).astype(np.uint32)
+    bone_names = [D['nodes'][i]['name'] for i in D['skins'][0]['joints']]
+    actor_names = [S['nodes'][i]['name'] for i in S['skins'][0]['joints']]
+    require(actor_names == bone_names and np.array_equal(A(D['skins'][0]['inverseBindMatrices']), SA(S['skins'][0]['inverseBindMatrices'])), 'Face4 and hair palettes/binds must match exactly')
+    # These two authored UV islands exclude the exposed ear/pinna component.
+    triangles = []
+    skin_weights = []
+    scalp_normals = []
+    for pi in [0, 1]:
+        prim = S['meshes'][10]['primitives'][pi]
+        P = SA(prim['attributes']['POSITION'])
+        F = SA(prim['indices']).reshape(-1, 3).astype(int)
+        if pi == 0:
+            F = F[2645:2795]
+        else:
+            F = F[P[F].mean(1)[:, 1] > 1.485]
+        J = SA(prim['attributes']['JOINTS_0']).astype(int)
+        W = SA(prim['attributes']['WEIGHTS_0'])
+        full = np.zeros((len(P), len(bone_names)))
+        for lane in range(4):
+            np.add.at(full, (np.arange(len(P)), J[:, lane]), W[:, lane])
+        triangles.extend(P[F])
+        skin_weights.extend(full[F])
+        scalp_normals.extend(SA(prim['attributes']['NORMAL'])[F])
+    triangles = np.asarray(triangles, dtype=float)
+    skin_weights = np.asarray(skin_weights)
+    scalp_normals = np.asarray(scalp_normals, dtype=float)
+    aa = triangles[:, 0]
+    e1 = triangles[:, 1] - aa
+    e2 = triangles[:, 2] - aa
+
+    # Horizontal section rays fit the low side scalp without hitting the higher skull.
+    def project(target):
+        origin = np.array([0.0, target[1], 0.01])
+        direction = normalize(target - origin)
+        hv = np.cross(np.broadcast_to(direction, e2.shape), e2)
+        det = np.einsum('ij,ij->i', e1, hv)
+        valid = np.abs(det) > 1e-12
+        inv = np.divide(1, det, out=np.zeros_like(det), where=valid)
+        tv = origin - aa
+        qv = np.cross(tv, e1)
+        u = np.einsum('ij,ij->i', tv, hv) * inv
+        v = qv @ direction * inv
+        t = np.einsum('ij,ij->i', e2, qv) * inv
+        valid &= (u >= -1e-06) & (v >= -1e-06) & (u + v <= 1 + 1e-06) & (t > 0.004) & (t < 0.16)
+        if not valid.any():
+            raise FitError('A local postauricular section missed the authored back scalp')
+        hit = np.flatnonzero(valid)[np.argmin(t[valid])]
+        bary = np.array([1 - u[hit] - v[hit], u[hit], v[hit]])
+        p = origin + direction * t[hit]
+        normal = normalize(bary @ scalp_normals[hit])
+        if np.dot(normal, direction) < 0:
+            normal = -normal
+        return (p, normal, bary @ skin_weights[hit])
+    root_faces = old_faces[:7157]
+    centers = old['POSITION'][root_faces].mean(1)
+    root_faces = root_faces[(centers[:, 1] > 1.5) & (centers[:, 1] < 1.532) & (centers[:, 2] < -0.03) & (np.abs(centers[:, 0]) < 0.045)]
+
+    # Triangle-interior anchors avoid the floating tabs from free posterior endpoints.
+    def braid_anchor(target, side):
+        triangles = old['POSITION'][root_faces].astype(float)
+        a = triangles[:, 0]
+        ab = triangles[:, 1] - a
+        ac = triangles[:, 2] - a
+        aq = target - a
+        d00 = np.sum(ab * ab, axis=1)
+        d01 = np.sum(ab * ac, axis=1)
+        d11 = np.sum(ac * ac, axis=1)
+        d20 = np.sum(aq * ab, axis=1)
+        d21 = np.sum(aq * ac, axis=1)
+        den = d00 * d11 - d01 * d01
+        u = np.divide(d11 * d20 - d01 * d21, den, out=np.zeros_like(den), where=np.abs(den) > 1e-20)
+        v = np.divide(d00 * d21 - d01 * d20, den, out=np.zeros_like(den), where=np.abs(den) > 1e-20)
+        bary = np.c_[1 - u - v, u, v]
+        point = np.einsum('ij,ijk->ik', bary, triangles)
+        distance = np.sum((point - target) ** 2, axis=1)
+        distance[(bary.min(1) < 0) | (np.abs(den) <= 1e-20)] = np.inf
+        choices = [point]
+        coords = [bary]
+        distances = [distance]
+        for i, j in [(0, 1), (1, 2), (2, 0)]:
+            delta = triangles[:, j] - triangles[:, i]
+            length = np.sum(delta * delta, axis=1)
+            t = np.clip(np.divide(np.sum((target - triangles[:, i]) * delta, axis=1), length, out=np.zeros_like(length), where=length > 1e-20), 0, 1)
+            point = triangles[:, i] + t[:, None] * delta
+            bary = np.zeros((len(triangles), 3))
+            bary[:, i] = 1 - t
+            bary[:, j] = t
+            choices.append(point)
+            coords.append(bary)
+            distances.append(np.sum((point - target) ** 2, axis=1))
+        ds = np.stack(distances, axis=1)
+        ds[triangles.mean(1)[:, 0] * side < 0] = np.inf
+        face, choice = np.unravel_index(np.argmin(ds), ds.shape)
+        bary = coords[choice][face] * 0.82 + 0.18 / 3
+        triangle_ids = root_faces[face]
+        surface = bary @ old['POSITION'][triangle_ids]
+        center = np.array([0.0, surface[1], 0.01])
+        tip = surface - normalize(surface - center) * 0.001
+        influence = np.zeros(len(bone_names))
+        for vertex, amount in zip(triangle_ids, bary):
+            np.add.at(influence, old['JOINTS_0'][vertex].astype(int), old['WEIGHTS_0'][vertex] * amount)
+        return (tip, influence, int(face))
+
+    def pack_weights(w):
+        ix = np.argsort(-w, kind='stable')[:4]
+        ww = w[ix]
+        ww /= ww.sum()
+        return (ix.astype(np.uint8), ww.astype(np.float32))
+    new = {k: [] for k in old}
+    faces = []
+    ribbons = []
+    rows, cols = (10, 2)
+    for side in [-1, 1]:
+        for k in range(5):
+            start = np.array([side * (0.064 - 0.0035 * k), 1.562 - 0.009 * k, -0.0055 - 0.0005 * k])
+            middle = np.array([side * (0.059 - 0.003 * k), 1.539 - 0.003 * k, -0.037 - 0.002 * k])
+            end, attachment, attachment_face = braid_anchor(np.array([side * (0.02 + 0.0005 * k), 1.516 - 0.0012 * k, -0.06]), side)
+            offset = len(new['POSITION'])
+            grid = np.empty((rows + 1, cols + 1, 3))
+            weight_grid = []
+            for r in range(rows + 1):
+                v = r / rows
+                weight_row = []
+                for column in range(cols + 1):
+                    u = column / cols
+                    taper = (1 - 0.95 * smooth(0.76, 1, v)) * (0.82 + 0.18 * smooth(0, 0.15, v))
+                    across = (u - 0.5) * 0.014 * taper
+                    raw_target = (1 - v) ** 2 * start + 2 * (1 - v) * v * middle + v * v * end
+                    raw_target += np.array([0, across, -0.25 * across])
+                    raw_target[2] = min(raw_target[2], -0.0055 - 0.008 * (1 - smooth(1.518, 1.53, raw_target[1])))
+                    surface, normal, skin = project(raw_target)
+                    root_reveal = float(smooth(0, 0.18, v))
+                    clearance = -0.0003 * (1 - root_reveal) + (0.0028 + 0.0004 * np.sin(np.pi * u) ** 2) * root_reveal
+                    point = surface + normal * clearance
+                    end_blend = float(smooth(0.58, 1, v))
+                    tip = end + np.array([0, across, -0.25 * across])
+                    point = point * (1 - end_blend) + tip * end_blend
+                    influence = skin * (1 - end_blend) + attachment * end_blend
+                    grid[r, column] = point
+                    weight_row.append(pack_weights(influence))
+                weight_grid.append(weight_row)
+            # A transported, monotonic final approach prevents terminal folds.
+            first = 6
+            origin = grid[first, 1].copy()
+            travel = end - origin
+            tangent = normalize(travel)
+            half = (grid[first, 2] - grid[first, 0]) * 0.5
+            half = half - tangent * np.dot(tangent, half)
+            base_weights = []
+            for jj, ww in weight_grid[first]:
+                weights = np.zeros(len(bone_names))
+                np.add.at(weights, jj, ww)
+                base_weights.append(weights)
+            base_weights = np.asarray(base_weights)
+            central_weight = base_weights[1]
+            for r in range(first, rows + 1):
+                fraction = (r - first) / (rows - first)
+                width_scale = 1 - 0.95 * smooth(0.25, 1, fraction)
+                center = origin + travel * fraction
+                common_weight = central_weight * (1 - fraction) + attachment * fraction
+                for column in range(cols + 1):
+                    across = column - 1
+                    grid[r, column] = center + half * across * width_scale
+                    influence = common_weight + (base_weights[column] - central_weight) * (1 - fraction) * width_scale
+                    weight_grid[r][column] = pack_weights(influence)
+            pdv, pdu = np.gradient(grid, 1 / rows, 1 / cols, axis=(0, 1), edge_order=2)
+            normals = normalize(np.cross(pdu, pdv))
+            out = np.array([side, 0, -0.4])
+            orientation = 1 if np.median(normals @ out) > 0 else -1
+            normals *= orientation
+            tangents = normalize(pdu - normals * np.sum(pdu * normals, axis=-1, keepdims=True))
+            for r in range(rows + 1):
+                v = r / rows
+                for column in range(cols + 1):
+                    u = column / cols
+                    n = normals[r, column]
+                    t = tangents[r, column]
+                    handed = 1 if np.dot(np.cross(n, t), pdv[r, column]) >= 0 else -1
+                    jj, ww = weight_grid[r][column]
+                    new['POSITION'].append(grid[r, column])
+                    new['NORMAL'].append(n)
+                    new['TANGENT'].append([*t, handed])
+                    new['TEXCOORD_0'].append([0.39 + 0.094 * u, 0.005 + 0.975 * v])
+                    new['JOINTS_0'].append(jj)
+                    new['WEIGHTS_0'].append(ww)
+            for r in range(rows):
+                for column in range(cols):
+                    a = offset + r * (cols + 1) + column
+                    b = a + 1
+                    cc = a + cols + 1
+                    dd = cc + 1
+                    faces.extend([[a, b, cc], [b, dd, cc]] if orientation > 0 else [[a, cc, b], [b, cc, dd]])
+            ribbons.append({'side': side, 'index': k, 'vertices': 33, 'triangles': 40, 'tip': end.tolist(), 'attachment_face_in_filtered_root': attachment_face})
+    fresh = {k: np.asarray(v, dtype=old[k].dtype) for k, v in new.items()}
+    combined = {k: np.concatenate([old[k], fresh[k]]) for k in old}
+    all_faces = np.concatenate([old_faces, np.asarray(faces, dtype=np.uint32) + len(old['POSITION'])])
+    validation = validate_ear_nape_extension(old, old_faces, combined, all_faces)
+    doc = copy.deepcopy(D)
+    doc['bufferViews'] = []
+    doc['accessors'] = []
+    binary = bytearray()
+
+    def blob(raw, target=None):
+        binary.extend(b'\x00' * (-len(binary) % 4))
+        offset = len(binary)
+        binary.extend(raw)
+        view = {'buffer': 0, 'byteOffset': offset, 'byteLength': len(raw)}
+        if target is not None:
+            view['target'] = target
+        doc['bufferViews'].append(view)
+        return len(doc['bufferViews']) - 1
+    reverse = {i: k for k, i in hp['attributes'].items()}
+    for ai, accessor in enumerate(D['accessors']):
+        array = combined[reverse[ai]] if ai in reverse else all_faces.astype('<u2').reshape(-1, 1) if ai == hp['indices'] else A(ai)
+        view = D['bufferViews'][accessor['bufferView']]
+        new_accessor = copy.deepcopy(accessor)
+        new_accessor.pop('byteOffset', None)
+        new_accessor['bufferView'] = blob(np.ascontiguousarray(array).tobytes(), view.get('target'))
+        new_accessor['count'] = len(array)
+        if 'min' in new_accessor:
+            new_accessor['min'] = array.min(0).astype(float).tolist()
+            new_accessor['max'] = array.max(0).astype(float).tolist()
+        doc['accessors'].append(new_accessor)
+    for i, im in enumerate(D['images']):
+        view = D['bufferViews'][im['bufferView']]
+        offset = view.get('byteOffset', 0)
+        doc['images'][i]['bufferView'] = blob(B[offset:offset + view['byteLength']])
+    doc['buffers'] = [{'byteLength': len(binary)}]
+    output = encode_glb(doc, bytes(binary))
+    report = {
+        'baseline_sha256': PUBLISHED_SHA256,
+        'baseline_vertices': len(old['POSITION']),
+        'baseline_triangles': len(old_faces),
+        'added_vertices': len(fresh['POSITION']),
+        'added_triangles': len(faces),
+        'bounds': [fresh['POSITION'].min(0).tolist(), fresh['POSITION'].max(0).tolist()],
+        'source_back_scalp_faces': [[2645, 2719], [2720, 2794]],
+        'ear_mesh_excluded': True,
+        'root_weights': 'barycentric authored back-scalp weights',
+        'tip_weights': 'one common original braid-root triangle attachment per tress',
+        'root_reveal': 'first row 0.3mm under its own scalp attachment, feathered atlas roots',
+        'tip_geometry': 'monotonic final segment with transported width and a 1mm tucked anchor',
+        'validation': validation,
+        'ribbons': ribbons,
+    }
+    return output, report
+
 
 
 def validate_geometry(source, source_faces, result, faces, protected):
@@ -439,6 +718,72 @@ def validate_geometry(source, source_faces, result, faces, protected):
         'added_degenerate_triangles': 0,
         'added_winding_normal_disagreements': 0,
         'original_uvs_topology_and_weights_exact': True,
+    }
+
+
+def validate_ear_nape_extension(baseline, baseline_faces, result, faces):
+    """Preserve published geometry and reject local scope, frame, or tip regressions."""
+    count = len(baseline['POSITION'])
+    total = len(result['POSITION'])
+    require(total > count and (total - count) % 33 == 0,
+            'Expected eleven three-vertex sections per local tress')
+    for name, original in baseline.items():
+        require(np.array_equal(result[name][:count], original),
+                'Published ' + name + ' changed during the local ear/nape pass')
+    require(np.array_equal(faces[:len(baseline_faces)], baseline_faces),
+            'Published hair triangles changed during the local ear/nape pass')
+    added = {name: values[count:] for name, values in result.items()}
+    require(all(len(values) == total - count and np.isfinite(values).all()
+                for values in added.values()), 'Non-finite local ear/nape attributes')
+    p = added['POSITION']
+    require(np.all(np.abs(p[:, 0]) < .071) and
+            np.all((p[:, 1] > 1.500) & (p[:, 1] < 1.575)) and
+            np.all((p[:, 2] > -.065) & (p[:, 2] < -.002)),
+            'An ear/nape addition escaped its reviewed local support')
+    n, t = added['NORMAL'], added['TANGENT']
+    require(np.allclose(np.linalg.norm(n, axis=1), 1, atol=2e-5, rtol=0) and
+            np.allclose(np.linalg.norm(t[:, :3], axis=1), 1, atol=2e-5, rtol=0) and
+            np.all(np.abs(np.sum(n * t[:, :3], axis=1)) < 2e-5) and
+            np.all(np.isin(t[:, 3], [-1, 1])),
+            'Local hair deformation frames are not orthonormal')
+    joints, weights = added['JOINTS_0'], added['WEIGHTS_0']
+    require(np.all(joints < 88) and np.all(weights >= 0) and
+            np.allclose(weights.sum(1), 1, atol=2e-6, rtol=0),
+            'Invalid local ear/nape skinning')
+    head_weight = np.sum(weights * (joints == 8), axis=1)
+    require(np.all(head_weight[p[:, 1] >= 1.540] == 1),
+            'Upper postauricular roots must follow the head')
+    local_faces = faces[len(baseline_faces):]
+    require(np.issubdtype(local_faces.dtype, np.integer) and
+            local_faces.min() >= count and local_faces.max() < total,
+            'Local triangles may reference only their new vertices')
+    tri = result['POSITION'][local_faces].astype(float)
+    normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    require(np.all(np.linalg.norm(normal, axis=1) > 1e-12),
+            'Degenerate local hair triangle')
+    vertex_normals = result['NORMAL'][local_faces].mean(1)
+    require(np.all(np.sum(normal * vertex_normals, axis=1) > 0),
+            'Local hair triangle winding opposes its normals')
+    # Earlier prototypes changed nearest-card weights across sub-mm tips and
+    # overshot their attachments. These checks guard those concrete regressions.
+    for first in range(0, len(p), 33):
+        last = first + 30
+        require(np.all(joints[last:last + 3] == joints[last]) and
+                np.all(weights[last:last + 3] == weights[last]),
+                'A tapered tip must share one coherent attachment weight')
+        centerline = p[first:first + 33].reshape(11, 3, 3)[6:, 1]
+        approach = centerline[-1] - centerline[0]
+        require(np.all(np.diff(centerline, axis=0) @ approach > 0),
+                'A local tress overshoots its braid attachment')
+    return {
+        'published_attributes_and_indices_exact': True,
+        'published_vertices_preserved': count,
+        'published_triangles_preserved': len(baseline_faces),
+        'added_degenerate_triangles': 0,
+        'added_winding_normal_disagreements': 0,
+        'coherent_tip_attachments': len(p) // 33,
+        'monotonic_tip_approaches': len(p) // 33,
+        'added_bounds': [p.min(0).tolist(), p.max(0).tolist()],
     }
 
 
