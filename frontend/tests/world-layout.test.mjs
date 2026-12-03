@@ -182,14 +182,14 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
       await act(async () => node.click());
     };
     const route = action => act(async () => routeMenuAction(action));
-    const details = async () => { await click(button("Tools")); await click(button("Detailed Tools")); };
+    const details = async () => { await click(button("Test")); await click(button("Detailed Tools")); };
     const revision=layout.getState().cameraRevision;
     await click(by("Fit current area"));assert.equal(layout.getState().cameraRevision,revision+1);
     await details();
     await click(by("Pan view"));assert.equal(layout.getState().navigation,"pan");
     await click(by("Move tool"));assert.equal(layout.getState().navigation,"orbit");assert.equal(layout.getState().tool,"translate");
     await click(by("Select tool"));
-    await click(button("Routes"));
+    await click(button("Connect"));
     await click(button("Bridges"));
     await click(button("Stone bridge · 120 m"));
     await click(button("Place Here"));
@@ -273,7 +273,7 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
     await route("back");
     assert.equal(document.querySelector("#world-inspector"), null);
     await route("back");
-    assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Overview");
+    assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "World");
     await route("back");
     assert.equal(projects.getState().view, "projects", "Back returns to projects before leaving authoring");
     assert.equal(world.getState().map, live);

@@ -1,4 +1,4 @@
-import { Unzip, UnzipInflate } from "fflate";
+import { inflateSync } from "fflate";
 import { Box3, BufferGeometry, Float32BufferAttribute, Mesh, Vector3 } from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { fenceShapes } from "./catalog.ts";
@@ -13,48 +13,62 @@ const textures = [
   "highway_fence_end_01","fence_attach_01","fence_rounded_attach_A_01",
 ];
 
-// Read the two ZIP layers incrementally. Skip FBX, alternate materials and unused PBR maps.
+// The supplier stores an uncompressed nested ZIP with trailing size descriptors.
+// Look up the authoritative member offsets in each ZIP directory. Scanning the
+// stream for signatures would mistake the nested directory for the outer one.
+async function members(blob:Blob) {
+  const view=async(start:number,length:number)=>{
+    if (start<0 || start+length>blob.size) throw Error("Incomplete road fence archive.");
+    return new DataView(await blob.slice(start,start+length).arrayBuffer());
+  };
+  const length=Math.min(65557,blob.size),tail=await view(blob.size-length,length);
+  let end=length-22;
+  while(end>=0 && (tail.getUint32(end,true)!==0x06054b50 || end+22+tail.getUint16(end+20,true)!==length)) end--;
+  if(end<0) throw Error("Choose an intact ZIP file.");
+  const size=tail.getUint32(end+12,true), count=tail.getUint16(end+10,true);
+  if (size>1024*1024 || count>1024) throw Error("Unexpected ZIP directory size.");
+  const dir=await view(tail.getUint32(end+16,true),size);
+  const entries=new Map<string,()=>Promise<Blob>>();
+  for(let n=0,i=0;n<count;n++) {
+    if (dir.getUint32(i,true)!==0x02014b50) throw Error("Invalid ZIP directory.");
+    const method=dir.getUint16(i+10,true), packed=dir.getUint32(i+20,true),bytes=dir.getUint32(i+24,true);
+    const nameSize=dir.getUint16(i+28,true),offset=dir.getUint32(i+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(dir.buffer,i+46,nameSize)).split(/[\\/]/).at(-1)!;
+    i+=46+nameSize+dir.getUint16(i+30,true)+dir.getUint16(i+32,true);
+    if(!name) continue;
+    if(entries.has(name)) throw Error("Duplicate ZIP entry.");
+    entries.set(name,async()=>{
+      const limit=(name==="PBR.zip"?86:name.endsWith(".obj")?3:12)*1024*1024;
+      if (bytes>limit || packed>limit) throw Error("Unexpected fence asset size.");
+      const local=await view(offset,30);
+      if (local.getUint32(0,true)!==0x04034b50) throw Error("Invalid ZIP entry.");
+      const start=offset+30+local.getUint16(26,true)+local.getUint16(28,true);
+      const data=blob.slice(start,start+packed);
+      if (data.size!==packed) throw Error("Incomplete ZIP entry.");
+      if (method===0 && packed===bytes) return data;
+      if (method!==8) throw Error("Unsupported fence archive compression.");
+      const out=inflateSync(new Uint8Array(await data.arrayBuffer()),{out:new Uint8Array(bytes)});
+      if (out.byteLength!==bytes) throw Error("Incomplete fence asset.");
+      return new Blob([new Uint8Array(out)]);
+    });
+  }
+  return async (name:string)=>{
+    const read=entries.get(name);
+    if (!read) throw Error("Select road-fence-kit.zip with its OBJ and PBR.zip inside.");
+    return read();
+  };
+}
+
 export async function extractFenceKit(blob:Blob) {
   if (!blob.size || blob.size>220*1024*1024) throw Error("Choose the original Road Fence Kit ZIP.");
+  const outer=await members(blob);
+  const obj=await (await outer("Road_Highway_Fence.obj")).text();
+  const inner=await members(await outer("PBR.zip"));
   const images=new Map<string,Blob>();
-  let obj="", nested=false, budget=112*1024*1024;
-  const zip=(inside:boolean):Unzip=>{
-    const stream=new Unzip(entry=>{
-      const name=entry.name.split(/[\\/]/).at(-1)!;
-      const pbr=!inside && name==="PBR.zip", model=!inside && name==="Road_Highway_Fence.obj";
-      const key=inside && textures.find(t=>name===t+"_BaseColor.jpg");
-      if (!pbr && !model && !key) return;
-      if (pbr && nested) throw Error("Duplicate material archive.");
-      if (pbr) nested=true;
-      const child=pbr ? zip(true) : null;
-      const chunks:Uint8Array<ArrayBuffer>[]=[];
-      let length=0;
-      entry.ondata=(error,data,last)=>{
-        if (error) throw error;
-        length+=data.length;
-        if ((budget-=data.length)<0 || length>(pbr?86:model?3:12)*1024*1024)
-          throw Error("Unexpected fence asset size.");
-        if (child) { child.push(data,last); return; }
-        chunks.push(new Uint8Array(data));
-        if (!last) return;
-        if (model) {
-          const bytes=new Uint8Array(length);
-          let offset=0;
-          for (const part of chunks) { bytes.set(part,offset); offset+=part.length; }
-          obj=new TextDecoder().decode(bytes);
-        } else if (key) images.set(key,new Blob(chunks,{type:"image/jpeg"}));
-      };
-      entry.start();
-    });
-    stream.register(UnzipInflate);
-    return stream;
-  };
-  const input=zip(false);
-  for (let offset=0;offset<blob.size;offset+=512*1024) {
-    const end=offset+512*1024;
-    input.push(new Uint8Array(await blob.slice(offset,end).arrayBuffer()),end>=blob.size);
+  for(const key of textures) {
+    const jpeg=await inner(key+"_BaseColor.jpg");
+    images.set(key,jpeg.slice(0,jpeg.size,"image/jpeg"));
   }
-  if (!obj || images.size!==textures.length) throw Error("Select road-fence-kit.zip with its OBJ and PBR.zip inside.");
   return {obj,images};
 }
 

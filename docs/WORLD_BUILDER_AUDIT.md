@@ -1,4 +1,35 @@
-# World Builder review — landscape placement and road rails
+# World Builder audit — grow one connected district at a time
+
+## Editor walkthrough
+
+The old header sorted tools by content. A creator could generate a lake and still have to work out which project changed, where its roads ended and whether traffic could leave. Use this sequence for both hand-authored and generated additions.
+
+| Tab | Decision | Result to verify |
+| --- | --- | --- |
+| **World** | Open the intended local draft. Select a district, or stay at world level for placement beyond the whole footprint. | Check the breadcrumb, road diagram and saved state. **Grow world** starts generation. **Add district** reserves an empty area for hand building. |
+| **Generate** | Choose City grid, Lake Aster, River Valley or Import chunk plan. Select **Add to this map**, choose a side and inspect the proposed link. | No change until confirmation. A blocked road requires another side or an explicit **Separate** choice. The new district opens with its own blocks. One Undo removes the entire addition including its link. |
+| **Connect** | Pick two existing districts with roads, preview and confirm a link, or extend roads manually with bridges, rails and cuts. | A separate link is one undo step. It belongs to the destination as a block. Review grade, shoulders and approaches in 3D. |
+| **Build** | Enter a block and place or revise individual pieces. | Confirm ownership, position, scale and collision view. A repeated generator seed gets a distinct district name. |
+| **Test** | Inspect the roads, lane count and districts with no direct exit. Save and reopen before a drive test. | Check both directions in a vehicle and look for obstructed junctions. A local draft can exceed live test limits. |
+
+## Reusable plans for AI and manual editing
+
+Copy the JSON from **Reusable chunk plan** during preview. Paste one plan at a time into **Generate → Import chunk plan → Load plan**. The editor checks the recipe and uses the same preview and confirmation as the controls. No network model call, script execution or unattended writes are involved.
+
+```json
+{"version":1,"recipe":{"kind":"city","seed":17,"blocks":2},"anchor":null,"side":"North","connect":true}
+```
+
+Use 2 or 3 blocks per side. For lake and river settings, copy a preview from the corresponding generator. Sides are North, South, East and West. A null anchor uses the whole footprint and requests a road from the first district if one exists. Set anchor to a saved district ID to grow from it. Plans depend on the current map and available clearance. Imported plans do not include the source world.
+
+## Audit findings and remaining risks
+
+- **Placement.** Water tiles were excluded but the underlying Harbor seabed still pushed additions far offshore. The footprint now excludes both. A selected anchor is checked against neighboring objects, planned bounds and spawns. Preview overlays carefully because reference geometry outside the authored layout is not included.
+- **Connectivity.** Proximity alone cannot prove a route. The planner tries a bounded set of straight approaches between existing junctions, checks obstructions, slope and water, then requires directed lane transitions across every new road segment in both directions. An incoming lake can have its hillside lowered at the approach. Already placed landscapes are protected, so a separate lake may need a manual approach.
+- **Diagnostics.** The diagram shows lane geometry and highlights proposed links. Exit warnings cover road-owning districts only. Two disconnected pairs can each have exits. A full network reachability check, explicit boundary connection points and rerouting around obstacles are the next priorities.
+- **Scale.** A chunk is an editable district in one project. All geometry still lives in the same layout. Profile several connected districts on phones before adding runtime streaming or unattended expansion. The city grid uses simple building volumes pending finished commercial assets.
+- **Validation.** Regression coverage includes a four-district expansion, blocked approaches, two-way shoreline links, independent road undo/redo, controller Back, storage and layout round trips. A lane check cannot measure vehicle handling or clearance for every vehicle.
+
 
 ## What was blocking the edit
 
@@ -7,17 +38,17 @@
 | Lake Aster always created another project. River Valley could only revise its own recipe. | Both generators offer **Add to this map** with a directional preview and explicit confirmation. Keep the standalone project options. | Open Harbor Loop, review on each side, cancel, add, undo, redo, save and reopen the same project. |
 | A district could be hard to find among hundreds of pieces. | Enter the inserted district and retain separate blocks for the road, terrain, planting and structures. | Use the breadcrumbs to move between the new area and the existing workshop. |
 | A layout exported by the editor could exceed the picker's 2 MiB cutoff. | Match the layout reader's 8 MiB file limit. Report live test constraints separately. | Round-trip the combined layout through the JSON reader. |
-| The road rail category was absent from Routes. | **Routes → Road Rails** offers nine placements, a local installer and removal. | Check a straight, bend and terminal on level and sloped ground. Compare collision view before and after installation. |
+| The road rail category was absent from Routes. | **Connect → Road Rails** offers nine placements, a local installer and removal. | Check a straight, bend and terminal on level and sloped ground. Compare collision view before and after installation. |
 | Small diagrams and outer frames competed with the names. | Themed headings and names, illustrated scenery, a larger leading sample on desktop and mesh-based installed rail portraits. | Check both phone orientations, keyboard focus and controller Back. |
 
 ## Using the private kit
 
-Select the original road-fence-kit.zip in **Install Road Fence Kit** once per browser and site. The importer streams the OBJ and the nested PBR archive, uses the eleven base colors and fits nine assemblies with eighteen supports. The two corner caps share the available rounded attachment color. It caches the OBJ and one 1536 × 1536 atlas locally. No commercial files belong in this repository, exported maps or multiplayer messages. The low detail option and devices without the pack use portable shapes. Collision view always uses the authored shapes. The installed render groups matching pieces into instanced batches and keeps existing panel IDs for selection.
+Select the original road-fence-kit.zip in **Install Road Fence Kit** once per browser and site. The importer reads the ZIP directory to locate the OBJ and nested PBR archive, uses the eleven base colors and fits nine assemblies with eighteen supports. The two corner caps share the available rounded attachment color. It caches the OBJ and one 1536 × 1536 atlas locally. No commercial files belong in this repository, exported maps or multiplayer messages. The low detail option and devices without the pack use portable shapes. Collision view always uses the authored shapes. The installed render groups matching pieces into instanced batches and keeps existing panel IDs for selection.
 
 ## Limits and follow-up
 
 - Placement uses the bounds of authored objects, planned areas and spawns. Ambient Harbor ocean tiles are excluded. Preview the site carefully on overlay maps, where underlying reference geometry is outside the authored selection.
-- The added district starts alongside existing land with 12 m clearance. Add a connector or bridge where needed. Inserting a district does not connect its lanes to the old roads or replace existing spawns.
+- The added district starts alongside existing land with 12 m clearance. Auto link can add a road or bridge without moving existing spawns.
 - Added river blocks are ordinary editable objects. The native river project's bend controls still belong to that original river. A repeating replacement layout becomes finite on confirmation.
 - The preview reports omitted incoming trees and rocks when capacity is tight. It never removes existing scenery. Local draft limits and live server limits differ. Live estimates use compact JSON and 2,048 objects. Admission still depends on server checks.
 - Installed straight assemblies have 1,760 triangles per panel. Instancing reduces draw submissions but leaves the triangle cost. Measure frame time and memory on physical phones before making this an automatic download. The installer does not distribute the kit to other players.

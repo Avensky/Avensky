@@ -3,7 +3,7 @@ import { WorldButton } from "../components/WorldEditorChrome";
 import type { WorldLayout } from "../document/layoutDocument";
 import { valleyDefault, valleyLimits, varyValley, type ValleyRecipe } from "../document/valleyProfile";
 import { LandscapePlacement } from "./LandscapePlacement";
-import { riverValley, valleyAlignment, valleyStats } from "../generation/riverValley";
+import { valleyAlignment, valleyStats } from "../generation/riverValley";
 import { reviewValley } from "../generation/valleyRevision";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
@@ -110,7 +110,7 @@ export function RiverValleyTools({base,create,done,enter}:{
     s.commit(review.doc);
     reset(); done();
   };
-  return <LandscapePlacement base={base} name="River Valley" enter={enter} disabled={!!review} generate={()=>riverValley(recipe)}>
+  return <LandscapePlacement base={base} name="River Valley" enter={enter} disabled={!!review} recipe={{kind:"river",settings:recipe}}>
     <div ref={panel} className="rv-tools">
     <ValleyPlan recipe={recipe} active={active} select={review ? undefined : select}
       move={(i,n)=>adjust(i,"offset",n)} changed={review?.reaches}/>

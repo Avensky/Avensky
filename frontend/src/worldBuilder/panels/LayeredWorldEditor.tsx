@@ -1,3 +1,5 @@
+import { CityChunk, CityPicture } from "./LandscapePlacement";
+import { ConnectDistricts, RoadPlan } from "./DistrictTools";
 import { StormRouteTile, StormRouteTools } from "./StormRouteTools";
 import { isStormStrip } from "../document/tornadoRoute";
 import { LandscapePicture } from "../components/LandscapePicture";
@@ -37,9 +39,9 @@ import "../universalEditor.css";
 import "../worldWorkspace.css";
 
 const PiecePreview = lazy(() => import("./PiecePreview"));
-const TABS = ["Overview", "Landscape", "Routes", "Build", "Tools"] as const;
+const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -91,7 +93,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const s = useLayoutStore(), source = useBuilderStore(state => state.doc), loading = useBuilderStore(state => state.loadingMap);
   const projectId = useWorldProjectStore(state => state.activeProjectId);
   const scopeId = useWorldEditorNavigation(state => state.scopeId);
-  const [section, setSection] = useState<Section>("Overview"), [panel, setPanel] = useState<Panel>("home");
+  const [section, setSection] = useState<Section>("World"), [panel, setPanel] = useState<Panel>("home");
   const [hidden, setHidden] = useState(false), [catalog, setCatalog] = useState<Catalog>("all"), [search, setSearch] = useState("");
   const [mapOpen, setMapOpen] = useState(false), [cameraOpen, setCameraOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null), [dialog, setDialog] = useState<Dialog>(null), [name, setName] = useState("");
@@ -195,7 +197,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   useEffect(() => {
     persistenceGeneration.current++; pendingWrites.current = 0; navigationPending.current = false;
     setSaving(false); setLeaving(false);
-    setSection("Overview"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
+    setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
     useLayoutStore.setState({ wireframe: false, placing: null, tool: "select" });
   }, [projectId]);
   useEffect(() => {
@@ -247,7 +249,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     useLayoutStore.setState({ selected: null, selectedSpawn: null, placing: null, tool: "select", focus: "layout",
       ...(bounds ? { cursor: [(bounds.min[0] + bounds.max[0]) / 2, source?.surface.road_y ?? 0, (bounds.min[2] + bounds.max[2]) / 2] as V3 } : {}),
       cameraRevision: state.cameraRevision + 1 });
-    setSection("Overview"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
+    setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
   };
   const switchSection = (value: string) => {
     if (navigationPending.current) return;
@@ -273,7 +275,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       if (next === "home") useLayoutStore.setState({ tool: "select", navigation: "orbit" });
       setPanel(next); return;
     }
-    if (section !== "Overview") { switchSection("Overview"); return; }
+    if (section !== "World") { switchSection("World"); return; }
     if (validScope && doc) { enter(scopeParent(doc, validScope)); return; }
     void navigate(useUIStore.getState().screen === "world_builder" ? returnToWorldProjects : closeWorldBuilder);
   };
@@ -338,7 +340,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   };
   const selectionControls = () => item && <>
     <div className="ww-object-heading"><WorldGeometryPicture objects={[item]} label={item.name}/><h3>{item.name}</h3></div>
-    {isStormStrip(item) && <WorldButton onPress={() => { setSection("Routes"); setPanel("storm"); }}>Storm Route</WorldButton>}
+    {isStormStrip(item) && <WorldButton onPress={() => { setSection("Connect"); setPanel("storm"); }}>Storm Route</WorldButton>}
     <WorldTransformControls key={item.id}/>
     <div className="ww-action-row"><WorldButton onPress={() => focus(true)}>Frame Object</WorldButton><WorldButton onPress={() => { detailOrigin.current = "selection"; setPanel("details"); }}>Details</WorldButton></div>
     <div className="ww-action-row"><WorldButton disabled={item.locked} onPress={() => layoutAction(s.duplicate)}>Duplicate</WorldButton><WorldButton className="ww-danger" disabled={item.locked} onPress={() => setDialog("delete-object")}>Delete</WorldButton></div>
@@ -387,44 +389,55 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "Overview" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
-        {panel === "home" && section === "Overview" && <>
+        {panel === "home" && section === "World" && <>
+          {doc && !validScope && <RoadPlan doc={doc}/>}
+          {doc && (!validScope || currentScope?.kind==="district") && <div className="ww-card-grid">
+            <WorldButton className="ww-primary" onPress={()=>switchSection("Generate")}>Grow world</WorldButton>
+            {scopeChildren(doc,null).length>1 && <WorldButton onPress={()=>{switchSection("Connect");setPanel("links");}}>Connect districts</WorldButton>}
+          </div>}
           {kind && <h3>{plural(kind)}</h3>}
           <div className="ww-card-grid">{children.map(group => <WorldTile key={group.id} id={"world-scope-" + group.id} title={group.name} detail={group.kind} onPress={() => enter(group.id)}>
             <WorldGeometryPicture objects={doc ? scopeObjects(doc, group.id, { recursive: true }) : []} label={group.name}/>
           </WorldTile>)}
-          {kind && <WorldTile title={"Add " + kind} onPress={() => { setName("New " + kind); setDialog("add-scope"); }}><span className="ww-plus">+</span></WorldTile>}</div>
+          {kind && <WorldTile title={"Add " + kind} detail="Empty area" onPress={() => { setName("New " + kind); setDialog("add-scope"); }}><span className="ww-plus">+</span></WorldTile>}</div>
           {validScope && <WorldButton onPress={() => { setName(currentScope?.name ?? ""); setDialog("rename-scope"); }}>Manage Area</WorldButton>}
           {item && <div className="ww-selection-card"><strong>{item.name}</strong><WorldButton onPress={() => { useLayoutStore.setState({ tool: "translate", navigation: "orbit" }); setPanel("selection"); focus(true); }}>Edit Object</WorldButton></div>}
           {!!directObjects.length && <><h3>{currentScope?.kind === "building" ? "Building contents" : "Objects"}</h3><div className="ww-object-list">
             {directObjects.map(object => <WorldButton key={object.id} selected={s.selected === object.id} onPress={() => { s.select(object.id); }}>{object.name}</WorldButton>)}
           </div></>}
           <WorldButton onPress={() => { setSection("Build"); openCatalog(currentScope?.kind === "building" ? "structures" : "buildings"); }}>Add Object</WorldButton>
-          {!validScope && doc?.map_id === "harbor_loop" && <p className="ww-note">3.1 km test area · harbor district, carrier deck and open water. Helicopter piloting and moving-carrier dynamics remain future work.</p>}
+
         </>}
-        {panel === "home" && section === "Landscape" && <><div className="ww-card-grid ww-samples">
+        {panel === "home" && section === "Generate" && <><div className="ww-card-grid ww-samples">
+          <WorldTile title="City grid" detail="4 or 9 blocks" onPress={()=>setPanel("city")}><CityPicture/></WorldTile>
           <WorldTile title="Lake Aster" detail="Lake circuit" onPress={() => setPanel("lake")}><LandscapePicture scene="lake"/></WorldTile>
           <WorldTile title="River Valley" detail={doc?.valley ? "Edit bends and peaks" : "Shape a river road"} onPress={() => setPanel("valley")}><LandscapePicture scene="river"/></WorldTile>
+          <WorldTile title="Import chunk plan" detail="JSON" onPress={()=>setPanel("plan")}><Icon name="duplicate"/></WorldTile>
           {summaryTile("Landforms", "terrain", /mountain-segment-standard/)}{summaryTile("Water Pieces", "water", /canal-section/)}
           {summaryTile("Planting", "greenery", /tree/)}
           <WorldTile title="Carve Waterway" onPress={() => { setRouteKind("canal"); setPanel("excavation"); }}><LandscapePicture scene="cut"/></WorldTile>
         </div><p className="ww-note">Add a district to this map or start a separate project.</p></>}
-        {panel === "home" && section === "Routes" && <><div className="ww-card-grid ww-samples">
+        {panel === "home" && section === "Connect" && <><div className="ww-card-grid ww-samples">
+          {doc && <WorldTile title={scopeChildren(doc,null).length>1?"Connect districts":"Generate district"} detail={scopeChildren(doc,null).length>1?"Two-way link":"Need two districts"} onPress={()=>{
+            if(scopeChildren(doc,null).length>1) setPanel("links");else switchSection("Generate");
+          }}><LandscapePicture scene="bridge"/></WorldTile>}
           {summaryTile("Roads", "roads", /^road$/)}{summaryTile("Bridges", "bridges", /bridge-span/)}
           <WorldTile title="Road Rails" detail="Fence kit" onPress={()=>openCatalog("road-rails")}><LandscapePicture scene="rail"/></WorldTile>
           <WorldTile title="Tunnels & Cuts" onPress={() => { setRouteKind("tunnel"); setPanel("excavation"); }}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Storm Route" detail={doc?.tornadoRoute ? "Edit tornado path" : "Sand or mud"} onPress={() => setPanel("storm")}><StormRouteTile/></WorldTile>
           <WorldTile title="Trolley" onPress={() => { setRouteKind("trolley"); setPanel("excavation"); }}><LandscapePicture scene="trolley"/></WorldTile>
-        </div><p className="ww-note">Preview the route and its collision cut before applying. Generate a lakeside circuit from Landscape → Lake Aster.</p></>}
+        </div><p className="ww-note">Choose two districts or lay individual roads, rails and crossings.</p></>}
         {panel === "home" && section === "Build" && <div className="ww-card-grid ww-samples">
           {summaryTile("Buildings", "buildings", /repair-shop/)}{summaryTile("Structure", "structures", /^wall$/)}
           {summaryTile("Props", "props", /^crate$/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
           <WorldTile title="All Pieces" onPress={() => openCatalog("all")}><Icon name="layers"/></WorldTile>
         </div>}
-        {panel === "home" && section === "Tools" && <>
+        {panel === "home" && section === "Test" && <>
+          {doc && <RoadPlan doc={doc} check/>}
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
             <WorldTile title="Detailed Tools" onPress={() => { detailOrigin.current = "home"; setPanel("details"); }}><Icon name="layers"/></WorldTile>
             <WorldTile title="Export Layout" onPress={() => { if (doc) download(doc.map_id + ".layout.json", layoutJSON(doc)); }}><Icon name="export"/></WorldTile>
@@ -448,6 +461,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "storm" && doc && source && <StormRouteTools doc={doc} source={source} selected={s.selected}
           edit={id => { s.select(id); setPanel("selection"); focus(true); }} add={() => openCatalog("strips")}/>}
         {panel === "excavation" && <ExcavationTools compact key={routeKind} initialKind={routeKind}/>}
+        {(panel==="city" || panel==="plan") && doc && <CityChunk key={panel} base={doc} enter={enter} importPlan={panel==="plan"}/>}
+        {panel==="links" && doc && <ConnectDistricts base={doc} initial={path[0]?.id} enter={enter}/>}
         {panel === "valley" && doc && <RiverValleyTools base={doc} enter={enter} done={()=>setPanel("home")} create={layout=>{
           void navigate(async()=>{
             await createWorldProject({name:layout.title,source:valleyMap(layout),layout,template:"river-valley-v1"});

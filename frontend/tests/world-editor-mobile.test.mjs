@@ -222,7 +222,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().tool, "select", "Back removes the rotate gizmo along with its controls");
       await click("Edit Object");
       await click("Object size");
-      await click(document.getElementById("world-tab-landscape"));
+      await click(document.getElementById("world-tab-generate"));
       assert.equal(layout.getState().tool, "select", "changing the primary section removes the size gizmo");
       await click(document.getElementById("world-tab-build"));
       await click("Structure");
@@ -248,7 +248,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Tab", code: "Tab", bubbles: true, cancelable: true })));
       assert.equal(document.activeElement, named("Hide area map"), "Tab wraps inside the map instead of reaching covered inspector controls");
       await route("next_tab");
-      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "Overview");
+      assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent, "World");
       await route("back");
       assert.equal(document.activeElement, named("Show area map"));
       assert.equal(document.querySelector(".ww-panel").hasAttribute("inert"), false);

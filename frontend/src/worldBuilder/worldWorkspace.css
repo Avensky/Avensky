@@ -233,3 +233,12 @@ html[data-input-device="touch"] .ww-input-hints, .world-workspace .ww-input-hint
   .world-workspace[data-panel-hidden="true"]:not(.ww-projects) .ww-view-controls { bottom: calc(var(--ww-bottom) + 5px); }
 }
 @media (prefers-reduced-motion: reduce) { .world-workspace * { scroll-behavior: auto !important; transition: none !important; } }
+
+/* Keep the road preview and command targets in the same scroll region on phones. */
+.ww-road-plan { display:grid; gap:5px; color:var(--app-accent); font-style:italic; }
+.ww-road-plan svg { width:100%; height:clamp(86px,17vh,168px); background:color-mix(in srgb,var(--app-panel) 66%,transparent); }
+.ww-road-plan p { margin:0; }
+.ww-panel textarea { width:100%; box-sizing:border-box; background:var(--app-panel); color:var(--app-text); border:1px solid var(--app-line); font:13px/1.4 monospace; padding:8px; resize:vertical; }
+.ww-landscape summary { color:var(--app-accent); line-height:44px; cursor:pointer; }
+.ww-panel:has(.ww-samples) .ww-panel-heading { background:none; }
+.ww-samples .ww-tile-art > svg:not(.le-icon) { position:absolute; inset:0; }

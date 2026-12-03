@@ -177,7 +177,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const before = layout.getState().doc;
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
       for (const name of ["Lake Aster","River Valley"]) {
-        await click(named("Landscape")); await click(tile(name));
+        await click(named("Generate")); await click(tile(name));
         await click(named("Add to this map"));
         await click(named("East"));
         assert.equal(layout.getState().doc,before);
@@ -185,6 +185,8 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await back();
         assert.equal(useValleyPreview.getState().preview,null);
         await click(named("Add to this map"));
+        assert.match(document.body.textContent,/Choose Separate/);
+        await click(named("Separate"));
         await click(named("Add "+name));
         assert.equal(projects.getState().activeProjectId,id);
         assert.equal(layout.getState().doc.title,before.title);
@@ -193,7 +195,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await click(named("Undo"));
         assert.deepEqual(layout.getState().doc,before);
       }
-      await click(named("Routes")); await click(tile("Road Rails"));
+      await click(named("Connect")); await click(tile("Road Rails"));
       assert.ok(named("Install Road Fence Kit"));
       await click(tile("Outside bend")); await click(named("Place Here"));
       assert.equal(layout.getState().doc.objects.at(-1).piece,"rail-bend-a");
@@ -201,10 +203,27 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("grow and connect separately with independent undo steps", async () => {
+      const project = await createAPI();
+      await click(named("Generate")); await click(tile("City grid"));
+      await click(named("Add to this map")); await click(named("Separate"));
+      await click(named("Add City grid"));
+      const separate = layout.getState().doc;
+      await click(named("Connect")); await click(tile("Connect districts"));
+      await click(named("From Harbor district")); await click(named("Preview road link"));
+      assert.equal(layout.getState().doc,separate);
+      await click(named("Add road link"));
+      const joined = layout.getState().doc;
+      assert.ok(joined.groups.some(g=>g.id==="link-1"));
+      assert.equal(projects.getState().activeProjectId,project);
+      await click(named("Undo")); assert.deepEqual(layout.getState().doc,separate);
+      await click(named("Redo")); assert.deepEqual(layout.getState().doc,joined);
+    });
+
     await t.test("river review, Back, one-step undo and save keep the original project intact", async () => {
       const original = await createAPI();
       const { useValleyPreview } = await load("worldBuilder/state/excavationPreview.ts");
-      const openValley = async () => { await click(named("Landscape")); await click(tile("River Valley")); };
+      const openValley = async () => { await click(named("Generate")); await click(tile("River Valley")); };
       await openValley();
       await click(named("Review valley"));
       assert.equal(layout.getState().doc.map_id,"harbor_loop");
@@ -261,7 +280,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
     await t.test("controller tab, directional focus, activation and Back each have one active owner", async () => {
       await createAPI();
       const before = layoutJSON(layout.getState().doc);
-      for (const [action, tab] of [["next_tab", "Landscape"], ["next_tab", "Routes"], ["previous_tab", "Landscape"], ["back", "Overview"], ["previous_tab", "Tools"], ["back", "Overview"]]) {
+      for (const [action, tab] of [["next_tab", "Generate"], ["next_tab", "Connect"], ["previous_tab", "Generate"], ["back", "World"], ["previous_tab", "Test"], ["back", "World"]]) {
         await route(action); assert.equal(selectedTab(), tab);
       }
       const district = tile("Harbor district");
@@ -278,7 +297,7 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       }
       await route("next_tab");
       await route("back");
-      assert.equal(selectedTab(), "Overview");
+      assert.equal(selectedTab(), "World");
       assert.equal(navigation.getState().scopeId, "harbor-workshop", "Back exits the section before its geographic parent");
       await route("back");
       assert.equal(navigation.getState().scopeId, "workshop-block");
