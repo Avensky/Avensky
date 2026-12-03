@@ -145,7 +145,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
         {(Object.keys(sections) as BodySection[]).filter(id => !dorian || id !== "tattoo").map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]} characterId={choice.id}
-          channel={id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : undefined}
+          channel={id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : dorian ? applied[id].color : undefined}
           option={id === "eyes" ? appearance.eye_color ?? "original" : undefined}
           preview={id === "eyes" ? <EyeAppearancePreview appearance={appearance} characterId={choice.id} /> : undefined}
           note={id === "tattoo" && !tattoosAvailable ? "Server update required" : undefined}

@@ -19,9 +19,23 @@ Short and tied sides follow the skull between the cheek and the groove behind th
 
 Swept Layers seats the upper cards closer to their backing and extends the existing under-strands above both ears. Broken Side Part, Split Fringe, Swept Back Ponytail and Messy Fringe extend their under-strands behind the ears. Swept Back Ponytail also has a small correction at the front hairline.
 
-Geometry is cached per head, hair, style and material. The fit preserves UVs, skin weights and source geometry. It adds no draw call or per-frame geometry traversal. Catalog portraits use `scalp-contact-v3`. All private file digests remain unchanged.
+Geometry is cached per head, hair, style and material. The fit preserves UVs, skin weights and source geometry. It adds no draw call or per-frame geometry traversal. The shared cuts and Natural use the `shared-cut-dye-v1` portrait revision. All private file digests remain unchanged.
 
 Run `cd frontend && node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/tied-locs-fade.test.mjs tests/catalog-hair-image.test.mjs tests/wardrobe-preview.test.mjs tests/hub-characters.test.mjs`. For visual checks, inspect both sides and the crown of Swept Layers, turn Broken Side Part away from the camera and follow the nape. Check Tied Locs with a dark and light dye, compare both actors, and verify the scalp treatment disappears under a hood. Repeat in the creator, Wardrobe and equipped garage view on a physical phone.
+
+## Dye and sample checks
+
+On both actors, use Swept Layers to compare Original, Black, Soft black, Copper
+and Ash. Check the hair itself above the part, the backing and the temples.
+Change Roots and Tips independently, then change Base and verify those edits
+survive. Original restores the chestnut atlas. Tied Locs also dyes its cropped
+fade. Rook’s Natural cut uses Base alone. Inspect the same selections again
+after equipping, leaving Wardrobe and reopening the character.
+
+The shared cuts use their vertical texture coordinates for root and tip color.
+Their shader reads lightness from the filtered color sample and keeps the
+original alpha mask. The opaque backing samples one small texture patch and
+follows the roots. Vesper’s original curve hairstyles keep their own shader.
 
 ## Bow and loose-length fit pass
 

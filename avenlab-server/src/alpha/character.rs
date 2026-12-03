@@ -647,6 +647,7 @@ mod wardrobe_tests {
         value["appearance"]["hair"] = json!("RCut_01");
         assert!(!equippable(value.clone()));
         value["appearance"]["hair"] = json!("RCut_08");
+        value["appearance"]["hair_color"] = json!("black");
         assert!(equippable(value.clone()), "Tied Locs has a Vesper bind fit");
         value["appearance"]["hair"] = json!("hair-99");
         assert!(!equippable(value.clone()));
