@@ -306,6 +306,8 @@ impl WorldRuntime {
         self.physics.set_debug_flags(debug);
         let physics_started = std::time::Instant::now();
         self.physics.move_drawbridges(self.game.tick as u64 + 1);
+        // A live map replacement and a late join must see the same wave phase.
+        self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.physics.step(SIMULATION_DT);
         if let Some(hub) = &mut self.hub {
             hub.step(&self.physics, self.game.tick);

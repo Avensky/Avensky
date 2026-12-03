@@ -64,6 +64,11 @@ on:
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
       - "avenlab-server/src/naval.rs"
+      - "avenlab-server/src/harbor.rs"
+      - "avenlab-server/src/assets/harbor-waves.json"
+      - "frontend/src/world/coastalWaves.ts"
+      - "frontend/src/world/props/CoastalWater.tsx"
+      - "frontend/src/worldBuilder/generation/waterRegions.ts"
       - "avenlab-server/src/vehicle_tuning.rs"
       - "avenlab-server/src/powertrain.rs"
       - "avenlab-server/src/vehicle_forces.rs"
@@ -169,6 +174,7 @@ jobs:
           cargo test --locked --manifest-path avenlab-server/Cargo.toml physics::tests:: -- --nocapture
       - name: Verify vessel handling, grounding and wheel contact on a moving deck
         run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor::tests
           cargo test --locked --manifest-path avenlab-server/Cargo.toml naval::tests
           cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_tuning::tests
       - name: Verify starter car impacts and protected structural barriers

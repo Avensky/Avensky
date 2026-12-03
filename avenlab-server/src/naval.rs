@@ -2,7 +2,7 @@
 //! authored volume, not a hidden collision floor. Cars still sink; ships do
 //! not inherit the four tire rays, ABS, grip, or tank pivot-turn solver.
 use rapier3d::prelude::*;
-use avenlab_physics::watercraft::{displacement_forces, Helm, HullConfig, HullGeometry, WaterSample};
+use avenlab_physics::watercraft::{displacement_forces, Helm, HullConfig, HullGeometry};
 use crate::physics::PhysicsWorld;
 use crate::powertrain::Demand;
 use crate::vehicle_state::VehicleStateFlags;
@@ -144,15 +144,7 @@ impl PhysicsWorld {
                     steer: if disabled { 0.0 } else { vehicle.steer },
                 },
                 -self.gravity.y,
-                |x, z| {
-                    self.coast
-                        .as_ref()?
-                        .water_surface_at(x, z)
-                        .map(|height| WaterSample {
-                            height,
-                            velocity: Vector::zeros(),
-                        })
-                },
+                |x, z| self.coast.as_ref()?.sample_water(x, z, self.simulation_time_s),
             );
             body.apply_impulse(forces.force * dt, true);
             body.apply_torque_impulse(forces.torque * dt, true);
@@ -231,6 +223,31 @@ mod tests {
             assert!((world.bodies[body].translation() - start).norm() > 2.0, "{ship} did not advance under its existing propulsion");
             assert!(!world.vehicle_health["captain"].defeated);
         }
+    }
+
+    #[test]
+    fn open_water_moves_the_hull_without_helm_or_throttle() {
+        let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+        let h = world
+            .spawn_vehicle_for_player("skipper".into(), [0.; 3], RESCUE_SHIP_ID, "red")
+            .unwrap();
+        let mut low = f32::INFINITY;
+        let mut high = f32::NEG_INFINITY;
+        let mut heel = 0.0_f32;
+        for frame in 0..900 {
+            world.step(crate::physics::SIMULATION_DT);
+            if frame < 180 {
+                continue;
+            }
+            let body = &world.bodies[h];
+            low = low.min(body.translation().y);
+            high = high.max(body.translation().y);
+            heel = heel.max((body.rotation() * Vector::y()).x.abs());
+        }
+        println!("Hawaii at berth: y={low:.3}..{high:.3} m, peak roll indicator={heel:.5}");
+        assert!((0.08..1.2).contains(&(high - low)));
+        assert!((0.001..0.08).contains(&heel));
+        assert!(!world.vehicle_health["skipper"].defeated);
     }
 
     #[test]

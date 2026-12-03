@@ -1,3 +1,4 @@
+import { CoastalWater } from "../../world/props/CoastalWater";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
@@ -126,6 +127,9 @@ export const LayoutInstances = memo(function LayoutInstances({
   const props = useMemo(() => collisionOnly || wireframe ? [] :
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]);
   const detailed=!wireframe && !collisionOnly;
+  const water = useMemo(() => live && detailed
+    ? objects.filter(o => o.id !== exclude && o.piece === "coastal-water-visual")
+    : [], [objects, live, detailed, exclude]);
   const buildings=useMemo(()=>detailed?objects.filter(o=>o.id!==exclude && o.piece==="coastal-building"):[],[objects,exclude,detailed]);
   const propFallback = useMemo(() => props.flatMap(item => item.parts.map(part => ({item,part}))), [props]);
   const items = useMemo(
@@ -133,7 +137,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && o.piece==='excavated-waterfall'))) &&
+            !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !o.road &&
             !o.model &&
@@ -160,6 +164,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   );
   return (
     <>
+      {water.length > 0 && <CoastalWater tiles={water} />}
       <ShapeInstances
         items={boxes}
         shape="box"

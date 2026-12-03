@@ -42,7 +42,8 @@ export function NavalVessel({entityId,model='hawaii-rescue'}:{entityId:string;mo
       launchers[i].rotation.set(launchers[i].rotation.x, Math.sin(elapsed.current*0.22+i*0.9)*0.12, launchers[i].rotation.z);
   });
   return <group ref={body} visible={false} dispose={null} name={`naval-${model}-${entityId}`}>
-    <group scale={model==='louisiana'?[1,1,1]:SCALE} rotation={model==='louisiana'?[0,Math.PI,0]:undefined}>
+    {/* Both source meshes have their bow at -Z. The server advances along +Z. */}
+    <group scale={model==='louisiana'?[1,1,1]:SCALE} rotation={[0,Math.PI,0]}>
       <primitive object={root} dispose={null}/>
     </group>
   </group>;
