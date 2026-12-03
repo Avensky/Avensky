@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Color, Group, Mesh, MeshStandardMaterial, SphereGeometry, SRGBColorSpace, Texture } from "three";
+import { Color, Group, Mesh, MeshStandardMaterial, ShaderLib, SphereGeometry, SRGBColorSpace, Texture } from "three";
 import { createServer } from "vite";
 
 let vite, eyes, face, skins, catalog, native;
@@ -146,45 +146,88 @@ test("worker-compatible decoding retains glTF image orientation and linear-light
   texture.dispose();
 });
 
-test("Vesper samples the original iris without replacing its shared details atlas or saved legacy dye", async t => {
+test("Vesper's loaded authored iris bypasses its native normal while preserving the shared atlas and legacy surfaces", async t => {
   t.mock.method(globalThis, "fetch", async () => ({ ok: true, blob: async () => new Blob() }));
   const previous = globalThis.createImageBitmap;
   globalThis.createImageBitmap = async () => ({ close() {} });
   t.after(() => { if (previous) globalThis.createImageBitmap = previous; else delete globalThis.createImageBitmap; });
-  const atlas = new Texture(), normal = new Texture();
-  const iris = new MeshStandardMaterial({ map: atlas, normalMap: normal }); iris.name = "MAT_Details";
+  const atlas = trackedTexture(), normal = trackedTexture(), roughness = trackedTexture(), ao = trackedTexture();
+  const iris = new MeshStandardMaterial({ map: atlas, normalMap: normal, roughnessMap: roughness, aoMap: ao,
+    roughness: .84, metalness: 0, aoMapIntensity: .7 }); iris.name = "MAT_Details";
   const cornea = new MeshStandardMaterial({ opacity: .8, envMapIntensity: 1.2 }); cornea.name = "MAT_Cornea";
   const apply = face.prepareVillagerFaceColors([iris, cornea], true);
-  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>\n#include <opaque_fragment>" };
+  const standardShader = () => ({ uniforms: {}, vertexShader: ShaderLib.standard.vertexShader,
+    fragmentShader: ShaderLib.standard.fragmentShader });
+  const shader = standardShader();
   iris.onBeforeCompile(shader);
   assert.ok(Math.abs(shader.uniforms.authoredEyeFront.value - .0855) < 1e-10);
+  assert.equal(shader.uniforms.authoredEyeNormalStrength.value, 1);
+  const correction = shader.fragmentShader.indexOf("float authoredNormalMask");
+  assert.ok(correction > shader.fragmentShader.indexOf("#include <normal_fragment_maps>"));
+  assert.ok(correction < shader.fragmentShader.indexOf("#include <lights_physical_fragment>"));
+  assert.match(shader.fragmentShader, /irisMask \* step\(authoredEyeFront, vFaceBind\.z\)\s*\* authoredEyeStrength \* authoredEyeNormalStrength/,
+    "The inherited normal is bypassed only on the loaded, front-facing iris of the selected rig");
+  assert.match(shader.fragmentShader, /if \(authoredNormalMask > 0\.0\) \{\s*normal = normalize\(mix\(normal, nonPerturbedNormal, authoredNormalMask\)\);/,
+    "Native eyes, the sclera and the shared mouth atlas retain their exact normal path");
   const maleIris = new MeshStandardMaterial(); maleIris.name = "MAT_Eyes";
   const applyMale = face.prepareVillagerFaceColors([maleIris], false);
-  const maleShader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "#include <map_fragment>\n#include <opaque_fragment>" };
+  const maleShader = standardShader();
   maleIris.onBeforeCompile(maleShader);
   assert.equal(iris.customProgramCacheKey(), maleIris.customProgramCacheKey());
   assert.equal(shader.fragmentShader, maleShader.fragmentShader, "A shared program key needs identical GLSL for both stock rigs");
   assert.ok(maleShader.uniforms.authoredEyeFront.value > shader.uniforms.authoredEyeFront.value);
+  assert.equal(maleShader.uniforms.authoredEyeNormalStrength.value, 0, "The legacy male material is unchanged");
   const root = new Group(), mesh = new Mesh(new SphereGeometry(), iris); root.add(mesh);
+  const original = look("original");
+  const unchangedAtlas = () => {
+    assert.equal(iris.map, atlas);
+    assert.equal(iris.normalMap, normal);
+    assert.equal(iris.roughnessMap, roughness);
+    assert.equal(iris.aoMap, ao);
+    assert.equal(iris.roughness, .84);
+    assert.equal(iris.metalness, 0);
+    assert.equal(iris.aoMapIntensity, .7);
+    assert.equal(iris.normalScale.x, 1);
+    assert.equal(iris.normalScale.y, 1);
+    for (const borrowed of [atlas, normal, roughness, ao]) assert.equal(borrowed.disposals, 0);
+  };
+  apply(original);
+  const nativeCornea = { opacity: cornea.opacity, env: cornea.envMapIntensity };
   apply({ ...look("obsidian"), iris: "#101014" });
   assert.equal(shader.uniforms.authoredEyeStrength.value, 0);
   assert.equal(shader.uniforms.faceTint.value.getHexString(), "101014");
   assert.ok(cornea.opacity < .2);
+  unchangedAtlas();
   apply(look("dorian-eye-17"));
+  assert.equal(shader.uniforms.authoredEyeStrength.value, 0, "A pending texture cannot alter the native normal");
   await eyes.waitForAuthoredEyes(root);
   assert.equal(shader.uniforms.authoredEyeStrength.value, 1);
   assert.equal(shader.uniforms.authoredEyeMap.value.colorSpace, SRGBColorSpace);
-  assert.equal(iris.map, atlas);
-  assert.equal(iris.normalMap, normal);
+  unchangedAtlas();
   assert.equal(cornea.opacity, .8);
   assert.equal(cornea.envMapIntensity, 1.2);
-  apply(look("original"));
+  const authored = shader.uniforms.authoredEyeMap.value;
+  let authoredDisposals = 0;
+  authored.addEventListener("dispose", () => authoredDisposals++);
+  apply({ ...look("dorian-eye-17"), appearance: { ...original.appearance, eye_type: "dorian-eye-17", eye_color: "blue" } });
+  await eyes.waitForAuthoredEyes(root);
+  assert.equal(shader.uniforms.authoredEyeStrength.value, 1);
+  assert.equal(shader.uniforms.authoredEyeTintStrength.value, 1, "Independent dye retains the same authored surface");
+  assert.equal(shader.uniforms.authoredEyeMap.value, authored);
+  unchangedAtlas();
+  apply(original);
   assert.equal(shader.uniforms.authoredEyeStrength.value, 0);
   assert.equal(shader.uniforms.authoredEyeMap.value, null);
-  assert.equal(iris.map, atlas);
+  assert.equal(shader.uniforms.authoredEyeTintStrength.value, 0);
+  assert.equal(cornea.opacity, nativeCornea.opacity);
+  assert.equal(cornea.envMapIntensity, nativeCornea.env);
+  assert.equal(authoredDisposals, 1, "Native reset releases the selected replacement texture");
+  unchangedAtlas();
   eyes.disposeAuthoredEyes(root);
+  unchangedAtlas();
   applyMale.dispose(); maleIris.dispose();
-  mesh.geometry.dispose(); iris.dispose(); cornea.dispose(); atlas.dispose(); normal.dispose();
+  mesh.geometry.dispose(); iris.dispose(); cornea.dispose();
+  for (const texture of [atlas, normal, roughness, ao]) texture.dispose();
 });
 
 test("new light complexions lift skin detail while preserving old IDs and non-skin materials", () => {
