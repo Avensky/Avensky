@@ -11,6 +11,12 @@ Only switch to a paired cut when the target rig has its own installed export. Ke
 
  Vesper’s picker omits Natural, and new Vesper creation starts with Classic Braid. Existing Natural saves still render their original look; entering the picker does not silently replace them. Rook’s starter hair is unchanged. Loose Curl Mane, Curly High Ponytail and Side-Swept Curls are retired. Espresso cards 01–12 are retired. On load, legacy Long Waves uses Flora with its braid and bangs off. Other retired fits use the starter hair and retain their dye.
 
+## Scalp contact on the shared collection
+
+The 15 Rook cuts and 14 Vesper transfers use their respective head meshes at bind time. The fit samples the skin in the rest pose and caches the result per head and hair geometry. It adjusts the existing under-strands and nearby cards in separate layers. Cuts 02, 03 and 13 get extra clearance for the long triangles across the forehead and rear crown. No extra cap, draw call or per-frame projection is needed. Catalog thumbnails use the scalp-contact-v1 revision. The source GLBs and saved selections are unchanged.
+
+Run `cd frontend && node --test tests/settled-hair.test.mjs tests/catalog-hair-image.test.mjs` to check both bind spaces, layer separation, asset ownership and portrait caching. For visual review, rotate Spiked Topknot on each actor through the front, temples, rear crown and overhead views, then check a loose style and a head turn. The automated fixtures use synthetic heads. The signed-in staging view still needs a device check.
+
 ## Bow and loose-length fit pass
 
 This pass changes the runtime fit of four existing cuts without replacing their

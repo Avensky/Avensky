@@ -2,6 +2,7 @@ import { Bone, type BufferGeometry, Group, MeshStandardMaterial, Skeleton, Skinn
 
 import { curlyLocksGeometry, isCurlyCut } from "./fittedWardrobe/curlyScalp.ts";
 import { manePeakGeometry } from "./fittedWardrobe/manePeak.ts";
+import { scalpContactGeometry } from "./fittedWardrobe/scalpContact.ts";
 import { settledHairGeometry } from "./fittedWardrobe/settledHair.ts";
 
 // Blender and the shipped Vesper GLB serialize the same bind pose in different joint orders.
@@ -36,7 +37,8 @@ export function bindFittedHair(source: Object3D | undefined, actor: Skeleton, sc
     if (!Array.isArray(mesh.material) && mesh.material.name.endsWith("Crown backing")) continue;
     const bound = mesh.clone(false);
     if (!Array.isArray(mesh.material)) {
-      bound.geometry = settledHairGeometry(source.name, mesh.geometry, mesh.material.name) ?? mesh.geometry;
+      bound.geometry = scalpContactGeometry(source.name, mesh.geometry, mesh.material.name, scalpSurface)
+        ?? settledHairGeometry(source.name, mesh.geometry, mesh.material.name) ?? mesh.geometry;
     }
     if (isCurlyCut(source.name) && mesh.material instanceof MeshStandardMaterial && mesh.material.map?.channel === 3) {
       const locks = curlyLocksGeometry(source.name, mesh.geometry);
