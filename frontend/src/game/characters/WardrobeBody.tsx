@@ -87,7 +87,7 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
   }
 
   useImperativeHandle(navigation, () => ({ back }));
-  useLayoutEffect(() => { if (dorian && (section === "tattoo" || section === "makeup")) setSection(null); }, [dorian, section]);
+  if (dorian && (section === "tattoo" || section === "makeup")) setSection(null);
   useLayoutEffect(() => { focusWardrobeFeature(section); }, [section]);
   useLayoutEffect(() => () => focusWardrobeFeature(null), []);
   useLayoutEffect(() => {
