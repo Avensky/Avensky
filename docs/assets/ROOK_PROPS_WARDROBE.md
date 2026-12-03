@@ -8,9 +8,9 @@ preview and profile-save paths used by the female character.
 
 | Wardrobe category | Choices and saved IDs | Native attachment / behavior |
 | --- | --- | --- |
-| Glasses | None (`none`), round (`round`), aviator (`aviator`) | Shared glasses geometry fitted to the native face and attached to the head |
+| Glasses | None (`none`), Graphite round (`round`), Gold aviator (`aviator`) | Shared glasses geometry fitted to the native face and attached to the head |
 | Handheld props | Empty hands (no `prop`), shop bag (`shop-bag`) | Left-hand native grip with gravity-preserving bag orientation; bag is stowed for driving and incompatible actions |
-| Clothing / belt dye | Existing starter belt | Part of the starter outfit and its existing clothing dye channels |
+| Belts | Existing Starter belt | The Accessories → Belts tile uses the starter outfit's existing clothing dye channels |
 
 Selecting glasses or a handheld item opens an item preview. Color changes are
 part of that preview. **Equip** saves only the selected accessory and its dye;
@@ -34,6 +34,11 @@ spacing and paused-preview behavior remain in place.
 All 14 existing action-prop kinds remain reachable through their existing emotes.
 These are temporary tools used during a gesture; they are not extra persistent
 wardrobe items. Existing emote variants and saved emote IDs remain unchanged.
+
+Emotes → All filters out incompatible two-hand actions while Shop bag is
+equipped. Equip Empty hands to browse all of them together, or use Emotes →
+Filters → Collections and select Explorer, Tech, Workshop or Starter. Those
+collection previews stow the bag when the selected action needs both hands.
 
 | Prop kind | Representative action ID | Attachment |
 | --- | --- | --- |

@@ -59,7 +59,7 @@ const vertex = (geometry, i) => new Vector3().fromBufferAttribute(geometry.attri
 const close = (a, b, message) => assert.ok(Math.abs(a - b) < 2e-6, `${message}: ${a} ≈ ${b}`);
 
 test("Sophie clears the worn bodice while retaining braid layers and following the cloth", async () => {
-  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  const vite = await createServer({ configFile: false, define: { __STAGING_ASSET_RELEASE__: "null" }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   try {
     const { fitCrownBraids } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/crownBraidFit.ts");
     const f = fixture(), source = f.strands.geometry, ribbonSource = f.ribbon.geometry;
@@ -110,7 +110,7 @@ test("Sophie clears the worn bodice while retaining braid layers and following t
 });
 
 test("a hidden corset and unrelated hair cannot reshape Sophie's clear front lengths", async () => {
-  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
+  const vite = await createServer({ configFile: false, define: { __STAGING_ASSET_RELEASE__: "null" }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, logLevel: "error" });
   try {
     const { fitCrownBraids } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/crownBraidFit.ts");
     const f = fixture(), source = f.strands.geometry;

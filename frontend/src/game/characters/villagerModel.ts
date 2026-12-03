@@ -317,13 +317,17 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   };
 }
 
-export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
+function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
   const palette = appearanceHairPalette(look.appearance);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
   }
+}
+
+export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
   if (model.rookDorian) {
     applyRookDorianColors([...model.materials, ...[...model.pieceMaterials.values()].flatMap(palette => [...palette])], look);
+    applyHairPalette(model, look);
     model.applyFaceColors(look);
     model.faceAccessories.setGlasses(look.appearance.glasses);
     model.faceAccessories.setColors(clothingColors(look, "glasses"));
@@ -403,6 +407,8 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
   if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && (model.fittedHair.userData.curlyScalp || model.fittedHair.name.startsWith("VCut_")));
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
+  // The atlas shader normalizes its source tint after the legacy material dyes.
+  applyHairPalette(model, look);
   if (model.longHair) model.longHair.visible = hood ? Boolean(model.hoodFringe) : !model.fittedHair && !cropped && !tucksHair;
   if (model.bow) model.bow.visible = !look.removedClothing.includes("bow")
     && (Boolean(look.appearance.accent) || look.outfit.id === "shop-crew");
