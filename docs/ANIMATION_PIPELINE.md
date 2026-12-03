@@ -83,7 +83,10 @@ the image nor caption intercepts the card's activation. Keep the existing
 illustrations, IDs, saved favorites and playback owner.
 
 Animated motion favorites use a large outlined heart, filled solid red when
-favorited. Keep the focus edge themed and separate from this saved state.
+favorited. Hover, keyboard/controller focus and touch press highlight the
+heart's outline with the theme accent; the invisible 44 px target must not
+gain a square border or focus shadow. Keep the saved red fill independent of
+interaction feedback and retain the motion card's separate preview selection.
 
 ### Responsive layout and input
 

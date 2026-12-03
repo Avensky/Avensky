@@ -28,6 +28,8 @@ import { useWorldStore } from "../../store/world/worldStore";
 import type { MenuAction } from "../../controls/inputRouting";
 import { Minimap } from "../Minimap/Minimap";
 import { activateContextAction, contextualActions } from "./contextActions";
+import { CommsRadialWheel } from "./CommsRadialWheel";
+import { radialNeighbor } from "./radialGeometry";
 import { openTactical, previewTacticalCommand, tacticalInputAllowed, tacticalSession, useTacticalStore, type TacticalActionId, type TacticalEntry } from "./tacticalStore";
 import "./tactical.css";
 
@@ -245,6 +247,19 @@ export function TacticalWheel() {
         else items[0].focus({ preventScroll: true });
         return;
       }
+      if (page === "comms" || isGroup) {
+        if (action === "previous_tab" || action === "next_tab") {
+          const step = action === "previous_tab" ? -1 : 1;
+          items[(current + step + items.length) % items.length]?.focus({ preventScroll: true });
+        } else {
+          const radial = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-radial-x]") ?? []);
+          const next = radialNeighbor(radial.indexOf(focused!), action as "left" | "right" | "up" | "down",
+            radial.map(item => ({ x: Number(item.dataset.radialX), y: Number(item.dataset.radialY), disabled: item.getAttribute("aria-disabled") === "true" })));
+          if (next !== null) radial[next].focus({ preventScroll: true });
+          else headers.at(action === "up" || action === "left" ? -1 : 0)?.focus({ preventScroll: true });
+        }
+        return;
+      }
       if (page === "actions" && (action === "up" || action === "down")) {
         const currentSlot = actionOrder.indexOf(focused?.dataset.tacticalId as TacticalActionId);
         const step = action === "up" ? -2 : 2;
@@ -261,11 +276,18 @@ export function TacticalWheel() {
     }
     window.addEventListener("avensky:tactical-action", onAction);
     return () => window.removeEventListener("avensky:tactical-action", onAction);
-  }, [page, openingSession, back, valid]);
+  }, [page, openingSession, back, valid, isGroup]);
 
   const entries = isGroup ? commandsForWheel(catalog, page as Wheel) : [];
   const title = page === "actions" ? "Actions" : page === "comms" ? "Comms" : page === "map" ? "Map" : labels[page];
-  return <section ref={root} {...pressOwner} onKeyDown={trapMenuFocus} className="tactical-overlay" data-actions-page={page}
+  return <section ref={root} {...pressOwner} onKeyDown={event => {
+    trapMenuFocus(event);
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !(page === "comms" || isGroup)) return;
+    const digit = /^(?:Digit|Numpad)([1-8])$/.exec(event.code)?.[1];
+    if (!digit) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!event.repeat && valid()) root.current?.querySelector<HTMLElement>(`[data-radial-index="${Number(digit) - 1}"]${enabled}`)?.click();
+  }} className="tactical-overlay" data-actions-page={page} data-input-device={device}
     onPointerDownCapture={event => {
       pressOwner.onPointerDownCapture(event);
       const target = (event.target as Element).closest('button,[role="button"]');
@@ -282,7 +304,7 @@ export function TacticalWheel() {
       pressOwner.onPointerCancelCapture(event); pointerOwner.current = null; pressedActions.current.clear();
     }}
     role="dialog" aria-modal="true" aria-label={title}>
-    <div className="tactical-panel menu-panel-frame">
+    <div className={`tactical-panel${page === "comms" || isGroup ? "" : " menu-panel-frame"}`} data-radial-panel={page === "comms" || isGroup || undefined}>
       <header className="tactical-heading angled-tab-header">
         {page !== "actions" && <GameButton variant="custom" pressFeedback className="tactical-header-action chamfered-frame"
           data-tactical-header="back" aria-label={isGroup || (page === "map" && mapParent === "comms") ? "Back to Comms" : openingEntry === "comms" ? "Back to world" : "Back to Actions"} onPress={back}><MenuIcon name="back" /><span>Back</span></GameButton>}
@@ -312,15 +334,14 @@ export function TacticalWheel() {
           </GameButton>;
         })}</div> : page === "map" ? <div className="tactical-map-panel" data-tactical-map>
           <Minimap forceExpanded tacticalMap /><p>Personal marker: tap the map or move the cursor and select. LB/RB or Q/E zooms.</p>
-        </div> : <div className="tactical-wheel" data-wheel-root={page === "comms" || undefined}>
-          {page === "comms" ? WHEELS.map(wheel => <GameButton variant="custom" pressFeedback key={wheel} className="tactical-segment chamfered-frame"
-            data-tactical-id={wheel} onPress={() => open(wheel)}><MenuIcon name={icons[wheel]} /><span>{labels[wheel]}</span></GameButton>) :
-            entries.map(command => <GameButton variant="custom" pressFeedback key={command.intent} className="tactical-segment chamfered-frame" data-tactical-id={command.intent}
-              disabled={command.requiresActivePing && !hasPing} title={command.requiresActivePing && !hasPing ? "Place a personal marker on the map first" : undefined}
-              onPress={() => choose(command.intent)}><MenuIcon name={icons[page as Wheel]} /><span>{command.label}</span></GameButton>)}
-          <GameButton variant="custom" pressFeedback className="tactical-center chamfered-frame" data-tactical-id={page === "comms" ? "map" : "back"}
-            onPress={() => page === "comms" ? open("map") : back()}><MenuIcon name={page === "comms" ? "open_world" : "back"} /><span>{page === "comms" ? "Map" : "Back"}</span></GameButton>
-        </div>}
+        </div> : <CommsRadialWheel title={title} valid={valid}
+          choices={page === "comms" ? WHEELS.map(wheel => ({ id: wheel, label: labels[wheel], icon: icons[wheel], onSelect: () => open(wheel) })) :
+            entries.map(command => ({ id: command.intent, label: command.label, icon: icons[page as Wheel],
+              disabled: command.requiresActivePing && !hasPing,
+              reason: command.requiresActivePing && !hasPing ? "Place a marker on the map first" : undefined,
+              onSelect: () => choose(command.intent) }))}
+          center={{ id: page === "comms" ? "map" : "back", label: page === "comms" ? "Map" : "Back", icon: page === "comms" ? "open_world" : "back",
+            onSelect: () => page === "comms" ? open("map") : back() }} />}
       </div>
       <footer className="tactical-footer">
         {notice && <p className="tactical-notice" role="status">{notice}</p>}

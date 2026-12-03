@@ -114,6 +114,9 @@ export function Keyboard() {
       const ui = useUIStore.getState();
       if(ui.overlay==="tactical") {
         if(event.ctrlKey||event.metaKey||event.altKey)return;
+        // The dialog traps Tab only at its boundaries. Interior Tab presses
+        // still need the browser's native focus movement.
+        if(event.code==="Tab"||event.key==="Tab")return;
         event.preventDefault();release();
         if(event.code==="KeyC"&&event.shiftKey){ui.closeOverlay();return;}
         const action=menuActionForKey(event);if(action)routeMenuAction(action);
@@ -486,6 +489,9 @@ export function Keyboard() {
         // Tab is consumed in capture, before the normal keydown handler. This
         // passive hold never takes steering ownership or opens a modal menu.
         const ui=useUIStore.getState(),network=useNetworkStore.getState();
+        // Tactical's foreground dialog owns native Tab and its focus trap;
+        // its keys must not be captured by the passive world scoreboard.
+        if(ui.overlay==="tactical")return;
         const age=performance.now()-(network.snapshot?.received_at_ms??-Infinity);
         const active=useSocialStore.getState().view?.alpha?.active;
         const choosing=!!active && isMatchMode(active.mode) && (ui.screen==='hero_select' && ui.overlay===null || ui.screen==='sandbox' && ui.overlay==='vehicle_select');

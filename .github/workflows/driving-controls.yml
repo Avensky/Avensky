@@ -55,6 +55,7 @@ on:
       - "frontend/tests/camera-drag.test.mjs"
       - "frontend/tests/garage-fleet-glass.test.mjs"
       - "frontend/tests/context-actions*.test.mjs"
+      - "frontend/tests/tactical-radial-geometry.test.mjs"
       - "frontend/tests/quest-presentation.test.mjs"
       - "frontend/tests/starter-armament.test.mjs"
       - "frontend/tests/screen-notices.test.mjs"
@@ -97,6 +98,7 @@ jobs:
           tests/camera-drag.test.mjs
           tests/garage-fleet-glass.test.mjs
           tests/context-actions*.test.mjs
+          tests/tactical-radial-geometry.test.mjs
           tests/menu-routing.test.mjs
           tests/garage-drive-controls.test.mjs
           tests/garage-entry.test.mjs
