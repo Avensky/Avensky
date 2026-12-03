@@ -16,10 +16,11 @@ import { prepareVillageNeckBows } from "./neckBowFit";
 import { fitHoodFringe } from "./hoodedGown";
 import { prepareVillageBonnet } from "./villageBonnet";
 import { prepareWardrobeGarments, type WardrobeGarmentSource } from "./wardrobeGarmentFit";
+import { prepareSharedCutDye } from "./fittedWardrobe/sharedCutDye";
 import { prepareHairDye } from "./fittedWardrobe/hairDye";
 import { softenHairStrandLighting } from "./fittedWardrobe/hairStrandLighting";
 import { prepareSpaceBunsHairline, shapeSpaceBunsFringe, softenSpaceBunsCards } from "./fittedWardrobe/spaceBunsHairline";
-import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/hairColors";
+import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, isSharedCut, solidHairPalette } from "./fittedWardrobe/hairColors";
 import { isCurlyCut, prepareCurlyScalp } from "./fittedWardrobe/curlyScalp";
 import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
@@ -172,7 +173,9 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
       const copy = material.clone();
       if (detachedCorset?.authoredLacedBodice && part === detachedCorset.group) copy.userData.rebuiltLacedBodice = true;
       const taggedHair = object.geometry.hasAttribute("_avensky_groom") || object.geometry.hasAttribute("_avensky_tail");
-      if ((copy.map && copy.name === "MAT_Hair") || (fittedPart && (copy.map || taggedHair))) {
+      if (copy.map && ((fittedPart && isSharedCut(fittedHair.name)) || (rookDorian && copy.name === "Rook_Hair"))) {
+        hairDyes.set(copy, prepareSharedCutDye(copy));
+      } else if ((copy.map && copy.name === "MAT_Hair") || (fittedPart && (copy.map || taggedHair))) {
         hairDyes.set(copy, prepareHairDye(copy, object.geometry, Boolean(fittedPart && curlyHair), fittedPart ? ponySway?.offset : undefined, rookDorian ? "dorian" : !female, waves && fittedPart, fittedPart ? ponySway?.touchPoint : undefined));
       }
       // Fitted primitives can share a source material but export different groom channels.
@@ -333,7 +336,8 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
 }
 
 function applyHairPalette(model: ReturnType<typeof prepareVillager>, look: CharacterLook) {
-  const palette = appearanceHairPalette(look.appearance);
+  const palette = appearanceHairPalette(look.appearance)
+    ?? (model.rookDorian && look.appearance.hair_color !== "original" ? solidHairPalette(look.hair) : undefined);
   for (const setPalette of model.hairDyes.values()) {
     setPalette(palette ?? DEFAULT_HAIR_PALETTE, !palette, model.ponySway ? look.appearance.hair_groom : undefined);
   }

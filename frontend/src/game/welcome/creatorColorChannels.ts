@@ -1,4 +1,4 @@
-import { HAIR_COLOR_ZONES, type HairColorZone } from "../characters/fittedWardrobe/hairColors";
+import { HAIR_COLOR_ZONES, isSharedCut, type HairColorZone } from "../characters/fittedWardrobe/hairColors";
 import { rookDorianEnabled } from "../characters/rookVisualState";
 
 export type ColorStep = "skin" | "hair" | "eyes" | "makeup" | "brows";
@@ -13,6 +13,6 @@ const singleHairChannel = ["base"] as const;
 const channels = { makeup: ["makeup", "eyeshadow", "eyeliner"], brows: ["brow_color"], skin: ["skin"], eyes: ["eye_color"] } as const;
 
 export function creatorColorChannels(step: ColorStep, style: string, characterId = ""): readonly ColorChannel[] {
-  if (step === "hair") return style === "cropped" || rookDorianEnabled(characterId) ? singleHairChannel : hairChannels;
+  if (step === "hair") return style === "cropped" || (rookDorianEnabled(characterId) && !isSharedCut(style)) ? singleHairChannel : hairChannels;
   return channels[step];
 }

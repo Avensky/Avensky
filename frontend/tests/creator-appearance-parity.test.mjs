@@ -360,3 +360,49 @@ test("a missing staging eye manifest keeps every authored choice visible and the
     }
   }, { id: "appearance-missing-eyes", paths: {} });
 });
+
+test("Rook uses his own samples and the shared cuts expose working dye zones on both actors", async () => {
+  await appearanceUI(async ({ render, tap, option, creator, wardrobe, creatorChoice, style }) => {
+    for (const [body, hair] of [["male", "RCut_01"], ["female", "VCut_01"], ["female", "RCut_08"]]) {
+      const seed = creatorChoice(style, body);
+      seed.appearance.hair = hair;
+      const create = creator(seed, body, "hair");
+      await render(create.element);
+      const expected = ["base", "roots", "highlights", "tips", "presets"];
+      const channels = () => [...document.querySelectorAll("[data-creator-channel]")].map(item => item.dataset.creatorChannel);
+      assert.deepEqual(channels(), expected);
+      const sheet = tile => tile.querySelector("svg image").getAttribute("href");
+      const src = sheet(option("base", "black"));
+      assert.match(src, body === "male" ? /body-rook\.webp/ : /body-hair\.webp/);
+      await tap(option("base", "black"));
+      assert.equal(create.state.choice.appearance.hair_color, "black");
+      const dress = wardrobe(create.state.choice);
+      await render(dress.element);
+      if (body === "male") for (const id of ["hairstyle", "hair", "brows", "skin", "makeup"]) {
+        assert.equal(sheet(document.querySelector(`[data-body-section="${id}"]`)), src);
+      }
+      await tap(document.querySelector('[data-body-section="hair"]'));
+      assert.deepEqual(channels(), expected);
+      await tap(document.querySelector('[data-creator-channel="base"]'));
+      assert.equal(option("base", "black").getAttribute("aria-pressed"), "true");
+      assert.equal(sheet(option("base", "soft-black")), src);
+      await tap(option("base", "Icy Blue"));
+      let palette = dress.state.choice.appearance.hair_palette;
+      assert.equal(palette.base, "#5987b3");
+      assert.equal(palette.roots, palette.base);
+      assert.equal(palette.tips, palette.base);
+      await act(async () => { dress.navigation.current.back(); });
+      await tap(document.querySelector('[data-creator-channel="roots"]'));
+      await tap(option("roots", "black"));
+      await act(async () => { dress.navigation.current.back(); });
+      await tap(document.querySelector('[data-creator-channel="base"]'));
+      await tap(option("base", "copper"));
+      palette = dress.state.choice.appearance.hair_palette;
+      assert.equal(palette.base, "#ae5837");
+      assert.equal(palette.roots, "#000000", "explicit roots survive a base edit");
+      await tap(option("base", "original"));
+      assert.equal(dress.state.choice.appearance.hair_palette, undefined);
+      assert.equal(dress.state.choice.appearance.hair_color, "original");
+    }
+  });
+});

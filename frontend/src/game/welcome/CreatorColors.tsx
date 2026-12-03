@@ -5,7 +5,7 @@ import type { MenuAction } from "../../controls/inputRouting";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { CHARACTER_APPEARANCE_OPTIONS as options, characterAppearance, characterLook, characterMakeupOptions, characterMakeupValue,
   type CharacterAppearance, type CharacterChoice } from "../characters/characterCatalog";
-import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, HAIR_COLOR_THEMES, HAIR_COLOR_ZONES, type HairColorZone, type HairPalette } from "../characters/fittedWardrobe/hairColors";
+import { appearanceHairPalette, DEFAULT_HAIR_PALETTE, HAIR_COLOR_THEMES, HAIR_COLOR_ZONES, isSharedCut, solidHairPalette, type HairColorZone, type HairPalette } from "../characters/fittedWardrobe/hairColors";
 import { BRAIDED_PONYTAIL_THEMES } from "../characters/fittedWardrobe/hairGroom";
 import { CreatorOption } from "./CreatorOption";
 import { BodyFeaturePreview } from "../characters/BodyFeaturePreview";
@@ -39,6 +39,11 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
   const palette = appearanceHairPalette(appearance);
   const base = look?.hair ?? DEFAULT_HAIR_PALETTE.base;
   const currentPalette = palette ?? { ...DEFAULT_HAIR_PALETTE, base, roots: base, highlights: base, tips: base };
+  // A fresh single-color choice dyes the whole cut. Once the player sets
+  // different roots, highlights or tips, subsequent base edits respect them.
+  const singleColor = !appearance.hair_palette || HAIR_COLOR_ZONES.every(zone => currentPalette[zone] === currentPalette.base);
+  const dyeZone = (zone: HairColorZone, color: string) => zone === "base" && isSharedCut(appearance.hair) && singleColor
+    ? solidHairPalette(color) : { ...currentPalette, [zone]: color };
   const mix = channel === "highlights" ? "highlightStrength" : channel === "tips" ? "tipBlend" : undefined;
   const mixLabel = channel === "highlights" ? "Highlight strength" : "Tip blend";
   let values: Swatch[], active: string, change: (option: Swatch) => Partial<CharacterAppearance>;
@@ -63,8 +68,11 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
     change = option => {
       if (channel === "base" && option.id === "original") return { hair_color: "original", hair_palette: undefined };
       const stock = options.hair_color.some(item => item.id === option.id);
-      if (channel === "base" && stock && !appearance.hair_palette) return { hair_color: option.id };
-      return { hair_color: channel === "base" && stock ? option.id : appearance.hair_color, hair_palette: { ...currentPalette, [channel]: option.color! } };
+      if (channel === "base" && stock) {
+        if (!appearance.hair_palette) return { hair_color: option.id };
+        if (isSharedCut(appearance.hair) && singleColor) return { hair_color: option.id, hair_palette: undefined };
+      }
+      return { hair_color: channel === "base" && stock ? option.id : appearance.hair_color, hair_palette: dyeZone(channel, option.color!) };
     };
   }
   function apply(patch: Partial<CharacterAppearance>) {
@@ -143,7 +151,7 @@ export function CreatorColors({ step, choice, onChoice, busy, onContinue, wardro
           <label className="creator-option wardrobe-custom-dye chamfered-frame" title="Custom color">
             <span aria-hidden="true">+</span><input type="color" disabled={busy} value={currentPalette[channel as HairColorZone]}
               aria-label={labels[channel] + " custom color"}
-              onChange={event => apply({ hair_palette: { ...currentPalette, [channel]: event.target.value } })} />
+              onChange={event => apply({ hair_palette: dyeZone(channel as HairColorZone, event.target.value) })} />
           </label>}
       </div>
       {mix && <div className="creator-mix" data-controller-row role="group" aria-label={mixLabel}>

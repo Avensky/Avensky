@@ -322,3 +322,50 @@ test("starter controls offer only their working dye channel and retire unavailab
     }
   }
 });
+
+test("stock single colors and Black reach the fitted locks, backing and native Rook hair", async () => {
+  const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
+  const { appearanceHairPalette } = await vite.ssrLoadModule("/src/game/characters/fittedWardrobe/hairColors.ts");
+  const swatches = catalog.CHARACTER_APPEARANCE_OPTIONS.hair_color;
+  for (const hair of ["RCut_01", "VCut_01", "RCut_08"]) {
+    for (const { id, color } of swatches) {
+      const tint = appearanceHairPalette({ hair, hair_color: id });
+      assert.equal(tint?.base, id === "original" ? undefined : color, hair + "/" + id);
+    }
+  }
+  assert.equal(appearanceHairPalette({ hair: "Flora_01", hair_color: "copper" }), undefined, "native curve shading stays unchanged");
+  const scene = actor(), stock = scene.getObjectByName("hair");
+  scene.getObjectByName("face").name = "Rook_Head";
+  stock.name = "Rook_Hair_Coat";
+  stock.material.name = "Rook_Hair";
+  stock.material.map = new Texture();
+  const hairSource = new Group();
+  hairSource.name = "RCut_01";
+  for (const name of ["Chestnut STRAIGHT", "Under strands"]) {
+    const hair = stock.clone(false);
+    hair.material = stock.material.clone();
+    hair.material.name = name;
+    hairSource.add(hair);
+  }
+  for (const source of [undefined, hairSource]) {
+    const model = prepareVillager(scene, { female: false, hairSource: source });
+    try {
+      const layers = source ? model.fittedHair.children : [model.root.getObjectByName("Rook_Hair_Coat")];
+      const keys = new Set();
+      for (const { material } of layers) {
+        keys.add(material.customProgramCacheKey());
+        const shader = { uniforms: {}, fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
+        material.onBeforeCompile(shader);
+        const apply = hair_color => applyVillagerLook(model, catalog.characterLook(rookChoice({ hair: source?.name ?? "natural", hair_color })));
+        for (const id of ["soft-black", "copper", "black", "ash", "original"]) {
+          apply(id);
+          assert.equal(shader.uniforms.cutOriginal.value, Number(id === "original"));
+          if (id !== "original") assert.equal(shader.uniforms.cutBase.value.getHexString(), swatches.find(s => s.id === id).color.slice(1));
+          assert.equal(material.map, stock.material.map);
+        }
+      }
+      assert.equal(keys.size, layers.length, "the backing has a separate program");
+    } finally { model.dispose(); }
+  }
+  stock.material.map.dispose();
+});
