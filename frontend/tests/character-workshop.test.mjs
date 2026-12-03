@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Bone, Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
-  Quaternion, Skeleton, Texture, Uint16BufferAttribute, Vector3 } from "three";
+  Quaternion, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 
@@ -355,6 +355,79 @@ test("gown cuff and binding follow the forearm without changing the skirt or aut
     sleeve?.dispose();
     original.dispose();
     skeleton.dispose();
+    await vite.close();
+  }
+});
+
+test("Bell gown panels share leg motion and the free cuff drops stay vertical on a turned actor", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const root = new Group();
+  function joint(name, x, y, z) {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    root.add(bone);
+    return bone;
+  }
+  const bones = [
+    joint("pelvis", 0, .92, 0), joint("thigh_l", .10, .89, 0), joint("thigh_r", -.10, .89, 0),
+    joint("calf_l", .11, .49, 0), joint("calf_r", -.11, .49, 0),
+    joint("lowerarm_l", .278, 1.162, -.026), joint("hand_l", .399, 1.022, .097),
+    joint("lowerarm_r", -.278, 1.162, -.026), joint("hand_r", -.399, 1.022, .097),
+  ];
+  root.updateMatrixWorld(true);
+  const rig = new Skeleton(bones);
+  function part(name, vertices, initialJoint) {
+    const count = vertices.length / 3;
+    const geometry = new BufferGeometry().setIndex(Array.from({ length: count }, (_, i) => i))
+      .setAttribute("position", new Float32BufferAttribute(vertices, 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : initialJoint), 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => i % 4 ? 0 : 1), 4));
+    geometry.computeVertexNormals();
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    mesh.bind(rig);
+    root.add(mesh);
+    return mesh;
+  }
+  const panel = [.09, .81, .12, .08, .83, .12, .08, .81, .13];
+  const cloth = part("CLOTH_MEDIEVAL_02_0_0", [...panel,
+    .35, .85, .06, .35, .90, .06, .36, .85, .07, -.35, .85, .06, -.35, .90, .06, -.36, .85, .07], 0);
+  const outer = part("CLOTH_MEDIEVAL_02_1_1", panel, 1), lining = part("CLOTH_MEDIEVAL_LINING", panel, 2);
+  const originals = [cloth, outer, lining].map(mesh => mesh.geometry);
+  let fit;
+  try {
+    const { fitBellSleeveGown } = await vite.ssrLoadModule("/src/game/characters/bellSleeveGown.ts");
+    fit = fitBellSleeveGown([cloth, outer, lining]);
+    assert.equal(fit.lined, true);
+    assert.equal(fitBellSleeveGown([]).lined, false);
+    for (const mesh of [outer, lining]) {
+      for (const name of ["skinIndex", "skinWeight"]) {
+        const values = geometry => Array.from(geometry.attributes[name].array.slice(0, 4));
+        assert.deepEqual(values(cloth.geometry), values(mesh.geometry));
+      }
+    }
+    assert.ok(lining.geometry.attributes.position.getZ(0) < outer.geometry.attributes.position.getZ(0) - .01);
+    assert.equal(originals[2].attributes.skinIndex.getX(0), 2);
+    assert.equal(rig.bones.length, bones.length);
+    bones[5].rotation.set(.7, -.4, 1.1);
+    bones[7].rotation.set(-.9, .3, .6);
+    root.rotation.set(.35, .8, -.18);
+    root.scale.setScalar(1.8);
+    root.updateMatrixWorld(true);
+    for (const i of [3, 6]) {
+      const tip = cloth.localToWorld(cloth.getVertexPosition(i, new Vector3()));
+      const fold = cloth.localToWorld(cloth.getVertexPosition(i + 1, new Vector3()));
+      assert.ok(tip.sub(fold).distanceTo(new Vector3(0, -.05 * 1.8, 0)) < 1e-5);
+    }
+  } finally {
+    fit?.disposeCuffs?.();
+    assert.equal(root.getObjectByName("bell_cuff_l"), undefined);
+    assert.equal(cloth.skeleton, rig);
+    for (const geometry of [...originals, ...(fit?.geometries ?? [])]) geometry.dispose();
+    rig.dispose();
     await vite.close();
   }
 });

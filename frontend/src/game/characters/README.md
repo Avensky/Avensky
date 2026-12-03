@@ -44,6 +44,14 @@ hands above these gowns as the character lowers into the chair. The nightgown
 also lifts its layered hem away from bare feet during a stride. These adjustments
 run when the outfit loads and use the character's existing skinning in motion.
 
+The Bell-sleeve gown seats its front and back inserts under the folded edges
+of the overdress. Its skirt and sewn-in shorts share hip and knee weights.
+When all three fabric parts are present, the shorts supply the underwear layer.
+Each loose cuff hangs from its forearm using a gravity-aligned joint. The
+upper sleeves, wrist openings and laces keep their existing attachments.
+The garage and mobile models have been checked in rendered standing, walking,
+seated and raised-arm poses. Physical-phone fit review is pending.
+
 The Linen nightgown has a provisional pass for Sleepwear. Its skirt and hem
 binding use one fitted surface with the original trim atlas. Its sleeves wrap
 around the character's open-arm bind pose. A profile sampled from
