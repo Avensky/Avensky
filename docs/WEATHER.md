@@ -47,3 +47,35 @@ npm --prefix frontend run lint
 Compare the same Harbor Loop berth during clear weather and a storm. The 15-second Hawaii idle replays measured 0.47 m and 0.72 m of vertical travel respectively after three seconds of settling. The FR-S climbed 9.29 m in clear weather and 9.28 m in a storm through the installed viaduct turn, with no frames where both front wheels lost load. In a separate one-second straight run at 25 m/s, opposite gusts moved the FR-S laterally by −2.56 cm and +2.42 cm. Calm and covered runs had zero drift. Clear and storm braking distances were 46.02 m and 46.48 m.
 
 For device review, join from two clients at different times. Compare the rain start and crest positions, drive from the workshop through the headland tunnel, then look back toward the high bridge from water level. Check night visibility, camera transitions and frame times on a physical phone. Repeat through the fog-to-clear transition before changing the default timing.
+
+## Storm improvement pipeline
+
+**Planned work, December 3, 2026.** The sections above describe the shipped system. Keep this checklist as the implementation queue. Link the change and its verification evidence when checking off an item.
+
+The first scene to get right is a car parked just inside the Harbor workshop. Watch rain blow across the open door, hear it drum on the roof, then drive out onto wet pavement as lightning reveals the bridge. From the hillside, the same storm should be visible crossing the bay.
+
+### 1. Make shelter feel different
+
+- [ ] **Keep rain outside the doorway.** [WorldAtmosphere](../frontend/src/world/WorldAtmosphere.tsx) currently hides the whole nearby rain field when the camera is covered. Clip streaks against nearby roofs, bridge decks and tunnel mouths. Test from both sides of a workshop door. The foreground stays dry under the roof while rain remains visible beyond it. Keep the server's vehicle exposure check independent of camera position.
+- [ ] **Verify every wiper pass.** Reproduce the reported flicker at the rain threshold and on entering cover. Check for an existing fix before changing [the sweep controller](../frontend/src/effects/windshield.ts). With intermittent rain, a delayed snapshot or a switch to Off, each started pass should return to park without vanishing mid-arc. Check Auto, manual speeds, wash and single wipe in the BRZ and a taller vehicle.
+- [ ] **Give each space its own sound.** Layer light patter, heavy roof impacts, wet tire hiss and wind. Crossfade between an exposed street, a closed cabin, a metal workshop and a tunnel. Muffle distant thunder under cover while keeping its arrival time. Drive the loop twice and check for repeated seams, volume jumps, doubled sounds and masked dialogue. Respect mute, master and ambience controls.
+
+### 2. Let the storm change the view
+
+- [ ] **Light the surroundings.** Use the existing [strike event](../frontend/src/world/stormEvents.ts) for a soft cloud glow and a brief response on the bridge, wet asphalt and sea. From shore, a single flash should reveal the skyline before the rumble arrives. Keep the reduced-motion option and avoid repeated full-screen flashes.
+- [ ] **Show where water lingers.** Drive road sheen, headlight reflections, tire tracks, ripples and fading spray from local rain history and surface type. Compare exposed asphalt, a roofed lane and a drying road at the same time. Keep early puddles cosmetic. Test any future standing-water forces separately against braking, uphill steering, sand and mud.
+- [ ] **Give the wind a visible direction.** Bend roadside grass and flags, blow sea spray off wave crests and carry mist across the viaduct. Compare all three to the rain and the server's crosswind direction during a gust. Preserve legible lane edges and distant traffic on fast graphics.
+- [ ] **Give storms a beginning and an end.** From a hill, watch a dark cloud base and distant rain curtain approach across clear water. Let low fog collect in the valley, then break up the clouds to reveal warm light on the wet harbor. Check for visible seams at the cycle boundary and when switching detail levels.
+
+### 3. Vary the weather across the map
+
+- [ ] **Introduce regional storm tracks.** The current front follows a fixed path even as gusts turn. Prototype a coastal squall, a long steady downpour and a patchy inland thunderstorm with distinct paths, widths and lifetimes. Use a shared world seed and simulation time. Match Rust, browser and shader samples at the center, edge and clear side of each cell, including a late join. A private quest must leave the shared sky intact.
+- [ ] **Connect terrain and sea.** Use World Builder elevations and shoreline data for hillside fog, exposed ridges, wind shadows and coastal whitecaps. Check the same front from the viaduct, shore and a ship at berth. Keep visible wave height and buoyancy in agreement across tile boundaries.
+- [ ] **Extend to large worlds.** After the [Harbor physics checks](HARBOR_PHYSICS_PLAN.md) and long-distance terrain and physics streaming tests pass, review the coast from a cruise deck. Once flight is playable, test cloud layers, storm avoidance and turbulence along a city-to-city route. Keep nearby detail bounded while the distant front stays visible.
+
+### Acceptance checks for each increment
+
+1. Replay the same Harbor route before and after a change, including the workshop, headland tunnel, uphill turn, high bridge and red berth. Record the simulation times and camera positions. Run the [existing checks](#verification-and-tuning) and keep the FR-S steering, sheltered drift and vessel baselines visible in the results.
+2. Sample exposed fixed points at the hill, street and shore over a full repeating schedule. Preserve at least 50% precipitation time at each point and keep clear, rain, storm and fog. Report time spent in heavy storms separately so ordinary rain can stay gentle.
+3. Compare two clients joining at different times and switching graphics quality. At the same position and clock time they should agree on weather, grip and strike timing. Check reduced motion, muted audio, camera changes and reconnects.
+4. Compare median and 95th-percentile frame time, draw calls and memory on a physical phone and desktop over the same route. Scale back distant clouds, reflections and particles first if performance slips. Keep forces and wetness identical across quality settings.
