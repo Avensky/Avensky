@@ -4,38 +4,55 @@ import { roadWetness, smooth, weatherAt, weatherSchedule } from "./weather.ts";
 
 const path = cycle.tornado;
 
-// The server validates the installed strip and owns the wind. Editor copies
-// may retain the Harbor ID, so the name alone cannot enable a funnel.
-export function tornadoSite(map: MapSnapshot | null) {
-  return map?.map_id === "harbor_loop" && map.land_tornado === true;
+type Track = NonNullable<MapSnapshot["tornado_route"]>;
+export type TornadoSite = boolean | Track;
+const harbor: Track = { from: [path.fromX, path.z], to: [path.toX, path.z], y: 0 };
+
+// Only the server can admit a route. Never reconstruct one from editor objects
+// or the map name. Return the snapshot's stable reference for store selectors.
+export function tornadoSite(map: MapSnapshot | null): TornadoSite {
+  return map?.tornado_route ?? (map?.map_id === "harbor_loop" && map.land_tornado === true);
 }
 
-function passage(seconds: number) {
+function passage(site: TornadoSite, seconds: number) {
+  if (!site) return null;
   const age = ((seconds % weatherSchedule) + weatherSchedule) % weatherSchedule - path.startSeconds;
   const crossing = age - path.leadSeconds;
   if (age < 0 || crossing >= path.crossingSeconds + path.liftSeconds) return null;
   const fraction = Math.max(0, Math.min(1, crossing / path.crossingSeconds));
-  const x = path.fromX + (path.toX - path.fromX) * fraction;
+  const { from, to, y } = site === true ? harbor : site;
+  const x = from[0] + (to[0] - from[0]) * fraction;
+  const z = from[1] + (to[1] - from[1]) * fraction;
   const contact = smooth(0, 3, crossing) * (1 - smooth(path.crossingSeconds - 3, path.crossingSeconds, crossing));
-  return { x, z: path.z, age, contact };
+  return { x, y, z, age, contact };
 }
 
-export function tornadoAt(site: boolean, seconds: number) {
-  const event = site && passage(seconds);
-  if (!event) return null;
+function strengthAt(age: number) {
   const end = path.leadSeconds + path.crossingSeconds;
-  const strength = smooth(0, path.leadSeconds, event.age) * (1 - smooth(end, end + path.liftSeconds, event.age));
+  return smooth(0, path.leadSeconds, age) * (1 - smooth(end, end + path.liftSeconds, age));
+}
+
+export function tornadoAt(site: TornadoSite, seconds: number) {
+  const event = passage(site, seconds);
+  if (!event) return null;
   const wetness = roadWetness(seconds, event.x, event.z);
-  return { ...event, strength, wetness, y: 0 };
+  return { ...event, strength: strengthAt(event.age), wetness };
+}
+
+/** Nearby drivers see a countdown during approach, then zero until lift-off. */
+export function tornadoCountdown(site: TornadoSite, seconds: number, x: number, y: number, z: number) {
+  const event = passage(site, seconds);
+  if (!event || event.age >= path.leadSeconds + path.crossingSeconds) return null;
+  if (Math.hypot(event.x - x, event.y - y, event.z - z) > 220) return null;
+  return Math.max(0, Math.ceil(path.leadSeconds - event.age));
 }
 
 /** Local air seen by rain, spray and the listener. Match the ground wind in
  * weather.rs without changing precipitation, sea state or the wider front. */
-export function surfaceWeatherAt(site: boolean, seconds: number, x: number, z: number) {
+export function surfaceWeatherAt(site: TornadoSite, seconds: number, x: number, z: number, y?: number) {
   const w = weatherAt(seconds, x, z);
-  if (!site || Math.abs(z - path.z) >= path.radius) return w;
-  const event = passage(seconds);
-  if (!event?.contact) return w;
+  const event = passage(site, seconds);
+  if (!event?.contact || (y !== undefined && Math.abs(y - event.y) > 3)) return w;
   const dx = x - event.x, dz = z - event.z;
   const r = Math.hypot(dx, dz);
   if (r >= path.radius) return w;
@@ -48,9 +65,9 @@ export function surfaceWeatherAt(site: boolean, seconds: number, x: number, z: n
 
 /** The moving column can be heard from the road before it reaches the sand.
  * This changes the existing filtered wind voice, never the force footprint. */
-export function tornadoSound(site: boolean, seconds: number, x: number, z: number) {
-  const event = tornadoAt(site, seconds);
+export function tornadoSound(site: TornadoSite, seconds: number, x: number, z: number, y?: number) {
+  const event = passage(site, seconds);
   if (!event) return 0;
-  const level = .55 * event.strength + .45 * event.contact;
-  return level * (1 - smooth(20, 230, Math.hypot(x - event.x, z - event.z)));
+  const level = .55 * strengthAt(event.age) + .45 * event.contact;
+  return level * (1 - smooth(20, 230, Math.hypot(x - event.x, (y ?? event.y) - event.y, z - event.z)));
 }

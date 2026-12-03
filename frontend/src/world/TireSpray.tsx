@@ -71,7 +71,7 @@ export function TireSpray() {
         const [x, y, z] = pose.position;
         const wet = roadWetness(now, x, z);
         if (wet <= .01 || sheltered(x, y, z)) continue;
-        const wind = surfaceWeatherAt(tornadoSite(map), now, x, z);
+        const wind = surfaceWeatherAt(tornadoSite(map), now, x, z, y);
         pool.emit(pose, wet, wind.windX, wind.windZ);
       }
     }

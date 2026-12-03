@@ -175,6 +175,8 @@ export function deleteScope(doc: WorldLayout, id: string, options: { deleteObjec
   const members = new Set(scopeObjects(doc, id, { recursive: true }).map(object => object.id));
   if (options.deleteObjects && doc.objects.some(object => members.has(object.id) && object.locked))
     throw Error("Unlock every object in this group before deleting its contents");
-  return withGroups({ ...doc, objects: options.deleteObjects ? doc.objects.filter(object => !members.has(object.id)) : doc.objects },
+  return withGroups({ ...doc,
+    ...(options.deleteObjects && doc.tornadoRoute && members.has(doc.tornadoRoute.objectId) ? { tornadoRoute: undefined } : {}),
+    objects: options.deleteObjects ? doc.objects.filter(object => !members.has(object.id)) : doc.objects },
     (doc.groups ?? []).filter(group => !ids.has(group.id)));
 }

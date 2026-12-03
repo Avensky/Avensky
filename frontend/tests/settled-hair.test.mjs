@@ -74,7 +74,7 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         assert.equal(scalpContactGeometry(style, source, 'Chestnut STRAIGHT', head), fit);
         assert.equal(scalpContactGeometry(style, source, 'Under strands'), undefined);
         assert.equal(scalpContactGeometry('Jasmine_01', source, 'Under strands', head), undefined);
-        assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v2');
+        assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v3');
         const larger = new SphereGeometry(.093, 128, 64).translate(...center.toArray());
         assert(distance(scalpContactGeometry(style, source, 'Under strands', larger), 0) > .0934);
         const loose = scalpContactGeometry(rig + '18', source, 'Chestnut CURLY', head);
@@ -85,31 +85,46 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         assert.equal(disposed, 1);
       });
 
-      await t.test(rig + 'separates ear clearance from cheek contact and seats the front and nape', () => {
+      await t.test(rig + 'tucks short sides behind both ears and keeps loose lengths outside', () => {
         const head = mergeGeometries([
           new SphereGeometry(.09, 96, 48).scale(.7, 1, 1),
           ...[-1, 1].map(sign => new SphereGeometry(.015, 24, 16).scale(1, 1.55, .77).translate(sign * .065, -.021, -.013)),
         ]).translate(...center.toArray());
         const points = [[.072, -.021, -.013], [-.072, -.021, -.013], [.079, -.021, .021], [-.079, -.021, .021],
-          [0, .024, .126], [0, -.072, -.096], [0, .10, 0]];
+          [0, .024, .126], [0, -.072, -.096], [0, .10, 0], [.079, -.021, -.030], [-.079, -.021, -.030], [.065, .018, 0], [0, .119, 0]];
         const source = fixture(points.length, [0, 2, 4, 1, 3, 5]);
         points.forEach((v, i) => source.attributes.position.setXYZ(i, ...new Vector3(...v).add(center).toArray()));
         const at = (style, i, mat = 'Chestnut STRAIGHT') => new Vector3().fromBufferAttribute(
           scalpContactGeometry(style, source, mat, head).attributes.position, i).sub(center);
-        for (const cut of ['02', '03', '05', '10']) {
+        for (const cut of ['01', '02', '03', '04', '05', '06', '10', '13', '15', '17', '19', '20']) {
           for (const sign of [1, -1]) {
             const i = sign === 1 ? 0 : 1;
-            assert(at(rig + cut, i).x * sign > .080, 'hair covers the outside of the ear');
+            const tucked = at(rig + cut, i);
+            assert(tucked.x * sign > .052 && tucked.x * sign < .065 && tucked.z < -.017, cut + ' exposes the ear');
+            const fold = at(rig + cut, 7 + i);
+            assert(fold.x * sign > .050 && fold.x * sign < .066, cut + ' follows the skull behind the ear');
             const sideburn = at(rig + cut, i + 2).x * sign;
             assert(sideburn > .058 && sideburn < .066, 'sideburn touches the cheek in front of the ear');
           }
           assert(at(rig + cut, 4).z < .116, 'fringe comes back toward the forehead');
         }
+        for (const cut of ['14', '18']) {
+          assert(at(rig + cut, 0).x > .080 && at(rig + cut, 1).x < -.080, 'loose lengths clear the rim');
+        }
         assert(at(rig + '10', 5).z > -.084, 'broken side part follows the nape');
-        assert(at(rig + '01', 6, 'Under strands').y > .098, 'swept part has crown coverage');
+        const roots = at(rig + '01', 6, 'Under strands').y;
+        const outer = at(rig + '01', 10).y;
+        assert(roots > .097 && roots < outer && outer - roots < .004, 'swept layers stay just above their backing');
+        assert(at(rig + '01', 9, 'Under strands').y < .006, 'swept backing covers the upper ear gap');
+        const nape = -at(rig + '01', 5).z;
+        assert(nape > .052 && nape < .074, 'swept ends stay against the taper of the neck');
+        for (const cut of ['10', '17', '19', '20']) {
+          const layer = at(rig + cut, 7, 'Under strands');
+          assert(layer.y < -.040 && layer.x < .062, 'backing follows the groove behind the ear');
+        }
         if (rig === 'RCut_') {
           for (const style of ['Rook_Mia', 'Rook_Camille', 'Rook_Bridget', 'Rook_Yuki']) {
-            assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v2');
+            assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v3');
             assert(at(style, 0).x > .080);
             assert(at(style, 4).distanceTo(new Vector3(...points[4])) < 1e-6);
           }
@@ -160,8 +175,16 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         const shift = new Vector3(-.004, 0, -.021);
         for (let i = drop; i < end; i++) assert(delta(i).distanceTo(shift) < 1e-6);
       }
+      const vesper = new Vector3(0, 1.575, .016);
+      const face = new SphereGeometry(.085, 96, 48).translate(...vesper.toArray());
+      const shared = scalpContactGeometry('VCut_08', source, 'Chestnut DREADLOCKS', face);
+      assert(Math.abs(at(shared.attributes.position, root + 3).distanceTo(vesper) - .082) < .0003);
+      assert.equal(shared.attributes.skinWeight, source.attributes.skinWeight);
+      assert.equal(shared.attributes.uv, source.attributes.uv);
       const unknown = source.clone();
       unknown.attributes.uv.setX(starts[1], .2); // Extra core makes the layout ambiguous.
+      assert.equal(scalpContactGeometry('VCut_08', unknown, 'Chestnut DREADLOCKS', face), undefined);
+      face.dispose();
       const fallback = fit(unknown);
       const radius = at(fallback, root + 3).distanceTo(center);
       assert(radius > .09 && radius < .101, 'unknown topology uses ordinary scalp contact');

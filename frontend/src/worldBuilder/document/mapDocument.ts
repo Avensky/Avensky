@@ -1,6 +1,7 @@
 import type { PlanBounds } from "./planProjection.ts";
 export { planPoint, snapValue, type PlanBounds } from "./planProjection.ts";
 import { footprint, parseLayout, type WorldLayout } from "./layoutDocument.ts";
+import { routeConflict } from "./tornadoRoute.ts";
 import { exportedSpawns } from "./spawnDocument.ts";
 export type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
@@ -378,6 +379,10 @@ export function mapExport(doc: MapDocument) {
       typeof result.metadata === "object" && result.metadata !== null
         ? (result.metadata as Record<string, unknown>)
         : {};
+  if (authored?.tornadoRoute) {
+    const conflict = routeConflict(authored, result, authored.tornadoRoute);
+    if (conflict) throw Error("Storm route blocked. " + conflict);
+  }
   result.metadata = {
     ...meta,
     building_collider_count: result.buildings.length,

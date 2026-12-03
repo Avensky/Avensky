@@ -1,30 +1,24 @@
-import cycle from "../../../avenlab-server/src/assets/weather-cycle.json" with { type: "json" };
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useUIStore } from "../store/menus/uiStore";
 import { snapshotEntity } from "../store/session/networkStore";
 import { useMotionView, type MotionState } from "../store/session/networkViews";
 import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
-import { tornadoAt, tornadoSite } from "../world/tornadoTrack";
+import { tornadoCountdown, tornadoSite, type TornadoSite } from "../world/tornadoTrack";
 import "./tornadoNotice.css";
-
-const { leadSeconds, crossingSeconds } = cycle.tornado;
 
 // Only the integer countdown and its start/end transitions reach React.
 // Read the current snapshot on mount as well, including late arrivals.
-function secondsToTouchdown({ connected, snapshot, playerId }: MotionState) {
+function secondsToTouchdown(site: TornadoSite, { connected, snapshot, playerId }: MotionState) {
   if (!connected || !snapshot || snapshot.match_state?.phase === "ended") return null;
-  const funnel = tornadoAt(true, vehiclePresentationSeconds(snapshot));
-  if (!funnel || funnel.age >= leadSeconds + crossingSeconds) return null;
   const driver = snapshotEntity(snapshot, playerId);
   if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
-  const [x, , z] = driver.position;
-  if (Math.hypot(funnel.x - x, funnel.z - z) > 220) return null;
-  return Math.max(0, Math.ceil(leadSeconds - funnel.age));
+  const [x, y, z] = driver.position;
+  return tornadoCountdown(site, vehiclePresentationSeconds(snapshot), x, y, z);
 }
 
-function NearbyNotice() {
-  const countdown = useMotionView(secondsToTouchdown);
+function NearbyNotice({ site }: { site: TornadoSite }) {
+  const countdown = useMotionView(state => secondsToTouchdown(site, state));
   if (countdown === null) return null;
   return <div className="tornado-notice" role="status">
     <svg aria-hidden="true" width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -33,7 +27,7 @@ function NearbyNotice() {
     </svg>
     <span>
       <strong>Tornado{countdown > 0 && <span aria-hidden="true"> · {countdown}s</span>}</strong>
-      Use paved road
+      {site === true ? "Use paved road" : "Avoid the strip"}
     </span>
   </div>;
 }
@@ -41,5 +35,5 @@ function NearbyNotice() {
 export function TornadoNotice() {
   const site = useWorldStore(s => tornadoSite(s.map));
   const visible = useUIStore(s => s.screen === "sandbox" && !s.isModeLoading && s.overlay === null);
-  return visible && site ? <NearbyNotice /> : null;
+  return visible && site ? <NearbyNotice site={site} /> : null;
 }

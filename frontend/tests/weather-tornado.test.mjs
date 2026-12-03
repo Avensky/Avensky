@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import harbor from '../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json' with { type: 'json' };
 import cycle from '../../avenlab-server/src/assets/weather-cycle.json' with { type: 'json' };
-import { tornadoAt, tornadoSite, tornadoSound, surfaceWeatherAt } from '../src/world/tornadoTrack.ts';
+import { tornadoAt, tornadoCountdown, tornadoSite, tornadoSound, surfaceWeatherAt } from '../src/world/tornadoTrack.ts';
 import { weatherAt, weatherSchedule, roadWetness } from '../src/world/weather.ts';
 import { weatherMix } from '../src/audio/weatherMixer.ts';
 
@@ -72,4 +72,44 @@ test('a nearby driver can hear the funnel from pavement without receiving its fo
   const open = { rain: 0, windMps: 0, speed: 0, funnel, surface: 'street', cabin: false, ambience: 1 };
   assert.ok(weatherMix(open).wind > weatherMix({ ...open, surface: 'roof' }).wind);
   assert.equal(weatherMix({ ...open, ambience: 0 }).wind, 0);
+});
+
+test('only an admitted snapshot supplies a custom track, including on editor copies of Harbor', () => {
+  const route = { from: [40, 300], to: [100, 380], y: 41.5 };
+  for (const map_id of ['harbor_loop', 'river_valley']) {
+    const draft = { map_id, authored_layout: { tornadoRoute: { objectId: 'sand', reverse: false } } };
+    assert.equal(tornadoSite(draft), false);
+    const admitted = { ...draft, tornado_route: route };
+    assert.equal(tornadoSite(admitted), route);
+    const start = tornadoAt(tornadoSite(admitted), 987);
+    assert.deepEqual([start.x, start.y, start.z], [40, 41.5, 300]);
+    const middle = tornadoAt(tornadoSite(admitted), 1014 + weatherSchedule);
+    assert.deepEqual([middle.x, middle.y, middle.z], [70, 41.5, 340]);
+    near(middle.wetness, roadWetness(1014 + weatherSchedule, 70, 340));
+    const lift = tornadoAt(tornadoSite(admitted), 1038);
+    assert.deepEqual([lift.x, lift.y, lift.z], [100, 41.5, 380]);
+    const reversed = { ...route, from: route.to, to: route.from };
+    const early = tornadoAt(reversed, 1004);
+    assert.deepEqual([early.x, early.z], [85, 360]);
+  }
+});
+
+test('wind, sound and late-join notices follow the elevated route and stop on schedule', () => {
+  const route = { from: [400, 260], to: [400, 340], y: 30 };
+  assert.equal(tornadoCountdown(route, 982, 400, 30, 260), 12);
+  assert.equal(tornadoCountdown(route, 990.7, 400, 30, 260), 4);
+  assert.equal(tornadoCountdown(route, 1014, 400, 30, 520), 0);
+  assert.equal(tornadoCountdown(route, 1014, 400, 30, 521), null);
+  assert.equal(tornadoCountdown(route, 1014, -242, 0, z), null);
+  assert.equal(tornadoCountdown(route, 1034, 400, 30, 340), null);
+  assert.equal(tornadoCountdown(false, 1014, 400, 30, 300), null);
+  assert.equal(tornadoCountdown(site, 990, -310, 0, z), 4);
+  near(tornadoSound(route, 1014, 400, 300, 31), 1);
+  near(tornadoSound(route, 1014, -242, z, 0), 0);
+  near(surfaceWeatherAt(route, 1014, 400, 304, 33).windX, -18);
+  near(surfaceWeatherAt(route, 1014, 400, 296, 27).windX, 18);
+  for (const y of [0, 26.99, 33.01, 60]) {
+    assert.deepEqual(surfaceWeatherAt(route, 1014, 400, 304, y), weatherAt(1014, 400, 304));
+  }
+  assert.deepEqual(surfaceWeatherAt(route, 1014, -242, z, 0), weatherAt(1014, -242, z));
 });

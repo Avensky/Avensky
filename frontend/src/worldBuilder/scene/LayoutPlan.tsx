@@ -1,3 +1,4 @@
+import { StormPath } from "./StormPath";
 import { kitOutline, insideOutline } from "../mapKit/plan";
 import { kitAsset } from "../mapKit/catalog";
 import {
@@ -263,6 +264,7 @@ export function LayoutPlan() {
     cursor = useLayoutStore((s) => s.cursor),
     tool = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap);
+  const stormStrip = doc?.tornadoRoute && doc.objects.find(o => o.id === doc.tornadoRoute?.objectId);
   const navigation = useLayoutStore(s=>s.navigation);
   const requestedScope = useWorldEditorNavigation(s => s.scopeId);
   const scope = doc?.groups?.some(group => group.id === requestedScope) ? requestedScope : null;
@@ -632,6 +634,7 @@ export function LayoutPlan() {
             </g>
           ))}
       </g>
+      {stormStrip && doc?.tornadoRoute && <StormPath strip={stormStrip} reverse={doc.tornadoRoute.reverse}/>}
       {doc?.spawns?.map((point, i) => (
         <g
           key={point.id}

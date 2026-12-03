@@ -70,7 +70,8 @@ function appearance(value: unknown, character: string): boolean {
     const entry = value[field];
     if (entry === undefined) continue;
     if (field === "color" && hex(entry)) continue;
-    if (field === "hair" && fittedHair.some(item => item.id === entry && (item.characterId ?? "mara-vega") === character)) continue;
+    if (field === "hair" && fittedHair.some(item => item.id === entry
+      && ((item.characterId ?? "mara-vega") === character || item.alsoFits === character))) continue;
     if (!options.some(item => item.id === entry && (!("characterId" in item) || !item.characterId || item.characterId === character))) return false;
   }
   if (!optional(value.accent, hex) || !optional(value.hair_palette, palette)

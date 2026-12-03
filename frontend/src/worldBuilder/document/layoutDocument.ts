@@ -1,3 +1,4 @@
+import { validateTornadoRoute, type TornadoRoute } from "./tornadoRoute.ts";
 import { validateValley, type ValleyRecipe } from "./valleyProfile.ts";
 import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid.ts";
 import {coastalTerrain} from '../generation/coastalTerrain.ts';
@@ -87,6 +88,7 @@ export type WorldLayout = {
   groups?: LayoutGroup[];
   /** Optional authoring controls. Runtime geometry always comes from objects. */
   valley?: ValleyRecipe;
+  tornadoRoute?: TornadoRoute;
   objects: LayoutObject[];
 };
 export type Piece = {
@@ -457,6 +459,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   if (parts > MAX_LAYOUT_PARTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
+  if (doc.tornadoRoute !== undefined) validateTornadoRoute(doc.tornadoRoute, ids);
   return structuredClone(doc) as WorldLayout;
 }
 export function parseLayoutText(text: string, mapId?: string) {
@@ -600,6 +603,7 @@ export function removePiece(doc: WorldLayout, id: string) {
     throw Error("Unlock this piece before deleting");
   return {
     ...doc,
+    ...(doc.tornadoRoute?.objectId === id ? { tornadoRoute: undefined } : {}),
     objects: doc.objects.filter((o) => o.id !== id),
     ...(doc.groups ? { groups: doc.groups.map(group => group.objectIds.includes(id)
       ? { ...group, objectIds: group.objectIds.filter(member => member !== id) } : group) } : {}),

@@ -84,6 +84,8 @@ export type MapSnapshot = {
   map_revision?: string;
   /** Set by the server only for the installed off-road weather test route. */
   land_tornado?: boolean;
+  /** Server-admitted World Builder track in world XZ metres and ground elevation. */
+  tornado_route?: { from: [number, number]; to: [number, number]; y: number };
   sky?: WorldSkyPreset;
   team_spawns?: { red: MapSpawnPoint[]; blue: MapSpawnPoint[] };
   authored_layout?: WorldLayout;

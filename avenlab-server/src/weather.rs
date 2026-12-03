@@ -2,6 +2,9 @@
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
+mod route;
+pub(crate) use route::TornadoRoute;
+
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Cycle {
@@ -204,7 +207,8 @@ pub(crate) fn wind(seconds: f64, x: f32, z: f32) -> Vector<f32> {
 pub(crate) fn tornado_site(map: &crate::world::block_colliders::BlockColliderFile) -> bool {
     use crate::world::authored_layout::PartShape;
     use crate::world::block_colliders::MapLayout;
-    if map.map_id != "harbor_loop"
+    if map.tornado_route.is_some()
+        || map.map_id != "harbor_loop"
         || !matches!(
             map.layout,
             MapLayout::FixedGrid {
@@ -253,27 +257,46 @@ pub(crate) fn tornado_site(map: &crate::world::block_colliders::BlockColliderFil
 
 pub(crate) struct GroundVortex {
     x: f32,
+    y: f32,
+    z: f32,
     contact: f32,
 }
 
 pub(crate) fn tornado_at(seconds: f64) -> Option<GroundVortex> {
     let t = &CYCLE.tornado;
-    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * CYCLE.cyclone.cycles as f64;
-    let age = seconds.rem_euclid(period) - t.start_seconds - t.lead_seconds;
-    if age <= 0. || age >= t.crossing_seconds {
-        return None;
+    TornadoRoute { from: [t.from_x, t.z], to: [t.to_x, t.z], y: 0. }.at(seconds)
+}
+
+impl TornadoRoute {
+    pub(crate) fn at(&self, seconds: f64) -> Option<GroundVortex> {
+        let t = &CYCLE.tornado;
+        let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * CYCLE.cyclone.cycles as f64;
+        let age = seconds.rem_euclid(period) - t.start_seconds - t.lead_seconds;
+        if age <= 0. || age >= t.crossing_seconds {
+            return None;
+        }
+        let u = (age / t.crossing_seconds) as f32;
+        let x = self.from[0] + (self.to[0] - self.from[0]) * u;
+        let z = self.from[1] + (self.to[1] - self.from[1]) * u;
+        let contact = ramp(0., 3., age.min(t.crossing_seconds - age), 0.).0;
+        Some(GroundVortex { x, y: self.y, z, contact })
     }
-    let x = t.from_x + (t.to_x - t.from_x) * (age / t.crossing_seconds) as f32;
-    let contact = ramp(0., 3., age.min(t.crossing_seconds - age), 0.).0;
-    Some(GroundVortex { x, contact })
 }
 
 impl GroundVortex {
+    /// A ground encounter cannot reach cars on another level.
+    pub(crate) fn wind_at(&self, air: Vector<f32>, position: Vector<f32>) -> Vector<f32> {
+        if (position.y - self.y).abs() > 3. {
+            return air;
+        }
+        self.wind(air, position.x, position.z)
+    }
+
     /// Blend the existing horizontal air velocity, including a quiet center.
     /// The 10 metre falloff ends at the strip boundary, before the paved lane.
     pub(crate) fn wind(&self, air: Vector<f32>, x: f32, z: f32) -> Vector<f32> {
         let t = &CYCLE.tornado;
-        let (dx, dz) = (x - self.x, z - t.z);
+        let (dx, dz) = (x - self.x, z - self.z);
         let r2 = dx * dx + dz * dz;
         if r2 >= t.radius * t.radius {
             return air;
