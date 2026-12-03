@@ -8,6 +8,7 @@ on:
       - .github/workflows/rook-outfit-upload.yml
       - scripts/assets/rook-outfit-recipient.pem
       - packages/wardrobe-catalog/rook-original-outfits.json
+      - packages/wardrobe-catalog/rook-original-outfit-lods.json
 permissions: {}
 jobs:
   deliver:

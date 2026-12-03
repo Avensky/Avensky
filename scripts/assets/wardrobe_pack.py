@@ -32,9 +32,12 @@ def pack_rows(only=None, pending=False, *, include_installed=False):
         if any(item.startswith("dorian-eye-") for item in only):
             # Eyes use the same verified pack transport, with their own scoped ticket.
             catalogs.append(("eye-textures.json", "eyes", ".webp"))
-        if any(item.startswith("dorian-original-") for item in only):
+        if any(item.startswith("dorian-original-") or item in {
+            "rook-leather-jacket", "rook-leather-jacket-mobile"
+        } for item in only):
             # Native male outfits share the female wardrobe's verified transport.
             catalogs.append(("rook-original-outfits.json", "outfits/rook-originals", ".glb"))
+            catalogs.append(("rook-original-outfit-lods.json", "outfits/rook-originals/mobile", ".glb"))
     for filename, folder, extension in catalogs:
         path = CATALOG / filename
         approved = read_manifest(path)

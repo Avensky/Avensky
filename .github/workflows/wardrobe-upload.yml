@@ -144,7 +144,7 @@ jobs:
             (( ${#ids[@]} > 0 )) || exit 1
             for id in "${ids[@]}"; do selection+=(--only "$id"); done
           elif [[ "$ROOK_OUTFITS" == true ]]; then
-            mapfile -t ids < <(jq -r '.[].id' packages/wardrobe-catalog/rook-original-outfits.json)
+            mapfile -t ids < <(jq -r '.[].id' packages/wardrobe-catalog/rook-original-outfits.json packages/wardrobe-catalog/rook-original-outfit-lods.json)
             (( ${#ids[@]} > 0 )) || exit 1
             for id in "${ids[@]}"; do selection+=(--only "$id"); done
           fi

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "rook-leather-jacket-mobile",
+    "label": "Fitted leather jacket · mobile",
+    "outfitId": "rook-leather-jacket",
+    "url": "/models/characters/male/wardrobe/dorian/rook-leather-jacket.mobile.v1.glb",
+    "sha256": "f4d5319d0b58cc8542b143e56e2ffdbe7da1bedc082064f9dfb2e5c071be24e2",
+    "size": 4743468,
+    "textureBudget": 512,
+    "geometryMatches": "13ca5801815fd9170ff32203d8f0fb2a8623bcde69f8670f34f6389b1871e1e1"
+  }
+]
