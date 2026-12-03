@@ -1,0 +1,20 @@
+name: Authorize private Rook original outfits
+run-name: Rook original outfit upload ${{ github.sha }}
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rook-outfit-upload.yml
+      - scripts/assets/rook-outfit-recipient.pem
+      - packages/wardrobe-catalog/rook-original-outfits.json
+permissions: {}
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/wardrobe-upload.yml
+    with:
+      rook_outfit_delivery: true
