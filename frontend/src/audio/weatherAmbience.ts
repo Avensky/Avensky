@@ -8,7 +8,8 @@ import { snapshotEntity, useNetworkStore } from "../store/session/networkStore";
 import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { rainShelter } from "../world/rainCover";
-import { roadWetness, weatherAt } from "../world/weather";
+import { roadWetness } from "../world/weather";
+import { surfaceWeatherAt, tornadoSite, tornadoSound } from "../world/tornadoTrack";
 import { peekVehicleAudio } from "./sharedAudio";
 import { useVehicleAudioSettings } from "./vehicleAudioSettings";
 import { freshVehicleAudioReceipt } from "./vehicleAudioTiming";
@@ -49,7 +50,9 @@ export function WeatherAmbience({ submerged, thunderGain }: {
 
       const seconds = vehiclePresentationSeconds(snapshot);
       const { x, y, z } = camera.position;
-      const { rain, windMps } = weatherAt(seconds, x, z);
+      const site = tornadoSite(map);
+      const { rain, windMps } = surfaceWeatherAt(site, seconds, x, z);
+      const funnel = tornadoSound(site, seconds, x, z);
       const car = snapshotEntity(snapshot, playerId);
       const driving = car?.vehicle_id && vehicleSystems(car.vehicle_id) === "road" &&
         !car.health?.defeated && !useHubStore.getState().actors[playerId] ? car : undefined;
@@ -57,10 +60,10 @@ export function WeatherAmbience({ submerged, thunderGain }: {
       const wetness = rolling && shelter(...rolling.position) === "street"
         ? roadWetness(seconds, rolling.position[0], rolling.position[2]) : 0;
       const input = {
-        rain, windMps, surface: shelter(x, y, z), cabin: Boolean(driving && game.camera === "FIRST_PERSON"),
+        rain, windMps, funnel, surface: shelter(x, y, z), cabin: Boolean(driving && game.camera === "FIRST_PERSON"),
         wetness, speed: rolling?.speed ?? 0, ambience: settings.ambience, tires: settings.tires,
       };
-      if (rain > 0 || windMps > 2 || wetness > 0) {
+      if (rain > 0 || windMps > 2 || wetness > 0 || funnel > 0) {
         mixer ??= createWeatherMixer(audio);
         drySince = 0;
       } else if (mixer) {
@@ -77,6 +80,6 @@ export function WeatherAmbience({ submerged, thunderGain }: {
       document.removeEventListener("visibilitychange", update);
       stop();
     };
-  }, [camera, shelter, submerged, thunderGain]);
+  }, [camera, map, shelter, submerged, thunderGain]);
   return null;
 }

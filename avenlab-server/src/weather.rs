@@ -9,6 +9,7 @@ struct Cycle {
     transition_seconds: f64,
     front: Front,
     cyclone: Cyclone,
+    tornado: Tornado,
     phases: [Phase; 4],
 }
 
@@ -40,6 +41,19 @@ struct Cyclone {
     wall_wind_mps: f32,
     eye_swell: f32,
     wall_swell: f32,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Tornado {
+    start_seconds: f64,
+    lead_seconds: f64,
+    crossing_seconds: f64,
+    from_x: f32,
+    to_x: f32,
+    z: f32,
+    radius: f32,
+    wind_mps: f32,
 }
 
 #[derive(serde::Deserialize)]
@@ -185,6 +199,93 @@ pub(crate) fn wind(seconds: f64, x: f32, z: f32) -> Vector<f32> {
     }
 }
 
+/// Check the installed course once when the map is selected. If a regeneration
+/// moves either surface or puts a starting pad near the track, skip the event.
+pub(crate) fn tornado_site(map: &crate::world::block_colliders::BlockColliderFile) -> bool {
+    use crate::world::authored_layout::PartShape;
+    use crate::world::block_colliders::MapLayout;
+    if map.map_id != "harbor_loop"
+        || !matches!(
+            map.layout,
+            MapLayout::FixedGrid {
+                origin: [0, 0],
+                size: [1, 1]
+            }
+        )
+    {
+        return false;
+    }
+    let Some(layout) = map.authored_layout.as_ref().filter(|l| !l.repeat) else {
+        return false;
+    };
+    let t = &CYCLE.tornado;
+    let strip = |id: &str, piece: &str, x: f32| {
+        let Some(o) = layout.objects.iter().find(|o| o.id == id) else {
+            return false;
+        };
+        let [p] = o.parts.as_slice() else {
+            return false;
+        };
+        o.piece == piece
+            && o.solid
+            && o.yaw == 0.
+            && o.position == [x, -0.25, t.z]
+            && o.size == [90., 0.25, 20.]
+            && p.solid
+            && matches!(p.shape, PartShape::Box)
+            && p.rise.is_none()
+            && p.position == [0., 0.5, 0.]
+            && p.size == [1.; 3]
+    };
+    let pads = &map.team_spawns;
+    t.radius > 0.
+        && t.radius <= 10.
+        && t.from_x >= -334. + t.radius
+        && t.to_x <= -154. - t.radius
+        && t.from_x < t.to_x
+        && strip("south-terrain-sand", "terrain-sand", -289.)
+        && strip("south-terrain-mud", "terrain-mud", -199.)
+        && pads.red.iter().chain(&pads.blue).all(|pad| {
+            let [x, z] = pad.world_xz(map.cell);
+            (x - x.clamp(t.from_x, t.to_x)).hypot(z - t.z) > t.radius + 20.
+        })
+}
+
+pub(crate) struct GroundVortex {
+    x: f32,
+    contact: f32,
+}
+
+pub(crate) fn tornado_at(seconds: f64) -> Option<GroundVortex> {
+    let t = &CYCLE.tornado;
+    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * CYCLE.cyclone.cycles as f64;
+    let age = seconds.rem_euclid(period) - t.start_seconds - t.lead_seconds;
+    if age <= 0. || age >= t.crossing_seconds {
+        return None;
+    }
+    let x = t.from_x + (t.to_x - t.from_x) * (age / t.crossing_seconds) as f32;
+    let contact = ramp(0., 3., age.min(t.crossing_seconds - age), 0.).0;
+    Some(GroundVortex { x, contact })
+}
+
+impl GroundVortex {
+    /// Blend the existing horizontal air velocity, including a quiet center.
+    /// The 10 metre falloff ends at the strip boundary, before the paved lane.
+    pub(crate) fn wind(&self, air: Vector<f32>, x: f32, z: f32) -> Vector<f32> {
+        let t = &CYCLE.tornado;
+        let (dx, dz) = (x - self.x, z - t.z);
+        let r2 = dx * dx + dz * dz;
+        if r2 >= t.radius * t.radius {
+            return air;
+        }
+        let r = r2.sqrt();
+        let radius = t.radius as f64;
+        let swirl = self.contact * (1. - ramp(radius * 0.5, radius, r as f64, 0.).0);
+        let tangent = vector![-dz, 0., dx] * (t.wind_mps / r.max(2.));
+        air + (tangent - air) * swirl
+    }
+}
+
 /// Lateral air load only. The drivetrain and hull already own longitudinal drag.
 /// Blend out in light breezes and at parking speed on land. Never add vertical lift.
 pub(crate) fn side_force(
@@ -293,6 +394,42 @@ mod tests {
                 assert!(wind(t, x, z).norm() <= 20.00001);
             }
         }
+    }
+
+    #[test]
+    fn tornado_has_opposite_ground_winds_and_leaves_the_detour_clear() {
+        let z = CYCLE.tornado.z;
+        let air = vector![1., 0., 2.];
+        for seconds in [982., 994., 1034., 1042.] {
+            assert!(tornado_at(seconds).is_none());
+        }
+        // Halfway through touchdown the two winds blend equally.
+        let entry = tornado_at(995.5).unwrap();
+        assert!((entry.contact - 0.5).abs() < 1e-6);
+        assert_eq!(entry.wind(air, entry.x + 4., z), vector![0.5, 0., 10.]);
+        for seconds in [-186., 1014., 2214.] {
+            let funnel = tornado_at(seconds).unwrap();
+            assert_eq!(funnel.x, -242.);
+            assert_eq!(funnel.wind(air, -242., z), Vector::zeros());
+            assert_eq!(funnel.wind(air, -246., z), -Vector::z() * 18.);
+            assert_eq!(funnel.wind(air, -238., z), Vector::z() * 18.);
+            assert_eq!(funnel.wind(air, -234.5, z), vector![0.5, 0., 10.]);
+            assert_eq!(funnel.wind(air, -232., z), air);
+        }
+        for i in 1..400 {
+            let funnel = tornado_at(994. + i as f64 / 10.).unwrap();
+            // Nearest point of the entire parallel lane, garage and spawn pads.
+            for (x, pz) in [(funnel.x, z - 10.), (-356., -307.), (-374., -266.)] {
+                assert_eq!(funnel.wind(air, x, pz), air);
+            }
+        }
+        let mut body = RigidBodyBuilder::dynamic().additional_mass(1200.).build();
+        body.recompute_mass_properties_from_colliders(&ColliderSet::new());
+        let gust = tornado_at(1014.).unwrap().wind(air, -242., z - 4.);
+        assert_eq!(side_force(&body, gust, 6., false), Vector::zeros());
+        body.set_linvel(Vector::z() * 30., true);
+        let force = side_force(&body, gust, 6., false);
+        assert_eq!(force, Vector::x() * (0.65 * body.mass()));
     }
 
     #[test]

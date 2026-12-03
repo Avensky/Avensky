@@ -8,6 +8,10 @@
     "eyeRadius": 125, "wallRadius": 215, "outerWallRadius": 320, "outerRadius": 620,
     "eyeWindMps": 0.8, "wallWindMps": 20, "eyeSwell": 1.3, "wallSwell": 1.65
   },
+  "tornado": {
+    "startSeconds": 982, "leadSeconds": 12, "crossingSeconds": 40, "liftSeconds": 8,
+    "fromX": -310, "toX": -174, "z": -248.60769515458674, "radius": 10, "windMps": 18
+  },
   "phases": [
     { "name": "clear", "rain": 0,    "windMps": 1.5, "swell": 1,    "fog": 0,    "cloud": 0 },
     { "name": "rain",  "rain": 0.58, "windMps": 4,   "swell": 1.2,  "fog": 0.38, "cloud": 0.65 },

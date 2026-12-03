@@ -123,6 +123,11 @@ impl PhysicsWorld {
         let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.wheels == 0)
             .map(|ship| ship.body).collect();
         let deck_response = -(-7.0 * dt).exp_m1();
+        // One shared event position per substep. The ordinary exposure ray and
+        // lateral force limit below still own the response at each car.
+        let tornado = if self.land_tornado {
+            crate::weather::tornado_at(self.simulation_time_s)
+        } else { None };
         let mut impulses = ImpulseAccumulator::new();
         let mut contacts = Vec::with_capacity(4);
         let mut suspension_contacts: Vec<(WheelId, SuspensionContact)> = Vec::with_capacity(4);
@@ -316,7 +321,8 @@ impl PhysicsWorld {
             // Parked cars stay parked, and tunnel ceilings shield every wheel.
             let position = *body_ro.translation();
             let wetness = crate::weather::road_wetness(self.simulation_time_s, position.x, position.z);
-            let wind = crate::weather::wind(self.simulation_time_s, position.x, position.z);
+            let ambient = crate::weather::wind(self.simulation_time_s, position.x, position.z);
+            let wind = tornado.as_ref().map_or(ambient, |v| v.wind(ambient, position.x, position.z));
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
             let exposed = !vehicle.config.tracked && (wetness > 0. || windy)
                 && self.query_pipeline.cast_ray(

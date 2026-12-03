@@ -4,6 +4,7 @@ export type WeatherSurface = "street" | "roof" | "tunnel";
 type WeatherInput = {
   rain: number;
   windMps: number;
+  funnel?: number;
   speed: number;
   wetness?: number;
   ambience: number;
@@ -78,7 +79,7 @@ export function weatherMix(input: WeatherInput) {
   const rolling = Math.max(0, Math.min(1, (input.speed - 2) / 22));
   return {
     rain: .20 * rain * outside,
-    wind: .27 * gust * outside,
+    wind: .27 * Math.max(gust, input.funnel ?? 0) * outside,
     impacts: ambience * rain * (tunnel ? 0 : roof ? (cabin ? .16 : .31) : cabin ? .28 : .025),
     hiss: .17 * (input.wetness ?? rain) * rolling * outside * (input.tires ?? 1),
     thunder: (tunnel ? .21 : roof ? .61 : 1) * (cabin ? .63 : 1),
