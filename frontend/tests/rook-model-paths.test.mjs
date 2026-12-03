@@ -5,7 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { rookActorUrls, rookDorianModelUrl } from "../scripts/character-model-paths.mts";
+import { findVillagerModel, rookActorUrls, rookDorianModelUrl } from "../scripts/character-model-paths.mts";
+import { publicRoot, stagingRelease } from "../scripts/staging-release.mjs";
 
 const stockBase = "/models/characters/villagers/villager-male/villager-male";
 const garage = stockBase + ".garage.glb";
@@ -42,4 +43,20 @@ test("Rook activation follows release availability and retains the stock actor a
   });
   released.delete(garage);
   assert.equal(rookActorUrls(null, root, hasModel).fallbacks[rookDorianModelUrl], portrait);
+});
+
+test("the registered Rook export reaches the staging selector with its exact release metadata", () => {
+  const release = stagingRelease();
+  assert.deepEqual(release.assets[rookDorianModelUrl], {
+    sha256: "7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed",
+    size: 18382468,
+  });
+  const hasModel = url => url.href.startsWith(publicRoot.href)
+    && Object.hasOwn(release.assets, "/" + decodeURIComponent(url.href.slice(publicRoot.href.length)));
+  const stock = findVillagerModel("male", hasModel);
+  assert.ok(release.assets[stockBase + ".glb"]);
+  assert.deepEqual(rookActorUrls(stock, publicRoot, hasModel), {
+    model: rookDorianModelUrl, portrait: rookDorianModelUrl, dorian: true,
+    fallbacks: { [rookDorianModelUrl]: stockBase + ".glb" },
+  });
 });
