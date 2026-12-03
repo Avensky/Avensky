@@ -556,3 +556,44 @@ test("medieval garments preserve their atlas and use distinct fabric, quilting a
     await vite.close();
   }
 });
+
+test("gown necklines follow the donor with enough room for the overdress and attached ribbons", async () => {
+  const vite = await createServer({ configFile: false, appType: "custom", logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const geometries = [];
+  function panel(name, vertices, joint) {
+    const geometry = new BufferGeometry().setIndex([0, 1, 2])
+      .setAttribute("position", new Float32BufferAttribute(vertices, 3))
+      .setAttribute("skinIndex", new Uint16BufferAttribute([joint, 0, 0, 0, joint, 0, 0, 0, joint, 0, 0, 0], 4))
+      .setAttribute("skinWeight", new Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    geometry.computeVertexNormals();
+    geometries.push(geometry);
+    const mesh = new SkinnedMesh(geometry);
+    mesh.name = name;
+    return mesh;
+  }
+  try {
+    const { fitGownBodices, fitGownTrim } = await vite.ssrLoadModule("/src/game/characters/gownBodiceFit.ts");
+    const body = panel("body", [-.18, 1.26, .09, .18, 1.26, .09, 0, 1.50, .09], 2);
+    const patch = z => [-.045, 1.35, z, .045, 1.35, z, 0, 1.42, z];
+    const blouse = panel("CLOTH_MEDIEVAL_03_2_0", patch(.12), 3);
+    const outer = panel("CLOTH_MEDIEVAL_03_0_1", patch(.13), 3);
+    const ribbon = panel("CLOTH_MEDIEVAL_03_4_1", patch(.133), 3);
+    const parts = [blouse, outer, ribbon];
+    const original = new Map(parts.map(mesh => [mesh.name, mesh.geometry]));
+    geometries.push(...fitGownBodices(parts, body.geometry), ...fitGownTrim(parts, original));
+    for (let i = 0; i < 3; i++) {
+      const innerDepth = blouse.geometry.attributes.position.getZ(i), outerDepth = outer.geometry.attributes.position.getZ(i);
+      assert.ok(innerDepth > .094 && innerDepth < .10);
+      assert.ok(outerDepth > innerDepth + .006);
+      assert.ok(Math.abs(ribbon.geometry.attributes.position.getZ(i) - outerDepth - .003) < .001);
+      for (const part of parts) assert.equal(part.geometry.attributes.skinIndex.getX(i), 2);
+      assert.equal(original.get(outer.name).attributes.position.getZ(i), Math.fround(.13));
+      assert.equal(original.get(blouse.name).attributes.skinIndex.getX(i), 3);
+    }
+  } finally {
+    for (const geometry of geometries) geometry.dispose();
+    await vite.close();
+  }
+});
