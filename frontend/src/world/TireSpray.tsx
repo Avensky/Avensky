@@ -21,10 +21,11 @@ const vertexShader = `
     p.y -= 4.905 * age * age;
     vec4 v = viewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * v;
-    float size = (gl_VertexID % 2 == 0) ? .065 : .27 + .95 * life;
-    gl_PointSize = clamp(size * pixels * projectionMatrix[1][1] / max(1., -v.z), 1., 72.);
+    bool mist = gl_VertexID % 3 != 0;
+    float size = mist ? .24 + .92 * life : .026;
+    gl_PointSize = clamp(size * pixels * projectionMatrix[1][1] / max(1., -v.z), 1., 92.);
     float fade = smoothstep(1.2, 3., -v.z) * (1. - smoothstep(32., 55., -v.z));
-    opacity = birth.y * fade * (1. - smoothstep(.04, 1., life));
+    opacity = (mist ? .14 : .44) * birth.y * fade * (1. - smoothstep(.04, 1., life));
     if (life >= 1. || life < 0.) gl_Position = vec4(2., 2., 2., 1.);
   }`;
 
@@ -33,8 +34,8 @@ const fragmentShader = `
   uniform float light;
   void main() {
     vec2 d = gl_PointCoord * 2. - 1.;
-    float blur = 1. - smoothstep(.0, 1., dot(d,d));
-    gl_FragColor = vec4(vec3(.68, .81, .89) * light, opacity * blur * .43);
+    float blur = max(0., 1. - dot(d,d));
+    gl_FragColor = vec4(vec3(.68, .81, .89) * light, opacity * blur * blur);
     #include <colorspace_fragment>
   }`;
 

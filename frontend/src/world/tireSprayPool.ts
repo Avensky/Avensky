@@ -37,13 +37,14 @@ export class TireSprayPool extends BufferGeometry {
   private seed = 3817;
   private cursor = 0;
   private sampleTime = -Infinity;
+  private interval = 0;
   private room: number | null = null;
   private lastBirth = -Infinity;
 
   constructor(fast: boolean) {
     super();
     this.carLimit = fast ? 4 : 8;
-    this.perWheel = fast ? 2 : 3;
+    this.perWheel = fast ? 5 : 9;
     const count = this.carLimit * 4 * this.perWheel * 16;
     this.setAttribute("position", makeAttribute(3, count));
     this.setAttribute("velocity", makeAttribute(3, count));
@@ -64,6 +65,7 @@ export class TireSprayPool extends BufferGeometry {
       this.setDrawRange(0, 0);
     }
     if (now - this.sampleTime < 1 / rate - 1e-6) return false;
+    this.interval = Math.min(1 / 15, now - this.sampleTime);
     this.sampleTime = now;
     return true;
   }
@@ -99,12 +101,17 @@ export class TireSprayPool extends BufferGeometry {
         const kick = (.4 + this.random() * 2.5) * speed;
         const lift = 1.2 + this.random() * 2.9 * speed;
         const drift = .12 + this.random() * .24;
-        position.setXYZ(slot, point.x, point.y + .05, point.z);
+        // Spread births over the last fraction of a wheel path. A single
+        // cluster per frame looks like round, disconnected puffs at speed.
+        const age = i * this.interval / this.perWheel;
+        const travel = Math.min(pose.speed, 55) * age;
+        position.setXYZ(slot, point.x - forward.x * travel,
+          point.y + .05 - forward.y * travel, point.z - forward.z * travel);
         velocity.setXYZ(slot,
           right.x * spread - forward.x * kick + drift * windX,
           right.y * spread - forward.y * kick + lift,
           right.z * spread - forward.z * kick + drift * windZ);
-        birth.setXY(slot, this.sampleTime, strength);
+        birth.setXY(slot, this.sampleTime - age, strength);
       }
     }
     if (start !== this.cursor) {
