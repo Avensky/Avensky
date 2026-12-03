@@ -29,7 +29,7 @@ export function vehicleNoticeTransitions(previous:ReturnType<typeof vehicleNotic
   if(current.blocked&&current.blocked!==previous.blocked)notices.push({text:current.blocked,tone:'warning'});
   if(current.boosting&&!previous.boosting)notices.push({text:'NITROUS · SPEED + STABILITY',tone:'buff'});
   if(current.dry&&!previous.dry)notices.push({text:'NITROUS EMPTY · BOOST UNAVAILABLE',tone:'debuff'});
-  if(current.onDeck&&!previous.onDeck)notices.push({text:'RESCUE DECK · AUTO BRAKE ENGAGED',tone:'buff',channel:'rescue'});
+  if(current.onDeck&&!previous.onDeck)notices.push({text:'DECK AUTO BRAKE ENGAGED',tone:'buff',channel:'rescue'});
   if(current.defeated&&!previous.defeated)notices.push({
     text:current.cause==='water'?'VEHICLE LOST IN WATER':current.cause==='out_of_bounds'?'OUT OF BOUNDS':current.disabledReason==='fuel'?'FUEL EMPTY · VEHICLE DISABLED':'VEHICLE DISABLED',tone:'debuff',channel:'system',
   });

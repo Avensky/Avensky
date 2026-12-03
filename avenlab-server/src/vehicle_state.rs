@@ -116,6 +116,7 @@ bitflags! {
         const ABS           = 1 << 5;
         const TCS           = 1 << 6;
         const BOOST         = 1 << 7;
+        const DECK_HOLD     = 1 << 8; // Server-owned wheel contact
     }
 }
 

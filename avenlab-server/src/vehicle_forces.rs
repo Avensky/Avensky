@@ -146,6 +146,7 @@ impl PhysicsWorld {
             }
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
+            vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
@@ -258,6 +259,7 @@ impl PhysicsWorld {
                         contact.v_long = contact.point_vel.dot(&contact.forward);
                         contact.v_lat = contact.point_vel.dot(&contact.side);
                         if !disabled && contact.normal_force > 0.0 {
+                            vehicle.vehicle_flags.insert(VehicleStateFlags::DECK_HOLD);
                             let normal_speed = contact.point_vel.dot(&contact.ground_normal);
                             let tangent = contact.point_vel - contact.ground_normal * normal_speed;
                             impulses.at_points.push((-tangent * wheel_mass * deck_response, contact.hit_point));

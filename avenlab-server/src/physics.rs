@@ -983,7 +983,9 @@ impl PhysicsWorld {
             if let Some(gear)=v.cockpit.take_forward_shift() { v.powertrain.request_forward_gear(gear); }
 
             // digital states
+            let deck_hold = v.vehicle_flags.contains(VehicleStateFlags::DECK_HOLD);
             v.vehicle_flags = VehicleStateFlags::from_bits_truncate(packet.vehicleMask);
+            v.vehicle_flags.set(VehicleStateFlags::DECK_HOLD, deck_hold);
             v.powertrain.engine_requested = v.cockpit.engine_request(v.vehicle_flags.contains(VehicleStateFlags::ENGINE_ON),v.powertrain.running);
             v.powertrain.boost_requested = v.vehicle_flags.contains(VehicleStateFlags::BOOST);
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;

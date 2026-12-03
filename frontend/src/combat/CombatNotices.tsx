@@ -57,7 +57,7 @@ function watchCombatFeedback(){
     if(identity===view.session&&lastSnapshot===state.snapshot)return;
     if(identity!==view.session){reset();identity=view.session;}
     lastSnapshot=state.snapshot;
-    const current=vehicleNoticeSignals(me,Boolean(useInputStore.getState().input.vehicleMask&VehicleFlags.BOOST),onNavalDeck(me,state.snapshot));
+    const current=vehicleNoticeSignals(me,Boolean(useInputStore.getState().input.vehicleMask&VehicleFlags.BOOST),onNavalDeck(me));
     for(const notice of vehicleNoticeTransitions(previous,current,newActor)){
       announceGame(notice.text,notice.tone,notice.channel??channelForTone(notice.tone));
     }

@@ -47,7 +47,7 @@ The server replay holds full helm at rest for four seconds, accelerates straight
 
 A separate fifteen-minute drivetrain replay holds full throttle at 90% of rated speed. Hawaii finished with 2,576 of 4,000 L and Louisiana with 15,985 of 24,000 L. Both finished at 87.8 °C. These are gameplay fuel and cooling presets.
 
-Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. Leaving the deck releases the assist. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor. The water surface is flat and still.
+Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. The server sets the deck auto brake indicator while a wheel carries load on the ship. Leaving the deck releases the assist and clears the indicator. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor. The water surface is flat and still.
 
 
 The docked Big E remains a fixed map object. It has no carrier propulsion, buoyancy, pitching deck or moving-parent attachment system. The existing Hawaii/Louisiana solver uses a simplified hull and does not provide full wave simulation. Carrier navigation and helicopter landing behavior must not be inferred from an aerial concept image or this blockout.

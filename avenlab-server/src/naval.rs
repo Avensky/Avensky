@@ -412,6 +412,10 @@ mod tests {
             world.query_pipeline.update(&world.colliders);
             world.apply_vehicle_forces(1.0 / 120.0);
             assert_eq!(world.wheels[&car].iter().any(|wheel| wheel.grounded), supported);
+            assert_eq!(
+                world.vehicles["driver"].vehicle_flags.contains(VehicleStateFlags::DECK_HOLD),
+                supported
+            );
             let x = world.bodies[car].linvel().x;
             if supported {
                 assert!(x > 0.05, "deck motion failed to reach supported car: {x}");
