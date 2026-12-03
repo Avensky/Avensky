@@ -1,0 +1,228 @@
+import {
+  CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial,
+  SRGBColorSpace, Vector3, type Object3D,
+} from "three";
+import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
+import { instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
+import { racingGaugeReadings, type RacingGaugeHealth } from "./racingGauges";
+import type { NativeConsoleNavigationView } from "./nativeConsoleNavigation";
+
+export type NativeConsoleTab = "nav" | "radio" | "car";
+export type NativeConsoleOptions = {
+  tab: NativeConsoleTab;
+  brightness: number;
+  highContrast?: boolean;
+  combatAllowed: boolean;
+  health?: RacingGaugeHealth;
+  units?: "mph" | "kmh";
+  navigation?: NativeConsoleNavigationView;
+  radio?: {
+    powered: boolean; playing: boolean; title: string; artist: string; station: string;
+    track: string; muted: boolean; volume: number;
+  };
+};
+/** Screen UV (top-left origin). DOM input targets share these exact regions;
+ * the source vehicle mesh supplies every visible pixel. */
+export const NATIVE_CONSOLE_REGIONS = {
+  readout: { x: 0, y: 0, width: 1, height: .76 },
+  nav: { x: 0, y: .76, width: 1 / 3, height: .24 },
+  radio: { x: 1 / 3, y: .76, width: 1 / 3, height: .24 },
+  car: { x: 2 / 3, y: .76, width: 1 / 3, height: .24 },
+} as const;
+const WIDTH = 1024, HEIGHT = 480, CONTENT_HEIGHT = HEIGHT * .76;
+const SCREEN = { minX: -.0815363, maxX: .0682518, minY: .671834, maxY: .738714 } as const;
+const percentage = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
+
+/** Bind only the authored head-unit screen (Mesh116's lower 36 vertices).
+ * Its separate upper 12-vertex CD slot keeps the source material. UVs and input
+ * corners derive from this actual screen, not a larger floating overlay plane. */
+export function prepareNativeConsole(root: Object3D) {
+  const mesh = root.getObjectByName("Mesh116__Color_B05_1_0");
+  if (!(mesh instanceof Mesh) || Array.isArray(mesh.material)) return;
+  const sourceGeometry = mesh.geometry, sourceMaterial = mesh.material;
+  const sourceDynamic = mesh.userData.dynamic;
+  const positions = sourceGeometry.getAttribute("position");
+  if (!positions || positions.count !== 48) return;
+  const faceVertices = Array.from({ length: positions.count }, (_, i) => i).filter(i => positions.getY(i) < .741);
+  if (faceVertices.length !== 36) return;
+  const minX = Math.min(...faceVertices.map(i => positions.getX(i))), maxX = Math.max(...faceVertices.map(i => positions.getX(i)));
+  const minY = Math.min(...faceVertices.map(i => positions.getY(i))), maxY = Math.max(...faceVertices.map(i => positions.getY(i)));
+  if (Math.abs(minX - SCREEN.minX) > .001 || Math.abs(maxX - SCREEN.maxX) > .001 ||
+      Math.abs(minY - SCREEN.minY) > .001 || Math.abs(maxY - SCREEN.maxY) > .001) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH; canvas.height = HEIGHT;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const geometry = sourceGeometry.clone();
+  const sourceUV = sourceGeometry.getAttribute("uv");
+  const uv = new Float32Array(positions.count * 2);
+  for (let i = 0; i < positions.count; i++) {
+    const face = positions.getY(i) < .741;
+    uv[2 * i] = face ? (positions.getX(i) - minX) / (maxX - minX) : sourceUV?.getX(i) ?? 0;
+    uv[2 * i + 1] = face ? (positions.getY(i) - minY) / (maxY - minY) : sourceUV?.getY(i) ?? 0;
+  }
+  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geometry.clearGroups();
+  const index = geometry.getIndex(), count = index?.count ?? positions.count;
+  let start = 0, previousMaterial = -1;
+  for (let i = 0; i < count; i += 3) {
+    const face = [0, 1, 2].every(offset => positions.getY(index ? index.getX(i + offset) : i + offset) < .741);
+    const material = face ? 1 : 0;
+    if (material !== previousMaterial) {
+      if (i > start) geometry.addGroup(start, i - start, previousMaterial);
+      start = i; previousMaterial = material;
+    }
+  }
+  geometry.addGroup(start, count - start, previousMaterial);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace; texture.anisotropy = 4;
+  const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
+  mesh.geometry = geometry; mesh.material = [sourceMaterial, material];
+  mesh.userData.dynamic = true;
+  root.updateWorldMatrix(true, true);
+  // The surface is slightly curved across X (<0.5 mm). Fit its actual plane
+  // along Y; the input homography uses these exact UV bounds with no enlargement.
+  const lower = faceVertices.filter(i => positions.getY(i) < minY + .003);
+  const upper = faceVertices.filter(i => positions.getY(i) > maxY - .003);
+  const meanZ = (indices: number[]) => indices.reduce((sum, i) => sum + positions.getZ(i), 0) / indices.length;
+  const lowerZ = meanZ(lower), upperZ = meanZ(upper);
+  const point = (x: number, y: number) => root.worldToLocal(mesh.localToWorld(new Vector3(
+    x, y, lowerZ + (upperZ - lowerZ) * (y - minY) / (maxY - minY),
+  )));
+  const screenCorners = [point(minX, maxY), point(maxX, maxY), point(minX, minY), point(maxX, minY)];
+  let previous: readonly unknown[] | undefined;
+  let illumination = -1, disposed = false;
+  function text(value: string, x: number, y: number, size: number, color = "#f3f7fa", maxWidth = WIDTH - 72) {
+    context!.fillStyle = color; context!.font = `700 ${size}px system-ui, sans-serif`;
+    context!.textAlign = "center"; context!.textBaseline = "middle";
+    context!.fillText(value, x, y, maxWidth);
+  }
+  function line(points: readonly { x: number; z: number }[], px: (x: number) => number, py: (z: number) => number, color: string, width: number) {
+    if (points.length < 2) return;
+    context!.beginPath(); context!.moveTo(px(points[0].x), py(points[0].z));
+    for (const point of points.slice(1)) context!.lineTo(px(point.x), py(point.z));
+    context!.strokeStyle = color; context!.lineWidth = width; context!.lineJoin = "round"; context!.stroke();
+  }
+  function navigation(view: NativeConsoleNavigationView | undefined, units: "mph" | "kmh") {
+    if (!view?.available || view.x === null || view.z === null) {
+      text("NAVIGATION", 512, 135, 72);
+      text("WAITING FOR GPS", 512, 244, 48, "#9eafba");
+      return;
+    }
+    const range = 360, scale = CONTENT_HEIGHT / range;
+    const px = (x: number) => WIDTH / 2 + (x - view.x!) * scale;
+    const py = (z: number) => CONTENT_HEIGHT / 2 + (z - view.z!) * scale;
+    context!.save(); context!.beginPath(); context!.rect(0, 0, WIDTH, CONTENT_HEIGHT); context!.clip();
+    context!.fillStyle = "#111f28"; context!.fillRect(0, 0, WIDTH, CONTENT_HEIGHT);
+    for (const road of view.roads) {
+      if (Math.abs(road.x - view.x) > WIDTH / scale / 2 + road.hx || Math.abs(road.z - view.z) > range / 2 + road.hz) continue;
+      context!.fillStyle = "#425d6d";
+      context!.fillRect(px(road.x - road.hx), py(road.z - road.hz), road.hx * 2 * scale, road.hz * 2 * scale);
+    }
+    for (const block of view.blocks) {
+      if (Math.abs(block.x - view.x) > WIDTH / scale / 2 + block.hx || Math.abs(block.z - view.z) > range / 2 + block.hz) continue;
+      context!.fillStyle = "#26333c";
+      context!.fillRect(px(block.x - block.hx), py(block.z - block.hz), block.hx * 2 * scale, block.hz * 2 * scale);
+    }
+    for (const lane of view.lanes) {
+      if (Math.min(lane.start.x, lane.end.x) > view.x + WIDTH / scale / 2 || Math.max(lane.start.x, lane.end.x) < view.x - WIDTH / scale / 2 ||
+          Math.min(lane.start.z, lane.end.z) > view.z + range / 2 || Math.max(lane.start.z, lane.end.z) < view.z - range / 2) continue;
+      line([lane.start, lane.end], px, py, lane.mode === "road" ? "#829aa6" : "#69bca6", lane.mode === "road" ? 3 : 2);
+    }
+    if (view.route) line(view.route, px, py, "#78e4ff", 9);
+    for (const [point, color] of [[view.objective, "#f6db88"], [view.destination, "#ffc275"]] as const) {
+      if (!point) continue;
+      context!.beginPath(); context!.arc(px(point.x), py(point.z), 12, 0, Math.PI * 2);
+      context!.fillStyle = color; context!.fill();
+    }
+    // Same north-up projection as the full GPS: vehicle forward +Z points down
+    // on the map at yaw zero. Only the car marker turns with authoritative yaw.
+    const angle = (180 - (view.yaw ?? 0)) * Math.PI / 180;
+    const arrow = [[0, -23], [16, 17], [0, 10], [-16, 17]];
+    context!.beginPath();
+    arrow.forEach(([x, y], i) => {
+      const ax = WIDTH / 2 + x * Math.cos(angle) - y * Math.sin(angle), ay = CONTENT_HEIGHT / 2 + x * Math.sin(angle) + y * Math.cos(angle);
+      if (i === 0) context!.moveTo(ax, ay); else context!.lineTo(ax, ay);
+    });
+    context!.closePath(); context!.fillStyle = "#f8fcff"; context!.fill(); context!.strokeStyle = "#07121a"; context!.lineWidth = 5; context!.stroke();
+    context!.fillStyle = "rgba(6,13,19,.9)"; context!.fillRect(0, 0, WIDTH, 72); context!.fillRect(0, CONTENT_HEIGHT - 68, WIDTH, 68);
+    text(view.title.toUpperCase(), 470, 38, 44, "#f3f7fa", 830);
+    text("N", 970, 39, 48, "#a5c2d0", 54);
+    const distance = view.metres === null ? view.destination ? "NO ROUTE" : "TAP TO SET DESTINATION"
+      : view.metres < 8 ? "ARRIVED" : units === "mph" ? view.metres >= 1609.344 ? `${(view.metres / 1609.344).toFixed(1)} MI` : `${Math.round(view.metres * 3.28084)} FT`
+      : view.metres >= 1000 ? `${(view.metres / 1000).toFixed(1)} KM` : `${Math.round(view.metres)} M`;
+    text(distance, 512, CONTENT_HEIGHT - 34, 44, "#b6eafa");
+    context!.restore();
+  }
+  return {
+    screenCorners,
+    update(data: VehicleTelemetry, options: NativeConsoleOptions) {
+      if (disposed) return;
+      const readings = racingGaugeReadings(data, options.combatAllowed, options.health);
+      const gain = instrumentBrightness(options.brightness, readings.powered, !!options.highContrast);
+      if (gain !== illumination) { illumination = gain; material.color.setScalar(gain); }
+      // Cache the pixels of this page, not entire telemetry/radio stores.
+      // Illumination is a material uniform; it needs no canvas/GPU upload.
+      let radioLines: readonly [string, string, string, string] | undefined;
+      let car: { resources: { label: string; value: string; caption: string; color: string }[];
+        engine: string; warning: boolean } | undefined;
+      let key: readonly unknown[];
+      if (options.tab === "nav") key = ["nav", options.navigation?.revision, options.units ?? "mph"];
+      else if (options.tab === "radio") {
+        const radio = options.radio;
+        radioLines = radio?.powered ? [radio.station || "RADIO", radio.title || radio.track || "NO SOURCE",
+          radio.artist || "SELECT A SOURCE",
+          `${radio.playing ? "PLAYING" : "PAUSED"}  ·  ${radio.muted ? "MUTED" : `VOL ${Math.round(Math.max(0, Math.min(1, radio.volume)) * 100)}`}`]
+          : ["RADIO OFF", "RADIO OFF", "TAP TO OPEN RADIO", ""];
+        key = ["radio", ...radioLines];
+      } else {
+        car = {
+          resources: [
+            { label: "NOS", value: percentage(readings.nos), caption: readings.boostActive ? "ACTIVE" : "RESERVE", color: "#7de6ff" },
+            { label: "HP", value: percentage(readings.hp), caption: options.combatAllowed ? "HEALTH" : "CONDITION", color: "#ffd28b" },
+            { label: "ULT", value: percentage(readings.ult), caption: options.combatAllowed ? "BUILDUP" : "UNAVAILABLE", color: "#c6a9ff" },
+          ],
+          engine: `ENGINE ${readings.temperature === null ? "—" : Math.round(readings.temperature)}°C`,
+          warning: readings.temperature !== null && readings.temperature >= data.config.overheatC,
+        };
+        key = ["car", ...car.resources.flatMap(resource => [resource.value, resource.caption]), car.engine, car.warning];
+      }
+      if (previous?.length === key.length && key.every((value, index) => Object.is(value, previous?.[index]))) return;
+      previous = key;
+      context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
+      if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph");
+      else if (radioLines) {
+        text(radioLines[0], 512, 58, 50, "#a6cad9");
+        text(radioLines[1], 512, 156, 86);
+        text(radioLines[2], 512, 246, 48, "#aebfc9");
+        text(radioLines[3], 512, 323, 38, "#8dd6eb");
+      } else if (car) {
+        car.resources.forEach(({ label, value, color, caption }, i) => {
+          const x = WIDTH * (i + .5) / 3;
+          text(label, x, 64, 57, color, 290);
+          text(value, x, 162, 98, "#f3f7fa", 306);
+          text(caption, x, 245, 28, "#aebfc9", 300);
+        });
+        text(car.engine, 512, 322, 45, car.warning ? "#ff987a" : "#aebfc9");
+      }
+      for (const tab of ["nav", "radio", "car"] as const) {
+        const region = NATIVE_CONSOLE_REGIONS[tab], x = region.x * WIDTH, width = region.width * WIDTH;
+        context.fillStyle = options.tab === tab ? "#193849" : "#101e28";
+        context.fillRect(x + 2, CONTENT_HEIGHT + 2, width - 4, HEIGHT - CONTENT_HEIGHT - 2);
+        if (options.tab === tab) { context.fillStyle = "#86e3ff"; context.fillRect(x + 20, HEIGHT - 9, width - 40, 6); }
+        text(tab.toUpperCase(), x + width / 2, CONTENT_HEIGHT + (HEIGHT - CONTENT_HEIGHT) / 2, 58,
+          options.tab === tab ? "#f1fbff" : "#afc3cf", width - 22);
+      }
+      texture.needsUpdate = true;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      mesh.geometry = sourceGeometry; mesh.material = sourceMaterial;
+      if (sourceDynamic === undefined) delete mesh.userData.dynamic;
+      else mesh.userData.dynamic = sourceDynamic;
+      geometry.dispose(); material.dispose(); texture.dispose();
+      canvas.width = canvas.height = 1;
+    },
+  };
+}

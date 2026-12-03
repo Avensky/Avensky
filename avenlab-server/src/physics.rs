@@ -162,7 +162,7 @@ impl PhysicsWorld {
 
     pub fn require_combat_allowed(&self) -> Result<(), String> {
         if self.combat_allowed { Ok(()) }
-        else { Err("Weapons and combat abilities are unavailable in the starter Harbor world.".into()) }
+        else { Err("Weapons and combat abilities are unavailable in this unarmed free-drive world.".into()) }
     }
 
     pub fn set_combat_allowed(&mut self, allowed: bool) {

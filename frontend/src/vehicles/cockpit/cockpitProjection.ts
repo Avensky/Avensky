@@ -1,14 +1,26 @@
 import { create } from "zustand";
-import { Vector3, type Camera, type Object3D } from "three";
+import { Vector3, Vector4, type Camera, type Object3D } from "three";
 
 export type CockpitTarget = "wheel" | "lights" | "wipers" | "cruise" | "instruments" | "console" | "racingGauges";
-export type CockpitRect = { x: number; y: number; width: number; height: number; visible: boolean };
-type Readiness = { player: string | null; active: boolean; wheel: boolean; instruments: boolean; stalks: boolean; console: boolean; consoleReadout: boolean };
-const empty: Readiness = { player: null, active: false, wheel: false, instruments: false, stalks: false, console: false, consoleReadout: false };
+export type CockpitRect = { x: number; y: number; width: number; height: number; visible: boolean;
+  /** Exact projected native face, mapped from the element's local rectangle. */
+  transform?: string;
+  /** Clip interaction without changing the physical center or gesture bounds. */
+  clipPath?: string };
+export type CockpitCapabilities = { wheel: boolean; instruments: boolean; stalks: boolean; console: boolean };
+const targetNames = ["wheel", "lights", "wipers", "cruise", "instruments", "console", "racingGauges"] as const;
+type TargetVisibility = Record<CockpitTarget, boolean>;
+const noTargets: TargetVisibility = { wheel: false, lights: false, wipers: false, cruise: false,
+  instruments: false, console: false, racingGauges: false };
+const noCapabilities: CockpitCapabilities = { wheel: false, instruments: false, stalks: false, console: false };
+type Readiness = CockpitCapabilities & { player: string | null; active: boolean;
+  /** Native screen is large enough for independent invisible tab targets. */
+  consoleReadout: boolean; targets: TargetVisibility };
+const empty: Readiness = { player: null, active: false, ...noCapabilities, consoleReadout: false, targets: noTargets };
 export const useDriverCockpit = create<Readiness>(() => empty);
 const elements = new Map<CockpitTarget, HTMLElement>();
 const rects = new Map<CockpitTarget, CockpitRect>();
-const obstacles = new Map<string, { token: object; rect: CockpitRect }>();
+const obstacles = new Map<string, { token: object; rects: CockpitRect[] }>();
 let owner: object | undefined;
 
 const intersects = (a: CockpitRect, b: CockpitRect) => a.visible && b.visible && a.x < b.x + b.width &&
@@ -18,17 +30,17 @@ const intersects = (a: CockpitRect, b: CockpitRect) => a.visible && b.visible &&
  * Cache layout on mount/resize; projection never reads DOM geometry per frame. */
 export function bindCockpitBlocker(key: string, element: HTMLElement, descendants?: string) {
   const token = {};
-  obstacles.set(key, { token, rect: { x: 0, y: 0, width: 0, height: 0, visible: false } });
+  obstacles.set(key, { token, rects: [] });
   let frame: number | null = null;
   const measure = () => {
     frame = null;
     if (obstacles.get(key)?.token !== token) return;
-    const bounds = [element, ...(descendants ? element.querySelectorAll(descendants) : [])]
+    // A layout ancestor can span the empty space between separate controls.
+    // Only the supplied physical regions block input, never their union box.
+    const bounds = (descendants ? [...element.querySelectorAll(descendants)] : [element])
       .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-    const left = Math.min(...bounds.map(rect => rect.left)), top = Math.min(...bounds.map(rect => rect.top));
-    const right = Math.max(...bounds.map(rect => rect.right ?? rect.left + rect.width)), bottom = Math.max(...bounds.map(rect => rect.bottom ?? rect.top + rect.height));
-    obstacles.set(key, { token, rect: { x: left, y: top, width: right - left, height: bottom - top,
-      visible: element.isConnected && bounds.length > 0 } });
+    obstacles.set(key, { token, rects: bounds.map(rect => ({ x: rect.left, y: rect.top,
+      width: rect.width, height: rect.height, visible: element.isConnected })) });
   };
   const schedule = () => { if (frame === null) frame = window.requestAnimationFrame(measure); };
   const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
@@ -48,9 +60,10 @@ export function bindCockpitBlocker(key: string, element: HTMLElement, descendant
 function apply(element: HTMLElement, rect?: CockpitRect) {
   element.hidden = !rect?.visible;
   if (!rect?.visible) return;
-  element.style.transform = `translate3d(${rect.x}px,${rect.y}px,0)`;
+  element.style.transform = rect.transform ?? `translate3d(${rect.x}px,${rect.y}px,0)`;
   element.style.width = `${rect.width}px`;
   element.style.height = `${rect.height}px`;
+  element.style.clipPath = rect.clipPath ?? "";
 }
 
 /** DOM hit areas follow the rendered model, without updating React at frame rate. */
@@ -59,25 +72,33 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
-export function bindDriverCockpit(player: string) {
+/** Replacement ownership belongs to the prepared local rig, never its projected
+ * screen bounds. Looking away, bumps and resize can hide a hit target without
+ * remounting a legacy wheel, cluster or map on the next frame. */
+export function bindDriverCockpit(player: string, capabilities: CockpitCapabilities) {
   const token = {};
+  const owned = { ...capabilities };
   owner = token;
   return {
-    update(active: boolean, projections: Partial<Record<CockpitTarget, CockpitRect>>, instruments: boolean) {
+    update(active: boolean, projections: Partial<Record<CockpitTarget, CockpitRect>>) {
       if (owner !== token) return;
-      for (const target of ["wheel", "lights", "wipers", "cruise", "instruments", "console", "racingGauges"] as const) {
+      const previous = useDriverCockpit.getState();
+      const visibility = { ...noTargets };
+      for (const target of targetNames) {
         const rect = projections[target];
-        if (rect) rects.set(target, { ...rect, visible: active && rect.visible });
+        visibility[target] = active && Boolean(rect?.visible);
+        if (rect) rects.set(target, { ...rect, visible: visibility[target] });
         else rects.delete(target);
         const element = elements.get(target);
         if (element) apply(element, rects.get(target));
       }
-      const previous = useDriverCockpit.getState();
-      const next = { player, active, wheel: active && Boolean(projections.wheel?.visible),
-        instruments: active && instruments && Boolean(projections.instruments?.visible),
-        console: active && Boolean(projections.console?.visible),
-        consoleReadout: active && Boolean(projections.console?.visible && projections.console.height >= 96),
-        stalks: active && ["lights", "wipers", "cruise"].every(key => projections[key as CockpitTarget]?.visible) };
+      const targets = targetNames.every(target => visibility[target] === previous.targets[target])
+        ? previous.targets : visibility;
+      const next: Readiness = { player, active, wheel: active && owned.wheel,
+        instruments: active && owned.instruments, stalks: active && owned.stalks,
+        console: active && owned.console,
+        consoleReadout: active && owned.console && Boolean(projections.console?.visible &&
+          projections.console.width >= 132 && projections.console.height >= 44 / .24), targets };
       if (Object.keys(next).some(key => next[key as keyof Readiness] !== previous[key as keyof Readiness]))
         useDriverCockpit.setState(next);
     },
@@ -91,46 +112,83 @@ export function bindDriverCockpit(player: string) {
   };
 }
 
-/** The small factory head unit gets three 44px touch targets. Expand around its
- * projected center only while the face is visible and the row clears other
- * controls. A larger face also gets the live readout above the tab row. */
+/** Map a unit square to the four projected screen corners. CSS and the native
+ * surface therefore share the same perspective, including an angled console. */
+function panelTransform(points: readonly { x: number; y: number }[], width: number, height: number) {
+  const [p0, p1, p2, p3] = points;
+  const dx1 = p1.x - p3.x, dx2 = p2.x - p3.x, dx3 = p0.x - p1.x - p2.x + p3.x;
+  const dy1 = p1.y - p3.y, dy2 = p2.y - p3.y, dy3 = p0.y - p1.y - p2.y + p3.y;
+  const determinant = dx1 * dy2 - dx2 * dy1;
+  let g = 0, h = 0;
+  if (Math.abs(dx3) + Math.abs(dy3) > 1e-8) {
+    if (Math.abs(determinant) < 1e-8) return undefined;
+    g = (dx3 * dy2 - dx2 * dy3) / determinant;
+    h = (dx1 * dy3 - dx3 * dy1) / determinant;
+  }
+  const a = p1.x - p0.x + g * p1.x, b = p2.x - p0.x + h * p2.x;
+  const d = p1.y - p0.y + g * p1.y, e = p2.y - p0.y + h * p2.y;
+  const matrix = [a / width, d / width, 0, g / width,
+    b / height, e / height, 0, h / height, 0, 0, 1, 0, p0.x, p0.y, 0, 1];
+  return matrix.every(Number.isFinite) ? `matrix3d(${matrix.join(",")})` : undefined;
+}
+
+/** Native screen hit areas stay on their measured face. They never enlarge or
+ * move off the fascia to make a floating panel fit. A tiny face remains one
+ * deliberate screen-tap; its existing expanded page provides full controls. */
 export function projectCockpitPanel(root: Object3D, camera: Camera, corners: readonly Vector3[],
   viewport: { width: number; height: number }, blocked: readonly CockpitRect[] = []): CockpitRect {
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, inFront = corners.length === 4;
-  for (const point of corners) {
+  const points = corners.map(point => {
     projected.copy(point).applyMatrix4(root.matrixWorld).project(camera);
     inFront &&= projected.z > -1 && projected.z < 1;
     const x = (projected.x + 1) * viewport.width / 2, y = (1 - projected.y) * viewport.height / 2;
     left = Math.min(left, x); right = Math.max(right, x);
     top = Math.min(top, y); bottom = Math.max(bottom, y);
-  }
-  const sourceWidth = right - left, sourceHeight = bottom - top;
-  const width = Math.max(144, sourceWidth), height = sourceHeight >= 96 ? sourceHeight : 44;
-  const centerX = (left + right - width) / 2, centerY = (top + bottom - height) / 2;
-  let x = centerX, y = centerY;
-  const occupied = [...blocked, ...[...obstacles.values()].map(value => value.rect)].filter(rect => rect.visible);
-  const fits = (px: number, py: number) => px >= 0 && py >= 0 && px + width <= viewport.width && py + height <= viewport.height &&
-    !occupied.some(rect => px < rect.x + rect.width && px + width > rect.x && py < rect.y + rect.height && py + height > rect.y);
-  if (!fits(x, y)) {
-    // A 44px stalk may just touch the radio row on a short phone. Keep the
-    // target on its actual fascia while allowing at most 16px of clearance.
-    const xs = [centerX, ...occupied.flatMap(rect => [rect.x - width - 2, rect.x + rect.width + 2])];
-    const ys = [centerY, ...occupied.flatMap(rect => [rect.y - height - 2, rect.y + rect.height + 2])];
-    let distance = Infinity;
-    for (const px of xs) for (const py of ys) {
-      const travel = Math.hypot(px - centerX, py - centerY);
-      if (travel <= 16 && travel < distance && fits(px, py)) { x = px; y = py; distance = travel; }
+    return { x, y };
+  });
+  const width = right - left, height = bottom - top;
+  const transform = inFront && width >= 8 && height >= 8 ? panelTransform(points, width, height) : undefined;
+  const rect: CockpitRect = { x: left, y: top, width, height, transform,
+    visible: Boolean(transform) && Number.isFinite(width) && Number.isFinite(height) &&
+      width <= viewport.width && height <= viewport.height &&
+      left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height };
+  if ([...blocked, ...[...obstacles.values()].flatMap(value => value.rects)].some(blocker => intersects(rect, blocker)))
+    rect.visible = false;
+  return rect;
+}
+
+/** A physical view reservation has no minimum size or UI-blocker filtering.
+ * Clip the measured perimeter-ordered quad to the camera frustum before converting
+ * to pixels, so a partly offscreen mirror reserves only its visible extent. */
+export function projectCockpitKeepout(object: Object3D, camera: Camera, corners: readonly Vector3[],
+  viewport: { width: number; height: number }): CockpitRect {
+  const hidden: CockpitRect = { x: 0, y: 0, width: 0, height: 0, visible: false };
+  if (corners.length !== 4 || !(viewport.width > 0 && viewport.height > 0)) return hidden;
+  let points = corners.map(point => new Vector4(point.x, point.y, point.z, 1)
+    .applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix));
+  if (points.some(point => !point.toArray().every(Number.isFinite))) return hidden;
+  for (const axis of ["x", "y", "z"] as const) for (const side of [-1, 1]) {
+    const clipped: Vector4[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const da = a.w + a[axis] * side, db = b.w + b[axis] * side;
+      if (da >= 0) clipped.push(a);
+      if ((da >= 0) !== (db >= 0)) clipped.push(a.clone().lerp(b, da / (da - db)));
     }
+    points = clipped;
   }
-  return { x, y, width, height,
-    visible: inFront && Number.isFinite(width) && Number.isFinite(height) && sourceWidth >= 48 && sourceHeight >= 16 &&
-      width <= viewport.width * .5 && height <= viewport.height * .5 && left >= 0 && top >= 0 &&
-      right <= viewport.width && bottom <= viewport.height && fits(x, y) };
+  if (points.length < 3 || points.some(point => point.w <= 0)) return hidden;
+  const pixels = points.map(point => ({ x: (point.x / point.w + 1) * viewport.width / 2,
+    y: (1 - point.y / point.w) * viewport.height / 2 }));
+  const x = Math.max(0, Math.min(...pixels.map(point => point.x))), y = Math.max(0, Math.min(...pixels.map(point => point.y)));
+  const width = Math.min(viewport.width, Math.max(...pixels.map(point => point.x))) - x;
+  const height = Math.min(viewport.height, Math.max(...pixels.map(point => point.y))) - y;
+  return { x, y, width, height, visible: width > 0 && height > 0 };
 }
 
 const projected = new Vector3(), edge = new Vector3();
 /** A model-space target must be in front of the eye and visibly on screen.
- * Oversized or offscreen wheel bounds use the existing accessible HUD fallback. */
+ * Oversized or offscreen bounds hide the hit region, not the native cockpit. */
 export function projectCockpitTarget(root: Object3D, camera: Camera, point: Vector3, radius: number,
   viewport: { width: number; height: number }, minimum = 44): CockpitRect {
   projected.copy(point).applyMatrix4(root.matrixWorld).project(camera);
@@ -142,6 +200,82 @@ export function projectCockpitTarget(root: Object3D, camera: Camera, point: Vect
     visible: projected.z > -1 && projected.z < 1 && Number.isFinite(size) &&
       size < viewport.width * .8 && x + size > 0 && x < viewport.width &&
       y + size > 0 && y < viewport.height && projected.y > -1.15 && projected.y < 1 };
-  if ([...obstacles.values()].some(value => intersects(rect, value.rect))) rect.visible = false;
+  if ([...obstacles.values()].some(value => value.rects.some(blocker => intersects(rect, blocker)))) rect.visible = false;
+  return rect;
+}
+
+type Point2 = { x: number; y: number };
+
+function clipPolygon(points: Point2[], axis: "x" | "y", boundary: number, greater: boolean) {
+  const output: Point2[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    const insideA = greater ? a[axis] >= boundary : a[axis] <= boundary;
+    const insideB = greater ? b[axis] >= boundary : b[axis] <= boundary;
+    if (insideA) output.push(a);
+    if (insideA !== insideB) {
+      const fraction = (boundary - a[axis]) / (b[axis] - a[axis]);
+      output.push({ x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction });
+    }
+  }
+  return output;
+}
+
+/** Keep the visible physical wheel usable even when its lower rim is outside
+ * the viewport or under another control. Clip its hit shape, not its element:
+ * TouchStick still measures the full wheel and therefore its real center.
+ * The inscribed polygon never grows beyond the projected rim. */
+export function projectCockpitWheel(root: Object3D, camera: Camera, point: Vector3, radius: number,
+  viewport: { width: number; height: number }): CockpitRect {
+  projected.copy(point).applyMatrix4(root.matrixWorld).project(camera);
+  edge.copy(point).add(new Vector3(radius, 0, 0)).applyMatrix4(root.matrixWorld).project(camera);
+  const size = Math.abs(edge.x - projected.x) * viewport.width;
+  const x = (projected.x + 1) * viewport.width / 2 - size / 2;
+  const y = (1 - projected.y) * viewport.height / 2 - size / 2;
+  const rect: CockpitRect = { x, y, width: size, height: size, visible: false };
+  // Portrait can show most of the wheel while its projected diameter exceeds
+  // the narrow viewport. The visible clipped rim, not a width heuristic,
+  // determines usability; points crossing the eye/near plane still fail closed.
+  if (!(projected.z > -1 && projected.z < 1 && edge.z > -1 && edge.z < 1 &&
+    Number.isFinite(size) && size > 0 && Number.isFinite(x) && Number.isFinite(y))) return rect;
+  const left = Math.max(x, 0), top = Math.max(y, 0);
+  const right = Math.min(x + size, viewport.width), bottom = Math.min(y + size, viewport.height);
+  if (right <= left || bottom <= top) return rect;
+  let regions: CockpitRect[] = [{ x: left, y: top, width: right - left, height: bottom - top, visible: true }];
+  for (const { rects } of obstacles.values()) for (const blocker of rects) {
+    regions = regions.flatMap(region => {
+      if (!intersects(region, blocker)) return [region];
+      const l = Math.max(region.x, blocker.x), t = Math.max(region.y, blocker.y);
+      const r = Math.min(region.x + region.width, blocker.x + blocker.width);
+      const b = Math.min(region.y + region.height, blocker.y + blocker.height);
+      // Disjoint leftovers also handle overlapping blockers without winding
+      // holes accidentally exposing their shared intersection again.
+      return [
+        { x: region.x, y: region.y, width: region.width, height: t - region.y, visible: true },
+        { x: region.x, y: b, width: region.width, height: region.y + region.height - b, visible: true },
+        { x: region.x, y: t, width: l - region.x, height: b - t, visible: true },
+        { x: r, y: t, width: region.x + region.width - r, height: b - t, visible: true },
+      ].filter(part => part.width > 0 && part.height > 0);
+    });
+  }
+  const circle = Array.from({ length: 64 }, (_, i) => {
+    const angle = i * Math.PI / 32;
+    return { x: x + size / 2 * (1 + Math.cos(angle)), y: y + size / 2 * (1 + Math.sin(angle)) };
+  });
+  const paths = regions.flatMap(region => {
+    let polygon = clipPolygon(circle, "x", region.x, true);
+    polygon = clipPolygon(polygon, "x", region.x + region.width, false);
+    polygon = clipPolygon(polygon, "y", region.y, true);
+    polygon = clipPolygon(polygon, "y", region.y + region.height, false);
+    if (polygon.length < 3) return [];
+    const area = Math.abs(polygon.reduce((sum, p, i) => {
+      const next = polygon[(i + 1) % polygon.length];
+      return sum + p.x * next.y - p.y * next.x;
+    }, 0)) / 2;
+    if (area < 1) return [];
+    return [`M${polygon.map(p => `${p.x - x} ${p.y - y}`).join("L")}Z`];
+  });
+  rect.visible = paths.length > 0;
+  if (rect.visible) rect.clipPath = `path("${paths.join(" ")}")`;
   return rect;
 }

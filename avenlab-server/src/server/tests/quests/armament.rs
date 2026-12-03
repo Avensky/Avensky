@@ -36,12 +36,12 @@ async fn starter_harbor_denies_forged_fire_ram_and_abilities_without_spending_or
     for (player, action) in [(&a, "barrage"), (&a, "tank_barrage"), (&a, "dps_guard_boost"), (&b, "dive_shield")] {
         let error = s.handle(player, json!({"action":action,"combat_allowed":true,
             "weapon_entitlement":true,"quest_complete":true,"ultimate_fraction":1})).await.unwrap_err();
-        assert!(error.contains("starter Harbor"), "{action}: {error}");
+        assert!(error.contains("unarmed free-drive"), "{action}: {error}");
     }
     {
         let mut room = runtime.lock().await;
-        assert!(room.physics.start_tank_barrier(&a).unwrap_err().contains("starter Harbor"));
-        assert!(room.physics.launch_health_pack(&a, &[a.clone(),b.clone()].into()).unwrap_err().contains("starter Harbor"));
+        assert!(room.physics.start_tank_barrier(&a).unwrap_err().contains("unarmed free-drive"));
+        assert!(room.physics.launch_health_pack(&a, &[a.clone(),b.clone()].into()).unwrap_err().contains("unarmed free-drive"));
         assert!(room.physics.barrages.is_empty());
         assert!(room.physics.guard_boosts.values().all(|state| state.remaining == 0.0 && state.shield_hp == 0.0));
         assert_eq!(room.physics.vehicles[&a].powertrain.ultimate_fraction, 1.0);
@@ -50,6 +50,33 @@ async fn starter_harbor_denies_forged_fire_ram_and_abilities_without_spending_or
     for (id, profile) in &before.profiles {
         assert_eq!(serde_json::to_value(&after.profiles[id].progression).unwrap(), serde_json::to_value(&profile.progression).unwrap());
     }
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn public_and_player_created_free_drive_start_unarmed_without_changing_saved_loadouts() {
+    let s = server(3, 8);
+    let (driver, identity, _) = client(&s, "Free Drive owner").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    // Direct free drive creates a public mode=None room, independently of Harbor.
+    s.spawn(&driver, "road_precision", "brz").await.unwrap();
+    let public = s.connections.lock().await[&driver].world_id.unwrap();
+    let owned = world(&s, &driver, "Shared Free Drive", "", true).await;
+    let before = serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap();
+    for room_id in [public, owned] {
+        s.handle(&driver, json!({"action":"world_join","world_id":room_id})).await.unwrap();
+        s.spawn(&driver, "road_precision", "brz").await.unwrap();
+        assert!(s.data.lock().await.worlds[&room_id].mode.is_none());
+        assert!(!s.data.lock().await.worlds[&room_id].is_garage_hub());
+        let runtime = s.runtime(&driver).await.unwrap();
+        let mut room = runtime.lock().await;
+        assert!(!room.physics.combat_allowed(), "Free Drive does not imply a roof weapon installation");
+        let setup: Value = serde_json::from_str(&room.physics.map_snapshot_packet(room_id)).unwrap();
+        assert_eq!(setup["data"]["combat_allowed"], false);
+        room.physics.combat_tick(&driver, 1, firing_packet().combat.as_ref());
+        assert!(room.physics.combat_poses.is_empty(), "a remembered client mount cannot create a turret");
+    }
+    assert_eq!(serde_json::to_value(&s.data.lock().await.profiles[profile].progression).unwrap(), before);
     cleanup(s).await;
 }
 

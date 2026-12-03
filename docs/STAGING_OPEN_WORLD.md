@@ -60,12 +60,19 @@ remain planned; the current reader does not establish a complete phone app.
 
 ### Unarmed starter world
 
-The official shared Harbor admits unarmed road cars. Its server-owned combat
-policy denies weapon fire, combat ram and combat abilities, and the accepted
-room setup controls weapon models and HUD visibility. Changing a local loadout
-or map file cannot authorize combat there. Ordinary steering, braking and
-vehicle collision remain available. Existing competitive kits and separate
-combat/editor worlds retain their own policy.
+Open-world and Free Drive rooms (`mode: null`), including official Harbor,
+public map entry and player-created worlds, admit unarmed road cars by default.
+Their server-owned combat policy denies weapon fire, combat ram and combat
+abilities. The accepted room setup controls weapon models and battle HUD
+visibility, including saved layouts. Changing a local mount or map file cannot
+authorize combat there, and entering Free Drive does not erase saved match kits.
+Ordinary steering, braking, nitrous, mechanical health and collision remain
+available. Explicit competitive, skirmish, practice and editor admissions retain
+their existing combat policy.
+
+**Get out** stays beside **Comms**, independently of optional gauges, battle
+widgets and the HUD master switch. It uses the room's advertised walking-vehicle
+list and requires the car to stop before the existing guarded exit request.
 
 A later story mission can introduce compatible vehicle installations. The
 mission grant, installation transaction and supported-chassis catalog are not
@@ -75,7 +82,7 @@ implemented yet. See [story weapon progression](STORY_PROGRESSION.md#unarmed-beg
 
 | Input | Move | Run | Jump | Enter or exit your road car |
 | --- | --- | --- | --- | --- |
-| Phone | Stick up/down moves along facing; left/right turns | Tap Run; tap again to walk | Jump button | Actions → Get out; nearby Get in |
+| Phone | Stick up/down moves along facing; left/right turns | Tap Run; tap again to walk | Jump button | Get out beside Comms; nearby Get in |
 | Keyboard | W/S or up/down moves along facing; A/D or left/right turns | Hold Shift, or use Run | Space | F |
 | Controller | Left stick up/down moves along facing; left/right turns | Press L3 to toggle Run | A | Y |
 

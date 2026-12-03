@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Vector3 } from 'three';
+import { Group, Mesh, MeshStandardMaterial, BoxGeometry, BufferGeometry, Float32BufferAttribute,
+  Uint16BufferAttribute, ShaderLib, Skeleton, SkinnedMesh, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 
@@ -10,18 +11,60 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
     optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
   try {
     const { prepareLocalHeroSeat, createDriverViewMask } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+    const { driverWheelGrip } = await vite.ssrLoadModule('/src/vehicles/drivers/driverSteeringPose.ts');
+    const { readDriverEye, registerDriverHeadView, withDriverHeadVisible } = await vite.ssrLoadModule('/src/vehicles/drivers/driverEye.ts');
+    const { driverEyeFit } = await vite.ssrLoadModule('/src/game/characters/driverFaceRig.ts');
     const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
     for (const sex of ['female', 'male']) for (const vehicle of ['brz', 'ae86']) {
       const { scene: root } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${sex}-rig.json`, 'utf8'), '');
+      root.name = `garage-villager-${sex}`;
+      let sleeve, clothSource, clothShader;
+      if (sex === 'female') {
+        // A small public fixture exercises the post-skinning drape owner,
+        // which a bone-only reach check cannot see when the wrists cross.
+        const joints = [];
+        root.traverse(object => { if (object.isBone) joints.push(object); });
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new Float32BufferAttribute([.23,1.25,.01,.24,1.25,.01,.23,1.26,.01,
+          -.23,1.25,.01,-.24,1.25,.01,-.23,1.26,.01], 3));
+        geometry.setAttribute('skinIndex', new Uint16BufferAttribute(['l','l','l','r','r','r'].flatMap(side =>
+          [joints.findIndex(joint => joint.name === `lowerarm_${side}`),0,0,0]), 4));
+        geometry.setAttribute('skinWeight', new Float32BufferAttribute(Array.from({length:6}, () => [1,0,0,0]).flat(), 4));
+        sleeve = new SkinnedMesh(geometry, new MeshStandardMaterial({name:'MAT_ClothUpper'}));
+        sleeve.name = 'CLOTH_ARMS_SLEEVES'; root.add(sleeve);
+        root.updateMatrixWorld(true); sleeve.bind(new Skeleton(joints));
+        clothSource = Object.fromEntries(Object.entries(geometry.attributes).map(([key, attribute]) => [key, Array.from(attribute.array)]));
+      }
       const frame = new Group(); frame.add(root);
+      // First seating can happen while the car is already pitched and moving.
+      // Eye and rim targets are still measured in the authored source frame.
+      if (sex === 'male') { frame.position.set(5, 2, -7); frame.rotation.set(.08, .7, -.03); }
+      frame.updateWorldMatrix(true, true);
       const point = name => frame.worldToLocal(root.getObjectByName(name).getWorldPosition(new Vector3()));
       const standing = point('head'), rest = root.position.clone();
-      const seat = prepareLocalHeroSeat(root, vehicle);
+      const shoulderRest = ['l', 'r'].map(side => {
+        const joint = root.getObjectByName(`clavicle_${side}`);
+        return [joint, joint.quaternion.clone()];
+      });
+      const actorId = `${sex}-${vehicle}`;
+      const face = driverEyeFit(root), head = root.getObjectByName('head');
+      const eyeInHead = head.worldToLocal(root.localToWorld(new Vector3(0, face.y, face.z)));
+      const seat = prepareLocalHeroSeat(root, vehicle, undefined, actorId);
       assert(seat, `${sex}/${vehicle} has all required authored joints`);
+      if (sleeve) {
+        clothShader = { ...ShaderLib.standard, uniforms: {} };
+        sleeve.material.onBeforeCompile(clothShader, {});
+        assert.match(clothShader.vertexShader, /dot\(skinWeight, vec4\(garageArmSide/,
+          'sleeve ownership follows the immutable joint palette when wrists cross');
+        assert.doesNotMatch(clothShader.vertexShader, /leftDistance|rightDistance/);
+      }
       const hip = point('thigh_l').lerp(point('thigh_r'), .5), station = GARAGE_STATIONS[vehicle];
       assert(Math.abs(hip.x - station.seat[0]) < .002, `${sex}/${vehicle} stays on the actual driver side`);
       assert(Math.abs(hip.z - station.seat[2]) < .003, `${sex}/${vehicle} uses calibrated seat depth`);
       const seatedHead = point('head');
+      const actualEye = frame.worldToLocal(head.localToWorld(eyeInHead));
+      assert(actualEye.distanceTo(new Vector3(...readDriverEye(actorId, vehicle))) < 1e-8, 'eye is measured from this actual head and face calibration');
+      assert(Math.abs(actualEye.x - station.seat[0]) < .00001, 'eye stays on the actual driver side');
       assert(seatedHead.y < station.roof - .10, `${sex}/${vehicle} head stays under roof`);
       assert(standing.y - seatedHead.y > .25);
       for (const side of ['l', 'r']) {
@@ -35,8 +78,75 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
       for (let i = 0; i < 300; i++) seat.update(i % 2 === 0);
       assert(point('head').distanceTo(seatedHead) < .001, 'body follows vehicle without rerunning IK');
       bones.forEach(([bone, before]) => assert(bone.quaternion.equals(before)));
+      if (vehicle === 'brz') {
+        const axis = new Vector3(0, 1, station.tilt).normalize().cross(new Vector3(1, 0, 0));
+        const center = new Vector3(...station.rim), turn = new Quaternion();
+        const neutral = bones.map(([bone]) => [bone, bone.quaternion.clone()]);
+        for (const steer of [0, .15, 2/9, .25, 1/3, 4/9, .5, 2/3, .75, 5/6, 1, -.75, -1, -.25, 0]) {
+          seat.update(true, steer);
+          let holding = 0;
+          for (const [side, sign] of [['l', 1], ['r', -1]]) {
+            const pose = driverWheelGrip(steer, side);
+            turn.setFromAxisAngle(axis, pose.angle);
+            const target = new Vector3(sign, 0, 0).applyQuaternion(turn).multiplyScalar(station.radius + .036)
+              .add(center).addScaledVector(axis, .025 * pose.release);
+            const actual = point(`middle_01_${side}`);
+            assert(actual.distanceTo(target) < .002, `${sex}/${side} reaches its physical grip or released return at ${steer}`);
+            if (pose.release < 1e-6) {
+              holding++;
+              assert(Math.abs(actual.clone().sub(center).dot(axis)) < .002, 'the holding knuckle stays in the real rim plane');
+            } else if (pose.release > .99) {
+              assert(actual.clone().sub(center).dot(axis) > .023, 'the returning hand visibly clears the rim instead of sliding a closed grip');
+            }
+          }
+          assert(holding >= 1, 'one hand keeps physical contact throughout every shuffle');
+          if (steer === 0 || Math.abs(steer) === 1) assert.equal(holding, 2, 'both hands grip at center and full lock');
+          assert(point('head').distanceTo(seatedHead) < 1e-8, 'steering never moves the head/camera');
+          assert.deepEqual(readDriverEye(actorId, vehicle), seat.eye, 'the published settled eye does not follow animated joints');
+          if (clothShader) for (const [uniform, name] of [['garageLeftElbow','lowerarm_l'], ['garageLeftWrist','hand_l'],
+            ['garageRightElbow','lowerarm_r'], ['garageRightWrist','hand_r']]) {
+            assert(clothShader.uniforms[uniform].value.distanceTo(point(name)) < 1e-8,
+              `${uniform} follows the final steering pose at ${steer}, not the initial garage grip`);
+          }
+        }
+        neutral.forEach(([bone, before]) => assert(bone.quaternion.clone().normalize().angleTo(before.clone().normalize()) < .00001,
+          `returning to center restores ${bone.name} without accumulated twist`));
+        // Test both phase boundaries with the real joints. A fixed contact can
+        // pass reach tests while taking the upper arm through the driver's eye;
+        // the return must stay continuous and the raised elbow must stay low.
+        let previous = neutral.map(([bone]) => bone.quaternion.clone());
+        const contact = new Map();
+        const sweep = [...Array.from({length:241}, (_,i) => i/240),
+          ...Array.from({length:480}, (_,i) => 1-(i+1)/240), ...Array.from({length:240}, (_,i) => -1+(i+1)/240)];
+        for (const steer of sweep) {
+          seat.update(true, steer);
+          neutral.forEach(([bone], index) => {
+            const rotation = bone.quaternion.clone().normalize();
+            assert(rotation.angleTo(previous[index].normalize()) < .12, `${bone.name} has no shuffle jump at ${steer}`);
+            previous[index] = rotation;
+          });
+          for (const side of ['l', 'r']) {
+            assert(point(`lowerarm_${side}`).y < actualEye.y - .25, 'shuffle keeps the upper sleeve below the seated eye');
+            const pose = driverWheelGrip(steer, side), actual = point(`middle_01_${side}`), before = contact.get(side);
+            if (pose.release < 1e-6 && before?.release < 1e-6) {
+              const expected = before.point.clone().sub(center).applyAxisAngle(axis, -(steer-before.steer)*3*Math.PI/4).add(center);
+              assert(actual.distanceTo(expected) < .003, 'a closed grip follows the same physical wheel point instead of sliding');
+            }
+            contact.set(side, {point:actual,release:pose.release,steer});
+          }
+        }
+        seat.update(true, 1);
+      }
       seat.stop(); assert(root.position.distanceTo(rest) < .001);
+      shoulderRest.forEach(([joint, before]) => assert(joint.quaternion.equals(before), 'leaving at full lock restores authored clavicles for walking'));
+      assert.equal(readDriverEye(actorId, vehicle), undefined, 'walking/actor disposal releases the seated eye');
       assert(!frame.getObjectByName('local-hero-seat-frame'));
+      if (sleeve) {
+        assert.equal(clothShader.uniforms.garageLap.value, 0, 'exit restores ordinary walking cloth');
+        assert.deepEqual(Object.fromEntries(Object.entries(sleeve.geometry.attributes).map(([key, attribute]) => [key, Array.from(attribute.array)])),
+          clothSource, 'cockpit fitting never changes authored vertex or skin streams');
+        sleeve.skeleton.dispose(); sleeve.geometry.dispose(); sleeve.material.dispose();
+      }
     }
     const root = new Group(), hair = new Group(); hair.name = 'fitted-custom-hair';
     const head = new Mesh(new BoxGeometry(), new MeshStandardMaterial()); head.name = 'HEAD_FACE4';
@@ -45,6 +155,15 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
     root.add(head, body, hair, hiddenHat);
     const view = createDriverViewMask(root, hair);
     view.update(true); assert(!head.visible); assert(!hair.visible); assert(body.visible);
+    let renders = 0;
+    const releaseView = registerDriverHeadView('masked-driver', view.withHeadVisible);
+    withDriverHeadVisible('masked-driver', () => { renders++; assert(head.visible); assert(hair.visible); assert(!hiddenHat.visible); });
+    assert.equal(renders, 1); assert(!head.visible); assert(!hair.visible); assert(body.visible);
+    assert.throws(() => view.withHeadVisible(() => { assert(head.visible); throw new Error('secondary-render-failed'); }), /secondary-render-failed/);
+    assert(!head.visible); assert(!hair.visible); assert(!hiddenHat.visible);
+    withDriverHeadVisible('unmounted-driver', () => { renders++; });
+    assert.equal(renders, 2, 'a missing mirror actor runs the render exactly once');
+    releaseView();
     view.update(false); assert(head.visible); assert(hair.visible); assert(!hiddenHat.visible);
     view.update(true); view.restore(); assert(head.visible); assert(body.visible);
     for (const mesh of [head, body]) { mesh.geometry.dispose(); mesh.material.dispose(); }

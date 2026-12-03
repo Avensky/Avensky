@@ -34,6 +34,7 @@
 }
 /* Transparent vehicle artwork sits inside the beveled perimeter meter. */
 .future-identity {grid-area:1/4;position:relative;width:var(--portrait);height:var(--portrait);}
+.futuristic-hud[data-armed=false] {grid-template-columns:minmax(0,1fr) auto clamp(36px,8.2cqw,52px);}
 .future-identity .hero-portrait-art {position:absolute;inset:3% 4% 6%;width:auto;aspect-ratio:auto;overflow:visible;background:none;}
 .future-identity .hero-portrait-art img {display:block;width:100%;height:100%;object-fit:contain;transform:scale(1.17);}
 .teammate-hud .hero-portrait-art {display:block;position:relative;overflow:hidden;background:transparent;}

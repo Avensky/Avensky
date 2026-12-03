@@ -226,7 +226,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       updateVehicleGlass(glassMaterials.current, camMode === "FIRST_PERSON",
         1 - Math.exp(-8 * Math.max(0, delta)));
     }
-  });
+  }, -20);
 
   return (
     <>

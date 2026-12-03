@@ -10,35 +10,51 @@ import { useHubStore } from "../../game/hub/hubStore";
 import { useCombatStore } from "../../combat/combatStore";
 import { combatAllowed } from "../../combat/combatCapability";
 import { startVehicleTelemetry, useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
+import { useMapTelemetryStore } from "../../store/telemetry/mapTelemetry";
+import { useWorldStore } from "../../store/world/worldStore";
+import { useNavigationStore } from "../../store/world/navigationStore";
+import { useRadioStore } from "../../store/radio/radioStore";
+import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { prepareBrzHardware } from "../../game/preview/brzHardware";
-import { GARAGE_STATIONS, garageControlTargets } from "../../game/preview/garageStations";
 import { bindWindshieldSurface, getDriverWiperSweep } from "../../effects/windshieldSurface";
 import { useCockpitView } from "../../ui/Cockpit/cockpitView";
-import { bindDriverCockpit, projectCockpitPanel, projectCockpitTarget } from "./cockpitProjection";
+import { bindDriverCockpit, projectCockpitPanel, projectCockpitTarget, projectCockpitWheel, projectCockpitKeepout } from "./cockpitProjection";
+import { bindCockpitKeepout } from "./cockpitKeepouts";
 import { prepareBrzSteering } from "./brzCockpitRig";
 import { prepareBrzInstruments } from "./brzInstruments";
+import { prepareBrzColumnTargets } from "./brzColumnTargets";
 import { prepareRacingGauges } from "./racingGauges";
+import { prepareNativeConsole } from "./nativeConsole";
+import { createNativeConsoleNavigation } from "./nativeConsoleNavigation";
+import { prepareBrzRearViewMirror } from "./rearViewMirror";
+import { sampleDriverSteering } from "../drivers/driverSteering";
+import { withDriverHeadVisible } from "../drivers/driverEye";
+import { combatHealth } from "../../ui/FuturisticHUD/resourceModel";
 
-const station = GARAGE_STATIONS.brz;
-if (station.kind !== "wheel") throw new Error("BRZ cockpit requires a wheel station");
-const targets = garageControlTargets(station);
 const cluster = new Vector3(.36, .76, .44);
-// Measured corners of the full model's radio face. Keep hit targets in that
-// model frame so camera reframing and the chassis share one presentation.
-const consoleCorners = [[.125, .755, .386], [-.12, .755, .386],
-  [.125, .665, .360], [-.12, .665, .360]].map(point => new Vector3(...point));
-const gaugeCorners = [[.156, .831, .389], [-.154, .831, .389],
-  [.156, .757, .369], [-.154, .757, .369]].map(point => new Vector3(...point));
 
 function prepareCockpit(model: Object3D, player: string) {
   const steering = prepareBrzSteering(model);
   const instruments = prepareBrzInstruments(model);
+  const column = prepareBrzColumnTargets(model);
   const hardware = prepareBrzHardware(model as Group);
   const gauges = prepareRacingGauges(model);
+  const console = prepareNativeConsole(model);
+  const navigation = createNativeConsoleNavigation();
+  const mirror = prepareBrzRearViewMirror(model);
+  const keepout = bindCockpitKeepout("mirror");
+  const gaugeKeepout = bindCockpitKeepout("racing-gauges");
+  const consoleKeepout = bindCockpitKeepout("console");
+  const gaugePerimeter = [0, 1, 3, 2].map(index => gauges.gaugeCorners[index]);
+  const consolePerimeter = console && [0, 1, 3, 2].map(index => console.screenCorners[index]);
+  const mirrorEye = new Vector3(), eye: [number, number, number] = [0, 0, 0];
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
-  const projection = bindDriverCockpit(player);
-  return { steering, instruments, hardware, gauges, projection,
-    dispose() { projection.dispose(); glass(); gauges.dispose(); hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
+  const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
+    stalks: Boolean(column), console: Boolean(console) });
+  return { steering, instruments, column, hardware, gauges, console, navigation, mirror, keepout,
+    gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
+    dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass(); mirror?.dispose(); console?.dispose(); gauges.dispose();
+      hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
 
 function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
@@ -49,38 +65,67 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
   }, [model, player]);
   useEffect(startVehicleTelemetry, []);
 
-  useFrame(({ camera, size }) => {
+  // Body/actor transforms run at -20, seated pose at -10 and the camera at -1.
+  // Project after those updates so each target follows this frame's image.
+  useFrame(({ camera, size, clock }) => {
     const current = rig.current;
     if (!current) return;
     const preferences = usePreferencesStore.getState();
     const presentation = useCockpitView.getState();
     const network = useNetworkStore.getState();
     const ui = useUIStore.getState(), game = useGameStore.getState();
-    const active = presentation.integrated && network.playerId === player && network.connected &&
+    const driverView = network.playerId === player && network.connected &&
       game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
       !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
-    current.steering?.update(useInputStore.getState().input.steer);
+    const active = presentation.integrated && driverView;
+    current.steering?.update(sampleDriverSteering(player, "brz", useInputStore.getState().input.steer, clock.elapsedTime));
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
+    const armed = combatAllowed();
+    const health = combatHealth(network.connected ? network.getMe() : null);
     if (game.camera === "FIRST_PERSON") current.instruments?.update(data, {
       units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
-    current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: combatAllowed(),
-      brightness: preferences.dashboardBrightness, visible: active && preferences.hudGroups.gauges });
+    current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
+      brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
+      visible: active && preferences.hudGroups.gauges });
+    if (driverView && current.console) {
+      const navigation = useNavigationStore.getState();
+      current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
+        highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
+        radio: useRadioStore.getState(), navigation: presentation.consoleTab === "nav"
+          ? current.navigation.sample(useWorldStore.getState().map,
+          useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
+          destroyedAssetKey(network.snapshot?.asset_health)) : undefined });
+    }
     model.updateWorldMatrix(true, false);
+    // lookAt/rotateX change the camera quaternion after their internal matrix
+    // read. Projection runs before WebGLRenderer refreshes the camera itself.
+    camera.updateMatrixWorld(true);
+    camera.getWorldPosition(current.mirrorEye);
+    model.worldToLocal(current.mirrorEye).toArray(current.eye);
+    current.mirror?.update({ active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
+      eye: current.eye, withDriverVisible: render => withDriverHeadVisible(player, render) });
+    current.mirror?.mirror.updateWorldMatrix(true, false);
+    current.keepout.update(driverView && current.mirror
+      ? projectCockpitKeepout(current.mirror.mirror, camera, current.mirror.frameCorners, size) : undefined);
+    current.gaugeKeepout.update(active && preferences.hudGroups.gauges
+      ? projectCockpitKeepout(model, camera, current.gaugePerimeter, size) : undefined);
+    current.consoleKeepout.update(driverView && current.consolePerimeter
+      ? projectCockpitKeepout(model, camera, current.consolePerimeter, size) : undefined);
     const project = (point: Vector3, radius: number, minimum?: number) => projectCockpitTarget(model, camera, point, radius, size, minimum);
     const controls = active ? {
-      wheel: current.steering && project(current.steering.center, .153, 80),
-      lights: project(targets.signal, .025),
-      wipers: project(targets.wipers, .025),
-      cruise: project(targets.cruise, .022),
+      wheel: current.steering && projectCockpitWheel(model, camera, current.steering.center, .153, size),
+      lights: current.column?.lights && project(current.column.lights, .025),
+      wipers: current.column?.wipers && project(current.column.wipers, .025),
+      cruise: current.column?.cruise && project(current.column.cruise, .022),
       instruments: project(cluster, .035),
     } : {};
     const blocked = Object.values(controls).filter(rect => rect != null);
-    const console = active && presentation.centerConsole
-      ? projectCockpitPanel(model, camera, consoleCorners, size, blocked) : undefined;
+    const console = active && presentation.centerConsole && current.console
+      ? projectCockpitPanel(model, camera, current.console.screenCorners, size, blocked) : undefined;
     const racingGauges = active && preferences.hudGroups.gauges
-      ? projectCockpitPanel(model, camera, gaugeCorners, size, [...blocked, ...(console ? [console] : [])]) : undefined;
-    current.projection.update(active, { ...controls, console, racingGauges }, Boolean(current.instruments));
+      ? projectCockpitPanel(model, camera, current.gauges.gaugeCorners, size, [...blocked, ...(console ? [console] : [])]) : undefined;
+    current.projection.update(active, { ...controls, console, racingGauges });
   });
   return null;
 }

@@ -12,6 +12,7 @@ import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
 import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
 import { modelOffset } from "../vehicles/tools/roadLamps";
+import { readDriverEye } from "../vehicles/drivers/driverEye";
 
 type PlayerCameraControlsProps = {
   playerId: string;
@@ -128,7 +129,8 @@ export function PlayerCameraControls({
       // Keep the authored eye in the same GLB frame as the hero/car at every
       // displayed pose, including a late full-rig alignment report or tuning.
       modelOffset(cameraPose, modelTranslation.current);
-      translateSourceCamera(offset, targetOffset, modelTranslation.current, sourcePosition.current, sourceTarget.current);
+      translateSourceCamera(offset, targetOffset, modelTranslation.current, sourcePosition.current, sourceTarget.current,
+        firstPerson ? readDriverEye(playerId, cameraPose.vehicle_id) : undefined);
     }
     follower.current!.update(
       cameraPose,
@@ -161,6 +163,10 @@ export function PlayerCameraControls({
     if(shell!==undefined){if(recoil.current.shot>=0&&shell!==recoil.current.shot)recoil.current.kick=1;recoil.current.shot=shell;}
     recoil.current.kick=Math.max(0,recoil.current.kick-delta*4);
     if(!reducedMotion)camera.rotateX(recoil.current.kick*.035);
+    // Native cockpit projection/mirrors run next, before Three's main render.
+    // lookAt refreshes the old world matrix before changing the quaternion;
+    // commit the final orientation here so hit targets use this same frame.
+    camera.updateMatrixWorld(true);
   }, -1);
   return null;
 }

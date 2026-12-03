@@ -88,8 +88,8 @@ export function BrightnessPage() {
         <button type="button" aria-pressed={centerConsole} onClick={() => useCockpitView.setState({ centerConsole: !centerConsole })}>
           CENTER CONSOLE DISPLAY
         </button>
-        <p>The center display has NAV, RADIO and CAR pages. Select a page, then tap its readout for full controls. Floating widgets return when the console is out of view or too small.</p>
-        <p>Racing gauges sit flush beside the center vents. Car condition, engine temperature and nitrous use the car’s readings. Special appears in combat modes.</p>
+        <p>The vehicle’s center screen has NAV, RADIO and CAR pages. Tap the screen for full controls; selecting GPS, Console or Drive there also selects the screen’s page. Turn this display off to use floating navigation and radio widgets.</p>
+        <p>Three racing gauges sit directly above the center vents: NOS, HP and ULT. HP shows car condition in an unarmed room and vehicle health in combat. ULT stays unavailable until the room allows combat. The Car page also shows engine temperature.</p>
       </fieldset>
       <div className="dashboard-preview" aria-label="Dashboard preview">
         <Dashboard />

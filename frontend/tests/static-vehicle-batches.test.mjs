@@ -166,6 +166,20 @@ test('UV storage type, attribute class, normalization, item size and GPU type bo
   }
 });
 
+test('native BRZ head-unit screen and cluster retain identity before runtime instrument preparation', () => {
+  const root = new Group(), material = new MeshStandardMaterial(); material.name = 'Color_B05_1';
+  const add = name => { const mesh = new Mesh(triangle(), material); mesh.name = name; root.add(mesh); return mesh; };
+  const screen = add('Mesh116__Color_B05_1_0'), cluster = add('Mesh127__Color_A08_5_0');
+  const first = add('static-trim-a'), second = add('static-trim-b');
+  const result = batchStaticVehicleMeshes(root);
+  assert.equal(result.stats.savedDrawRanges, 1);
+  assert.equal(root.getObjectByName(screen.name), screen); assert.equal(screen.parent, root);
+  assert.equal(root.getObjectByName(cluster.name), cluster); assert.equal(cluster.parent, root);
+  assert.equal(first.parent, null); assert.equal(second.parent, null);
+  result.dispose();
+  assert.deepEqual(root.children, [screen, cluster, first, second]);
+});
+
 test('dynamic UV usage remains outside static batching', () => {
   const root = new Group(), material = new MeshStandardMaterial();
   for (let i = 0; i < 2; i++) {
@@ -282,7 +296,10 @@ test('derived buffers are shared only while in use and cleanup never disposes so
 });
 
 for (const model of ['brz', 'ae86']) test(`installed ${model} preserves authored parts and triangle counts while reducing only compatible ranges`, async t => {
-  const path = new URL(`../public/models/vehicles/land/sports-cars/${model}/model.glb`, import.meta.url);
+  // Keep privately installed source assets outside the public checkout when
+  // running the complete geometry audit locally.
+  const path = process.env[`AVENSKY_${model.toUpperCase()}_MODEL_PATH`]
+    ?? new URL(`../public/models/vehicles/land/sports-cars/${model}/model.glb`, import.meta.url);
   const bytes = await readFile(path).catch(() => null);
   if (bytes?.toString('ascii', 0, 4) !== 'glTF') return t.skip('Real asset is not installed; materialize with Git LFS');
   const { scene, animations } = await loadVehicleGeometry(bytes);
@@ -308,7 +325,11 @@ for (const model of ['brz', 'ae86']) test(`installed ${model} preserves authored
   }
   if (model === 'brz') {
     assert.ok(batch.stats.savedDrawRanges > 50, 'real BRZ must have a meaningful draw-range reduction');
-    assert.equal(batch.stats.geometryBytes, 16_125_666, 'exact UV aliases eliminate seven redundant streams');
+    assert.equal(batch.stats.geometryBytes, 14_482_038, 'exact UV aliases eliminate seven redundant streams; native instruments, column and mirror remain independent');
+    assert.ok(visual.root.getObjectByName('Mesh116__Color_B05_1_0'), 'the source screen survives batching for its runtime texture owner');
+    assert.ok(visual.root.getObjectByName('Mesh127__Color_A08_5_0'), 'the source cluster survives batching for its runtime texture owner');
+    assert.ok(visual.root.getObjectByName('Mesh119_black1_0'), 'the source column survives for measured stalk targets');
+    assert.ok(visual.root.getObjectByName('Mesh125_black1_0'), 'the source mirror housing survives for physical articulation');
     for (const mesh of batched(visual.root)) for (const name of ['uv1', 'uv2', 'uv3', 'texcoord_4', 'texcoord_5', 'texcoord_6', 'texcoord_7'])
       assert.equal(mesh.geometry.getAttribute(name), mesh.geometry.getAttribute('uv'), `${mesh.material.name} ${name}`);
   }

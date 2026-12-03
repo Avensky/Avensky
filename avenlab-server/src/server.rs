@@ -381,7 +381,10 @@ impl Server {
                 .await
                 .map_err(|_| "Could not load the world.")??;
             loaded.physics.set_tire_thermals(world.tire_thermals);
-            loaded.physics.set_combat_allowed(!world.is_garage_hub());
+            // Mode-less rooms are public/shared or player-created Free Drive.
+            // Entering one never installs the roof kit remembered from a match.
+            // Explicit battle, practice and editor admissions retain their kits.
+            loaded.physics.set_combat_allowed(world.mode.is_some());
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };

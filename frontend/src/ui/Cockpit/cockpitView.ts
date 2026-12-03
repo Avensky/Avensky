@@ -19,8 +19,9 @@ export const useCockpitView = create<CockpitViewState>()(persist(() => ({
   storage: createJSONStorage(() => localStorage),
   merge: (saved, current): CockpitViewState => {
     const value = saved && typeof saved === "object" ? saved as Partial<CockpitViewState> : {};
-    // Older previews saved raised dash/pillar pods. The approved recessed
-    // console replaces either mount while retaining the user's display choice.
+    // Keep the saved "console" ID for the physical center stack. Native racing
+    // gauges now sit above its restored vents; old pillar/dash choices migrate
+    // without changing integration or display preferences.
     return { ...current, integrated: value.integrated !== false, gaugePlacement: "console",
       centerConsole: value.centerConsole !== false,
       consoleTab: value.consoleTab === "radio" || value.consoleTab === "car" ? value.consoleTab : "nav" };

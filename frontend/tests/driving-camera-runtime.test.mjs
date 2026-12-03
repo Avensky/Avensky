@@ -5,6 +5,8 @@ import { createRoot, extend } from "@react-three/fiber";
 import { JSDOM } from "jsdom";
 import * as THREE from "three";
 import { createServer } from "vite";
+import { readFile } from "node:fs/promises";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 // Exercise the production camera owner tree. Keeping PerspectiveCamera,
 // PlayerCameraControls and OrbitControls real catches camera ownership/order
@@ -23,7 +25,7 @@ test("production driving camera follows a translated and rotated vehicle across 
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   }
-  let vite, renderer;
+  let vite, renderer, seated;
   try {
     vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
     const { default: Cameras } = await vite.ssrLoadModule("/src/effects/Cameras.tsx");
@@ -37,6 +39,9 @@ test("production driving camera follows a translated and rotated vehicle across 
     const { useSocialStore: social } = await vite.ssrLoadModule("/src/store/social/socialStore.ts");
     const { useCombatStore: combat } = await vite.ssrLoadModule("/src/combat/combatStore.ts");
     const { useVisualAlignmentStore: alignment } = await vite.ssrLoadModule("/src/store/presentation/visualAlignmentStore.ts");
+    const { starterDriverCameraPreset } = await vite.ssrLoadModule("/src/utils/starterDriverCamera.ts");
+    const { prepareLocalHeroSeat } = await vite.ssrLoadModule("/src/vehicles/drivers/localHeroSeat.ts");
+    const { readDriverEye } = await vite.ssrLoadModule("/src/vehicles/drivers/driverEye.ts");
     const rotation = (pitch, yaw, roll = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, "YXZ")).toArray();
     const collider = { chassis_half_extents: [.89, .35, 2.12], chassis_offset: [0, 0, 0], wheel_radius: .34, wheel_count: 4, nominal_wheel_center_y: .34 };
     let entity = { id: "driver", kind: "vehicle", room_id: 7, vehicle_id: "brz", collider,
@@ -82,13 +87,31 @@ test("production driving camera follows a translated and rotated vehicle across 
     };
     await frames(); report("default initial");
     close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
-    const eye = [.03 + sourceTranslation[0], .98 + sourceTranslation[1], -.10 + sourceTranslation[2]];
-    const forward = new THREE.Vector3(0, -Math.tan(8 * Math.PI / 180), 1).normalize().toArray();
+    const fallback = starterDriverCameraPreset("FIRST_PERSON", "brz");
+    let eye = fallback.offset.map((value, index) => value + sourceTranslation[index]);
+    const pitch = 15 * Math.PI / 180, yaw = -11 * Math.PI / 180;
+    const forward = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
     await act(async () => game.setState({ camera: "FIRST_PERSON" }));
     await frames(); report("first-person switch first frame");
     await t.test("entering first person places the eye in the cabin on its first frame", () => {
       close(localEye(), eye, "first-person switch must not glide through the chassis");
-      close(localLook(), forward, "first-person view faces the vehicle's authored forward direction");
+      close(localLook(), forward, "first-person view retains the authored console yaw and downward pitch");
+    });
+    await t.test("the selected rig's measured eye replaces the fallback and stays still throughout real steering poses", async () => {
+      const { scene: hero } = await new GLTFLoader().parseAsync(await readFile('tests/fixtures/villager-male-rig.json', 'utf8'), '');
+      hero.name = 'garage-villager-male';
+      const sourceFrame = new THREE.Group(); sourceFrame.add(hero);
+      seated = prepareLocalHeroSeat(hero, 'brz', undefined, entity.id);
+      assert(seated?.eye, 'actual seated rig publishes its calibrated eye');
+      eye = seated.eye.map((value, index) => value + sourceTranslation[index]);
+      assert(Math.abs(seated.eye[0] - .36) < .00001, 'camera is in the actual left-side driver, not centered in the car');
+      assert(Math.abs(seated.eye[1] - fallback.offset[1]) > .02, 'the selected taller rig is actually used');
+      for (const steer of [0, .25, .5, 1, -.5, -1, 0]) {
+        seated.update(true, steer);
+        await frames();
+        close(localEye(), eye, `the seated head is stable through ${steer} steering`);
+        close(localLook(), forward, 'arm motion does not change the view direction');
+      }
     });
     await frames(180); report("first-person settled");
     close(localEye(), eye, "first-person source-model eye resolves into chassis space");
@@ -165,10 +188,12 @@ test("production driving camera follows a translated and rotated vehicle across 
     await act(async () => alignment.setState({ reports: { driver: { model: "ae86", offset: [-.04, -.81, .07] } } }));
     await move({ vehicle_id: "ae86", position: [-1180, 51, 1392], rotation: rotation(-.08, -2.1, .04) });
     report("first-person immediately after changing vehicle model");
-    const ae86Eye = [-.397 - .04, 1.05 - .81, .08 + .07];
+    const ae86Eye = starterDriverCameraPreset("FIRST_PERSON", "ae86").offset.map((value, index) => value + [-.04, -.81, .07][index]);
     await t.test("changing vehicle identity selects the new driver's seat without crossing cabins", () => {
       close(localEye(), ae86Eye, "AE86 starts at its own authored eye on the first frame");
+      assert.equal(readDriverEye(entity.id, 'ae86'), undefined, 'the previous BRZ actor cannot supply another vehicle eye');
     });
+    seated.stop(); seated = undefined;
     await move({ position: [-1160, -3, 1420], rotation: rotation(.35, -2.4, 1.6), health: { defeated: true, last_damage_kind: "water" } });
     await t.test("a rolling sinking wreck keeps its driver camera attached to the cabin", () => {
       close(localEye(), ae86Eye, "driver eye follows wreck rotation while chase may retain an upright view");
@@ -217,6 +242,7 @@ test("production driving camera follows a translated and rotated vehicle across 
       close(localEye(), editorEye, "pause must not hand an editor preview to a different authored driver-eye default");
     });
   } finally {
+    seated?.stop();
     if (renderer) await act(async () => renderer.unmount());
     await vite?.close(); dom.window.close();
     if (localPreview === undefined) delete process.env.AVENSKY_LOCAL_HUB_PREVIEW;

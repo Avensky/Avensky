@@ -2,14 +2,14 @@ import {writeInstanceMatrix as writeMatrix} from './writeInstanceMatrix';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {fleetArt,fleetArtVersion,retainFleetArt,subscribeFleetArt} from './fleetAssets';
-import {Color,Frustum,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Sphere,Vector3} from 'three';
+import {Color,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Vector3} from 'three';
 import {useFleetPoseReader} from '../hooks/usePhysicsInterpolator';
 import {snapshotEntity,useNetworkStore} from '../store/session/networkStore';
 import {useRenderSettingsStore} from '../store/presentation/renderSettingsStore';
 import {useCombatStore} from '../combat/combatStore';
 import {worldAim} from '../combat/turretPresentation';
 import {vehicleAsset} from '../worldBuilder/vehicles/vehicleCatalog';
-import {fleetDetail,type FleetDetail} from './fleetDetail';
+import {createFleetViewSelector,type FleetDetail} from './fleetDetail';
 import type {RosterEntity} from './rosterSelector';
 import {normalizePaintFinish,type PaintFinish} from './cosmetics/paintFinishes';
 import {applyPaintFinish} from '../game/preview/garageVehiclePaint';
@@ -102,29 +102,22 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
   const low=useRenderSettingsStore(s=>s.lowDetail),scoped=useCombatStore(s=>s.scope);
   const [levels,setLevels]=useState(()=>new Map<string,FleetDetail>());
   const previous=useRef(levels),next=useRef(-1);
-  const scratch=useMemo(()=>({point:new Vector3(),local:new Vector3(),sphere:new Sphere(),frustum:new Frustum(),matrix:new Matrix4()}),[]);
+  const scratch=useMemo(()=>({point:new Vector3(),local:new Vector3(),views:createFleetViewSelector()}),[]);
   const version=useSyncExternalStore(subscribeFleetArt,fleetArtVersion,fleetArtVersion);
   useFrame(({camera,clock,size})=>{
     if(clock.elapsedTime<next.current)return;
     next.current=clock.elapsedTime+.10;
     const network=useNetworkStore.getState(),chosen=new Map<string,FleetDetail>();
-    const {point,sphere,frustum,matrix,local}=scratch;
+    const {point,views,local}=scratch;
     const me=network.getMe();
     if(me)local.fromArray(me.position);
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    views.update(camera,size.height);
     for(const car of cars){
       const pose=snapshotEntity(network.snapshot,car.id),asset=vehicleAsset(car.vehicle_id??'');
       if(!pose||!asset)continue;
       point.fromArray(pose.position);
       const distance=me?point.distanceTo(local):point.distanceTo(camera.position);
-      // Include body extents and movement between 10 Hz visibility checks.
-      sphere.set(point,Math.hypot(...asset.size)*.5+4);
-      const visible=frustum.intersectsSphere(sphere);
-      point.applyMatrix4(camera.matrixWorldInverse);
-      const depth=-point.z,perspective=camera.projectionMatrix.elements[15]===0;
-      const pixels=asset.size[1]*size.height*.5*camera.projectionMatrix.elements[5]/(perspective?Math.max(.01,depth):1);
-      point.applyMatrix4(camera.projectionMatrix);
-      const level=fleetDetail({pixels,distance,visible,center:Math.hypot(point.x,point.y)},previous.current.get(car.id),low,scoped);
+      const level=views.choose(point,asset.size,distance,previous.current.get(car.id),low,scoped);
       if(level)chosen.set(car.id,level);
     }
     if(chosen.size!==previous.current.size || [...chosen].some(([id,tier])=>previous.current.get(id)!==tier)){

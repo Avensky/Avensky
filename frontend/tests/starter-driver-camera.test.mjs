@@ -12,12 +12,16 @@ test("starter Driver defaults use the authored side/eye and all existing starter
   for (const vehicle of ["brz", " Subaru_BRZ ", "frs", "fr-s", "scion-frs", "SCION_FR-S", "gt86", "toyota-gt86"]) {
     assert.equal(starterDriverModel(vehicle), "brz");
     const preset = starterDriverCameraPreset("FIRST_PERSON", vehicle);
-    near(preset.offset, [.03, .98, -.10]); near(preset.targetOffset, [.03, .98 - Math.tan(8 * Math.PI / 180) * 20.10, 20]);
+    near(preset.offset, [.36, 1.0289902855, -.1053619692]);
+    const direction = new Vector3(...preset.targetOffset).sub(new Vector3(...preset.offset)).normalize();
+    assert(Math.abs(Math.atan2(direction.x, direction.z) + 11 * Math.PI / 180) < 1e-12);
+    assert(Math.abs(Math.asin(direction.y) + 15 * Math.PI / 180) < 1e-12, 'yaw must retain the full 15-degree downward pitch');
   }
   for (const vehicle of ["ae86", " Toyota_AE86 "]) {
     assert.equal(starterDriverModel(vehicle), "ae86");
     const preset = starterDriverCameraPreset("FIRST_PERSON", vehicle);
-    near(preset.offset, [-.397, 1.05, .08]); near(preset.targetOffset, [-.397, 1.01, 20]);
+    near(preset.offset, [-.397, 1.0489902855, -.0053619692]);
+    near(preset.targetOffset, [-.397, preset.offset[1] - Math.tan(15 * Math.PI / 180) * (20 - preset.offset[2]), 20]);
   }
 });
 
@@ -29,20 +33,21 @@ test("saved body-local profiles and other vehicle/views bypass the authored star
     assert.equal(starterDriverCameraPreset("FIRST_PERSON", vehicle), undefined);
 });
 
-test("default cockpit framing keeps the physical steering center left and reachable in both phone orientations", () => {
+test("default cockpit framing stays in the actual driver's head in every phone orientation", () => {
   for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [568, 320]]) {
-    const preset = starterDriverCameraPreset("FIRST_PERSON", "brz", false, { aspect: width / height, fov: 75 });
+    const preset = starterDriverCameraPreset("FIRST_PERSON", "brz");
     const camera = new PerspectiveCamera(75, width / height, .05, 100);
     camera.position.fromArray(preset.offset); camera.lookAt(new Vector3(...preset.targetOffset));
     camera.updateWorldMatrix(true, false);
     const wheel = new Vector3(.36, .686, .252).project(camera);
     const screenX = (wheel.x + 1) / 2, screenY = (1 - wheel.y) / 2;
-    assert.ok(screenX >= .12 && screenX <= .31, `wheel should stay within left thumb reach at ${width}x${height}: ${screenX}`);
+    near(preset.offset, starterDriverCameraPreset("FIRST_PERSON", "brz").offset);
+    assert.ok(screenX > .1 && screenX < .5, `physical steering remains reachable on the left at ${width}x${height}: ${screenX}`);
     assert.ok(screenY >= .7 && screenY < 1, `wheel center must remain onscreen: ${screenY}`);
     assert.ok(wheel.z > -1 && wheel.z < 1);
     if (width > height) {
       const upperConsole = new Vector3(.001, .794, .379).project(camera);
-      assert.ok(Math.abs(upperConsole.x) < .15, "flush center gauges stay near the screen center");
+      assert.ok(upperConsole.x > 0 && upperConsole.x < 1, "real center console is on the driver's right");
       assert.ok(upperConsole.y > -1 && upperConsole.y < .2, "upper console remains below the road");
     }
   }
@@ -53,7 +58,8 @@ test("source conversion translates both points using caller-owned tuples", () =>
   const position = [...preset.offset], target = [...preset.targetOffset];
   for (let frame = 0; frame < 200; frame++) translateSourceCamera(preset.offset, preset.targetOffset,
     { x: .12, y: -.855, z: -.04 }, outPosition, outTarget);
-  near(outPosition, [.15, .125, -.14]); near(outTarget, [.15, .98 - Math.tan(8 * Math.PI / 180) * 20.10 - .855, 19.96]);
+  near(outPosition, preset.offset.map((value, i) => value + [.12, -.855, -.04][i]));
+  near(outTarget, preset.targetOffset.map((value, i) => value + [.12, -.855, -.04][i]));
   assert.deepEqual(preset.offset, position); assert.deepEqual(preset.targetOffset, target);
 });
 
@@ -96,9 +102,10 @@ test("production PlayerCameraControls applies current visual alignment before bo
   try {
     const { PlayerCameraControls } = await server.ssrLoadModule("/src/components/PlayerCameraControls.tsx");
     const { modelOffset } = await server.ssrLoadModule("/src/vehicles/tools/roadLamps.ts");
-    const mount = (preset, sourceModelOffset) => {
+    const { publishDriverEye, readDriverEye } = await server.ssrLoadModule("/src/vehicles/drivers/driverEye.ts");
+    const mount = (preset, sourceModelOffset, firstPerson = false) => {
       fixture.frames = []; fixture.camera = new PerspectiveCamera();
-      renderToStaticMarkup(createElement(PlayerCameraControls, { playerId: "driver", ...preset, sourceModelOffset }));
+      renderToStaticMarkup(createElement(PlayerCameraControls, { playerId: "driver", ...preset, sourceModelOffset, firstPerson }));
       assert.equal(fixture.frames.length, 1);
       return () => fixture.frames[0]({}, 1);
     };
@@ -108,6 +115,10 @@ test("production PlayerCameraControls applies current visual alignment before bo
     const preset = starterDriverCameraPreset("FIRST_PERSON", "brz");
     fixture.reports.driver = { model: "brz", offset: [.12, -.855, -.04] };
     const frame = mount(preset, true); frame();
+    const projectedTarget = new Vector3(...expected(preset.targetOffset, fixture.reports.driver.offset)).project(fixture.camera);
+    near([projectedTarget.x, projectedTarget.y], [0, 0]);
+    near(new Vector3(0, 0, -1).transformDirection(fixture.camera.matrixWorld).toArray(),
+      direction(preset.offset, preset.targetOffset, fixture.reports.driver.offset).toArray());
     near(fixture.camera.position.toArray(), expected(preset.offset, fixture.reports.driver.offset));
     near(fixture.camera.getWorldDirection(new Vector3()).toArray(), direction(preset.offset, preset.targetOffset, fixture.reports.driver.offset).toArray());
     fixture.pose.position = [7, 3, -1]; fixture.pose.rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -1.1).toArray();
@@ -121,11 +132,23 @@ test("production PlayerCameraControls applies current visual alignment before bo
     fixture.reports.driver = { model: "SCION_FR-S", offset: [.07, -.71, .03] };
     mount(preset, true)(); near(fixture.camera.position.toArray(), expected(preset.offset, [.07, -.71, .03]));
 
+    // A taller selected hero replaces the fallback with its measured eyes.
+    // Turning the chassis cannot change that eye within the car, and native
+    // aliases resolve to the same seat. Saved/body-local and exterior views
+    // must continue ignoring this actor-owned measurement.
+    const eye = [.36, 1.0507184518, -.0849059655];
+    const releaseEye = publishDriverEye("driver", "brz", eye);
+    mount(preset, true, true)(); near(fixture.camera.position.toArray(), expected(eye, [.07, -.71, .03]));
+    const shiftedTarget = preset.targetOffset.map((value, i) => value + eye[i] - preset.offset[i]);
+    near(fixture.camera.getWorldDirection(new Vector3()).toArray(), direction(eye, shiftedTarget, [.07, -.71, .03]).toArray());
+    mount(preset, true, false)(); near(fixture.camera.position.toArray(), expected(preset.offset, [.07, -.71, .03]));
+
     // Existing saved profiles are already body-local; even a nonzero report
     // cannot move their eye or yaw/pitch target when the flag is absent.
     const custom = { offset: [.72, .18, -.27], targetOffset: [1.1, .37, 20] };
     fixture.reports.driver.offset = [9, 8, 7];
-    mount(custom, false)(); near(fixture.camera.position.toArray(), expected(custom.offset));
+    mount(custom, false, true)(); near(fixture.camera.position.toArray(), expected(custom.offset));
     near(fixture.camera.getWorldDirection(new Vector3()).toArray(), direction(custom.offset, custom.targetOffset, [0, 0, 0]).toArray());
+    releaseEye(); assert.equal(readDriverEye("driver", "brz"), undefined);
   } finally { await server.close(); delete globalThis[key]; }
 });

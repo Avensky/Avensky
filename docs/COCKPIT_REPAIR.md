@@ -1,0 +1,222 @@
+# Physical cockpit repair
+
+This change follows the character, hairstyle, weather and World Builder merges
+through `d312b7b53fb59757290c7363ad187093f7e27d4a`. It repairs the BRZ first-person
+cockpit on the existing vehicle and selected actor. The commercial source GLBs
+remain installed separately.
+
+## Presentation and input ownership
+
+The native wheel, cluster, column controls and head unit declare their
+capabilities once when the full vehicle is prepared. A moving or partly
+offscreen input rectangle cannot revoke those capabilities and remount the old
+floating wheel, gauges, minimap or radio. Body transforms, seated pose, camera
+and projected targets update in that order within the same rendered frame.
+
+The real wheel supplies the steering image and center. Its input region follows
+the visible circular rim and excludes actual overlapping controls. Pointer
+capture keeps steering active across a drag; release and cancellation release
+the input. Input regions for the native column are measured from its actual
+left and right handles. This model has no verified cruise stalk, so cruise
+remains available in the full Controls panel.
+
+The native cluster displays current vehicle telemetry. Three separate racing
+pods sit above the original center vents:
+
+| Pod | Armed room | Ordinary open world / Free Drive |
+| --- | --- | --- |
+| NOS | Nitrous reserve and active state | Nitrous reserve and active state |
+| HP | Authoritative vehicle combat health | Mechanical vehicle condition |
+| ULT | Ultimate buildup | Unavailable |
+
+The authored vent geometry is retained. Pod faces are 45 mm across, with 49 mm
+outer housings, placed above the measured vent top. Their large values and
+labels remain the primary readings; detailed temperature and status information
+is available on the car's screen and in Controls.
+
+NAV, RADIO and CAR render on the authored head-unit screen. Its input regions
+use the same UV bounds as its visible tabs. When those tabs are too small for
+touch, the screen opens the full control panel. Hover and keyboard focus do not
+open a menu; activation requires a click, tap or explicit keyboard/controller
+action. Dragging or cancelling a pointer does not activate a screen control.
+
+The native navigation page consumes the shared map telemetry and navigation
+state. Canvas uploads depend on what the selected page actually displays.
+Unrelated radio or engine updates cannot redraw NAV, and hidden navigation
+does not compute a new route while RADIO or CAR is selected.
+
+## Driver and mirror
+
+The default driver camera uses the selected seated actor's measured eye
+position. The BRZ view turns 11 degrees toward the center console while retaining
+the 15-degree downward pitch and the player's field of view. This puts the real
+wheel on the left for touch and includes the complete rear display in the tested
+landscape layouts, without translating the camera out of the head. The source
+head is hidden only for that first-person pass and restored for secondary scene
+capture. A saved camera-editing profile remains an explicit override; the
+Controls panel offers Reset driver view. The AE86's authored framing is retained.
+
+Wheel and hand animation consume one smoothed steering sample. The arm solve
+does not move the seat, spine, head, legs or source mesh. Seated clothing follows
+the final arm pose, and each cuff keeps its original arm ownership when hands
+approach one another. The shader cannot switch a sleeve to whichever wrist
+happens to be nearer.
+
+After the first 30 degrees of wheel travel, the rising hand opens and lifts
+slightly from the rim before regripping on its own side. The other hand maintains
+contact with the rotating wheel. A second regrip covers the remainder of the
+135-degree visual turn. Continuous paths and matched endpoint tangents avoid a
+pose jump when steering reverses. The 961-sample bidirectional source sweep
+checks contact, continuity, fixed eye position and cleanup. Actual Vesper
+shop-crew views cover partial turns and both full locks; this is not approval
+for every wardrobe combination.
+
+The authored mirror face is now an explicitly labeled **REAR CAMERA** instrument.
+The installed car's cage bars, parcel shelf and wing obstruct a useful physical
+reflection. In the measured 36 arm/aim trials, the best trial exposed only 44 of
+258 sampled front/upper-body points on a following BRZ, in disconnected bands.
+The rendered result was rejected. None of that opaque geometry is hidden to
+make the camera image.
+
+A small created camera housing sits above the real rear license plate and
+follows the trunk's own transform. Its lens is derived from the source plate and
+trunk bounds, approximately `[.00267, .76718, -2.06686]` in the BRZ model-root
+frame: behind the trunk surface, above the bumper and below the wing. It renders
+the same live world and other vehicles with ordinary occlusion. The display
+reverses the sensor's horizontal image to preserve mirror-style left/right
+orientation. The **REAR CAMERA** label is drawn on the physical screen itself.
+
+The original glass outline, housing, adjustable arm and windshield bracket are
+retained. The arm and ball joint fit the selected seated eye, including the
+prepared Vesper appearance; the bracket stays fixed. The active sensor and its
+actual texture dimensions are published to vehicle and driver visibility/LOD
+selection, so cars behind the forward camera remain available to this view.
+Deactivation and disposal release that secondary view by its owning token.
+The same secondary frustum keeps already-loaded road and building instances
+visible to the sensor. It does not expand streaming quotas or bypass the
+camera's far plane. Fleet selection retains its existing 10 Hz polling and
+uses the sensor's actual pixel budget for detail selection.
+
+Capture is limited to 20 Hz at 512 × 160 pixels, or 384 × 120 in a compact view.
+A skipped capture retains the last complete image; resize waits for an allowed
+capture before reallocating its target. Capture cleanup restores render target,
+cube face/mipmap, viewport, scissor, XR, shadow state and driver visibility even
+if rendering fails. The render target uses its own pixel viewport independently
+of the main canvas resolution scale. Regression cases cover DPR 0.75, 1.5 and 2
+with both canvas and offscreen parent targets. These are resource bounds and
+code checks, not a measured physical-phone frame-rate claim.
+
+## Open-world policy
+
+Mode-less open-world and Free Drive rooms admit unarmed vehicles on the server.
+The client follows that accepted room capability for weapon models, battle HUD,
+health markers and combat notices. Entering Free Drive does not erase a saved
+competitive loadout. Explicit battle, practice and editor admissions retain
+their existing policy.
+
+Get out stays beside Comms and remains independent of optional HUD widgets. It
+uses the room's advertised walking-vehicle support and the existing stopped-car
+exit guard. See [Staging open world](STAGING_OPEN_WORLD.md#unarmed-starter-world).
+
+## Source and validation record
+
+The local real-model audit uses production `Brz`, `RemoteFleet`, `Cameras`,
+`DriverWindshield`, `DrivingOverlay` and seated-hero code with controlled network
+snapshots. The following car is outside the main camera's frustum, and the audit
+requires its actual installed fleet art to remain visible to the rear camera.
+It does not connect to
+the multiplayer server or modify a saved profile. The visual sources were:
+
+| Source | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Full BRZ | 18,193,436 | `3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d` |
+| Vesper portrait | 5,499,572 | `488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592` |
+
+The audit script rejects LFS pointers and requires captures outside the
+checkout. Source-safe fixtures exercise lifecycle and input behavior in CI.
+The installed-asset mirror and batching checks are explicit additional gates;
+their absence is a reported skip in a public checkout.
+
+Reproduce the real-model browser check with separately installed assets:
+
+```sh
+cd frontend
+node scripts/audit-cockpit-runtime.mjs \
+  --brz "$BRZ_GLB" --hero "$VESPER_GLB" \
+  --chromium "$CHROMIUM_BIN" --output /tmp/avensky-cockpit-runtime \
+  --steering-sweep --rain
+```
+
+Focused source checks:
+
+```sh
+npm --prefix frontend run typecheck
+cd frontend
+node --test --test-concurrency=1 \
+  tests/driver-cockpit.test.mjs tests/world-cockpit-controls.test.mjs \
+  tests/cockpit-canvas-gauges.test.mjs tests/brz-column-targets.test.mjs \
+  tests/rear-view-mirror.test.mjs tests/driver-steering.test.mjs \
+  tests/local-hero-seat.test.mjs tests/local-hero-presentation.test.mjs \
+  tests/driving-camera-runtime.test.mjs tests/starter-driver-camera.test.mjs \
+  tests/starter-armament.test.mjs tests/secondary-vehicle-views.test.mjs \
+  tests/city-render-budget.test.mjs
+AVENSKY_BRZ_GLB="$BRZ_GLB" node --test tests/rear-view-mirror.test.mjs
+AVENSKY_BRZ_MODEL_PATH="$BRZ_GLB" node --test \
+  --test-name-pattern='installed brz' tests/static-vehicle-batches.test.mjs
+```
+
+### Executed local gates
+
+The final source passed `npm --prefix frontend run typecheck`, ESLint over the
+44 changed TypeScript source/preview files, and
+`RAYON_NUM_THREADS=2 npm --prefix frontend run build -- --mode staging --outDir /tmp/cockpit-staging-build`.
+The staging output contains no raw GLBs; its index and garage-runtime module
+references resolve. The existing large-chunk advisory remains a build warning.
+
+The required game-boundary, menu-routing and pose-pack command passed all 10
+tests. The combined starter-driver-camera and driving-camera-runtime command
+passed all 20. The actual-source rear-camera suite passed all five cases,
+including the render-state and DPR checks. Secondary-view registry, fleet and
+occupant checks passed all 12 cases. City rendering passed 11 source-safe cases;
+the separately installed road GLB case was explicitly skipped in this checkout.
+Native instrument batching also passed against the full installed BRZ.
+
+The final real-model browser command completed 19 captured scenarios without a
+page error. Every capture retained one native cockpit owner and zero legacy
+wheel, minimap or radio elements. Browser hit testing, dragging and release of
+the actual wheel passed at 1280 × 720, 844 × 390, 568 × 320 and 390 × 844.
+The actual rear fleet remained present throughout. At DPR 1, 0.75 and 2, its
+384 × 120 sensor image retained identical red-body bounds and 2,442 sampled
+red-paint pixels, verifying that canvas scaling neither crops nor resizes the
+camera image.
+
+Rain used the authored 861-vertex curved windshield. Switching OFF during an
+active wiper pass preserved the moving sweep, then completed it and parked at
+zero while rain continued accumulating. The stopped view exposed Get out.
+Hovering the racing gauges left the foreground overlay closed; an explicit
+click opened Controls. Partial and full-turn captures, landscape layouts,
+the rear display and both rain states were visually inspected.
+
+The Driving controls PR workflow includes the cockpit, steering, seating,
+unarmed presentation, notification, batching, rear-view, fleet and city
+regressions. Environment isolation runs the quest/armament checks and full Rust
+server suite before merge. Full Cargo validation is delegated to that CI gate;
+it was not run in this disk-constrained local checkout.
+
+### Performance boundaries
+
+Protecting the native cluster, head unit, column and mirror housing from static
+batching retains 18 batches from 131 eligible source meshes, saving 113 draw
+ranges. The measured full model has 204,815 triangles before and after batching,
+with 14,482,038 bytes of derived geometry. Source buffers, paint isolation and
+source restoration are checked separately. This is geometry/draw-range evidence;
+it does not establish a complete-scene GPU speedup.
+
+### Remaining evidence
+
+The browser audit uses desktop Chromium with software WebGL at desktop,
+landscape-phone and portrait-phone viewport sizes. It establishes rendered
+geometry and browser input behavior for the supplied Vesper outfit. It does not
+establish physical-phone performance, native Rook fit, arbitrary wardrobe
+combinations, a real controller drive or a two-player live server drive. Those
+remain separate staging checks.

@@ -9,14 +9,14 @@ const warnings:[number,string][]=[
   [ResourceFlags.DAMAGED,'Engine damaged'],[ResourceFlags.BLINK_STRESS,'Blink strain'],
 ];
 export type NoticeIntent={text:string;tone:NoticeTone;channel?:NoticeChannel};
-export function vehicleNoticeSignals(me:PhysicsEntitySnapshot,boostHeld:boolean,onDeck:boolean){
-  const roadNos=me.vehicle_id!=='tank'&&!me.guard?.remaining_s&&!me.combat?.ram_remaining;
+export function vehicleNoticeSignals(me:PhysicsEntitySnapshot,boostHeld:boolean,onDeck:boolean,armed=true){
+  const roadNos=me.vehicle_id!=='tank'&&(!armed||(!me.guard?.remaining_s&&!me.combat?.ram_remaining));
   return {
-    flags:me.resource_mask??0,stunned:(me.combat?.stun_remaining??0)>0,
-    blocked:me.combat?.ram_blocked??'',boosting:roadNos&&Boolean(me.vehicle_mask&VehicleFlags.BOOST),
+    flags:me.resource_mask??0,stunned:armed&&(me.combat?.stun_remaining??0)>0,
+    blocked:armed?me.combat?.ram_blocked??'':'',boosting:roadNos&&Boolean(me.vehicle_mask&VehicleFlags.BOOST),
     dry:roadNos&&me.boost_fraction===0&&boostHeld,onDeck,
-    defeated:me.health?.defeated===true,protected:(me.health?.spawn_protection_s??0)>0,
-    cause:me.health?.last_damage_kind??'',disabledReason:me.health?.disabled_reason??'',damage:me.health?.stats?.damage_dealt,
+    defeated:me.health?.defeated===true,protected:armed&&(me.health?.spawn_protection_s??0)>0,
+    cause:me.health?.last_damage_kind??'',disabledReason:me.health?.disabled_reason??'',damage:armed?me.health?.stats?.damage_dealt:undefined,
   };
 }
 export function vehicleNoticeTransitions(previous:ReturnType<typeof vehicleNoticeSignals>|undefined,current:ReturnType<typeof vehicleNoticeSignals>,announceInitialProtection=false):NoticeIntent[]{

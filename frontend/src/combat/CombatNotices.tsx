@@ -2,6 +2,8 @@ import { useCallback } from "react";
 import {memo,useEffect,type CSSProperties} from 'react';
 import {isDrivingScreen,useUIStore} from '../store/menus/uiStore';
 import {useMotionView,type MotionState} from '../store/session/networkViews';
+import {combatAllowed,useCombatAllowed} from './combatCapability';
+import {useWorldStore} from '../store/world/worldStore';
 import {useInputStore} from '../store/input/inputStore';
 import {VehicleFlags} from '../store/input/protocol/inputMasks';
 import {HUD_STALE_MS} from '../store/telemetry/vehicleTelemetryStore';
@@ -26,12 +28,13 @@ function watchCombatFeedback(){
     const me=state.connected?state.getMe():undefined;
     const received=state.snapshot?.received_at_ms,now=performance.now();
     const bound=!!me&&me.id===state.playerId&&(state.room_id===null||me.room_id===state.room_id);
+    const channels=usePreferencesStore.getState().notificationChannels,armed=combatAllowed(state);
     return {
       active:isDrivingScreen(ui.screen)&&ui.overlay===null&&!ui.isModeLoading&&document.visibilityState!=='hidden',
       session:[epoch,ui.screen,state.playerId||'disconnected',state.room_id??'none',me?.vehicle_id??'pending',
         state.snapshot?.match_state?.match_id??'',state.snapshot?.match_state?.phase??''].join('/'),
       fresh:bound&&typeof received==='number'&&Number.isFinite(received)&&now>=received&&now-received<=HUD_STALE_MS,
-      channels:usePreferencesStore.getState().notificationChannels,
+      channels:armed?channels:{...channels,combat:false,effects:false},
     };
   }
   function reset(invalidate=false){
@@ -57,7 +60,7 @@ function watchCombatFeedback(){
     if(identity===view.session&&lastSnapshot===state.snapshot)return;
     if(identity!==view.session){reset();identity=view.session;}
     lastSnapshot=state.snapshot;
-    const current=vehicleNoticeSignals(me,Boolean(useInputStore.getState().input.vehicleMask&VehicleFlags.BOOST),onNavalDeck(me));
+    const current=vehicleNoticeSignals(me,Boolean(useInputStore.getState().input.vehicleMask&VehicleFlags.BOOST),onNavalDeck(me),combatAllowed(state));
     for(const notice of vehicleNoticeTransitions(previous,current,newActor)){
       announceGame(notice.text,notice.tone,notice.channel??channelForTone(notice.tone));
     }
@@ -91,18 +94,19 @@ function watchCombatFeedback(){
   });
   const stopMotion=useMotionView.subscribe(read);
   const stopUI=useUIStore.subscribe(()=>read());
+  const stopWorld=useWorldStore.subscribe(()=>{discardMutedNotices(audience().channels);read();});
   const stopDismiss=useCombatNotices.subscribe((state,previous)=>{
     if(state.dismissRevision===previous.dismissRevision)return;
     clearTimeout(timer);timer=undefined;damage=0;damageEvent=undefined;
   });
   const stopPreferences=usePreferencesStore.subscribe((state,previous)=>{
-    if(state.notificationChannels!==previous.notificationChannels)discardMutedNotices(state.notificationChannels);
+    if(state.notificationChannels!==previous.notificationChannels)discardMutedNotices(audience().channels);
   });
   function visibility(){reset(true);if(document.visibilityState!=='hidden')read();}
   document.addEventListener('visibilitychange',visibility);
   read();
   return()=>{
-    stopMotion();stopUI();stopDismiss();stopPreferences();stopSignal();stopFreshness();
+    stopMotion();stopUI();stopWorld();stopDismiss();stopPreferences();stopSignal();stopFreshness();
     document.removeEventListener('visibilitychange',visibility);reset(true);unbind();
   };
 }
@@ -118,12 +122,13 @@ const NoticeLine=memo(function NoticeLine({line}:{line:GameNotice}){
 });
 
 export function CombatNotices(){
+  const armed=useCombatAllowed();
   const visible=useUIStore(s=>isDrivingScreen(s.screen)&&s.overlay===null&&!s.isModeLoading);
   const lines=useCombatNotices(s=>s.lines);
   const channels=usePreferencesStore(s=>s.notificationChannels);
   useEffect(watchCombatFeedback,[]);
   if(!visible)return null;
-  const current=lines.filter(line=>channels[line.channel]);
+  const current=lines.filter(line=>channels[line.channel]&&(armed||(line.channel!=='combat'&&line.channel!=='effects')));
   return <aside className="combat-notices" aria-live="polite" aria-atomic="false">
     {current.map(line=><NoticeLine line={line} key={line.id}/>)}
     {current.length>0&&<button type="button" className="combat-notice-clear" aria-label="Clear hit and status popups"

@@ -8,6 +8,7 @@ import {CombatNotices} from "../combat/CombatNotices";
 import {VehicleHealthHUD} from '../combat/VehicleHealthHUD';
 import {ActiveEffectsBar} from '../combat/ActiveEffectsBar';
 import {useCombatStore} from '../combat/combatStore';
+import {useCombatAllowed} from '../combat/combatCapability';
 import {EditorDriveBar} from '../worldBuilder/vehicleEditor/EditorDriveBar';
 import { WeaponSelector } from '../combat/WeaponSelector';
 import { ChatDock } from "./ChatDock";
@@ -57,6 +58,7 @@ export function DrivingOverlay({ hud }: { hud: boolean }) {
 
 export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean }) {
   const ctf = useMotionView((s) => Boolean(s.snapshot?.match_state));
+  const battle = useCombatAllowed();
   const scoped=useCombatStore(s=>s.scope&&s.enabled);
   const drivingLayout = usePreferencesStore((s) => s.drivingLayout);
   const touch = usePreferencesStore((s) => s.showTouchControls),
@@ -123,7 +125,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
           {!integratedInstruments && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
             <Dashboard />
           </HudGroup>}
-          {groups.teammates && <TeammateHUD />}
+          {battle && groups.teammates && <TeammateHUD />}
         </div>
       )}
       {((groups.wheel && !integratedWheel) || (groups.stalks && !integratedStalks)) && (
@@ -143,11 +145,11 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
         <>
           <TornadoNotice />
           <EditorDriveBar />
-          <CenterCombatDock>
-            <ActiveEffectsBar />
-            <WeaponSelector />
+          {(battle || (groups.futuristic && !integratedInstruments)) && <CenterCombatDock>
+            {battle && <ActiveEffectsBar />}
+            {battle && <WeaponSelector />}
             {groups.futuristic && <FuturisticHUD cockpit={integratedInstruments} />}
-          </CenterCombatDock>
+          </CenterCombatDock>}
           <BridgeControls />
           <CombatNotices />
           <VehicleHealthHUD />

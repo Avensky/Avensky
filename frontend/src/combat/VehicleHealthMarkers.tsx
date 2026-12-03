@@ -19,6 +19,7 @@ import {useUIStore} from '../store/menus/uiStore';
 import './vehicleHealthMarkers.css';
 
 import {useScoreboardVisible} from '../game/stats/useScoreboardVisible';
+import {useCombatAllowed} from './combatCapability';
 import {MarkerSightBudget,hasSightBlocker} from './markerSight';
 
 
@@ -137,10 +138,11 @@ const VehicleHealthMarker=memo(function VehicleHealthMarker({id,budget,focused,h
 /** Roster membership is a stable scalar, so ordinary pose snapshots do not
  * rebuild ten marker components. Local HP belongs to the driving HUD instead. */
 export function VehicleHealthMarkers(){
+ const allowed=useCombatAllowed();
  const mode=usePreferencesStore(s=>s.healthBars);
  const covered=useScoreboardVisible();
  const budget=useMemo(()=>new MarkerSightBudget(),[]);
- const visible=useUIStore(s=>s.screen==='sandbox'&&s.overlay===null&&!s.isModeLoading);
+ const visible=useUIStore(s=>allowed&&s.screen==='sandbox'&&s.overlay===null&&!s.isModeLoading);
  const modern=usePreferencesStore(s=>s.hudGroups.futuristic);
  const social=useSocialStore(s=>s.view?.alpha?.active);
  const healingTarget=useMotionView(s=>visible&&!covered&&social?.hero==='mechanic'&&isMechanicPlayer(s)?nearestHealPackTarget(s.snapshot,s.playerId)?.id??null:null);

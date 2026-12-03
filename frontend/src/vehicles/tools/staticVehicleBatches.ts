@@ -28,6 +28,10 @@ function bufferId(buffer: object | null) {
 // identity. Parent names also protect anonymous primitives inside a GLTF group.
 const independentPart = /wheel|tyre|tire|(?:^|[^a-z])rim|hub|caliper|calliper|brake|axle|suspension|steer|door|hood|trunk|boot|hatch|wiper|mirror|window|windscreen|windshield|glass|lens|lamp|light|reflector|indicator|signal|plate|turret|cannon|barrel|rotor|propeller|rudder|track|damage|break|detach|collision|collider|pivot|gauge|speedo|control|pedal|lever|gear|shift|switch|button|ignition/i;
 const independentMetadata = /damage|break|animat|rig|pivot|interact|select|dynamic/i;
+// These generic export names hold the BRZ's working cluster, head-unit screen,
+// column stalks and mirror housing. Preparation happens after batching, so protect their source
+// identity before the runtime material/UV owner can mark them dynamic.
+const nativeInstrumentParts = ["Mesh127__Color_A08_5_0", "Mesh116__Color_B05_1_0", "Mesh119_black1_0", "Mesh125_black1_0"];
 
 function componentRole(object: Object3D) {
   return String(object.userData.avenlab?.role ?? "unclassified");
@@ -240,7 +244,7 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
   const storage = new Set<ArrayBufferLike>();
   const parentOrders = new Map<Object3D, Object3D[]>();
   const protectedObjects = animationTargets(root, options.animations ?? []);
-  const names = new Set((options.protectedNames ?? []).map(name => name.toLowerCase()));
+  const names = new Set([...nativeInstrumentParts, ...(options.protectedNames ?? [])].map(name => name.toLowerCase()));
   for (const object of options.protectedObjects ?? []) if (object) protectedObjects?.add(object);
   const groups = new Map<Object3D, Map<string, StaticMesh[]>>();
   if (protectedObjects) root.traverse(object => {

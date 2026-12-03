@@ -15,9 +15,16 @@ on:
       - "frontend/src/ui/FuturisticHUD/**"
       - "frontend/src/ui/Minimap/Minimap.tsx"
       - "frontend/src/vehicles/cockpit/**"
+      - "frontend/src/vehicles/drivers/**"
       - "frontend/src/vehicles/Brz.tsx"
+      - "frontend/src/vehicles/RemoteFleet.tsx"
+      - "frontend/src/vehicles/fleetDetail.ts"
+      - "frontend/src/vehicles/GameplayDrivers.tsx"
+      - "frontend/src/world/CityStreaming.tsx"
+      - "frontend/src/world/cityInstances.ts"
       - "frontend/src/vehicles/cosmetics/useLiveAppearance.ts"
       - "frontend/src/vehicles/tools/vehicleMaterials.ts"
+      - "frontend/src/vehicles/tools/staticVehicleBatches.ts"
       - "frontend/src/worldBuilder/vehicleEditor/vehicleEditorStore.ts"
       - "frontend/src/effects/DriverWindshield.tsx"
       - "frontend/src/effects/windshield.ts"
@@ -35,6 +42,7 @@ on:
       - "frontend/src/ui/ControlsPanel.tsx"
       - "frontend/src/ui/Cockpit/styles/layout.css"
       - "frontend/src/ui/hud/UtilityDock.tsx"
+      - "frontend/src/ui/hud/utilityPlacement.ts"
       - "frontend/src/ui/hud/utilityDock.css"
       - "frontend/src/game/hub/**"
       - "frontend/src/game/GameUI.tsx"
@@ -53,6 +61,7 @@ on:
       - "frontend/src/game/preview/garageStations.ts"
       - "frontend/src/game/preview/brzHardware.ts"
       - "frontend/src/game/characters/garageEmotes.ts"
+      - "frontend/src/game/characters/cockpitWardrobe.ts"
       - "frontend/src/game/preview/RosterGaragePreview.tsx"
       - "frontend/src/effects/Cameras.tsx"
       - "frontend/src/components/PlayerCameraControls.tsx"
@@ -73,6 +82,7 @@ on:
       - "frontend/tests/starter-armament.test.mjs"
       - "frontend/tests/screen-notices.test.mjs"
       - "frontend/tests/combat-notices.test.mjs"
+      - "frontend/tests/notice-queue.test.mjs"
       - "frontend/tests/compact-console.test.mjs"
       - "frontend/tests/fixtures/combatRoom.mjs"
       - "frontend/tests/menu-routing.test.mjs"
@@ -85,6 +95,15 @@ on:
       - "frontend/tests/mobile-driver-station.test.mjs"
       - "frontend/tests/cockpit-instruments.test.mjs"
       - "frontend/tests/driver-cockpit.test.mjs"
+      - "frontend/tests/brz-column-targets.test.mjs"
+      - "frontend/tests/driver-steering.test.mjs"
+      - "frontend/tests/rear-view-mirror.test.mjs"
+      - "frontend/tests/secondary-vehicle-views.test.mjs"
+      - "frontend/tests/static-vehicle-batches.test.mjs"
+      - "frontend/tests/gameplay-drivers.test.mjs"
+      - "frontend/tests/city-render-budget.test.mjs"
+      - "frontend/tests/local-hero-seat.test.mjs"
+      - "frontend/tests/local-hero-presentation.test.mjs"
       - "frontend/tests/world-cockpit-controls.test.mjs"
       - "frontend/tests/cockpit-canvas-gauges.test.mjs"
       - "frontend/tests/wiper-controls.test.mjs"
@@ -129,6 +148,15 @@ jobs:
           tests/mobile-driver-station.test.mjs
           tests/cockpit-instruments.test.mjs
           tests/driver-cockpit.test.mjs
+          tests/brz-column-targets.test.mjs
+          tests/driver-steering.test.mjs
+          tests/rear-view-mirror.test.mjs
+          tests/secondary-vehicle-views.test.mjs
+          tests/static-vehicle-batches.test.mjs
+          tests/gameplay-drivers.test.mjs
+          tests/city-render-budget.test.mjs
+          tests/local-hero-seat.test.mjs
+          tests/local-hero-presentation.test.mjs
           tests/world-cockpit-controls.test.mjs
           tests/cockpit-canvas-gauges.test.mjs
           tests/wiper-controls.test.mjs
@@ -143,6 +171,7 @@ jobs:
           tests/compact-console.test.mjs
           tests/screen-notices.test.mjs
           tests/combat-notices.test.mjs
+          tests/notice-queue.test.mjs
           tests/starter-armament.test.mjs
           tests/tank-controls.test.mjs
           tests/tank-weapons.test.mjs

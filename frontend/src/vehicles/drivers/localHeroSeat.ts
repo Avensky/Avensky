@@ -1,7 +1,12 @@
-import { Group, Mesh, type Object3D } from "three";
+import { Group, Mesh, Vector3, type Object3D } from "three";
 import { prepareGarageCockpit } from "../../game/preview/garageCockpit";
 import { GARAGE_STATIONS } from "../../game/preview/garageStations";
+import { driverEyeFit } from "../../game/characters/driverFaceRig";
+import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { driverCabin } from "./driverCabin";
+import { publishDriverEye, registerDriverHeadView } from "./driverEye";
+import { releaseDriverSteering } from "./driverSteering";
+import { prepareDriverSteeringPose } from "./driverSteeringPose";
 
 /** First person keeps the selected body/hands while hiding only head-mounted
  * surfaces around the camera. Restore exact authored visibility on exit. */
@@ -10,7 +15,8 @@ export function createDriverViewMask(root: Object3D, fittedHair?: Object3D) {
   root.traverse(object => {
     const materials = object instanceof Mesh ? (Array.isArray(object.material) ? object.material : [object.material]) : [];
     if (object === fittedHair || /(?:HEAD_FACE|HAIR_|ACC_HAT|bonnet|scalp-cap|short-hair|glasses|tearline|face-focus|eye-focus)/i.test(object.name)
-      || materials.some(material => /SkinFace|Hair|Lash|Cornea|Eye|Brow/.test(material.name))) parts.push(object);
+      || materials.some(material => /SkinFace|Hair|Lash|Cornea|Eye|Brow|Teeth|Tongue/.test(material.name)
+        || ["hair", "iris", "teeth"].includes(String(material.userData.appearanceRole)))) parts.push(object);
   });
   let hidden: { object: Object3D; visible: boolean }[] | undefined;
   const restore = () => { hidden?.forEach(({ object, visible }) => { object.visible = visible; }); hidden = undefined; };
@@ -21,6 +27,13 @@ export function createDriverViewMask(root: Object3D, fittedHair?: Object3D) {
       hidden = parts.map(object => ({ object, visible: object.visible }));
       parts.forEach(object => { object.visible = false; });
     },
+    withHeadVisible<T>(render: () => T): T {
+      if (!hidden) return render();
+      const masked = hidden;
+      masked.forEach(({ object, visible }) => { object.visible = visible; });
+      try { return render(); }
+      finally { masked.forEach(({ object }) => { object.visible = false; }); }
+    },
     restore,
   };
 }
@@ -28,7 +41,8 @@ export function createDriverViewMask(root: Object3D, fittedHair?: Object3D) {
 /** Calibrate the actual hero once in the same source-model coordinates as the
  * vehicle. The interpolated parent carries the seated skeleton each frame;
  * driving does not rebuild emote clips or run the full cockpit IK every tick. */
-export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | undefined, fittedHair?: Object3D) {
+export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | undefined, fittedHair?: Object3D,
+  actorId?: string) {
   const cabin = driverCabin(vehicle), parent = root.parent;
   if (!cabin || !parent) return;
   const source = GARAGE_STATIONS[cabin.model];
@@ -37,18 +51,42 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   frame.name = "local-hero-seat-frame";
   parent.add(frame);
   parent.updateWorldMatrix(true, true);
+  // The face calibration is authored in the standing root's space (including
+  // Rook's native eye fit). Capture it in the head joint before the seat solver
+  // moves the skeleton, then measure the settled result in the vehicle frame.
+  const head = root.getObjectByName("head"), face = driverEyeFit(root);
+  const eyeInHead = head?.worldToLocal(root.localToWorld(new Vector3(0, face.y, face.z)));
   const cockpit = prepareGarageCockpit(frame, [], undefined, station)(root, motion, true);
   if (!cockpit) { frame.removeFromParent(); return; }
   const view = createDriverViewMask(root, fittedHair);
   cockpit.sample(null, 0);
   root.updateWorldMatrix(true, true);
+  const eye = head && eyeInHead ? parent.worldToLocal(head.localToWorld(eyeInHead)).toArray() as [number, number, number] : undefined;
+  const releaseEye = actorId && eye ? publishDriverEye(actorId, cabin.model, eye) : undefined;
+  const releaseHead = actorId ? registerDriverHeadView(actorId, view.withHeadVisible) : undefined;
+  // Other interiors keep their existing pose until their real steering meshes
+  // use this same presentation angle too.
+  const steering = cabin.model === "brz" ? prepareDriverSteeringPose(root, parent, station) : undefined;
+  const wardrobe = steering ? cockpitWardrobe(root) : undefined;
+  const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
+  const updateSteering = (steer: number) => {
+    if (steering?.update(steer) && rim && station.kind === "wheel") wardrobe?.sample(frame, rim, station.radius, 1);
+  };
+  updateSteering(0);
   let stopped = false;
   return {
     vehicle: cabin.model,
-    update(firstPerson: boolean) { if (!stopped) view.update(firstPerson); },
+    eye,
+    update(firstPerson: boolean, steer?: number) {
+      if (stopped) return;
+      view.update(firstPerson);
+      if (steer !== undefined) updateSteering(steer);
+    },
     stop() {
       if (stopped) return;
-      stopped = true; view.restore(); cockpit.stop(); frame.removeFromParent();
+      stopped = true; releaseEye?.(); releaseHead?.();
+      if (actorId) releaseDriverSteering(actorId, cabin.model);
+      view.restore(); steering?.dispose(); cockpit.stop(); frame.removeFromParent();
     },
   };
 }

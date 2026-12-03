@@ -61,6 +61,37 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
       await setOnly('display');assert(document.querySelector('.cockpit-radio'));assert.equal(document.querySelector('.mission-apps'),null);assert.equal(document.querySelector('[aria-label="Missions"]'),null);
       await setOnly('hazards');assert(document.querySelector('[aria-label="Hazards"]'));assert.equal(document.querySelector('.climate-panel'),null);
     });
+    await t.test('native Mission Log stays compact while retaining deliberate expansion, Clear history and the saved collapse choice',async()=>{
+      const {bindDriverCockpit}=await load('vehicles/cockpit/cockpitProjection.ts');
+      const {useCockpitView:view}=await load('ui/Cockpit/cockpitView.ts');
+      const {useMissionRadioStore:missions}=await load('store/missions/missionRadioStore.ts');
+      const previousView=view.getState(),previousMissions=missions.getState(),previousPanels=panels.getState();
+      const owner=bindDriverCockpit('native-missions',{wheel:true,instruments:true,stalks:true,console:true});
+      try{
+        await setOnly('missions');
+        await act(async()=>{view.setState({centerConsole:true});owner.update(true,{});root.render(h(UtilityDock));});
+        assert.equal(document.querySelector('.console-display').dataset.compactMissions,'true');
+        assert.match(document.querySelector('.mission-open').getAttribute('aria-label'),/^Open Mission Log/);
+        const summary=document.querySelector('.mission-summary'),groups=prefs.getState().hudGroups;
+        await act(async()=>missions.getState().publish({id:'native-complete',title:'Delivery complete',message:'Confirmed delivery retained in Mission Log',kind:'complete'}));
+        assert.equal(document.querySelector('.mission-summary'),summary);
+        await act(async()=>document.querySelector('[aria-label="Dismiss mission update"]').click());
+        assert.equal(missions.getState().current,null);assert.equal(missions.getState().history[0].id,'native-complete');
+        await act(async()=>document.querySelector('[aria-label="Minimize missions"]').click());
+        assert.equal(panels.getState().radio,false);assert.equal(document.querySelector('.mission-apps'),null);
+        await act(async()=>missions.getState().publish({id:'native-next',title:'Next work update',message:'Read this when ready',kind:'update'}));
+        assert.equal(panels.getState().radio,false,'new notices cannot force the compact app open');
+        assert.equal(document.querySelector('.mission-apps'),null);assert.equal(prefs.getState().hudGroups,groups);
+        await act(async()=>document.querySelector('[aria-label="Open missions"]').click());
+        assert.match(document.querySelector('.mission-summary').textContent,/Next work update/);assert.equal(ui.getState().overlay,null);
+        await act(async()=>document.querySelector('.mission-open').click());
+        assert.equal(ui.getState().overlay,'missions');assert.equal(panels.getState().radio,true);
+        assert.equal(missions.getState().history.length,2,'reading and Clear preserve confirmed update history');
+        assert.equal(document.querySelector('.cockpit-radio'),null);
+      }finally{
+        await act(async()=>{root.render(null);owner.dispose();view.setState(previousView);missions.setState(previousMissions);panels.setState(previousPanels);ui.setState({overlay:null});});
+      }
+    });
     await t.test('physical controls and wheel levers can each be the only widget',async()=>{
       await setOnly('shifter');await act(async()=>root.render(h(ControlsPanel)));assert(document.querySelector('.hud-shifter'));assert.equal(document.querySelector('.pedal-hud'),null);assert.equal(document.querySelector('.hud-parking'),null);assert.equal(document.querySelector('.ignition-hud'),null);
       await setOnly('pedals');assert(document.querySelector('.pedal-hud'));assert.equal(document.querySelector('.hud-shifter'),null);assert.equal(document.querySelector('.hud-assists'),null);

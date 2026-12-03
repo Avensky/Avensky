@@ -48,15 +48,15 @@ export function FuturisticHUD({ cockpit = false }: { cockpit?: boolean } = {}) {
   const chargeText = percent(charge);
   const heat = engineHeatBand(readings.temperature, data.config);
   const health = data.signal === 'live' && me.hp !== null && me.max !== null ? {hp: me.hp, max: me.max, defeated: me.defeated} : null;
-  const showHP = showVehicleHealthBar(mode, me.team, true);
+  const showHP = armed && showVehicleHealthBar(mode, me.team, true);
   const park = data.signal === 'live' && data.cockpitMask !== null && Boolean(data.cockpitMask & 64) && ((data.cockpitMask >>> 7) & 15) === 8;
   const speed = readings.speed === null ? '—' : Math.round(readings.speed / (units === 'mph' ? 1.609344 : 1));
   // The full ability deck owns its own Ultimate button. A driver who hides
   // that deck must retain the independent action previously on the portrait.
   const cockpitUltimate = cockpit && armed && !(combatEnabled && turretDeck);
   if (cockpit && (!armed || (!showHP && !cockpitUltimate))) return null;
-  return <section className="futuristic-hud" aria-label={cockpit ? "Combat status and actions" : "Futuristic vehicle instruments"} data-cockpit={cockpit} data-signal={data.signal} data-defeated={health?.defeated ?? false}>
-    {!cockpit && <div className="future-identity" data-charged={charge===1 && !ultimateActive} data-ultimate-active={ultimateActive}>
+  return <section className="futuristic-hud" aria-label={cockpit ? "Combat status and actions" : "Futuristic vehicle instruments"} data-cockpit={cockpit} data-armed={armed} data-signal={data.signal} data-defeated={health?.defeated ?? false}>
+    {!cockpit && armed && <div className="future-identity" data-charged={charge===1 && !ultimateActive} data-ultimate-active={ultimateActive}>
       <HeroPortrait hero={me.hero} appearance={appearance} cacheOnly showStyleStatus={false} />
       <BarrageTrigger/>
       {armed&&<div className="ultimate-gauge" role="meter" aria-label="Ultimate charge" title="Ultimate charge"
