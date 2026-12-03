@@ -51,7 +51,7 @@ type Section = ReturnType<typeof lakeAlignment>[number];
 
 /** Rasterize the shoreline into non-overlapping water runs. Extend boundary
  * cells just under the bank, including rows with multiple inlets. */
-export function lakeWater(shore: V3[]) {
+export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", level = datum) {
   const objects: LayoutObject[] = [], step = 4;
   const minZ = Math.floor(Math.min(...shore.map(p => p[2])) / step)*step;
   const maxZ = Math.max(...shore.map(p => p[2]));
@@ -77,9 +77,9 @@ export function lakeWater(shore: V3[]) {
       else runs.push([l-1,r+1]);
     }
     for (const [l,r] of runs) {
-      const water = colliderBox("aster-water-"+objects.length, "coastal-water-visual",
-        [(l+r)/2,datum-.04,z+step/2], [r-l,.04,step], "#23616b", 0, false);
-      water.name = "Lake Aster · water";
+      const water = colliderBox(prefix+"-water-"+objects.length, "coastal-water-visual",
+        [(l+r)/2,level-.04,z+step/2], [r-l,.04,step], "#23616b", 0, false);
+      water.name = title+" · water";
       objects.push(water);
     }
   }
@@ -87,16 +87,18 @@ export function lakeWater(shore: V3[]) {
   return objects;
 }
 
-function roadSurface(route: Section[]) {
+/** Shared grade and lane paint for both open and closed routes. Repeat the
+ * first point once at the end to close a lap. */
+export function landscapeRoad(path: V3[], prefix: string, name: (index:number) => string) {
   const roads: LayoutObject[] = [];
-  for (let i=0; i<count; i+=24) {
-    const points = Array.from({length:25}, (_,j) => route[(i+j)%count].center);
+  for (let i=0; i<path.length-1; i+=24) {
+    const points = path.slice(i,i+25);
     const result = excavateRoute(emptyLayout(COASTAL_MAP_ID), { points, kind:"road", width:9, height:6,
       depth:4, resolution:2, rails:false, waterfall:false });
     for (const road of result.doc.objects) {
       const n = roads.length;
-      road.id = "aster-road-"+n;
-      road.name = (route[n].tunnel ? "Ridge tunnel" : "Lake road") + " · "+(n+1);
+      road.id = prefix+"-road-"+n;
+      road.name = name(n) + " · "+(n+1);
       road.color = "#424749";
       const slab = road.parts[0], tilted = !!slab.rise, width = road.size[tilted ? 2 : 0];
       // Paint is attached to the editable grade. Only the first part bears tires.
@@ -170,7 +172,9 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
   for (let i=0; i<count; i+=24)
     terrain.push(terrainPatch("aster-hills-"+i, "Lakeshore · sector "+(i/24+1), rows.slice(i,i+25), "#608044"));
   const water = lakeWater(route.map(r => r.shore));
-  const roads = roadSurface(route), bore = tunnel(route, high ? 31 : 16);
+  const roads = landscapeRoad([...route.map(r=>r.center),route[0].center], "aster",
+    n => route[n].tunnel ? "Ridge tunnel" : "Lake road");
+  const bore = tunnel(route, high ? 31 : 16);
   const rails: LayoutObject[] = [], planting: LayoutObject[] = [];
   route.forEach(({at,center:[,y],tunnel},i) => {
     const next = route[(i+1)%count];
@@ -216,9 +220,9 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
     groups:groups.map(([id,name,items]) => ({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})) });
 }
 
-export function lakeMap(layout: WorldLayout): MapDocument {
+export function lakeMap(layout: WorldLayout, description = "Lakeside circuit with a covered mountain pass"): MapDocument {
   return withLayoutMap({ schema_version:2, map_id:COASTAL_MAP_ID, sky:"foggy_day",
     coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"}, cell:[1000,1000],
     surface:{road_y:0}, layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
-    visuals:[], roads:[], buildings:[], metadata:{name:layout.title,description:"Lakeside circuit with a covered mountain pass"} }, layout);
+    visuals:[], roads:[], buildings:[], metadata:{name:layout.title,description} }, layout);
 }

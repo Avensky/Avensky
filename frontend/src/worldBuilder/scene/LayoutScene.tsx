@@ -30,7 +30,7 @@ import { ChunkGuide } from "./ChunkGuide";
 import { LayoutInstances, PieceModel } from "./LayoutMeshes";
 import { SpawnMarkers } from "./SpawnMarkers";
 import { WorldReference } from "./WorldReference";
-import { useExcavationPreview } from '../state/excavationPreview';
+import { useExcavationPreview, useValleyPreview } from '../state/excavationPreview';
 import { scopeBounds, scopeObjects } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { useWorldProjectStore } from "../state/worldProjectStore";
@@ -311,7 +311,8 @@ export default function LayoutScene() {
     return () => window.removeEventListener("avenlab:world-camera", move);
   }, [frame.span, invalidate]);
   const excavation = useExcavationPreview(s => s.preview);
-  const preview = excavation?.base === doc ? excavation : null;
+  const valley = useValleyPreview(s => s.preview);
+  const preview = excavation?.base === doc ? excavation : valley?.base === doc ? valley : null;
   const selectedObject = preview ? undefined : doc?.objects.find((o) => o.id === selected),
     piece = placing ? pieceById(placing) : undefined;
   const [panorama]=useState(()=>focus==="deck" && doc && selectedObject && [CARRIER,DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED].includes(selectedObject.piece) ?
@@ -449,7 +450,7 @@ export default function LayoutScene() {
       {source && (reference || doc?.base === "overlay") && (
         <WorldReference source={source} full={reference} />
       )}
-      <SpawnMarkers />
+      {!preview || preview !== valley ? <SpawnMarkers /> : null}
       {navalRoute.length>1&&<Line points={navalRoute.map(mark=>[mark.position[0],mark.position[1]+1.3,mark.position[2]] as [number,number,number])}
         color="#45d9f3" lineWidth={2.5} dashed={false} />}
       {doc && (
@@ -458,10 +459,10 @@ export default function LayoutScene() {
           exclude={placing || preview ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}
-          collisionOnly={wireframe || Boolean(preview)}
+          collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
       )}
-      {preview && <LayoutInstances objects={preview.clearance} wireframe />}
+      {preview && preview === excavation && <LayoutInstances objects={excavation.clearance} wireframe />}
       {selectedObject && !placing && (
         <SelectedObject key={selectedObject.id} item={selectedObject} />
       )}
