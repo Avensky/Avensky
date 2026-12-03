@@ -2687,6 +2687,73 @@ mod tests {
     }
 
     #[test]
+    fn powered_corner_exit_keeps_rear_grip_with_traction_control() {
+        for id in ["frs", "camaro", "supra"] {
+            let run = |enabled| {
+                let mut world = flat_world();
+                let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], id, "red").unwrap();
+                world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+                for _ in 0..120 { world.step(SIMULATION_DT); }
+                let car = world.vehicles.get_mut("driver").unwrap();
+                car.vehicle_flags.set(VehicleStateFlags::TCS, enabled);
+                car.steer = 0.23;
+                car.throttle = 1.0;
+                world.bodies[handle].set_linvel(Vector::z() * 18.0, true);
+                let mut peak_slip = 0.0_f32;
+                let mut intervention = false;
+                for _ in 0..120 {
+                    world.step(SIMULATION_DT);
+                    let body = &world.bodies[handle];
+                    let velocity = body.rotation().inverse() * body.linvel();
+                    peak_slip = peak_slip.max(velocity.x.atan2(velocity.z).abs().to_degrees());
+                    intervention |= world.vehicles["driver"].cockpit.traction_active;
+                }
+                (peak_slip, intervention)
+            };
+            let (off, off_active) = run(false);
+            let (on, on_active) = run(true);
+            println!("{id} powered corner: peak sideslip off={off:.2}° on={on:.2}°");
+            assert!(!off_active && on_active);
+            assert!(on < off * 0.70 && on < 20.0, "{id}: off={off}, on={on}");
+        }
+    }
+
+    #[test]
+    fn frs_steers_up_the_installed_curved_viaduct() {
+        let mut world = flat_world();
+        let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], "frs", "red").unwrap();
+        // Place the installed Harbor 45-degree, 10-m rise clear of the fixture floor.
+        let layout: crate::world::authored_layout::AuthoredLayout = serde_json::from_value(serde_json::json!({
+            "format":"avenlab-world-layout","version":1,"map_id":"audit_flat","title":"grade","base":"replace",
+            "objects":[{"id":"rise","name":"Rise","piece":"kit-highway_33_wide_bend45_rise10",
+                "position":[0,3,0],"size":[69.3716,18.794,37.2566],"yaw":0,
+                "parts":[],"color":"#888888","solid":true,"locked":false}]
+        })).unwrap();
+        layout.spawn(&mut world.bodies, &mut world.colliders, [0.0;3], vehicle_collision_groups(false));
+        let heading = Rotation::from_axis_angle(&Vector::y_axis(), 1.52);
+        world.bodies[handle].set_position(Isometry::from_parts(vector![5.0,5.6,0.1].into(),heading), true);
+        world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+        for _ in 0..90 { world.step(SIMULATION_DT); }
+        let car = world.vehicles.get_mut("driver").unwrap();
+        car.steer = (car.config.wheelbase() / 92.0).atan() / car.config.max_steer_angle;
+        car.throttle = 0.45;
+        let forward = world.bodies[handle].rotation() * Vector::z();
+        world.bodies[handle].set_linvel(forward * 18.0, true);
+        let mut unloaded = 0;
+        let start_y = world.bodies[handle].translation().y;
+        for _ in 0..240 {
+            world.step(SIMULATION_DT);
+            unloaded += usize::from(world.wheels[&handle].iter()
+                .filter(|wheel| wheel.steer).all(|wheel| wheel.normal_force < 50.0));
+            if world.bodies[handle].translation().x >= 54.0 { break; }
+        }
+        let end = world.bodies[handle].translation();
+        let rise = end.y - start_y;
+        println!("FR-S Harbor curve: end={end:?}, rise={rise:.2} m, front axle unloaded={unloaded} ticks");
+        assert!(end.x >= 54.0 && (12.0..24.0).contains(&end.z) && rise > 5.0 && unloaded < 3);
+    }
+
+    #[test]
     fn sports_car_turns_reduce_roll_in_both_directions_without_losing_contact() {
         for id in ["ae86", "gt86", "brz", "camaro", "supra"] {
             for steer in [-0.2, 0.2] {
