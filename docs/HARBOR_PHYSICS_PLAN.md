@@ -2,9 +2,9 @@
 
 Prepared December 1, 2026 (America/Los_Angeles). Inspected Avensky base: `0dc34c50f83c2a37122abc43f3622d03ef6d2fc1`, with the candidate `feat/harbor-world-editor` changes described in [Harbor Loop](HARBOR_LOOP.md).
 
-**Keep the existing `avenlab-physics` boundary and one server Rapier simulation.** Use Harbor Loop to prove the repaired watercraft baseline, improve buoyancy through the public physics crate, then add one assisted helicopter. Use JSBSim as an independent reference runner first. A runtime JSBSim adapter is a later engineering choice that must demonstrate force ownership, contact behavior and a suitable distribution arrangement.
+**Keep the existing `avenlab-physics` boundary and one server Rapier simulation.** Use Harbor Loop to replay the two displacement boats. Validate controller docking, shared-client deck motion and streamed coastal contacts before adding an assisted helicopter. Use JSBSim as an independent reference runner first. A runtime JSBSim adapter is a later engineering choice that must demonstrate force ownership, contact behavior and a suitable distribution arrangement.
 
-This document is a proposed implementation sequence. It adds no solver, aircraft configuration, dependency or deployment. It follows the [world roadmap](WORLD_ROADMAP.md), [shared-world design](WORLD_DESIGN.md) and repository [public/private boundary](../AGENTS.md).
+The original plan was prepared on December 1. The December 2 update records the implemented boat dynamics and the remaining large-world and flight work. It follows the [world roadmap](WORLD_ROADMAP.md), [shared-world design](WORLD_DESIGN.md) and repository [public/private boundary](../AGENTS.md).
 
 ## 1. Repository access and the existing boundary
 
@@ -18,7 +18,7 @@ The actual physics repository is **[Avensky/avenlab-physics][physics-repo]**. It
 | Dependency at the December 1 audit | [`avenlab-server/Cargo.toml`](../avenlab-server/Cargo.toml) requests `avenlab-physics = "0.1.0"`; the [lockfile](../avenlab-server/Cargo.lock) resolves the published crates.io package, alongside Rapier `0.22.0`. This is not a private Git checkout or a local path dependency. |
 | Permissions not exercised | No push, branch creation, publication or credential change was attempted in the physics repository. Connector metadata does not establish GitHub Actions cross-repository permissions or crates.io publishing access. |
 
-The December 2 handling audit reproduced loss of front tire load on Harbor's installed 45-degree rising viaduct. That release pinned public physics revision `c5051c07057127942853d34c94911b07da2c42b4` (0.1.1) for road-normal suspension damping and slope-aligned tire impulses. The subsequent loose-surface integration pins revision `3ba8b41f9d149aaeaac28dadd539555aa6bf1ae6` (0.1.2) to read the supporting collider from that same suspension ray. Powered cornering also uses the remaining driven-axle grip to limit throttle. The two server regressions are `frs_steers_up_the_installed_curved_viaduct` and `powered_corner_exit_keeps_rear_grip_with_traction_control`. Wheel spin is still kinematic. A mechanical limited-slip differential would require independent wheel speeds and axle torque coupling.
+The December 2 handling audit reproduced loss of front tire load on Harbor's installed 45-degree rising viaduct. That release pinned public physics revision `c5051c07057127942853d34c94911b07da2c42b4` (0.1.1) for road-normal suspension damping and slope-aligned tire impulses. The subsequent loose-surface integration pinned revision `3ba8b41f9d149aaeaac28dadd539555aa6bf1ae6` (0.1.2) to read the supporting collider from that same suspension ray. Powered cornering also uses the remaining driven-axle grip to limit throttle. The two server regressions are `frs_steers_up_the_installed_curved_viaduct` and `powered_corner_exit_keeps_rear_grip_with_traction_control`. Wheel spin is still kinematic. A mechanical limited-slip differential would require independent wheel speeds and axle torque coupling.
 
 The current game build already consumes the public package. It does not need a new private-repository token to read that dependency. A future physics release still needs its normal maintainer review and verified publishing path. Make the library change and tests there, publish a version, then update Avensky's manifest and lockfile in a focused integration change. Preserve the old version's behavior until the new model is explicitly selected.
 
@@ -30,8 +30,8 @@ The [game README](../README.md) places reusable dynamics in the versioned crate 
 | --- | --- | --- |
 | Rigid bodies and contacts | [`physics.rs`](../avenlab-server/src/physics.rs) runs one Rapier pipeline. The server tick is 60 Hz; physics steps are divided into substeps no larger than 1/120 s. | Preserve this authority and contact world for vessels, road vehicles and aircraft. |
 | Reusable dynamics | The published [module list][physics-modules] includes chassis, drivetrain, suspension, tire, tracked drive and watercraft. | There is no exported flight model in the inspected release. |
-| Buoyancy | [`apply_hull_forces`][physics-watercraft] supplies a simplified vertical spring/damper, drag, thrust, rudder and restoring torque to a Rapier body. Its reference height is two metres above the supplied water surface. | Draft does not come from distributed displaced volume. Waves, currents and a calibrated hull response remain future work. |
-| Naval integration | Candidate [`naval.rs`](../avenlab-server/src/naval.rs) clears persistent forces and torques before applying the existing hull model each substep. It validates the authored Harbor Loop berths against water and collision. | Longer runs, shared-client handling and device controls still need observation. |
+| Buoyancy | [The six-point hull solver][physics-watercraft] samples immersion and water-relative velocity along both sides. It returns lift, drag, stern thrust and rudder moments. | Harbor water is flat and still. Waves, tidal currents and comparison with observed vessel response remain open. |
+| Naval integration | [The server](../avenlab-server/src/naval.rs) applies hull impulses once per substep. Both berths require full hull clearance. Wheels on a moving deck use velocity at their point of contact. | Record controller and touch docking, onboard camera motion and a two-client run on staging. |
 | Harbor Loop | [The authored map](HARBOR_LOOP.md) provides a 3,072 m square water envelope, deep seabed, two vessel berths, a 42 m square land helipad and offshore approach space. | The geometry provides a test location; it does not implement flight. |
 | Carrier | Big E is a static map object with deck collision and an underwater hull proxy. | No carrier propulsion, pitching deck or aircraft attachment system exists in this increment. |
 | Aircraft naming | [`state.rs`](../avenlab-server/src/state.rs) has a `Helicopter` entity variant. | A named variant is not a pilotable configuration, input protocol or flight controller. |
@@ -55,12 +55,12 @@ The first boat and helicopter milestones do not require a simulated particle oce
 The proposed runtime contract is:
 
 1. The server accepts bounded controls for the craft the player currently owns or occupies, and samples authoritative body and environment state.
-2. At the start of a substep, one owner clears the body's transient force/torque accumulators. Models then accumulate their contributions without erasing one another.
+2. Each vessel model returns the current substep’s forces and torques. The server converts each to an impulse using that substep’s duration. Other gameplay impulses retain their effect.
 3. A vessel or rotor model receives body state, environment, controls and `dt`. It returns forces/torques or applies them through a narrow Rapier adapter. Internal state such as rotor speed may evolve here; rigid-body pose does not.
 4. Rapier integrates gravity, the accumulated loads and contacts once. The model must not add gravity a second time. A force is in newtons; an impulse is in newton-seconds. Apply `dt` only at the appropriate integration boundary.
 5. Existing server snapshots publish the resulting craft state. The client interpolates presentation and sends intent; it does not grant authoritative lift, altitude, ownership or landing success.
 
-Rapier documents persistent force accumulation and the distinction between forces and impulses in its [rigid-body guide][rapier-bodies]. The online guide currently targets a newer Rapier release than our `0.22.0`; confirm every chosen API against the locked version before implementation. The current naval reset fixes its existing single force owner. Generalizing it should create one accumulation phase, so later aerodynamic or gameplay contributions cannot be cleared by a second subsystem.
+Rapier documents persistent force accumulation and the distinction between forces and impulses in its [rigid-body guide][rapier-bodies]. The online guide currently targets a newer Rapier release than our `0.22.0`; confirm every chosen API against the locked version before implementation. The current naval integration applies impulses directly, leaving no persistent hull force to clear.
 
 A future JSBSim adapter must prove it can obtain the needed forces/moments while Rapier retains pose and contact authority. Freezing a JSBSim integrator alone is insufficient evidence: environment state, model time, gravity, mass/inertia and feedback after a collision must remain consistent. Keep that experiment outside the live room until it passes isolated tests.
 
@@ -72,17 +72,9 @@ Write conversion tests for basis vectors, angular velocity, torque, offsets from
 
 ## 4. Buoyancy increment
 
-Start by preserving the repaired Hawaii and Louisiana behavior as regression fixtures. The first improvement should be a small hull model with several submerged-volume samples, not a replacement contact engine.
+The game pins `avenlab-physics` 0.1.3 at revision `8286f6f7b5052c592635c4125b5893f9cf8f9b8e`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
 
-Proposed model behavior:
-
-- Define hull samples, their represented volumes, the centre of mass and a consistent inertia model per vessel. Compute lift from displaced volume and fluid density; sum forces at the sample locations so pitch and roll follow the distribution of support.
-- Compute drag from water-relative velocity at each sample, including the body's angular velocity. Keep propulsion and rudder forces separate from lift. Avoid combining a new physical restoring moment with an unexplained second upright torque from the old model.
-- Query water consistently across the hull, including partial shore overlap and leaving the water. Dry samples supply no buoyancy. Keep grounded collisions with the seabed and quay in Rapier.
-- Begin with the map's flat water datum. Add currents or waves later through a shared, time-based environment function used by the server and client water presentation. A visual shader alone must not decide buoyancy.
-- Expose small diagnostic traces: submerged volume, vertical lift, drag, thrust, roll/pitch and water height. Keep these in a developer overlay or captured test output, outside the ordinary player's controls.
-
-These are proposed calculations and data, not fields already supported by `HullConfig`. Add them in the physics repository with tests, then adopt the released version in Avensky. The stable installed map and berth markers make comparisons repeatable.
+Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. For currents or waves, implement one shared time-based surface for server sampling and client presentation. Repeat partial immersion and grounding tests on that surface before expanding the cruise route.
 
 ## 5. First flight increment
 
@@ -162,7 +154,7 @@ Add model tests in the physics repository and meaningful server integration test
 [physics-manifest]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/Cargo.toml
 [physics-license]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/LICENSE
 [physics-modules]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/src/lib.rs
-[physics-watercraft]: https://github.com/Avensky/avenlab-physics/blob/0d18b243a86811e0975b6c367130d315e5656f67/src/watercraft.rs
+[physics-watercraft]: https://github.com/Avensky/avenlab-physics/blob/8286f6f7b5052c592635c4125b5893f9cf8f9b8e/src/watercraft/displacement.rs
 [rapier-bodies]: https://rapier.rs/docs/user_guides/rust/rigid_bodies/
 [rapier-determinism]: https://rapier.rs/docs/user_guides/templates/determinism/
 [rapier-license]: https://github.com/dimforge/rapier/blob/master/LICENSE

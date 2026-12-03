@@ -120,6 +120,9 @@ impl PhysicsWorld {
             self.tire_sample_elapsed+=dt;
             if self.tire_sample_elapsed>=0.1 { thermal_dt=std::mem::take(&mut self.tire_sample_elapsed); }
         }
+        let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.wheels == 0)
+            .map(|ship| ship.body).collect();
+        let deck_response = -(-7.0 * dt).exp_m1();
         let mut impulses = ImpulseAccumulator::new();
         let mut contacts = Vec::with_capacity(4);
         let mut suspension_contacts: Vec<(WheelId, SuspensionContact)> = Vec::with_capacity(4);
@@ -143,6 +146,7 @@ impl PhysicsWorld {
             }
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
+            vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
@@ -196,6 +200,7 @@ impl PhysicsWorld {
             let body_mass = body_ro.mass() as f32;
             // N per wheel at the nominal equal-load state. Actual spring/ARB
             // loads below control grip; this reference is only a scaling basis.
+            let wheel_mass = body_mass / wheels.len() as f32;
             let fz_ref = body_mass * 9.81 / wheels.len() as f32;
             let mut compression = [None;4];
             let mut loads = [0.0;4];
@@ -216,7 +221,7 @@ impl PhysicsWorld {
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 wheel.normal_force = 0.0;
-                let Some((support, contact)) = build_suspension_contact_with_collider(
+                let Some((support, mut contact)) = build_suspension_contact_with_collider(
                     wheel, &vehicle.steering, body_ro, &self.query_pipeline,
                     &self.bodies, &self.colliders, handle, fz_ref,
                     crate::physics::vehicle_collision_groups(false),
@@ -245,6 +250,22 @@ impl PhysicsWorld {
                     wheel.wheel_speed *= (-16.0 * vehicle.brake * dt).exp();
                     continue;
                 };
+
+                // Use the existing suspension hit to follow the moving deck at the wheel.
+                if let Some(deck) = self.colliders[support].parent().filter(|h| decks.contains(h)) {
+                    let ship = &self.bodies[deck];
+                    if contact.ground_normal.dot(&(ship.rotation() * Vector::y())) > 0.7 {
+                        contact.point_vel -= ship.velocity_at_point(&contact.hit_point);
+                        contact.v_long = contact.point_vel.dot(&contact.forward);
+                        contact.v_lat = contact.point_vel.dot(&contact.side);
+                        if !disabled && contact.normal_force > 0.0 {
+                            vehicle.vehicle_flags.insert(VehicleStateFlags::DECK_HOLD);
+                            let normal_speed = contact.point_vel.dot(&contact.ground_normal);
+                            let tangent = contact.point_vel - contact.ground_normal * normal_speed;
+                            impulses.at_points.push((-tangent * wheel_mass * deck_response, contact.hit_point));
+                        }
+                    }
+                }
 
                 if !vehicle.config.tracked {
                     surfaces[id.index()] = Surface::from_collider_tag(self.colliders[support].user_data);

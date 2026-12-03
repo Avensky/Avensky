@@ -32,7 +32,7 @@ export function readEffectSignals(entity:PhysicsEntitySnapshot|null|undefined,bo
 export function activeVehicleEffects(s:ReturnType<typeof readEffectSignals>):ActiveVehicleEffect[]{
  const effects:ActiveVehicleEffect[]=[];if(s.defeated)return effects;
  if(s.protection>0)effects.push({id:"spawn-protection",label:"SPAWN SHIELD",description:"Brief damage protection after spawning. Firing or starting Ram ends it early.",kind:"buff",nature:"defense",icon:"shield",remaining:s.protection,duration:2});
- if(s.deckHold)effects.push({id:'deck-hold',label:'DECK AUTO BRAKE',description:'The rescue vessel reduces your relative horizontal slide while you are on its landing deck.',kind:'buff',nature:'control',icon:'shield',remaining:null,duration:null});
+ if(s.deckHold)effects.push({id:'deck-hold',label:'DECK AUTO BRAKE',description:'The assist reduces sliding while your wheels touch the moving deck.',kind:'buff',nature:'control',icon:'shield',remaining:null,duration:null});
  if(s.dive>0)effects.push({id:'dive-shield',label:'DIVE SHIELD',description:'All-angle damage protection. Your gun remains available.',kind:'buff',nature:'defense',icon:'shield',remaining:s.dive,duration:DIVE_DURATION_S});
  if(s.guard>0 || (s.guardKind==='tank_barrier' && s.guardHp>0)){
   const tank=s.guardKind==='tank_barrier';
