@@ -98,9 +98,8 @@ export function scalpContactGeometry(style: string, source: BufferGeometry, mate
 
   let heads = retained.get(source);
   if (!heads) retained.set(source, heads = new WeakMap());
-  let variants = heads.get(head);
-  if (!variants) {
-    variants = new Map();
+  const variants = heads.get(head) ?? new Map<string, BufferGeometry>();
+  if (!heads.has(head)) {
     heads.set(head, variants);
     const release = () => {
       source.removeEventListener("dispose", release);
