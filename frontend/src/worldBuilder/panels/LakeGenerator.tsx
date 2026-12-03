@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { WorldLayout } from "../document/layoutDocument";
 import { LandscapePlacement } from "./LandscapePlacement";
-import { lakeAster, lakeAlignment, lakeDefault, type LakeRecipe } from "../generation/lakeAster";
+import { lakeAlignment, lakeDefault, type LakeRecipe } from "../generation/lakeAster";
 
 export function LakePlan({ seed = lakeDefault.seed }: { seed?: number }) {
   const route = useMemo(() => lakeAlignment(seed), [seed]);
@@ -31,7 +31,7 @@ export function LakeGenerator({ create,base,enter }: { base: WorldLayout; enter:
     const next = route[(i+1)%route.length].center;
     return sum + (covered && !s.tunnel ? 0 : Math.hypot(...next.map((v,j) => v-s.center[j])));
   },0));
-  return <LandscapePlacement base={base} enter={enter} name="Lake Aster" disabled={!valid} generate={()=>lakeAster({seed,relief,forest})}>
+  return <LandscapePlacement base={base} enter={enter} name="Lake Aster" disabled={!valid} recipe={{kind:"lake",settings:{seed,relief,forest}}}>
     <div style={{height:"clamp(100px,24vh,205px)"}}>{valid && <LakePlan seed={seed}/>}</div>
     <p className="ww-note">{valid ? length(false)+" m circuit · "+length(true)+" m tunnel in gold" : "Enter a whole number from 0 to 4294967295."}</p>
     <label className="ww-field"><span>Map seed</span><input inputMode="numeric" maxLength={10}

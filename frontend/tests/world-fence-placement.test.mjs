@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { strToU8, zipSync } from "fflate";
+import { Zip, ZipPassThrough, strToU8, zipSync } from "fflate";
+import { previewChunk, readChunkPlan } from "../src/worldBuilder/generation/chunkPlan.ts";
+import { linkDistricts } from "../src/worldBuilder/generation/districtLink.ts";
 import { Vector3 } from "three";
 import { addPiece, emptyLayout, parseLayoutText, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
 import { scopeBounds } from "../src/worldBuilder/document/layoutScopes.ts";
@@ -67,7 +69,16 @@ test("read a nested supplier ZIP locally and normalize the nine named assemblies
   const maps=Object.fromEntries(names.map(n=>["PBR/"+n+"_BaseColor.jpg",new Uint8Array([255,216,255,217])]));
   const part=name=>"g "+name+"\nusemtl highway_fence_01_04\nv 0 1 0\nv 2 1 0\nv 1 3 1\nvt 0 0\nvt 1 0\nvt 1 1\nf -3/-3 -2/-2 -1/-1\n";
   const obj=fenceShapes.map(s=>part(s[1])).join("")+Array.from({length:18},(_,i)=>part("pole_"+String(i).padStart(2,"0"))).join("");
-  const file=new Blob([zipSync({"road/Road_Highway_Fence.obj":strToU8(obj),"PBR.zip":zipSync(maps),"other.fbx":new Uint8Array(40)})]);
+  // Stored entries with sizes in trailing data descriptors, including a nested ZIP.
+  const chunks=[];
+  const archive=new Zip((error,bytes)=>{if(error) throw error;chunks.push(bytes);});
+  for(const [name,data] of Object.entries({"road/Road_Highway_Fence.obj":strToU8(obj),"PBR.zip":zipSync(maps)})) {
+    const entry=new ZipPassThrough(name);
+    archive.add(entry);
+    entry.push(data,true);
+  }
+  archive.end();
+  const file=new Blob(chunks);
   const result=await extractFenceKit(file);
   assert.equal(result.images.size,11);
   const fitted=fitFences({obj:result.obj,slots:names});
@@ -75,4 +86,42 @@ test("read a nested supplier ZIP locally and normalize the nine named assemblies
   assert.equal(fitted.get(straight).attributes.position.count,12);
   assert.throws(()=>fitFences({obj:"",slots:names}),/Missing mesh/);
   await assert.rejects(extractFenceKit(new Blob([zipSync({"wrong.txt":strToU8("no")})])),/Select road-fence-kit/);
+});
+
+test("reusable plans grow a chain of uniquely named, linked city districts",()=>{
+  let doc=harborLoop();
+  const plan={version:1,recipe:{kind:"city",seed:17,blocks:2},anchor:null,side:"North",connect:true};
+  assert.deepEqual(readChunkPlan(JSON.stringify(plan)),plan);
+  assert.throws(()=>readChunkPlan(JSON.stringify({...plan,recipe:{...plan.recipe,blocks:200}})));
+  assert.throws(()=>previewChunk(doc,{...plan,anchor:"missing"}));
+  assert.throws(()=>readChunkPlan(" ".repeat(8200)));
+  const names=new Set();
+  for(let i=0;i<4;i++) {
+    const before=structuredClone(doc);
+    const next=previewChunk(doc,plan);
+    assert.deepEqual(doc,before);
+    assert.ok(next.link,next.reason);
+    assert.equal(next.link.from,plan.anchor??"harbor-district");
+    assert.throws(()=>linkDistricts(next.doc,next.id,next.link.from),/already share/);
+    names.add(next.doc.groups.find(g=>g.id===next.id).name);
+    doc=parseLayoutText(layoutJSON(next.doc));
+    plan.anchor=next.id;
+  }
+  assert.equal(names.size,4);
+  assert.ok(doc.objects.length<=2048);
+});
+
+test("shoreline approaches clear the seabed, preserve Harbor and reject blocked sides",()=>{
+  const base=harborLoop();
+  for(const source of [lakeAster(),riverValley()]) {
+    for(const side of ["North","South","East"]) {
+      const p=placeLandscape(base,source,side);
+      const join=()=>linkDistricts(p.doc,"harbor-district",p.id,true);
+      if(side==="East") {assert.throws(join,/No clear/);continue;}
+      const link=join();
+      assert.ok(link.length<350);
+      assert.deepEqual(link.doc.objects.slice(0,base.objects.length),base.objects);
+      assert.deepEqual(link.doc.spawns,base.spawns);
+    }
+  }
 });
