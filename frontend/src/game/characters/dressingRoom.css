@@ -477,8 +477,30 @@
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
 }
-.character-emote-star { position: absolute; inset: 0 0 auto auto; z-index: 2; width: 44px; min-width: 44px; height: 44px; line-height: 1; text-align: center !important; background: linear-gradient(225deg, #101516dc, #10151600 75%) !important; border-color: transparent !important; text-shadow: 0 1px 3px #000; }
-.character-emote-star:is(:focus-visible, [aria-pressed="true"]) { color: var(--app-accent); border-color: var(--app-accent) !important; }
+.character-emote-favorite {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  background: linear-gradient(225deg, #101516dc, #10151600 75%) !important;
+  border-color: transparent !important;
+}
+.character-emote-favorite .menu-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  color: #fff7e7;
+  fill: none;
+  filter: drop-shadow(0 1px 2px #000);
+  pointer-events: none;
+}
+.character-emote-favorite[aria-pressed="true"] .menu-icon { color: #f04452; fill: currentColor; }
+.character-emote-favorite:is(:focus-visible, [data-wardrobe-navigation-focus]:focus) { border-color: var(--app-accent) !important; }
 .character-playback { display: flex; gap: 4px; flex: none; align-self: center; pointer-events: auto; }
 .pose-sequence-controls { display: grid; gap: 8px; overflow-y: auto; min-height: 0; }
 .emote-creator { display: grid; gap: 8px; }
