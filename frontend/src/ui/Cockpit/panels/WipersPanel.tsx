@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useVehicleTelemetryStore } from "../../../store/telemetry/vehicleTelemetryStore";
 import { useInputStore } from "../../../store/input/inputStore";
+import { selectWipers, useWiperMode } from "../wiperMode";
 import { useCockpitState } from "../useCockpitState";
 /** Only this visible page subscribes to the transient wipe-cycle telltale.
  * A washer tap is bounded; leaving the page always clears the pending wash. */
 export function WipersPanel() {
+  const automatic = useWiperMode(s => s.automatic);
   const { current, confirmed, supported, extended } = useCockpitState(),
     change = useInputStore.getState().setCockpit;
   const cycle = useVehicleTelemetryStore((s) =>
@@ -38,13 +40,15 @@ export function WipersPanel() {
         <span />
       </div>
       <div className="cockpit-segments">
+        <button aria-label="Wipers automatic" disabled={!supported} aria-pressed={automatic}
+          onClick={() => selectWipers("auto")}>AUTO</button>
         {["OFF", "LOW", "MID", "HIGH"].map((label, index) => (
           <button
             key={label}
             disabled={!supported}
             aria-label={`Wipers ${label.toLowerCase()}`}
-            aria-pressed={current.wipers === index}
-            onClick={() => change({ wipers: index }, 7)}
+            aria-pressed={!automatic && current.wipers === index}
+            onClick={() => selectWipers(index)}
           >
             {label}
           </button>
