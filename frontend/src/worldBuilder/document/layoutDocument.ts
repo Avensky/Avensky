@@ -1,3 +1,4 @@
+import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid.ts";
 import {coastalTerrain} from '../generation/coastalTerrain.ts';
 import {glassDamage} from './libraryCatalog.ts';
 import { kitAsset, kitPieces } from "../mapKit/catalog.ts";
@@ -52,6 +53,7 @@ export type LayoutObject = {
   locked: boolean;
   solid: boolean;
   parts: LayoutPart[];
+  terrain?: TerrainGrid;
   destruction?: DestructionSettings;
   road?: RoadPlacement;
   model?: ModelPlacement;
@@ -392,10 +394,14 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     )
       throw Error("Invalid piece appearance or collision setting");
     if (
-      [kit, item.road, item.model, item.vehicle].filter((v) => v !== undefined)
+      [kit, item.road, item.model, item.vehicle, item.terrain].filter((v) => v !== undefined)
         .length > 1
     )
       throw Error("Choose one asset type per piece");
+    if (item.terrain !== undefined) {
+      if (!["terrain-grid", "tunnel-lining"].includes(String(item.piece))) throw Error("Invalid terrain piece");
+      parts += validateTerrain(item.terrain);
+    }
     if (item.vehicle !== undefined) {
       validateVehicle(item.vehicle);
       if (item.piece !== `vehicle-${item.vehicle.asset}` || item.solid)
@@ -422,7 +428,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     }
     if (
       !Array.isArray(item.parts) ||
-      (kit || item.road || item.model || item.vehicle
+      (kit || item.road || item.model || item.vehicle || item.terrain
         ? item.parts.length !== 0
         : !item.parts.length) ||
       item.parts.length > 512
@@ -613,7 +619,7 @@ export function partTransform(
   };
 }
 export function footprint(item: LayoutObject): [number, number][] {
-  return objectCorners(item);
+  return item.terrain ? terrainOutline(item) : objectCorners(item);
 }
 export function exampleLayout(mapId: string, surface = 0) {
   let doc = emptyLayout(mapId);

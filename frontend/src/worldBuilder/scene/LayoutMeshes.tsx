@@ -1,3 +1,4 @@
+import { TerrainSurface, ScenicProps, scenicProp } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
 import { rainCover } from "../../world/rainCover";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -133,6 +134,12 @@ export const LayoutInstances = memo(function LayoutInstances({
   const props = useMemo(() => collisionOnly || wireframe ? [] :
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]);
   const detailed=!wireframe && !collisionOnly;
+  const scenery = useMemo(() => {
+    const visible = objects.filter(o => o.id !== exclude && (!collisionOnly || o.solid));
+    const decorative = detailed ? visible.filter(scenicProp) : [];
+    return { terrain: visible.filter(o => o.terrain), pines: decorative.filter(o => o.piece === "scenic-pine"),
+      rocks: decorative.filter(o => o.piece === "scenic-rock") };
+  }, [objects, exclude, detailed, collisionOnly]);
   const water = useMemo(() => live && detailed
     ? objects.filter(o => o.id !== exclude && o.piece === "coastal-water-visual")
     : [], [objects, live, detailed, exclude]);
@@ -145,6 +152,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           (o) =>
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
+            !(detailed && scenicProp(o)) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -187,6 +195,14 @@ export const LayoutInstances = memo(function LayoutInstances({
   );
   return (
     <>
+      {scenery.terrain.map(item => <group key={item.id} position={item.position} scale={item.size}
+        rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
+          if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
+        } : undefined}>
+        <TerrainSurface item={item} wireframe={wireframe}/>
+      </group>)}
+      {!!scenery.pines.length && <ScenicProps items={scenery.pines} pine onSelect={onSelect}/>}
+      {!!scenery.rocks.length && <ScenicProps items={scenery.rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
       {detailed && objects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
@@ -355,7 +371,9 @@ export function PieceModel({
           ghost={ghost}
         />
       )}
-      {item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
+      {item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} wireframe={wireframe}/> :
+       scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece==="scenic-pine"}/> :
+       item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
        <HarborLiner item={{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }} /> :
        item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :
        item.piece==="coastal-building" && !wireframe && !collisionOnly && !ghost ?

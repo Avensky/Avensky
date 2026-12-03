@@ -90,6 +90,9 @@ function PieceFootprint({
 }) {
   const kit = kitAsset(item.piece);
   const outline = kitOutline(item);
+  if (item.terrain) return collisionOnly && !item.solid ? null : <polygon points={pointsFor(item)}
+    fill={collisionOnly ? "none" : item.color} fillOpacity={ghost ? .45 : .85}
+    stroke={collisionOnly ? "#4ce2b0" : "none"} strokeWidth=".6" vectorEffect="non-scaling-stroke"/>;
   if (kit) return collisionOnly && !item.solid ? null : <polygon
     points={outline ? outline.map(p=>p.join(",")).join(" ") : pointsFor(item)}
     transform={outline ? `translate(${item.position[0]} ${item.position[2]}) rotate(${-item.yaw})` : undefined}
