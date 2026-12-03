@@ -13,7 +13,7 @@ import { CHARACTERS, CHARACTER_APPEARANCE_OPTIONS, VILLAGER_ID, availableHairSty
 import { CHARACTER_STYLES, attitudeName, type CharacterBody } from "../characters/characterStyles";
 import { CreatorColors } from "./CreatorColors";
 import { CreatorHairstyles } from "./CreatorHairstyles";
-import { rookDorianEnabled } from "../characters/rookDorian";
+import { creatorSteps, type CreatorStep } from "./creatorSteps";
 import { useRookDorian } from "../characters/rookVisualState";
 import { nextCreatorControl } from "./creatorNavigation";
 import { CreatorOption } from "./CreatorOption";
@@ -24,11 +24,6 @@ import { CHARACTER_VOICES, type CharacterVoiceId, type VoicePace } from "../dial
 import { CREATOR_BUILD_SECTIONS, CharacterBuildTiles, CharacterBuildBack, CharacterTalents, type CreatorBuildSection } from "../characters/CharacterBuildTiles";
 import "./characterCreator.css";
 
-export const CREATOR_STEPS = ["gender", "looks", "skin", "hairstyle", "hair", "eyes", "makeup", "personality"] as const;
-export type CreatorStep = typeof CREATOR_STEPS[number];
-export function creatorSteps(characterId: string): readonly CreatorStep[] {
-  return rookDorianEnabled(characterId) ? CREATOR_STEPS.filter(step => step !== "makeup") : CREATOR_STEPS;
-}
 const labels: Record<CreatorStep, string> = {
   gender: "Gender", looks: "Looks", skin: "Skin tone", hairstyle: "Hairstyle", hair: "Hair color", eyes: "Eyes", makeup: "Makeup", personality: "Personality",
 };

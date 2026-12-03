@@ -11,7 +11,8 @@ import { savedCharacterAppearance, useSocialStore, type PlayerProfile } from "..
 import { formatCharacterName } from "../characters/characterName";
 import { CHARACTERS, characterAppearance, characterLook, ROOK_ID, type CharacterChoice } from "../characters/characterCatalog";
 import { CHARACTER_STYLES, applyCreatorWardrobe, creatorChoice, type CharacterBody } from "../characters/characterStyles";
-import { CharacterCreator, CREATOR_STEPS, creatorSteps } from "./CharacterCreator";
+import { CharacterCreator } from "./CharacterCreator";
+import { creatorSteps, type CreatorStep } from "./creatorSteps";
 import { emptyBuild } from "../../../../packages/dialogue-catalog/progression.mjs";
 import { suggestCharacterVoice, type CharacterVoiceId, type VoicePace } from "../dialogue/characterVoices";
 import { markNewGarageStory } from "../dialogue/garageStory";
@@ -87,7 +88,7 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const [dialogueBuild, setDialogueBuild] = useState(emptyBuild);
   const [selectedVoice, setSelectedVoice] = useState<Partial<Record<CharacterBody, CharacterVoiceId>>>({});
   const [voicePace, setVoicePace] = useState<VoicePace>("natural");
-  const [creatorStep, setCreatorStep] = useState<typeof CREATOR_STEPS[number]>("gender");
+  const [creatorStep, setCreatorStep] = useState<CreatorStep>("gender");
   const [previewStyle, setPreviewStyle] = useState<string>();
   const [preview, setPreview] = useState<{ owner: string; slotId: string }>();
   const [management, setManagement] = useState<{ owner: string; slotId: string }>();
