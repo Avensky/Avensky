@@ -202,3 +202,74 @@ test("both real-panel bindings move windows/mirrors and full hero poses finish o
     }
   } finally { await vite.close(); }
 });
+
+test("world driver entry keeps the left-hand grip when sampled late and releases cleanly on cancellation", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+  try {
+    const { createHubVehicleRig } = await vite.ssrLoadModule("/src/game/hub/hubVehicleRig.ts");
+    const { createHubVehiclePerformance, HUB_ENTRY_APPROACH_SECONDS } = await vite.ssrLoadModule("/src/game/hub/hubVehiclePerformance.ts");
+    const { createHubCharacterMotion } = await vite.ssrLoadModule("/src/game/hub/hubCharacterMotion.ts");
+    const prepare = async (model, gender) => {
+      const rig = createHubVehicleRig(carSource(model), model), door = rig.door(1);
+      const world = new Group(), car = new Group(), avatar = new Group();
+      const { scene: hero } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, "utf8"), "");
+      world.add(car, avatar); car.position.set(8, 0, -4); car.rotation.y = .5; car.add(rig.root);
+      const stance = new Vector3(model === "brz" ? 1.44 : 1.60, .025, -.65)
+        .applyAxisAngle(new Vector3(0, 1, 0), .5).add(car.position);
+      avatar.position.copy(stance); avatar.rotation.y = .5 - .59; avatar.add(hero); world.updateMatrixWorld(true);
+      const motion = createHubCharacterMotion(hero);
+      const actor = { id: "owner", feet: stance.toArray(), yaw: avatar.rotation.y, speed: 0, grounded: true };
+      const event = { ...descriptor("enter"), vehicle: model, position: car.position.toArray(), rotation: car.quaternion.toArray(),
+        stance: stance.toArray(), yaw: avatar.rotation.y };
+      const rest = { position: hero.position.clone(), rotation: hero.quaternion.clone(), scale: hero.scale.clone() };
+      const playback = createHubVehiclePerformance(hero, rig, event, actor, motion);
+      assert(playback && door?.handle);
+      const position = name => hero.getObjectByName(name).getWorldPosition(new Vector3());
+      const palm = position("middle_01_l").distanceTo(position("hand_l"));
+      const pose = () => ["head", "upperarm_l", "lowerarm_l", "middle_01_l", "middle_01_r", "foot_l", "foot_r"].map(position);
+      return { hero, rig, door, playback, pose, position, palm, rest, dispose() { playback.stop(); motion.dispose(); rig.dispose(); } };
+    };
+    for (const model of ["brz", "camaro"]) for (const gender of ["female", "male"]) {
+      const sequential = await prepare(model, gender);
+      let late;
+      try {
+        for (const seconds of [0, .3, HUB_ENTRY_APPROACH_SECONDS])
+          sequential.playback.sample(seconds, 1 / 60);
+        for (const phase of [.31, .74, .98]) {
+          late?.dispose(); late = await prepare(model, gender);
+          const elapsed = HUB_ENTRY_APPROACH_SECONDS + phase;
+          sequential.playback.sample(elapsed, 1 / 60); late.playback.sample(elapsed, 0);
+          assert(Math.abs(sequential.door.angle - late.door.angle) < .000001, "a late observer samples the same door phase");
+          const visible = sequential.pose();
+          late.pose().forEach((point, index) => assert(point.distanceTo(visible[index]) < .000001, "late reach, grip and release use the same visible hero pose"));
+          if (phase !== .74) continue;
+          const target = sequential.door.handle.getWorldPosition(new Vector3());
+          const gap = sequential.position("middle_01_l").distanceTo(target);
+          const shoulder = sequential.position("upperarm_l"), elbow = sequential.position("lowerarm_l"), wrist = sequential.position("hand_l");
+          const armSpan = shoulder.distanceTo(elbow) + elbow.distanceTo(wrist);
+          const fingers = new Vector3(0, 0, 1).applyQuaternion(sequential.door.pivot.getWorldQuaternion(new Quaternion()));
+          const wristTarget = target.clone().addScaledVector(fingers, -sequential.palm);
+          const reachResidual = Math.max(0, shoulder.distanceTo(wristTarget) - armSpan + .0001);
+          assert(gap <= reachResidual + .00001, `${model}/${gender}: only measured arm reach limits full contact (${gap})`);
+          // The unchanged 543382d fixture already exceeds the Camaro male's
+          // arm span. Preserve that measured limit, rather than widening a
+          // universal contact tolerance or presenting it as exact contact.
+          const baseline = { brz: { female: 0, male: .00947935 }, camaro: { female: .04021553, male: .08965404 } };
+          assert(gap <= baseline[model][gender] + .00001, `${model}/${gender}: full grip never regresses from the measured baseline`);
+          assert(sequential.position("middle_01_r").distanceTo(target) > .20, "the right hand stays out of the opening grip");
+        }
+        const rotation = late.hero.quaternion.clone();
+        late.playback.stop();
+        assert(late.hero.position.distanceTo(late.rest.position) < .000001, "cancellation restores the standing root");
+        assert(late.hero.quaternion.angleTo(late.rest.rotation) < .000001);
+        assert(late.hero.scale.distanceTo(late.rest.scale) < .000001);
+        assert(late.hero.quaternion.angleTo(rotation) > .01, "the active entry rotation was released");
+        assert.equal(late.door.angle, late.door.closed);
+        assert.equal(late.rig.door(-1).angle, late.rig.door(-1).closed, "the opposite door stays closed");
+        const stopped = late.pose();
+        late.playback.sample(3, 1 / 60);
+        late.pose().forEach((point, index) => assert(point.distanceTo(stopped[index]) < .000001, "cancelled entry cannot resume its hand motion"));
+      } finally { sequential.dispose(); late?.dispose(); }
+    }
+  } finally { await vite.close(); }
+});

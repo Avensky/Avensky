@@ -298,3 +298,51 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
     assert.equal(sampleCockpitMotion('drive-cruise', .5).handControl, 'cruise');
   } finally { await vite.close(); }
 });
+
+test('both hero rigs open the left driver door with their left hand, including a handle behind the approach', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { prepareGarageCockpit } = await vite.ssrLoadModule('/src/game/preview/garageCockpit.ts');
+    const { sampleBrzEntry } = await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
+    const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    for (const gender of ['female', 'male']) for (const behind of [false, true]) {
+      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, 'utf8'), '');
+      const motion = new Group(), car = new Group(), stand = new Group(), pivot = new Group(), handle = new Group();
+      motion.add(car, stand); stand.add(driver); car.add(pivot); pivot.add(handle);
+      // Retain the existing measured contact fixture; move only the approach
+      // across its handle to exercise the former right-hand selection branch.
+      pivot.position.set(.88, .75, .48); handle.position.set(0, .15, -.72);
+      stand.position.set(1.18, .023, behind ? -.14 : -.34); stand.rotation.y = -.59;
+      motion.updateMatrixWorld(true);
+      const position = name => driver.getObjectByName(name).getWorldPosition(new Vector3());
+      const hip = position('thigh_l').lerp(position('thigh_r'), .5);
+      assert.equal(handle.getWorldPosition(new Vector3()).z < hip.z, behind);
+      const resting = new Map(['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r']
+        .map(name => [name, driver.getObjectByName(name).quaternion.clone()]));
+      const hinge = { part: 'door-left', pivot, handle, axis: 'y', closed: 0, open: -1.1, angle: 0 };
+      const cabin = prepareGarageCockpit(car, [], hinge, GARAGE_STATIONS.brz)(driver, motion);
+      assert(cabin);
+      for (const seconds of [.47, .60, .74]) {
+        cabin.sample(null, 0, sampleBrzEntry(seconds));
+        const contact = handle.getWorldPosition(new Vector3());
+        const gap = position('middle_01_l').distanceTo(contact);
+        assert(gap < .001, `${gender}, handle ${behind ? 'behind' : 'ahead'}: left grip at ${seconds}s (${gap})`);
+        assert(position('middle_01_r').distanceTo(contact) > .20, 'the right hand does not open the door');
+        for (const name of ['upperarm_r', 'lowerarm_r', 'hand_r'])
+          assert(driver.getObjectByName(name).quaternion.equals(resting.get(name)), `${name} keeps its relaxed pose`);
+      }
+      const planted = ['foot_l', 'foot_r'].map(position);
+      assert.equal(sampleBrzEntry(1.14).handlesDoor, 0);
+      assert.equal(sampleBrzEntry(1.14).enter, 0);
+      cabin.sample(null, 0, sampleBrzEntry(1.14));
+      for (const [name, rotation] of resting)
+        assert(driver.getObjectByName(name).quaternion.equals(rotation), `${name} releases before stepping in`);
+      ['foot_l', 'foot_r'].forEach((name, index) =>
+        assert(position(name).distanceTo(planted[index]) < .001, 'the supporting shoes stay planted during release'));
+      assert(Math.abs(hinge.angle / hinge.open) > .99, 'the door finishes its swing after the hand releases');
+      cabin.stop();
+      assert.equal(hinge.angle, 0);
+      assert(driver.position.length() < .000001, 'stopping restores the standing hero');
+    }
+  } finally { await vite.close(); }
+});

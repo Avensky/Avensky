@@ -249,7 +249,11 @@ export function prepareGarageCockpit(
     }
     const closedHandle = door?.handle && car.worldToLocal(door.handle.getWorldPosition(new Vector3()));
     const doorSide = Math.sign(standingHip.x - seat.x) || 1;
-    const handleHand = closedHandle && (closedHandle.z < standingHip.z ? -doorSide : doorSide);
+    // Keep the left-side driver's opening gesture on the left arm when the
+    // approach ends ahead of the handle. Mirrored and passenger layouts retain
+    // their fitted reach; the inside release/closing hand is selected separately.
+    const leftDriverEntry = road && !passengerSeat && seat.x > 0 && doorSide > 0;
+    const handleHand = closedHandle && (leftDriverEntry ? 1 : closedHandle.z < standingHip.z ? -doorSide : doorSide);
     const approachHip = standingHip.clone();
     if (closedHandle) {
       approachHip.z += MathUtils.clamp(closedHandle.z - standingHip.z, -.36, .36);
