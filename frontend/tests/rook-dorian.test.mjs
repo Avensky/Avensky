@@ -356,6 +356,11 @@ test("stock single colors and Black reach the fitted locks, backing and native R
         keys.add(material.customProgramCacheKey());
         const shader = { uniforms: {}, fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
         material.onBeforeCompile(shader);
+        if (source) assert.match(material.customProgramCacheKey(), /-swept/);
+        if (material.name === "Under strands") {
+          assert.doesNotMatch(shader.fragmentShader, /pigment \*= \.66/);
+          assert.match(shader.fragmentShader, /float detail = 0\./, "the atlas patch cannot override the selected pigment");
+        }
         const apply = hair_color => applyVillagerLook(model, catalog.characterLook(rookChoice({ hair: source?.name ?? "natural", hair_color })));
         for (const id of ["soft-black", "copper", "black", "ash", "original"]) {
           apply(id);

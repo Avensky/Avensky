@@ -39,10 +39,10 @@ function BodyTile({ feature, channel, title, tint, option, applied, note, charac
   </GameButton>;
 }
 
-export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, pendingHair, itemActions }: {
+export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disabled, tattoosAvailable, navigation, onPreviewHair, pendingHair, itemActions }: {
   choice: CharacterChoice; baseChoice: CharacterChoice; onChange: (change: Partial<CharacterAppearance>) => void;
   onPreviewHair: (next: CharacterChoice) => void; pendingHair: boolean; itemActions: ItemActions;
-  disabled: boolean; tattoosAvailable: boolean; navigation?: Ref<WardrobeNavigation>;
+  onRootBack?: () => void; disabled: boolean; tattoosAvailable: boolean; navigation?: Ref<WardrobeNavigation>;
 }) {
   const [section, setSection] = useState<BodySection | null>(null);
   const [hairDetail, setHairDetail] = useState<string>();
@@ -141,13 +141,13 @@ export function WardrobeBody({ choice, baseChoice, onChange, disabled, tattoosAv
       base: hairBase, roots: hairBase, highlights: hairBase, tips: hairBase },
   } } : choice;
   return <section data-wardrobe-focus-group="content" ref={panel} className="character-controls character-body-style" aria-label="Body customization">
-    <AppearanceHeading title={title ?? sectionTitle} parent={parentTitle} onBack={section ? back : undefined} busy={disabled} />
+    <AppearanceHeading title={title ?? sectionTitle} section={section ? "body" : "root"} parent={section ? parentTitle : "Garage"} onBack={section ? back : onRootBack} busy={disabled} />
     {!section ? <div className="wardrobe-body-list">
       <div className="wardrobe-body-grid" data-controller-row data-controller-columns="auto" role="group" aria-label="Body features">
         {(Object.keys(sections) as BodySection[]).filter(id => !dorian || id !== "tattoo").map(id => <BodyTile key={id} feature={id} title={sections[id]} applied={applied[id]} characterId={choice.id}
-          channel={id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : dorian ? applied[id].color : undefined}
+          channel={!dorian && id === "eyes" ? "eye_color" : undefined} tint={id === "eyes" ? look?.iris : dorian ? applied[id].color : undefined}
           option={id === "eyes" ? appearance.eye_color ?? "original" : undefined}
-          preview={id === "eyes" ? <EyeAppearancePreview appearance={appearance} characterId={choice.id} /> : undefined}
+          preview={!dorian && id === "eyes" ? <EyeAppearancePreview appearance={appearance} characterId={choice.id} /> : undefined}
           note={id === "tattoo" && !tattoosAvailable ? "Server update required" : undefined}
           data-body-section={id} disabled={disabled || (id === "tattoo" && !tattoosAvailable)} onPress={() => openSection(id)} />)}
       </div>

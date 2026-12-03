@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
+import rookPhotos from "./bodyArt/body-rook-features.webp?no-inline";
 import rookFeatures from "./bodyArt/body-rook.webp?no-inline";
 import overview from "./bodyArt/body-features.webp";
 import complexion from "./bodyArt/body-complexion.webp";
@@ -32,6 +33,7 @@ const pigments: Record<string, Cell | undefined> = {
 };
 // One sheet rendered from Rook. Each matte follows his own hair, skin or
 // makeup. The four liner cells already include his native lid placement.
+const rookPhotoIndex = { hairstyle: 0, hair: 1, brows: 2, eyes: 3, skin: 4, makeup: 5 };
 const rookSheet = { src: rookFeatures, columns: 4, rows: 4 };
 const rookOverview = { hairstyle: 0, hair: 1, skin: 2, brows: 3, makeup: 8 };
 const rookChannels: Record<string, number> = {
@@ -77,9 +79,10 @@ export function BodyFeaturePreview({ feature, channel, tint, option, palette, ch
   feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette; characterId?: string;
 }) {
   if (channel === "eye_color" && authoredEye(option)) return <AuthoredEyePreview id={option!} wardrobe />;
-  if (feature === "eyes" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
+  if (channel && feature === "eyes" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
   const { sheet, index, reference }: Cell = feature === "tattoo"
     ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
+    : characterId === ROOK_ID && !channel ? { sheet: { src: rookPhotos, columns: 3, rows: 2 }, index: rookPhotoIndex[feature] }
     : characterId === ROOK_ID && feature !== "eyes" ? rookCell(feature, channel, option)
     : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };
   const x = index % sheet.columns * 256, y = Math.floor(index / sheet.columns) * 192;

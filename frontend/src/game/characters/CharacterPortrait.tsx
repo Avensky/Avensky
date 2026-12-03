@@ -5,7 +5,6 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { bakeCharacterPortrait, peekCharacterPortrait, subscribeCharacterPortrait } from "./bakeCharacterPortrait";
 import { hairPortraitFitRevision } from "./catalogHairImage";
 import { getWardrobeGarment, wardrobeGarmentModelUrl } from "./wardrobeGarments";
-import { WARDROBE_BODY_DONOR_URLS } from "./wardrobeBody";
 import { villagerModelUrl } from "./villagerModel";
 import { characterLook, type CharacterChoice, type CharacterLook } from "./characterCatalog";
 import "./characters.css";
@@ -18,6 +17,7 @@ function portraitKey(look: CharacterLook, url: string, outfitUrl?: string) {
   const fitRevision = hairPortraitFitRevision(hair);
   return JSON.stringify([look.character.id, look.outfit.id, url, outfitUrl ?? null, hair, hair_color, skin, headwear,
     color, eye_type, eye_color, brow_color, glasses, accent, tattoo, makeup, eyeshadow, eyeliner, look.appearance.face_shape, hair_palette, look.appearance.hair_groom, colors, wardrobe, corset, overEase, garments, removedClothing, bra, look.requiresBonnet,
+      look.appearance.hair_groom?.bangs, look.appearance.hair_groom?.crown_braid,
     ...(fitRevision ? [fitRevision] : [])]);
 }
 
@@ -32,14 +32,14 @@ type PortraitProps = {
 export function CharacterPortrait({ choice, label, welcomePreview, cacheOnly, hairstylePreview }: PortraitProps & { cacheOnly?: boolean }) {
   const look = useMemo(() => characterLook(choice), [choice]);
   const canBake = typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined";
-  const url = canBake && look ? hairstylePreview && look.female
-    ? WARDROBE_BODY_DONOR_URLS[1] : villagerModelUrl(look, "portrait") : null;
+  const url = canBake && look ? villagerModelUrl(look, "portrait") : null;
   const canRefresh = useUIStore(state => !cacheOnly && portraitMenuAllowsWork(state, welcomePreview));
   const dress = !hairstylePreview && look?.garments?.dress ? getWardrobeGarment(look.garments.dress) : undefined;
   const dressUrl = dress?.outfit ? wardrobeGarmentModelUrl(dress, "portrait") : undefined;
   const fitRevision = look && hairPortraitFitRevision(look.appearance.hair);
   const key = !look || !url ? "" : hairstylePreview
-    ? JSON.stringify(["hairstyle-top05-chestnut", look.character.id, url, look.appearance.hair, look.requiresBonnet,
+    ? JSON.stringify(["porcelain-chestnut-v1", look.character.id, url, look.appearance.hair, look.requiresBonnet,
+      look.appearance.hair_groom?.bangs, look.appearance.hair_groom?.crown_braid,
       ...(fitRevision ? [fitRevision] : [])])
     : portraitKey(look, url, dressUrl);
   const cached = useSyncExternalStore(subscribeCharacterPortrait, () => key ? peekCharacterPortrait(key) : null, () => null);

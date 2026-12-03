@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WardrobePackPicker } from "../characters/WardrobePackPicker";
 import { ProfilePortrait } from "../characters/CharacterPortrait";
 import {
-  CHARACTERS, ROOK_ID, availableHairStyles, hairstylePreviewLabel, fittedHairAsset, characterAppearance, type CharacterAppearance, type CharacterChoice,
+  CHARACTERS, ROOK_ID, VILLAGER_ID, availableHairStyles, hairstylePreviewLabel, fittedHairAsset, characterAppearance, type CharacterAppearance, type CharacterChoice,
 } from "../characters/characterCatalog";
 import femaleBraid from "../characters/previews/hairstyle-female.webp?no-inline";
 import maleCut from "../characters/previews/hairstyle-male.webp?no-inline";
@@ -37,9 +37,6 @@ const cutPhotos: Record<string, string> = {
   Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
   Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Yuki_01: yukiPhoto,
 };
-// Jasmine, Elara, Mia and Sophie use the shared portrait worker so their
-// thumbnails include the current bow and loose-length fitting adjustments.
-
 // List pieces whose removal leaves a finished hairstyle. Other groom controls
 // (including saved fringe variants) keep their existing data and rendering.
 type RemovableHairPiece = keyof Pick<HairGroom, "bangs" | "crown_braid">;
@@ -57,10 +54,15 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
   const styles = useMemo(() => availableHairStyles(choice.id).filter(style =>
     choice.id !== ROOK_ID || dorian || !("mesh" in style)), [choice.id, dorian]);
   const portraits = useMemo(() => {
-    const outfit = CHARACTERS.find(character => character.id === choice.id)?.outfits[0].id;
-    return styles.map(style => outfit ? {
-      id: choice.id, outfit, appearance: { ...characterAppearance(null), hair: style.id },
-    } : undefined);
+    return styles.map(style => {
+      // Paired cuts share one image and cache entry. Selection keeps the active rig's ID.
+      const paired = choice.id === ROOK_ID && "pairedHair" in style && typeof style.pairedHair === "string"
+        ? fittedHairAsset(VILLAGER_ID, style.pairedHair) : undefined;
+      const common = paired ?? fittedHairAsset(VILLAGER_ID, style.id);
+      const id = common ? VILLAGER_ID : choice.id;
+      const outfit = CHARACTERS.find(character => character.id === id)?.outfits[0].id;
+      return outfit ? { id, outfit, appearance: { ...characterAppearance(null), hair: common?.id ?? style.id } } : undefined;
+    });
   }, [choice.id, styles]);
 
   const selectedStyle = styles.find(style => style.id === appearance.hair);
@@ -138,10 +140,14 @@ export function CreatorHairstyles({ choice, baseChoice, onChoice, busy, scope = 
   function portrait(style: typeof styles[number], index: number) {
     const photo = style.id === "natural" ? choice.id === ROOK_ID ? dorian ? undefined : maleCut : femaleBraid
       : style.id === "Flora_01" && showingWaves ? wavePhoto : cutPhotos[style.id];
-    return photo
+    const sample = portraits[index];
+    const bust = sample && style.id === "Flora_01" ? {
+      ...sample, appearance: { ...sample.appearance, hair_groom: groomFor(style.id) ?? DEFAULT_HAIR_GROOM },
+    } : sample;
+    return photo && (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined")
       ? <span className="profile-portrait-frame" aria-hidden="true"><img className="character-portrait character-portrait--model"
           src={photo} width={320} height={320} loading="lazy" decoding="async" alt="" /></span>
-      : <ProfilePortrait choice={portraits[index]} welcomePreview={scope} hairstylePreview />;
+      : <ProfilePortrait choice={bust} welcomePreview={scope} hairstylePreview />;
   }
   // Creation already shows the live character. Reserve the extra portrait for
   // an inspected wardrobe item, where it accompanies Equip/Discard.

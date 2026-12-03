@@ -616,7 +616,8 @@ Reset view above the zoom slider restores the current framing. Place rotation an
 playback immediately above the inspector. Keyboard and controller hints sit at the
 bottom edge. Touch input releases the footer space for the inspector.
 
-Rook’s Body and color tiles use `bodyArt/body-rook.webp`. The 4×4 sheet contains
+Rook’s Body overview uses the six photos in `bodyArt/body-rook-features.webp`.
+Detailed color tiles use `bodyArt/body-rook.webp`. The 4×4 sheet contains
 256×192 renders of Rook with Swept Layers and High Knot. The first row shows
 the cut, color, skin and brows. The second shows base, roots, highlights and tips.
 The third row shows makeup, lips, shadow and bare lips. The last shows the four
@@ -632,17 +633,9 @@ The frames show the same left upper arm rendered from the mobile wardrobe donor
 with the runtime tattoo shader disabled and enabled. Rebuild the concept atlases with
 `frontend/scripts/bake-body-feature-art.mjs` using the approved concept renders.
 
-For stock hairstyle tiles, bake a 320px WebP of each rig with its first catalog
-outfit, neutral appearance, and the shared Warm Chestnut card palette. Use the same `hairstylePreview`
-worker framing as the fitted cuts. Check the crown, longest end and contrast
-against the actual tile, then replace the matching image in `previews/`.
-Published fitted cuts can reuse their catalog image across browser visits.
-Jasmine, Elara, Mia and Sophie use `ProfilePortrait` so their cards include the
-current runtime fit. They enter the existing serial worker queue when visible;
-both menus share the same cached images. Other cuts retain their static cards.
-Change the affected fit revision in `catalogHairImage.ts` when runtime geometry
-changes without a new private GLB. These portraits keep the shared Warm Chestnut
-palette and angled framing with the actual Pack 7 Top 05 in white.
+Hairstyle tiles use the portrait worker to render Warm Chestnut on a porcelain bust at 320 px. Paired cuts share Vesper's card when installed. Keep their separate rig IDs for fitting, try-on and saves. The serial queue loads only visible choices. Change the framing version in `catalogHairImage.ts` when changing the bust, and the individual fit revision when geometry changes. Retain stock images as fallbacks for browsers without worker canvas support.
+
+Beyond alpha, fit female hairstyles and female apparel to Rook as separate goals. Preserve the current male-only haircut list until those fits are reviewed.
 
 The Heroes Fitting Room uses the garage with an angled
 mirror that reflects the live character. Ruffled Corset first equips in

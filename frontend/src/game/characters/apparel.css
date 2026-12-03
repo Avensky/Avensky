@@ -191,22 +191,26 @@
     grid-template-rows: minmax(0, 1fr) auto fit-content(56%) auto;
   }
 }
-@container (min-width: 285px) {
-  .apparel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dressing-browser :is(.dressing-categories, .dressing-catalog):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
 }
-@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
-  @container (min-width: 260px) {
-    .apparel-grid:has(> [data-apparel-entry]) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    [data-apparel-entry] .apparel-tile-name {
-      padding-inline: .3rem;
-      overflow-wrap: anywhere;
-    }
+.dressing-categories > .apparel-grid, .apparel-catalog-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+@container (min-width: 228px) {
+  .dressing-categories .apparel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dressing-categories .apparel-tile-name {
+    padding-inline: .3rem;
+    font-size: calc(clamp(10px, 3.65cqi, 1rem) * var(--menu-text-scale, 1));
+    overflow-wrap: anywhere;
   }
 }
 
-.apparel-page-heading { position: sticky; top: 0; z-index: 1; background: var(--app-panel); display: flex; align-items: center; gap: .4rem; margin-block-end: .35rem; }
-.apparel-page-heading .apparel-page-title { margin: 0; }
 .wardrobe-body-back { flex: 0 0 44px; }
 .wardrobe-item-actions > button { flex: 1; min-width: 0; min-height: 44px; }

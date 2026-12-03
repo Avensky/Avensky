@@ -71,17 +71,17 @@ async function renderPortrait({ look, modelUrl, dress, hairstylePreview }: Chara
     const loadScene = (url: string) => loadPortraitAsset(loader, url);
     const selectedHair = fittedHairAsset(look.character.id, look.appearance.hair);
     if (hairstylePreview) {
-      // Every cut uses the same dressed portrait rig. Garment previews and the live garage keep their own assets.
+      // Every cut uses the porcelain portrait rig. Garment previews and the live garage keep their own assets.
       const [actor, hair] = await Promise.all([
         loadScene(modelUrl), selectedHair && loadScene(selectedHair.url).catch(() => undefined),
       ]);
       const source = selectedHair && hair?.getObjectByName(selectedHair.mesh);
       if (!source && look.appearance.hair !== "natural" && !look.requiresBonnet) throw Error("The hairstyle preview is unavailable.");
-      model = await prepareHairPortrait(actor, source || undefined, look, loadScene);
+      model = prepareHairPortrait(actor, source || undefined, look);
       const root = model.root;
       const cut = model.fittedHair ?? root.getObjectByName("Rook_Hair_Coat") ?? root.getObjectByName(look.female ? "HAIR_HAIR20" : "HAIR_SHORT");
       if (!cut) throw Error("The hairstyle preview is unavailable.");
-      const parts = [cut];
+      const parts = [cut, root.getObjectByName("Porcelain bust")!];
       if (model.hat?.visible) parts.push(model.hat);
       // Bonnet styles use profile to show their fringe, headwear and full braid together.
       const view = model.hat?.visible ? "profile" : "front";

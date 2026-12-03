@@ -1,4 +1,5 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, type Dispatch, type Ref, type SetStateAction } from "react";
+import { AppearanceHeading } from "./AppearanceHeading";
 import { GameButton } from "../../components/GameButton";
 import { useCharacterPreviewStore } from "./characterPreviewStore";
 import { CHARACTER_POSE_GROUPS, POSE_MOTION_GROUPS, POSE_SEQUENCE_ID } from "./posePack";
@@ -14,8 +15,8 @@ function previewPose(id: string) {
   useCharacterPreviewStore.setState({ emote: { id }, playbackPaused: false });
 }
 
-export function CharacterPosePack({ disabled, navigation, state, onChange }: {
-  disabled: boolean; navigation?: Ref<WardrobeNavigation>; state: PosePackState; onChange: Dispatch<SetStateAction<PosePackState>>;
+export function CharacterPosePack({ onBack, disabled, navigation, state, onChange }: {
+  onBack?: () => void; disabled: boolean; navigation?: Ref<WardrobeNavigation>; state: PosePackState; onChange: Dispatch<SetStateAction<PosePackState>>;
 }) {
   const { from, motion, to, search, sequenceOpen } = state;
   const setFrom = (from: string) => onChange(current => ({ ...current, from }));
@@ -43,7 +44,7 @@ export function CharacterPosePack({ disabled, navigation, state, onChange }: {
   }, [sequenceOpen]);
 
   return <>
-    <h2>Poses</h2>
+    <AppearanceHeading title={sequenceOpen ? "Sequence" : "Poses"} section="root" parent={sequenceOpen ? "Poses" : "Wardrobe"} onBack={onBack} />
     <div className="character-emote-results">
       <div className="motion-library-actions" data-controller-row>
         <button ref={sequenceButton} type="button" className="menu-control" aria-expanded={sequenceOpen}

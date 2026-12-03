@@ -3,7 +3,7 @@ import type { PortraitJob } from "./characterPortraitJob";
 const CACHE = "avensky-catalog-hair-images";
 const REVISION = "X-Avensky-Preview";
 const MAX_IMAGES = 48;
-const FRAMING = "top05-chestnut-three-quarter-v4";
+const FRAMING = "porcelain-chestnut-three-quarter-v1";
 const fittedPortraits = new Set(["Jasmine_01", "Elara_01", "Mia_01", "Sophie_01"]);
 
 /** Runtime fitting can change a cut without changing its private source GLB. */
