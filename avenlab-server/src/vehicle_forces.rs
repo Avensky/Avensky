@@ -122,6 +122,7 @@ impl PhysicsWorld {
         }
         let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.wheels == 0)
             .map(|ship| ship.body).collect();
+        let wetness = crate::weather::road_wetness(self.simulation_time_s);
         let deck_response = -(-7.0 * dt).exp_m1();
         let mut impulses = ImpulseAccumulator::new();
         let mut contacts = Vec::with_capacity(4);
@@ -312,6 +313,14 @@ impl PhysicsWorld {
                 let force = loads[id.index()];
                 impulses.at_points.push((contact.ground_normal * force * dt, contact.apply_point));
             }
+            // One overhead query per wet car, shared by all four wheels. Static
+            // roofs and tunnel ceilings shelter the road. Dynamic traffic does not.
+            let exposed = wetness > 0.0 && !vehicle.config.tracked && !contacts.is_empty()
+                && self.query_pipeline.cast_ray(
+                    &self.bodies, &self.colliders,
+                    &Ray::new(Point::from(*body_ro.translation()), Vector::y()),
+                    120.0, false, QueryFilter::only_fixed().exclude_sensors(),
+                ).is_none();
             for contact in &mut contacts {
                 // Load sensitivity has one owner, after load redistribution.
                 // Previously the contact builder computed this and we overwrote it.
@@ -319,6 +328,17 @@ impl PhysicsWorld {
                     loads[contact.wheel.index()], fz_ref, vehicle.config.load_sensitivity,
                 );
                 let surface = surfaces[contact.wheel.index()];
+                if exposed {
+                    // Keep the same longitudinal and lateral budget for both
+                    // axles. ABS and traction control see the reduced limits.
+                    let loss = wetness * match surface {
+                        Surface::Firm => 0.10,
+                        Surface::Sand => 0.04,
+                        Surface::Mud => 0.14,
+                    };
+                    contact.mu_long *= 1.0 - loss;
+                    contact.mu_lat *= 1.0 - 0.75 * loss;
+                }
                 if !matches!(surface, Surface::Firm) {
                     let tire = surface.tire_response(vehicle.config.all_terrain_tires);
                     contact.mu_long *= tire.drive_grip;

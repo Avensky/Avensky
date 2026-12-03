@@ -2794,8 +2794,46 @@ mod tests {
     }
 
     #[test]
+    fn weather_changes_exposed_braking_and_preserves_sheltered_grip() {
+        let brake = |seconds: f64, covered: bool| {
+            let mut world = flat_world();
+            world.simulation_time_s = seconds;
+            let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red").unwrap();
+            if covered {
+                world.colliders.insert(ColliderBuilder::cuboid(6., 0.2, 60.)
+                    .translation(vector![0., 8., 0.]).build());
+            }
+            world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let start = world.bodies[handle].translation().z;
+            world.bodies[handle].set_linvel(Vector::z() * 24., true);
+            world.vehicles.get_mut("driver").unwrap().brake = 1.;
+            for _ in 0..360 {
+                world.step(SIMULATION_DT);
+                if world.bodies[handle].linvel().z < 0.5 {
+                    return world.bodies[handle].translation().z - start;
+                }
+            }
+            panic!("FR-S failed to brake within six seconds");
+        };
+        let clear = brake(12., false);
+        let rain = brake(90., false);
+        let storm = brake(144., false);
+        let tunnel = brake(144., true);
+        println!("FR-S braking: clear {clear:.2}, rain {rain:.2}, storm {storm:.2}, sheltered {tunnel:.2} m");
+        assert!(clear > 1. && rain > clear && storm > rain && storm < 1.25 * clear);
+        assert!((tunnel - clear).abs() < 0.02);
+    }
+
+    #[test]
     fn frs_steers_up_the_installed_curved_viaduct() {
+        check_viaduct(0.);
+        check_viaduct(140.);
+    }
+
+    fn check_viaduct(seconds: f64) {
         let mut world = flat_world();
+        world.simulation_time_s = seconds;
         let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], "frs", "red").unwrap();
         // Place the installed Harbor 45-degree, 10-m rise clear of the fixture floor.
         let layout: crate::world::authored_layout::AuthoredLayout = serde_json::from_value(serde_json::json!({

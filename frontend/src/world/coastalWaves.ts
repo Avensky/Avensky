@@ -1,3 +1,4 @@
+import { weatherAt } from "./weather.ts";
 import profile from "../../../avenlab-server/src/assets/harbor-waves.json" with { type: "json" };
 
 // Integer cycles over four minutes keep phase continuous even on long-lived servers.
@@ -9,5 +10,5 @@ export function swellHeight(x: number, z: number, seconds: number) {
   for (const wave of swells) {
     height += wave.amplitude * Math.sin(x * wave.kx + z * wave.kz + wave.phase - t * wave.omega);
   }
-  return height;
+  return height * weatherAt(seconds).swell;
 }

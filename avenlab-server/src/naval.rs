@@ -227,7 +227,13 @@ mod tests {
 
     #[test]
     fn open_water_moves_the_hull_without_helm_or_throttle() {
+        check_idle_swell(0.);
+        check_idle_swell(140.);
+    }
+
+    fn check_idle_swell(seconds: f64) {
         let mut world = PhysicsWorld::from_editor_document(loop_map()).unwrap();
+        world.simulation_time_s = seconds;
         let h = world
             .spawn_vehicle_for_player("skipper".into(), [0.; 3], RESCUE_SHIP_ID, "red")
             .unwrap();
@@ -244,7 +250,7 @@ mod tests {
             high = high.max(body.translation().y);
             heel = heel.max((body.rotation() * Vector::y()).x.abs());
         }
-        println!("Hawaii at berth: y={low:.3}..{high:.3} m, peak roll indicator={heel:.5}");
+        println!("Hawaii at berth t={seconds}: y={low:.3}..{high:.3} m, peak roll indicator={heel:.5}");
         assert!((0.08..1.2).contains(&(high - low)));
         assert!((0.001..0.08).contains(&heel));
         assert!(!world.vehicle_health["skipper"].defeated);

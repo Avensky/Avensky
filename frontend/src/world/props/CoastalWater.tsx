@@ -7,6 +7,8 @@ import { useNetworkStore } from "../../store/session/networkStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HULLS } from "../../vehicles/hullDimensions";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
+import { daylight } from "../WeatherSky";
+import { weatherAt } from "../weather";
 import { swells } from "../coastalWaves";
 import { worldSkyLighting } from "../worldSkyLighting";
 
@@ -56,7 +58,7 @@ const vertexShader = `
 const fragmentShader = `
   #include <fog_pars_fragment>
   uniform vec3 horizon, zenith, sun;
-  uniform float light, time;
+  uniform float light, time, rain;
   uniform sampler2D ripples;
   uniform vec4 vessel[2], motion[2];
   varying vec3 vWorld, vTint;
@@ -90,7 +92,7 @@ const fragmentShader = `
     vec3 a = texture2D(ripples, p / vec2(320., 145.) + time * vec2(-.0125, .004166667)).rgb - .5;
     vec3 b = texture2D(ripples, vec2(p.x + p.y, p.y - p.x) / vec2(88., 160.) - time * vec2(.025, .0125)).rgb - .5;
     vec3 c = texture2D(ripples, p / vec2(36., 14.) + time * vec2(.0125, -.025)).rgb - .5;
-    vec2 slope = vSlope + a.xy * .074 + b.xy * .05 + c.xy * .04;
+    vec2 slope = vSlope + (a.xy * .074 + b.xy * .05 + c.xy * .04) * (1. + rain * .85);
     vec3 normal = normalize(vec3(-slope.x, 1., -slope.y));
     float grazing = 1. - clamp(dot(normal, view), 0., 1.);
     vec3 reflected = reflect(-view, normal);
@@ -126,7 +128,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     return {
       ...UniformsUtils.clone(UniformsLib.fog),
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
-      time: { value: 0 }, ripples: { value: texture },
+      time: { value: 0 }, rain: { value: 0 }, ripples: { value: texture },
       horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
       sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
       vessel: { value: [new Vector4(), new Vector4()] },
@@ -156,9 +158,19 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     if (!material.current) return;
     const uniforms = material.current.uniforms as typeof initialUniforms;
     const snapshot = useNetworkStore.getState().snapshot;
-    const t = vehiclePresentationSeconds(snapshot) % 240;
+    const seconds = vehiclePresentationSeconds(snapshot);
+    const weather = weatherAt(seconds);
+    const t = seconds % 240;
+    uniforms.rain.value = weather.rain;
+    uniforms.light.value = (preset === "foggy_day" ? 1 : .13) * (1 - .48 * weather.cloud);
+    if (preset === "foggy_day") daylight(uniforms.horizon.value, weather.cloud, uniforms.zenith.value);
+    else {
+      uniforms.horizon.value.set(worldSkyLighting(preset).horizon).multiplyScalar(1 - .55 * weather.cloud);
+      uniforms.zenith.value.set(worldSkyLighting(preset).zenith).multiplyScalar(1 - .64 * weather.cloud);
+    }
     uniforms.time.value = t;
     for (let i = 0; i < swells.length; i++) {
+      uniforms.waves.value[i].z = swells[i].amplitude * weather.swell;
       uniforms.waves.value[i].w = swells[i].phase - t * swells[i].omega;
     }
     // Limit wake shading to the two closest moving boats. An empty slot has zero speed.
