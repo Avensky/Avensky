@@ -5,7 +5,7 @@ import { createServer } from "vite";
 import { act, createElement as h, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 
-test("live essentials retain Camera and route contextual interactions through Actions", async t => {
+test("world controls retain corner Camera and route contextual interactions through lower Actions", async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map(), sent = [];
   let vite, root, transport;
@@ -62,13 +62,16 @@ test("live essentials retain Camera and route contextual interactions through Ac
     });
     const closeActions = async () => act(async () => document.querySelector('[data-tactical-header="close"]').click());
 
-    await t.test("hidden optional HUD retains remap-aware brakes, Camera and one Actions launcher", async () => {
+    await t.test("hidden optional HUD retains corner Camera, remap-aware brakes and one lower Actions launcher", async () => {
       assert.equal(document.querySelector(".driving-hud"), null);
       assert(document.querySelector("[data-driving-controls]"));
       assert.match(document.querySelector(".driving-brake-hints").textContent, /SpaceService brake.*BE-brake · hold/);
-      assert.match(cameraButton().textContent, /CCameraChase/);
+      assert.match(cameraButton().getAttribute("aria-label"), /Change camera.*Chase/);
+      assert(cameraButton().closest(".gameplay-header"), "Camera stays in the corner header when optional widgets are hidden");
+      assert.equal(document.querySelector(".hub-driving-stack [data-actions-launcher], .hub-driving-stack .driving-camera-action"), null, "the old center toolbar has no interactive controls");
       assert.equal(launcher().getAttribute("aria-label"), "Open actions");
       assert.equal(document.querySelectorAll("[data-actions-launcher]").length, 1);
+      assert(launcher().closest(".drive-comms-fallback"), "Actions remains reachable beside the lower Comms fallback");
       assert.equal(document.querySelectorAll("[data-comms-launcher]").length, 1);
       assert(document.querySelector('.drive-comms-fallback[data-driving-controls] [data-comms-launcher]'), "hidden keyboard HUD retains a direct reachable Comms entry");
       assert.equal(document.querySelector(".driving-exit-action"), null);
@@ -109,12 +112,20 @@ test("live essentials retain Camera and route contextual interactions through Ac
       assert.match(document.querySelector(".driving-brake-hints").textContent, /IService brake.*GE-brake · hold/);
       input.getState().releaseControls();
     });
-    await t.test("scope immediately disables the camera button without changing the active view", async () => {
+    await t.test("scope and vehicle inspection disable Camera while Pause remains reachable", async () => {
       await act(async () => combat.setState({ scope: true }));
       assert.equal(cameraButton().disabled, true);
       await act(async () => cameraButton().click());
       assert.equal(game.getState().camera, "BIRDS_EYE");
       await act(async () => combat.setState({ scope: false }));
+      assert.equal(cameraButton().disabled, false);
+      await act(async () => game.setState({ editor: true }));
+      assert.equal(cameraButton().disabled, true, "vehicle inspection owns the camera");
+      const pause = document.querySelector('.gameplay-header [aria-label="Pause menu"]');
+      assert.equal(pause.disabled, false, "hidden optional HUD still offers Pause during vehicle inspection");
+      await act(async () => pause.click());
+      assert.equal(ui.getState().overlay, "pause", "the corner action opens the real Pause menu during inspection");
+      await act(async () => { game.setState({ editor: false }); ui.getState().closeOverlay(); });
       assert.equal(cameraButton().disabled, false);
     });
     await t.test("Actions explains exit limits and requests the server without inventing a walker", async () => {
@@ -182,6 +193,8 @@ test("live essentials retain Camera and route contextual interactions through Ac
     await t.test("walking removes car-camera controls and retains a clickable controller interaction", async () => {
       await act(async () => hub.setState({ actors: { me: { id: "me", feet: [0, 0, 0], yaw: 0, speed: 0, grounded: true } }, selected: { id: "me", label: "BRZ", kind: "vehicle", reachable: true } }));
       assert.equal(document.querySelector(".driving-essentials"), null);
+      assert.equal(cameraButton(), null);
+      assert(document.querySelector('.gameplay-header [aria-label="Pause menu"]'), "walking retains the corner menu action");
       const action = document.querySelector(".hub-actions .hub-interact-action");
       assert(action.querySelector('[data-controller-key="Y"]'));
       assert.match(action.textContent, /Get in BRZ/);

@@ -32,6 +32,7 @@
   flex: none;
   min-width: 0;
 }
+.drive-actions-slot,
 .drive-comms-slot {
   display: flex;
   justify-content: flex-end;
@@ -53,6 +54,7 @@
   right: max(10px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 22;
+  width: min(22rem, calc(100dvw - 20px));
   pointer-events: none;
 }
 .dock-equipment {
