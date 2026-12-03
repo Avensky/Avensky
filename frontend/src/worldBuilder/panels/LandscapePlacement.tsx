@@ -5,7 +5,7 @@ import { scopePath } from "../document/layoutScopes";
 import { sides } from "../generation/landscapePlacement";
 import { previewChunk, readChunkPlan, type ChunkRecipe, type ChunkPlan } from "../generation/chunkPlan";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
-import { RoadPlan } from "./DistrictTools";
+import { LinkSummary, RoadPlan } from "./DistrictTools";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useBuilderStore } from "../state/builderStore";
@@ -88,7 +88,7 @@ export function LandscapePlacement({base,name,recipe,enter,children,disabled=fal
         <WorldButton selected={connect} onPress={()=>preview(side,true)}>Auto link</WorldButton>
         <WorldButton selected={!connect} onPress={()=>preview(side,false)}>Separate</WorldButton>
       </div>}
-      {review.link && <strong>{review.link.length} m to {origin?.name} · Both directions checked</strong>}
+      {review.link && <LinkSummary link={review.link} origin={origin?.name}/>}
       {review.reason && <p role="alert">{review.reason} Choose Separate to continue without a road.</p>}
       <p role="status" className="ww-note"> {review.doc.objects.length-base.objects.length} new pieces.
         {!review.previous && " Centered on the empty map."} One undo removes the addition.</p>

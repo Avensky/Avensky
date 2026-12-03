@@ -7,6 +7,13 @@ import { linkDistricts } from "../generation/districtLink";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 
+export function LinkSummary({link,origin}:{link:ReturnType<typeof linkDistricts>;origin?:string}) {
+  return <div role="status">
+    <strong>{link.curved?"Curved":"Straight"} · {link.length} m{origin && " to "+origin}</strong>
+    <p className="ww-note">{link.crossing ? "Water crossing" : "Land route"} · Both directions checked</p>
+  </div>;
+}
+
 export function RoadPlan({doc,highlight,check=false}:{doc:WorldLayout;highlight?:string;check?:boolean}) {
   const plan=useMemo(()=>{
     const {lanes,junctions}=buildDrivingMap(doc.objects);
@@ -78,7 +85,7 @@ export function ConnectDistricts({base,initial,enter}:{base:WorldLayout;initial?
   return <>
     <RoadPlan doc={review?.doc??base} highlight={review?.id}/>
     {review ? <>
-      <strong>{review.length} m · Both directions checked</strong>
+      <LinkSummary link={review}/>
       {review.doc.objects.length>2048 && <p role="alert">This link exceeds the live test piece limit.</p>}
       <div className="ww-card-grid"><WorldButton onPress={()=>set(null)}>Cancel</WorldButton>
         <WorldButton className="ww-primary" onPress={apply}>Add road link</WorldButton></div>

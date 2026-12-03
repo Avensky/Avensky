@@ -185,13 +185,14 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         await back();
         assert.equal(useValleyPreview.getState().preview,null);
         await click(named("Add to this map"));
-        assert.match(document.body.textContent,/Choose Separate/);
-        await click(named("Separate"));
+        assert.match(document.body.textContent,/Curved/);
+        assert.match(document.body.textContent,/Water crossing/);
         await click(named("Add "+name));
         assert.equal(projects.getState().activeProjectId,id);
         assert.equal(layout.getState().doc.title,before.title);
         assert.ok(layout.getState().doc.objects.length>before.objects.length);
         assert.equal(navigation.getState().scopeId,"land-1");
+        assert.ok(layout.getState().doc.groups.some(g=>g.id==="link-1"));
         await click(named("Undo"));
         assert.deepEqual(layout.getState().doc,before);
       }

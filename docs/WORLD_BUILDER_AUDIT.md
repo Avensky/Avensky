@@ -25,11 +25,21 @@ Use 2 or 3 blocks per side. For lake and river settings, copy a preview from the
 ## Audit findings and remaining risks
 
 - **Placement.** Water tiles were excluded but the underlying Harbor seabed still pushed additions far offshore. The footprint now excludes both. A selected anchor is checked against neighboring objects, planned bounds and spawns. Preview overlays carefully because reference geometry outside the authored layout is not included.
-- **Connectivity.** Proximity alone cannot prove a route. The planner tries a bounded set of straight approaches between existing junctions, checks obstructions, slope and water, then requires directed lane transitions across every new road segment in both directions. An incoming lake can have its hillside lowered at the approach. Already placed landscapes are protected, so a separate lake may need a manual approach.
-- **Diagnostics.** The diagram shows lane geometry and highlights proposed links. Exit warnings cover road-owning districts only. Two disconnected pairs can each have exits. A full network reachability check, explicit boundary connection points and rerouting around obstacles are the next priorities.
+- **Connectivity.** Proximity alone cannot prove a route. The planner tries a bounded set of straight and curved approaches between existing junctions, checks obstructions, slope and water, then requires directed lane transitions across every new road segment in both directions. An incoming lake can have its hillside lowered at the approach. Already placed landscapes are protected, so a separate lake may need a manual approach.
+- **Diagnostics.** The diagram shows lane geometry and highlights proposed links. Exit warnings cover road-owning districts only. Two disconnected pairs can each have exits. A full network reachability check, explicit boundary connection points and automatic tunnel design are the next priorities.
 - **Scale.** A chunk is an editable district in one project. All geometry still lives in the same layout. Profile several connected districts on phones before adding runtime streaming or unattended expansion. The city grid uses simple building volumes pending finished commercial assets.
 - **Validation.** Regression coverage includes a four-district expansion, blocked approaches, two-way shoreline links, independent road undo/redo, controller Back, storage and layout round trips. A lane check cannot measure vehicle handling or clearance for every vehicle.
 
+
+## Curved district connections
+
+Use **Generate → River Valley → Add to this map → East** on Harbor Loop to review the highlighted curved bridge. **Connect → Connect districts** uses the same search on existing roads. The preview reports route length, alignment and water contact. The source project stays unchanged until confirmation.
+
+- The search samples road ends and junctions across the map. It tries cubic approaches with offsets on both sides and ranks them by length, a penalty for water exposure and a small turn penalty. A shorter bridge can win over a long detour. A route through a blocked ridge or low water crossing is rejected.
+- The deck follows distance along the curve. Each join shares a guardrail endpoint. The planner checks a 10% maximum grade and at least 2 m between the road surface and still water across the expanded water footprints. This is a road clearance check. It does not guarantee navigable headroom for boats or account for waves.
+- A proposed route must pass the driving graph in both directions. Mid-road crossings without junctions are rejected. The planner leaves existing districts intact and may thin incoming decorative trees and rocks to keep a new district under the live piece limit. Existing districts are never thinned to fit a manual link.
+- The default Harbor, Lake Aster and River Valley fixtures cover all eight side choices. Other seeds and hand-built districts may need a manually extended road, a different side or **Separate**. The search caps links at 1,600 m and does not excavate a new tunnel through existing mountains.
+- Check the bridge from road level in both directions before racing. The regression fixtures cover a hill bypass, a pond detour, a narrow canal, a blocked ridge, a rotated water overlap, rail seams and undo. Physical steering, waves and mobile frame times need separate playtesting.
 
 ## What was blocking the edit
 
