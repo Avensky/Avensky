@@ -87,20 +87,24 @@ function playEmote(item: PreviewEmote) {
   }));
 }
 
-export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNavigation }: {
+export function CharacterPage({ onPreview, onReady, tab, previewTab = tab, beforeClose, wardrobeNavigation }: {
   onPreview?: (choice: CharacterChoice | null) => void;
   onReady: (ready: boolean) => void;
   tab: CharacterTab;
+  /** Settings keeps the originating editor and its live preview active. */
+  previewTab?: CharacterTab;
   beforeClose: Ref<() => Promise<boolean>>;
   wardrobeNavigation?: Ref<WardrobeNavigation>;
 }) {
   const page = useRef<HTMLDivElement>(null);
-  const motionTab = tab === "emotes" || tab === "poses";
-  const [wardrobeSurface, setWardrobeSurface] = useState(tab);
-  const editorSurface = motionTab ? wardrobeSurface : tab;
+  const settingsTab = tab === "settings";
+  const motionTab = previewTab === "emotes" || previewTab === "poses";
+  const suspendEditor = motionTab || settingsTab;
+  const [wardrobeSurface, setWardrobeSurface] = useState(previewTab);
+  const editorSurface = suspendEditor ? wardrobeSurface : previewTab;
   const editorNavigation = useRef<WardrobeNavigation>(null);
   const poseNavigation = useRef<WardrobeNavigation>(null);
-  useLayoutEffect(() => { if (!motionTab) setWardrobeSurface(tab); }, [tab, motionTab]);
+  useLayoutEffect(() => { if (!suspendEditor) setWardrobeSurface(previewTab); }, [previewTab, suspendEditor]);
   const owner = useSocialStore(state => state.view?.profile.id ?? state.profileOwner);
   const slotId = useSocialStore(selectCharacterSlot);
   const connectedOwner = useSocialStore(state => state.view?.profile.id);
@@ -146,12 +150,12 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const wardrobeChoice = activeTrial ?? choice;
   const [itemPreview, setItemPreview] = useState<{ slot: PreviewSlot; source: CharacterChoice }>();
   const itemTab = itemPreview?.slot === "prop" ? "accessories" : "body";
-  const item = itemPreview?.source.id === choice.id && (tab === itemTab || motionTab) ? itemPreview : undefined;
+  const item = itemPreview?.source.id === choice.id && (tab === itemTab || suspendEditor) ? itemPreview : undefined;
   const previewChoice = useMemo(() => item ? applyWardrobeItem(wardrobeChoice, item.source, item.slot) : wardrobeChoice, [item, wardrobeChoice]);
   useLayoutEffect(() => {
-    setItemPreview(current => current && (current.source.id !== choice.id || (!motionTab && tab !== (current.slot === "prop" ? "accessories" : "body")))
+    setItemPreview(current => current && (current.source.id !== choice.id || (!suspendEditor && tab !== (current.slot === "prop" ? "accessories" : "body")))
       ? undefined : current);
-  }, [tab, choice.id, motionTab]);
+  }, [tab, choice.id, suspendEditor]);
   const [locked, setLocked] = useState(Boolean(initialChoice));
   const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "local" | "error">("idle");
   const notify = useScreenNotice();
@@ -261,31 +265,31 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   }, [motionTab]);
   useLayoutEffect(() => {
     if (!motionTab) return;
-    if (locked && tab === "emotes") {
+    if (locked && previewTab === "emotes") {
       setEmoteBrowserOpen(true);
       setEmoteGroup(current => current ?? "Gestures");
     }
     useFittingTurnStore.setState({ characterYaw: 0 });
     useCharacterPreviewStore.setState(state => ({ camera: "Full body", zoom: 1, focusRevision: state.focusRevision + 1,
       emote: null, playbackPaused: false, loopEmote: false, insideCar: false, cockpitError: null }));
-  }, [tab, locked, motionTab]);
+  }, [previewTab, locked, motionTab]);
   useLayoutEffect(() => {
     if (emote) selectedPreview.current = emote;
   }, [emote]);
   useLayoutEffect(() => {
-    if (!emoteFocus.current) return;
+    if (settingsTab || !emoteFocus.current) return;
     const list = page.current?.querySelector<HTMLElement>(".character-emotes");
     if (list && !emoteDetail) list.scrollTop = emoteScroll.current;
     const destination = page.current?.querySelector<HTMLElement>(emoteFocus.current)
       ?? page.current?.querySelector<HTMLElement>('.character-emote-content:not([hidden]) input[type="search"]');
     destination?.focus({ preventScroll: true });
     emoteFocus.current = null;
-  }, [emoteBrowserOpen, emoteGroup, emoteDetail, emoteFiltersOpen, insideCar, tab]);
+  }, [emoteBrowserOpen, emoteGroup, emoteDetail, emoteFiltersOpen, insideCar, settingsTab, tab]);
   useLayoutEffect(() => {
-    if (insideCar && (reducedMotion || (locked && tab !== "emotes"))) {
+    if (insideCar && (reducedMotion || (locked && previewTab !== "emotes"))) {
       useCharacterPreviewStore.setState({ insideCar: false, emote: null });
     }
-  }, [locked, tab, reducedMotion, insideCar]);
+  }, [locked, previewTab, reducedMotion, insideCar]);
   useLayoutEffect(() => () => {
     clearTimeout(timer.current);
     queued.current.clear();
@@ -645,7 +649,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
     id={emoteResultsId} aria-label={emoteDetail ? "Emote details" : "Emote results"} hidden={!resultsOpen || emoteFiltersOpen}>
     {emoteResults}
   </section>;
-  const playback = tab === "emotes" && emoteBrowserOpen && emote && !emoteFiltersOpen && <div className="character-playback" data-controller-row>
+  const playback = previewTab === "emotes" && emoteBrowserOpen && emote && !emoteFiltersOpen && <div className="character-playback" data-controller-row>
     {!emoteDetail && <button type="button" className="menu-control" disabled={brzExiting || reducedMotion || (!emote && !selectedPreview.current)} onClick={() =>
       useCharacterPreviewStore.setState({ emote: selectedPreview.current && { ...selectedPreview.current }, playbackPaused: false })
     }>Replay</button>}
@@ -663,8 +667,8 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const fitting = tab === "appearance" || tab === "accessories";
   const editorFitting = editorSurface === "appearance" || editorSurface === "accessories";
   const rotationDisabled = characterTurnLocked(insideCar, emote?.id);
-  const vehiclePreview = tab === "emotes" && Boolean(cockpitVehicle);
-  const cameraViews = tab === "body" ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
+  const vehiclePreview = previewTab === "emotes" && Boolean(cockpitVehicle);
+  const cameraViews = previewTab === "body" ? BODY_CAMERAS : vehiclePreview ? VEHICLE_EMOTE_CAMERAS : CHARACTER_CAMERAS;
   const changeCamera = (view: typeof camera) => useCharacterPreviewStore.setState(s => ({ camera: view, zoom: 1, focusRevision: s.focusRevision + 1 }));
   const cameraSelect = insideCar
     ? <FittingCameraSelect views={COCKPIT_CAMERAS} driver view={camera === "Whole car" ? "Whole car" : "Full body"}
@@ -674,7 +678,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
   const togglePose = () => useCharacterPreviewStore.setState({ playbackPaused: !playbackPaused });
   const angles = <div className="dressing-camera-block"><FittingAngleRail>{cameraSelect}</FittingAngleRail></div>;
   const framing = <FittingZoomRail insideCar={insideCar} />;
-  const rotation = <FittingRotationControls key={tab} characterDisabled={rotationDisabled} garageDisabled={insideCar}
+  const rotation = <FittingRotationControls key={previewTab} characterDisabled={rotationDisabled} garageDisabled={insideCar}
     paused={playbackPaused} reducedMotion={reducedMotion} onTogglePose={togglePose} />;
   const handSpacingLocked = rotationDisabled || brzExiting || Boolean(garagePanelForEmote(emote?.id))
     || emote?.id === SIT_IN_CHAIR || emote?.id === GARAGE_LEAN_ID;
@@ -686,6 +690,7 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
     } })} />;
 
   useImperativeHandle(wardrobeNavigation, () => ({ back() {
+    if (settingsTab) return false;
     if (tab === "poses") return poseNavigation.current?.back() ?? false;
     if (tab !== "emotes") return editorNavigation.current?.back() ?? false;
     const review = page.current?.querySelector<HTMLButtonElement>('.character-emote-content:not([hidden]) .fit-review-toggle[aria-expanded="true"]');
@@ -739,14 +744,14 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
       onFocus={revealCharacterControl}>
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
         aria-label={`Preview of ${characterName ?? "Your character"}`} />
-      {editorFitting && <div className="wardrobe-suspended-editor" hidden={motionTab}>
+      {editorFitting && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>
         <DressingRoom key={"catalog-" + editorSurface} accessories={editorSurface === "accessories"} navigation={editorNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
         onPreviewProp={next => previewItem("prop", next)} itemActions={itemActions}
         onColors={saveClothingColors} />
       </div>}
-      {editorSurface === "body" && <div className="wardrobe-suspended-editor" hidden={motionTab}>
+      {editorSurface === "body" && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>
         <WardrobeBody choice={previewChoice} baseChoice={wardrobeChoice} onChange={editBodyAppearance}
         onPreviewHair={next => previewItem("hairstyle", next)} pendingHair={item?.slot === "hairstyle"} itemActions={itemActions}
         navigation={editorNavigation} disabled={!editingAllowed} tattoosAvailable={!saveToProfile || bodyTattoosAvailable} />
@@ -755,15 +760,21 @@ export function CharacterPage({ onPreview, onReady, tab, beforeClose, wardrobeNa
         voice={voice ?? undefined} voicePace={voiceSlot?.voice_pace ?? undefined} voiceOwner={connectedOwner} voiceSlotId={slotId}
         personality={choice.appearance?.personality} bag={bag} selectedId={emote?.id} disabled={brzExiting || reducedMotion}
         onPreview={playEmote} progressionDisabled={!editingAllowed} />}
-      {tab === "emotes" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector character-emote-inspector" aria-label="Emotes">
+      {previewTab === "emotes" && <div className="wardrobe-suspended-editor" hidden={settingsTab}>
+        <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector character-emote-inspector" aria-label="Emotes">
+          {emoteBrowser}
+          {emoteResultsPanel}
+          {playback}
+        </section>
+      </div>}
+      {previewTab === "poses" && <div className="wardrobe-suspended-editor" hidden={settingsTab}>
+        <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector" aria-label="Poses">
+          <CharacterPosePack disabled={reducedMotion} navigation={poseNavigation} state={poseState} onChange={setPoseState} />
+        </section>
+      </div>}
+      {settingsTab && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame wardrobe-settings-inspector" aria-label="Wardrobe settings">
+        <h2>Outfit fit</h2>
         {handSpacing}
-        {emoteBrowser}
-        {emoteResultsPanel}
-        {playback}
-      </section>}
-      {tab === "poses" && <section data-wardrobe-focus-group="content" className="character-controls menu-panel-frame character-motion-inspector" aria-label="Poses">
-        {handSpacing}
-        <CharacterPosePack disabled={reducedMotion} navigation={poseNavigation} state={poseState} onChange={setPoseState} />
       </section>}
       {!fitting && angles}
       {framing}{rotation}

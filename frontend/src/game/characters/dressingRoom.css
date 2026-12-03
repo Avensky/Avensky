@@ -379,12 +379,12 @@
 .character-setting { display: grid; gap: 5px; font-size: 11px; color: var(--app-muted); }
 .character-setting select { max-width: 100%; color: var(--app-text); background: var(--app-raised); }
 
-/* Keep the outfit inspector alive while testing a motion, without another actor. */
+/* Keep the source inspector alive during motion checks and Settings visits. */
 .wardrobe-suspended-editor:not([hidden]) { display: contents; }
 .wardrobe-suspended-editor[hidden] { display: none; }
 
 /* One compact motion inspector: filters replace the library instead of splitting it. */
-.character-page--emotes, .character-page--poses { --inspector-width: clamp(285px, 35%, 420px); }
+.character-page--emotes, .character-page--poses, .character-page--settings { --inspector-width: clamp(285px, 35%, 420px); }
 @media (orientation: portrait) and (max-width: 760px) {
   .character-page.character-page--emotes, .character-page.character-page--poses {
     /* Reserve a complete picture row between filters and playback controls,
@@ -400,6 +400,7 @@
 }
 .character-page .character-motion-inspector .menu-control { min-height: 44px; box-sizing: border-box; }
 .character-motion-inspector > .character-emote-browser { flex: none; min-width: 0; }
+.wardrobe-settings-inspector { grid-area: inspector; min-width: 0; min-height: 0; overscroll-behavior: contain; }
 .fitting-hands { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 8px; flex: none; min-width: 0; margin-bottom: 6px; pointer-events: auto; }
 .fitting-hands-label { font-size: .72rem; font-weight: 750; color: var(--app-muted); }
 .fitting-hands-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 0; }

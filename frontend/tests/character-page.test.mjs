@@ -724,6 +724,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     assert.deepEqual(detailTraits(), ['Nonbinary', 'Mechanic', 'Service bay']);
     await click('#character-editor-tab-emotes');
     await openEmotes();
+    await click('#character-editor-tab-settings');
     await click('[data-hand-fit="fitted"]');
     await click('#character-editor-tab-appearance');
     assert.equal(requests.length, 1);
@@ -945,6 +946,7 @@ test('Heroes opens the character picker, saves one profile choice, and opens Gar
     await click('#character-editor-tab-emotes');
     assert.deepEqual(drafts.at(-1).garments, { skirt: 'gothic-skirt-04', top: 'top-01' });
     await openEmotes();
+    await click('#character-editor-tab-settings');
     await click('[data-hand-fit="fitted"]');
     assert.equal(drafts.at(-1).appearance.animation_fit, 'fitted');
     await click('#character-editor-tab-appearance');
@@ -1220,7 +1222,7 @@ test('Wardrobe cycles toolbars with number keys and controller triggers while pr
     assert.equal(openColorChannel(), 'eyeshadow');
     await press(5); // RB
     assert.equal(document.activeElement.id, 'character-editor-tab-emotes');
-    for (const next of ['poses', 'accessories']) {
+    for (const next of ['poses', 'accessories', 'settings']) {
       await press(5);
       assert.equal(document.activeElement.id, 'character-editor-tab-' + next, 'RB follows the visible Wardrobe section order');
     }
@@ -1400,7 +1402,10 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(document.querySelector('.menu-frame-header .menu-header-actions'), null);
         assert.equal(document.activeElement, tabs.at(-1), 'LB from Back wraps to the last Wardrobe section');
         assert.equal(tabs.at(-1).getAttribute('aria-selected'), 'true');
-        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Emotes', 'Poses', 'Accessories']);
+        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), ['Apparel', 'Body', 'Emotes', 'Poses', 'Accessories', 'Settings']);
+        assert.ok(document.querySelector('[aria-label="Hand spacing"]'), 'the final Wardrobe tab contains its shared fit settings');
+        await controller('previous_tab');
+        assert.equal(document.activeElement.id, 'character-editor-tab-accessories');
         assert.deepEqual([...document.querySelectorAll('[aria-label="Accessory categories"] [data-category]')]
           .map(tile => tile.getAttribute('aria-label')), ['Headwear', 'Bows', 'Glasses', 'Harnesses', 'Belts', 'Bracers', 'Handheld props']);
         assert.equal(document.querySelector('[data-apparel-entry]'), null);
@@ -1409,7 +1414,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.ok(document.querySelector('[data-wardrobe-item="shop-bag"]'));
         await controller('back');
         assert.equal(document.activeElement.dataset.category, 'props');
-        tabs.at(-1).focus();
+        await act(async () => tabs.at(-1).click());
       } else {
         assert.equal(rightActions.length, 2, 'Vehicle keeps both customization shortcuts');
         assert.equal(document.activeElement, rightActions[rightActions.length - 1], 'LB wraps to the outermost right action');

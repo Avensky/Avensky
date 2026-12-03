@@ -78,10 +78,14 @@ Browsing Accessories, including preview, Equip, Discard and Back, keeps the
 player's current inspection angle while reframing the selected item. Only an
 explicit camera choice, Reset, or a change of scene/vehicle context resets
 that orbit immediately; the normal inactivity ease-back still applies.
-Keep **Hands: Auto / Close / Wide** visible in both Emotes and
-Poses: Close brings lowered arms inward for pants and narrow dresses, while
-Wide makes room for fuller skirts. This is one shared fit preference and
-retains the selected motion and its paused frame during adjustment.
+Put **Hands: Auto / Close / Wide** in **Wardrobe → Settings → Outfit fit**.
+Keep settings out of the Emotes and Poses inspectors so their space belongs
+to the drawn tiles. Close brings lowered arms inward for pants and narrow
+dresses, while Wide makes room for fuller skirts. Settings is a shared home
+for wardrobe controls, starting with this fit preference. Visiting it retains
+the current motion, paused frame, camera, clothing trial and staged hair/prop.
+Back returns to the originating tab, its scroll position and focused control;
+the underlying editor's Equip/Discard decision stays intact.
 
 Give the left rail camera angles that help with the active task. Apparel includes close-ups of worn items. Body offers the hair, eyes and makeup shots used by its editors. Keep animation choices in Emotes. Use two columns of camera buttons on landscape phones and one in portrait or on desktop. Directional focus follows the visible rows and columns. Check the last preset and the full bottom row on a short landscape phone.
 
@@ -120,8 +124,9 @@ Start from [creator options](../frontend/src/game/welcome/CreatorOption.tsx), [c
 ### Emotes and Poses beside Body
 
 The December 2 direction returns **Emotes** and **Poses** to Wardrobe, beside
-**Body**. Keep **Apparel / Body / Emotes / Poses / Accessories** in the shared
-header. This supersedes the older Character-only Emotes placement. Use the
+**Body**. The December 3 follow-up adds **Settings** after Accessories for
+shared fit controls. Keep **Apparel / Body / Emotes / Poses / Accessories /
+Settings** in the shared header. This supersedes the older Character-only Emotes placement. Use the
 [animation pipeline](ANIMATION_PIPELINE.md) for source organization and review.
 
 Use static drawn body tiles to make posture and motion easy to browse. Only
