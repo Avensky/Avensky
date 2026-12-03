@@ -158,3 +158,14 @@ do not keep targeting the renamed file. Verify the staging
 request's returned bytes and the displayed Rook separately. Keep model bytes,
 source textures, Blender masters and private transfer credentials outside
 public Git and frontend bundles. Do not promote this asset to production.
+
+### Manual upload inside the archive folder
+
+The owner supplied the exact uploaded key inside
+`staging/objects/Avensky_Rook_Storage_Upload_v1/objects/`. Use the
+[Rook storage organizer](../../scripts/assets/README.md#organize-the-rook-manual-folder-upload)
+to verify that source and conditionally create both the canonical digest and
+`staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb` browsing copy.
+It preserves the nested upload and existing objects. Its second, read-only
+session runs the canonical full-GET verifier before this release can be
+activated. Organization and activation remain separately verified steps.

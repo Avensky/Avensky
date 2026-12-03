@@ -310,6 +310,39 @@ For a wardrobe batch already uploaded under its full digest keys, the **Organize
 
 Merge the receipts into main to start the copy, or rerun the workflow for the current receipts. It uses the staging publisher role, pins the source ETag for each copy, creates the named key conditionally, and requires the destination's full SHA-256 and size to match. A changed source or mismatched destination fails verification. A direct export still uses the private pack publisher above. Both PUT and COPY send the Lightsail ownership setting `bucket-owner-full-control`. The direct upload includes it in the signed headers. See the [Lightsail upload instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-uploading-files-to-a-bucket.html) and [Lightsail copy instructions](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-copying-moving-bucket-objects.html).
 
+### Organize the Rook manual folder upload
+
+The owner-confirmed Rook upload is inside the extracted archive folder:
+`staging/objects/Avensky_Rook_Storage_Upload_v1/objects/7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed`.
+It already contains the source bytes, so another device upload is unnecessary.
+Use [Organize private staging Rook](../../.github/workflows/organize-rook-storage.yml),
+whose committed [plan](rook-storage-organization-plan.json) identifies only this
+approved release and source. A main-branch change to the focused organizer,
+tests, plan or workflow starts it; **Run workflow** on main safely retries it.
+
+The organizer fully reads the source, verifies the catalog's length, GLB v2
+header and SHA-256, and takes its ETag from that same response. It then creates
+these private copies inside S3:
+
+| Purpose | Key in `caring-vegan` |
+| --- | --- |
+| Game runtime | `staging/objects/7d861d0898b603142fcb61c706d65895e1226aaff623f2e1bf9c658b414241ed` |
+| Readable character folder | `staging/objects/characters/rook/rook-dorian--7d861d0898b6.glb` |
+
+Each copy pins the verified source ETag, requires destination nonexistence,
+and sets `bucket-owner-full-control`. Existing destinations must pass a full
+GET and hash; a mismatch fails without overwriting them. The original nested
+upload remains in place. The scoped session can read only these three keys and
+write only the two destinations; it cannot list, delete or change IAM.
+
+After organization succeeds, the workflow assumes a second, read-only session
+and runs the existing `verify_rook_storage.py` against the canonical digest at
+the same main commit. The artifact contains only the two nonsecret receipts,
+never model bytes. Only a complete matching canonical readback permits the
+separate catalog activation. Confirm staging publication and the signed-in
+model request afterward. This Rook-specific operation does not use or extend
+the wardrobe allowlist and does not activate archived coats.
+
 ### Garage departure sound
 
 Run the local import recipe with FFmpeg and Python 3 from the repository root.

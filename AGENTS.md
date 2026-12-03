@@ -76,6 +76,7 @@ Workflow
 - When a task changes the alpha status, update the relevant README/readiness documentation with remaining blockers.
 - Always differentiate candidate, fitted, provisionally approved, fully approved, integrated, tested on a physical device and ready to ship.
 - For previously uploaded wardrobe digest keys, organize them using [the verified server-side copy workflow](scripts/assets/README.md#organize-a-verified-manual-upload-inside-lightsail). It cannot ingest new export bytes and does not cover Uri's character catalog.
+- If Rook was manually uploaded inside the extracted ZIP folder, use [Rook's approved folder organizer](scripts/assets/README.md#organize-the-rook-manual-folder-upload) with the exact owner-confirmed source. It verifies the complete source before creating the canonical digest and named character copies, then reads both back. It uses the existing staging role with an exact three-key session; it neither changes IAM nor removes the original upload. Keep Rook activation blocked until the separate canonical read-only verifier succeeds.
 
 Continuation checkpoint
 - Read [the November 29 handoff](docs/PERSONAL_HANDOFF.md) when resuming prior character, dialogue, tactical or hair work. Prefer the strongest accepted assets and small proven fitting operations; do not attempt a universal geometry optimizer before a reproducible pilot. Verify current branches and storage availability rather than relying on an old checkpoint.
