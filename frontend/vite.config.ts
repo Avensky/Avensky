@@ -10,7 +10,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 import { discoveredWardrobeCatalogFile, isWardrobeCatalogInput, wardrobeCatalogFile, wardrobeDirectory } from "./scripts/discover-wardrobe-garments.mts";
-import { characterLod, findVillagerModel, hasCharacterModel, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, vesperActorUrls } from "./scripts/character-model-paths.mts";
+import { characterLod, findVillagerModel, hasCharacterModel, hasCompleteGarmentPanels, hasCompatibleWardrobeRevision, installedPackedVesperPortrait, vesperActorUrls } from "./scripts/character-model-paths.mts";
 import { prepareBuild } from "./scripts/prepare-build.mjs";
 import { publicRoot, releaseOutput, stagingRelease, type StagingRelease } from "./scripts/staging-release.mjs";
 import { isStreamedAsset } from "./src/assets/assetPaths.ts";
@@ -77,7 +77,9 @@ function assetDefines(release: StagingRelease | null) {
     __HEROES_VEHICLE_PREVIEWS__: JSON.stringify(heroesVehiclePreviews),
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(activeImports
       .filter(item => item.url && hasModel(garmentFile(item.url))).map(item => item.id)),
-    __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(activeImports.filter(item => item.mobileUrl && hasModel(garmentFile(item.mobileUrl))).map(item => item.id)),
+    __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(activeImports.filter(item => item.mobileUrl
+      && hasModel(garmentFile(item.mobileUrl))
+      && hasCompleteGarmentPanels(item.id, garmentFile(item.mobileUrl), release?.assets[item.mobileUrl]?.sha256)).map(item => item.id)),
     __DRESSING_ROOM_REVISION_IDS__: JSON.stringify(installedRevisions),
     __STANDALONE_CORSET_LODS__: JSON.stringify(standaloneCorsetLods),
     __BUNDLED_WARDROBE_LODS__: JSON.stringify(bundledWardrobeLods),

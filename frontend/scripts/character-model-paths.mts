@@ -13,6 +13,14 @@ export function hasCharacterModel(path: URL) {
   return Boolean(info?.isFile() && info.size >= 256);
 }
 
+/** The original compact hood has an open back skirt and missing shoulder faces.
+ * Skip that particular export so the tier resolver uses the complete gown. */
+export function hasCompleteGarmentPanels(id: string, file: URL, releaseSha?: string) {
+  if (id !== "medieval-05") return true;
+  const digest = releaseSha ?? createHash("sha256").update(readFileSync(file)).digest("hex");
+  return digest !== "78fa44841c3624970cfab109f820616d39f45ae9d0be1c83c238fce7683fe157";
+}
+
 function wardrobeRevisionSignature(path: URL) {
   if (!hasCharacterModel(path)) return;
   try {
