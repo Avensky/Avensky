@@ -55,6 +55,8 @@ The Rust server consumes the versioned `avenlab-physics` crate. The client recei
 
 Hawaii and Louisiana use the shared six-point displacement model. The [Harbor Loop handling notes](docs/HARBOR_LOOP.md#existing-watercraft-on-this-map) cover helm response, fuel endurance, moving decks and the server replay.
 
+[World weather](docs/WEATHER.md) rotates through clear skies, rain, storms and fog. The simulation and renderer share the same clock for wet tire grip, coastal swell, clouds and visibility.
+
 ## Deployment environments
 
 Development, staging, and production use different game WebSocket endpoints and player-data volumes. The production browser client uses `wss://api.avensky.com/ws/`. Staging uses its own endpoint and volume. See [Deployment environments](docs/DEPLOYMENT_ENVIRONMENTS.md) for build modes and the staging Compose file. See [Player accounts and onboarding](docs/PLAYER_ONBOARDING.md) for the staged SQLite migration and rollout.

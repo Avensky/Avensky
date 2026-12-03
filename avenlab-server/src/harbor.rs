@@ -32,7 +32,12 @@ fn coastal_swell(x: f32, z: f32, seconds: f64) -> (f32, f32) {
         height += wave.amplitude * sin;
         vertical_speed -= wave.amplitude * omega * cos;
     }
-    (height, vertical_speed)
+    let weather = crate::weather::conditions(seconds);
+    // The changing swell envelope also contributes to vertical water velocity.
+    (
+        height * weather.swell,
+        vertical_speed * weather.swell + height * weather.swell_rate,
+    )
 }
 
 struct WaterTile {
@@ -265,6 +270,11 @@ mod tests {
         let derivative = (sample(17.01).height - sample(16.99).height) / 0.02;
         assert!((derivative - now.velocity.y).abs() < 0.001);
         assert!((sample(239.999).height - sample(240.001).height).abs() < 0.002);
+        for t in [55., 115., 140., 175.] {
+            let dy = (sample(t + 0.01).height - sample(t - 0.01).height) / 0.02;
+            assert!((dy - sample(t).velocity.y).abs() < 0.002);
+        }
+        assert!((sample(140.).height + 8.0).abs() < 1.29);
         let left = coast.sample_water(511.999, -420., 17.).unwrap();
         let right = coast.sample_water(512.001, -420., 17.).unwrap();
         assert!((left.height - right.height).abs() < 0.001);
