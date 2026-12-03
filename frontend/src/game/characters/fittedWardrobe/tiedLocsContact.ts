@@ -1,4 +1,5 @@
-import { type BufferGeometry, Vector3 } from "three";
+import { type BufferGeometry, Color, type MeshStandardMaterial, Vector3 } from "three";
+import type { HairPalette } from "./hairColors";
 
 // RCut_08 uses two concentric tubes and two crossed strand cards per loc.
 // Follow index connectivity so the fit survives meshoptimizer vertex reordering.
@@ -51,13 +52,22 @@ function frontIslands(source: BufferGeometry, origin: Vector3) {
 const swept = [-.003, .003, .0055, .006, .006, .0055, .005, .0045];
 const temples = [-.003, .0035, .009, .014, .018];
 
-export function fitTiedLocs(source: BufferGeometry, origin: Vector3, radius: (unit: Vector3) => number) {
-  const islands = frontIslands(source, origin);
+export function fitTiedLocs(source: BufferGeometry, origin: Vector3, radius: (unit: Vector3) => number, sourceOrigin: Vector3) {
+  const islands = frontIslands(source, sourceOrigin);
   if (islands?.length !== 68) return;
   const cores = islands.filter(island => island.core);
   if (cores.length !== 17) return;
   const position = source.getAttribute("position"), moved = position.clone();
   const unit = new Vector3(), vertex = new Vector3(), delta = new Vector3();
+  // Move the entire tied bundle between bind-space head centers first.
+  // Keep every ring intact, then fit the roots to the destination skin.
+  if (origin !== sourceOrigin) {
+    delta.subVectors(origin, sourceOrigin);
+    for (let i = 0; i < position.count; i++) {
+      vertex.fromBufferAttribute(position, i).add(delta);
+      moved.setXYZ(i, vertex.x, vertex.y, vertex.z);
+    }
+  }
   for (const island of islands) {
     // Match each shell and card to its tube by the path of the loc. Translate
     // entire rings together so a thinner fit keeps the original cross section.
@@ -89,10 +99,74 @@ export function fitTiedLocs(source: BufferGeometry, origin: Vector3, radius: (un
       const end = free ? island.ids.length : (row + 1) * island.width;
       for (let k = row * island.width; k < end; k++) {
         const i = island.ids[k];
-        vertex.fromBufferAttribute(position, i).add(delta);
+        vertex.fromBufferAttribute(moved, i).add(delta);
         moved.setXYZ(i, vertex.x, vertex.y, vertex.z);
       }
     }
   }
   return moved;
+}
+
+// The locs form a narrow crest. Add cropped fibers on the existing skin,
+// following Rook's painted undercut or Vesper's own hairline.
+export function prepareTiedLocsFade(material: MeshStandardMaterial, vesper = false) {
+  const visible = { value: 1 };
+  const originalRoot = "#412d24";
+  const tint = { value: new Color(originalRoot) }, base = new Color();
+  const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}|tied-locs-fade-v1-${vesper}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    shader.uniforms.avenskyLocRoot = tint;
+    shader.uniforms.avenskyLocVisible = visible;
+    shader.vertexShader = "varying vec3 vLocBind;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", `#include <begin_vertex>
+      vLocBind = position - ${vesper ? "vec3(0., 1.575, .016)" : "vec3(-.0016, 1.682, .053)"};`,
+    );
+    shader.fragmentShader = "varying vec3 vLocBind;\nuniform vec3 avenskyLocRoot;\nuniform float avenskyLocVisible;\n"
+      + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+        #include <roughnessmap_fragment>
+        #ifdef USE_MAP
+          // Rook has a pre-painted undercut. On Vesper, start the taper
+          // above the ears and curve it down behind them toward the neck.
+          ${vesper ? `
+          float back = 1.0 - smoothstep(-.074, -.023, vLocBind.z);
+          float temple = smoothstep(-.008, .014, vLocBind.z) * (1.0 - smoothstep(.015, .038, vLocBind.z));
+          float edge = .003 + .035 * smoothstep(.014, .072, vLocBind.z) - .014 * temple - .057 * back;
+          float fade = smoothstep(edge - .007, edge + .010, vLocBind.y);
+          fade *= .72 + .28 * smoothstep(edge, edge + .030, vLocBind.y);` : `
+          float nape = (1.0 - smoothstep(-.031, -.012, vLocBind.z)) * smoothstep(-.067, -.048, vLocBind.y);
+          float edge = -.009 + .034 * smoothstep(.042, .072, vLocBind.z);
+          float fade = max(nape, smoothstep(edge - .002, edge + .012, vLocBind.y))
+                     * (1.0 - smoothstep(.054, .12, sampledDiffuseColor.r));`}
+          fade *= avenskyLocVisible;
+          vec2 grid = vMapUv * vec2(520.0, 238.0);
+          vec2 footprint = fwidth(grid);
+          float detail = 1.0 - smoothstep(.45, 1.6, max(footprint.x, footprint.y));
+          if (fade > 0.0) {
+            // Jitter and tilt each short stroke in stable skin UVs. Blend to
+            // average coverage below pixel scale to prevent distant shimmer.
+            grid.y += fract(floor(grid.x) * .618034);
+            vec3 h = fract(floor(grid).xyx * vec3(.1031, .1030, .0973));
+            h += dot(h, h.yzx + 33.33);
+            vec2 seed = fract((h.xx + h.yz) * h.zy);
+            vec2 strand = fract(grid) - .5 - (seed - .5) * vec2(.64, .42);
+            strand.x += strand.y * (.37 * sign(vLocBind.x) + .67 * (seed.y - .5));
+            float fiber = 1.0 - smoothstep(.55, 1.25, length(strand * vec2(6.5, 2.8)));
+            float density = mix(.14, fiber, detail);
+            diffuseColor.rgb = mix(diffuseColor.rgb, avenskyLocRoot * (1.0 - .48 * density),
+                                   fade * (${vesper ? ".88 + .12" : ".32 + .56"} * density));
+            roughnessFactor = mix(roughnessFactor, max(roughnessFactor, .87), fade);
+          }
+        #endif
+      `);
+  };
+  material.needsUpdate = true;
+  return {
+    setVisible: (enabled: boolean) => { visible.value = Number(enabled); },
+    setPalette: (palette: HairPalette, original = false) => {
+      if (original) tint.value.set(originalRoot);
+      else tint.value.set(palette.roots).lerp(base.set(palette.base), .24);
+    },
+  };
 }

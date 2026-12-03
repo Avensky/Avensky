@@ -11,12 +11,14 @@ import { createServer } from "vite";
 test("catalog hair styles appear in the preview menu with their GLB mesh names", async () => {
   const server = await wardrobePreviewServer();
   try {
-    const { availableHairStyles, installedHairStyles, ROOK_ID, VILLAGER_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+    const { availableHairStyles, installedHairStyles, characterAppearance, fittedHairAsset, ROOK_ID, VILLAGER_ID } = await server.ssrLoadModule("/src/game/characters/characterCatalog.ts");
     const installed = installedHairStyles(VILLAGER_ID);
     assert.deepEqual(installed.map(({ id, label, url, mesh }) => [id, label, url, mesh]),
-      expectedHairStyles.filter(s => (s.characterId ?? VILLAGER_ID) === VILLAGER_ID).map(({ id, label, url, mesh }) => [id, label, url, mesh]));
+      expectedHairStyles.filter(s => (s.characterId ?? VILLAGER_ID) === VILLAGER_ID || s.alsoFits === VILLAGER_ID).map(({ id, label, url, mesh }) => [id, label, url, mesh]));
     assert.deepEqual(availableHairStyles(VILLAGER_ID).map(style => style.id), installed.map(style => style.id));
-    const rook = expectedHairStyles.filter(s => s.characterId === ROOK_ID);
+    const rook = expectedHairStyles.filter(s => s.characterId === ROOK_ID && s.id.startsWith("RCut_"));
+    assert.equal(rook.length, 15);
+    assert.equal(installed.length, 33);
     assert.deepEqual(availableHairStyles(ROOK_ID).map(style => style.id), ["natural", ...rook.map(s => s.id)]);
     const { creatorChoice } = await server.ssrLoadModule("/src/game/characters/characterStyles.ts");
     const male = creatorChoice("", "male");
@@ -25,6 +27,23 @@ test("catalog hair styles appear in the preview menu with their GLB mesh names",
     const female = creatorChoice("", "female", male);
     assert.equal(female.appearance.hair, "VCut_01");
     assert.equal(creatorChoice("", "male", female).appearance.hair, "RCut_01");
+    for (const cut of rook) {
+      const draft = { ...male, appearance: { ...male.appearance, hair: cut.id, hair_color: "copper" } };
+      const other = creatorChoice("", "female", draft);
+      assert.equal(other.appearance.hair, cut.pairedHair ?? "RCut_08");
+      assert.equal(other.appearance.hair_color, "copper");
+      assert.equal(creatorChoice("", "male", other).appearance.hair, cut.id);
+      assert.ok(fittedHairAsset(VILLAGER_ID, other.appearance.hair));
+    }
+    for (const id of ["Rook_Mia", "Rook_Camille", "Rook_Bridget", "Rook_Yuki"]) {
+      const legacy = { ...male, appearance: { ...male.appearance, hair: id, hair_color: "copper" } };
+      assert.equal(characterAppearance(legacy).hair, "natural");
+      assert.equal(characterAppearance(legacy).hair_color, "copper");
+      assert.equal(legacy.appearance.hair, id, "opening a save does not mutate it");
+      assert.equal(fittedHairAsset(ROOK_ID, id), undefined);
+      const original = expectedHairStyles.find(s => s.id === id).pairedHair;
+      assert.equal(creatorChoice("", "male", { ...female, appearance: { ...female.appearance, hair: original } }).appearance.hair, "natural");
+    }
     for (const row of expectedHairStyles.filter(s => s.pairedHair)) {
       const other = expectedHairStyles.find(s => s.id === row.pairedHair);
       assert.equal(other?.pairedHair, row.id);

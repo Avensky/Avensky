@@ -35,6 +35,7 @@ import { getHairSkeleton, getWardrobeActorBody, getWardrobeBodyDonor, isWardrobe
 import { prepareBodyTattoo } from "./bodyTattoo";
 import { shareCharacterSkeletons } from "./characterSkeletons";
 import { applyRookDorianColors, prepareRookDorian } from "./rookDorian";
+import { prepareTiedLocsFade } from "./fittedWardrobe/tiedLocsContact";
 import { prepareRookFaceColors } from "./rookFaceColors";
 import { addRookFaceShapes } from "./rookFaceShapes";
 import { prepareRookShirtFit } from "./rookShirtFit";
@@ -97,7 +98,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const bonnet = female ? prepareVillageBonnet(hat) : undefined;
   const actorBody = getWardrobeActorBody(root);
   let scalpSurface: BufferGeometry | undefined;
-  if (female && (hairSource?.name === "Curly_01" || hairSource?.name.startsWith("VCut_"))) {
+  if (female && (hairSource?.name === "Curly_01" || hairSource?.name === "RCut_08" || hairSource?.name.startsWith("VCut_"))) {
     root.getObjectByName("HEAD_FACE4")?.traverse(part => {
       if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
     });
@@ -223,9 +224,12 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const disposeVillageNeckBows = female ? prepareVillageNeckBows(root) : undefined;
   const applyFaceColors = rookDorian ? prepareRookFaceColors(root) : prepareVillagerFaceColors(materials.values(), female);
   const curlyScalp = fittedHair?.userData.curlyScalp as string | undefined;
-  const face = (curlyScalp || fittedHair?.name === "Space_Buns") ? [...materials.values()].find(material => material.name === "MAT_SkinFace") : undefined;
+  const locs = fittedHair?.name === "RCut_08";
+  const face = (locs || curlyScalp || fittedHair?.name === "Space_Buns")
+    ? [...materials.values()].find(material => material.name === (rookDorian ? "Rook_SkinFace" : "MAT_SkinFace")) : undefined;
   const curlAtlas = curlyScalp && hairMaterials.find(material => material.map?.channel === 3)?.map;
-  const fittedHairline = face && (curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
+  const fittedHairline = face && (locs ? prepareTiedLocsFade(face, female)
+    : curlyScalp && isCurlyCut(curlyScalp) && curlAtlas
     ? prepareCurlyScalp(curlyScalp, face, curlAtlas, Boolean(fittedHair?.userData.manePeak))
     : fittedHair?.name === "Space_Buns" ? prepareSpaceBunsHairline(face) : undefined);
   if (face && fittedHairline) hairDyes.set(face, fittedHairline.setPalette);
@@ -418,7 +422,7 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
   const hood = model.trialGarments?.hood;
   if (model.hat) model.hat.visible = (!model.fittedHair || look.requiresBonnet) && !hood;
   if (model.fittedHair) model.fittedHair.visible = !hood && !cropped && !tucksHair;
-  if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && (model.fittedHair.userData.curlyScalp || model.fittedHair.name.startsWith("VCut_")));
+  if (model.scalpCap) model.scalpCap.visible = !hood && !(model.fittedHair?.visible && (model.fittedHair.userData.curlyScalp || model.fittedHair.name === "RCut_08" || model.fittedHair.name.startsWith("VCut_")));
   model.fittedHairline?.setVisible(Boolean(model.fittedHair?.visible));
   // The atlas shader normalizes its source tint after the legacy material dyes.
   applyHairPalette(model, look);
