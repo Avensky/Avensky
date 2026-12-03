@@ -17,6 +17,9 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   const authoredStrength = { value: 0 };
   const authoredTintStrength = { value: 0 };
   const authoredReference = { value: new Color() };
+  // Vesper's details atlas bakes the native iris bowl into its normal map.
+  // Authored replacements bring their own iris detail, as on the Rook rig.
+  const authoredNormalStrength = { value: female ? 1 : 0 };
   const irisMaterials: MeshStandardMaterial[] = [];
   const browColor = { value: new Color() };
   const browStrength = { value: 0 };
@@ -104,7 +107,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
     const iris = material.name === (female ? "MAT_Details" : "MAT_Eyes");
     if (!iris && material.name !== "MAT_LashBrow") continue;
     if (iris) irisMaterials.push(material);
-    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v2" : "villager-brow";
+    material.customProgramCacheKey = () => iris ? "villager-authored-iris-v3" : "villager-brow";
     material.onBeforeCompile = shader => {
       shader.uniforms.faceTint = iris ? irisColor : browColor;
       shader.uniforms.eyeCenter = { value: new Vector2(fit.x, fit.y) };
@@ -116,6 +119,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
       shader.uniforms.authoredEyeTintStrength = authoredTintStrength;
       shader.uniforms.authoredEyeReference = authoredReference;
       shader.uniforms.authoredEyeFront = { value: fit.z - .004 };
+      shader.uniforms.authoredEyeNormalStrength = authoredNormalStrength;
       shader.vertexShader = "varying vec3 vFaceBind;\n" + shader.vertexShader.replace(
         "#include <begin_vertex>", "#include <begin_vertex>\nvFaceBind = position;",
       );
@@ -130,6 +134,7 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
         uniform float authoredEyeTintStrength;
         uniform vec3 authoredEyeReference;
         uniform float authoredEyeFront;
+        uniform float authoredEyeNormalStrength;
         ` + (iris ? AUTHORED_IRIS_TINT_GLSL : "") + shader.fragmentShader.replace("#include <map_fragment>", iris ? `
           #include <map_fragment>
           vec2 eye = (vec2(abs(vFaceBind.x), vFaceBind.y) - eyeCenter) / irisRadius;
@@ -160,7 +165,17 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
           float detail = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb = mix(diffuseColor.rgb, faceTint * (0.64 + 0.54 * detail), brow);
         `);
-      if (iris) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+      if (iris) shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `
+        #include <normal_fragment_maps>
+        // The inherited native bowl creates unrelated glints across the new
+        // pupil and fibers. Keep geometry lighting and every surrounding atlas
+        // surface; only the loaded, front-facing female iris bypasses that map.
+        float authoredNormalMask = irisMask * step(authoredEyeFront, vFaceBind.z)
+          * authoredEyeStrength * authoredEyeNormalStrength;
+        if (authoredNormalMask > 0.0) {
+          normal = normalize(mix(normal, nonPerturbedNormal, authoredNormalMask));
+        }
+      `).replace("#include <opaque_fragment>", `
         // Cap highlights inside dark irises while preserving the whites and lids.
         vec3 darkIris = min(outgoingLight, faceTint * 1.8 + vec3(0.003));
         outgoingLight = mix(outgoingLight, darkIris, irisMask * irisDarkness * (1.0 - authoredEyeStrength));

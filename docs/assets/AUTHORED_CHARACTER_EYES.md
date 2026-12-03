@@ -3,12 +3,15 @@
 ## Selection and compatibility
 
 Creation and Wardrobe use the same `CreatorColors` cards and option catalog.
-The eye selector starts with **Natural colors**: Character default and the 13
-existing color IDs. **Character eye textures** contains the 18 complete Dorian
-eyeball maps in `packages/wardrobe-catalog/eye-textures.json`. Crystal, star,
-sigil, mechanical and slit pupils have descriptive labels. The catalog records
-the original filenames, dimensions, SHA-256, byte count and versioned logical
-URL. Original image bytes remain private, outside Git.
+**Eye type** selects the character's original eyes or one of the 18 complete
+Dorian eyeball maps in `packages/wardrobe-catalog/eye-textures.json`. Crystal,
+star, sigil, mechanical and slit pupils have descriptive labels. **Eye color**
+independently recolors that type; **Original color** restores its authored
+pigment. Changing either choice retains the other. The 13 existing color IDs
+and older saves with a texture ID in `eye_color` remain compatible without
+rewriting a save when the editor opens. The texture catalog records original
+filenames, dimensions, SHA-256, byte count and versioned logical URL. Original
+image bytes remain private, outside Git.
 
 Rook's actual default is the **embedded `Uri_Eyes_Brown` 1024×1024 PNG** in
 `rook-dorian.v1.glb` (641,203 bytes; SHA-256
@@ -25,7 +28,10 @@ excluded from this color selection.
 Rook uses the original full maps on his native UVs, retaining authored pupil,
 limbal ring, veins and sclera. Vesper's eye material shares its atlas with other
 face details. Her adapter samples only the original iris disc in bind space and
-retains her own sclera, mouth, atlas and normal map. The shared stock adapter
+retains her own sclera, mouth and atlas. Named eye types use the eye geometry's
+normal inside that disc instead of the unrelated native iris normal pattern;
+the original normal map remains attached and shades all other face details.
+Selecting Original restores its existing normal response. The shared stock adapter
 uses uniform eye centers, radii and front cutoffs so different rigs cannot reuse
 a shader program with another rig's embedded coordinates. Additional rigs need
 their own verified UV or bind-space adapter before adopting this library.
@@ -197,3 +203,53 @@ in the private `caring-vegan` bucket: `staging/objects/<sha256>` and the named
 This activation adds that verified catalog to the shared staging asset release.
 The publication receipt confirms storage contents; the subsequent staging
 deployment and its published commit must still be checked separately.
+
+## Named-eye detail on Vesper, December 3, 2026
+
+The owner reported lower detail on Vesper's **named eye types**. A controlled
+review of the SHA-verified garage model above reproduced the problem with the
+production appearance code and `wetEyes: true`. Gray (02) decoded at 1024×1024
+and Ember slit (17) at its full 1254×1254. Removing the front cutoff produced
+identical pixels. Vesper's inherited native iris normal, however, added a strong
+bowl pattern and mottled highlights over the replacement texture's pupil and
+fibers. Rook's iris has no equivalent inherited normal map.
+
+The correction uses the eye geometry's normal only inside the existing front
+iris mask while a named texture is loaded. The female-only strength is an
+actor-local uniform; the stock rigs keep identical GLSL under the updated
+`villager-authored-iris-v3` program key. The zero-mask branch skips normalization
+entirely. Atlas references, cornea, roughness, metalness, AO, native Original and
+legacy color behavior remain unchanged. Independent eye color still recolors
+the selected type. Creation and Wardrobe use this same prepared actor path.
+
+In the fixed-camera gray-eye diagnostic, high-frequency luminance correlation
+to the same view's unlit authored albedo increased from 0.559 to 0.9925 over
+9,393 iris-annulus pixels, excluding the pupil and catchlights. RMS deviation
+fell from 5.94 to 0.715 on the 0–255 scale. This checks fidelity to that texture
+under controlled conditions; it is not a general image-quality score.
+
+Production before/after renders covered gray and slit eyes at close and head
+views. Vesper's Original, native blue and native smiling-face captures were
+byte-identical across the change. Mouth and lower-face pixels also stayed
+identical with named eyes. Rook's named gray close-up, gray head view, slit
+close-up and native close-up were all byte-identical. Completed captures had
+WebGL error 0, no browser errors and unchanged draw/triangle counts. These are
+Chromium software-WebGL appearance checks, not physical-device performance.
+
+The focused eye suite passed 23 tests:
+
+```sh
+cd frontend
+node --max-old-space-size=512 --test --test-concurrency=1 \
+  tests/authored-eyes.test.mjs tests/eye-type-color.test.mjs \
+  tests/native-iris-pigment.test.mjs tests/native-eye-failure.test.mjs \
+  tests/eye-preview.test.mjs
+node --test --test-concurrency=1 \
+  tests/game-boundary.test.mjs tests/menu-routing.test.mjs tests/pose-pack-import.test.mjs
+```
+
+The second command passed 10 tests. The focused change rebased without conflict
+onto `ad5dfaafe4315da1c07afc9dfddf1cd3d857fbed`, and
+`npm --prefix frontend run typecheck` passed on that integrated revision.
+Private texture and model bytes were not modified; the published catalog and
+verified storage objects remain the same.
