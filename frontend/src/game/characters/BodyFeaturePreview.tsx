@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { HairPalette } from "./fittedWardrobe/hairColors";
+import rookFeatures from "./bodyArt/body-rook.webp?no-inline";
 import overview from "./bodyArt/body-features.webp";
 import complexion from "./bodyArt/body-complexion.webp";
 import hair from "./bodyArt/body-hair.webp";
@@ -29,6 +30,27 @@ const pigments: Record<string, Cell | undefined> = {
   makeup: { sheet: makeupSheet, index: 0, reference: "#994f43" }, eyeshadow: { sheet: makeupSheet, index: 1, reference: "#84543e" },
   eyeliner: { sheet: makeupSheet, index: 2 },
 };
+// One sheet rendered from Rook. Each matte follows his own hair, skin or
+// makeup. The four liner cells already include his native lid placement.
+const rookSheet = { src: rookFeatures, columns: 4, rows: 4 };
+const rookOverview = { hairstyle: 0, hair: 1, skin: 2, brows: 3, makeup: 8 };
+const rookChannels: Record<string, number> = {
+  base: 4, presets: 4, roots: 5, highlights: 6, tips: 7, skin: 2, brow_color: 3, makeup: 9, eyeshadow: 10,
+};
+function rookCell(feature: keyof typeof rookOverview, channel?: string, option?: string): Cell {
+  if (channel === "eyeliner") {
+    const liner = ["none", "classic", "cat-eye", "graphic"].indexOf(option ?? "none");
+    return { sheet: rookSheet, index: 12 + Math.max(0, liner) };
+  }
+  if (option === "none" && (channel === "makeup" || channel === "eyeshadow")) {
+    return { sheet: rookSheet, index: channel === "makeup" ? 11 : 12 };
+  }
+  const index = (channel && rookChannels[channel]) || rookOverview[feature];
+  const reference = index === 2 ? "#c38f76" : index === 3 ? "#382620"
+    : index === 1 || (index >= 4 && index <= 7) ? "#654231" : channel && pigments[channel]?.reference;
+  return { sheet: rookSheet, index, reference };
+}
+
 // Paths follow the lash line of the eyeliner photograph, in its native cell coordinates.
 const liners: Record<string, string> = {
   classic: "M71 128 Q120 78 165 107 Q181 116 193 131 Q182 117 160 109 Q121 88 71 128Z",
@@ -55,12 +77,13 @@ export function BodyFeaturePreview({ feature, channel, tint, option, palette, ch
   feature: Feature | "tattoo"; channel?: string; tint?: string; option?: string; palette?: HairPalette; characterId?: string;
 }) {
   if (channel === "eye_color" && authoredEye(option)) return <AuthoredEyePreview id={option!} wardrobe />;
-  if (channel === "eye_color" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
+  if (feature === "eyes" && characterId === ROOK_ID) return <NativeEyePreview id={option ?? "original"} color={tint} wardrobe />;
   const { sheet, index, reference }: Cell = feature === "tattoo"
     ? { sheet: tattooSheet, index: option === "none" ? 0 : 1 }
+    : characterId === ROOK_ID && feature !== "eyes" ? rookCell(feature, channel, option)
     : (channel && pigments[channel]) || { sheet: overviewSheet, index: overviewIndex[feature] };
   const x = index % sheet.columns * 256, y = Math.floor(index / sheet.columns) * 192;
-  const liner = channel === "eyeliner" && option && liners[option];
+  const liner = sheet !== rookSheet && channel === "eyeliner" && option && liners[option];
   return <svg className="wardrobe-feature-preview" data-body-preview={feature} aria-hidden="true" focusable="false"
     width="100%" height="100%" viewBox={x + " " + y + " 256 192"} preserveAspectRatio="xMidYMid slice"
     style={{ display: "block", pointerEvents: "none" }}>

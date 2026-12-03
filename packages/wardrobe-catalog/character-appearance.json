@@ -19,6 +19,8 @@
     { "id": "dirty-blonde", "label": "Dirty Blonde", "color": "#897657",
       "zones": { "roots": "#574b3e", "highlights": "#ab9676", "tips": "#978260", "highlightStrength": 0.32, "tipBlend": 0.5 } },
     { "id": "ash", "label": "Ash", "color": "#c0b3aa" },
+    { "id": "black", "label": "Black", "color": "#000000",
+      "zones": { "roots": "#000000", "highlights": "#383b42", "tips": "#090a0c", "highlightStrength": 0.28, "tipBlend": 0.4 } },
     { "id": "soft-black", "label": "Soft black", "color": "#211d23" },
     { "id": "dark-auburn", "label": "Dark auburn", "color": "#582f26" }
   ],

@@ -616,7 +616,15 @@ Reset view above the zoom slider restores the current framing. Place rotation an
 playback immediately above the inspector. Keyboard and controller hints sit at the
 bottom edge. Touch input releases the footer space for the inspector.
 
-The six hair, face and complexion category images share one WebP atlas. Their options
+Rook’s Body and color tiles use `bodyArt/body-rook.webp`. The 4×4 sheet contains
+256×192 renders of Rook with Swept Layers and High Knot. The first row shows
+the cut, color, skin and brows. The second shows base, roots, highlights and tips.
+The third row shows makeup, lips, shadow and bare lips. The last shows the four
+native eyeliner options. Color cells use transparent masks from matching dark
+and light render passes. Keep the rendered sheet separate from the private
+source meshes and textures. The Eyes picker retains its native iris previews.
+
+Vesper’s six hair, face and complexion category images share one WebP atlas. Their options
 use separate detail atlases, requested when their images appear. Color options
 put their dye behind the material mask to keep the lighting and texture of the
 original sample. Tattoo shares a two-frame WebP between its category and options.

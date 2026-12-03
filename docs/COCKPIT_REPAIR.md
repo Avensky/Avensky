@@ -1,7 +1,8 @@
 # Physical cockpit repair
 
 This change follows the character, hairstyle, weather and World Builder merges
-through `d312b7b53fb59757290c7363ad187093f7e27d4a`. It repairs the BRZ first-person
+through `99f1f0bb9d0cacec9f30568851367f21637a18eb`, including the regional-weather
+and shared-hair updates that landed during validation. It repairs the BRZ first-person
 cockpit on the existing vehicle and selected actor. The commercial source GLBs
 remain installed separately.
 

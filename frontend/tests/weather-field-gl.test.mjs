@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import cycle from '../../avenlab-server/src/assets/weather-cycle.json' with { type: 'json' };
+import { cloudNoise } from '../src/world/cloudNoise.ts';
+import { skyFragment } from '../src/world/skyShader.ts';
+import { weatherAt, weatherSchedule } from '../src/world/weather.ts';
+import { weatherField } from '../src/world/weatherShader.ts';
+import { checkWeatherGl, webGL } from './helpers/weatherGl.mjs';
+
+test('sky, sea and pavement shader samples agree with the weather at the vehicle', webGL, async () => {
+  const points = [[-631, -8, 615], [-461, -8, 615], [0, 0, -10], [0, 0, weatherSchedule], [0, 0, 55]];
+  for (const r of cycle.regions) {
+    const fade = r.halfSeconds - r.fadeSeconds / 2;
+    for (const age of [-fade, 0, fade]) {
+      const x = r.x + r.vx * age, z = r.z + r.vz * age, time = r.peakSeconds + age;
+      // Full influence, the feathered boundary and dry side of each moving cell.
+      points.push([x, z, time], [x + .75 * r.radiusX, z, time], [x, z - 1.1 * r.radiusZ, time]);
+      if (r.satellite) points.push([x + r.radiusX * r.satellite.x, z + r.radiusZ * r.satellite.z, time]);
+    }
+    points.push([r.x, r.z, r.peakSeconds - weatherSchedule], [r.x, r.z, r.peakSeconds + weatherSchedule]);
+  }
+  // Read two rows of bytes for 16-bit precision without a floating-point framebuffer.
+  const fragment = `
+    ${weatherField}
+    uniform vec3 points[${points.length}];
+    out vec4 result;
+    void main() {
+      vec3 point = points[int(gl_FragCoord.x)];
+      vec3 field = conditionsAt(point.xy, point.z) - vec3(0., 0., 1.);
+      vec3 bits = floor(field * 65535. + .5);
+      vec3 row = gl_FragCoord.y < 1. ? floor(bits / 256.) : mod(bits, 256.);
+      result = vec4(row / 255., 1.);
+    }`;
+  const samples = await checkWeatherGl({ fragment, points }, ({ gl, program, render }, { fragment, points }) => {
+    const shader = program(fragment);
+    gl.uniform3fv(gl.getUniformLocation(shader, 'points[0]'), points.flat());
+    const bytes = render(points.length, 2);
+    return points.map((_, i) => [0, 1, 2].map(c =>
+      (bytes[4 * i + c] * 256 + bytes[4 * (i + points.length) + c]) / 65535 + Number(c === 2)));
+  });
+  points.forEach(([x, z, time], i) => {
+    const weather = weatherAt(time, x, z);
+    ['rain', 'cloud', 'swell'].forEach((key, c) => {
+      assert.ok(Math.abs(weather[key] - samples[i][c]) < .0001, `${key} at ${x}, ${z}, ${time}s`);
+    });
+  });
+});
+
+test('a single strike lights the bank above the liner without flashing the whole sky', webGL, async () => {
+  const tile = cloudNoise();
+  const input = { sky: skyFragment.replace('#include <colorspace_fragment>', ''),
+    noise: Buffer.from(tile.image.data).toString('base64'), size: tile.image.width };
+  tile.dispose();
+  const results = await checkWeatherGl(input, ({ gl, program, render }, { sky, noise, size }) => {
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE,
+      Uint8Array.from(atob(noise), c => c.charCodeAt(0)));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return ['', '#define FAST_SKY'].map(mode => {
+      const shader = program(`${mode}
+        #define varying in
+        #define texture2D texture
+        #define gl_FragColor pixel
+        uniform vec3 cameraPosition;
+        out vec4 pixel;
+        ${sky}`, `
+        out vec3 direction;
+        void main() {
+          vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+          gl_Position = vec4(p, 0., 1.);
+          direction = vec3(-1., p.y * .7 + .4, p.x * 1.5);
+        }`);
+      const u = name => gl.getUniformLocation(shader, name);
+      gl.uniform3f(u('cameraPosition'), -631, 23, -8);
+      gl.uniform3f(u('horizon'), .23, .29, .32);
+      gl.uniform3f(u('sceneHorizon'), .26, .32, .38);
+      gl.uniform3f(u('zenith'), .09, .1, .14);
+      gl.uniform1f(u('seconds'), 120);
+      gl.uniform1f(u('horizonBand'), .055);
+      gl.uniform1f(u('localCloud'), 1);
+      const before = render();
+      gl.uniform3f(u('strike'), -1100, -8, .75);
+      const peak = render();
+      let lit = 0, outside = 0;
+      for (let i = 2; i < peak.length; i += 4) {
+        if (peak[i] - before[i] <= 5) continue;
+        lit++;
+        const column = (i >> 2) % 240;
+        if (column < 24 || column >= 216) outside++;
+      }
+      return { lit, outside, horizon: [...peak.slice(0, 3)] };
+    });
+  });
+  console.log('Lit sky pixels on detailed and fast graphics', results);
+  for (const { lit, outside, horizon } of results) {
+    assert.ok(lit > 400 && lit < 240 * 160 / 2);
+    assert.equal(outside, 0);
+    assert.deepEqual(horizon, [66, 82, 97], 'horizon matches the lit sea fog');
+  }
+});

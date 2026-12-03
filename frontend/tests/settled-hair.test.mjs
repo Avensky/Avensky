@@ -74,7 +74,7 @@ test('bow and loose end fits preserve source assets, binding channels and geomet
         assert.equal(scalpContactGeometry(style, source, 'Chestnut STRAIGHT', head), fit);
         assert.equal(scalpContactGeometry(style, source, 'Under strands'), undefined);
         assert.equal(scalpContactGeometry('Jasmine_01', source, 'Under strands', head), undefined);
-        assert.equal(hairPortraitFitRevision(style), 'scalp-contact-v3');
+        assert.equal(hairPortraitFitRevision(style), 'shared-cut-dye-v1');
         const larger = new SphereGeometry(.093, 128, 64).translate(...center.toArray());
         assert(distance(scalpContactGeometry(style, source, 'Under strands', larger), 0) > .0934);
         const loose = scalpContactGeometry(rig + '18', source, 'Chestnut CURLY', head);

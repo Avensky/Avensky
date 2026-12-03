@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { startThunder } from '../src/audio/stormThunder.ts';
 import { flashLevel, nearestStrike, strikeSecond, strikeWindow, thunderArrival } from '../src/world/stormEvents.ts';
-import { weatherAt } from '../src/world/weather.ts';
+import { regionalAt, regionalTrack, weatherAt } from '../src/world/weather.ts';
 
 test('clients see the same storm cell and hear thunder after the distance delay', () => {
   const a = nearestStrike(9, 420, -170), b = nearestStrike(9, 425, -170);
@@ -13,6 +13,36 @@ test('clients see the same storm cell and hear thunder after the distance delay'
   assert.equal(flashLevel(thunderArrival(a) - a.time), 0);
   assert.deepEqual(a, nearestStrike(9, 420, -170));
   assert.equal(nearestStrike(1, 420, -170), null);
+});
+
+test('a coastal strike silhouettes the liner from the overlook without flashing close to the ship', () => {
+  const hit = nearestStrike(17, -631, -8);
+  const neighbor = nearestStrike(17, -636, -8);
+  assert.ok(hit && neighbor);
+  assert.deepEqual([hit.x, hit.z, hit.time, hit.seed], [neighbor.x, neighbor.z, neighbor.time, neighbor.seed]);
+  const liner = Math.atan2(-24 + 8, 855 - 631);
+  const bearing = Math.atan2(hit.z + 8, -hit.x - 631);
+  assert.ok(hit.x < -855 && Math.abs(bearing - liner) < 3 * Math.PI / 180);
+  assert.equal(regionalAt(hit.time, hit.x, hit.z).track.id, 'coastal-squall');
+  assert.ok(weatherAt(hit.time, hit.x, hit.z).storm >= .6);
+  assert.ok(thunderArrival(neighbor) < thunderArrival(hit));
+  assert.equal(nearestStrike(17, -855, -24), null);
+  assert.equal(nearestStrike(17, hit.x + 1721, hit.z), null);
+});
+
+test('either inland rain core can win the same time slot without moving with the observer', () => {
+  const main = nearestStrike(72, 420, -170), side = nearestStrike(72, -400, 270);
+  assert.ok(main && side);
+  assert.equal(main.time, side.time);
+  const { x, z, track } = regionalTrack(main.time);
+  assert.equal(track.id, 'inland-thunder');
+  for (const [hit, center] of [[main, { x: 0, z: 0, scale: 1 }], [side, track.satellite]]) {
+    const u = (hit.x - x) / track.radiusX - center.x;
+    const v = (hit.z - z) / track.radiusZ - center.z;
+    assert.ok(Math.hypot(u, v) < center.scale);
+    assert.ok(weatherAt(hit.time, hit.x, hit.z).storm >= .6);
+    assert.ok(thunderArrival(hit) < strikeWindow * 73);
+  }
 });
 
 test('each distant bolt originates in active storm weather and flashes only once', () => {
