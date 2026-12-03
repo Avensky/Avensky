@@ -25,9 +25,13 @@ export function LandscapePlacement({base,name,generate,enter,children,disabled=f
   const [side,choose]=useState<typeof sides[number]>("North");
   const panel=useRef<HTMLDivElement>(null);
   const reset=()=>{set(null);fail("");useValleyPreview.setState({preview:null});};
+  // Discard stale controls before paint. Effect cleanup releases the old scene preview.
+  if (review && review.base!==base) {
+    set(null);
+    fail("Map changed. Preview the addition again.");
+  }
   useEffect(()=>{
     if (!review) return;
-    if (base!==review.base) {reset();fail("Map changed. Preview the addition again.");return;}
     const cancel=(event:Event)=>{event.preventDefault();reset();};
     window.addEventListener("avenlab:cancel-authoring",cancel);
     const scroll=panel.current?.closest(".ww-panel-scroll");
@@ -37,7 +41,7 @@ export function LandscapePlacement({base,name,generate,enter,children,disabled=f
       window.removeEventListener("avenlab:cancel-authoring",cancel);
       if(useValleyPreview.getState().preview===review) useValleyPreview.setState({preview:null});
     };
-  },[base,review]);
+  },[review]);
   const preview=(direction:typeof sides[number])=>{
     try {
       const result=placeLandscape(base,generate(),direction,useBuilderStore.getState().doc);
