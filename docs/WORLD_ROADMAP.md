@@ -10,6 +10,7 @@ This is the entry point for the new world plan. It records intended behavior and
 | --- | --- |
 | [Story and progression](STORY_PROGRESSION.md) | Complete Borrowed Keys vanilla campaign, characters, racing references, AvenBits and housing proposals, and future city expansions |
 | [World design](WORLD_DESIGN.md) | Shared-world defaults, justified instances, NPC occupancy, contested objectives, world life, map goals and revision consistency |
+| [Storm improvement pipeline](WEATHER.md#storm-improvement-pipeline) | Harbor storm priorities, shelter and sound, wet surfaces, regional weather, and checks for driving, sailing and future flight |
 | [Quest pipeline](QUEST_PIPELINE.md) | Authoring flow, proposed quest contract, authoritative state and rewards, competition, respawns, checkpoints and multiplayer acceptance |
 | [Character creation](CHARACTER_CREATION_PLAN.md) | Preserve the current creator and careers; extend model and rig capabilities as additional assets arrive |
 | [Staging open world](STAGING_OPEN_WORLD.md) | Current Harbor entry, route authoring, source commands and remaining runtime work |
