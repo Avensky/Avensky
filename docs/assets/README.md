@@ -6,6 +6,7 @@ Avensky is the canonical public game repository. This directory tracks source-sa
 
 - [Alpha asset readiness](ALPHA_ASSET_READINESS.md): user sign-off, integration state and release checks. Approval of one garment is not approval of every layered combination.
 - [Curly hair set audit](CURLY_SET_AUDIT.md): inspection of three source FBXs and texture atlas families; adaptation and LOD plan.
+- [Dorian original looks](DORIAN_ORIGINAL_LOOKS.md): seven native outfit assemblies, source hashes, reconstructed-material caveats and full-weight archive candidates. The fitted [Uri v1](URI_DORIAN_CHARACTER.md) remains the runtime default.
 - [Proposed hair catalog](hair_catalog.proposed.json): a planning document, **not** an installable runtime catalog. Do not copy this file over a production manifest.
 
 ## Implementation gap on Avensky `main` (checked 2026-11-19)

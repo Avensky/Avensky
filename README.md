@@ -67,6 +67,8 @@ Read [world design](docs/WORLD_DESIGN.md), [the quest-authoring pipeline](docs/Q
 
 [AVENSKY TECH Yard](docs/TECH_YARD.md) introduces the shared three-bay starter business and Uri's voiced delivery offer. His recorded shop-car loan leads into [First Delivery](docs/FIRST_DELIVERY.md): Inez's editable Harbor shop and quay pickup, a shared finite shipment, a bounded public conversation and a one-time 500 AVB reward saved to the character career. Existing delivery careers remain compatible. The rookie race, first vehicle title and complete campaign remain later milestones.
 
+[Dorian original looks](docs/assets/DORIAN_ORIGINAL_LOOKS.md) records seven native outfit assemblies and their private archive limitations. These candidates preserve the fitted [Uri v1](docs/assets/URI_DORIAN_CHARACTER.md) as the default; they do not register new runtime models or change Uri's identity.
+
 The game currency is **AvenBits (AVB)**, with a Bitcoin-inspired identity. Existing balances and receipts keep their amounts under the compatible serialized `cash` fields; match Credits remain unchanged. Continue the economy work in [AvenBits and existing Credits](docs/STORY_PROGRESSION.md#everyday-avenbits-and-existing-credits). [Store bundles](docs/STORY_PROGRESSION.md#future-avenbits-store-bundles) are planned future work.
 
 ## Verification
