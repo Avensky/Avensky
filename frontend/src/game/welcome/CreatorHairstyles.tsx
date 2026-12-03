@@ -10,11 +10,9 @@ import floraPhoto from "../characters/previews/hairstyle-flora.webp?no-inline";
 import plainWaves from "../characters/previews/hairstyle-flora-plain.webp?no-inline";
 import braidedWaves from "../characters/previews/hairstyle-flora-braid.webp?no-inline";
 import wavesWithBangs from "../characters/previews/hairstyle-flora-bangs.webp?no-inline";
-import jasminePhoto from "../characters/previews/hairstyle-jasmine.webp?no-inline";
 import amberPhoto from "../characters/previews/hairstyle-amber.webp?no-inline";
 import bridgetPhoto from "../characters/previews/hairstyle-bridget.webp?no-inline";
 import camillePhoto from "../characters/previews/hairstyle-camille.webp?no-inline";
-import elaraPhoto from "../characters/previews/hairstyle-elara.webp?no-inline";
 import hazelPhoto from "../characters/previews/hairstyle-hazel.webp?no-inline";
 import irisPhoto from "../characters/previews/hairstyle-iris.webp?no-inline";
 import isabellePhoto from "../characters/previews/hairstyle-isabelle.webp?no-inline";
@@ -22,7 +20,6 @@ import lunaPhoto from "../characters/previews/hairstyle-luna.webp?no-inline";
 import pixiePhoto from "../characters/previews/hairstyle-pixie.webp?no-inline";
 import rubyPhoto from "../characters/previews/hairstyle-ruby.webp?no-inline";
 import scarlettPhoto from "../characters/previews/hairstyle-scarlett.webp?no-inline";
-import sophiePhoto from "../characters/previews/hairstyle-sophie.webp?no-inline";
 import yukiPhoto from "../characters/previews/hairstyle-yuki.webp?no-inline";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { importHairFile, restoreHairFile, sharedHairAvailable, type HairExport } from "../characters/previewHairFile";
@@ -36,10 +33,12 @@ import "./creatorHairstyles.css";
 
 const cutPhotos: Record<string, string> = {
   Village_Braid_01: femaleBraid,
-  Flora_01: floraPhoto, Jasmine_01: jasminePhoto,
-  Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Elara_01: elaraPhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
-  Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Sophie_01: sophiePhoto, Yuki_01: yukiPhoto,
+  Flora_01: floraPhoto,
+  Amber_01: amberPhoto, Bridget_01: bridgetPhoto, Camille_01: camillePhoto, Hazel_01: hazelPhoto, Iris_01: irisPhoto,
+  Isabelle_01: isabellePhoto, Luna_01: lunaPhoto, Pixie_01: pixiePhoto, Ruby_01: rubyPhoto, Scarlett_01: scarlettPhoto, Yuki_01: yukiPhoto,
 };
+// Jasmine, Elara, Mia and Sophie use the shared portrait worker so their
+// thumbnails include the current bow and loose-length fitting adjustments.
 
 // List pieces whose removal leaves a finished hairstyle. Other groom controls
 // (including saved fringe variants) keep their existing data and rendering.

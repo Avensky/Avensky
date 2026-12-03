@@ -65,3 +65,37 @@ test("Classic Braid replaces an old bonnet-free portrait without changing the pr
   const cached = await catalogHairImage(classic, "classic", "same-release", () => assert.fail("reuse the bonnet portrait"));
   assert.equal(await cached.text(), "braid-and-bonnet");
 });
+
+test("runtime bow and loose-length fits replace only their four cached portraits on the same release", async t => {
+  const fitted = ["Jasmine_01", "Elara_01", "Mia_01", "Sophie_01"];
+  const unchanged = ["Amber_01", "Village_Braid_01", "Curly_01"];
+  const saved = new Map();
+  for (const hair of [...fitted, ...unchanged]) {
+    const recipe = "top05-chestnut-three-quarter-v4" + (hair === "Village_Braid_01" ? "-bonnet-profile-v1"
+      : hair === "Curly_01" ? "-mane-front-coils-v3" : "");
+    saved.set(`/__wardrobe-thumbnails/mara-vega/${hair}`, new Response("old-" + hair, { headers: {
+      "X-Avensky-Preview": encodeURIComponent(JSON.stringify([recipe, "same-release", hair])),
+      "Content-Type": "image/webp",
+    } }));
+  }
+  globalThis.caches = { open: async () => ({
+    match: async key => saved.get(key)?.clone(),
+    put: async (key, response) => { saved.set(key, response); },
+    keys: async () => [],
+  }) };
+  t.after(() => { delete globalThis.caches; });
+  for (const hair of [...fitted, ...unchanged]) {
+    const current = { ...job, look: { ...job.look, appearance: { hair } } };
+    let renders = 0;
+    const image = await catalogHairImage(current, hair, "same-release", async () => {
+      renders++;
+      return new Blob(["fitted-" + hair], { type: "image/webp" });
+    });
+    assert.equal(renders, fitted.includes(hair) ? 1 : 0, hair);
+    const expected = (fitted.includes(hair) ? "fitted-" : "old-") + hair;
+    assert.equal(await image.text(), expected);
+    const cached = await catalogHairImage(current, hair, "same-release", () => assert.fail("reuse the current portrait: " + hair));
+    assert.equal(await cached.text(), expected);
+  }
+  assert.equal(saved.size, fitted.length + unchanged.length, "revisions replace each existing slot without growing the cache");
+});

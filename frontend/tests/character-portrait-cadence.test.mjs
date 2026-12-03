@@ -17,7 +17,7 @@ const serverOptions = {
     __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(['linen-nightgown', 'top-05']),
     __DRESSING_ROOM_MOBILE_IDS__: JSON.stringify(['linen-nightgown']),
     __DRESSING_ROOM_REVISION_IDS__: '[]',
-    __FITTED_HAIR_IDS__: JSON.stringify(['Space_Buns']),
+    __FITTED_HAIR_IDS__: JSON.stringify(['Space_Buns', 'Jasmine_01', 'Elara_01', 'Mia_01', 'Sophie_01']),
     __WARDROBE_SET_IDS__: JSON.stringify(['gothic-03']),
     __BUNDLED_WARDROBE_LODS__: JSON.stringify({ 'gothic-03': { mobile: true } }),
     __STANDALONE_CORSET_LODS__: '{}',
@@ -293,6 +293,40 @@ test('portraits create one background job for each quiet, visible main-menu requ
     await step(900);
     assert.equal(image(), hairImage, 'both editors reuse the cut thumbnail across dye changes');
     assert.equal(workers.length, jobsBeforeStyles + 1);
+
+    const { CreatorHairstyles } = await vite.ssrLoadModule('/src/game/welcome/CreatorHairstyles.tsx');
+    const adjusted = ['Mia_01', 'Jasmine_01', 'Elara_01', 'Sophie_01'];
+    const jobsBeforeAdjusted = workers.length;
+    const renderPicker = (scope, color) => act(async () => root.render(h(CreatorHairstyles, {
+      key: scope, choice: { ...choice, appearance: { ...choice.appearance, hair_color: color } },
+      scope, onChoice: () => assert.fail('thumbnail work cannot choose or equip a hairstyle'), busy: false,
+    })));
+    await screen('heroes');
+    await renderPicker('catalog', 'original');
+    const tileImage = hair => document.querySelector(`[data-creator-option="${hair}"] img.character-portrait`)?.getAttribute('src');
+    for (const hair of adjusted) assert.equal(tileImage(hair), undefined, 'old static cards are not shown for ' + hair);
+    await step(900);
+    assert.equal(workers.length, jobsBeforeAdjusted, 'offscreen fitted cards do no work');
+    await act(async () => visibleTiles());
+    await step(900);
+    for (const [index, hair] of adjusted.entries()) {
+      assert.equal(workers.length, jobsBeforeAdjusted + index + 1, 'only one current thumbnail worker exists');
+      const worker = workers.at(-1);
+      assert.equal(worker.input.look.appearance.hair, hair);
+      assert.equal(worker.input.hairstylePreview, true, 'use the shared Warm Chestnut and Top 05 renderer');
+      assert.equal(worker.input.modelUrl, '/models/characters/wardrobe/gothic-02.mobile.glb');
+      await finish(worker);
+      assert.ok(worker.terminated);
+      assert.match(tileImage(hair), /^blob:/);
+    }
+    const adjustedImages = adjusted.map(tileImage);
+    await screen('welcome');
+    await renderPicker('roster', 'copper');
+    await act(async () => visibleTiles());
+    await step(900);
+    assert.deepEqual(adjusted.map(tileImage), adjustedImages, 'creator and Wardrobe share each updated portrait across dye changes');
+    assert.equal(workers.length, jobsBeforeAdjusted + adjusted.length, 'returning to the same cards starts no additional worker');
+    assert.equal(document.querySelectorAll('canvas').length, 0, 'fitted hairstyle cards display static images after their background render');
     assert.deepEqual(mainRequests, [], 'GLTF requests never run on the main thread');
   } finally {
     if (root) await act(async () => root.unmount());

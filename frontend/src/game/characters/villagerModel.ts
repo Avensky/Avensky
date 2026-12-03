@@ -23,6 +23,7 @@ import { appearanceHairPalette, DEFAULT_HAIR_PALETTE } from "./fittedWardrobe/ha
 import { isCurlyCut, prepareCurlyScalp } from "./fittedWardrobe/curlyScalp";
 import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
+import { fitCrownBraids } from "./fittedWardrobe/crownBraidFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
 import { bindFittedHair } from "./fittedHair";
 import { requiresVillageBonnet } from "./hairHeadwear";
@@ -102,6 +103,8 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const waves = fittedHair?.name === "Flora_01";
   const ponySway = (mia || waves) && head ? createPonySway(root, head, waves ? root.getObjectByName("index_03_r") : undefined) : undefined;
   let releaseMiaFit: (() => void) | undefined;
+  let releaseCrownFit: (() => void) | undefined;
+  let hairSupport: string | undefined;
   const hairMaterials: MeshStandardMaterial[] = [];
   const suppliedBody = actorBody && isWardrobeBodyDonor(garmentBody, actorBody.skeleton) ? garmentBody : undefined;
   const tennisBody = suppliedBody?.morphTargetDictionary?.TennisUnderarmFit !== undefined
@@ -256,15 +259,28 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian,
-    fitHair() {
-      if (mia && actorBody && !releaseMiaFit) {
+    fitHair(look: CharacterLook) {
+      if (!actorBody || (!mia && fittedHair?.name !== "Sophie_01")) return;
+      // These controls reshape or toggle support on an already prepared actor.
+      // Refit from the original hair after they change, not on dyes or animation.
+      const support = JSON.stringify([look.wardrobe?.set, look.wardrobe?.waist, look.corset?.set, look.corset?.waist,
+        look.overEase, look.bra, look.appearance.bra_style]);
+      if (support === hairSupport) return;
+      releaseMiaFit?.();
+      releaseCrownFit?.();
+      hairSupport = support;
+      if (mia) {
         releaseMiaFit = fitMiaPonytail(mia, root, fullBody ?? actorBody);
+      }
+      if (fittedHair?.name === "Sophie_01") {
+        releaseCrownFit = fitCrownBraids(fittedHair, root, fullBody ?? actorBody);
       }
     },
     longHair, hoodFringe,
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
       releaseMiaFit?.();
+      releaseCrownFit?.();
       hairMaterials.forEach(material => material.dispose());
       disposeVillageNeckBows?.();
       stockSkin.forEach(geometry => geometry.dispose());
@@ -387,6 +403,6 @@ export function applyVillagerLook(model: ReturnType<typeof prepareVillager>, loo
     const hat = model.root.getObjectByName(`wardrobe-${headwear.id}`);
     if (hat) hat.visible = false;
   }
-  model.fitHair();
+  model.fitHair(look);
   if (model.hat?.visible) model.bonnet?.setBowVisible(!look.removedClothing.includes("bonnet-bow"));
 }

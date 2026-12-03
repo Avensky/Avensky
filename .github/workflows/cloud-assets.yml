@@ -55,6 +55,9 @@ jobs:
       # to avoid overlapping dependency scanners and intermittent CI-only failures.
       - run: node --test --test-concurrency=1 tests/player-onboarding.test.mjs tests/character-workshop.test.mjs tests/wardrobe-preview.test.mjs tests/village-braid.test.mjs
         working-directory: frontend
+      - name: Verify hairstyle fitting and portrait caches
+        run: node --test --test-concurrency=1 tests/settled-hair.test.mjs tests/mia-ponytail.test.mjs tests/crown-braid-fit.test.mjs tests/hair-fit-refresh.test.mjs tests/catalog-hair-image.test.mjs tests/character-portrait-cadence.test.mjs
+        working-directory: frontend
       - name: Verify character resource ownership and animation work
         run: node --test --test-concurrency=1 tests/character-skeletons.test.mjs tests/shared-face-geometry.test.mjs tests/hub-motion-work.test.mjs tests/rook-dorian.test.mjs
         working-directory: frontend

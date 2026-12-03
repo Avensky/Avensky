@@ -80,10 +80,27 @@ copy Vesper's original into Vite's public directory as needed and prepare the
 smaller portrait textures and Rook's garage LOD. Older flat paths under
 `frontend/public` are also accepted.
 Vesper's bundled bonnet is part of her rig. Classic Braid pairs the original
-bonnet-compatible `HAIR_HAIR20` braid with that bonnet; the stock `natural` and
-`cropped` choices keep their existing headwear behavior.
+bonnet-compatible `HAIR_HAIR20` braid with that bonnet. New Vesper creation uses
+Classic Braid, and her hairstyle picker no longer offers Natural. Existing
+`natural` saves and the `cropped` style keep their headwear behavior; opening
+the picker does not migrate an existing save. Rook's starter selection is
+unchanged.
 Rook's imported model uses its short hair and coat meshes with the editor's
 hair, skin, and clothing color choices.
+
+`settledHair.ts` prepares shared geometry for the current Jasmine bow and Elara
+loose-end corrections. Jasmine's bow moves 4 mm up and 12 mm back without
+reshaping the ribbon or hair. Elara's unsupported terminal fibers bend downward
+while preserving the rooted sections and existing hanging locks. The fit is
+cached by source geometry and variant and released with that source; each actor
+keeps its own skeleton and materials. `miaFit.ts` reduces rear contact relief by
+up to 5.7 mm and attaches the supported tail to the body or garment's weights.
+`crownBraidFit.ts` clears Sophie's front lengths against the worn bodice, with
+supporting garment weights, while retaining the crown, ribbon and back. These
+fits reuse the private catalog GLBs and require no replacement upload.
+Mia and Sophie restore their source geometry and refit after live bra or corset
+shape changes; dyes and animation reuse the fit. Actor disposal releases only
+owned replacements, so repeated clothing trials cannot compound the fit.
 
 Garage and the Sandbox hero picker play Garage Life (001–010), the first
 batch from the emote catalog. Gestures blend back into relaxed breathing with
@@ -612,7 +629,12 @@ outfit, neutral appearance, and the shared Warm Chestnut card palette. Use the s
 worker framing as the fitted cuts. Check the crown, longest end and contrast
 against the actual tile, then replace the matching image in `previews/`.
 Published fitted cuts can reuse their catalog image across browser visits.
-Change the cache revision for the affected framing recipe in `catalogHairImage.ts`. Braided Ponytail and the other fitted cuts use an angled portrait with the fitted Pack 7 Top 05 in white. Both menus share the same images.
+Jasmine, Elara, Mia and Sophie use `ProfilePortrait` so their cards include the
+current runtime fit. They enter the existing serial worker queue when visible;
+both menus share the same cached images. Other cuts retain their static cards.
+Change the affected fit revision in `catalogHairImage.ts` when runtime geometry
+changes without a new private GLB. These portraits keep the shared Warm Chestnut
+palette and angled framing with the actual Pack 7 Top 05 in white.
 
 The Heroes Fitting Room uses the garage with an angled
 mirror that reflects the live character. Ruffled Corset first equips in
