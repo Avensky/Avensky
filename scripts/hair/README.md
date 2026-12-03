@@ -178,7 +178,7 @@ Its published card uses the final GLB, Warm Chestnut and white Top 05. The
 [staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records head
 turns, head tilt and clothing checks. A small scalloped strand edge remains
 behind the ears, with some exposed lower-hairline samples; physical-phone
-appearance and frame timing remain open. For this replacement, publish the
-reviewed pending revision with `--pending --only Village_Braid_01`, verify both
-private copies, then promote its exact digest and portrait. The existing
-runtime catalog remains on the previous model until that verification succeeds.
+appearance and frame timing remain open. For a replacement, record the reviewed
+revision in the pending manifest and publish with `--pending --only Village_Braid_01`.
+Verify both private copies, then promote the exact digest and portrait. Keep the
+current runtime model active until that verification succeeds.
