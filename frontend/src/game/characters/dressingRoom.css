@@ -387,9 +387,9 @@
 .character-page--emotes, .character-page--poses { --inspector-width: clamp(285px, 35%, 420px); }
 @media (orientation: portrait) and (max-width: 760px) {
   .character-page.character-page--emotes, .character-page.character-page--poses {
-    /* A flex list has no useful intrinsic height for fit-content. Reserve the
-       lower stage explicitly so static motion cards stay visible on phones. */
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 42%) auto;
+    /* Reserve a complete picture row between filters and playback controls,
+       including its inside caption, while keeping the hero above the inspector. */
+    grid-template-rows: minmax(0, 1fr) auto minmax(min(23rem, 60dvh), 42%) auto;
   }
 }
 .character-motion-inspector {
@@ -420,7 +420,7 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-height: min(140px, 35dvh);
 }
 .character-emote-results > :not(.character-emotes) { flex: none; }
@@ -434,23 +434,50 @@
 .motion-tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; }
 .motion-tile { position: relative; min-width: 0; }
 .character-page .character-motion-inspector .motion-card, .character-emotes .motion-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  display: block;
   width: 100%;
   min-width: 0;
   min-height: 134px;
-  padding: 5px;
-  gap: 5px;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
   white-space: normal;
   text-align: center;
   background: color-mix(in srgb, var(--app-raised) 80%, transparent);
 }
-.motion-card img, .motion-card > svg { display: block; flex: none; width: 100%; height: 88px; object-fit: contain; pointer-events: none; }
+.motion-card img, .motion-card > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
 .motion-card[aria-pressed="true"] { border-color: var(--app-accent); box-shadow: inset 0 -2px var(--app-accent); }
-.character-emotes .emote-name { min-width: 0; overflow-wrap: anywhere; }
-.character-emote-star { position: absolute; inset: 0 0 auto auto; width: 44px; min-width: 44px; height: 44px; line-height: 1; text-align: center !important; background: transparent !important; border-color: transparent !important; }
+.motion-card:is(:focus-visible, [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--app-accent);
+  pointer-events: none;
+}
+.character-emotes .emote-name {
+  position: absolute;
+  inset: auto 0 0;
+  min-width: 0;
+  padding: 1.25rem .35rem .4rem;
+  overflow-wrap: anywhere;
+  background: linear-gradient(transparent, #101516e6 45%, #101516f5);
+  color: #fff7e7;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.character-emote-star { position: absolute; inset: 0 0 auto auto; z-index: 2; width: 44px; min-width: 44px; height: 44px; line-height: 1; text-align: center !important; background: linear-gradient(225deg, #101516dc, #10151600 75%) !important; border-color: transparent !important; text-shadow: 0 1px 3px #000; }
 .character-emote-star:is(:focus-visible, [aria-pressed="true"]) { color: var(--app-accent); border-color: var(--app-accent) !important; }
 .character-playback { display: flex; gap: 4px; flex: none; align-self: center; pointer-events: auto; }
 .pose-sequence-controls { display: grid; gap: 8px; overflow-y: auto; min-height: 0; }

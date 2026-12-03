@@ -44,7 +44,9 @@ test('Harbor work uses compact apps and a deliberate Mission Log reader', async 
 
   await t.test('the world has a compact entry and no permanent quest card',async()=>{
    assert.equal(document.querySelector('.hub-quest-readout'),null);assert.equal(document.querySelector('[data-mission-reader]'),null);
-   assert.match(document.querySelector('.hud-utilities .mission-summary').textContent,/A Place to Start/);assert(document.querySelector('[data-actions-launcher]'));assert.equal(requests().length,0);
+   assert.match(document.querySelector('.hud-utilities .mission-summary').textContent,/A Place to Start/);
+   assert.equal(document.querySelector('[data-actions-launcher]'),null,'compact missions must not restore the removed Actions launcher');
+   assert(document.querySelector('.hub-actions .hub-interact-action'));assert.equal(document.querySelectorAll('[data-comms-launcher]').length,1);assert.equal(requests().length,0);
   });
   await t.test('details and Track are deliberate, and cannot accept work remotely',async()=>{
    await click('.mission-open');assert.equal(ui.getState().overlay,'missions');assert(document.querySelector('[data-mission-reader]'));

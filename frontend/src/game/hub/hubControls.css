@@ -8,6 +8,19 @@
   pointer-events: none;
   color: var(--app-text);
 }
+.hub-driving-stack {
+  position: absolute;
+  top: max(3.5rem, calc(env(safe-area-inset-top) + 3rem));
+  left: max(1rem, env(safe-area-inset-left));
+  right: max(1rem, env(safe-area-inset-right));
+  margin-inline: auto;
+  width: min(22rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  pointer-events: none;
+}
+.hub-driving-stack .hub-quest-dialogue { position: fixed; }
 .hub-transition-preparation { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem; background: #142624ef; border: 1px solid #92c9be; border-radius: .4rem; font-size: .75rem; pointer-events: auto; }
 .hub-transition-preparation button { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; padding: .4rem .65rem; background: #254b40; color: inherit; border: 1px solid #96c5b7; border-radius: .3rem; }
 .hub-move-stick {
@@ -69,7 +82,6 @@
   box-sizing: border-box;
 }
 .hub-actions button:disabled { opacity: .52; }
-.hub-actions [data-actions-launcher],
 .hub-actions [data-comms-launcher] {
   min-height: 44px;
   min-width: 0;
@@ -97,8 +109,7 @@
 .hub-foot-help { position: absolute; left: max(1rem, env(safe-area-inset-left)); bottom: max(1.5rem, env(safe-area-inset-bottom)); display: grid; gap: .3rem; max-width: min(22rem, 35vw); box-sizing: border-box; padding: .55rem .65rem; border-radius: .45rem; background: #102322d9; font-size: .7rem; }
 .hub-foot-help > span { display: flex; align-items: center; gap: .4rem; }
 .hub-foot-help .keyboard-key { font-size: .65rem; }
-/* Keep all four controls beside the stick, including on short landscape
- * screens. The launcher keeps its own press/focus semantics. */
+/* Keep movement and the direct interaction beside the stick on short screens. */
 .hub-controls[data-walking="true"][data-input-device="touch"] .hub-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -110,7 +121,7 @@
 .hub-controls[data-input-device="touch"] .hub-actions > * { max-width: none; }
 .hub-controls[data-input-device="touch"] .hub-actions button { padding: .5rem; }
 .hub-controls[data-input-device="touch"] .hub-run-action small { white-space: normal; }
-.hub-controls[data-input-device="touch"] .hub-actions [data-actions-launcher] { padding: .5rem; }
+.hub-controls[data-input-device="touch"] .hub-interact-action { grid-column: 1 / -1; }
 .hub-target {
   position: absolute;
   left: 50%;
@@ -195,8 +206,7 @@
   .hub-actions .hub-interact-action { max-width: 11rem; font-size: .78rem; }
 }
 @media (max-width: 360px) {
-  .hub-controls[data-walking="true"] .hub-interact-action,
-  .hub-controls[data-walking="true"] .hub-actions [data-actions-launcher] { grid-column: 1 / -1; }
+  .hub-controls[data-walking="true"] .hub-interact-action { grid-column: 1 / -1; }
   .hub-controls[data-walking="true"] .hub-quest-dialogue { bottom: max(15rem, calc(env(safe-area-inset-bottom) + 13.5rem)); }
 }
 /* The new Comms slot and existing wrapped actions own space before dialogue. */

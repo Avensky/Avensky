@@ -11,7 +11,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
     previous.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
     Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
   }
-  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-independent-hud-test'}), load = path => vite.ssrLoadModule('/src/'+path);
+  const vite = await createServer({define:{'import.meta.env.MODE':JSON.stringify('staging')},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error',cacheDir:'node_modules/.vite-independent-hud-test'}), load = path => vite.ssrLoadModule('/src/'+path);
   const root = createRoot(document.getElementById('root'));
   try {
     const {usePreferencesStore:prefs,sanitizePreferences,DEFAULT_PREFERENCES}=await load('store/preferences/preferencesStore.ts');
@@ -131,14 +131,12 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
           hub.setState({world:2,actors:{},walkingVehicles:['brz']});
         });
         await flush();
-        const actions=document.querySelector('[data-actions-launcher]');
-        assert.equal(actions.getAttribute('aria-label'),'Open actions');
-        assert(actions.closest('.drive-dock'),'Actions remains with the physical driving controls');
-        assert.equal(document.querySelector('.hub-driving-stack [data-actions-launcher]'),null,'the center toolbar does not return when a vehicle is confirmed');
-        assert.equal(document.querySelector('.driving-exit-action'),null,'the contextual exit lives inside Actions');
-        assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate the Actions launcher');
+        assert.equal(document.querySelector('[data-actions-launcher], .driving-essentials, .driving-brake-hints'),null,'no persistent Actions toolbar or hint strip returns when a vehicle is confirmed');
+        assert(document.querySelector('.drive-dock .driving-exit-action'),'Get out remains directly available with the physical driving controls');
+        assert.equal(document.querySelectorAll('[data-comms-launcher]').length,1,'Comms keeps its direct button without an Actions launcher');
+        assert.equal(document.querySelector('.utility-comms-row'),null,'the utility column does not duplicate direct controls');
         assert.equal(document.querySelector('.hub-actions'),null,'driving does not duplicate the old corner interaction');
-        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','lower Actions does not change the header/map clearance');
+        assert.equal(document.querySelector('.hud-utilities').style.top,'60px','direct controls do not change the header/map clearance');
         await act(async()=>{
           for(const type of ['pointerdown','pointerup']){
             const event=new Event(type,{bubbles:true,cancelable:true});

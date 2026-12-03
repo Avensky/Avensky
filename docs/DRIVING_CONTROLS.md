@@ -14,9 +14,9 @@ lever has its own latch.
 | Brake, then reverse | S | LT, with RT released, in automatic Drive | Reverse/pedal controls |
 | Momentary e-brake | Hold B | Hold B | See the separate parking-lever behavior below |
 | Change driving camera | C; F6 also works | View | Camera in the top-right header |
-| Get out | F | Y | Actions → Get out |
+| Get out | F | Y | Get out beside Comms and the physical driving controls |
 | Get back in / interact | F | Y | Get in / contextual action |
-| Open Actions | Shift+C | LB + RB + View | Actions beside the physical controls |
+| Open Actions | Shift+C | LB + RB + View | No persistent Actions launcher |
 | Open Comms | Actions → Comms, or select the Comms button | Actions → Comms | Comms beside the physical driving controls |
 | Pause | Esc | Start | Top-right header cog (Pause menu) |
 
@@ -26,6 +26,13 @@ eligible combat room outside the supported walking context. The camera order
 is **Chase → Driver → Overhead**. Changing view preserves held driving input.
 Camera shortcuts do not change the walking camera or operate through a menu,
 text field or focused inspector.
+
+**Driver** view enters the current vehicle's seat immediately when the view or
+vehicle changes, then follows that vehicle's rendered position and orientation.
+Opening an overlay blocks camera gestures while its follow continues; closing
+the overlay must not reveal a camera left behind the car. Looking around rotates
+the view without moving the seat through the cabin. The first-person seat is
+not raised to a bridge, tunnel or other terrain surface sampled above the car.
 
 LT's brake-to-reverse behavior applies to automatic Drive with RT released.
 Explicit gear selections and manual shifting keep their existing behavior.
@@ -43,15 +50,18 @@ weapon fire, combat ram and combat abilities; a remembered loadout or combat
 binding cannot enable them. Ordinary steering, braking and vehicle collision
 remain available. Competitive rooms retain their separate combat policy.
 
-### Actions and Comms
+### Direct controls, Comms and optional shortcuts
 
-**Camera** and the **Pause** cog share the top-right gameplay header. The
-top-center Actions/Camera toolbar is removed. **Actions** and its optional,
-dismissible brake hints sit near the physical driving controls. With the
-optional HUD hidden on keyboard/controller, Actions and its hints remain
-reachable in the lower-right fallback. Camera is omitted while walking; the
-Pause cog remains available. This layout uses the existing input bindings and
-world authority.
+**Camera** and the **Pause** cog share the top-right gameplay header. There is
+no persistent **Actions** button, Actions toolbar or brake-hint strip in the
+world HUD, including walking, touch and hidden-HUD layouts. **Get out** is a
+compact direct control beside Comms for supported vehicles. It becomes
+**Stop to get out** while moving, remains disabled during preparation or pending
+confirmation, and uses the same guarded server request as F/Y. With optional
+HUD widgets hidden on keyboard/controller, Get out and Comms remain reachable
+in the lower-right fallback. Camera is omitted while walking; the Pause cog,
+Run, Jump and direct contextual interaction remain available. This layout uses
+the existing input bindings and world authority.
 
 The separate **Comms** button keeps its existing slot immediately above the
 physical driving controls on the right, within reach of the right thumb. Its
@@ -62,7 +72,7 @@ Comms uses a lower-right fallback. On foot, Comms sits just above the nearby
 interaction controls. F/Y still performs the direct contextual action without
 opening a menu.
 
-Actions opens six choices: the current **Get out / Get in / interaction**,
+The optional keyboard/controller Actions shortcut opens six choices: the current **Get out / Get in / interaction**,
 **Camera**, **Comms**, **Map**, **Mission Log** and **Controls**. The contextual
 choice shows why it is unavailable, including movement, unsupported vehicles,
 pending confirmation and being out of reach. It uses the same world/quest
@@ -81,19 +91,19 @@ originating tile. Controls opens the page for the active input device.
 
 The Actions header also has **Clear popups**, reachable with menu navigation and
 Enter/A. It clears general hints, hit/status notices and the current mission
-update, and hides the persistent driving-key help strip. The quest's history,
+update, and disables the saved driving-hint preference. The quest's history,
 stage, payment and active GPS route are preserved.
 Individual hints and hit notices have a visible Clear control; the compact
 mission area also lets the player clear its update. New confirmed events can
 still appear afterward. A dismissed old event does not restart its popup.
 
-The brake/e-brake help strip also has its own **Clear** button. Its visibility
-is saved on this device, so menus, reconnects and reloads do not bring it back.
-Restore it with **Actions → Controls → Driving hints → Show**; the same option
-appears in Settings' Keyboard, Controller and HUD tabs. The preference also
-applies to the private garage's Steer/Gas/Brake hint strip. It does not hide
-Camera, Actions, Comms, functional pedal labels or admission errors, and does
-not change bindings, braking or the separate on-foot help.
+The saved **Driving hints** preference still controls the private garage's
+Steer/Gas/Brake hints. Its Clear action and Settings' Keyboard, Controller and
+HUD tabs retain that preference. Changing it, reconnecting or restoring saved
+settings must not recreate the removed world Actions toolbar or its brake
+strip. It does not hide Camera, Comms, Get out, functional pedal labels or
+admission errors, and does not change bindings, braking or the separate
+on-foot help.
 
 Open **Mission Log** with L, its compact Missions entry or Actions. It keeps
 quest details and completion receipts in the existing reader, with short
@@ -172,8 +182,9 @@ selected character or vehicle.
 
 ## Maintenance and verification
 
-Keep Camera and Pause in the top-right header and Actions beside the physical
-controls, outside hideable instrument groups. Keep the top-center view clear.
+Keep Camera and Pause in the top-right header and direct Comms/Get out beside
+the physical controls, outside hideable instrument groups. Keep the top-center
+view clear and do not restore a persistent Actions toolbar or its help strip.
 Use the active input device for glyphs, including a controller connected to a
 phone, and read
 remappable keys from preferences. Keep touch targets at least 44 px and the
@@ -191,10 +202,12 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
 - Try Get out stopped and moving, return beside the same car, and verify an
   unsupported vehicle does not send an invented exit request.
 - Verify View modifier chords and focused performance controls independently.
-- Check the header and lower Actions control in phone portrait and short
+- Check the header and direct Get out/Comms controls in phone portrait and short
   landscape, including an expanded map and hidden optional HUD. The existing
   Comms entry and character-preparation Cancel action must remain reachable.
-- Open Actions from driving and walking with the optional HUD hidden. Confirm
+- Confirm there is no visible Actions launcher or brake strip while driving,
+  walking or hiding optional HUD widgets, including after hint-preference changes.
+- Open the optional Actions shortcut from driving and walking with the HUD hidden. Confirm
   disabled reasons, one server request per press, Comms/map Back paths and
   Mission Log/Controls return focus. Swipes and pointer cancellation must not
   activate a tile; stale sessions must not perform actions in a new room.

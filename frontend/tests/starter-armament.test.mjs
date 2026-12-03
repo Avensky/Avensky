@@ -47,7 +47,8 @@ test('starter Harbor is unarmed until a matching room capability is confirmed',a
    assert.equal(capability.combatAllowed(),false);assert.equal(combat.getState().enabled,false);
    assert.deepEqual(capability.armedVehicleIds(network.getState(),world.getState().map),[]);
    for(const selector of ['.turret-joystick','.turret-actions','.barrage-trigger','.ultimate-gauge','.ve-weapon-toolbar','[aria-label="Weapons"]'])assert.equal(document.querySelector(selector),null,selector);
-   assert(document.querySelector('.future-fuel-row'));assert(document.querySelector('[data-actions-launcher]'));
+   assert(document.querySelector('.future-fuel-row'));assert.equal(document.querySelector('[data-actions-launcher]'),null);
+   assert.equal(document.querySelectorAll('[data-comms-launcher]').length,1,'the unarmed HUD retains direct Comms without an Actions toolbar');
    assert.match(document.body.textContent,/This world is unarmed/);
    controls.setTurretEnabled(true);assert.equal(combat.getState().enabled,false,'TEST controls cannot arm this room');
    assert.equal(controls.requestWeaponFire(),false);assert.equal(await requestTankBarrage(),false);assert.equal(await requestGuardBoost(),false);

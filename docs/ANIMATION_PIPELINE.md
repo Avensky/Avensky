@@ -74,6 +74,14 @@ invalidate the corresponding drawing. The generator's check mode must fail
 for missing or stale output. The card's visible name and button semantics
 provide its accessible name; the illustration is decorative.
 
+Fill each Emotes/Poses tile with its drawing, without a padded image box or a
+separate caption row. Use the drawing's portrait proportions, scale it to cover
+the card and keep the pose recognizable. Put the short name inside the image
+at the bottom over a readable dark gradient. Preserve the visible selected/focus
+edge and the separate 44 px favorite target in the upper-right corner; neither
+the image nor caption intercepts the card's activation. Keep the existing
+illustrations, IDs, saved favorites and playback owner.
+
 ### Responsive layout and input
 
 | View | Target |
