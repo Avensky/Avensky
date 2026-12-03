@@ -30,7 +30,7 @@ The [game README](../README.md) places reusable dynamics in the versioned crate 
 | --- | --- | --- |
 | Rigid bodies and contacts | [`physics.rs`](../avenlab-server/src/physics.rs) runs one Rapier pipeline. The server tick is 60 Hz; physics steps are divided into substeps no larger than 1/120 s. | Preserve this authority and contact world for vessels, road vehicles and aircraft. |
 | Reusable dynamics | The published [module list][physics-modules] includes chassis, drivetrain, suspension, tire, tracked drive and watercraft. | There is no exported flight model in the inspected release. |
-| Buoyancy | [The six-point hull solver][physics-watercraft] samples immersion and water-relative velocity along both sides. It returns lift, drag, stern thrust and rudder moments. | Harbor water is flat and still. Waves, tidal currents and comparison with observed vessel response remain open. |
+| Buoyancy | [The six-point hull solver][physics-watercraft] samples immersion and water-relative velocity along both sides. It returns lift, drag, stern thrust and rudder moments. | Coastal water now drives heave, pitch and roll. Tidal currents and calibration against observed vessel motion remain open. |
 | Naval integration | [The server](../avenlab-server/src/naval.rs) applies hull impulses once per substep. Both berths require full hull clearance. Wheels on a moving deck use velocity at their point of contact. | Record controller and touch docking, onboard camera motion and a two-client run on staging. |
 | Harbor Loop | [The authored map](HARBOR_LOOP.md) provides a 3,072 m square water envelope, deep seabed, two vessel berths, a 42 m square land helipad and offshore approach space. | The geometry provides a test location; it does not implement flight. |
 | Carrier | Big E is a static map object with deck collision and an underwater hull proxy. | No carrier propulsion, pitching deck or aircraft attachment system exists in this increment. |
@@ -74,7 +74,13 @@ Write conversion tests for basis vectors, angular velocity, torque, offsets from
 
 The game pins `avenlab-physics` 0.1.3 at revision `8286f6f7b5052c592635c4125b5893f9cf8f9b8e`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
 
-Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. For currents or waves, implement one shared time-based surface for server sampling and client presentation. Repeat partial immersion and grounding tests on that surface before expanding the cruise route.
+Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. Repeat partial immersion and grounding tests on the moving surface before expanding the cruise route.
+
+### Coastal water and visual checks
+
+The [wave profile](../avenlab-server/src/assets/harbor-waves.json) belongs to the map environment. It uses the existing 0.1.3 water sample interface. The server and browser sum the same sine terms with world X and Z in metres, wave vectors in radians per metre, phase in radians and integer cycles per 240 seconds. The server passes the time derivative as vertical water velocity. The browser evaluates the profile on mesh vertices and interpolates between them. Surface detail and wakes are visual only.
+
+Run `node --test frontend/tests/naval-waves.test.mjs` and the Rust `harbor::tests` and `naval::tests` suites. Keep the phase fixture, shared-edge and clock-wrap checks together when changing the profile. In Harbor Loop, compare the same crest from shore and from the deck of a second client. Cross a tile edge, switch between reverse and ahead, stop at a berth and check day and night from above and below the waterline. Record phone frame times and any visible gaps or camera flicker.
 
 ## 5. First flight increment
 

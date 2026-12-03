@@ -27,6 +27,10 @@ The water envelope supplies room for future helicopter takeoff, hover, turns, br
 
 Hawaii and Louisiana use the six-point displacement model from the public physics crate. Each ship floats at its own draft. A stationary helm holds course. Build forward speed to turn, or coast with the engine off and steer while water is flowing past the rudder. Steering reverses when backing. Brake slows motion through the water. Both ships have their own fuel reserves for longer trips.
 
+The live sea uses four traveling swells from the [shared wave profile](../avenlab-server/src/assets/harbor-waves.json). Their amplitudes sum to 0.78 m above or below mean water. Each physics substep samples the height and vertical water speed at six positions on each hull. Hawaii's origin moved through a 47 cm range over the last 12 seconds of a 15-second idle replay at the red berth. The large hull averages the waves along its length.
+
+The browser displaces one instanced grid across the 36 tiles. It uses world coordinates and the buffered vehicle clock so the crests keep moving across tile boundaries. Fine ripples, highlights, crest foam and the wakes of the two nearest moving ships are visual effects. Wakes do not push other vessels. The camera and splash rings follow the swell. Excavated canals stay level. The editor, launch clearance and recovery checks use the authored mean level.
+
 The server reads two editable non-solid `naval-berth` markers:
 
 | ID | Position, metres | Heading |
@@ -38,19 +42,18 @@ The berth must remain at the water datum. Launch checks sample the yawed beam an
 
 The same checks protect the existing Harbor Canal berths. A clear center berth is retained. If static fleet scenery obstructs it, the server checks one seaward alternative at X = −320 m for red or +320 m for blue, retaining the original Z and heading. Occupation by a live vessel still rejects another launch; it does not create an extra berth. Neither candidate may bypass the water or collision checks.
 
-The server replay holds full helm at rest for four seconds, accelerates straight for ten seconds, then holds full port helm under power for another ten seconds. Both ships stayed within 3 cm of their design height at the end of the turn.
+The server replay holds full helm at rest for four seconds, accelerates straight for ten seconds, then holds full port helm under power for another ten seconds. With the swell active, the ship origins finished at Y = −6.30 m and −6.32 m respectively.
 
 | Harbor Loop vessel | Heading change at rest | Speed after straight launch | Heading change under power |
 | --- | ---: | ---: | ---: |
-| Hawaii rescue ship | 0.000° | 6.80 m/s | 28.00° port |
-| Louisiana | 0.000° | 6.36 m/s | 16.90° port |
+| Hawaii rescue ship | 0.001° port | 6.70 m/s | 26.72° port |
+| Louisiana | 0.000° | 6.25 m/s | 16.16° port |
 
 A separate fifteen-minute drivetrain replay holds full throttle at 90% of rated speed. Hawaii finished with 2,576 of 4,000 L and Louisiana with 15,985 of 24,000 L. Final temperatures were 87.8 °C and 87.7 °C respectively. These are gameplay fuel and cooling presets.
 
-Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. The server sets the deck auto brake indicator while a wheel carries load on the ship. Leaving the deck releases the assist and clears the indicator. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor. The water surface is flat and still.
+Wheel contact on a moving deck uses the deck’s velocity at the wheel, including ship rotation. The server sets the deck auto brake indicator while a wheel carries load on the ship. Leaving the deck releases the assist and clears the indicator. A grounded keel and a docked hull use the same Rapier colliders as the rest of the Harbor.
 
-
-The docked Big E remains a fixed map object. It has no carrier propulsion, buoyancy, pitching deck or moving-parent attachment system. The existing Hawaii/Louisiana solver uses a simplified hull and does not provide full wave simulation. Carrier navigation and helicopter landing behavior must not be inferred from an aerial concept image or this blockout.
+The docked Big E remains a fixed map object. It has no carrier propulsion, buoyancy, pitching deck or moving-parent attachment system. The Hawaii and Louisiana models use simplified hulls. The wave field omits currents, breaking surf and wave reflection from the quay. Carrier navigation and helicopter landing behavior must not be inferred from an aerial concept image or this blockout.
 
 ## Layered editing
 

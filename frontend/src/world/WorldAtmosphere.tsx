@@ -4,6 +4,8 @@ import { Color, Fog, type Points } from "three";
 import { skyReflectionMap, worldSkyLighting } from "./worldSkyLighting";
 import type { WorldSkyPreset } from "../store/world/worldStore";
 import {useWorldStore} from "../store/world/worldStore";
+import { useNetworkStore } from "../store/session/networkStore";
+import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
 
 // A fixed celestial sphere gives every client the same stars, including late joins.
@@ -56,7 +58,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     return () => { scene.background = background; scene.fog = fog; gl.toneMappingExposure = exposure; invalidate(); };
   }, [getScene, invalidate, sky, day, skyColor, surfaceFog]);
   useFrame(({camera, scene})=>{
-    const waterSurface = waterSurfaceAt(waters, camera.position.x, camera.position.z);
+    const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+    const waterSurface = waterSurfaceAt(waters, camera.position.x, camera.position.z, time);
     const submerged=waterSurface!==null&&camera.position.y<waterSurface-.25;
     const fog=submerged?underwaterFog:surfaceFog;
     if(scene.fog!==fog){scene.fog=fog;scene.background=submerged?underwaterColor:skyColor;invalidate();}

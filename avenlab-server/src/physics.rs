@@ -69,6 +69,7 @@ pub struct PhysicsWorld {
     service_bays: Vec<usize>,
     serviced_home: std::collections::HashSet<String>,
     pub(crate) coast:Option<crate::harbor::Coast>,
+    pub(crate) simulation_time_s: f64,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
@@ -688,6 +689,7 @@ impl PhysicsWorld {
             service_bays: Vec::new(),
             serviced_home: Default::default(),
             coast:None,
+            simulation_time_s: 0.0,
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
             map_json: Default::default(),
@@ -1730,6 +1732,7 @@ impl PhysicsWorld {
     }
 
     fn step_substep(&mut self, dt: Real) {
+        self.simulation_time_s += f64::from(dt);
 
         // Inputs were clamped once when attached to the vehicle. Steering
         // smoothing has one owner inside apply_vehicle_forces, not a second

@@ -4,6 +4,8 @@ import type {Group,Mesh} from 'three';
 import {PieceModel} from '../../worldBuilder/scene/LayoutMeshes';
 import type {LayoutObject,WorldLayout} from '../../worldBuilder/document/layoutDocument';
 import {useNetworkStore} from '../../store/session/networkStore';
+import {swellHeight} from '../coastalWaves';
+import {vehiclePresentationSeconds} from '../../hooks/usePhysicsInterpolator';
 import {bridgeAngle} from './bridgeMotion';
 
 type Fall={item:LayoutObject;key:number;start:number;angle:number};
@@ -44,7 +46,9 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
       ring.current.visible=waterfront && age>=0 && age<.72;
       if(ring.current.visible){
         const x=item.position[0]+dx*3*impact+(lift?(item.yaw===0?1:-1)*item.size[0]*.38:0);
-        ring.current.position.set(x,surface+.01,item.position[2]+dz*3*impact);
+        const z = item.position[2]+dz*3*impact;
+        const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+        ring.current.position.set(x, surface+swellHeight(x,z,time)+.04, z);
         ring.current.scale.setScalar((lift?2.4:1.1)*(.3+age*3.2));
       }
     }

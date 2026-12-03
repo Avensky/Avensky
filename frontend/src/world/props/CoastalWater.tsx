@@ -1,0 +1,190 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
+  Object3D, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector4 } from "three";
+import { useFleetPoseReader, vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { useWorldStore } from "../../store/world/worldStore";
+import { HULLS } from "../../vehicles/hullDimensions";
+import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
+import { swells } from "../coastalWaves";
+import { worldSkyLighting } from "../worldSkyLighting";
+
+// One small repeating height field for capillary ripples and broken foam.
+// Mipmaps suppress distant glints as the camera climbs above the harbor.
+function rippleTexture() {
+  const size = 128;
+  const bytes = new Uint8Array(size * size * 4);
+  let seed = 1781;
+  for (let i = 0; i < bytes.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bytes[i] = seed >>> 24;
+  }
+  const texture = new DataTexture(bytes, size, size);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const vertexShader = `
+  #include <fog_pars_vertex>
+  uniform vec4 waves[${swells.length}];
+  varying vec3 vWorld, vTint;
+  varying vec2 vSlope;
+  varying float vHeight;
+  void main() {
+    vec4 world = modelMatrix * instanceMatrix * vec4(position.x, 0., -position.y, 1.);
+    vTint = instanceColor;
+    vSlope = vec2(0.);
+    vHeight = 0.;
+    for (int i = 0; i < ${swells.length}; ++i) {
+      vec4 wave = waves[i];
+      float angle = dot(world.xz, wave.xy) + wave.w;
+      vHeight += wave.z * sin(angle);
+      vSlope += wave.xy * (wave.z * cos(angle));
+    }
+    world.y += vHeight;
+    vWorld = world.xyz;
+    vec4 mvPosition = viewMatrix * world;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+
+const fragmentShader = `
+  #include <fog_pars_fragment>
+  uniform vec3 horizon, zenith, sun;
+  uniform float light, time;
+  uniform sampler2D ripples;
+  uniform vec4 vessel[2], motion[2];
+  varying vec3 vWorld, vTint;
+  varying vec2 vSlope;
+  varying float vHeight;
+
+  float wake(vec4 hull, vec4 travel, float noise) {
+    // XY is the vessel center, ZW is the forward unit vector in the sea plane.
+    vec2 relative = vWorld.xz - hull.xy;
+    float aft = -dot(relative, hull.zw);
+    float side = abs(dot(relative, vec2(hull.w, -hull.z)));
+    float distanceBack = aft - travel.x;
+    float run = travel.z * 15.;
+    if (distanceBack < -2. * travel.x || distanceBack > run || side > travel.y + run) return 0.;
+    // The bow and stern narrow below the deck. Follow the waterline
+    // before opening out into two diverging trails behind the stern.
+    float beam = travel.y * (1. - .72 * smoothstep(.3, 1., -aft / travel.x));
+    float band = beam + max(distanceBack, 0.) * .32;
+    float line = abs(side - band + noise * 2.6);
+    float edge = 1. - smoothstep(.25, 3.1 + max(distanceBack, 0.) * .045, line);
+    float wash = (1. - smoothstep(0., travel.y + 3., side)) *
+      smoothstep(-1., 2., distanceBack) * (1. - smoothstep(0., run * .65, distanceBack));
+    float fade = smoothstep(-2. * travel.x, -1.72 * travel.x, distanceBack) *
+      (1. - smoothstep(0., run, distanceBack));
+    return max(edge, wash) * fade * smoothstep(.5, 7., travel.z);
+  }
+
+  void main() {
+    vec2 p = vWorld.xz;
+    vec3 view = normalize(cameraPosition - vWorld);
+    vec3 a = texture2D(ripples, p / vec2(320., 145.) + time * vec2(-.0125, .004166667)).rgb - .5;
+    vec3 b = texture2D(ripples, vec2(p.x + p.y, p.y - p.x) / vec2(88., 160.) - time * vec2(.025, .0125)).rgb - .5;
+    vec3 c = texture2D(ripples, p / vec2(36., 14.) + time * vec2(.0125, -.025)).rgb - .5;
+    vec2 slope = vSlope + a.xy * .074 + b.xy * .05 + c.xy * .04;
+    vec3 normal = normalize(vec3(-slope.x, 1., -slope.y));
+    float grazing = 1. - clamp(dot(normal, view), 0., 1.);
+    vec3 reflected = reflect(-view, normal);
+    vec3 sky = mix(horizon, zenith, smoothstep(.0, .9, reflected.y));
+    float lit = clamp(.5 + dot(vSlope, vec2(5., 9.)) + dot(slope, vec2(1., 2.)) + vHeight * .45, 0., 1.);
+    vec3 water = vTint * light * mix(.22, 1.72, lit);
+    water = mix(water, sky, .065 + .85 * pow(grazing, 5.));
+    vec3 key = normalize(vec3(-120., 180., -80.));
+    float spec = max(dot(reflected, key), 0.);
+    water += sun * light * (pow(spec, 380.) * 3.5 + pow(spec, 38.) * .12);
+    float noise = a.z + b.z * .72 + c.z * .42;
+    float foam = smoothstep(.5, .76, vHeight + noise * .22) * .55;
+    for (int i = 0; i < 2; ++i) {
+      if (motion[i].z > .5) foam = max(foam, wake(vessel[i], motion[i], noise));
+    }
+    water = mix(water, sun * light, foam * smoothstep(-.54, .54, noise + .2));
+    if (!gl_FrontFacing) water = mix(water, vTint * .35, .74);
+    gl_FragColor = vec4(water, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+
+export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
+  const mesh = useRef<InstancedMesh>(null);
+  const material = useRef<ShaderMaterial>(null);
+  const preset = useWorldStore(s => s.map?.sky ?? "starry_night");
+  const readPose = useFleetPoseReader();
+  const texture = useMemo(() => rippleTexture(), []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const initialUniforms = useMemo(() => {
+    const sky = worldSkyLighting(preset);
+    return {
+      ...UniformsUtils.clone(UniformsLib.fog),
+      waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
+      time: { value: 0 }, ripples: { value: texture },
+      horizon: { value: new Color(sky.horizon) }, zenith: { value: new Color(sky.zenith) },
+      sun: { value: new Color(sky.keyColor) }, light: { value: preset === "foggy_day" ? 1 : .13 },
+      vessel: { value: [new Vector4(), new Vector4()] },
+      motion: { value: [new Vector4(), new Vector4()] },
+    };
+  }, [preset, texture]);
+
+  useLayoutEffect(() => {
+    const surface = mesh.current!;
+    const transform = new Object3D(), tint = new Color();
+    tiles.forEach((tile, i) => {
+      transform.position.fromArray(tile.position);
+      transform.position.y += tile.size[1];
+      transform.rotation.y = tile.yaw * Math.PI / 180;
+      transform.scale.set(tile.size[0], 1, tile.size[2]);
+      transform.updateMatrix();
+      surface.setMatrixAt(i, transform.matrix);
+      surface.setColorAt(i, tint.set(tile.color));
+    });
+    surface.instanceMatrix.needsUpdate = true;
+    if (surface.instanceColor) surface.instanceColor.needsUpdate = true;
+    surface.computeBoundingSphere();
+    if (surface.boundingSphere) surface.boundingSphere.radius += 1;
+  }, [tiles]);
+
+  useFrame(({ camera }) => {
+    if (!material.current) return;
+    const uniforms = material.current.uniforms as typeof initialUniforms;
+    const snapshot = useNetworkStore.getState().snapshot;
+    const t = vehiclePresentationSeconds(snapshot) % 240;
+    uniforms.time.value = t;
+    for (let i = 0; i < swells.length; i++) {
+      uniforms.waves.value[i].w = swells[i].phase - t * swells[i].omega;
+    }
+    // Limit wake shading to the two closest moving boats. An empty slot has zero speed.
+    const motion = uniforms.motion.value;
+    for (const slot of motion) slot.set(0, 0, 0, Number.MAX_SAFE_INTEGER);
+    if (!snapshot) return;
+    for (const entity of snapshot.entities) {
+      const hull = entity.vehicle_id && HULLS[entity.vehicle_id];
+      if (!hull || entity.speed <= .5 || entity.health?.defeated) continue;
+      const pose = readPose(entity.id) ?? entity;
+      const [x, , z] = pose.position;
+      const distance = (camera.position.x - x) ** 2 + (camera.position.z - z) ** 2;
+      const slot = motion[0].w > motion[1].w ? 0 : 1;
+      if (distance >= motion[slot].w) continue;
+      const [qx, qy, qz, qw] = pose.rotation;
+      const dx = 2 * (qx * qz + qw * qy), dz = 1 - 2 * (qx * qx + qy * qy);
+      const sign = (pose.gear < 0 ? -1 : 1) / Math.max(.001, Math.hypot(dx, dz));
+      uniforms.vessel.value[slot].set(x, z, sign * dx, sign * dz);
+      motion[slot].set(hull.length / 2, hull.waterlineBeam / 2, pose.speed, distance);
+    }
+  });
+  // A single draw with a bounded vertex budget across the complete authored sea.
+  const segments = Math.max(4, Math.min(80, Math.floor(Math.sqrt(96_000 / tiles.length))));
+  return <instancedMesh key={tiles.length} name="coastal-water" ref={mesh} args={[undefined, undefined, tiles.length]}>
+    <planeGeometry args={[1, 1, segments, segments]} />
+    <shaderMaterial ref={material} uniforms={initialUniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}
+      side={DoubleSide} fog />
+  </instancedMesh>;
+}
