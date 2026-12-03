@@ -2,6 +2,12 @@
   "phaseSeconds": 60,
   "transitionSeconds": 10,
   "front": { "x": 0.8, "z": 0.6, "speedMps": 24 },
+  "cyclone": {
+    "cycles": 5, "passSeconds": 615, "beforeSeconds": 60, "afterSeconds": 95, "fadeSeconds": 20,
+    "x": -631, "z": -8, "vx": 17.5, "vz": 2.5,
+    "eyeRadius": 125, "wallRadius": 215, "outerWallRadius": 320, "outerRadius": 620,
+    "eyeWindMps": 0.8, "wallWindMps": 20, "eyeSwell": 1.3, "wallSwell": 1.65
+  },
   "phases": [
     { "name": "clear", "rain": 0,    "windMps": 1.5, "swell": 1,    "fog": 0,    "cloud": 0 },
     { "name": "rain",  "rain": 0.58, "windMps": 4,   "swell": 1.2,  "fog": 0.38, "cloud": 0.65 },

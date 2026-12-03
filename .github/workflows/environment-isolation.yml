@@ -73,6 +73,8 @@ on:
       - "frontend/src/world/WorldAtmosphere.tsx"
       - "frontend/src/world/WorldRain.tsx"
       - "frontend/src/world/WeatherSky.tsx"
+      - "frontend/src/world/Waterspout.tsx"
+      - "frontend/src/world/waterspoutTrack.ts"
       - "frontend/src/world/weatherShader.ts"
       - "frontend/src/world/StormLightning.tsx"
       - "frontend/src/world/stormEvents.ts"

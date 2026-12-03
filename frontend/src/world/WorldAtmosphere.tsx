@@ -10,6 +10,7 @@ import { weatherAt, weatherPeriod } from "./weather";
 import { WeatherAmbience } from "../audio/weatherAmbience";
 import { StormFlash, StormFlashContext } from "./stormFlash";
 import { StormLightning } from "./StormLightning";
+import { Waterspout } from "./Waterspout";
 import { WeatherSky } from "./WeatherSky";
 import { WorldRain, type RainMesh } from "./WorldRain";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
@@ -133,7 +134,10 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     };
   }, [getScene, invalidate, preset, detailedReflections, day]);
   return <>
-    <group ref={heavens}>{day ? <WeatherSky flash={flash} /> : <NightStars />}</group>
+    <group ref={heavens}>
+      {day ? <WeatherSky flash={flash} /> : <NightStars />}
+      <Waterspout />
+    </group>
     <WorldRain rainRef={precipitation} />
     <WeatherAmbience submerged={submergedRef} thunderGain={thunderGain} />
     <StormLightning submerged={submergedRef} flash={flash} thunderGain={thunderGain} />

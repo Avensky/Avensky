@@ -1,4 +1,4 @@
-import { TerrainSurface, ScenicProps, scenicProp } from "./LandscapeMeshes";
+import { TerrainSurface, ScenicProps } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
 import { rainCover } from "../../world/rainCover";
 import { useWorldStore } from "../../store/world/worldStore";
@@ -47,6 +47,8 @@ function useGeometries() {
   );
   return geometries;
 }
+const scenicProp = (item: LayoutObject) => item.piece === "scenic-pine" || item.piece === "scenic-rock";
+
 type Instance = { item: LayoutObject; part: LayoutPart };
 function ShapeInstances({
   items,
