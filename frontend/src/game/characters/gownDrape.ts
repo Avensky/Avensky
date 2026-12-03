@@ -1,5 +1,6 @@
 import { Bone, DoubleSide, MathUtils, Ray, Matrix4, Skeleton, Vector3, type BufferGeometry, type SkinnedMesh } from "three";
 
+import { splitSkirtForBends } from "./wardrobeSurface";
 import { wardrobeCoverageSurface } from "./wardrobeCoverage";
 import { rebuildShortSkirtFabricNormals } from "./shortSkirtFabric";
 
@@ -114,6 +115,19 @@ export function fitHangingCuffs(meshes: readonly SkinnedMesh[], maxDrop: number)
   };
 }
 
+function needsSeatSubdivision(geometry: BufferGeometry, height: number) {
+  const index = geometry.getIndex(), points = geometry.getAttribute("position");
+  if (!index) return false;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    if ((points.getZ(a) + points.getZ(b) + points.getZ(c)) / 3 >= -.025) continue;
+    const low = Math.min(points.getY(a), points.getY(b), points.getY(c));
+    const high = Math.max(points.getY(a), points.getY(b), points.getY(c));
+    if (low < height && high > height && high - low > .18) return true;
+  }
+  return false;
+}
+
 /** Match the motion of nested skirt panels and the sewn-in shorts across a hip or knee bend. */
 export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
   const shorts = meshes.find(mesh => mesh.name === sewnLining && mesh.userData.wardrobeRole === "shorts");
@@ -124,9 +138,13 @@ export function fitGownSkirts(meshes: readonly SkinnedMesh[]) {
   const radial = new Ray();
   const geometries: BufferGeometry[] = [];
   for (const mesh of meshes) {
-    const source = mesh.geometry, position = source.getAttribute("position");
+    // The court skirt has long triangles across the seat. Give the hip bend actual
+    // vertices before assigning the same continuous weights as the shorts.
+    const split = mesh.name === "CLOTH_MEDIEVAL_04_5_0" && needsSeatSubdivision(mesh.geometry, .85)
+      ? splitSkirtForBends(mesh.geometry, [-Infinity, .85, Infinity]) : undefined;
+    const source = split ?? mesh.geometry, position = source.getAttribute("position");
     const ribbonBase = shell && mesh.name === "CLOTH_MEDIEVAL_03_2_0";
-    let geometry: BufferGeometry | undefined;
+    let geometry: BufferGeometry | undefined = split;
     let reshaped = false;
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
