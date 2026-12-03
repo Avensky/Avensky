@@ -1,4 +1,4 @@
-"""Send approved wardrobe GLBs directly from a private pack to the staging bucket."""
+"""Send approved wardrobe models and eye textures from a private pack to staging."""
 import argparse
 import base64
 import hashlib
@@ -106,11 +106,20 @@ def visit_pack(pack, rows, visit):
         for row in rows:
             member = entries.get("objects/" + row["sha256"]) or entries.get(row["browsePath"])
             if member is None or member.file_size != row["size"]:
-                raise AssetError("Missing or incorrectly sized model: " + row["label"])
+                raise AssetError("Missing or incorrectly sized asset: " + row["label"])
             data = archive.read(member)
-            if (hashlib.sha256(data).hexdigest() != row["sha256"] or data[:8] != b"glTF\x02\x00\x00\x00"
-                    or int.from_bytes(data[8:12], "little") != len(data)):
-                raise AssetError("Model differs from the release: " + row["label"])
+            extension = Path(row["browsePath"]).suffix.lower()
+            if extension == ".glb":
+                valid_header = (data[:8] == b"glTF\x02\x00\x00\x00"
+                                and int.from_bytes(data[8:12], "little") == len(data))
+            elif extension == ".webp":
+                valid_header = (len(data) >= 20 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+                                and int.from_bytes(data[4:8], "little") + 8 == len(data)
+                                and data[12:16] in (b"VP8 ", b"VP8L", b"VP8X"))
+            else:
+                raise AssetError("Unsupported wardrobe asset type: " + row["label"])
+            if hashlib.sha256(data).hexdigest() != row["sha256"] or not valid_header:
+                raise AssetError("Asset differs from the release: " + row["label"])
             if visit:
                 visit(row, data)
 

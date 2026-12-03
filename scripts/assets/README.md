@@ -343,6 +343,37 @@ separate catalog activation. Confirm staging publication and the signed-in
 model request afterward. This Rook-specific operation does not use or extend
 the wardrobe allowlist and does not activate archived coats.
 
+### Original character eye textures
+
+`packages/wardrobe-catalog/eye-textures.json` records the 18 original Dorian eye
+WebPs, their original source filenames, dimensions, SHA-256 digests and byte
+lengths. Commercial image bytes stay outside GitHub. The default hair/top pack
+and its ticket are unchanged: eye IDs must be selected explicitly.
+
+Use the same wardrobe pack and sender as the female wardrobe. For example:
+
+```bash
+python3 scripts/assets/wardrobe_pack.py --source /private/eye-exports --output /private/eyes.zip --only dorian-eye-02 --only dorian-eye-16
+python3 scripts/assets/wardrobe_delivery.py send /private/eyes.zip /private/recipient/private.pem /private/ticket.cms --only dorian-eye-02 --only dorian-eye-16
+```
+
+The source directory contains the catalog URL basenames, or `objects/<sha256>`.
+The **Authorize private character eye textures** workflow reuses the established
+staging role and wardrobe issuer, selects only the reviewed eye IDs, and emits
+an encrypted `eye-texture-ticket`. Keep the matching private key on the export
+host. A reviewed eye catalog or public recipient update on main issues a fresh
+ticket; after any catalog change, use a current-main run. The public certificate
+is `scripts/assets/eye-texture-recipient.pem`; never commit its private key.
+
+The sender validates RIFF/WebP framing and the approved bytes, then conditionally
+creates and fully hashes both `staging/objects/<sha256>` and
+`staging/objects/eyes/<label>--<digest-prefix>.webp`. The authenticated asset gateway
+already serves WebP through the existing versioned `/textures/` route. Add the
+eye catalog to `frontend/scripts/staging-private-asset-catalogs.json` only after
+every intended texture has both readback receipts. Ticket issuance is not a
+completed upload, and texture readback is separate from iris alignment checks
+on each supported character rig.
+
 ### Garage departure sound
 
 Run the local import recipe with FFmpeg and Python 3 from the repository root.

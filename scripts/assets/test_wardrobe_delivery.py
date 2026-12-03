@@ -90,6 +90,26 @@ class CatalogSelectionTests(unittest.TestCase):
             delivery.main()
         self.assertEqual(issue.call_args.args[1], [current])
 
+    def test_eye_texture_ticket_is_explicit_and_does_not_expand_default_pack(self):
+        current = pack_rows()
+        eye = {"id": "dorian-eye-02", "label": "Natural gray",
+               "url": "/textures/characters/eyes/dorian-eye-02.v1.webp", "sha256": "a" * 64, "size": 128}
+        (self.catalog / "eye-textures.json").write_text(json.dumps([eye]))
+        self.assertEqual(pack_rows(), current)
+        self.assertFalse(any(row["id"].startswith("dorian-eye-") for row in pack_rows(include_installed=True)))
+        row, = pack_rows([eye["id"]])
+        self.assertEqual(row["browsePath"], "eyes/natural-gray--aaaaaaaaaaaa.webp")
+        self.assertEqual(row["url"], eye["url"])
+        (self.catalog / "pending-wardrobe.json").write_text(json.dumps({
+            eye["url"]: {"sha256": "b" * 64, "size": 256},
+        }))
+        pending, = pack_rows([eye["id"]], pending=True)
+        self.assertEqual(pending["browsePath"], "eyes/natural-gray--bbbbbbbbbbbb.webp")
+        eye["url"] = eye["url"].replace(".webp", ".glb")
+        (self.catalog / "eye-textures.json").write_text(json.dumps([eye]))
+        with self.assertRaisesRegex(AssetError, "Unexpected asset type"):
+            pack_rows([eye["id"]])
+
     def test_explicit_installed_style_uses_exact_current_metadata(self):
         expected = next(row for row in self.hair if row["id"] == "Space_Buns")
         row, = pack_rows(["Space_Buns"])
@@ -193,6 +213,31 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(AssetError, "private key"):
             delivery.send(self.pack, other_key, self.ticket, [self.row], self.store)
         self.assertFalse(self.store.requests)
+
+    def test_webp_upload_verifies_both_copies_and_rejects_wrong_format_before_network(self):
+        # Minimal RIFF framing is sufficient here; source image decoding is a fitting gate.
+        data = b"RIFF" + (16).to_bytes(4, "little") + b"WEBPVP8L" + (4).to_bytes(4, "little") + b"test"
+        digest = hashlib.sha256(data).hexdigest()
+        row = {"label": "Natural gray", "sha256": digest, "size": len(data),
+               "browsePath": f"eyes/natural-gray--{digest[:12]}.webp"}
+        cert = self.key.with_name("recipient.pem")
+        delivery.issue(Signer(), [row], cert, self.ticket)
+        with ZipFile(self.pack, "w") as archive:
+            archive.writestr("objects/" + digest, data)
+        delivery.send(self.pack, self.key, self.ticket, [row], self.store)
+        self.assertEqual(set(self.store.objects), {"/" + key for key in delivery.keys(row)})
+        self.assertTrue(all(value == data for value in self.store.objects.values()))
+        for invalid in (data[:8] + b"WAVE" + data[12:], data[:4] + (17).to_bytes(4, "little") + data[8:]):
+            bad = {**row, "sha256": hashlib.sha256(invalid).hexdigest()}
+            with ZipFile(self.pack, "w") as archive:
+                archive.writestr("objects/" + bad["sha256"], invalid)
+            with self.assertRaisesRegex(AssetError, "differs"):
+                delivery.visit_pack(self.pack, [bad], lambda *_: self.fail("Invalid image reached sender"))
+        wrong_extension = {**row, "browsePath": row["browsePath"].replace(".webp", ".bin")}
+        with ZipFile(self.pack, "w") as archive:
+            archive.writestr("objects/" + digest, data)
+        with self.assertRaisesRegex(AssetError, "Unsupported wardrobe asset type"):
+            delivery.visit_pack(self.pack, [wrong_extension], lambda *_: self.fail("Invalid type reached sender"))
 
     def test_publish_only_requested_catalog_items(self):
         selected = pack_rows(["top-05", "Iris_01"])
