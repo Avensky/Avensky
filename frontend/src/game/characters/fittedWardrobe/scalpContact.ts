@@ -58,6 +58,8 @@ export function scalpContactGeometry(style: string, source: BufferGeometry, mate
   const backing = /under[ _]strands/i.test(material);
   const inner = /inner[ _]crown/i.test(material);
   const tied = /Cut_(02|03|13)$/.test(style);
+  const clearance = backing ? .0008 : inner ? .00135 : tied ? .0023 : .0018;
+  const compression = backing ? .05 : tied ? .42 : .65;
   const p = new Vector3(), moved = position.clone();
   for (let i = 0; i < position.count; i++) {
     p.fromBufferAttribute(position, i).sub(origin);
@@ -76,8 +78,9 @@ export function scalpContactGeometry(style: string, source: BufferGeometry, mate
     if (!near) continue;
     // Seat the existing backing against skin. Allow a little extra clearance
     // for the chords of the longer triangles in the three swept-back styles.
-    const clearance = backing ? .0008 : inner ? .00135 : tied ? .0023 : .0018;
-    const target = clearance + Math.max(0, gap - clearance) * (backing ? .05 : tied ? .42 : .65);
+    // Preserve depth order where cards overlap so the roots don't fight for
+    // the same pixels. Keep the backing just outside the skin even at the rim.
+    const target = clearance + (gap - clearance) * (gap < clearance ? (backing || inner ? .015 : .04) : compression);
     const shift = Math.min(.016, target - gap) * region * near;
     p.multiplyScalar(r + shift).add(origin);
     moved.setXYZ(i, p.x, p.y, p.z);
