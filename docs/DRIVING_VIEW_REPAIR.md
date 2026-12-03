@@ -1,5 +1,61 @@
 # Driving view and controls repair
 
+## Integrated FR-S cockpit, December 3
+
+The world Driver view now uses the detailed BRZ/FR-S model's steering wheel,
+native instrument face and wiper hardware. The additional resource gauges are
+recessed into the measured center vent fascia. The implementation uses the
+installed racing interior, including its authored wheel and cage; the visual
+concept is a layout reference, not a replacement vehicle asset.
+
+The default eye moves toward the center and forward beneath the roof crossbar,
+with an eight-degree downward sightline that keeps the road above the upper
+console. This frames the physical wheel on the left without moving its column
+or the seated actor's grip positions. Narrow aspect ratios move the eye back
+toward the driver's side. Existing saved vehicle-camera profiles retain
+priority; Instruments offers an explicit reset for the current driver's view.
+
+The physical wheel turns with the existing steering input. Transparent,
+accessible touch regions follow the projected wheel, horn and stalks. They use
+the existing input sources, pointer ownership and release guards. The native
+cluster displays confirmed speed, RPM, gear, fuel, coolant and warning state;
+its canvas layout is fitted to the actual face instead of drawing another
+cluster over the windshield. The driver's hands currently retain their fixed
+rim grips; hand-over-wheel animation remains a separate character task.
+
+The vent insert shows mechanical condition and nitrous, plus Special charge in
+an armed room. Engine temperature stays a separate reading from condition and
+combat HP. Missing or stale telemetry displays a dash. Tapping the insert or
+the console's CAR control opens readable values. No source GLB or licensed
+binary is modified; the insert and instrument textures own their resources.
+
+The head unit provides NAV, RADIO and CAR. Its small physical screen gets
+44-pixel controls that open the existing full pages. A sufficiently large
+projection also displays the live map, actual radio track or car readings.
+Climate widgets are omitted from this integrated view. The floating map and
+radio are hidden only while the console remains usable; fallback controls
+return when the face is out of view. Camera/Pause remain at the top right and
+Comms/Get out retain their reserved space beside the pedals.
+
+Vehicle entry now waits for the same detailed model used in the world. The
+garage remains visible until the admitted player, room, vehicle and map match
+and a complete model has drawn. Readiness is checked throughout the reveal,
+including suspension during the fade. A bounded deadline and explicit retry
+or reload recover failed loading. See [the menu handoff](MENU_DESIGN.md).
+
+Wipers finish each outward-and-return cycle before adopting a new speed or
+stopping. Rain follows the whole authored front glass, and its cleared area
+uses the physical blade pivots and rubber spans. The local windshield's owned
+glass material now receives the first-person tint; updating an unused shared
+material previously left the real windshield too dark. See [weather](WEATHER.md).
+
+Validation covers camera attachment, independent steering/pedal pointers,
+foreground input ownership, profile restoration, projected fallbacks, stale
+telemetry, resource disposal, full-model readiness, and wiper geometry/cycles.
+Actual-model browser inspection is distinct from a connected staging drive.
+Physical phone/controller performance and two-client rainy entry still require
+device review; automated fixtures do not establish those results.
+
 This change follows the request to remove the persistent Actions toolbar, fix
 the world Driver camera, make the garage windows see-through, and fill the
 Wardrobe motion cards with their drawings and an internal caption.

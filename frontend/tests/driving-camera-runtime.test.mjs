@@ -82,8 +82,8 @@ test("production driving camera follows a translated and rotated vehicle across 
     };
     await frames(); report("default initial");
     close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
-    const eye = [.36 + sourceTranslation[0], 1.03 + sourceTranslation[1], -.02 + sourceTranslation[2]];
-    const forward = new THREE.Vector3(0, -.04, 20.02).normalize().toArray();
+    const eye = [.03 + sourceTranslation[0], .98 + sourceTranslation[1], -.10 + sourceTranslation[2]];
+    const forward = new THREE.Vector3(0, -Math.tan(8 * Math.PI / 180), 1).normalize().toArray();
     await act(async () => game.setState({ camera: "FIRST_PERSON" }));
     await frames(); report("first-person switch first frame");
     await t.test("entering first person places the eye in the cabin on its first frame", () => {

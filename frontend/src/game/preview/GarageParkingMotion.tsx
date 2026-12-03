@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Group } from "three";
-import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { garageParkingPose as parked, garageParkingFootprint } from "./garageParkingCamera";
 import { garageBayOpening, setGarageBayOpen } from "./garageBayMotion";
 import { GARAGE_BAY_DOORS } from "./garageDoorLayout";
@@ -13,12 +12,14 @@ import { bindParkingWake, garageDepartureAudio, readParkingInput, useGarageParki
 
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { garageParkingObstacles } from "./garageServiceLayout";
+import { GarageVehicleBoundary, LoadingGarageVehicle } from "./GarageVehicleLoading";
 
 const GarageParkedVehicle = lazy(() => import("./GarageParkedVehicle").then(module => ({ default: module.GarageParkedVehicle })));
 let retainedKey: string | undefined;
 
 export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
   const vehicle = useGarageParkingVehicle();
+  const vehicleLoadAttempt = useGarageParking(state => state.vehicleLoadAttempt);
   const layout = usePersonalGarage(state => state.layout);
   const obstacles = useMemo(() => garageParkingObstacles(layout), [layout]);
   const key = parkingKey + "/" + vehicle.model;
@@ -82,6 +83,11 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
     if (!session.driving && !phase && !dirty.current) return;
     dirty.current = false;
     const input = readParkingInput();
+    const loadedCar = host.current.getObjectByName("garage-parked-vehicle");
+    if ((session.driving || phase) && (loadedCar?.userData.model !== vehicle.model || loadedCar.userData.tier !== "full")) {
+      parked.speed = 0;
+      return;
+    }
     if (phase === "boarding" || phase === "rolling") {
       departure.current ??= new GarageDepartureDrive(parked, car.current, obstacles);
       if (!departure.current.prepare()) {
@@ -131,8 +137,8 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
     if (parked.speed || phase === "rolling" || departure.current?.planning) wake();
   }, -1.5);
   return <group name="garage-parked-car-motion" ref={host}>
-    <AssetBoundary resetKey={key} fallback={null}>
-      <Suspense fallback={null}><GarageParkedVehicle onFootprint={onFootprint} /></Suspense>
-    </AssetBoundary>
+    <GarageVehicleBoundary resetKey={`${key}/${vehicleLoadAttempt}`} model={vehicle.model}>
+      <Suspense fallback={<LoadingGarageVehicle />}><GarageParkedVehicle onFootprint={onFootprint} /></Suspense>
+    </GarageVehicleBoundary>
   </group>;
 }

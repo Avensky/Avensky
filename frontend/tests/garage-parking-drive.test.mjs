@@ -100,8 +100,17 @@ test("holding the exit sends one deployment, and canceled and failed admissions 
     const { useGarageParking: store, setParkingInput, readParkingInput } =
       await server.ssrLoadModule("/src/game/preview/garageParkingStore.ts");
     const net = await server.ssrLoadModule(fixture);
-    const receive = net.nextAttempt();
     store.getState().start();
+    const assetAttempt = store.getState().vehicleLoadAttempt;
+    setParkingInput("touch", 1, -1);
+    store.getState().failVehicleLoad("The detailed car could not load.");
+    assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
+    assert.equal(store.getState().vehicleLoadFailed, true);
+    store.getState().retryDeparture("brz");
+    assert.equal(store.getState().vehicleLoadAttempt, assetAttempt + 1);
+    assert.equal(store.getState().error, "");
+    assert.equal(net.count, 0, "retrying a failed parked model cannot spawn a car still inside the garage");
+    const receive = net.nextAttempt();
     setParkingInput("touch", 1, -1);
     assert.deepEqual(readParkingInput(), { throttle: 1, steer: -1, brake: 0 });
     const pending = store.getState().depart("brz");

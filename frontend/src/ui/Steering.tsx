@@ -19,13 +19,13 @@ const WheelRotor = memo(function WheelRotor() {
     </div>
   );
 });
-export default function Steering() {
+export default function Steering({ showStalks = true, showWheel = true }: { showStalks?: boolean; showWheel?: boolean } = {}) {
   const levers = usePreferencesStore((s) => s.hudGroups.stalks);
   const wheel = usePreferencesStore((s) => s.hudGroups.wheel);
   return (
-    <div className="wheel-assembly" aria-label="Driver steering wheel" data-wheel-visible={wheel}>
-      {levers && <ColumnStalks />}
-      {wheel && <TouchStick axis="steer" wheel>
+    <div className="wheel-assembly" aria-label="Driver steering wheel" data-wheel-visible={wheel && showWheel}>
+      {levers && showStalks && <ColumnStalks />}
+      {wheel && showWheel && <TouchStick axis="steer" wheel>
         <WheelRotor />
       </TouchStick>}
     </div>

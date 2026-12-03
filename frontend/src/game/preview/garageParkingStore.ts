@@ -5,6 +5,7 @@ import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { loadWorldEntry, reloadGameFiles, worldEntryFailure } from "../alpha/worldEntryLoading";
 import { startGarageDepartureAudio } from "./garageDepartureAudio";
 import type { ParkingInput } from "./garageParkingPhysics";
+import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
 const inputs = { keyboard: neutral(), controller: neutral(), touch: neutral() };
@@ -57,7 +58,11 @@ function sameGarageChoice() {
 type Parking = {
   departurePhase: DeparturePhase | null;
   committingDeparture: boolean;
+  departureTarget: GarageDepartureTarget | null;
   startDeparture(heroId: string, current: () => boolean): Promise<void>;
+  vehicleLoadAttempt: number;
+  vehicleLoadFailed: boolean;
+  failVehicleLoad(reason: Error | string): void;
   finishBoarding(): void;
   reachApron(): void;
   failDeparture(message: string): void;
@@ -71,7 +76,8 @@ type Parking = {
 let attempt = 0;
 export const useGarageParking = create<Parking>()((set, get) => ({
   driving: false, joining: false, error: "", reloadRequired: false, cameraView: "chase",
-  departurePhase: null, committingDeparture: false,
+  vehicleLoadAttempt: 0, vehicleLoadFailed: false,
+  departurePhase: null, committingDeparture: false, departureTarget: null,
   async startDeparture(heroId, current) {
     if (get().driving || cinematic) return;
     let exit!: () => void, fail!: (reason: Error) => void;
@@ -85,18 +91,22 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     const sameChoice = sameGarageChoice();
     const active = () => cinematic === run && current() && sameChoice();
     clearParkingInput();
-    set({ departurePhase: "boarding", committingDeparture: false, error: "", reloadRequired: false });
+    set({ departurePhase: "boarding", committingDeparture: false, departureTarget: null, error: "", reloadRequired: false,
+      vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
     invalidate?.();
     try {
       const cancelled = new Promise<undefined>(resolve => {
         run.abort.signal.addEventListener("abort", () => resolve(undefined), { once: true });
       });
-      const runtime = await Promise.race([cancelled, loadWorldEntry(run.abort.signal)]);
+      // Asset/path failures can happen while the entry module itself is still
+      // loading. Reject immediately; reaching the apron still waits for code.
+      const failed = outside.then(() => new Promise<never>(() => {}));
+      const runtime = await Promise.race([cancelled, failed, loadWorldEntry(run.abort.signal)]);
       if (!runtime || !active()) return;
       const { driveIntoOpenWorld } = runtime;
       await Promise.race([cancelled, driveIntoOpenWorld(heroId, active, {
         signal: run.abort.signal, outside,
-        commit: () => set({ committingDeparture: true }),
+        commit: departureTarget => set({ committingDeparture: true, departureTarget }),
       })]);
     } catch (error) {
       if (active()) throw error;
@@ -115,6 +125,15 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     cinematic?.exit();
   },
   failDeparture(message) { cinematic?.fail(Error(message)); },
+  failVehicleLoad(reason) {
+    const cause = reason instanceof Error ? reason : Error(reason);
+    const failure = worldEntryFailure(cause);
+    const message = failure.reloadRequired ? failure.error : typeof reason === "string" ? reason
+      : "Your vehicle could not finish loading. Try again to load the detailed car.";
+    clearParkingInput();
+    set({ vehicleLoadFailed: true, ...(get().driving ? { error: message, reloadRequired: failure.reloadRequired } : {}) });
+    cinematic?.fail(failure.reloadRequired ? cause : Error(message));
+  },
   cancelDeparture() {
     if (!get().committingDeparture) get().completeDeparture();
   },
@@ -126,13 +145,14 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     cinematic.abort.abort();
     cinematic.exit();
     cinematic = undefined;
-    set({ departurePhase: null, committingDeparture: false });
+    set({ departurePhase: null, committingDeparture: false, departureTarget: null });
     invalidate?.();
   },
   start() {
     if (get().driving || cinematic) return;
     clearParkingInput();
-    set({ driving: true, joining: false, error: "", reloadRequired: false, cameraView: "chase" });
+    set({ driving: true, joining: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase",
+      vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false });
     invalidate?.();
   },
   cycleCamera() {
@@ -147,14 +167,21 @@ export const useGarageParking = create<Parking>()((set, get) => ({
   leave() {
     ++attempt;
     clearParkingInput();
-    set({ driving: false, joining: false, committingDeparture: false, error: "", reloadRequired: false, cameraView: "chase" });
+    set({ driving: false, joining: false, committingDeparture: false, departureTarget: null, error: "", reloadRequired: false, cameraView: "chase", vehicleLoadFailed: false });
     invalidate?.();
   },
   clearError() { set({ error: "", reloadRequired: false }); },
   retryDeparture(heroId) {
     if (!get().driving || get().joining || !get().error) return;
-    if (get().reloadRequired) { clearParkingInput(); reloadGameFiles(); }
-    else void get().depart(heroId);
+    if (get().reloadRequired) { clearParkingInput(); reloadGameFiles(); return; }
+    if (get().vehicleLoadFailed) {
+      // Loading the parked car is separate from crossing the garage shutter.
+      // Retrying its art must not admit/spawn a vehicle still inside the bay.
+      set({ vehicleLoadAttempt: get().vehicleLoadAttempt + 1, vehicleLoadFailed: false, error: "", reloadRequired: false });
+      invalidate?.();
+      return;
+    }
+    void get().depart(heroId);
   },
   async depart(heroId) {
     if (!get().driving || get().joining) return;
@@ -167,7 +194,7 @@ export const useGarageParking = create<Parking>()((set, get) => ({
     try {
       const { driveIntoOpenWorld } = await loadWorldEntry();
       if (current()) await driveIntoOpenWorld(heroId, current, undefined,
-        () => set({ committingDeparture: true }));
+        departureTarget => set({ committingDeparture: true, departureTarget }));
     } catch (error) {
       if (current()) set(worldEntryFailure(error));
     } finally {

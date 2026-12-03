@@ -6,6 +6,35 @@ lever has its own latch.
 
 ## Shared world
 
+### FR-S integrated Driver view
+
+The BRZ/FR-S Driver camera places the physical steering wheel on the left and
+the center vent gauges near the middle in landscape. Drag the wheel to steer;
+the gas and brake keep independent touch pointers. Hold its hub for the horn.
+Tap the light, wiper or cruise stalk to open its existing controls. The native
+speed/RPM cluster follows confirmed car telemetry.
+
+The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
+room, **Special**. Condition is mechanical condition, not combat HP. Coolant
+temperature remains a separate engine reading. Tap the gauges or **CAR** for
+larger readable values; unavailable or stale values show a dash.
+
+The center head unit has **NAV**, **RADIO** and **CAR**. On phones these open
+the full GPS, radio and vehicle pages. Larger projected screens can also show
+the current readout. Climate controls are omitted in this view. Map/radio and
+steering fallbacks remain available if their physical targets leave the view.
+Instrument settings retain the integrated-view and center-console switches.
+An explicitly saved camera profile takes priority until it is reset.
+
+Wiper positions are **OFF**, **INT**, **LO** and **HI**. The upper momentary
+position is **MIST**; hold Wash for fluid and wiping, then release for two
+follow-up passes. INT's interval ring changes the pause between complete
+passes. **Auto** is a separate game assist. A started pass returns to park
+before Off or a new speed takes effect. These controls follow the wiper layout
+in the [official FR-S owner's manual](https://assets.sia.toyota.com/publications/en/om-s/OM18042U/pdf/OM18042U.pdf).
+The game's interval timing and cycle duration are tuning values, not claimed
+factory specifications.
+
 | Action | Default keyboard | Standard controller | On-screen action |
 | --- | --- | --- | --- |
 | Accelerate | W | RT | Accelerator pedal |

@@ -159,6 +159,29 @@ test("ordinary admission errors keep Retry and do not become a reload or change 
   f.preserved();
 });
 
+test("a failed parked-vehicle chunk reports Reload even while departure code is pending", async t => {
+  const f = await setup(t, { blocked: true });
+  f.ui.getState().setActiveMenuIndex(0);
+  f.ui.getState().activateActiveMenuSelection();
+  await f.started();
+  f.parking.getState().failVehicleLoad(new TypeError(reportedFailure));
+  for (let i = 0; i < 500 && f.ui.getState().mainWorldJoining; i++) await nextTurn();
+  assert.equal(f.ui.getState().mainWorldJoining, false);
+  assert.equal(f.ui.getState().mainWorldReloadRequired, true);
+  assert.match(f.ui.getState().mainWorldError, /Reload the game/);
+  assert.equal(f.parking.getState().departurePhase, null);
+  f.fixture.resolve(); await nextTurn(); await nextTurn();
+  assert.deepEqual(f.fixture.calls, [], "a late entry module cannot revive the failed vehicle request");
+
+  f.parking.getState().start();
+  f.parking.getState().failVehicleLoad(new TypeError(reportedFailure));
+  assert.equal(f.parking.getState().reloadRequired, true);
+  f.parking.getState().retryDeparture("sierra");
+  assert.equal(f.reloads(), 1, "manual Retry uses explicit Reload for a cached chunk rejection");
+  assert.deepEqual(f.fixture.calls, []);
+  f.preserved();
+});
+
 test("cancel during code loading ends boarding immediately and a late module cannot admit", async t => {
   const f = await setup(t, { blocked: true });
   const entry = f.parking.getState().startDeparture("sierra", () => true);

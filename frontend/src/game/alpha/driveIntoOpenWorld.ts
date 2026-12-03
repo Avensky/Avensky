@@ -9,11 +9,13 @@ import { admitOpenWorld } from "../social/navigation";
 import { garageAdmission } from "../social/garageAdmission";
 import { preloadGarageDestination } from "./preloadGarageDestination";
 import { deploySelectedHero } from "./sessionActions";
+import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 
 /** Keep the garage visible until the Harbor confirms the car the player just drove through the door. */
-type GarageCinematic = { signal: AbortSignal; outside: Promise<void>; commit: () => void };
-export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic, onManualSpawn?: () => void) {
-  if (!HEROES.some(hero => hero.id === heroId)) throw Error("Choose an available garage vehicle.");
+type GarageCinematic = { signal: AbortSignal; outside: Promise<void>; commit: (target: GarageDepartureTarget) => void };
+export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boolean, cinematic?: GarageCinematic, onManualSpawn?: (target: GarageDepartureTarget) => void) {
+  const hero = HEROES.find(item => item.id === heroId);
+  if (!hero) throw Error("Choose an available garage vehicle.");
   const player = useSocialStore.getState().view?.profile;
   const current = () => {
     const profile = useSocialStore.getState().view?.profile;
@@ -40,12 +42,16 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     useAlphaStore.getState().chooseMode("sandbox");
     useSelectionStore.setState({ mapIndex });
     useAlphaStore.getState().chooseHero(heroId);
-    cinematic?.commit();
+    const target: GarageDepartureTarget = {
+      worldId: world.id, map: world.map, playerId: useNetworkStore.getState().playerId ?? "", vehicle: hero.vehicle,
+      ownerId: player!.id, careerId: player!.active_character_id,
+    };
+    cinematic?.commit(target);
     const reduced = usePreferencesStore.getState().reducedMotion ||
       (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     entered = await deploySelectedHero({
       worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
-      driverView: !!cinematic && !reduced, onSpawnReady: onManualSpawn,
+      driverView: !!cinematic && !reduced, onSpawnReady: onManualSpawn ? () => onManualSpawn(target) : undefined,
     }) === true;
   } finally {
     lease?.finish(entered);

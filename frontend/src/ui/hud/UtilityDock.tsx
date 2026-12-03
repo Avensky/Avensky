@@ -8,6 +8,8 @@ import { ConsoleDisplay } from "../Cockpit/ConsoleDisplay";
 import { ClimatePanel } from "../Cockpit/ClimatePanel";
 import { CabinPerformance } from "./CabinPerformance";
 import { HazardButton } from "../Cockpit/HazardButton";
+import { useDriverCockpit } from "../../vehicles/cockpit/cockpitProjection";
+import { useCockpitView } from "../Cockpit/cockpitView";
 
 import { observeHudLayout, setHudStyle } from "./observeHudLayout";
 import "./utilityDock.css";
@@ -25,13 +27,17 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
   const radio = useHudPanelsStore((state) => state.radio);
   const displayTab = useHudPanelsStore((state) => state.displayTab);
   const climate = useHudPanelsStore((state) => state.climate);
+  const integrated = useDriverCockpit(state => state.active);
+  const consoleReady = useDriverCockpit(state => state.console);
+  const consoleEnabled = useCockpitView(state => state.centerConsole);
+  const inConsole = !walking && consoleReady && consoleEnabled;
   const toggle = useHudPanelsStore.getState().toggle;
-  const showMap = !walking && groups.minimap;
+  const showMap = !walking && groups.minimap && !inConsole;
   const mapOpen = showMap && map;
-  const showRadio = !walking && groups.display,
+  const showRadio = !walking && groups.display && !inConsole,
     showMissions = groups.missions,
     showDisplay = showRadio || showMissions,
-    showClimate = !walking && groups.climate;
+    showClimate = !walking && groups.climate && !integrated;
   const inlinePerformance = !walking && groups.performance && showClimate && climate && climateSize === "compact";
   const separatePerformance = !walking && groups.performance && (!showClimate || (climate && climateSize === "full"));
   const missionsOpen = showMissions && radio && (!showRadio || displayTab === "missions");
@@ -42,7 +48,7 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
     // poll geometry; gauges, the score and corner actions own space before
     // the utility column. Pause and the driving actions own their own space.
     const upperTargets = () => [...hud.querySelectorAll('.hud-top-left,.instrument-hud,.teammate-hud,.hub-target'), ...document.querySelectorAll('.ctf-match-hud,.gameplay-header')];
-    const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions,.drive-comms-slot,.hub-comms-slot,.hub-actions,.hub-move-stick,.hub-quest-dialogue')];
+    const physicalTargets = () => [...hud.querySelectorAll('.mechanical-shifter,.mechanical-handbrake,.driving-pedals,.wheel-hud,.world-cockpit-wheel,.world-cockpit-console,.ignition-hud,.console-foot-controls > .hud-group,.turret-aim-module,.turret-actions,.drive-comms-slot,.hub-comms-slot,.hub-actions,.hub-move-stick,.hub-quest-dialogue')];
     const readTargets = () => [element, ...upperTargets(), ...physicalTargets()];
     let baseline = 8;
     const resetBaseline = () => {
@@ -88,7 +94,7 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
     window.addEventListener('resize', resetBaseline);
     const stop = observeHudLayout(hud, readTargets, measure, hud.parentElement ?? hud);
     return () => {stop();window.removeEventListener('resize', resetBaseline);};
-  }, [groups, radio, climate, climateSize, match, walking, missionsOpen]);
+  }, [groups, radio, climate, climateSize, match, walking, missionsOpen, integrated, inConsole]);
   if (!showMap && !showDisplay && !showClimate && !separatePerformance && (walking || !groups.hazards)) return null;
   return (
     <aside

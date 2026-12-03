@@ -3,6 +3,7 @@ import {brzWheelAxle} from "./tools/brzWheelAxle";
 import { measuredWheelHub } from "./tools/vehicleVisualRig";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
+import { BrzDriverCockpit } from "./cockpit/BrzDriverCockpit";
 // Brz.tsx
 
 import {
@@ -16,13 +17,12 @@ import type { PropsWithChildren } from "react";
 import {
   Group,
   Mesh,
-  Color,
   MathUtils,
   Quaternion,
   Vector3,
   Object3D,
 } from "three";
-import { sharedGlassMaterial } from "./tools/createGlassMaterialFactory";
+import { updateVehicleGlass } from "./tools/vehicleMaterials";
 import { useFrame } from "@react-three/fiber";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 
@@ -93,10 +93,6 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
   { children, entityId },
   ref,
 ) {
-  // Tint colors for first-person and exterior views
-  const tintFirstPerson = new Color(0xffffff); // Clear tint for first-person view
-  const tintExterior = new Color(0x556677); // Blue-gray tint (customize as needed)
-
   const { scene } = useAssetGLTF(MODEL_PATH); // Load the car model
   const isVehiclePreview = useUIStore(
     (state) =>
@@ -106,7 +102,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
   const visualGroupRef = useRef<Group>(null!);
 
   // Allow parent components to access the car group ref
-  useLiveAppearance(visualGroupRef, "brz", entityId);
+  const glassMaterials = useLiveAppearance(visualGroupRef, "brz", entityId);
   useImperativeHandle(ref, () => vehicleGroupRef.current, []);
 
   // One completed backend timeline drives both the body and world-space wheels.
@@ -227,25 +223,8 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     });
 
     if (id === localPlayerId) {
-      const isFirstPerson = camMode === "FIRST_PERSON";
-      const targetOpacity = isFirstPerson ? 0.1 : 0.4;
-      const targetIOR = isFirstPerson ? 1.0 : 6.5;
-      const targetColor = isFirstPerson ? tintFirstPerson : tintExterior;
-      const transitionSpeed = 3.0;
-      const t = delta / transitionSpeed;
-
-      sharedGlassMaterial.opacity = MathUtils.lerp(
-        sharedGlassMaterial.opacity,
-        targetOpacity,
-        t,
-      );
-
-      sharedGlassMaterial.ior = MathUtils.lerp(
-        sharedGlassMaterial.ior,
-        targetIOR,
-        t,
-      );
-      sharedGlassMaterial.color.lerp(targetColor, t);
+      updateVehicleGlass(glassMaterials.current, camMode === "FIRST_PERSON",
+        1 - Math.exp(-8 * Math.max(0, delta)));
     }
   });
 
@@ -254,6 +233,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       <group ref={vehicleGroupRef}>
         <group ref={visualGroupRef}>
           <primitive object={vehicleVisualRoot} />
+          {!isVehiclePreview && <BrzDriverCockpit model={vehicleVisualRoot} entityId={entityId} />}
         </group>
         {isVehiclePreview &&
           wheels.map((wheel, i) =>

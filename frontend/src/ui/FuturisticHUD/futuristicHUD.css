@@ -227,6 +227,18 @@
 .future-identity .barrage-trigger:disabled {pointer-events:none;}
 .barrage-time {position:absolute;top:6%;left:6%;padding:1px 3px;color:white;background:#171d24;font:700 10px/1 system-ui;}
 
+/* The native cockpit owns the instruments. Only combat health and a missing
+   ability-deck action stay in this compact, independently placed strip. */
+.driving-hud .center-combat-dock[data-integrated=true] {max-width:260px;}
+.driving-hud .futuristic-hud[data-cockpit=true] {display:flex;align-items:center;gap:8px;width:100%;max-width:100%;padding:6px 8px;}
+.driving-hud .futuristic-hud[data-cockpit=true] .future-resources {flex:1;min-width:0;width:auto;}
+.driving-hud .futuristic-hud[data-cockpit=true] .future-resources:empty {display:none;}
+.cockpit-ultimate-action {flex:none;}
+.cockpit-ultimate-action .barrage-action {position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:56px;min-height:44px;padding:5px 7px;border:1px solid #566879;border-radius:4px;background:#101a24;color:#f1d49b;font:700 9px/1 system-ui;pointer-events:auto;}
+.cockpit-ultimate-action .barrage-action:disabled {opacity:.5;}
+.cockpit-ultimate-action .barrage-action:focus-visible {outline:2px solid #dfb66e;outline-offset:2px;}
+.cockpit-ultimate-action .cooldown-clock {width:30px;height:30px;}
+
 @media (forced-colors:none) {
   html:not([data-high-contrast=true]) .driving-hud[data-futuristic=true][data-low-detail=false] {
     --aim-thread:color-mix(in srgb,var(--app-accent) 66%,#546069);

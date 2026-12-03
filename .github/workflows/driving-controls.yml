@@ -10,6 +10,18 @@ on:
       - "frontend/src/store/missions/**"
       - "frontend/src/ui/Cockpit/MissionApps.tsx"
       - "frontend/src/ui/Cockpit/ConsoleDisplay.tsx"
+      - "frontend/src/ui/Cockpit/**"
+      - "frontend/src/ui/Steering.tsx"
+      - "frontend/src/ui/FuturisticHUD/**"
+      - "frontend/src/ui/Minimap/Minimap.tsx"
+      - "frontend/src/vehicles/cockpit/**"
+      - "frontend/src/vehicles/Brz.tsx"
+      - "frontend/src/vehicles/cosmetics/useLiveAppearance.ts"
+      - "frontend/src/vehicles/tools/vehicleMaterials.ts"
+      - "frontend/src/worldBuilder/vehicleEditor/vehicleEditorStore.ts"
+      - "frontend/src/effects/DriverWindshield.tsx"
+      - "frontend/src/effects/windshield.ts"
+      - "frontend/src/effects/windshieldSurface.ts"
       - "frontend/src/store/preferences/keyBindings.ts"
       - "frontend/src/store/preferences/preferencesStore.ts"
       - "frontend/src/store/menus/**"
@@ -39,6 +51,7 @@ on:
       - "frontend/src/game/preview/prepareGarageFleetVehicle.ts"
       - "frontend/src/game/preview/garageDriveMotion.ts"
       - "frontend/src/game/preview/garageStations.ts"
+      - "frontend/src/game/preview/brzHardware.ts"
       - "frontend/src/game/characters/garageEmotes.ts"
       - "frontend/src/game/preview/RosterGaragePreview.tsx"
       - "frontend/src/effects/Cameras.tsx"
@@ -71,6 +84,14 @@ on:
       - "frontend/tests/controller-drive.test.mjs"
       - "frontend/tests/mobile-driver-station.test.mjs"
       - "frontend/tests/cockpit-instruments.test.mjs"
+      - "frontend/tests/driver-cockpit.test.mjs"
+      - "frontend/tests/world-cockpit-controls.test.mjs"
+      - "frontend/tests/cockpit-canvas-gauges.test.mjs"
+      - "frontend/tests/wiper-controls.test.mjs"
+      - "frontend/tests/weather-wipers.test.mjs"
+      - "frontend/tests/weather-windshield-surface.test.mjs"
+      - "frontend/tests/driver-glass.test.mjs"
+      - "frontend/tests/futuristic-hud.test.mjs"
       - "frontend/tests/independent-hud.test.mjs"
       - "frontend/tests/tank-controls.test.mjs"
       - "frontend/tests/tank-weapons.test.mjs"
@@ -107,6 +128,14 @@ jobs:
           tests/controller-drive.test.mjs
           tests/mobile-driver-station.test.mjs
           tests/cockpit-instruments.test.mjs
+          tests/driver-cockpit.test.mjs
+          tests/world-cockpit-controls.test.mjs
+          tests/cockpit-canvas-gauges.test.mjs
+          tests/wiper-controls.test.mjs
+          tests/weather-wipers.test.mjs
+          tests/weather-windshield-surface.test.mjs
+          tests/driver-glass.test.mjs
+          tests/futuristic-hud.test.mjs
           tests/independent-hud.test.mjs
           tests/harbor-quest-controls.test.mjs
           tests/uri-prologue-controls.test.mjs

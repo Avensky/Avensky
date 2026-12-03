@@ -650,6 +650,13 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await point(label, "pointerup", 100 + i);
           await click(label);
           assert.equal(by(label).dataset.held, "false");
+          if (label === "Wiper and washer stalk") {
+            assert.equal(ui.getState().overlay, "cockpit");
+            assert.equal(ui.getState().cockpitTab, "wipers");
+            // The cap now opens the full controls; return to driving before
+            // the next control so this test does not leave a foreground owner.
+            await act(async () => ui.getState().closeOverlay());
+          }
         }
         await point("Cruise control stalk", "pointerdown", 104);
         await point("Cruise control stalk", "pointercancel", 104);
@@ -739,10 +746,11 @@ test("cockpit instruments keep input, display and audio updates independent", as
       },
     );
     await t.test(
-      "cruise and washer direction targets remain pulled until release and cancel held actions on pause",
+      "cruise and MIST retain contact while the washer hold cancels on release and pause",
       async () => {
-        const { ColumnStalks } = await load("ui/Cockpit/ColumnStalks.tsx");
-        await render(h(ColumnStalks));
+        const { ColumnStalks } = await load("ui/Cockpit/ColumnStalks.tsx"),
+          { WipersPanel } = await load("ui/Cockpit/panels/WipersPanel.tsx");
+        await render(h("div", null, h(ColumnStalks), h(WipersPanel)));
         const point = async (label, type, id) =>
           act(async () => {
             const e = new Event(type, { bubbles: true, cancelable: true });
@@ -785,32 +793,52 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(actuator.dataset.detent, "0");
           assert.equal(timers.size, 0);
           await point("Wiper and washer stalk up", "pointerdown", 82);
+          const mist = input.getState().input.cockpit_mask;
+          assert.equal((mist >>> 24) & 15, 10, "up requests MIST");
           assert.equal(
-            unpackCockpit(input.getState().input.cockpit_mask).washer,
-            true,
+            unpackCockpit(mist).washer,
+            false,
+            "single wipe never turns on the washer",
           );
           assert.equal(
             by("Wiper and washer stalk").closest(".stalk-actuator").dataset
               .detent,
             "1",
           );
-          assert.equal(timers.size, 0, "held washer needs no repeated timeout");
+          assert.equal(timers.size, 0, "holding MIST must not repeat the command");
+          await act(async () => fresh());
+          assert.equal(input.getState().input.cockpit_mask, mist);
           await point("Wiper and washer stalk up", "pointerup", 82);
+          assert.equal(input.getState().input.cockpit_mask, mist, "release does not issue a second wipe");
+          assert.equal(
+            by("Wiper and washer stalk").closest(".stalk-actuator").dataset.detent,
+            "0",
+          );
+          await point("Hold to wash windshield", "pointerdown", 83);
+          assert.equal(
+            unpackCockpit(input.getState().input.cockpit_mask).washer,
+            true,
+          );
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "true");
+          assert.equal(timers.size, 0, "held washer needs no repeated timeout");
+          await point("Hold to wash windshield", "pointerup", 83);
           assert.equal(
             unpackCockpit(input.getState().input.cockpit_mask).washer,
             false,
           );
-          await point("Wiper and washer stalk up", "pointerdown", 83);
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "false");
+          await point("Hold to wash windshield", "pointerdown", 84);
+          await point("Cruise control stalk up", "pointerdown", 85);
+          assert.equal(actuator.dataset.detent, "1");
+          assert.equal(timers.size, 1, "cruise repeat owns the only timeout");
           await act(async () => ui.setState({ overlay: "pause" }));
           assert.equal(
             unpackCockpit(input.getState().input.cockpit_mask).washer,
             false,
           );
-          assert.equal(
-            by("Wiper and washer stalk").closest(".stalk-actuator").dataset
-              .detent,
-            "0",
-          );
+          assert.equal(by("Hold to wash windshield").getAttribute("aria-pressed"), "false");
+          assert.equal(actuator.dataset.detent, "0");
+          assert.equal(timers.size, 0);
           await act(async () => ui.setState({ overlay: null }));
         } finally {
           window.setTimeout = later;
