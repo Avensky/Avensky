@@ -133,8 +133,10 @@ python scripts/hair/curves/capture.py --actor /private/vesper-full.glb --top /pr
 `village_braid.py` reproduces the reviewed **Classic Braid** (`Village_Braid_01`)
 from the pinned private Vesper actor that contains Hair20, Face4 and their original
 materials. The source hair has an open crown beneath its separate bonnet. The
-recipe fits 33 overlapping tresses to the actual Face4 scalp and uses the original
-hair atlas. It requires Python 3, NumPy and SciPy; none is a runtime dependency.
+recipe first reproduces the published crown repair, then adds ten overlapping
+tresses behind the ears and into the nape. Both stages follow the actual Face4
+scalp and use the original hair atlas. It requires Python 3, NumPy and SciPy;
+none is a runtime dependency.
 
 ```sh
 python3 scripts/hair/village_braid.py \
@@ -144,25 +146,39 @@ python3 -m unittest discover -s scripts/hair -p 'test_village_braid.py' -v
 ```
 
 The input and output digests are pinned in the recipe. The resulting GLB is
-1,494,888 bytes, with one hair primitive, 8,741 triangles and the original
-88-joint bind. It adds 1,287 vertices and 1,584 triangles. A feathered correction
-settles 339 original vertices at the rear bonnet cut, with a maximum displacement
-of 10.667 mm. The visible front, face locks and long braid remain exact. Original
-UVs, topology, skin weights and the three atlas images are preserved. Two tiny
-crown cards are protected from the correction to avoid folding their tips.
+1,519,728 bytes, with one hair primitive, 9,141 triangles and the original
+88-joint bind. The ear/nape pass appends 330 vertices and 400 triangles while
+preserving all 16,729 vertices and 8,741 triangles of the published crown repair,
+including every vertex attribute. It adds no material or texture.
+
+The crown stage adds 1,287 vertices and 1,584 triangles, and its feathered
+correction settles 339 original vertices at the rear bonnet cut with a maximum
+displacement of 10.667 mm. The visible front, face locks and long braid remain
+exact. Original UVs, topology, skin weights and the three atlas images are
+preserved. Two tiny crown cards are protected to avoid folding their tips.
+
+The local ear/nape stage uses the authored back-scalp islands rather than the
+exposed ear surface. Roots interpolate the scalp's normals and skin weights;
+the tapered ends follow a monotonic path into actual braid-root triangles.
+Each tip shares one attachment weight across its width, preventing small tip
+triangles from shearing during head motion. The first root row is buried
+slightly and uses feathered atlas pixels to soften the leading edge.
 
 Keep the input, derived GLB and receipt outside this public checkout. The fitter
 rejects a different source, a changed result, public-repository output paths and
 overwriting different output bytes. A receipt records the exact changed original
 indices and geometry checks. Rebuilding the private source reproduced the
-reviewed output digest; its independent audit found no added degenerate or
-reversed triangles and no changes outside the bounded rear-cut region.
+reviewed output digest. The independent audit verifies exact preservation of
+the published hair, skeleton and textures, plus zero new degenerate or reversed
+triangles at rest, opposing 35-degree head turns, and +18/-15-degree head tilts.
 
 The separate `natural` hairstyle retains the bonnet and existing saved behavior.
 The fitted variant uses the shared dye renderer and the same Top 03 nape bend.
 Its published card uses the final GLB, Warm Chestnut and white Top 05. The
 [staging review](../../docs/STAGING_HAIR_PREVIEW.md#classic-braid) records head
-turns, head tilt and clothing checks. A close-up layered join and small strand
-alpha gaps remain visible; physical-phone appearance and frame timing remain
-open. Publish only the matching private GLB through the existing wardrobe
-publisher with `--only Village_Braid_01`.
+turns, head tilt and clothing checks. A small scalloped strand edge remains
+behind the ears, with some exposed lower-hairline samples; physical-phone
+appearance and frame timing remain open. For this replacement, publish the
+reviewed pending revision with `--pending --only Village_Braid_01`, verify both
+private copies, then promote its exact digest and portrait. The existing
+runtime catalog remains on the previous model until that verification succeeds.

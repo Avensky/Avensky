@@ -28,6 +28,7 @@ on:
     paths:
       - scripts/assets/upload-recipient.pem
       - .github/workflows/wardrobe-upload.yml
+      - packages/wardrobe-catalog/pending-wardrobe.json
 
 permissions: {}
 
