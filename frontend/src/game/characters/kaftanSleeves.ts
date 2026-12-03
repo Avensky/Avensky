@@ -6,7 +6,7 @@ import { rebuildShortSkirtFabricNormals as rebuildClothNormals } from "./shortSk
 type Edge = { a: number; b: number; inside: number };
 
 /** Account for UV duplicates without welding the authored attributes. */
-function clothTopology(geometry: BufferGeometry) {
+function clothTopology(geometry: BufferGeometry, preserveUvs = false) {
   const position = geometry.getAttribute("position"), index = geometry.getIndex();
   if (!position || !index) return;
   const keys = new Map<string, number>(), vertices = new Uint32Array(position.count);
@@ -24,7 +24,8 @@ function clothTopology(geometry: BufferGeometry) {
       const key = a < b ? `${a},${b}` : `${b},${a}`;
       const edge = edges.get(key);
       if (edge) edge.count++;
-      else edges.set(key, { a, b, inside: face[(j + 2) % 3], count: 1 });
+      else edges.set(key, { a: preserveUvs ? face[j] : a, b: preserveUvs ? face[(j + 1) % 3] : b,
+        inside: face[(j + 2) % 3], count: 1 });
     }
   }
   return { boundary: [...edges.values()].filter(edge => edge.count === 1) };
@@ -109,19 +110,110 @@ function outerCuff(source: BufferGeometry, fabric: BufferGeometry, fitted: Buffe
   if (indices) fitted.setIndex(indices);
 }
 
+/** A few inner bell corners were exported on the pelvis/spine, beside arm-bound cloth. */
+function releaseBellAnchors(mesh: SkinnedMesh) {
+  const geometry = mesh.geometry, position = geometry.getAttribute("position");
+  const joints = geometry.getAttribute("skinIndex"), weights = geometry.getAttribute("skinWeight");
+  const armSide = mesh.skeleton.bones.map(bone =>
+    /^(upperarm|lowerarm|hand)(?:_twist_\d+)?_l$/.test(bone.name) ? 1
+      : /^(upperarm|lowerarm|hand)(?:_twist_\d+)?_r$/.test(bone.name) ? -1 : 0);
+  const donors: { vertex: number; point: Vector3; side: number }[] = [];
+  const anchors: { vertex: number; point: Vector3; side: number }[] = [];
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    if (position.getY(vertex) >= 1.18) continue;
+    const point = new Vector3().fromBufferAttribute(position, vertex), side = Math.sign(point.x);
+    let arm = 0;
+    for (let c = 0; c < 4; c++) {
+      if (armSide[joints.getComponent(vertex, c)] === side) arm += weights.getComponent(vertex, c);
+    }
+    if (arm > .9999) donors.push({ vertex, point, side });
+    else if (arm < .999) anchors.push({ vertex, point, side });
+  }
+  for (const anchor of anchors) {
+    const nearby = donors.filter(donor => donor.side === anchor.side)
+      .map(donor => ({ vertex: donor.vertex, distance: donor.point.distanceToSquared(anchor.point) }))
+      .filter(donor => donor.distance < .04 * .04)
+      .sort((a, b) => a.distance - b.distance).slice(0, 4);
+    if (!nearby.length) continue;
+    const total = nearby.reduce((sum, donor) => sum + 1 / Math.max(donor.distance, 1e-8), 0);
+    const amount = 1 - MathUtils.smoothstep(anchor.point.y, 1.14, 1.18), skin = new Map<number, number>();
+    for (const donor of nearby) addSkin(skin, geometry, donor.vertex, amount / (Math.max(donor.distance, 1e-8) * total));
+    // Keep the local elbow blend. Assigning every straggler to the forearm
+    // would introduce a new crease where its neighbors still use the upper arm.
+    blendGownSkin(geometry, anchor.vertex, skin, 1 - amount);
+  }
+}
+
 function attachCuffWeights(source: BufferGeometry, fitted: BufferGeometry, fabricSource: BufferGeometry, fabric: BufferGeometry) {
-  const edges = clothTopology(fabricSource)?.boundary.filter(({ a, b }) =>
+  const edges = clothTopology(fabricSource, true)?.boundary.filter(({ a, b }) =>
     fabricSource.getAttribute("position").getY(a) < 1.17 && fabricSource.getAttribute("position").getY(b) < 1.17);
-  if (!edges?.length) return;
-  const point = new Vector3(), position = source.getAttribute("position");
-  for (let i = 0; i < position.count; i++) {
-    point.fromBufferAttribute(position, i);
-    const sample = edgeSample(point, fabricSource, edges);
-    if (!sample || sample.distance > .08) continue;
+  const boundary = clothTopology(fitted, true)?.boundary, index = fitted.getIndex();
+  const uv = source.getAttribute("uv"), fabricUv = fabricSource.getAttribute("uv");
+  if (!edges?.length || !boundary || !index || !uv || !fabricUv) return;
+  const position = source.getAttribute("position"), fabricPosition = fabricSource.getAttribute("position"), point = new Vector3();
+  const used = [...new Set(index.array)];
+  for (const side of [1, -1]) {
+    const vertices = used.filter(vertex => Math.sign(position.getX(vertex)) === side);
+    if (!vertices.length) continue;
+    const minV = Math.min(...vertices.map(vertex => uv.getY(vertex))), maxV = Math.max(...vertices.map(vertex => uv.getY(vertex)));
+    const midV = (minV + maxV) * .5;
+    // V crosses the authored band width; U follows its closed opening. Only
+    // the low-V boundary is sewn to fabric. The free edge can be 5 cm away.
+    const sewn = new Set(boundary.filter(({ a, b }) => Math.sign(position.getX(a)) === side
+      && uv.getY(a) < midV && uv.getY(b) < midV).flatMap(({ a, b }) => [a, b]));
+    const sideEdges = edges.filter(({ a }) => Math.sign(fabricPosition.getX(a)) === side);
+    const samples: { u: number; skin: Map<number, number> }[] = [];
+    for (const vertex of sewn) {
+      const u = uv.getX(vertex), aligned: Edge[] = [];
+      let uvDistance = Infinity;
+      for (const edge of sideEdges) {
+        const a = fabricUv.getX(edge.a), b = fabricUv.getX(edge.b);
+        if (Math.abs(a - b) < 1e-8) continue;
+        const distance = Math.max(Math.min(a, b) - u, u - Math.max(a, b), 0);
+        if (distance < uvDistance - 1e-8) { aligned.length = 0; uvDistance = distance; }
+        if (distance <= uvDistance + 1e-8) aligned.push(edge);
+      }
+      point.fromBufferAttribute(position, vertex);
+      const nearest = edgeSample(point, fabricSource, sideEdges);
+      let sample = edgeSample(point, fabricSource, aligned) ?? nearest;
+      // Coarse mobile UV segments can miss a close physical seam. Preserve
+      // that attachment instead of pulling it to a distant part of the arc.
+      if (nearest && sample && sample.distance > nearest.distance + .005) sample = nearest;
+      if (!sample) continue;
+      const skin = new Map<number, number>();
+      addSkin(skin, fabric, sample.edge.a, 1 - sample.along);
+      addSkin(skin, fabric, sample.edge.b, sample.along);
+      samples.push({ u, skin });
+    }
+    samples.sort((a, b) => a.u - b.u);
+    if (samples.length < 2) continue;
+    for (const vertex of vertices) {
+      const u = uv.getX(vertex);
+      let a = samples[0], b = samples[samples.length - 1];
+      if (u <= a.u) b = a;
+      else if (u >= b.u) a = b;
+      else for (let i = 0; i + 1 < samples.length; i++) {
+        if (u >= samples[i].u && u <= samples[i + 1].u) { a = samples[i]; b = samples[i + 1]; break; }
+      }
+      const along = a === b ? 0 : (u - a.u) / Math.max(b.u - a.u, 1e-8), skin = new Map<number, number>();
+      for (const [joint, weight] of a.skin) skin.set(joint, weight * (1 - along));
+      for (const [joint, weight] of b.skin) skin.set(joint, (skin.get(joint) ?? 0) + weight * along);
+      blendGownSkin(fitted, vertex, skin, 0);
+    }
+  }
+  // Keep the two UV ends of the closed band sewn without welding its shading.
+  const twins = new Map<string, number[]>();
+  for (const vertex of used) {
+    const key = [position.getX(vertex), position.getY(vertex), position.getZ(vertex)]
+      .map(value => Math.round(value * 1e5)).join(",");
+    const group = twins.get(key);
+    if (group) group.push(vertex); else twins.set(key, [vertex]);
+  }
+  for (const group of twins.values()) {
+    if (group.length < 2) continue;
     const skin = new Map<number, number>();
-    addSkin(skin, fabric, sample.edge.a, 1 - sample.along);
-    addSkin(skin, fabric, sample.edge.b, sample.along);
-    blendGownSkin(fitted, i, skin, 0);
+    for (const vertex of group) addSkin(skin, fitted, vertex, 1 / group.length);
+    for (const vertex of group) blendGownSkin(fitted, vertex, new Map(skin), 0);
   }
 }
 
@@ -151,7 +243,9 @@ function hangBellSleeves(meshes: readonly SkinnedMesh[]) {
       const belowArm = elbow.y + MathUtils.clamp(along, 0, 1) * axis.y - y;
       const free = MathUtils.smoothstep(belowArm, .028, .085) * MathUtils.smoothstep(along, -.5, 0);
       if (free <= .0001) continue;
-      const drop = MathUtils.clamp((belowArm - .030) / maxDrop, 0, 1), helper = rig.bones.length + side;
+      // Full gravity over-pulls the folded opening during a hand raise. Retain
+      // forearm support for its relief while the lower folds still hang down.
+      const drop = .65 * MathUtils.clamp((belowArm - .030) / maxDrop, 0, 1), helper = rig.bones.length + side;
       blendGownSkin(geometry, i, new Map([[forearm, free * (1 - drop)], [helper, free * drop]]), 1 - free);
     }
   }
@@ -181,10 +275,10 @@ export function fitKaftanSleeves(meshes: readonly SkinnedMesh[], sources: Readon
   fitted.computeBoundingSphere();
   fabric.geometry = fitted;
   geometries.push(fitted);
+  if (style === "04") releaseBellAnchors(fabric);
   if (style === "04" && trim && trimSource && trim.geometry.hasAttribute("skinIndex") && trim.geometry.hasAttribute("skinWeight")) {
     const binding = trim.geometry.clone();
     outerCuff(trimSource, fabricSource, binding);
-    attachCuffWeights(trimSource, binding, fabricSource, fitted);
     rebuildClothNormals(trimSource, binding);
     binding.computeBoundingBox();
     binding.computeBoundingSphere();
@@ -193,6 +287,11 @@ export function fitKaftanSleeves(meshes: readonly SkinnedMesh[], sources: Readon
     cuffs.push(trim);
   }
   const release = style === "04" ? hangBellSleeves(cuffs) : undefined;
+  // The binding follows the final fabric field. Recomputing gravity separately
+  // on its offset rim leaves a visibly different drop along the same seam.
+  if (style === "04" && cuffs.length > 1 && trim && trimSource) {
+    attachCuffWeights(trimSource, trim.geometry, fabricSource, fitted);
+  }
   let active = true;
   return { geometries, disposeCuffs() { if (active) { active = false; release?.(); } } };
 }

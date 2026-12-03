@@ -81,8 +81,72 @@ function contourField(body: BufferGeometry, fabric: BufferGeometry): Offset | un
   };
 }
 
+/** Fair 01's broad hip foundation while retaining each fold's distance from that foundation. */
+function fairHipField(body: BufferGeometry, fabric: BufferGeometry, base: Offset): Offset {
+  const skin = surface(body), cloth = surface(fabric);
+  if (!skin || !cloth) { skin?.geometry.dispose(); cloth?.geometry.dispose(); return base; }
+  const start = .68, spacing = .01, heightCount = 47;
+  const foundation = new Float64Array(heightCount * directions), inward = new Float64Array(foundation.length);
+  const ray = new Ray();
+  for (let row = 0; row < heightCount; row++) {
+    const y = start + row * spacing, samples: (number | undefined)[] = [];
+    for (let column = 0; column < directions; column++) {
+      const angle = column * 2 * Math.PI / directions, x = Math.sin(angle), z = Math.cos(angle);
+      ray.direction.set(x, 0, z); ray.origin.set(0, y, centerZ);
+      const hits = cloth.tree.raycast(ray, DoubleSide, 0, .45);
+      const radius = hits.length ? Math.min(...hits.map(hit => hit.distance)) : undefined;
+      const fitted = radius === undefined ? undefined : radius + base(x * radius, y, centerZ + z * radius);
+      samples.push(fitted);
+      ray.origin.y = Math.max(.90, y);
+      const bodyHits = skin.tree.raycast(ray, DoubleSide, 0, .25);
+      inward[row * directions + column] = fitted === undefined || !bodyHits.length ? -.0075
+        : Math.max(-.0075, Math.min(0, Math.max(...bodyHits.map(hit => hit.distance)) + .008 - fitted));
+    }
+    for (let column = 0; column < directions; column++) {
+      let value = samples[column];
+      for (let distance = 1; value === undefined && distance < directions; distance++) {
+        const a = samples[(column - distance + directions) % directions], b = samples[(column + distance) % directions];
+        value = a === undefined ? b : b === undefined ? a : (a + b) / 2;
+      }
+      foundation[row * directions + column] = value ?? 0;
+    }
+  }
+  skin.geometry.dispose(); cloth.geometry.dispose();
+  // Average neighboring rays before fairing in height; narrow pleats are not the foundation.
+  for (let pass = 0; pass < 2; pass++) {
+    const source = foundation.slice();
+    for (let row = 0; row < heightCount; row++) for (let column = 0; column < directions; column++) {
+      const offset = row * directions;
+      foundation[offset + column] = (source[offset + (column - 1 + directions) % directions]
+        + 2 * source[offset + column] + source[offset + (column + 1) % directions]) / 4;
+    }
+  }
+  const correction = new Float64Array(foundation.length), weights = [1, 8, 28, 56, 70, 56, 28, 8, 1];
+  for (let row = 0; row < heightCount; row++) for (let column = 0; column < directions; column++) {
+    let fair = 0;
+    for (let tap = -4; tap <= 4; tap++)
+      fair += foundation[MathUtils.clamp(row + tap * 2, 0, heightCount - 1) * directions + column] * weights[tap + 4] / 256;
+    const index = row * directions + column;
+    correction[index] = MathUtils.clamp(fair - foundation[index], inward[index], .0075);
+  }
+  return (x, y, z) => {
+    const original = base(x, y, z), theta = Math.atan2(x, z - centerZ);
+    const amount = MathUtils.smoothstep(y, .76, .84) * (1 - MathUtils.smoothstep(y, 1.00, 1.05))
+      * (1 - MathUtils.smoothstep(Math.cos(theta), .75, .95));
+    if (!amount) return original;
+    const angle = ((theta + 2 * Math.PI) % (2 * Math.PI)) * directions / (2 * Math.PI), column = Math.floor(angle);
+    const height = MathUtils.clamp((y - start) / spacing, 0, heightCount - 1), row = Math.floor(height);
+    const sample = (r: number) => {
+      const offset = MathUtils.clamp(r, 0, heightCount - 1) * directions;
+      return cubic(correction[offset + (column - 1 + directions) % directions], correction[offset + column],
+        correction[offset + (column + 1) % directions], correction[offset + (column + 2) % directions], angle - column);
+    };
+    return original + MathUtils.clamp(cubic(sample(row - 1), sample(row), sample(row + 1), sample(row + 2), height - row), -.0075, .0075) * amount;
+  };
+}
+
 /** Append a few bend vertices, retaining every original vertex index for the sleeve seam lookup. */
-function refineBends(source: BufferGeometry, offset: Offset, detail = false) {
+function refineBends(source: BufferGeometry, offset: Offset, detail = false, fairHips = false) {
   if (!source.index || source.groups.length || Object.keys(source.morphAttributes).length
     || Object.values(source.attributes).some(attribute => !("isBufferAttribute" in attribute && attribute.isBufferAttribute))) return;
   const attributes = Object.entries(source.attributes) as [string, BufferAttribute][];
@@ -148,11 +212,12 @@ function refineBends(source: BufferGeometry, offset: Offset, detail = false) {
     for (let face = 0; face < faces.length; face += 3) {
       const a = faces[face], b = faces[face + 1], c = faces[face + 2];
       const heights = [a, b, c].map(vertex => arrays.position[3 * vertex + 1]);
-      if (Math.max(...heights) < (detail ? .65 : .82) || Math.min(...heights) > (detail ? 1.40 : 1.30)) continue;
+      if (Math.max(...heights) < (detail ? .65 : fairHips ? .76 : .82) || Math.min(...heights) > (detail ? 1.40 : 1.30)) continue;
+      const heightLimit = fairHips && Math.max(...heights) > .76 && Math.min(...heights) < 1.05 ? .04 : .08;
       const bent = bendsAcrossFace(a, b, c);
       let longest: string | undefined, length = -1;
       for (const [start, end] of [[a, b], [b, c], [c, a]]) {
-        if (Math.abs(arrays.position[3 * start + 1] - arrays.position[3 * end + 1]) > .08) marked.add(seamEdge(start, end));
+        if (Math.abs(arrays.position[3 * start + 1] - arrays.position[3 * end + 1]) > heightLimit) marked.add(seamEdge(start, end));
         const distance = [0, 1, 2].reduce((sum, axis) => sum + (arrays.position[3 * start + axis] - arrays.position[3 * end + axis]) ** 2, 0);
         // A coarse belt chord can cut through a hip fold even when its end vertices clear it.
         if (detail && distance > .025 ** 2) marked.add(seamEdge(start, end));
@@ -260,14 +325,15 @@ export function fitKaftanContour(meshes: readonly SkinnedMesh[], body: BufferGeo
   if (!/^medieval-kaftan-0[1-5]$/.test(id)) return [];
   const fabric = meshes.find(mesh => mesh.name.endsWith("_BODY_FABRIC"));
   if (!fabric) return [];
-  const field = contourField(body, fabric.geometry);
-  if (!field) return [];
+  const foundation = contourField(body, fabric.geometry);
+  if (!foundation) return [];
+  const field = id === "medieval-kaftan-01" ? fairHipField(body, fabric.geometry, foundation) : foundation;
   const owned: BufferGeometry[] = [], sources = new Map<SkinnedMesh, BufferGeometry>(), temporary: BufferGeometry[] = [];
   const point = new Vector3();
   for (const mesh of meshes) {
     if (!mesh.name.includes("_BODY_")) continue;
     const detail = mesh.name.endsWith("_BODY_BELT") || (id === "medieval-kaftan-01" && mesh.name.endsWith("_BODY_TRIM"));
-    const refined = refineBends(mesh.geometry, field, detail), source = refined ?? mesh.geometry;
+    const refined = refineBends(mesh.geometry, field, detail, id === "medieval-kaftan-01"), source = refined ?? mesh.geometry;
     if (refined) temporary.push(refined);
     sources.set(mesh, source);
     const fitted = source.clone(), position = fitted.getAttribute("position");
@@ -299,6 +365,14 @@ export function fitKaftanContour(meshes: readonly SkinnedMesh[], body: BufferGeo
     for (let vertex = 0; vertex < position.count; vertex++) {
       move(point.fromBufferAttribute(position, vertex), relief);
       position.setXYZ(vertex, point.x, point.y, point.z);
+    }
+  }
+  if (id === "medieval-kaftan-02" && belt) {
+    const position = belt.geometry.getAttribute("position");
+    for (let vertex = 0; vertex < position.count; vertex++) {
+      const y = position.getY(vertex), release = 1 - MathUtils.smoothstep(y, .82, 1.045);
+      // The free tail lies on the right/front hip. Leave the tied waist and buckle fixed.
+      position.setXYZ(vertex, position.getX(vertex) + .008 * release, y, position.getZ(vertex) + .006 * release);
     }
   }
   for (const [mesh, source] of sources) {

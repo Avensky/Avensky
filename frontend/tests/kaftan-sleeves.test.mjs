@@ -75,6 +75,13 @@ test("Kaftan 04 closes the moving armhole and retains the complete bell and exte
   const f = fixture(); let fit;
   try {
     const { fitKaftanSleeves } = await vite.ssrLoadModule("/src/game/characters/kaftanSleeves.ts");
+    const inherited = f.fabric.mesh.geometry, [stray, ...neighbors] = f.fabric.boundaryProbe;
+    for (const vertex of neighbors) {
+      inherited.attributes.skinIndex.setXYZW(vertex, 2, 1, 0, 0);
+      inherited.attributes.skinWeight.setXYZW(vertex, .5, .5, 0, 0);
+    }
+    inherited.attributes.skinIndex.setXYZW(stray, 2, 1, 0, 0);
+    inherited.attributes.skinWeight.setXYZW(stray, .35, .25, .4, 0);
     const snapshots = new Map([...f.sources].map(([name, geometry]) => [name, {
       index: geometry.index.array.slice(), attributes: Object.fromEntries(Object.entries(geometry.attributes).map(([key, value]) => [key, value.array.slice()])),
     }]));
@@ -101,9 +108,24 @@ test("Kaftan 04 closes the moving armhole and retains the complete bell and exte
     assert.equal(f.body.mesh.geometry, bodyGeometry); assert.equal(f.unrelated.mesh.geometry, beltGeometry);
     assert.equal(f.fabric.mesh.skeleton, f.trim.mesh.skeleton, "cloth and binding share one gravity skeleton");
     assert.equal(f.fabric.mesh.skeleton.bones.length, f.rig.bones.length + 2);
+    assert.equal(skin(cloth, stray).get(0) ?? 0, 0,
+      "an inner free-bell corner cannot remain pinned to the torso when its neighbors move with the arm");
+    assert.ok((skin(cloth, stray).get(1) ?? 0) > .2,
+      "retargeting a stray corner retains its local upper-arm/forearm transition");
     const bottom = f.fabric.hem[6];
     assert.ok([...skin(cloth, bottom)].some(([bone, weight]) => bone >= f.rig.bones.length && weight > .1),
       "the low free cuff actually participates in the gravity support");
+
+    for (const angle of [-2.5, -1.5, 0, 1.5, 2.5]) {
+      f.bones[2].rotation.z = angle; f.bones[5].rotation.z = -angle; f.actor.updateMatrixWorld(true);
+      for (const first of [0, f.fabric.width]) for (let k = 0; k + 1 < f.fabric.width; k++) {
+        const a = f.fabric.hem[first + k], b = f.fabric.hem[first + k + 1];
+        const original = position(f.sources.get(f.fabric.mesh.name), a).distanceTo(position(f.sources.get(f.fabric.mesh.name), b));
+        const posed = f.fabric.mesh.getVertexPosition(a, new Vector3()).distanceTo(f.fabric.mesh.getVertexPosition(b, new Vector3()));
+        assert.ok(posed < original * 1.15,
+          "raising the forearm cannot stretch a lower cuff fold into a long zigzag");
+      }
+    }
 
     f.bones[2].rotation.set(.7, -.4, 1.1); f.bones[5].rotation.set(-.9, .3, .6);
     f.bones[0].rotation.y = .2;
@@ -118,6 +140,16 @@ test("Kaftan 04 closes the moving armhole and retains the complete bell and exte
       const bandPoint = f.trim.mesh.localToWorld(f.trim.mesh.getVertexPosition(f.trim.shoulder[k], new Vector3()));
       assert.ok(clothPoint.distanceTo(bandPoint) < 1e-5, "the outer binding stays sewn to the moving bell opening");
     }
+    for (let k = 0; k < f.fabric.hem.length; k++) {
+      const clothPoint = f.fabric.mesh.localToWorld(f.fabric.mesh.getVertexPosition(f.fabric.hem[k], new Vector3()));
+      const bandPoint = f.trim.mesh.localToWorld(f.trim.mesh.getVertexPosition(f.trim.hem[k], new Vector3()));
+      const width = position(f.sources.get(f.fabric.mesh.name), f.fabric.hem[k])
+        .distanceTo(position(f.sources.get(f.trim.mesh.name), f.trim.hem[k]));
+      assert.ok(Math.abs(clothPoint.distanceTo(bandPoint) - width * 1.8) < 1e-5,
+        "each offset band edge keeps its width instead of following a different part of the folded rim");
+    }
+    for (const first of [0, f.trim.width]) assert.deepEqual(skin(band, f.trim.hem[first]), skin(band, f.trim.hem[first + f.trim.width - 1]),
+      "the two UV ends of the closed band share exactly the same motion");
     const probe = f.fabric.boundaryProbe.map(i => f.fabric.mesh.localToWorld(f.fabric.mesh.getVertexPosition(i, new Vector3())));
     assert.ok(probe[0].distanceTo(probe[1]) < .008 * 1.8,
       "neighboring bell vertices across the skirt/sleeve cutoff cannot split into a gravity-driven spike");
