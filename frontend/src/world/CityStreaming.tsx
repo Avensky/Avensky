@@ -39,6 +39,7 @@ import {
   CITY_REDUCED_ASSET,
 } from "./cityBlocks";
 import { collectCityShadowFrusta } from "./cityShadows";
+import { readSecondaryVehicleViews } from "../vehicles/drivers/secondaryVehicleViews";
 
 // Drei attaches its shared Draco loader after extendLoader returns.
 const cityLoader = (loader: {
@@ -328,6 +329,7 @@ function PreparedCityAsset({
   const frustum = useMemo(() => new Frustum(), []),
     projection = useMemo(() => new Matrix4(), []);
   const shadowFrusta = useMemo(() => [] as Frustum[], []);
+  const captureFrusta = useMemo(() => [] as Frustum[], []);
   useEffect(() => {
     const abort = new AbortController(),
       progress = beginCityPreparation(visual.id);
@@ -404,12 +406,20 @@ function PreparedCityAsset({
       camera.matrixWorldInverse,
     );
     frustum.setFromProjectionMatrix(projection);
+    const views = readSecondaryVehicleViews();
+    for (let i = 0; i < views.length; i++) {
+      const view = views[i].camera;
+      (captureFrusta[i] ??= new Frustum()).setFromProjectionMatrix(
+        projection.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+    }
+    captureFrusta.length = views.length;
     asset.group.updateWorldMatrix(true, false);
     asset.update(
       placements,
       frustum,
       shadows,
       shadows && visual.id !== "roads" ? collectCityShadowFrusta(scene, shadowFrusta) : undefined,
+      captureFrusta,
     );
   }, 0);
   if (!supported)

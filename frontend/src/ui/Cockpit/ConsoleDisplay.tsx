@@ -9,10 +9,12 @@ export const ConsoleDisplay = memo(function ConsoleDisplay({
   onMinimize,
   showRadio = true,
   showMissions = true,
+  compactMissions = false,
 }: {
   onMinimize?: () => void;
   showRadio?: boolean;
   showMissions?: boolean;
+  compactMissions?: boolean;
 }) {
   const style = usePreferencesStore((s) => s.radioHudStyle);
   const tab = useHudPanelsStore(state => state.displayTab);
@@ -26,6 +28,7 @@ export const ConsoleDisplay = memo(function ConsoleDisplay({
       className="console-display"
       data-expanded="true"
       data-radio-style={style}
+      data-compact-missions={compactMissions && !showRadio}
       aria-label="Vehicle electronic display"
     >
       {showRadio && <RadioPanel

@@ -66,7 +66,7 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     // Authoritative walking actors are upright, with yaw as their only angle.
     root.current.rotation.set(0, yaw, 0);
     posed.current = true;
-  }, -2);
+  }, -20);
   return <group ref={root} name={`hub-avatar-${id}`}>
     <HubCharacter look={look} actorId={id} readActor={readActor} readVehicle={drivingCar ? readVehicle : undefined}
       gesture={gesture} allowLocalAssetFiles={id === playerId && !authoredLook} />

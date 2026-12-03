@@ -17,7 +17,7 @@ import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
 import { useEffect, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -131,7 +131,6 @@ const driverEyeSockets: Record<string, [number, number, number]> = {
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
-  const aspect = useThree(state => state.size.width / Math.max(1, state.size.height));
   const reducedMotion = usePreferencesStore((s) => s.reducedMotion);
   const overlay = useUIStore((s) => s.overlay);
   const screen = useUIStore((state) => state.screen);
@@ -156,7 +155,7 @@ export default function Cameras() {
   const workspace = useBuilderStore(s => s.workspace);
   const cameraView = useVehicleEditorStore(s => s.view);
   const profile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
-  const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile), { aspect, fov });
+  const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile));
   if (starter) {
     playerCameraPreset.offset = starter.offset;
     playerCameraPreset.targetOffset = starter.targetOffset;
@@ -185,7 +184,7 @@ export default function Cameras() {
   const inspectionActive = editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select";
   const inDriverSeat = camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
     overlay !== "vehicle_select" && (!editor || rigActive);
-  // Run before camera (-1) and model (0). Keep the frame clock alive in
+  // Run before body (-20), seated pose (-10) and camera (-1). Keep the clock alive in
   // editor mode too. Negative priority retains automatic R3F rendering.
   useFrame(() => beginVehicleRenderFrame(), -100);
   useEffect(() => releaseVehicleRenderFrameClock, []);

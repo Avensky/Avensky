@@ -1,4 +1,4 @@
-import { Matrix4, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
+import { Matrix4, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, Vector4, type Object3D } from "three";
 
 type Cloth = {
   mesh: Mesh;
@@ -9,6 +9,7 @@ type Cloth = {
     garageLeftWrist: { value: Vector3 };
     garageRightElbow: { value: Vector3 };
     garageRightWrist: { value: Vector3 };
+    garageBindSide: { value: Vector4 };
     garageToCar: { value: Matrix4 };
     garageToCloth: { value: Matrix4 };
     garageRim: { value: Vector3 };
@@ -17,6 +18,36 @@ type Cloth = {
 };
 
 const wardrobes = new WeakMap<Object3D, Cloth[]>();
+
+function sleeveSide(bone: Object3D) {
+  for (let joint: Object3D | null = bone; joint; joint = joint.parent) {
+    const side = /^(?:clavicle|upperarm|lowerarm|hand)_(l|r)$/.exec(joint.name)?.[1];
+    if (side) return side === "l" ? 1 : -1;
+  }
+  return 0;
+}
+
+/** Keep each cuff attached to its authored arm even when the wrists cross.
+ * Joint slots belong to this mesh's palette; no source vertex stream changes. */
+function sleeveOwnership(mesh: Mesh) {
+  const sides = mesh instanceof SkinnedMesh ? mesh.skeleton.bones.map(sleeveSide) : [];
+  const matches = (side: number) => {
+    const ranges: [number, number][] = [];
+    sides.forEach((value, index) => {
+      if (value !== side) return;
+      const previous = ranges.at(-1);
+      if (previous && previous[1] === index - 1) previous[1] = index;
+      else ranges.push([index, index]);
+    });
+    return ranges.map(([from, to]) => from === to ? `joint == ${from}.0`
+      : `(joint >= ${from}.0 && joint <= ${to}.0)`).join(" || ") || "false";
+  };
+  return `float garageArmSide(float joint) {
+    if (${matches(1)}) return 1.0;
+    if (${matches(-1)}) return -1.0;
+    return 0.0;
+  }`;
+}
 
 /** Drape the seated skirt after skinning so its folds clear the real rim. */
 export function cockpitWardrobe(driver: Object3D) {
@@ -34,11 +65,18 @@ export function cockpitWardrobe(driver: Object3D) {
         if (!(material instanceof MeshStandardMaterial) || (!skirt && !sleeve && material.name !== "MAT_ClothLower")
           || driver.name !== "garage-villager-female" || prepared.has(material)) continue;
         prepared.add(material);
+        // Unweighted seam vertices use the original model-space side. The
+        // skinned position cannot identify ownership after the arms cross.
+        driver.updateWorldMatrix(true, false);
+        mesh.updateWorldMatrix(true, false);
+        const bind = new Matrix4().copy(driver.matrixWorld).invert().multiply(mesh.matrixWorld).elements;
+        const ownership = sleeveOwnership(mesh);
         const uniforms = {
           garageLap: { value: 0 },
           garageSleeve: { value: sleeve ? 1 : 0 },
           garageLeftElbow: { value: new Vector3() }, garageLeftWrist: { value: new Vector3() },
           garageRightElbow: { value: new Vector3() }, garageRightWrist: { value: new Vector3() },
+          garageBindSide: { value: new Vector4(bind[0], bind[4], bind[8], bind[12]) },
           garageToCar: { value: new Matrix4() },
           garageToCloth: { value: new Matrix4() },
           garageRim: { value: new Vector3() },
@@ -56,6 +94,8 @@ export function cockpitWardrobe(driver: Object3D) {
             uniform vec3 garageLeftWrist;
             uniform vec3 garageRightElbow;
             uniform vec3 garageRightWrist;
+            uniform vec4 garageBindSide;
+            ${ownership}
             vec3 drapeCuff(vec3 p, vec3 elbow, vec3 wrist) {
               vec3 along = wrist - elbow;
               float t = clamp(dot(p - elbow, along) / max(dot(along, along), 0.00001), 0.0, 1.0);
@@ -70,14 +110,20 @@ export function cockpitWardrobe(driver: Object3D) {
             uniform mat4 garageToCloth;
             uniform vec3 garageRim;
             uniform float garageRadius;
-          ` + shader.vertexShader.replace("#include <skinning_vertex>", `
+          ` + shader.vertexShader.replace("#include <begin_vertex>", `
+            #include <begin_vertex>
+            float garageSleeveOwner = dot(garageBindSide, vec4(position, 1.0));
+            #ifdef USE_SKINNING
+              float armWeight = dot(skinWeight, vec4(garageArmSide(skinIndex.x), garageArmSide(skinIndex.y),
+                garageArmSide(skinIndex.z), garageArmSide(skinIndex.w)));
+              if (abs(armWeight) > 0.001) garageSleeveOwner = armWeight;
+            #endif
+          `).replace("#include <skinning_vertex>", `
             #include <skinning_vertex>
             if (garageLap > 0.0) {
               vec3 lap = (garageToCar * vec4(transformed, 1.0)).xyz;
               if (garageSleeve > 0.5) {
-                float leftDistance = distance(lap, garageLeftWrist);
-                float rightDistance = distance(lap, garageRightWrist);
-                lap = leftDistance < rightDistance ? drapeCuff(lap, garageLeftElbow, garageLeftWrist)
+                lap = garageSleeveOwner >= 0.0 ? drapeCuff(lap, garageLeftElbow, garageLeftWrist)
                   : drapeCuff(lap, garageRightElbow, garageRightWrist);
               } else {
                 vec3 delta = lap - garageRim;
@@ -90,7 +136,7 @@ export function cockpitWardrobe(driver: Object3D) {
             }
           `);
         };
-        material.customProgramCacheKey = () => key + "|garage-seated-drape-v3";
+        material.customProgramCacheKey = () => key + "|garage-seated-drape-v4|" + ownership;
         material.needsUpdate = true;
         cloth!.push({ mesh, uniforms });
       }

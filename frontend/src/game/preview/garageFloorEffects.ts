@@ -3,7 +3,8 @@ import type { Scene, ShaderMaterial } from "three";
 import type { GarageEffects } from "../../store/preferences/garageEffects";
 
 let capturingReflection = false;
-type ReflectionFrame = { time: number; used: boolean; priority?: Reflector; waiting?: Reflector };
+type PlanarCaptureSurface = Pick<Reflector, "onBeforeRender" | "matrixWorld"> & { forceUpdate?: boolean };
+type ReflectionFrame = { time: number; used: boolean; priority?: PlanarCaptureSurface; waiting?: PlanarCaptureSurface };
 const reflectionFrames = new WeakMap<Scene, ReflectionFrame>();
 
 /** Keep tiles and safety stripes when mirrors are off, and skip their capture. */
@@ -20,7 +21,7 @@ export function configureGarageFloor(
   material.uniforms.reflectionBlur.value = settings.reflectionBlur;
 }
 
-export function gatePlanarReflectionCapture(reflector: Reflector, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true) {
+export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true) {
   const capture = reflector.onBeforeRender;
   let capturedAt = -Infinity;
   reflector.onBeforeRender = function (...args) {
@@ -32,7 +33,7 @@ export function gatePlanarReflectionCapture(reflector: Reflector, elapsedSeconds
     }
     const now = elapsedSeconds?.();
     // The cached texture and its matching projection stay valid between captures.
-    if (now !== undefined && now >= capturedAt && now - capturedAt < interval - .001) return;
+    if (!reflector.forceUpdate && now !== undefined && now >= capturedAt && now - capturedAt < interval - .001) return;
     let frame: ReflectionFrame | undefined;
     const [, scene, camera] = args;
     if (now !== undefined && scene && camera) {

@@ -11,10 +11,12 @@ const sourceResolver = registerHooks({
     return next(specifier.startsWith(".") && !path.extname(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
-let prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_FASCIA, prepareBrzInstruments;
+let prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT, prepareBrzInstruments, prepareNativeConsole, NATIVE_CONSOLE_REGIONS, createNativeConsoleNavigation;
 try {
-  ({ prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_FASCIA } = await import("../src/vehicles/cockpit/racingGauges.ts"));
+  ({ prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT } = await import("../src/vehicles/cockpit/racingGauges.ts"));
   ({ prepareBrzInstruments } = await import("../src/vehicles/cockpit/brzInstruments.ts"));
+  ({ prepareNativeConsole, NATIVE_CONSOLE_REGIONS } = await import("../src/vehicles/cockpit/nativeConsole.ts"));
+  ({ createNativeConsoleNavigation } = await import("../src/vehicles/cockpit/nativeConsoleNavigation.ts"));
 } finally {
   sourceResolver.deregister();
 }
@@ -37,7 +39,8 @@ function canvasDocument(t) {
         arc(x, y, radius) { this.arcPath = { x, y, radius }; },
         fill() { if (this.arcPath) this.fills.push({ color: this.fillStyle, ...this.arcPath }); },
         stroke() { this.strokes.push({ color: this.strokeStyle, width: this.lineWidth, path: [...this.path] }); },
-        fillText(value, x, y) { this.text.push({ value, x, y }); },
+        fillText(value, x, y, maxWidth) { this.text.push({ value, x, y, font: this.font, color: this.fillStyle, maxWidth }); },
+        save() {}, restore() {}, rect() {}, clip() {}, closePath() {},
       };
       const canvas = { width: 0, height: 0, context, getContext() { return context; } };
       canvases.push(canvas);
@@ -60,105 +63,109 @@ const live = (patch = {}) => ({
   config: { minTempC: 40, overheatC: 110, criticalC: 130, fuelCapacityLiters: 50, clusterFields: 8191 },
   ...patch,
 });
-const gaugeOptions = { placement: "console", combatAllowed: true, brightness: .8, visible: true };
+const gaugeOptions = { placement: "console", combatAllowed: true, health: { hp: 42, max: 100 }, brightness: .8, visible: true };
 const words = (canvas) => canvas.context.text.map(({ value }) => value);
 const needle = (rig, kind) => rig.group.getObjectByName(`racing-gauge-${kind}-needle`);
 
-test("flush racing gauges use separate CAR condition, engine temperature, Special and NOS sources", (t) => {
+test("three physical racing pods keep NOS, HP and ULT distinct across armed and road rooms", (t) => {
   const canvases = canvasDocument(t), root = new Group(), rig = prepareRacingGauges(root);
   t.after(() => rig.dispose());
   rig.update(live(), gaugeOptions);
-  assert.ok(words(canvases[0]).includes("70%"));
-  assert.ok(words(canvases[1]).includes("82%"));
-  assert.ok(words(canvases[1]).includes("ENGINE 97°C"));
-  assert.ok(words(canvases[2]).includes("50%"));
-  assert.ok(["car", "special", "nitrous"].every(kind => needle(rig, kind).visible));
-  const carAngle = needle(rig, "car").rotation.z;
-  rig.update(live({ tempC: 118, boostFraction: .25, boostActive: true }), gaugeOptions);
-  assert.equal(needle(rig, "car").rotation.z, carAngle, "engine temperature cannot move the condition needle");
-  assert.ok(words(canvases[1]).includes("ENGINE 118°C"));
-  assert.ok(words(canvases[2]).includes("25%"));
-  assert.ok(words(canvases[2]).includes("ACTIVE"));
-  rig.update(live({ conditionFraction: null, tempC: 101, health: { hp: 100, max_hp: 100 } }), gaugeOptions);
-  assert.equal(needle(rig, "car").visible, false, "combat HP cannot fill a missing condition channel");
+  assert.ok(words(canvases[0]).includes("NOS"));
+  assert.ok(words(canvases[0]).includes("50%"));
+  assert.ok(words(canvases[1]).includes("HP"));
+  assert.ok(words(canvases[1]).includes("42%"));
+  assert.ok(words(canvases[2]).includes("ULT"));
+  assert.ok(words(canvases[2]).includes("70%"));
+  assert.ok(["nos", "hp", "ult"].every(kind => needle(rig, kind).visible));
+  const angle = needle(rig, "hp").rotation.z;
+  rig.update(live({ tempC: 118, conditionFraction: .1, boostFraction: .25, boostActive: true }), gaugeOptions);
+  assert.equal(needle(rig, "hp").rotation.z, angle, "temperature and condition cannot overwrite combat HP");
+  assert.ok(words(canvases[0]).includes("25%"));
+  assert.ok(words(canvases[0]).includes("ACTIVE"));
+  rig.update(live(), { ...gaugeOptions, health: null });
+  assert.equal(needle(rig, "hp").visible, false, "missing match HP must not fall back to condition");
   assert.ok(words(canvases[1]).includes("—"));
-  assert.ok(words(canvases[1]).includes("ENGINE 101°C"));
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.equal(rig.group.getObjectByName("racing-gauge-special").visible, false);
-  assert.equal(rig.group.getObjectByName("racing-gauge-car").visible, true);
-  assert.equal(racingGaugeReadings(live(), false).special, null);
+  assert.ok(words(canvases[1]).includes("82%"));
+  assert.ok(words(canvases[1]).includes("CONDITION"));
+  assert.ok(words(canvases[2]).includes("UNAVAILABLE"));
+  assert.ok(words(canvases[2]).includes("—"));
+  assert.equal(racingGaugeReadings(live(), false).ult, null);
+  for (const kind of ["nos", "hp", "ult"])
+    assert.equal(rig.group.getObjectByName(`racing-gauge-${kind}`).visible, true, "room capability never removes a physical pod");
+  for (const canvas of canvases) {
+    const value = canvas.context.text.find(({value}) => /%|—/.test(value));
+    assert.match(value.font, /116px/, "the central reading remains dominant, not a tiny dial legend");
+  }
 });
 
-test("racing gauges blank unavailable readings and retain only bounded display power during stale telemetry", (t) => {
+test("racing gauges blank stale or unavailable readings without losing display power continuity", (t) => {
   const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group());
   t.after(() => rig.dispose());
   rig.update(live(), gaugeOptions);
-  const material = rig.group.getObjectByName("racing-gauge-car").children.find(mesh => mesh.material?.map).material;
+  const material = rig.group.getObjectByName("racing-gauge-hp").children.find(mesh => mesh.material?.map).material;
   const lit = material.color.r;
   rig.update(live({ signal: "stale", instrumentPower: "running" }), gaugeOptions);
   assert.equal(material.color.r, lit);
-  assert.ok(["car", "special", "nitrous"].every(kind => !needle(rig, kind).visible));
+  assert.ok(["nos", "hp", "ult"].every(kind => !needle(rig, kind).visible));
   assert.ok(canvases.every(canvas => words(canvas).includes("—")));
   rig.update(live({ signal: "stale", instrumentPower: undefined }), gaugeOptions);
-  assert.ok(material.color.r < lit, "expiry of confirmed power continuity dims the accessory faces");
+  assert.ok(material.color.r < lit);
   rig.update(live({ engineOn: false }), gaugeOptions);
   assert.ok(canvases.every(canvas => words(canvas).includes("—")));
-  rig.update(live({ conditionFraction: NaN, ultimateFraction: null, boostFraction: Infinity, tempC: null }), gaugeOptions);
-  assert.ok(["car", "special", "nitrous"].every(kind => !needle(rig, kind).visible));
-  assert.ok(words(canvases[1]).includes("ENGINE —°C"));
+  rig.update(live({ ultimateFraction: null, boostFraction: Infinity }), { ...gaugeOptions, health: { hp: NaN, max: 100 } });
+  assert.ok(["nos", "hp", "ult"].every(kind => !needle(rig, kind).visible));
+  assert.equal(racingGaugeReadings(live(), true, { hp: 10, max: 0 }).hp, null);
+  assert.equal(racingGaugeReadings(live(), true, { hp: 150, max: 100 }).hp, 1);
   rig.update(live({ engineOn: false, cabinMask: (1 << 14) | (2 << 10) }), gaugeOptions);
-  assert.equal(needle(rig, "car").visible, true, "confirmed ignition ON powers instruments before the engine runs");
+  assert.equal(needle(rig, "hp").visible, true, "confirmed ignition ON powers instruments before the engine runs");
 });
 
-test("flush gauges retain one fascia, recenter unarmed readings, and release owned resources once", (t) => {
-  const canvases = canvasDocument(t), root = new Group(), rig = prepareRacingGauges(root);
-  root.rotation.set(.1, .7, -.05);
-  root.position.set(15, 2, -6);
+test("separate pods remain above original vents with stable count and positions and release only owned resources", (t) => {
+  const canvases = canvasDocument(t), root = new Group();
+  root.rotation.set(.1, .7, -.05); root.position.set(15, 2, -6);
+  const ventGeometry = new BufferGeometry(), ventMaterial = new MeshBasicMaterial();
+  const vent = new Mesh(ventGeometry, ventMaterial); vent.name = "Mesh119_black1_0"; root.add(vent);
+  let sourceDisposals = 0;
+  ventGeometry.addEventListener("dispose", () => sourceDisposals++);
+  ventMaterial.addEventListener("dispose", () => sourceDisposals++);
+  const rig = prepareRacingGauges(root);
   const geometries = new Set(), materials = new Set(), textures = new Set();
   rig.group.traverse(object => {
+    assert.equal(object.userData.dynamic, true);
     if (object.geometry) geometries.add(object.geometry);
     if (object.material) materials.add(object.material);
     if (object.material?.map) textures.add(object.material.map);
   });
   rig.update(live(), gaugeOptions);
   const versions = [...textures].map(texture => texture.version);
+  const positions = ["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray());
   rig.update(live(), gaugeOptions);
-  assert.deepEqual([...textures].map(texture => texture.version), versions, "unchanged readings must not upload canvas textures each frame");
+  assert.deepEqual([...textures].map(texture => texture.version), versions, "unchanged values do not upload texture data each frame");
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.deepEqual([...textures].map(texture => texture.version), versions);
-  const fascia = rig.group.getObjectByName("racing-gauges-console-fascia");
-  assert.ok(fascia);
-  assert.equal(rig.group.children.length, 1, "all gauges and vent details share one shallow fascia");
-  assert.equal(rig.group.getObjectByName("racing-gauges-pillar-housing"), undefined);
-  assert.equal(rig.group.getObjectByName("racing-gauges-dash-housing"), undefined);
-  assert.deepEqual(fascia.position.toArray(), RACING_GAUGE_FASCIA.center);
-  assert.equal(rig.group.getObjectByName("racing-gauge-car").position.x, -.036);
-  assert.equal(rig.group.getObjectByName("racing-gauge-nitrous").position.x, .036);
-  rig.update(live(), gaugeOptions);
-  assert.equal(rig.group.getObjectByName("racing-gauge-special").position.x, -.063);
-  assert.equal(rig.group.getObjectByName("racing-gauge-car").position.x, 0);
-  assert.equal(rig.group.getObjectByName("racing-gauge-nitrous").position.x, .063);
-  root.updateMatrixWorld(true);
-  const normal = fascia.getWorldDirection(new Vector3());
-  const depth = RACING_GAUGE_FASCIA.depth / 2 + .001;
-  for (const kind of ["special", "car", "nitrous"]) {
-    const pod = rig.group.getObjectByName(`racing-gauge-${kind}`);
-    const direction = pod.getWorldDirection(new Vector3());
-    assert.ok(direction.dot(normal) > .999, "all faces stay coplanar with the physical fascia through chassis rotation");
-    assert.equal(pod.position.z, depth, "faces remain flush instead of pointing out of separate pods");
-  }
+  assert.deepEqual(["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray()), positions);
+  assert.equal(rig.group.getObjectByName("racing-gauges-console-fascia"), undefined);
+  assert.equal(vent.parent, root); assert.equal(vent.visible, true);
+  assert.equal(vent.geometry, ventGeometry); assert.equal(vent.material, ventMaterial);
+  const [tl, tr, bl, br] = rig.gaugeCorners;
+  assert.ok(tl.x > tr.x && bl.x > br.x, "root +X is screen left from the driver seat");
+  assert.ok(tl.y > bl.y && tr.y > br.y);
+  assert.ok(bl.y > .84865 && br.y > .84865, "pod faces do not cover the measured original vent top");
+  assert.ok(tl.y < .95 && tr.y < .95, "pods stay below the forward windshield view");
+  assert.equal(positions[0][1], RACING_GAUGE_LAYOUT.center[1]);
   rig.update(live(), { ...gaugeOptions, visible: false });
   assert.equal(rig.group.visible, false);
   const counts = { geometry: 0, material: 0, texture: 0 };
   for (const geometry of geometries) geometry.addEventListener("dispose", () => counts.geometry++);
   for (const material of materials) material.addEventListener("dispose", () => counts.material++);
   for (const texture of textures) texture.addEventListener("dispose", () => counts.texture++);
-  rig.dispose();
-  rig.dispose();
-  rig.update(live(), gaugeOptions);
+  rig.dispose(); rig.dispose(); rig.update(live(), gaugeOptions);
   assert.equal(root.getObjectByName("racing-gauges"), undefined);
+  assert.equal(sourceDisposals, 0);
   assert.deepEqual(counts, { geometry: geometries.size, material: materials.size, texture: textures.size });
   assert.ok(canvases.every(canvas => canvas.width === 1 && canvas.height === 1));
+  ventGeometry.dispose(); ventMaterial.dispose();
 });
 
 function stockFace() {
@@ -261,4 +268,169 @@ test("stock FR-S instruments suppress stale/unknown needles and restore owned re
   fixture.geometry.dispose();
   fixture.material.dispose();
   assert.equal(prepareBrzInstruments(new Group()), undefined, "unrecognized cabins do not receive the FR-S texture");
+});
+
+function nativeScreen() {
+  const root = new Group(), positions = [];
+  const quad = (x0, y0, x1, y1) => {
+    const z = y => -.4078 - (y - .671834) * .268;
+    positions.push(x0,y0,z(y0), x1,y0,z(y0), x0,y1,z(y1), x1,y0,z(y0), x1,y1,z(y1), x0,y1,z(y1));
+  };
+  quad(-.08, .742, -.006, .748); quad(-.006, .742, .068, .748);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++)
+    quad(-.0815363 + col * .1497881 / 3, .671834 + row * .06688 / 2,
+      -.0815363 + (col + 1) * .1497881 / 3, .671834 + (row + 1) * .06688 / 2);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(Array.from({length:96},(_,i)=>i%2?.75:.25), 2));
+  const material = new MeshBasicMaterial(), mesh = new Mesh(geometry, material);
+  mesh.name = "Mesh116__Color_B05_1_0";
+  mesh.position.set(-.00028765, 0, -.03913133); mesh.rotation.y = Math.PI;
+  root.add(mesh); root.position.set(6, 7, -12); root.rotation.set(.12, -.6, .08);
+  return { root, mesh, geometry, material };
+}
+const consoleOptions = { tab:"car", brightness:.8, combatAllowed:false };
+
+test("native console textures only the real screen, preserves CD slot and returns matching root-local corners", (t) => {
+  const canvases = canvasDocument(t), fixture = nativeScreen();
+  const originalPositions = [...fixture.geometry.attributes.position.array], originalUv = [...fixture.geometry.attributes.uv.array];
+  const rig = prepareNativeConsole(fixture.root);
+  assert.ok(rig);
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  assert.equal(fixture.mesh.userData.dynamic, true);
+  assert.notEqual(fixture.mesh.geometry, fixture.geometry);
+  assert.equal(fixture.mesh.material[0], fixture.material);
+  assert.deepEqual(fixture.mesh.geometry.groups, [{start:0,count:12,materialIndex:0},{start:12,count:36,materialIndex:1}]);
+  for (let i=0;i<12;i++) {
+    assert.equal(fixture.mesh.geometry.attributes.uv.getX(i), .25);
+    assert.equal(fixture.mesh.geometry.attributes.uv.getY(i), .75);
+  }
+  for (let i=12;i<48;i++) {
+    const uv = fixture.mesh.geometry.attributes.uv;
+    assert.ok(uv.getX(i)>=0 && uv.getX(i)<=1 && uv.getY(i)>=0 && uv.getY(i)<=1);
+  }
+  const [tl,tr,bl,br] = rig.screenCorners;
+  assert.ok(tl.x>tr.x && bl.x>br.x); assert.ok(tl.y>bl.y && tr.y>br.y);
+  assert.ok(Math.abs(tl.distanceTo(tr)-.1497881)<1e-6);
+  assert.ok(Math.abs(tl.y-.738714)<1e-6 && Math.abs(bl.y-.671834)<1e-6);
+  assert.ok(tl.z>.38 && bl.z>.36, "corners include the actual model transform without world/chassis placement");
+  assert.deepEqual([...fixture.geometry.attributes.position.array],originalPositions);
+  assert.deepEqual([...fixture.geometry.attributes.uv.array],originalUv);
+  rig.update(live(), consoleOptions);
+  assert.ok(["NOS","HP","ULT","NAV","RADIO","CAR","50%","82%","UNAVAILABLE"].every(word=>words(canvases[0]).includes(word)));
+  assert.equal(NATIVE_CONSOLE_REGIONS.readout.height,.76);
+  for (const [i,tab] of ["nav","radio","car"].entries())
+    assert.deepEqual(NATIVE_CONSOLE_REGIONS[tab],{x:i/3,y:.76,width:1/3,height:.24});
+});
+
+test("native console keeps current data/pages stable and restores owned resources without disposing the source", (t) => {
+  const canvases=canvasDocument(t), fixture=nativeScreen(), rig=prepareNativeConsole(fixture.root);
+  const owned={geometry:fixture.mesh.geometry,material:fixture.mesh.material[1],texture:fixture.mesh.material[1].map};
+  const disposed={geometry:0,material:0,texture:0}; let sourceDisposals=0;
+  for (const [key,resource] of Object.entries(owned)) resource.addEventListener("dispose",()=>disposed[key]++);
+  fixture.geometry.addEventListener("dispose",()=>sourceDisposals++); fixture.material.addEventListener("dispose",()=>sourceDisposals++);
+  rig.update(live(),consoleOptions); const version=owned.texture.version;
+  rig.update(live(),consoleOptions); assert.equal(owned.texture.version,version);
+  rig.update(live(),{...consoleOptions,combatAllowed:true,health:{hp:30,max:200}});
+  assert.ok(words(canvases[0]).includes("15%")); assert.ok(words(canvases[0]).includes("70%"));
+  rig.update(live({signal:"stale",instrumentPower:"running"}),{...consoleOptions,combatAllowed:true,health:{hp:30,max:200}});
+  assert.equal(words(canvases[0]).filter(word=>word==="—").length,3);
+  rig.update(live(),{...consoleOptions,tab:"radio",radio:{powered:true,playing:true,title:"Current song",artist:"Current artist",station:"Current station",track:"",muted:false,volume:.6}});
+  assert.ok(words(canvases[0]).includes("Current song")); assert.ok(words(canvases[0]).includes("Current artist"));
+  assert.ok(words(canvases[0]).includes("PLAYING  ·  VOL 60"));
+  rig.update(live(),{...consoleOptions,tab:"nav"}); assert.ok(words(canvases[0]).includes("WAITING FOR GPS"));
+  rig.dispose(); rig.dispose();
+  assert.deepEqual(disposed,{geometry:1,material:1,texture:1}); assert.equal(sourceDisposals,0);
+  assert.equal(fixture.mesh.geometry,fixture.geometry); assert.equal(fixture.mesh.material,fixture.material);
+  assert.equal(fixture.mesh.userData.dynamic,undefined);
+  assert.equal(canvases[0].width,1); assert.equal(canvases[0].height,1);
+  fixture.geometry.dispose(); fixture.material.dispose();
+});
+
+test("native NAV ignores unrelated car and radio changes while illumination and its own revision stay current", (t) => {
+  canvasDocument(t);
+  const fixture=nativeScreen(),rig=prepareNativeConsole(fixture.root),material=fixture.mesh.material[1],texture=material.map;
+  t.after(()=>{rig.dispose();fixture.geometry.dispose();fixture.material.dispose();});
+  const navigation={revision:1,available:false},options={...consoleOptions,tab:"nav",units:"mph",navigation};
+  rig.update(live(),options);const version=texture.version,lit=material.color.r;
+  for(let sample=1;sample<=20;sample++)rig.update(live({tempC:97+sample*.1,boostFraction:.5+sample*.01}),
+    {...options,health:{hp:sample,max:100},radio:{powered:true,title:`Track ${sample}`,credits:{id:sample}}});
+  assert.equal(texture.version,version,"twenty unrelated telemetry updates must upload no NAV pixels");
+  rig.update(live({engineOn:false}),options);
+  assert.ok(material.color.r<lit,"power remains current without repainting unchanged NAV content");
+  assert.equal(texture.version,version);
+  rig.update(live(),{...options,brightness:.4});
+  assert.equal(texture.version,version,"brightness changes material illumination only");
+  rig.update(live(),{...options,navigation:{...navigation,revision:2}});
+  assert.equal(texture.version,version+1,"the shared map sample owns NAV refresh");
+  rig.update(live(),{...options,units:"kmh",navigation:{...navigation,revision:2}});
+  assert.equal(texture.version,version+2);
+});
+
+test("native RADIO keys only its displayed state and never serializes unrelated store metadata", (t) => {
+  const canvases=canvasDocument(t),fixture=nativeScreen(),rig=prepareNativeConsole(fixture.root),texture=fixture.mesh.material[1].map;
+  t.after(()=>{rig.dispose();fixture.geometry.dispose();fixture.material.dispose();});
+  const radio={powered:true,playing:true,title:"Song",artist:"Artist",station:"Station",track:"source-a",muted:false,volume:.6};
+  const options={...consoleOptions,tab:"radio",radio};
+  rig.update(live(),options);const version=texture.version;
+  const unrelated={...radio,track:"source-b",volume:.604};
+  Object.defineProperty(unrelated,"credits",{enumerable:true,get(){throw Error("Unrelated radio metadata must not be read");}});
+  rig.update(live({tempC:103,boostFraction:.3}),{...options,radio:unrelated,navigation:{revision:20}});
+  assert.equal(texture.version,version,"hidden source ID and sub-percent volume changes do not alter these pixels");
+  rig.update(live(),{...options,radio:{...radio,volume:.61}});
+  assert.equal(texture.version,version+1);assert.ok(words(canvases[0]).includes("PLAYING  ·  VOL 61"));
+  rig.update(live(),{...options,radio:{...radio,muted:true}});
+  assert.equal(texture.version,version+2);
+  rig.update(live(),{...options,radio:{...radio,muted:true,volume:.2}});
+  assert.equal(texture.version,version+2,"muted volume is not visible");
+  rig.update(live(),{...options,radio:{...radio,powered:false}});
+  assert.equal(texture.version,version+3);
+  rig.update(live(),{...options,radio:{...radio,powered:false,title:"Next song",artist:"Next artist",playing:false}});
+  assert.equal(texture.version,version+3,"an off radio keeps its OFF face");
+  rig.update(live(),{...options,radio:{...radio,title:"Next song",artist:"Next artist",playing:false}});
+  assert.equal(texture.version,version+4);assert.ok(words(canvases[0]).includes("Next song"));
+  assert.ok(words(canvases[0]).includes("PAUSED  ·  VOL 60"));
+});
+
+test("native CAR invalidates displayed health and threshold polarity and switching tabs never keeps another page's pixels", (t) => {
+  const canvases=canvasDocument(t),fixture=nativeScreen(),rig=prepareNativeConsole(fixture.root),texture=fixture.mesh.material[1].map;
+  t.after(()=>{rig.dispose();fixture.geometry.dispose();fixture.material.dispose();});
+  const options={...consoleOptions,combatAllowed:true,health:{hp:42,max:100}};
+  const data=live({tempC:97.1});
+  rig.update(data,options);const version=texture.version;
+  rig.update(live({tempC:97.4,boostFraction:.5001,ultimateFraction:.7001}),
+    {...options,health:{hp:42.1,max:100},navigation:{revision:20},radio:{powered:true,title:"Unrelated"}});
+  assert.equal(texture.version,version,"CAR compares displayed percentages and temperature, not hidden precision");
+  rig.update(data,{...options,health:{hp:43,max:100}});
+  assert.equal(texture.version,version+1);assert.ok(words(canvases[0]).includes("43%"));
+  const engine=()=>canvases[0].context.text.find(item=>item.value.startsWith("ENGINE"));
+  assert.equal(engine().color,"#aebfc9");
+  rig.update({...data,config:{...data.config,overheatC:96}},{...options,health:{hp:43,max:100}});
+  assert.equal(texture.version,version+2);assert.equal(engine().color,"#ff987a","changed calibration must repaint the warning even at the same temperature");
+  rig.update({...data,config:{...data.config,overheatC:100}},{...options,health:{hp:43,max:100}});
+  assert.equal(texture.version,version+3);assert.equal(engine().color,"#aebfc9");
+  rig.update(data,{...options,tab:"nav"});assert.ok(words(canvases[0]).includes("WAITING FOR GPS"));
+  assert.equal(engine(),undefined);
+  rig.update(data,{...options,tab:"radio",radio:{powered:false}});assert.ok(words(canvases[0]).includes("RADIO OFF"));
+  assert.equal(words(canvases[0]).includes("WAITING FOR GPS"),false);
+  rig.update(data,{...options,combatAllowed:false});assert.ok(words(canvases[0]).includes("82%"));
+  assert.ok(words(canvases[0]).includes("UNAVAILABLE"));assert.equal(words(canvases[0]).includes("43%"),false);
+  assert.equal(texture.version,version+6,"each deliberate tab switch replaces the complete face once");
+});
+
+test("physical NAV uses the installed roads, current pose and cached legal route rather than a decorative map", () => {
+  const map={map_id:"city",collider_chunks:[{boxes:[{kind:"road",id:"street",center:[0,0,0],half_extents:[10,.1,100]}]}]};
+  const navigation=createNativeConsoleNavigation(), pose={x:0,y:0,z:-50,yaw:0}, destination={x:0,z:50};
+  const first=navigation.sample(map,pose,destination,null);
+  assert.equal(first.available,true); assert.equal(first.roads.length,1);
+  assert.equal(first.metres,100); assert.deepEqual(first.route,[{x:0,z:-50},{x:0,z:50}]);
+  assert.equal(navigation.sample(map,{...pose},{...destination},null),first,"render-frame sampling reuses unchanged map/pose work");
+  const moved=navigation.sample(map,{...pose,z:-25},destination,null);
+  assert.equal(moved.metres,75); assert.equal(moved.revision,first.revision+1);
+  const unloaded=navigation.sample(null,pose,destination,null);
+  assert.equal(unloaded.available,false); assert.equal(unloaded.route,null);
+  // A known directed Harbor network owns routing even if all lanes are closed.
+  const closed={...map,map_id:"harbor_gate",authored_layout:{repeat:false,objects:[]}};
+  const blocked=navigation.sample(closed,pose,destination,null);
+  assert.equal(blocked.route,null); assert.equal(blocked.metres,null);
 });

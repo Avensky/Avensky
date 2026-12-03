@@ -20,6 +20,7 @@ export function prepareBrzInstruments(root: Object3D) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const sourceGeometry = mesh.geometry, sourceMaterial = mesh.material;
+  const sourceDynamic = mesh.userData.dynamic;
   const geometry = sourceGeometry.clone();
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox!;
@@ -40,6 +41,7 @@ export function prepareBrzInstruments(root: Object3D) {
   texture.anisotropy = 4;
   const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
   mesh.geometry = geometry; mesh.material = material;
+  mesh.userData.dynamic = true;
   let previous = "";
   let disposed = false;
 
@@ -99,13 +101,13 @@ export function prepareBrzInstruments(root: Object3D) {
       smallGauge(847, 372, live ? instrumentFraction(data.tempC, data.config.minTempC, data.config.criticalC) : null, "COOLANT", "C", "H");
       dial(512, 256, 225, 9, 1, live && data.rpm !== null ? data.rpm / 1000 : null, true);
       text("RPM × 1000", 512, 173, 24, "#1c1f21");
-      ctx.fillStyle = "#20190e"; ctx.fillRect(510, 300, 150, 77);
-      text(speed === null ? "—" : String(Math.round(speed)), 584, 333, 43, on ? "#ffc174" : "#433b30");
-      text(options.units === "mph" ? "MPH" : "KM/H", 584, 362, 15, on ? "#ffc174" : "#433b30");
-      ctx.fillStyle = "#20190e"; ctx.fillRect(435, 401, 176, 51);
+      ctx.fillStyle = "#20190e"; ctx.fillRect(482, 288, 204, 95);
+      text(speed === null ? "—" : String(Math.round(speed)), 584, 333, 68, on ? "#ffd697" : "#433b30");
+      text(options.units === "mph" ? "MPH" : "KM/H", 584, 367, 20, on ? "#ffd697" : "#433b30");
+      ctx.fillStyle = "#20190e"; ctx.fillRect(425, 396, 196, 57);
       const park = data.cockpitMask !== null && Boolean(data.cockpitMask & 64) && ((data.cockpitMask >>> 7) & 15) === 8;
       const gear = !live ? "—" : park ? "P" : data.gear === null ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
-      text(`GEAR  ${gear}`, 523, 426, 28, on ? "#ffc174" : "#433b30");
+      text(`GEAR  ${gear}`, 523, 426, 36, on ? "#ffd697" : "#433b30");
       if (live) {
         if (data.vehicleMask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text("◀", 415, 211, 27, "#369953");
         if (data.vehicleMask & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS)) text("▶", 609, 211, 27, "#369953");
@@ -131,6 +133,8 @@ export function prepareBrzInstruments(root: Object3D) {
       if (disposed) return;
       disposed = true;
       mesh.geometry = sourceGeometry; mesh.material = sourceMaterial;
+      if (sourceDynamic === undefined) delete mesh.userData.dynamic;
+      else mesh.userData.dynamic = sourceDynamic;
       geometry.dispose(); material.dispose(); texture.dispose();
     },
   };

@@ -36,3 +36,14 @@ test('spawn, death and nitrous are edges, not countdown messages; resumed baseli
   assert.deepEqual(vehicleNoticeTransitions(dead,shield),[{text:'VEHICLE READY · SPAWN PROTECTION ACTIVE',tone:'buff',channel:'system'}]);
   assert.equal(vehicleNoticeTransitions(signals(),signals({}, {vehicle_mask:VehicleFlags.BOOST}))[0].tone,'buff');
 });
+test('unarmed road arrivals ignore remembered battle protection and damage without hiding vehicle recovery',()=>{
+  const car={vehicle_id:'brz',vehicle_mask:0,health:{defeated:false,spawn_protection_s:3,stats:{damage_dealt:55}},
+    combat:{stun_remaining:2,ram_blocked:'BLOCKED',ram_remaining:1},guard:{remaining_s:4}};
+  const current=vehicleNoticeSignals(car,false,false,false);
+  assert.equal(current.protected,false);assert.equal(current.stunned,false);assert.equal(current.blocked,'');assert.equal(current.damage,undefined);
+  assert.deepEqual(vehicleNoticeTransitions(undefined,current,true),[]);
+  const lost=vehicleNoticeSignals({...car,health:{...car.health,defeated:true,last_damage_kind:'water'}},false,false,false);
+  assert.deepEqual(vehicleNoticeTransitions(current,lost),[{text:'VEHICLE LOST IN WATER',tone:'debuff',channel:'system'}]);
+  assert.equal(vehicleNoticeSignals({...car,vehicle_mask:VehicleFlags.BOOST},false,false,false).boosting,true,
+    'normal nitrous remains a driving resource, not a remembered combat kit');
+});

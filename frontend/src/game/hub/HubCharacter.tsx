@@ -20,6 +20,8 @@ import { usePreparedHero, usePreparedHeroPreview } from "../characters/usePrepar
 import { prepareLocalHeroSeat } from "../../vehicles/drivers/localHeroSeat";
 import type { RosterEntity } from "../../vehicles/rosterSelector";
 import { useGameStore } from "../../store/presentation/gameStore";
+import { useInputStore } from "../../store/input/inputStore";
+import { sampleDriverSteering } from "../../vehicles/drivers/driverSteering";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
 type Playback = { actorId: string; readActor: () => HubActor | undefined; readVehicle?: () => RosterEntity | undefined; gesture?: HubGesture };
@@ -63,7 +65,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
     if (!model) return { model: null, applyLook() {}, update() {}, dispose() {} };
       model.root.userData.hubActorId = actorId;
       model.root.traverse(object => { if (object instanceof Mesh) object.raycast = () => {}; });
-      // Driving needs a single seated pose. Build the walking clips only when
+      // Driving needs one seated fit. Build the walking clips only when
       // this same model is actually on foot or performing an entry/exit.
       let motion: ReturnType<typeof createHubCharacterMotion> | undefined;
       const walking = () => motion ??= createHubCharacterMotion(model.root);
@@ -81,7 +83,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           // out on this owned clone, without changing the creator's defaults.
           if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
-        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity) {
+        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0) {
           const transition = useHubTransitionStore.getState().transitions[actorId];
           const rig = readHubVehicleRig(actorId);
           if (transitionPlayback && transitionPlayback.transition !== transition) {
@@ -103,17 +105,19 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           } else if (!transition && car) {
             if (seatedVehicle !== car.vehicle_id) { seated?.stop(); seated = undefined; }
             if (!seated) {
-              motion?.reset(); seated = prepareLocalHeroSeat(model.root, car.vehicle_id, model.fittedHair);
+              motion?.reset(); seated = prepareLocalHeroSeat(model.root, car.vehicle_id, model.fittedHair, actorId);
               seatedVehicle = car.vehicle_id;
             }
             model.root.visible = Boolean(seated);
-            seated?.update(useGameStore.getState().camera === "FIRST_PERSON");
+            const steering = local && seated ? sampleDriverSteering(actorId, seated.vehicle,
+              useInputStore.getState().input.steer, frameTime) : undefined;
+            seated?.update(local && useGameStore.getState().camera === "FIRST_PERSON", steering);
           }
           model.detachedCorset?.updateShoulders?.();
         },
         dispose() { seated?.stop(); transitionPlayback?.stop(); setHubTransitionFocus(actorId); motion?.dispose(); },
       };
-  }, [model, actorId]);
+  }, [model, actorId, local]);
   const resources = useCommittedResource(create);
   const preparing = useHubTransitionStore(s => s.preparing?.actorId === actorId);
   useLayoutEffect(() => {
@@ -124,10 +128,10 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
     else if (preparing) hubTransitionAssetPending(actorId, "hero");
     return () => hubTransitionAssetPending(actorId, "hero");
   }, [resources, preparing, canPrepare, actorId]);
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const actor = readActor();
-    resources?.update(delta, actor, gesture, readVehicle?.());
-  });
+    resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime);
+  }, -10);
   return resources?.model ? <primitive object={resources.model.root} dispose={null} /> : null;
 }
 

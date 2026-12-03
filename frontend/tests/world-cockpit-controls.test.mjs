@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 import { act, createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
 
-test('projected cockpit controls preserve input ownership, fallbacks and the assist bank', async (t) => {
+test('native cockpit controls keep stable ownership, deliberate activation and the assist bank', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const old = new Map();
   for (const [key, value] of Object.entries({
@@ -48,7 +48,7 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
   mocks.Dashboard = 'import {createElement as h} from "react"; export default function Dashboard(){return h("div",{"data-dashboard-fallback":true});}';
   mocks.FuturisticHUD = 'import {createElement as h} from "react"; export function FuturisticHUD({cockpit=false}){return cockpit ? null : h("div",{"data-futuristic-fallback":true});}';
   mocks.Minimap = 'import {createElement as h} from "react"; export function Minimap(){return h("div",{"data-floating-map":true});} export function ConsoleNavigationGlance(){return h("div",{"data-console-map":true});}';
-  mocks.ConsoleDisplay = 'import {createElement as h} from "react"; export function ConsoleDisplay({showRadio,showMissions}){return h("div",{"data-floating-radio":showRadio,"data-mission-access":showMissions});}';
+  mocks.ConsoleDisplay = 'import {createElement as h} from "react"; export function ConsoleDisplay({showRadio,showMissions,compactMissions}){return h("div",{"data-floating-radio":showRadio,"data-mission-access":showMissions,"data-compact-missions":compactMissions});}';
   mocks.useMenuInputDevice = 'export const useMenuInputDevice=()=>"keyboard";';
   mocks.menuActions = 'export const createMenuActions=()=>({getActiveMenuId:()=>null});';
   mocks.garageParkingStore = 'import {create} from "zustand"; export const useGarageParking=create(()=>({departurePhase:null}));';
@@ -73,7 +73,8 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
   try {
     const load = path => server.ssrLoadModule('/src/' + path);
     const { DrivingHUD } = await load('ui/DrivingHUD.tsx');
-    const { bindDriverCockpit, bindCockpitBlocker, projectCockpitPanel, projectCockpitTarget } = await load('vehicles/cockpit/cockpitProjection.ts');
+    const { bindDriverCockpit, bindCockpitBlocker, projectCockpitPanel, projectCockpitTarget, projectCockpitWheel, projectCockpitKeepout, useDriverCockpit } = await load('vehicles/cockpit/cockpitProjection.ts');
+    const { bindCockpitKeepout } = await load('vehicles/cockpit/cockpitKeepouts.ts');
     const { useCockpitView: cockpitView } = await load('ui/Cockpit/cockpitView.ts');
     const { VehicleStatusPage } = await load('ui/Cockpit/panels/VehicleStatusPage.tsx');
     const { BrightnessPage } = await load('ui/Cockpit/panels/BrightnessPage.tsx');
@@ -113,10 +114,17 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
     const hornHeld = () => Boolean(input.getState().input.playerMask & PlayerFlags.HONK);
     const pointer = async (element, type, id = 7, x = 247, y = 200) => act(async () => {
       const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.assign(event, { pointerId: id, button: 0, clientX: x, clientY: y });
+      Object.assign(event, { pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y });
       element.dispatchEvent(event);
     });
     const click = async element => act(async () => element.click());
+    const pointerClick = async (element, id = 7) => act(async () => {
+      const event = new dom.window.MouseEvent('click', { bubbles:true, cancelable:true, detail:1 });
+      Object.assign(event, { pointerId:id, pointerType:'touch' }); element.dispatchEvent(event);
+    });
+    const tap = async (element, id = 7) => {
+      await pointer(element,'pointerdown',id); await pointer(element,'pointerup',id); await pointerClick(element,id);
+    };
     const wheel = () => {
       const element = document.querySelector('.world-cockpit-wheel .steering-control');
       assert.ok(element, 'projected wheel');
@@ -132,7 +140,7 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       }, h(DrivingHUD)));
     });
     t.beforeEach(async () => act(async () => {
-      root.render(null); owner?.dispose(); owner = bindDriverCockpit('driver');
+      root.render(null); owner?.dispose(); owner = bindDriverCockpit('driver', {wheel:true,instruments:true,stalks:true,console:true});
       input.getState().resetWorldControls();
       input.getState().setInput({ vehicleMask: entity.vehicle_mask });
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
@@ -142,7 +150,7 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
         hudGroups: { ...Object.fromEntries(Object.keys(DEFAULT_HUD_GROUPS).map(key => [key, false])),
           wheel: true, stalks: true, gauges: true, assists: true, futuristic: true, pedals: true,
           minimap: true, display: true, climate: true, missions: true } });
-      fresh(); owner.update(true, targets(), true); cameraEvents = 0;
+      fresh(); owner.update(true, targets()); cameraEvents = 0;
     }));
 
     await t.test('selecting the projected wiper stalk opens its existing page without steering or camera events', async () => {
@@ -227,76 +235,142 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       assert.equal(cameraEvents, 0);
     });
 
-    await t.test('compact center-console targets reuse expanded pages and restore widgets when the face leaves view', async () => {
+    await t.test('small native screen opens the selected full page without bringing back floating widgets when it leaves view', async () => {
       await render();
-      assert.ok(document.querySelector('[data-floating-map]'));
-      const projected = { ...targets(), console: { x: 500, y: 350, width: 144, height: 44, visible: true } };
-      await act(async () => owner.update(true, projected, true));
-      assert.equal(document.querySelector('[data-floating-map]'), null);
-      assert.equal(document.querySelector('[data-floating-radio="true"]'), null);
+      assert.equal(document.querySelector('[data-floating-map]'),null,'prepared native console owns the map before a target is reachable');
+      const projected = { ...targets(), console:{x:500,y:350,width:85,height:37,visible:true} };
+      await act(async () => owner.update(true,projected));
+      assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
       assert.ok(document.querySelector('[data-mission-access="true"]'));
-      assert.equal(document.querySelector('.utility-climate'), null);
-      for (const [label, page] of [['Open navigation', 'navigation'], ['Open radio', 'radio'], ['Open car controls', 'vehicle']]) {
-        await act(async () => ui.setState({ overlay: null }));
-        await pointer(wheel(), 'pointerdown', 11);
-        await pointer(by(label), 'pointerdown', 22);
-        await pointer(by(label), 'pointerup', 22); await click(by(label));
-        assert.equal(ui.getState().overlay, 'cockpit');
-        assert.equal(ui.getState().cockpitTab, page);
-        assert.equal(input.getState().input.steer, 0);
-        assert.equal(cameraEvents, 0);
+      assert.equal(document.querySelector('.utility-climate'),null);
+      assert.equal(document.querySelector('.center-console-display'),null,'no floating console artwork');
+      assert.equal(document.querySelector('[data-console-map]'),null,'navigation is drawn by the vehicle material');
+      assert.equal(document.querySelectorAll('.world-cockpit-console button').length,1,'small face is one exact screen target');
+      for (const [page,selected,label] of [['navigation','nav','navigation'],['radio','radio','radio'],['vehicle','car','car controls']]) {
+        await act(async () => ui.getState().openCockpit(page));
+        assert.equal(cockpitView.getState().consoleTab,selected,'explicit full-page selection also selects the physical screen');
+        await act(async () => ui.setState({overlay:null}));
+        await pointer(wheel(),'pointerdown',11);
+        await tap(by(`Open center console ${label}`),22);
+        assert.equal(ui.getState().overlay,'cockpit');
+        assert.equal(ui.getState().cockpitTab,page);
+        assert.equal(input.getState().input.steer,0,'full controls release driving input');
+        assert.equal(cameraEvents,0);
       }
-      await act(async () => { ui.setState({ overlay: null }); projected.console.visible = false; owner.update(true, projected, true); });
-      assert.equal(document.querySelector('.world-cockpit-console'), null);
-      assert.ok(document.querySelector('[data-floating-map]'));
+      await act(async () => {ui.setState({overlay:null});projected.console.visible=false;owner.update(true,projected);});
+      assert.equal(document.querySelector('.world-cockpit-console'),null);
+      assert.equal(document.querySelector('[data-floating-map]'),null,'looking away cannot remount the old map');
+      assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
+      await act(async () => cockpitView.setState({centerConsole:false}));
+      assert.ok(document.querySelector('[data-floating-map]'),'explicit display preference restores ordinary access');
       assert.ok(document.querySelector('[data-floating-radio="true"]'));
-      assert.equal(prefs.getState().hudGroups.climate, true, 'view changes do not overwrite saved visibility');
+      assert.equal(prefs.getState().hudGroups.climate,true,'view changes never overwrite saved visibility');
     });
 
-    await t.test('large console supports keyboard tab selection, real car readouts and gauge access', async () => {
+    await t.test('large physical face selects native tabs and opens full controls only on explicit confirmation', async () => {
       await render();
-      const projected = { ...targets(), console: { x: 500, y: 350, width: 260, height: 120, visible: true }, racingGauges: { x: 500, y: 290, width: 200, height: 44, visible: true } };
-      await act(async () => {
-        owner.update(true, projected, true);
-        telemetry.setState({ data: { ...telemetry.getState().data, conditionFraction: .72, tempC: 93, boostFraction: .41 } });
-      });
-      const nav = by('NAV');
-      await act(async () => nav.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })));
-      assert.equal(cockpitView.getState().consoleTab, 'car');
-      assert.equal(document.activeElement.getAttribute('data-console-tab'), 'car');
-      assert.match(document.querySelector('.center-console-page').textContent, /72% CONDITION/);
-      assert.match(document.querySelector('.center-console-page').textContent, /ENGINE 93°C · NITROUS 41%/);
-      assert.equal(ui.getState().overlay, null, 'tab selection does not open another input owner');
-      await click(by('Open center console car controls'));
-      assert.equal(ui.getState().cockpitTab, 'vehicle');
-      await act(async () => ui.setState({ overlay: null }));
-      await click(by('Open car condition and racing gauge readings'));
-      assert.equal(ui.getState().cockpitTab, 'vehicle');
-      assert.equal(input.getState().input.steer, 0);
-      assert.equal(cameraEvents, 0);
+      const projected = {...targets(),console:{x:500,y:350,width:300,height:200,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}};
+      await act(async () => owner.update(true,projected));
+      const nav = by('Select center console navigation');
+      await act(async () => nav.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true})));
+      assert.equal(cockpitView.getState().consoleTab,'car');
+      assert.equal(document.activeElement.getAttribute('data-console-tab'),'car');
+      assert.equal(document.querySelector('.native-console-controls').textContent,'','visible screen content belongs to the 3D material');
+      assert.equal(ui.getState().overlay,null,'tab selection does not open a menu');
+      const radio = by('Select center console radio');
+      assert.equal(radio.style.top,'76%'); assert.equal(radio.style.height,'24%');
+      await tap(radio);
+      assert.equal(cockpitView.getState().consoleTab,'radio');
+      assert.equal(ui.getState().overlay,null,'first deliberate tap selects the native page');
+      await tap(by('Select center console radio'));
+      assert.equal(ui.getState().cockpitTab,'radio','confirming the selected tab opens full controls');
+      await act(async () => ui.setState({overlay:null}));
+      await act(async () => by('Open center console radio').dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
+      assert.equal(ui.getState().overlay,'cockpit');
+      await act(async () => ui.setState({overlay:null}));
+      await tap(by('Open vehicle health and racing gauge readings'));
+      assert.equal(ui.getState().cockpitTab,'vehicle');
+      assert.equal(input.getState().input.steer,0);
+      assert.equal(cameraEvents,0);
     });
 
-    await t.test('expanded car readings distinguish condition and temperature, gate Special and clear stale values', async () => {
-      const data = { ...telemetry.getState().data, signal: 'live', engineOn: true, conditionFraction: .72, tempC: 93, boostFraction: .41, ultimateFraction: .55 };
+    await t.test('hover and focus on physical instruments, stalks and screen never open a HUD menu', async () => {
+      await render();
+      await act(async () => owner.update(true,{...targets(),console:{x:500,y:350,width:300,height:200,visible:true},racingGauges:{x:500,y:290,width:200,height:44,visible:true}}));
+      const controls = [...document.querySelectorAll('.world-cockpit-target button')];
+      assert.ok(controls.length >= 9);
+      for (const control of controls) {
+        await act(async () => {
+          control.dispatchEvent(new Event('pointerover',{bubbles:true}));
+          control.dispatchEvent(new Event('pointerenter',{bubbles:true}));
+          control.dispatchEvent(new dom.window.MouseEvent('mouseover',{bubbles:true}));
+          control.focus();
+        });
+        assert.equal(ui.getState().overlay,null,control.getAttribute('aria-label'));
+        assert.equal(cockpitView.getState().consoleTab,'nav');
+        assert.equal(input.getState().input.steer,0);
+        assert.equal(hornHeld(),false);
+        assert.equal(control.hasAttribute('title'),false,'hover has no tooltip resembling a second instrument');
+      }
+      assert.equal(cameraEvents,0);
+    });
+
+    await t.test('dragged, cancelled or foreign pointer releases cannot activate physical screen controls', async () => {
+      await render();
+      const control = by('Open wiper stalk controls, OFF');
+      await pointer(control,'pointerdown',7);
+      await pointer(control,'pointermove',7,300,200);
+      await pointer(control,'pointerup',7,300,200);
+      await pointerClick(control,7);
+      assert.equal(ui.getState().overlay,null,'a drag is not a tap');
+      await pointer(control,'pointerdown',7);
+      await pointer(control,'pointercancel',7);
+      await pointer(control,'pointerup',7);
+      await pointerClick(control,7);
+      assert.equal(ui.getState().overlay,null,'a cancelled contact cannot open a page');
+      await pointer(control,'pointerdown',7);
+      await pointer(control,'pointerup',99);
+      await pointerClick(control,99);
+      assert.equal(ui.getState().overlay,null,'a foreign pointer cannot confirm this press');
+      await pointer(control,'pointercancel',99);
+      await pointer(control,'pointerup',7);
+      await pointer(control,'lostpointercapture',7);
+      await pointerClick(control,7);
+      assert.equal(ui.getState().overlay,'cockpit','a normal release followed by implicit capture loss still confirms the owning tap');
+      assert.equal(ui.getState().cockpitTab,'wipers');
+      await act(async () => ui.setState({overlay:null}));
+      await pointer(control,'pointerdown',7);
+      await act(async () => ui.getState().openCockpit('lights'));
+      await act(async () => ui.setState({overlay:null}));
+      await pointer(control,'pointerup',7); await pointerClick(control,7);
+      assert.equal(ui.getState().overlay,null,'opening another page cancels the old contact even after closing it');
+      assert.equal(cameraEvents,0);
+    });
+
+    await t.test('expanded car readings preserve NOS HP ULT, gate combat buildup and separate mechanical condition from combat HP', async () => {
+      const data = {...telemetry.getState().data,signal:'live',engineOn:true,conditionFraction:.72,tempC:93,boostFraction:.41,ultimateFraction:.55};
       await act(async () => {
-        world.setState({ map: { combat_allowed: false, combat_world_id: 0 } });
-        telemetry.setState({ data }); root.render(h(VehicleStatusPage));
+        world.setState({map:{combat_allowed:false,combat_world_id:0}});
+        telemetry.setState({data});root.render(h(VehicleStatusPage));
       });
       const reading = label => [...document.querySelectorAll('dt')].find(node => node.textContent === label)?.nextElementSibling?.textContent;
-      assert.equal(reading('Car condition'), '72%');
-      assert.equal(reading('Engine temperature'), '93°C');
-      assert.equal(reading('Nitrous'), '41%');
-      assert.equal(reading('Special'), undefined);
-      await act(async () => world.setState({ map: { combat_allowed: true, combat_world_id: 0 } }));
-      assert.equal(reading('Special'), '55%');
-      await act(async () => telemetry.setState({ data: { ...data, signal: 'stale' } }));
-      assert.equal(reading('Car condition'), '—');
-      assert.equal(reading('Engine temperature'), '—');
-      assert.equal(reading('Special'), '—');
-      await act(async () => world.setState({ map: null }));
+      assert.equal(reading('HP'),'72%');
+      assert.equal(reading('Engine temperature'),'93°C');
+      assert.equal(reading('NOS'),'41%');
+      assert.equal(reading('ULT'),'—');
+      assert.match(document.body.textContent,/Unavailable in this room/);
+      await act(async () => world.setState({map:{combat_allowed:true,combat_world_id:0}}));
+      assert.equal(reading('ULT'),'55%');
+      assert.equal(reading('HP'),'—','missing combat health never substitutes mechanical condition');
+      assert.equal(reading('Car condition'),'72%');
+      await act(async () => network.getState().setSnapshot({tick:++tick,entities:[{...entity,health:{hp:45,max_hp:100,defeated:false}}]},performance.now()));
+      assert.equal(reading('HP'),'45%');
+      await act(async () => telemetry.setState({data:{...data,signal:'stale'}}));
+      for (const label of ['HP','NOS','ULT','Engine temperature','Car condition']) assert.equal(reading(label),'—');
+      await act(async () => world.setState({map:null}));
     });
 
-    await t.test('old pillar/dash preferences migrate to the recessed console without discarding display choices', async () => {
+    await t.test('old pillar/dash preferences migrate to the physical center stack without discarding display choices', async () => {
       localStorage.setItem('avensky:driver-cockpit', JSON.stringify({ state: { integrated: false, gaugePlacement: 'pillar' }, version: 0 }));
       await cockpitView.persist.rehydrate();
       assert.equal(cockpitView.getState().integrated, false);
@@ -313,6 +387,8 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       const viewport = { width: 844, height: 390 };
       const corners = [[.125,.045,.6],[-.12,.045,.6],[.125,-.045,.6],[-.12,-.045,.6]].map(p => new Vector3(...p));
       const clear = projectCockpitPanel(model,camera,corners,viewport);
+      const mirrorCorners = [0,1,3,2].map(index=>corners[index]);
+      const mirror = projectCockpitKeepout(model,camera,mirrorCorners,viewport);
       assert.equal(clear.visible,true);
       const dock = document.createElement('aside'); document.body.append(dock);
       let bounds = { left:clear.x-40,top:clear.y-40,width:clear.width+80,height:clear.height+80 }, reads = 0;
@@ -321,6 +397,7 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       try {
         assert.equal(projectCockpitPanel(model,camera,corners,viewport).visible,false);
         assert.equal(projectCockpitTarget(model,camera,new Vector3(0,0,.6),.03,viewport).visible,false);
+        assert.deepEqual(projectCockpitKeepout(model,camera,mirrorCorners,viewport),mirror,'UI blockers never feed back into a physical mirror reservation');
         const measured = reads;
         for (let i=0;i<10;i++) projectCockpitPanel(model,camera,corners,viewport);
         assert.equal(reads,measured,'projection never reads DOM layout per frame');
@@ -329,6 +406,148 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
         assert.equal(projectCockpitPanel(model,camera,corners,viewport).visible,true);
       } finally { release(); dock.remove(); }
       assert.equal(projectCockpitPanel(model,camera,corners,viewport).visible,true);
+    });
+
+    await t.test('partial wheel clipping avoids actual controls while preserving the physical center and independent touch steering', async () => {
+      await act(async () => root.render(null));
+      const { Group, PerspectiveCamera, Vector3 } = await import('three');
+      const model = new Group(), camera = new PerspectiveCamera(90,1000/600,.05,100), viewport={width:1000,height:600};
+      model.updateWorldMatrix(true,true);camera.lookAt(0,0,1);camera.updateWorldMatrix(true,false);
+      const dock=document.createElement('aside');dock.innerHTML='<button></button><button></button>';document.body.append(dock);
+      dock.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:600});
+      const bounds=[{left:470,top:510,width:140,height:100},{left:520,top:480,width:110,height:120}];
+      [...dock.children].forEach((node,i)=>{node.getBoundingClientRect=()=>bounds[i];});
+      const release=bindCockpitBlocker('separate-touch-controls',dock,'button');
+      const point=new Vector3(0,-.75,1);
+      const contains=(rect,x,y)=>[...rect.clipPath.matchAll(/M([^Z]+)Z/g)].some(match=>{
+        const polygon=match[1].split('L').map(pair=>pair.split(' ').map(Number));
+        x-=rect.x;y-=rect.y;
+        let inside=false;
+        for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+          const [ax,ay]=polygon[i],[bx,by]=polygon[j];
+          if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+        }
+        x+=rect.x;y+=rect.y;
+        return inside;
+      });
+      try {
+        const rect=projectCockpitWheel(model,camera,point,.4,viewport);
+        assert.equal(rect.visible,true,'the dock ancestor and blocked lower rim do not disable the upper wheel');
+        assert.ok(Math.abs(rect.x+rect.width/2-500)<1e-8);
+        assert.ok(Math.abs(rect.y+rect.height/2-525)<1e-8);
+        assert.equal(contains(rect,440,445),true);
+        assert.equal(contains(rect,560,445),true);
+        assert.equal(contains(rect,500,550),false,'first physical control owns its region');
+        assert.equal(contains(rect,550,520),false,'overlapping blockers cannot create a hole back into steering');
+        assert.equal(contains(rect,385,410),false,'no square target outside the rim');
+        assert.equal(contains(rect,450,620),false,'viewport clips the offscreen rim');
+        await act(async()=>owner.update(true,{...targets(),wheel:rect}));
+        await render();
+        const control=document.querySelector('.world-cockpit-wheel .steering-control');
+        assert.ok(control);
+        control.getBoundingClientRect=()=>({...rect,left:rect.x,top:rect.y,right:rect.x+rect.width,bottom:rect.y+rect.height});
+        assert.equal(control.parentElement.style.clipPath,rect.clipPath);
+        assert.equal(control.parentElement.style.height,`${rect.height}px`,'clipping never shrinks the gesture coordinate frame');
+        await pointer(control,'pointerdown',11,440,445);
+        assert.ok(Math.abs(input.getState().input.steer-(-60/(rect.width*.43)))<1e-8);
+        await pointer(by('Accelerate'),'pointerdown',22);
+        await pointer(control,'pointermove',11,560,445);
+        assert.ok(Math.abs(input.getState().input.steer-(60/(rect.width*.43)))<1e-8);
+        assert.equal(input.getState().input.throttle,1);
+        assert.equal(document.querySelector('.wheel-hud'),null);
+        assert.equal(ui.getState().overlay,null);
+        await pointer(control,'pointercancel',11);
+        assert.equal(input.getState().input.steer,0);
+        assert.equal(input.getState().input.throttle,1);
+        await pointer(by('Accelerate'),'pointerup',22);
+        bounds[0]={left:0,top:0,width:1000,height:600};
+        await act(async()=>{window.dispatchEvent(new Event('resize'));await new Promise(resolve=>window.requestAnimationFrame(resolve));});
+        assert.equal(projectCockpitWheel(model,camera,point,.4,viewport).visible,false,'a genuinely covered wheel has no input region');
+      } finally {release();dock.remove();}
+      assert.equal(projectCockpitWheel(model,camera,point,.4,viewport).visible,true);
+    });
+
+    await t.test('Mission access follows measured cockpit keepouts without per-frame DOM reads or cockpit ownership changes', async () => {
+      const getBounds=HTMLElement.prototype.getBoundingClientRect;
+      let reads=0,left=800,right=1000,readinessChanges=0;
+      HTMLElement.prototype.getBoundingClientRect=function(){
+        reads++;
+        if(this.matches('.hud-utilities')){
+          const top=parseFloat(this.style.top)||8;
+          return {x:left,y:top,left,right,top,bottom:top+150,width:right-left,height:150};
+        }
+        return {x:0,y:0,left:0,right:0,top:0,bottom:0,width:0,height:0};
+      };
+      const mirror=bindCockpitKeepout('layout-mirror-test');
+      let stopReadiness=()=>{};
+      try {
+        mirror.update({x:850,y:20,width:150,height:90,visible:true});
+        await render();
+        const utility=document.querySelector('.hud-utilities');assert.ok(utility);
+        Object.defineProperty(utility,'scrollHeight',{configurable:true,get(){reads++;return 150;}});
+        await act(async()=>{await new Promise(resolve=>window.requestAnimationFrame(resolve));});
+        assert.equal(utility.style.top,'118px','mission widget starts beneath actual mirror extent plus its existing layout gap');
+        const mission=document.querySelector('[data-mission-access="true"]');assert.ok(mission);
+        assert.equal(mission.dataset.compactMissions,'true','native cockpit uses the compact Mission Log entry');
+        const measured=reads,groups=prefs.getState().hudGroups;
+        stopReadiness=useDriverCockpit.subscribe(()=>readinessChanges++);
+        for(let frame=1;frame<=30;frame++)mirror.update({x:850,y:20+frame,width:150,height:90,visible:true});
+        assert.equal(utility.style.top,'148px');
+        assert.equal(reads,measured,'moving mirror updates consume cached layout, including cached content height');
+        assert.equal(readinessChanges,0);
+        assert.equal(document.querySelector('[data-mission-access="true"]'),mission,'updates retain the existing mission component and expansion');
+        assert.equal(prefs.getState().hudGroups,groups);
+        assert.equal(document.querySelector('[data-floating-map]'),null);
+        assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
+        const gauges=bindCockpitKeepout('layout-gauges-test'),consoleFace=bindCockpitKeepout('layout-console-test');
+        try{
+          gauges.update({x:850,y:350,width:150,height:90,visible:true});
+          consoleFace.update({x:850,y:470,width:150,height:90,visible:true});
+          assert.equal(utility.style.top,'148px');
+          assert.equal(utility.style.maxHeight,'194px','native gauges cap the available gap before the widget can cover them');
+          assert.equal(reads,measured,'independent physical part updates never trigger layout measurements');
+          assert.equal(document.querySelector('[data-mission-access="true"]'),mission);
+        }finally{gauges.dispose();consoleFace.dispose();}
+        mirror.update({x:100,y:20,width:150,height:90,visible:true});
+        assert.equal(utility.style.top,'8px','a mirror outside this column reserves no invented vertical offset');
+        mirror.update({x:850,y:20,width:150,height:90,visible:true});
+        left=400;right=600;
+        await act(async()=>{window.dispatchEvent(new Event('resize'));await new Promise(resolve=>window.requestAnimationFrame(resolve));});
+        assert.equal(utility.style.top,'8px','resize refreshes the measured utility column');
+        mirror.dispose();
+        assert.equal(ui.getState().overlay,null);
+      } finally {stopReadiness();mirror.dispose();HTMLElement.prototype.getBoundingClientRect=getBounds;}
+    });
+
+    await t.test('a compact mission entry keeps its safe edge through camera motion until that edge is blocked', async () => {
+      const getBounds=HTMLElement.prototype.getBoundingClientRect;
+      let reads=0;
+      HTMLElement.prototype.getBoundingClientRect=function(){
+        reads++;
+        if(this.matches('.hud-utilities')){
+          const left=this.style.left.startsWith('max(')?10:parseFloat(this.style.left)||800;
+          const top=parseFloat(this.style.top)||8;
+          return{x:left,y:top,left,right:left+200,top,bottom:top+44,width:200,height:44};
+        }
+        return{x:0,y:0,left:0,right:0,top:0,bottom:0,width:0,height:0};
+      };
+      const mirror=bindCockpitKeepout('edge-mirror-test'),gauges=bindCockpitKeepout('edge-gauges-test'),leftPart=bindCockpitKeepout('edge-left-test');
+      try{
+        mirror.update({x:800,y:0,width:224,height:100,visible:true});
+        gauges.update({x:780,y:140,width:244,height:600,visible:true});
+        await render();
+        const utility=document.querySelector('.hud-utilities');
+        Object.defineProperty(utility,'scrollHeight',{configurable:true,get(){reads++;return 44;}});
+        await act(async()=>{await new Promise(resolve=>window.requestAnimationFrame(resolve));});
+        assert.equal(utility.style.left,'10px');assert.equal(utility.style.top,'8px');
+        const measured=reads,mission=document.querySelector('[data-mission-access="true"]');
+        for(let frame=1;frame<=20;frame++)gauges.update({x:780,y:400+frame,width:244,height:300,visible:true});
+        assert.equal(utility.style.left,'10px','a newly reopened opposite gap does not make the entry hop between sides');
+        leftPart.update({x:0,y:0,width:230,height:window.innerHeight,visible:true});
+        assert.equal(utility.style.left,'800px','a physically blocked edge yields to the other measured safe gap');
+        assert.equal(utility.style.top,'108px');assert.equal(reads,measured);
+        assert.equal(document.querySelector('[data-mission-access="true"]'),mission);
+      }finally{mirror.dispose();gauges.dispose();leftPart.dispose();HTMLElement.prototype.getBoundingClientRect=getBounds;}
     });
 
     await t.test('reset driver view clears only the active vehicle saved camera and leaves editor sessions explicit', async () => {
@@ -360,26 +579,50 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       await act(async () => { social.setState({view:null}); vehicleEditor.setState({view:'chase',cameras:{},presets:{}}); });
     });
 
-    await t.test('offscreen controls restore accessible HUD fallbacks and release the departing wheel source', async () => {
+    await t.test('leaving view releases the captured wheel source while physical cockpit ownership remains stable', async () => {
       await render();
-      assert.equal(document.querySelector('[data-dashboard-fallback]'), null);
-      assert.equal(document.querySelector('.wheel-hud'), null);
-      await pointer(wheel(), 'pointerdown');
+      assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+      assert.equal(document.querySelector('.wheel-hud'),null);
+      await pointer(wheel(),'pointerdown');
       const offscreen = targets();
       offscreen.wheel.visible = offscreen.instruments.visible = offscreen.wipers.visible = false;
-      await act(async () => owner.update(true, offscreen, true));
-      assert.equal(input.getState().input.steer, 0);
-      assert.equal(document.querySelector('.world-cockpit-wheel'), null);
-      assert.equal(document.querySelector('[aria-label^="Open wiper stalk controls"]'), null);
-      assert.ok(document.querySelector('.wheel-hud .steering-control'));
+      await act(async () => owner.update(true,offscreen));
+      assert.equal(input.getState().input.steer,0,'departing touch owner releases steering');
+      assert.equal(document.querySelector('.world-cockpit-wheel'),null);
+      assert.equal(document.querySelector('[aria-label^="Open wiper stalk controls"]'),null);
+      assert.equal(document.querySelector('.wheel-hud'),null);
+      assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+      assert.equal(document.querySelector('[data-futuristic-fallback]'),null);
+      await act(async () => owner.update(true,targets()));
+      assert.ok(document.querySelector('.world-cockpit-wheel'));
+      assert.equal(input.getState().input.steer,0,'target returning never resumes a stale drag');
+      await act(async () => owner.update(false,{}));
+      assert.ok(document.querySelector('.wheel-hud .steering-control'),'leaving the native cockpit session restores ordinary controls');
       assert.ok(document.querySelector('.wheel-hud [aria-label="Steering column controls"]'));
       assert.ok(document.querySelector('[data-dashboard-fallback]'));
-      assert.ok(document.querySelector('[data-futuristic-fallback]'));
-      await act(async () => owner.update(true, targets(), true));
-      assert.equal(document.querySelector('.wheel-hud'), null);
-      assert.equal(document.querySelector('[data-dashboard-fallback]'), null);
-      assert.ok(document.querySelector('.world-cockpit-wheel'));
-      assert.equal(input.getState().input.steer, 0);
+      assert.ok(document.querySelector('[data-floating-map]'));
+    });
+
+    await t.test('alternating movement resize and look-away projections cannot flash the legacy wheel cluster map or radio', async () => {
+      await render();
+      const prefsBefore = {...prefs.getState().hudGroups};
+      for (let frame=0;frame<60;frame++) {
+        const projected = {...targets(),console:{x:500+frame,y:350-frame,width:90+frame,height:40,visible:true}};
+        for (const rect of Object.values(projected)) {rect.visible=frame%2===0;rect.x+=frame;rect.y-=frame;}
+        await act(async () => {
+          owner.update(true,projected);
+          if (frame%10===0) window.dispatchEvent(new Event('resize'));
+        });
+        const state = useDriverCockpit.getState();
+        for (const key of ['active','wheel','instruments','stalks','console']) assert.equal(state[key],true,`${key} at frame ${frame}`);
+        assert.equal(document.querySelector('.wheel-hud'),null);
+        assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+        assert.equal(document.querySelector('[data-floating-map]'),null);
+        assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
+        assert.equal(ui.getState().overlay,null);
+      }
+      assert.deepEqual(prefs.getState().hudGroups,prefsBefore,'ordinary widget preferences survive every projection update');
+      assert.equal(cameraEvents,0);
     });
 
     await t.test('futuristic integrated instruments keep the real ABS/TRAC/VSC bank and honor its visibility preference', async () => {
@@ -400,17 +643,17 @@ test('projected cockpit controls preserve input ownership, fallbacks and the ass
       assert.ok(document.querySelector('.hud-assists [aria-label="Toggle ABS"]'));
     });
 
-    await t.test('ignition keeps one owner when the integrated cluster leaves view and the ordinary HUD returns', async () => {
+    await t.test('ignition keeps one owner through looking away and explicitly leaving the native cockpit session', async () => {
       await act(async () => prefs.getState().setHudGroup('ignition',true));
       await render();
       const count = () => document.querySelectorAll('[data-driving-ignition]').length;
       assert.equal(count(),1);
       assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
       const offscreen = targets(); offscreen.instruments.visible = false;
-      await act(async () => owner.update(true,offscreen,true));
+      await act(async () => owner.update(true,offscreen));
       assert.equal(count(),1,'the physical cluster cannot take ignition access with it');
       assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
-      await act(async () => owner.update(false,{},false));
+      await act(async () => owner.update(false,{}));
       assert.equal(count(),1);
       assert.ok(document.querySelector('.wheel-ignition-station [data-driving-ignition]'));
       await act(async () => prefs.getState().setHudGroup('futuristic',false));

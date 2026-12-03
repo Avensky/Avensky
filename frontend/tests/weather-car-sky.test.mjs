@@ -15,7 +15,7 @@ const views = [16 / 9, 390 / 844].flatMap(aspect => {
   return [{ aspect, pitch }, { aspect, pitch: Math.atan2(1.05 - 2.25, 5.8 + 5.6) }];
 });
 
-test('Harbor curtains reach the low sky in cockpit and chase framing', webGL, () => {
+test('Harbor curtains reach the low sky in cockpit and chase framing', webGL, async () => {
   const { time, intensity } = auroraAt(480, -631, -8);
   const brightness = intensity * nightAt('foggy_day', 'harbor_loop', 480);
   const fragment = `uniform vec2 view;
@@ -28,7 +28,7 @@ test('Harbor curtains reach the low sky in cockpit and chase framing', webGL, ()
       vec3 light = auroraLight(dir, ${time}) * ${brightness};
       result = vec4(light, dir.y > .04 && dir.y < .22 ? 1. : 0.);
     }`;
-  const pixels = checkWeatherGl({ views, fragment }, ({ gl, program, render }, { views, fragment }) => {
+  const pixels = await checkWeatherGl({ views, fragment }, ({ gl, program, render }, { views, fragment }) => {
     const shader = program(fragment);
     return views.map(({ aspect, pitch }) => {
       gl.uniform2f(gl.getUniformLocation(shader, 'view'), aspect, pitch);

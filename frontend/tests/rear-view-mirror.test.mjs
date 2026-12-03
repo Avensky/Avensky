@@ -1,0 +1,320 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {
+  BufferGeometry, Float32BufferAttribute, Group, InterleavedBuffer, InterleavedBufferAttribute,
+  Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Ray,
+  Raycaster, Scene, Vector3, Vector4,
+} from 'three';
+import { createServer } from 'vite';
+
+let vite, api;
+before(async () => {
+  vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error' });
+  api = await vite.ssrLoadModule('/src/vehicles/cockpit/rearViewMirror.ts');
+});
+after(async () => { await vite?.close(); });
+
+const measured = {
+  eye: [.36, 1.028990285, -.105361969],
+  preparedEye: [.360000209, .9786220021766789, -.105361969],
+  center: [.000448182, 1.069690228, .199837118],
+  normal: [.201468319, -.146210700, -.968521059],
+  front: [.003275454, 1.098711252, .304109275],
+  ball: [-.005475767, 1.089765549, .214976609],
+};
+const v = values => new Vector3().fromArray(values);
+
+test('the native housing fits selected seated eyes while keeping both physical joints coherent', () => {
+  const front = v(measured.front), pivot = v(measured.ball).sub(front), center = v(measured.center).sub(front);
+  const normal = v(measured.normal).normalize();
+  const target = v(api.BRZ_REAR_VIEW_TARGET);
+  for (const eye of [v(measured.eye), v(measured.preparedEye), new Vector3(.36, 1.050718452, -.084905965)]) {
+    const arm = new Quaternion(), rotation = new Quaternion();
+    api.aimRearViewMount(front, v(measured.ball), v(measured.center), normal, eye, target, arm, rotation);
+    const movedCenter = center.clone().sub(pivot).applyQuaternion(rotation).add(pivot).applyQuaternion(arm).add(front);
+    const movedNormal = normal.clone().applyQuaternion(rotation).applyQuaternion(arm);
+    assert(movedNormal.dot(eye.clone().sub(movedCenter).normalize()) > .85, 'the physical display faces the seated driver');
+    assert(Math.abs(movedCenter.distanceTo(pivot.clone().applyQuaternion(arm).add(front)) - center.distanceTo(pivot)) < 1e-12,
+      're-aiming rotates the complete housing around its unchanged physical ball');
+    assert(Math.abs(movedCenter.y - (measured.center[1] - .0132)) < 1e-6,
+      'prepared character height changes the physical joints without lowering the clear face band');
+    const repeatedArm = new Quaternion(), repeated = new Quaternion();
+    api.aimRearViewMount(front, v(measured.ball), v(measured.center), normal, eye, target, repeatedArm, repeated);
+    assert(rotation.angleTo(repeated) < 1e-7, 'repeated frames do not accumulate housing rotation');
+    assert(arm.angleTo(repeatedArm) < 1e-7);
+  }
+  const originalPlane = new Plane().setFromNormalAndCoplanarPoint(normal, v(measured.center));
+  const originalEye = v(measured.eye), virtualEye = originalEye.clone().addScaledVector(normal, -2 * originalPlane.distanceToPoint(originalEye));
+  const oldHit = new Ray(virtualEye, target.clone().sub(virtualEye).normalize()).intersectPlane(originalPlane, new Vector3());
+  assert(oldHit.distanceTo(v(measured.center)) > .18, 'the old authored orientation misses the 23 cm face');
+});
+
+function surfaceFixture() {
+  const geometry = new PlaneGeometry(.23, .065, 3, 2);
+  const normal = new Vector3(.2, -.14, -.969).normalize();
+  geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal));
+  geometry.translate(.01, 1.07, .20);
+  const positions = geometry.getAttribute('position');
+  const interleaved = new Float32Array(positions.count * 6);
+  for (let i = 0; i < positions.count; i++) {
+    interleaved.set([positions.getX(i), positions.getY(i), positions.getZ(i), 7, 8, 9], i * 6);
+  }
+  geometry.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(interleaved, 6), 3, 0));
+  const source = new Mesh(geometry, new MeshStandardMaterial({ color: '#888888' }));
+  source.position.set(.03, .02, -.04); source.rotation.set(.01, .03, -.02);
+  const scene = new Scene(), root = new Group();
+  root.position.set(20, 3, -14); root.rotation.set(.1, .7, -.03); root.scale.setScalar(1.2);
+  root.add(source); scene.add(root); scene.updateMatrixWorld(true);
+  const rearCamera = new PerspectiveCamera(27, 512 / 160, .025, 200);
+  rearCamera.position.set(0, .767, -2.067); root.add(rearCamera); scene.updateMatrixWorld(true);
+  const controller = api.createRearCameraSurface(source, rearCamera);
+  assert(controller);
+  scene.updateMatrixWorld(true);
+  const center = controller.mirror.getWorldPosition(new Vector3());
+  const facing = new Vector3(0, 0, 1).transformDirection(controller.mirror.matrixWorld);
+  const camera = new PerspectiveCamera(50, 16 / 9, .01, 100);
+  camera.position.copy(center).addScaledVector(facing, .5);
+  camera.lookAt(center.clone().add(new Vector3(.22, -.15, 0))); camera.updateMatrixWorld();
+  return { source, geometry, scene, root, controller, camera, rearCamera };
+}
+
+function fakeRenderer(onRender, { pixelRatio = 1, offscreen = true } = {}) {
+  const originalTarget = offscreen ? { label: 'parent-target', viewport: new Vector4(21, 17, 96, 48),
+    scissor: new Vector4(2, 3, 90, 40), scissorTest: false } : null;
+  let target = originalTarget, cube = 3, mip = 2, scissorTest = true, currentScissorTest;
+  const viewport = new Vector4(4, 5, 640, 360), scissor = new Vector4(8, 12, 320, 180);
+  const currentViewport = new Vector4(), currentScissor = new Vector4();
+  const bind = () => {
+    currentViewport.copy(target?.viewport ?? viewport.clone().multiplyScalar(pixelRatio).floor());
+    currentScissor.copy(target?.scissor ?? scissor.clone().multiplyScalar(pixelRatio).floor());
+    currentScissorTest = target?.scissorTest ?? scissorTest;
+  };
+  bind();
+  return {
+    originalTarget, pixelRatio, xr: { enabled: true }, shadowMap: { autoUpdate: true }, autoClear: true,
+    state: { buffers: { depth: { setMask() {} } } },
+    getRenderTarget: () => target, getActiveCubeFace: () => cube, getActiveMipmapLevel: () => mip,
+    setRenderTarget(next, nextCube = 0, nextMip = 0) { target = next; cube = nextCube; mip = nextMip; bind(); },
+    getViewport: out => out.copy(viewport),
+    setViewport(next) { viewport.copy(next); currentViewport.copy(next).multiplyScalar(pixelRatio).round(); },
+    getScissor: out => out.copy(scissor),
+    setScissor(next) { scissor.copy(next); currentScissor.copy(next).multiplyScalar(pixelRatio).round(); },
+    getScissorTest: () => scissorTest,
+    setScissorTest(next) { scissorTest = next; currentScissorTest = next; },
+    getCurrentViewport: out => out.copy(currentViewport),
+    getCurrentScissor: out => out.copy(currentScissor),
+    getCurrentScissorTest: () => currentScissorTest,
+    render(scene, camera) { onRender(this, scene, camera); },
+  };
+}
+
+function assertRendererRestored(renderer) {
+  assert.equal(renderer.getRenderTarget(), renderer.originalTarget);
+  assert.equal(renderer.getActiveCubeFace(), 3); assert.equal(renderer.getActiveMipmapLevel(), 2);
+  assert.equal(renderer.xr.enabled, true); assert.equal(renderer.shadowMap.autoUpdate, true);
+  assert.deepEqual(renderer.getViewport(new Vector4()).toArray(), [4, 5, 640, 360]);
+  assert.deepEqual(renderer.getScissor(new Vector4()).toArray(), [8, 12, 320, 180]);
+  assert.equal(renderer.getScissorTest(), true);
+  const target = renderer.originalTarget, dpr = renderer.pixelRatio;
+  assert.deepEqual(renderer.getCurrentViewport(new Vector4()).toArray(),
+    (target?.viewport ?? new Vector4(4, 5, 640, 360).multiplyScalar(dpr).floor()).toArray(), 'parent target viewport remains in its own raw pixels');
+  assert.deepEqual(renderer.getCurrentScissor(new Vector4()).toArray(),
+    (target?.scissor ?? new Vector4(8, 12, 320, 180).multiplyScalar(dpr).floor()).toArray());
+  assert.equal(renderer.getCurrentScissorTest(), target?.scissorTest ?? true);
+}
+
+test('labeled rear-camera capture keeps the last image and restores every renderer/head state after success or failure', async () => {
+  const { source, geometry, scene, controller, camera, rearCamera } = surfaceFixture();
+  const { readSecondaryVehicleViews } = await vite.ssrLoadModule('/src/vehicles/drivers/secondaryVehicleViews.ts');
+  const { mirror } = controller;
+  const mainProjection = camera.projectionMatrix.clone(), mainTransform = camera.matrixWorld.clone();
+  const originalPositions = geometry.getAttribute('position').data.array.slice();
+  let captures = 0, headVisible = false, headRestores = 0, fail = false;
+  let frame = { active: true, elapsedSeconds: 1, compact: false, eye: measured.eye,
+    withDriverVisible(render) {
+      headVisible = true;
+      try { render(); } finally { headVisible = false; headRestores++; }
+    } };
+  const renderer = fakeRenderer((renderer, world, reflectedCamera) => {
+    assert.equal(world, scene, 'the same live scene, including following cars, is rendered');
+    assert.equal(reflectedCamera, rearCamera); assert.notEqual(reflectedCamera, camera); assert.equal(renderer.getRenderTarget(), mirror.getRenderTarget());
+    assert.equal(mirror.visible, false); assert.equal(source.visible, false); assert.equal(headVisible, true);
+    assert.equal(renderer.xr.enabled, false); assert.equal(renderer.shadowMap.autoUpdate, false);
+    assert.equal(renderer.getScissorTest(), false, 'main HUD scissor cannot slice the rear image');
+    assert.deepEqual(renderer.getCurrentViewport(new Vector4()).toArray(), [0, 0, mirror.getRenderTarget().width, mirror.getRenderTarget().height]);
+    assert.deepEqual(camera.projectionMatrix.elements, mainProjection.elements, 'the sensor does not alter the main projection');
+    assert.deepEqual(camera.matrixWorld.elements, mainTransform.elements, 'the sensor never moves the seated eye');
+    captures++;
+    renderer.setViewport(new Vector4(1, 2, 3, 4)); renderer.setScissor(new Vector4(5, 6, 7, 8)); renderer.setScissorTest(false);
+    if (fail) throw new Error('capture interrupted');
+  });
+  try {
+    controller.update(frame);
+    assert.equal(mirror.userData.instrument, 'REAR CAMERA');
+    assert.equal(mirror.material.uniforms.tLabel.value.name, 'REAR CAMERA');
+    assert(readSecondaryVehicleViews().some(view => view.camera === rearCamera && view.width === 512 && view.height === 160));
+    mirror.onBeforeRender(renderer, scene, camera);
+    assert.equal(captures, 1); assert.equal(headRestores, 1); assert.equal(headVisible, false);
+    assertRendererRestored(renderer); assert.equal(mirror.visible, true);
+    controller.update({ ...frame, elapsedSeconds: 1 + 1 / 60 });
+    mirror.onBeforeRender(renderer, scene, camera);
+    assert.equal(captures, 1); assert.equal(mirror.visible, true, 'throttling keeps the last real image visible');
+    frame = { ...frame, elapsedSeconds: 1.1, compact: true }; controller.update(frame);
+    assert.equal(mirror.getRenderTarget().width, 512, 'resize retains the last completed texture until the next allowed capture');
+    assert(readSecondaryVehicleViews().some(view => view.camera === rearCamera && view.width === 384 && view.height === 120));
+    fail = true;
+    assert.throws(() => mirror.onBeforeRender(renderer, scene, camera), /capture interrupted/);
+    assertRendererRestored(renderer); assert.equal(headVisible, false); assert.equal(headRestores, 2);
+    assert.equal(mirror.getRenderTarget().width, 384); assert.equal(mirror.getRenderTarget().height, 120);
+    assert.equal(mirror.visible, true, 'an interrupted capture cannot hide the physical mirror');
+    fail = false; mirror.onBeforeRender(renderer, scene, camera);
+    assert.equal(captures, 3, 'an unsuccessful capture releases the recursion/frame guard for a retry');
+    controller.update({ ...frame, active: false }); mirror.onBeforeRender(renderer, scene, camera);
+    assert.equal(captures, 3); assert.equal(mirror.visible, false); assert.equal(source.visible, true);
+    assert(!readSecondaryVehicleViews().some(view => view.camera === rearCamera));
+    assert.deepEqual(geometry.getAttribute('position').data.array, originalPositions, 'shared source vertex buffers remain immutable');
+  } finally {
+    let ownedGeometryDisposals = 0, sourceDisposals = 0;
+    mirror.geometry.addEventListener('dispose', () => ownedGeometryDisposals++);
+    geometry.addEventListener('dispose', () => sourceDisposals++);
+    controller.dispose(); controller.dispose();
+    assert.equal(ownedGeometryDisposals, 1); assert.equal(sourceDisposals, 0);
+    assert.equal(source.visible, true); assert.equal(mirror.parent, null);
+    assert(!readSecondaryVehicleViews().some(view => view.camera === rearCamera));
+    geometry.dispose(); source.material.dispose();
+  }
+});
+
+test('fixed rear-target pixels stay correct at fractional and high DPR and restore canvas or parent target state', () => {
+  for (const pixelRatio of [.75, 1.5, 2]) for (const offscreen of [false, true]) {
+    const { source, geometry, scene, controller, camera } = surfaceFixture();
+    let captures = 0, fail = false;
+    const renderer = fakeRenderer(renderer => {
+      const target = controller.mirror.getRenderTarget();
+      assert.deepEqual(renderer.getCurrentViewport(new Vector4()).toArray(), [0, 0, target.width, target.height],
+        `render-target dimensions must not be rescaled by canvas DPR=${pixelRatio}`);
+      assert.equal(renderer.getCurrentScissorTest(), false);
+      captures++;
+      renderer.setViewport(new Vector4(1, 2, 3, 4)); renderer.setScissor(new Vector4(5, 6, 7, 8));
+      renderer.setScissorTest(false);
+      if (fail) throw Error('DPR interrupted capture');
+    }, { pixelRatio, offscreen });
+    try {
+      controller.update({ active: true, elapsedSeconds: 1, compact: false, eye: measured.preparedEye });
+      controller.mirror.onBeforeRender(renderer, scene, camera);
+      assert.equal(captures, 1); assertRendererRestored(renderer);
+      controller.update({ active: true, elapsedSeconds: 1.01, compact: true, eye: measured.preparedEye });
+      fail = true;
+      assert.throws(() => controller.mirror.onBeforeRender(renderer, scene, camera), /DPR interrupted/);
+      assert.equal(captures, 2, 'resize refresh is permitted inside the ordinary throttle interval');
+      assertRendererRestored(renderer);
+      assert.equal(controller.mirror.getRenderTarget().width, 384);
+      assert.equal(controller.mirror.getRenderTarget().height, 120);
+    } finally { controller.dispose(); geometry.dispose(); source.material.dispose(); }
+  }
+});
+
+test('an unmeasured or changed cabin keeps its authored mirror rather than rotating unrelated cabin geometry', () => {
+  const root = new Group(), source = new Mesh(new PlaneGeometry(.23, .06), new MeshStandardMaterial());
+  source.name = api.BRZ_REAR_VIEW_FACE; root.add(source);
+  assert.equal(api.prepareBrzRearViewMirror(root), undefined);
+  const geometry = new BufferGeometry(); geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
+  geometry.setIndex(Array(6402).fill(0));
+  const body = new Mesh(geometry, new MeshStandardMaterial()); body.name = 'Mesh125_black1_0'; body.material.name = 'black1'; root.add(body);
+  assert.equal(api.prepareBrzRearViewMirror(root), undefined, 'index count alone cannot authenticate a revised source');
+  assert.equal(body.geometry, geometry); assert.equal(source.parent, root); assert.equal(root.children.length, 2);
+  geometry.dispose(); body.material.dispose(); source.geometry.dispose(); source.material.dispose();
+});
+
+const actualModel = process.env.AVENSKY_BRZ_GLB;
+test('installed BRZ: rear sensor sees the actual following car, frame fits landscape, and source ownership restores',
+  { skip: !actualModel && 'Set AVENSKY_BRZ_GLB to the installed full BRZ for the actual-geometry check.' }, async () => {
+    const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+    const { scene } = await loadVehicleGeometry(new Uint8Array(await fs.readFile(actualModel)));
+    const root = scene.getObjectByName('VEHICLE_ROOT'); assert(root);
+    root.position.set(23, 4, -18); root.rotation.set(.1, .7, -.03); root.scale.setScalar(1.15);
+    const rearCar = root.clone(true);
+    rearCar.position.add(new Vector3(0, 0, -9).multiply(root.scale).applyQuaternion(root.quaternion));
+    root.parent.add(rearCar);
+    const source = root.getObjectByName(api.BRZ_REAR_VIEW_FACE), body = root.getObjectByName('Mesh125_black1_0');
+    const saved = { parent: source.parent, matrix: source.matrix.clone(), geometry: body.geometry,
+      glassGeometry: source.geometry, children: root.children.slice(), visible: source.visible, dynamic: source.userData.dynamic };
+    const controller = api.prepareBrzRearViewMirror(root); assert(controller);
+    const raycaster = new Raycaster(), own = new Raycaster();
+    const visible = object => { for (let current = object; current; current = current.parent) if (!current.visible) return false; return true; };
+    try {
+      controller.update({ active: true, elapsedSeconds: 1, compact: false, eye: measured.preparedEye });
+      scene.updateMatrixWorld(true);
+      const cameraEye = controller.camera.getWorldPosition(new Vector3());
+      const sourceEye = root.worldToLocal(cameraEye.clone());
+      assert(Math.abs(sourceEye.x - .00266964) < .0001);
+      assert(Math.abs(sourceEye.y - .76717728) < .0001);
+      assert(Math.abs(sourceEye.z + 2.06686330) < .0001, 'lens is behind the actual trunk surface');
+      const direction = controller.camera.getWorldDirection(new Vector3()).transformDirection(root.matrixWorld.clone().invert());
+      assert(direction.distanceTo(new Vector3(0, 0, -1)) < 1e-8);
+      assert.equal(controller.cameraMount.parent.name, 'TRUNK', 'sensor follows its physical mounting part');
+      let samples = 0, lowerBody = 0, upperBody = 0;
+      for (const x of [-.9, -.6, -.3, 0, .3, .6, .9]) for (const y of [.35, .55, .75, .95, 1.15, 1.25]) {
+        const target = root.localToWorld(new Vector3(x, y, -9));
+        raycaster.set(cameraEye, target.sub(cameraEye).normalize());
+        const hit = raycaster.intersectObject(rearCar, true).find(entry => visible(entry.object));
+        if (!hit) continue;
+        const projected = hit.point.clone().project(controller.camera);
+        assert(Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1 && projected.z > -1 && projected.z < 1,
+          'following-car surfaces fit the sensor view, including its lower body and upper cabin');
+        own.set(cameraEye, hit.point.clone().sub(cameraEye).normalize()); own.far = hit.distance - .001;
+        const blockers = own.intersectObject(root, true).filter(entry => visible(entry.object));
+        assert.deepEqual(blockers.map(entry => entry.object.name), [], 'no cage, wing, bumper or own camera housing is hidden to create the rear view');
+        samples++; if (y <= .55) lowerBody++; if (y >= 1.15) upperBody++;
+      }
+      assert(samples >= 25 && lowerBody >= 7 && upperBody >= 3, `a useful whole-car sample is visible: ${samples}/${lowerBody}/${upperBody}`);
+      const driverLeft = root.localToWorld(new Vector3(.7, .8, -9)).project(controller.camera);
+      assert(driverLeft.x > 0);
+      const displayU = 1 - (driverLeft.x + 1) / 2;
+      assert(displayU < .5, 'sensor feed is horizontally reversed so driver-left traffic appears on the mirror left');
+      assert.match(controller.mirror.material.fragmentShader, /1\.0 - vUv\.x/);
+      assert.equal(controller.frameCorners.length, 4);
+      // Mount/occlusion above exercise a translated, pitched and rolled car.
+      // Default framing is measured on level road, as in the browser audit.
+      root.rotation.set(0, .7, 0); root.updateWorldMatrix(true, true);
+      for (const eyeValues of [measured.eye, measured.preparedEye, [.36, 1.050718452, -.084905965]]) {
+        controller.update({ active: true, elapsedSeconds: 1, compact: false, eye: eyeValues });
+        root.updateWorldMatrix(true, true);
+        for (const [width, height] of [[1280, 720], [844, 390], [568, 320]]) {
+          const main = new PerspectiveCamera(75, width / height, .05, 100);
+          main.position.copy(root.localToWorld(v(eyeValues)));
+          const yaw = -11 * Math.PI / 180, pitch = 15 * Math.PI / 180;
+          const forward = new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+          main.lookAt(root.localToWorld(v(eyeValues).add(forward))); main.updateMatrixWorld();
+          // The UI keepout intentionally includes empty corners around the
+          // curved case/lever. Test the actual installed surface and frame.
+          controller.housing.traverse(object => {
+            if (!(object instanceof Mesh)) return;
+            const positions = object.geometry.getAttribute('position'), projected = new Vector3();
+            for (let i = 0; i < positions.count; i++) {
+              projected.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld).project(main);
+              assert(Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1,
+                `the complete physical screen fits ${width}x${height} without moving the eye: ${projected.toArray()}`);
+            }
+          });
+          const wheel = root.localToWorld(new Vector3(.36, .686, .252)).project(main);
+          assert(wheel.x < 0 && wheel.x > -.8 && wheel.y > -1, 'physical wheel remains reachable on the left');
+        }
+      }
+      controller.update({ active: false, elapsedSeconds: 2, compact: false, eye: measured.eye });
+      assert(controller.arm.quaternion.equals(new Quaternion())); assert(controller.housing.quaternion.equals(new Quaternion()));
+      assert.equal(source.visible, saved.visible, 'remote/inactive views retain authored glass');
+    } finally {
+      controller.dispose(); controller.dispose(); root.updateWorldMatrix(true, true);
+      assert.equal(body.geometry, saved.geometry); assert.equal(source.geometry, saved.glassGeometry);
+      assert.equal(source.parent, saved.parent); assert.equal(source.visible, saved.visible); assert.equal(source.userData.dynamic, saved.dynamic);
+      assert.deepEqual(source.matrix.elements, saved.matrix.elements); assert.deepEqual(root.children, saved.children);
+      assert.equal(root.getObjectByName('driver-rear-camera-sensor'), undefined);
+      const owned = new Set(); scene.traverse(object => { if (object instanceof Mesh) {
+        owned.add(object.geometry); for (const material of Array.isArray(object.material) ? object.material : [object.material]) owned.add(material);
+      } });
+      for (const resource of owned) resource.dispose();
+    }
+  });

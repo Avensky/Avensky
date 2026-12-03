@@ -7,7 +7,7 @@ import { weatherAt, weatherSchedule } from '../src/world/weather.ts';
 import { weatherField } from '../src/world/weatherShader.ts';
 import { checkWeatherGl, webGL } from './helpers/weatherGl.mjs';
 
-test('sky, sea and pavement shader samples agree with the weather at the vehicle', webGL, () => {
+test('sky, sea and pavement shader samples agree with the weather at the vehicle', webGL, async () => {
   const points = [[-631, -8, 615], [-461, -8, 615], [0, 0, -10], [0, 0, weatherSchedule], [0, 0, 55]];
   for (const r of cycle.regions) {
     const fade = r.halfSeconds - r.fadeSeconds / 2;
@@ -31,7 +31,7 @@ test('sky, sea and pavement shader samples agree with the weather at the vehicle
       vec3 row = gl_FragCoord.y < 1. ? floor(bits / 256.) : mod(bits, 256.);
       result = vec4(row / 255., 1.);
     }`;
-  const samples = checkWeatherGl({ fragment, points }, ({ gl, program, render }, { fragment, points }) => {
+  const samples = await checkWeatherGl({ fragment, points }, ({ gl, program, render }, { fragment, points }) => {
     const shader = program(fragment);
     gl.uniform3fv(gl.getUniformLocation(shader, 'points[0]'), points.flat());
     const bytes = render(points.length, 2);
@@ -46,12 +46,12 @@ test('sky, sea and pavement shader samples agree with the weather at the vehicle
   });
 });
 
-test('a single strike lights the bank above the liner without flashing the whole sky', webGL, () => {
+test('a single strike lights the bank above the liner without flashing the whole sky', webGL, async () => {
   const tile = cloudNoise();
   const input = { sky: skyFragment.replace('#include <colorspace_fragment>', ''),
     noise: Buffer.from(tile.image.data).toString('base64'), size: tile.image.width };
   tile.dispose();
-  const results = checkWeatherGl(input, ({ gl, program, render }, { sky, noise, size }) => {
+  const results = await checkWeatherGl(input, ({ gl, program, render }, { sky, noise, size }) => {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE,
       Uint8Array.from(atob(noise), c => c.charCodeAt(0)));

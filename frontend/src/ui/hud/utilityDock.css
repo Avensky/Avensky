@@ -618,3 +618,28 @@
 .hud-utilities[data-mission-priority=true] .console-display{display:flex;flex-direction:column}
 .hud-utilities[data-mission-priority=true] .console-display-content{order:-1;flex-shrink:0;max-height:none;padding:0}
 .hud-utilities[data-mission-priority=true] .utility-scroll-cue{display:none}
+
+/* A native console needs one compact Mission Log entry, not another head unit
+   over the dashboard. Keep its reader, bulletin Clear and collapse state. */
+.hud-utilities[data-native-console=true],
+.driving-hud[data-futuristic=true] .hud-utilities[data-native-console=true] {
+  --utility-width:min(230px,calc(100dvw - 20px));
+}
+.hud-utilities .console-display[data-compact-missions=true] {
+  display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;align-items:center;
+  padding:0;border:0;background:transparent;max-height:none;overflow:visible;
+}
+.hud-utilities .console-display[data-compact-missions=true] .missions-only-heading {
+  grid-area:1/2;padding:0;background:transparent;
+}
+.console-display[data-compact-missions=true] .missions-only-heading strong {display:none;}
+.console-display[data-compact-missions=true] .missions-only-heading button {
+  width:44px;height:44px;min-width:44px;min-height:44px;border-radius:0;
+  border:1px solid var(--app-line);background:var(--app-panel);
+}
+.hud-utilities .console-display[data-compact-missions=true] .console-display-content {
+  grid-area:1/1;padding:0;max-height:none;overflow:visible;animation:none;
+}
+.console-display[data-compact-missions=true] .mission-summary {padding:0;}
+.console-display[data-compact-missions=true] .mission-open small {display:none;}
+.hud-utilities[data-native-console=true] .utility-toggle {width:44px;height:44px;min-width:44px;min-height:44px;}

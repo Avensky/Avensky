@@ -1,0 +1,92 @@
+import { Bone, Quaternion, Vector3, type Object3D } from "three";
+import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../game/characters/garageEmotes";
+import type { GarageStation } from "../../game/preview/garageStations";
+import { driverSteeringAngle } from "./driverSteering";
+
+const ELBOW_HINGE = new Vector3(0, 0, -1);
+const FIRST_PASS = Math.PI / 6, SECOND_PASS = Math.PI / 2;
+
+/** A held hand follows the wheel exactly. Beyond the comfortable first stroke,
+ * the rising hand releases and returns along its own side of the rim while the
+ * other keeps steering. The second return finishes at full lock. Endpoint
+ * tangents match wheel travel, so reversing anywhere retraces without a pop. */
+export function driverWheelGrip(steer: number, side: "l" | "r") {
+  const wheel = driverSteeringAngle(steer), travel = Math.abs(wheel);
+  const rising = (wheel < 0) === (side === "l");
+  if (travel <= FIRST_PASS) return { angle: wheel, release: 0 };
+  if (!rising && travel <= SECOND_PASS) return { angle: wheel, release: 0 };
+  if (rising && travel >= SECOND_PASS)
+    return { angle: Math.sign(wheel) * (travel - SECOND_PASS - FIRST_PASS), release: 0 };
+  const from = rising ? FIRST_PASS : SECOND_PASS, to = rising ? -FIRST_PASS : 0;
+  const end = rising ? SECOND_PASS : Math.abs(driverSteeringAngle(1));
+  const span = end - from, t = Math.max(0, Math.min(1, (travel - from) / span));
+  // Cubic Hermite: unit angular speed at either actual contact, with an
+  // explicit lifted/open return between them instead of a sliding closed grip.
+  const blend = t * t * (3 - 2 * t);
+  const angle = from + (to - from) * blend + span * t * (1 - t) * (1 - 2 * t);
+  return { angle: Math.sign(wheel) * angle, release: Math.sin(Math.PI * t) ** 2 };
+}
+
+/** Keep the actual seated skeleton's hands on the authored wheel. Only the
+ * arms and the releasing hand's fingers change; the seat, spine, head and legs
+ * stay fixed. Every solve starts from the captured seated pose, so turns never
+ * accumulate bone rotation or feed camera movement back into the rig. */
+export function prepareDriverSteeringPose(root: Object3D, source: Object3D, station: GarageStation) {
+  if (station.kind !== "wheel") return;
+  const scale = source.getWorldScale(new Vector3()).x;
+  const arms = (["l", "r"] as const).flatMap(side => {
+    const arm = driverArm(root, side), rig = driverHand(root, side);
+    if (!arm || !rig) return [];
+    return [{ ...arm, rig, side: side === "l" ? 1 : -1,
+      handSide: side, fingers: rig.fingers.map(finger => ({ ...finger, rest: finger.joint.quaternion.clone() })),
+      rest: [arm.shoulder, arm.elbow, arm.hand].map(joint => joint.quaternion.clone()),
+      palmReach: rig.middle.getWorldPosition(new Vector3()).distanceTo(arm.hand.getWorldPosition(new Vector3())) / scale }];
+  });
+  if (arms.length !== 2) return;
+  const center = new Vector3(...station.rim), up = new Vector3(0, 1, station.tilt).normalize();
+  const axis = up.clone().cross(new Vector3(1, 0, 0));
+  const turn = new Quaternion(), sourceRotation = new Quaternion();
+  const radial = new Vector3(), grip = new Vector3(), direction = new Vector3();
+  const wrist = new Vector3(), pole = new Vector3(), normal = new Vector3();
+  let lastSteer = NaN;
+  return {
+    update(steer: number) {
+      if (steer === lastSteer) return;
+      lastSteer = steer;
+      source.updateWorldMatrix(true, false);
+      source.getWorldQuaternion(sourceRotation);
+      for (const { shoulder, elbow, hand, rig, side, handSide, rest, palmReach, fingers } of arms) {
+        shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
+        fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));
+        const pose = driverWheelGrip(steer, handSide);
+        turn.setFromAxisAngle(axis, pose.angle);
+        // Nine-and-three keeps both forearms below the central instruments at
+        // rest. Shuffling avoids stretching a wide upper sleeve across the
+        // measured eye when a fixed grip would cross through 135 degrees.
+        radial.set(side, 0, 0).applyQuaternion(turn);
+        grip.copy(radial).multiplyScalar(station.radius + .036).add(center).addScaledVector(axis, .025 * pose.release);
+        direction.set(-side * .11, -.04, .99).applyQuaternion(turn).projectOnPlane(radial).normalize();
+        wrist.copy(grip).addScaledVector(direction, -palmReach);
+        source.localToWorld(wrist);
+        pole.set(side * .19, -1, .39).applyQuaternion(sourceRotation);
+        aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
+        source.localToWorld(grip);
+        direction.copy(grip).sub(hand.getWorldPosition(wrist)).normalize();
+        normal.copy(radial).negate().applyQuaternion(sourceRotation);
+        aimDriverJoint(hand, rig.middle, direction);
+        alignJointNormal(hand, direction, rig.palm, normal);
+        for (const { joint, axis, name, segment } of fingers)
+          joint.rotateOnAxis(axis, -pose.release * (name === "thumb" ? .10 : [.10, .25, .30][segment]));
+      }
+      root.updateWorldMatrix(true, true);
+      return true;
+    },
+    dispose() {
+      for (const { shoulder, elbow, hand, rest, fingers } of arms) {
+        shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
+        fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));
+      }
+      root.updateWorldMatrix(true, true);
+    },
+  };
+}

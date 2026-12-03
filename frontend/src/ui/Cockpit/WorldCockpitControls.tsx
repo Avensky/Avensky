@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect } from "react";
 import { HoldButton, TouchStick } from "../../controls/TouchControls";
 import { useInputStore } from "../../store/input/inputStore";
 import { PlayerFlags } from "../../store/input/protocol/inputMasks";
@@ -9,6 +9,7 @@ import { useCockpitState } from "./useCockpitState";
 import { WIPER_MODES } from "./wiperMode";
 import { useCockpitView } from "./cockpitView";
 import { CenterConsoleDisplay } from "./CenterConsoleDisplay";
+import { CockpitAction } from "./CockpitAction";
 import "./worldCockpit.css";
 
 // Keep the DOM registration callbacks stable across HUD updates.
@@ -25,40 +26,49 @@ const racingGaugesTarget = bindCockpitTarget.bind(null, "racingGauges");
 export const WorldCockpitControls = memo(function WorldCockpitControls() {
   const active = useDriverCockpit(s => s.active);
   const wheel = useDriverCockpit(s => s.wheel);
+  const instruments = useDriverCockpit(s => s.instruments);
   const stalks = useDriverCockpit(s => s.stalks);
-  const consoleVisible = useDriverCockpit(s => s.console);
+  const hasConsole = useDriverCockpit(s => s.console);
+  const targets = useDriverCockpit(s => s.targets);
   const centerConsole = useCockpitView(s => s.centerConsole);
+  const page = useUIStore(s => s.overlay === "cockpit" ? s.cockpitTab : null);
   const groups = usePreferencesStore(s => s.hudGroups);
   const state = useCockpitState();
+  useEffect(() => {
+    // A small physical screen opens the full page. Its explicit selection also
+    // selects the native page, so every device can change the screen content.
+    const consoleTab = page === "navigation" ? "nav" : page === "radio" ? "radio" :
+      page === "vehicle" || page === "drive" ? "car" : null;
+    if (active && hasConsole && consoleTab && consoleTab !== useCockpitView.getState().consoleTab)
+      useCockpitView.setState({ consoleTab });
+  }, [active, hasConsole, page]);
   if (!active) return null;
   return <section className="world-cockpit-controls" aria-label="Controls on the dashboard" data-driving-controls>
-    {groups.wheel && wheel && <div ref={wheelTarget} className="world-cockpit-target world-cockpit-wheel">
+    {groups.wheel && wheel && targets.wheel && <div ref={wheelTarget} className="world-cockpit-target world-cockpit-wheel">
       <TouchStick axis="steer" wheel>
-        <HoldButton className="world-cockpit-horn" aria-label="Horn" title="Hold the wheel hub to sound the horn"
-          onHold={held => useInputStore.getState().setHeldPlayerFlag("touch-actions", PlayerFlags.HONK, held)}>
-          <span aria-hidden="true">HORN</span>
-        </HoldButton>
+        <HoldButton className="world-cockpit-horn" aria-label="Horn"
+          onHold={held => useInputStore.getState().setHeldPlayerFlag("touch-actions", PlayerFlags.HONK, held)} />
       </TouchStick>
     </div>}
     {groups.stalks && stalks && <>
-      <div ref={lightsTarget} className="world-cockpit-target"><button type="button" title="Light and turn-signal stalk" aria-label="Open light and turn-signal stalk controls"
-        onClick={() => useUIStore.getState().openCockpit("lights")}><img src="/images/headlights2.svg" alt="" /></button></div>
-      <div ref={wipersTarget} className="world-cockpit-target"><button type="button" title={`Wiper stalk · ${WIPER_MODES[state.confirmed.wipers]}`}
+      {targets.lights && <div ref={lightsTarget} className="world-cockpit-target"><CockpitAction aria-label="Open light and turn-signal stalk controls"
+        onActivate={() => useUIStore.getState().openCockpit("lights")} /></div>}
+      {targets.wipers && <div ref={wipersTarget} className="world-cockpit-target"><CockpitAction
         aria-label={`Open wiper stalk controls, ${WIPER_MODES[state.confirmed.wipers]}`}
-        onClick={() => useUIStore.getState().openCockpit("wipers")}><img src="/images/windshield-wiper.svg" alt="" /></button></div>
-      <div ref={cruiseTarget} className="world-cockpit-target"><button type="button" title="Cruise-control stalk" aria-label="Open cruise-control stalk controls"
-        onClick={() => useUIStore.getState().openCockpit("cruise")}><img src="/images/cruise-control.svg" alt="" /></button></div>
+        onActivate={() => useUIStore.getState().openCockpit("wipers")} /></div>}
+      {targets.cruise && <div ref={cruiseTarget} className="world-cockpit-target"><CockpitAction aria-label="Open cruise-control stalk controls"
+        onActivate={() => useUIStore.getState().openCockpit("cruise")} /></div>}
     </>}
-    {groups.gauges && <div ref={instrumentsTarget} className="world-cockpit-target world-cockpit-instruments">
-      <button type="button" aria-label="Open instrument and center console settings" title="Instrument and center console settings"
-        onClick={() => useUIStore.getState().openCockpit("brightness")}><span aria-hidden="true">INSTRUMENTS</span></button>
+    {groups.gauges && instruments && targets.instruments && <div ref={instrumentsTarget} className="world-cockpit-target world-cockpit-instruments">
+      <CockpitAction aria-label="Open instrument and center console settings"
+        onActivate={() => useUIStore.getState().openCockpit("brightness")} />
     </div>}
-    {centerConsole && consoleVisible && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
+    {centerConsole && hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
       <CenterConsoleDisplay />
     </div>}
-    {groups.gauges && <div ref={racingGaugesTarget} className="world-cockpit-target world-cockpit-instruments">
-      <button type="button" aria-label="Open car condition and racing gauge readings" title="Car condition and racing gauge readings"
-        onClick={() => useUIStore.getState().openCockpit("vehicle")}><span aria-hidden="true">CAR</span></button>
+    {groups.gauges && targets.racingGauges && <div ref={racingGaugesTarget} className="world-cockpit-target world-cockpit-instruments">
+      <CockpitAction aria-label="Open vehicle health and racing gauge readings"
+        onActivate={() => useUIStore.getState().openCockpit("vehicle")} />
     </div>}
   </section>;
 });
