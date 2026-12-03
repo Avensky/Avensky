@@ -97,7 +97,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     root.getObjectByName("HEAD_FACE4")?.traverse(part => {
       if (part instanceof SkinnedMesh && part.material.name === "MAT_SkinFace") scalpSurface = part.geometry;
     });
-  } else if (rookDorian && hairSource?.name.startsWith("RCut_")) {
+  } else if (rookDorian && (hairSource?.name.startsWith("RCut_") || hairSource?.name.startsWith("Rook_"))) {
     root.getObjectByName("Rook_Head")?.traverse(part => {
       if (part instanceof SkinnedMesh && (!scalpSurface ||
         part.geometry.attributes.position.count > scalpSurface.attributes.position.count)) scalpSurface = part.geometry;

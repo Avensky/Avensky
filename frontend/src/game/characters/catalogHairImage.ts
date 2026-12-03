@@ -8,7 +8,7 @@ const fittedPortraits = new Set(["Jasmine_01", "Elara_01", "Mia_01", "Sophie_01"
 
 /** Runtime fitting can change a cut without changing its private source GLB. */
 export function hairPortraitFitRevision(hair: string) {
-  if (/^[RV]Cut_\d{2}$/.test(hair)) return "scalp-contact-v1";
+  if (/^[RV]Cut_\d{2}$/.test(hair) || /^Rook_(Bridget|Camille|Mia|Yuki)$/.test(hair)) return "scalp-contact-v2";
   return fittedPortraits.has(hair) ? "bow-and-loose-lengths-v1" : undefined;
 }
 
