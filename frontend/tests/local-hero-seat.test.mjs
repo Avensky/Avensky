@@ -169,3 +169,79 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
     for (const mesh of [head, body]) { mesh.geometry.dispose(); mesh.material.dispose(); }
   } finally { await vite.close(); }
 });
+
+test('first seating of a skinned hero is invariant to the vehicle world transform', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+    const { driverEyeFit } = await vite.ssrLoadModule('/src/game/characters/driverFaceRig.ts');
+    const { readDriverEye } = await vite.ssrLoadModule('/src/vehicles/drivers/driverEye.ts');
+    const poses = [
+      { name: 'origin', position: [0, 0, 0], rotation: [0, 0, 0] },
+      { name: 'harbor entry', position: [-57.2, .43211, -270], rotation: [0, 0, 0] },
+      { name: 'raised tilted road', position: [20, 3, -12], rotation: [.17, 1.3, -.09] },
+      { name: 'lower tilted road', position: [-100, -5, 200], rotation: [-.2, -.6, .1] },
+      { name: 'transformed ancestor', position: [4, 2, -5], rotation: [0, .4, 0], ancestor: true },
+    ];
+    for (const sex of ['female', 'male']) for (const vehicle of ['brz', 'ae86']) {
+      const source = await readFile(`tests/fixtures/villager-${sex}-rig.json`, 'utf8');
+      let baseline;
+      for (const pose of poses) {
+        const { scene: root } = await new GLTFLoader().parseAsync(source, '');
+        root.name = `garage-villager-${sex}`;
+        const bones = [];
+        root.traverse(object => { if (object.isBone) bones.push(object); });
+        // A public head-weighted surface exercises the crown measurement used
+        // by the complete hero. Bone-only fixtures cannot expose stale skin
+        // transforms when the actor first mounts into an already moving car.
+        const crownY = driverEyeFit(root).y + .16;
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new Float32BufferAttribute([
+          -.05, crownY - .02, 0, .05, crownY - .02, 0, 0, crownY, .05,
+        ], 3));
+        const headIndex = bones.findIndex(bone => bone.name === 'head');
+        geometry.setAttribute('skinIndex', new Uint16BufferAttribute(Array.from({ length: 3 }, () => [headIndex, 0, 0, 0]).flat(), 4));
+        geometry.setAttribute('skinWeight', new Float32BufferAttribute(Array.from({ length: 3 }, () => [1, 0, 0, 0]).flat(), 4));
+        const crown = new SkinnedMesh(geometry, new MeshStandardMaterial());
+        crown.name = 'HEAD_FACE_crown'; root.add(crown);
+        root.updateMatrixWorld(true); crown.bind(new Skeleton(bones));
+        const world = new Group(), frame = new Group(); world.add(frame); frame.add(root);
+        frame.position.fromArray(pose.position); frame.rotation.set(...pose.rotation);
+        if (pose.ancestor) {
+          world.position.set(120, 7, -80); world.rotation.set(.05, -.9, .03); world.scale.setScalar(1.25);
+        }
+        const actorId = `${sex}-${vehicle}-${pose.name}`;
+        let seat;
+        try {
+          // No renderer has visited this newly attached skin before seating.
+          seat = prepareLocalHeroSeat(root, vehicle, undefined, actorId);
+          assert(seat);
+          const point = name => frame.worldToLocal(root.getObjectByName(name).getWorldPosition(new Vector3()));
+          const measure = () => {
+            root.updateMatrixWorld(true);
+            return Object.fromEntries(['head', 'thigh_l', 'thigh_r', 'middle_01_l', 'middle_01_r', 'foot_l', 'foot_r']
+              .map(name => [name, point(name)]).concat([['crown', frame.worldToLocal(crown.localToWorld(crown.getVertexPosition(2, new Vector3())))]]));
+          };
+          const eye = new Vector3(...readDriverEye(actorId, vehicle));
+          const seated = measure();
+          seat.update(true, .65);
+          const steering = measure();
+          if (!baseline) baseline = { eye, seated, steering };
+          else {
+            assert(eye.distanceTo(baseline.eye) < 1e-6,
+              `${sex}/${vehicle} seated eye must not depend on ${pose.name}: ${eye.toArray()} vs ${baseline.eye.toArray()}`);
+            for (const [phase, points] of [['seated', seated], ['steering', steering]]) for (const [name, value] of Object.entries(points)) {
+              assert(value.distanceTo(baseline[phase][name]) < .0001,
+                `${sex}/${vehicle} ${phase} ${name} stays in the same vehicle-local pose at ${pose.name}`);
+            }
+          }
+          assert.deepEqual(readDriverEye(actorId, vehicle), seat.eye, 'steering keeps the calibrated eye fixed');
+        } finally {
+          seat?.stop(); crown.skeleton.dispose(); crown.geometry.dispose(); crown.material.dispose();
+        }
+        assert.equal(readDriverEye(actorId, vehicle), undefined);
+      }
+    }
+  } finally { await vite.close(); }
+});

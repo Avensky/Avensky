@@ -64,6 +64,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   const { useWorldStore: worldState } = await load("store/world/worldStore");
   const { useRenderSettingsStore: render } = await load("store/presentation/renderSettingsStore");
   const { useGameStore: game } = await load("store/presentation/gameStore");
+  const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore");
   const { warmed, failPreload } = await vite.ssrLoadModule("virtual:garage-runtime");
   const catalog = await readFile(new URL("../public/world-builder/catalog.json", import.meta.url), "utf8");
   t.mock.method(globalThis, "fetch", async url => {
@@ -88,9 +89,12 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     loadouts.getState().adopt("account", favorite);
     alpha.getState().chooseMode("ctf");
     ui.getState().setScreen("main");
+    game.setState({ camera: "GALLERY" });
     const transitions = [];
+    const entryCameras = [];
     const unsubscribe = ui.subscribe((now, prev) => {
       if (now.screen !== prev.screen) transitions.push(now.screen);
+      if (now.screen === "sandbox" && prev.screen !== "sandbox") entryCameras.push(game.getState().camera);
     });
     const abort = new AbortController();
     const requests = on(socket, "request", { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(4000)]) });
@@ -102,11 +106,11 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     });
     const nextRequest = async () => (await requests.next()).value[0].detail;
     const drive = (current = () => true) => driveIntoOpenWorld(garageParkingVehicle(loadouts.getState().defaultHero).heroId, current);
-    return { socket, drive, nextRequest, transitions };
+    return { socket, drive, nextRequest, transitions, entryCameras };
   }
 
   await t.test("a verified spawn switches from garage to game in one transition and preserves the loaner's owner preference", async t => {
-    const { drive, nextRequest, socket, transitions } = start(t, { favorite: "louisiana" });
+    const { drive, nextRequest, socket, transitions, entryCameras } = start(t, { favorite: "louisiana" });
     const finished = drive();
     const join = await nextRequest();
     assert.equal(join.action, "world_join");
@@ -126,11 +130,13 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     socket.receive(ready);
     await finished;
     assert.deepEqual(transitions, ["sandbox"]);
+    assert.deepEqual(entryCameras, ["FIRST_PERSON"], "the player camera is selected before exposing gameplay");
     assert.equal(loadouts.getState().defaultHero, "louisiana");
   });
 
-  await t.test("manual Drive retains the chase shot until the first world frame", async t => {
-    const { nextRequest, socket } = start(t);
+  await t.test("manual Drive retains the garage chase shot until the first driver-seat world frame", async t => {
+    const { nextRequest, socket, entryCameras } = start(t);
+    t.after(() => parking.getState().completeDeparture());
     parking.getState().start();
     assert.equal(socket.sent.length, 0);
     const finished = parking.getState().depart("brz");
@@ -141,7 +147,9 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     socket.receive(validSpawn("brz"));
     await finished;
     assert.equal(ui.getState().screen, "sandbox");
-    assert.equal(game.getState().camera, "DEFAULT");
+    assert.equal(parking.getState().cameraView, "chase", "the retained garage shot stays independent of gameplay");
+    assert.deepEqual(entryCameras, ["FIRST_PERSON"]);
+    assert.equal(game.getState().camera, "FIRST_PERSON");
     assert.equal(parking.getState().committingDeparture, true);
     assert.deepEqual(parking.getState().departureTarget, {
       worldId: hub.id, map: hub.map, playerId, vehicle: "brz", ownerId: "account", careerId: "driver",
@@ -153,7 +161,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
   });
 
   await t.test("Enter World warms only the admitted room during boarding, waits for the rear bumper and retains the shot until gameplay paints", async t => {
-    const { nextRequest, socket, transitions } = start(t);
+    const { nextRequest, socket, transitions, entryCameras } = start(t);
     ui.getState().setActiveMenuIndex(0);
     ui.getState().activateActiveMenuSelection();
     const join = await nextRequest();
@@ -186,6 +194,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     socket.receive(validSpawn(spawn.vehicle));
     await nextTurn();
     assert.deepEqual(transitions, ["sandbox"]);
+    assert.deepEqual(entryCameras, ["FIRST_PERSON"]);
     assert.equal(parking.getState().committingDeparture,true);
     assert.equal(game.getState().camera, "FIRST_PERSON");
     assert.equal(render.getState().harborArrival, true);
@@ -196,6 +205,38 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     receiveSocialResult({request_id:committed.request_id,ok:true});
     assert.equal(socket.sent.length, 3);
   });
+
+  for (const source of ["preference", "system"]) {
+    await t.test(`reduced motion from the ${source} still enters the driver's seat`, async t => {
+      const { nextRequest, socket, entryCameras } = start(t);
+      const originalPreference = preferences.getState().reducedMotion;
+      const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+      preferences.setState({ reducedMotion: source === "preference" });
+      Object.defineProperty(globalThis, "window", { configurable: true, value: {
+        matchMedia: query => ({ matches: source === "system" && query === "(prefers-reduced-motion: reduce)" }),
+      } });
+      t.after(() => {
+        preferences.setState({ reducedMotion: originalPreference });
+        if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+        else delete globalThis.window;
+      });
+      network.setState({ room_id: hub.id });
+      worldState.getState().setMap({ map_id: hub.map });
+      const finished = driveIntoOpenWorld("sierra", () => true, {
+        signal: new AbortController().signal, outside: Promise.resolve(), commit() {},
+      });
+      const join = await nextRequest();
+      receiveSocialResult({ request_id: join.request_id, ok: true, data: { ...admission, garage_departure: join.garage_departure } });
+      const spawn = await nextRequest();
+      assert.equal(game.getState().camera, "GALLERY", "admission alone does not expose a driving camera");
+      socket.receive(validSpawn(spawn.vehicle));
+      await finished;
+      assert.deepEqual(entryCameras, ["FIRST_PERSON"]);
+      assert.equal(preferences.getState().reducedMotion, source === "preference", "camera selection preserves the accessibility preference");
+      const committed = await nextRequest();
+      receiveSocialResult({ request_id: committed.request_id, ok: true });
+    });
+  }
 
   await t.test("a room replacement while boarding cannot spawn the car in the new room", async t => {
     const { socket, transitions, nextRequest } = start(t, {alreadyInHub:true});

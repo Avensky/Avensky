@@ -13,6 +13,7 @@ import { VehicleCameraFollower } from "../utils/cameraFollow";
 import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
 import { modelOffset } from "../vehicles/tools/roadLamps";
 import { readDriverEye } from "../vehicles/drivers/driverEye";
+import { recordAppliedPlayerCamera } from "../game/modes/tools/worldEntryReadiness";
 
 type PlayerCameraControlsProps = {
   playerId: string;
@@ -105,7 +106,7 @@ export function PlayerCameraControls({
     };
   }, [enabled, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!enabled) return;
     const pose = getInterpolated(playerId);
     if (!pose) {
@@ -125,12 +126,13 @@ export function PlayerCameraControls({
       orbitYaw.current = MathUtils.lerp(orbitYaw.current, 0, alpha);
       orbitPitch.current = MathUtils.lerp(orbitPitch.current, 0, alpha);
     }
+    const driverEye = firstPerson && sourceModelOffset ? readDriverEye(playerId, cameraPose.vehicle_id) : undefined;
     if (sourceModelOffset) {
       // Keep the authored eye in the same GLB frame as the hero/car at every
       // displayed pose, including a late full-rig alignment report or tuning.
       modelOffset(cameraPose, modelTranslation.current);
       translateSourceCamera(offset, targetOffset, modelTranslation.current, sourcePosition.current, sourceTarget.current,
-        firstPerson ? readDriverEye(playerId, cameraPose.vehicle_id) : undefined);
+        driverEye);
     }
     follower.current!.update(
       cameraPose,
@@ -167,6 +169,9 @@ export function PlayerCameraControls({
     // lookAt refreshes the old world matrix before changing the quaternion;
     // commit the final orientation here so hit targets use this same frame.
     camera.updateMatrixWorld(true);
+    recordAppliedPlayerCamera(camera, clock.elapsedTime, playerId, cameraPose.vehicle_id,
+      firstPerson ? "FIRST_PERSON" : worldAligned ? "BIRDS_EYE" : "DEFAULT",
+      firstPerson && sourceModelOffset && Boolean(cameraPose.driver), driverEye);
   }, -1);
   return null;
 }

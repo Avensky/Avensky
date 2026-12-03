@@ -11,7 +11,6 @@ import { Brz } from "../src/vehicles/Brz";
 import { RemoteFleet } from "../src/vehicles/RemoteFleet";
 import type { RosterEntity } from "../src/vehicles/rosterSelector";
 import Cameras from "../src/effects/Cameras";
-import { DriverWindshield } from "../src/effects/DriverWindshield";
 import { getDriverWiperSweep } from "../src/effects/windshieldSurface";
 import { useWiperMode } from "../src/ui/Cockpit/wiperMode";
 import { DrivingOverlay } from "../src/ui/DrivingHUD";
@@ -155,7 +154,7 @@ function Scene() {
       <boxGeometry args={[1, 1, .5]} /><meshBasicMaterial color="#00ff5a" />
     </mesh>
     <Suspense fallback={null}><Brz ref={localCar} entityId={entity.id} /><RemoteFleet cars={rearRoster} /></Suspense>
-    <Actor /><Cameras /><DriverWindshield player={entity.id} />
+    <Actor /><Cameras />
   </>;
 }
 function Overlay() {

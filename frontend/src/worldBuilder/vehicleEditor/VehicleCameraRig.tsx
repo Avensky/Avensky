@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Quaternion, Vector3 } from 'three';
 import { useVehiclePhysicsInterpolator } from '../../hooks/usePhysicsInterpolator';
 import { DEFAULT_DRIVER, useVehicleEditorStore } from './vehicleEditorStore';
+import { recordAppliedPlayerCamera } from '../../game/modes/tools/worldEntryReadiness';
 /** Camera-only animation follows the same displayed pose as the vehicle. */
 export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, showMarker = false }: {
     playerId: string;
@@ -20,7 +21,7 @@ export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, 
     const marker = useRef<Group>(null);
     const vectors = useMemo(() => ({ p: new Vector3(), target: new Vector3(), local: new Vector3(), q: new Quaternion(), eye: new Vector3(), direction: new Vector3(), waypoint: new Vector3(), look: new Vector3() }), []);
     useEffect(() => { elapsed.current = 0; }, [replay, playerId, enabled]);
-    useFrame((_, delta) => {
+    useFrame(({ clock }, delta) => {
         if (!enabled && !showMarker)
             return;
         const pose = getInterpolated(playerId);
@@ -61,6 +62,8 @@ export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, 
         }
         camera.position.copy(local.applyQuaternion(q).add(p));
         camera.lookAt(target);
+        camera.updateMatrixWorld(true);
+        recordAppliedPlayerCamera(camera, clock.elapsedTime, playerId, pose.vehicle_id, "editor");
     }, -.5);
     return showMarker ? <group ref={marker} name="driver-eye-marker">
     <mesh><sphereGeometry args={[.07, 12, 8]}/><meshBasicMaterial color="#ffbc65" depthTest={false}/></mesh>

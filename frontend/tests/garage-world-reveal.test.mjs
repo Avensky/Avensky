@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { act, createElement as h, Fragment, Suspense } from "react";
-import { createRoot, extend } from "@react-three/fiber";
+import { createRoot, extend, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { createServer } from "vite";
 
@@ -27,6 +27,8 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
     const { useAlphaStore: alpha } = await load("store/alpha/alphaStore.ts");
     const { useSocialStore: social } = await load("store/social/socialStore.ts");
     const { useHeroLoadouts: loadouts } = await load("vehicles/cosmetics/heroLoadouts.ts");
+    const { useGameStore: game } = await load("store/presentation/gameStore.ts");
+    const { recordAppliedPlayerCamera } = await load("game/modes/tools/worldEntryReadiness.ts");
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.window = { matchMedia: () => ({ matches: false }) };
     globalThis.requestAnimationFrame = callback => { const id = ++sequence; ticks.set(id, callback); return id; };
@@ -55,6 +57,9 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
       animations.length = 0;
       await act(async () => {
         network.setState({ playerId: "local-driver", connected: true, room_id: 7 });
+        network.getState().setSnapshot({ tick: generation, entities: [{ id: "local-driver", vehicle_id: "brz",
+          position: [-57, .43, -270], rotation: [0, 0, 0, 1] }] });
+        game.setState({ camera: "FIRST_PERSON" });
         social.setState({ view: { profile } });
         world.setState({ map: { map_id: "harbor_gate" } });
         parking.setState({ driving: true, committingDeparture: true, departurePhase: null,
@@ -72,10 +77,19 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
       return h("mesh", { name: "authored-body" }, h("boxGeometry", { args: [1, 1, 1] }), h("meshBasicMaterial"));
     }
     function WorldPending({ blocked }) { if (blocked?.pending) throw blocked.promise; return null; }
+    function AppliedCamera({ enabled }) {
+      useFrame(({ camera, clock }) => {
+        if (!enabled || !network.getState().getMe()) return;
+        camera.position.set(-57, 1.43, -270);
+        recordAppliedPlayerCamera(camera, clock.elapsedTime, "local-driver", "brz", "FIRST_PERSON");
+      }, -1);
+      return null;
+    }
     const render = async (entityId, vehicleId = "brz", state = "ready", blocked = {}) => act(async () => {
       store = renderer.render(h(Fragment, null,
         h(GarageWorldReadinessDeadline, { key: `deadline-${generation}` }),
         h(Suspense, { fallback: null, key: generation }, h(WorldPending, { blocked: blocked.world }),
+          h(AppliedCamera, { enabled: blocked.camera !== true }),
           h(GarageWorldReveal, { surface }),
           h(Suspense, { fallback: h("group", { name: "fleet-exterior-proxy" }) },
             entityId ? h(VehiclePresentation, { entityId, vehicleId, state }, h(AuthoredBody, { blocked: blocked.model }))
@@ -100,6 +114,16 @@ test("the garage reveals only a painted matching local vehicle, with bounded rec
       await act(async () => animations[0].onfinish());
       assert.equal(parking.getState().committingDeparture, false);
       assert.equal(ui.getState().isModeLoading, false);
+    });
+
+    await t.test("a full local model cannot reveal the origin before its camera applies a pose", async () => {
+      await begin(); await render("local-driver", "brz", "ready", { camera: true });
+      await frame(); await paint();
+      assert.equal(animations.length, 0);
+      assert.equal(parking.getState().committingDeparture, true);
+      await render("local-driver"); await frame(); await paint();
+      assert.equal(animations.length, 1);
+      await act(async () => animations[0].onfinish());
     });
 
     await t.test("a vehicle replaced before the paint callback cannot reveal stale detail", async () => {

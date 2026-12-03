@@ -19,7 +19,9 @@ export function ModeLoadingScreen() {
   }, [isModeLoading, assetsReady, progress]);
 
   useEffect(() => {
-    if (!isModeLoading) return;
+    // Gameplay owns a local-model/camera readiness gate. A quiet global loader
+    // can occur before the seated hero exists and must not release that cover.
+    if (!isModeLoading || screen === "sandbox") return;
 
     if (assetsReady) {
       const t = window.setTimeout(() => {
@@ -28,7 +30,7 @@ export function ModeLoadingScreen() {
 
       return () => window.clearTimeout(t);
     }
-  }, [assetsReady, isModeLoading, finishModeLoading]);
+  }, [assetsReady, isModeLoading, finishModeLoading, screen]);
 
   // Selection already has the shared garage while its assets
   // load. Keep the readiness gate, without covering it with a second loader.

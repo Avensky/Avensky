@@ -5,9 +5,8 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useSocialStore } from "../../store/social/socialStore";
-import { vehiclePresentation } from "../../vehicles/vehiclePresentation";
+import { worldEntryPresentation, worldEntrySession } from "../modes/tools/worldEntryReadiness";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
-import type { GarageDepartureTarget } from "./garageDepartureTarget";
 
 /** A failed world presentation returns to the same garage with a concrete retry.
  * The server's already confirmed session and the saved career stay intact. */
@@ -20,14 +19,6 @@ function failGarageWorldReveal(message: string) {
   useUIStore.setState({ mainWorldError: message });
 }
 
-function departureSession(target: GarageDepartureTarget | null) {
-  if (!target) return "loading";
-  const network = useNetworkStore.getState(), profile = useSocialStore.getState().view?.profile;
-  if (!network.connected || network.playerId !== target.playerId || profile?.id !== target.ownerId ||
-      profile.active_character_id !== target.careerId) return "changed";
-  return network.room_id === target.worldId && useWorldStore.getState().map?.map_id === target.map ? "ready" : "loading";
-}
-
 /** Mount outside the world Suspense boundary: a stalled world asset must not
  * prevent the deadline or session cancellation from starting. */
 export function GarageWorldReadinessDeadline() {
@@ -35,7 +26,7 @@ export function GarageWorldReadinessDeadline() {
   useLayoutEffect(() => {
     let matched = false;
     const check = () => {
-      const state = departureSession(target);
+      const state = worldEntrySession(target);
       if (state === "changed" || (matched && state === "loading"))
         failGarageWorldReveal("Your Harbor session changed. Try Enter World again.");
       if (state === "ready") matched = true;
@@ -53,7 +44,7 @@ export function GarageWorldReadinessDeadline() {
 /** Mounted inside the live world's Suspense boundary. Keep the garage visible
  * until one frame contains both the admitted map and the actual local car. */
 export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivElement | null> }) {
-  const scene = useThree(state => state.scene);
+  const get = useThree(state => state.get);
   const ready = useRef(false);
   const frame = useRef(0);
   const fade = useRef<Animation | undefined>(undefined);
@@ -76,8 +67,8 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
 
   const presentation = () => {
     const target = useGarageParking.getState().departureTarget;
-    if (!target || departureSession(target) !== "ready") return "loading";
-    return vehiclePresentation(scene, target.playerId, target.vehicle);
+    const { scene, camera, clock } = get();
+    return worldEntryPresentation(scene, camera, clock.elapsedTime, target);
   };
   useFrame(() => {
     const state = presentation();

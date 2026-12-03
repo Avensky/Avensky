@@ -19,6 +19,9 @@ import { characterEmoteNeedsGarage } from "./characters/characterPreviewStage";
 import { HarborArrival } from "./hub/HarborArrival";
 import { HubFeedback } from "./hub/HubFeedback";
 import { GarageWorldReveal, GarageWorldReadinessDeadline } from "./preview/GarageWorldReveal";
+import { FirstFrameReady, WorldEntryReadinessDeadline } from "./modes/tools/FirstFrameReady";
+import { captureWorldEntryTarget } from "./modes/tools/worldEntryReadiness";
+import { WorldEntryScene } from "./modes/WorldEntryScene";
 import { useGarageParking } from "./preview/garageParkingStore";
 import { useAlphaFlow } from "./alpha/useAlphaFlow";
 import "../theme/theme.css";
@@ -30,7 +33,7 @@ import { PauseMenu } from "./menus/PauseMenu";
 import { ModeLoadingScreen } from "./ModeLoadingScreen";
 import { SandboxSetup } from "./modes/sandbox/SandboxSetup";
 import { CockpitPanel } from "../ui/Cockpit/CockpitPanel";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSocialStore } from "../store/social/socialStore";
 import { inviteCodeFromUrl } from "./social/invitationLinks";
 import { SettingsMenu } from "./menus/SettingsMenu";
@@ -57,7 +60,6 @@ const SocialPanel = lazy(() =>
     default: module.SocialPanel,
   })),
 );
-const WorldContents = lazy(() => import("./modes/WorldContents"));
 const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(module => ({ default: module.DebugMenu })));
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
@@ -110,6 +112,8 @@ export function GameUI() {
 
   const surface = useRef<HTMLDivElement>(null);
   const garageHandoff = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
+  const preparingWorld = screen === "sandbox" && isModeLoading && !garageHandoff;
+  const entryTarget = useMemo(() => preparingWorld ? captureWorldEntryTarget() : null, [preparingWorld]);
   const worldCover = !garageHandoff && (screen === "sandbox" || screen === "world_builder") &&
     (isModeLoading || overlay === "team_lineup");
   return (
@@ -117,6 +121,7 @@ export function GameUI() {
       inert={garageHandoff} aria-busy={garageHandoff || undefined} data-live-world={screen === "sandbox" || undefined} data-world-cover={worldCover || undefined}>
       <HeroLoadoutSync />
       {garageHandoff && <GarageWorldReadinessDeadline />}
+      {preparingWorld && <WorldEntryReadinessDeadline target={entryTarget} />}
       <MinimapSessionLifecycle />
       <TacticalLifecycle />
       <CtfMissionLifecycle />
@@ -141,10 +146,10 @@ export function GameUI() {
             />
           )}
           {(screen === "world_builder" || screen === "sandbox") && (
-            <Suspense fallback={null}>
-              <WorldContents screen={screen} editorOpen={overlay === "world_builder"} />
+            <WorldEntryScene screen={screen} editorOpen={overlay === "world_builder"} target={entryTarget}>
+              {preparingWorld && <FirstFrameReady target={entryTarget} />}
               {garageHandoff && <GarageWorldReveal surface={surface} />}
-            </Suspense>
+            </WorldEntryScene>
           )}
         </FullCanvas>
       )}

@@ -12,6 +12,7 @@ import { getBoundUri } from "./uriPrologueBinding";
 import { URI_ANCHOR } from "./uriPrologueModel";
 import { HubCameraObstruction } from "./hubCameraObstruction";
 import { hubTransitionLocked, readHubTransitionFocus } from "./hubTransitionStore";
+import { recordAppliedPlayerCamera } from "../modes/tools/worldEntryReadiness";
 
 function carTarget(car: PhysicsEntitySnapshot, feet: number[]): HubTarget {
   return { id: car.id, label: car.vehicle_id === "brz" ? "BRZ" : (car.vehicle_id ?? "Vehicle").toUpperCase(),
@@ -99,7 +100,7 @@ export function HubCamera({ player }: { player: string }) {
       bounds.removeEventListener("lostpointercapture", up);
     };
   }, [camera, gl, player, scene]);
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const hub = useHubStore.getState(), actor = hub.actors[player];
     if (!actor) { started.current = false; return; }
     const transitionFocus = readHubTransitionFocus(player);
@@ -118,6 +119,8 @@ export function HubCamera({ player }: { player: string }) {
     obstruction.current!.constrain(aim.current, eye.current, scene.children);
     camera.position.copy(eye.current);
     camera.lookAt(aim.current);
+    camera.updateMatrixWorld(true);
+    recordAppliedPlayerCamera(camera, clock.elapsedTime, player, undefined, "walking");
 
     const vehicles = useNetworkStore.getState().snapshot?.entities ?? [];
     const target = hub.selected?.kind === "vehicle" ? hub.selected : hub.selected ? null : hub.nearby;

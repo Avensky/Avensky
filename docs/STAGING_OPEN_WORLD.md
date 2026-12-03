@@ -1,6 +1,13 @@
 # Staging Open World
 
-Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
+Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
+
+A fresh-tab recovery of an open-world drive also starts in first person and
+holds its loading cover until the detailed local vehicle, seated eye and active
+camera have produced a ready frame. Ordinary same-tab reconnects preserve your
+chosen view. A retained walking session uses its walking presentation. See the
+[world-entry audit](WORLD_ENTRY_AUDIT.md) for the canal-camera and seat-height
+fixes, their tests, and the remaining limits of crash reproduction.
 
 ## Driving and getting out
 

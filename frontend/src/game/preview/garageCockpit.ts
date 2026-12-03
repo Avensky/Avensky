@@ -227,7 +227,12 @@ export function prepareGarageCockpit(
     const headHeight = (driver.worldToLocal(head.getWorldPosition(new Vector3())).y - hip.y) * localScale;
     let crown = headHeight + .18 * localScale;
     const vertex = new Vector3();
-    driver.updateWorldMatrix(true, true);
+    // First seating can precede the renderer's visit to a newly attached hero.
+    // SkinnedMesh refreshes its attached bind inverse in updateMatrixWorld,
+    // not updateWorldMatrix. Otherwise world elevation enters the measured
+    // crown height and pushes the seat and eye down by that same amount.
+    parent.updateWorldMatrix(true, false);
+    driver.updateMatrixWorld(true);
     const driverInverse = driver.matrixWorld.clone().invert();
     driver.traverse(part => {
       if (!(part instanceof Mesh) || !/hat|hair|head|face/i.test(part.name)) return;

@@ -1,4 +1,3 @@
-import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { HEROES, useAlphaStore } from "../../store/alpha/alphaStore";
 import { useWorldCatalog } from "../../store/selection/worldCatalog";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -47,11 +46,10 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       ownerId: player!.id, careerId: player!.active_character_id,
     };
     cinematic?.commit(target);
-    const reduced = usePreferencesStore.getState().reducedMotion ||
-      (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     entered = await deploySelectedHero({
       worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
-      driverView: !!cinematic && !reduced, onSpawnReady: onManualSpawn ? () => onManualSpawn(target) : undefined,
+      // Reduced motion controls the garage handoff, not the player's driving view.
+      driverView: true, onSpawnReady: onManualSpawn ? () => onManualSpawn(target) : undefined,
     }) === true;
   } finally {
     lease?.finish(entered);
