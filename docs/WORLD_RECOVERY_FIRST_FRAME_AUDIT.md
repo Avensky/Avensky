@@ -9,9 +9,11 @@ result or proof of a disconnect.
 
 The isolated baseline now identifies the remaining blocking work: first-use
 initialization of six main-canvas programs for the existing local character's
-head and hair. Their mirror variants were already initialized. The candidate
-prepares those selected surfaces during covered world entry; its browser
-comparison is the next validation gate.
+head and hair. Their mirror variants were already initialized. The change
+prepares those selected surfaces during covered world entry. Its isolated
+candidate recorded 44.0 ms for the first exterior render in dry weather and
+40.0 ms in forced rain, with no new programs or info-log calls in either frame.
+The same captures expose separate weather first-use stalls, recorded below.
 
 ## Scope and provenance
 
@@ -66,8 +68,10 @@ observed body draw. Info-log calls can synchronize with driver work, so these
 durations are **first-use program initialization**, not isolated compiler CPU
 or GPU elapsed time.
 
-The first exterior frame revealed 54 previously unseen vehicle draws and four
-cosmetic debris draws. No debris program owned the slow initialization calls.
+The first exterior frame revealed 54 previously unseen vehicle draw keys and
+four world draw keys (three unnamed meshes and one road-collision surface).
+Those identities alone do not establish all four as debris. The six new
+programs and the slow initialization calls belong to the head materials.
 All seven authored instance meshes survived, with 34 matrix writes and no color
 writes. The fatal phase retained its scene, camera, roster and avatar, had no
 loading cover or disconnect, and requested no new resources. The sole request
@@ -115,7 +119,7 @@ GPU elapsed time. A finish can drain previously queued work, and observer
 bookkeeping adds overhead. Compare instrumented runs with the same settings;
 do not infer a speedup from an older uninstrumented run.
 
-## Covered-entry preparation candidate
+## Covered-entry preparation
 
 The existing seated-driver mask now exposes a read-only selection of the head
 surfaces it would reveal. Selection uses authored pre-mask visibility and live
@@ -145,7 +149,9 @@ render, fence, timer or promise, and leaves program/resource ownership with
 Three. Owner, rig, selection and shader-configuration changes invalidate the
 pending work before stale programs can be polled. Errors use the existing entry
 failure and deadline owners; the chosen camera must still produce a completed
-ready frame before either reveal path proceeds.
+ready frame before either reveal path proceeds. The helper deliberately uses
+the installed Three 0.181.2 internal program-cache record and methods; those
+assumptions require review when upgrading the renderer.
 
 The candidate includes upstream PR #335 and PR #336, through main
 `0b9c7831835b8f9fc113c96a2ddc0ac76990870b`. Their weather, skid, radio and contact
@@ -153,7 +159,92 @@ changes are retained. The larger PR #335 water materials are not instantiated
 by this unchanged Harbor Gate fixture; its synthetic wheels also lack the
 contact fields needed by the changed skid branch. PR #336 leaves the loading
 gate ownership conditions intact. These are source compatibility observations,
-separate from the upcoming candidate browser measurement.
+separate from the candidate browser measurements below.
+
+## Completed candidate browser comparison
+
+[Actions run 47279463291](https://github.com/Avensky/Avensky/actions/runs/47279463291)
+built `b183a92e0d9d57306570863e8e4c11f58550623e`. All 1,394 compiled inputs
+(1,393 production inputs plus the unchanged fixture) match that immutable
+commit. Separate fresh Chromium processes ran the default and forced-rain
+conditions from byte-identical source, output, provenance and verification
+receipts. The baseline and candidate use the same Node, Playwright, Chromium,
+Three, lockfile, observer, HTML, map and model identities and rendering settings.
+The candidate also includes the explicitly documented upstream changes above;
+it is not the identical production source with only one line changed.
+
+| Measurement | PR #334 baseline, dry | Candidate, dry | Candidate, rain |
+| --- | ---: | ---: | ---: |
+| First exterior renderer wrapper | 2,270.3 ms | 44.0 ms | 40.0 ms |
+| First-use program/shader info-log waits in that frame | 2,216.8 ms | None | None |
+| New programs in that frame | 6 | 0 | 0 |
+| Impact mark to first completed scene callback | 2,928.1 ms | 672.9 ms | 613.7 ms |
+| First uncovered completed frame after loading mark | 10,394.7 ms | 10,914.2 ms | 10,537.3 ms |
+| Covered rendered frames before reveal | 8 | 15 | 16 |
+
+The default candidate was dry at full speed and fatal impact. The forced-rain
+candidate had visible rain 1.0 at both checkpoints. There is no matched rainy
+baseline, so its 40.0 ms result validates that condition without establishing
+a separate before/after rain speedup. These are single runs per condition.
+
+All six eventual main-canvas head programs were created during `world-loading`
+before reveal, then reused for their actual fatal-frame draws. Their creation
+times on the report's browser clock were 6,445.0–6,462.5 ms in the default run
+and 6,029.5–6,043.3 ms in rain. The observer's detailed native-call windows are inside renderer
+passes; preparation runs outside those passes. Its individual native-call
+duration is therefore not measured. Whole-entry long tasks increased from
+six / 3,799 ms total to eight / 5,902 ms in the default candidate and seven /
+5,941 ms in rain. Those totals and reveal times include all entry work and
+scheduling; they are not isolated shader-preparation costs.
+
+Both candidate runs completed all eight checkpoints. Their 65 and 64 recovery
+frames respectively kept the same scene, camera, roster, driver and avatar
+identities, with no loading cover or disconnect. Actual mouse and touch gestures
+moved the recovery orbit; zero-timer waiting retained recovery, and the confirmed
+alive packet restored first person. All seven authored instance meshes and
+5,702 slots remained, with 34 matrix writes and no color writes. Neither fatal
+phase fetched resources; the only post-impact request in each run was a later
+favicon. There were no uncaught JavaScript errors, graphics context losses or
+unexpected browser exits.
+
+The verified candidate artifact is `15815625672`, 532,907 bytes, with ZIP
+SHA-256 `98b8951e380148c2ba47809a3be09a6bd7eb22d0fcdffb100f97380f8593d1f4`.
+It contains exactly twelve allowlisted JSON files. The durable
+[measurement receipt](evidence/world-recovery-first-frame-audit.json) retains
+the baseline and candidate provenance, report hashes, program ownership,
+entry tradeoffs and remaining limitations.
+
+## Remaining weather first-use stalls
+
+The forced-rain run directly attributes another blocking task to
+`storm-lightning` in `StormLightning.tsx`. At alive render 26, the outer pass
+took 2,274.0 ms; 2,263.1 ms was recorded in native program/shader info-log calls
+for its first canvas program. Its existing finish call was below timer
+resolution, and its buffer allocation supplied only 140 bytes. The source
+keeps the bolt hidden until an actual strike pulse. This is a separately
+measured weather-program initialization cost, not a driver-head regression.
+
+Three other long callbacks coincide with first `world-rain` program use:
+
+| Phase | Scene-callback duration | First-use registry evidence |
+| --- | ---: | --- |
+| Default run, mouse orbit, render 47 | 1,588.7 ms | New rain canvas program |
+| Default run, confirmed return, render 91 | 919.4 ms | New offscreen program for the same rain draw |
+| Forced rain, preparation, render 20 | 2,303.3 ms | New offscreen rain program followed by its canvas variant |
+
+Those phases are outside the detailed native-call windows. Their registries
+identify specific first-use candidates, but cannot establish an info-log cost
+breakdown. `WorldAtmosphere.tsx` exposes the `WorldRain.tsx` field when rain
+becomes positive. The next bounded measurement should add finite detailed
+windows for rain preparation, mouse orbit and confirmed return while keeping
+the same runtime, quality, cameras and recovery policy.
+
+Median fatal-phase RAF gaps remain near 600 ms even though ordinary renderer
+callbacks are much shorter. The controlled software renderer therefore does
+not establish phone FPS or explain the full scheduling/presentation interval.
+Authenticated wall-impact crash reproduction and physical-phone validation
+remain open. The focused change removes the measured head-program stall; it
+does not establish that every freeze or weather transition is resolved.
 
 ## Other source findings
 
@@ -192,8 +283,8 @@ Neither local attempt provides a death-transition profile. The completed
 isolated baseline above supplies that evidence. The focused Actions workflow
 fetches only the existing tracked LFS assets needed by the fixture and retains
 reports and hash receipts. Models, rendered captures and compiled bundles are
-excluded from its artifact allowlist. Candidate runtime validation remains
-pending.
+excluded from its artifact allowlist. The isolated candidate runtime checks
+above passed in both weather conditions.
 
 The candidate workflow builds once, then launches separate fresh Chromium
 processes for the default cold scenario and a forced-rain impact. The latter
@@ -207,8 +298,8 @@ The 55 focused tests passed with `node --test --test-concurrency=1` from
 `world-entry-driver-shaders`, `local-hero-seat`, `world-entry-readiness` and
 `garage-world-reveal` test files. This includes the production preparation
 controller and both actual R3F loading gates. `npm --prefix frontend run
-typecheck` also passed. These checks are separate from the pending real-browser
-candidate and physical-device validation.
+typecheck` and focused ESLint also passed. These code checks, the completed
+browser fixture and outstanding physical-device validation are distinct.
 
 The focused observer-contract command
 `node --test frontend/tests/world-entry-gl-probe.test.mjs` passed all three

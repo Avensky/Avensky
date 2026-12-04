@@ -4,7 +4,11 @@ Start on the staging site, select your character, then choose **Enter World** an
 
 A fresh-tab recovery of an open-world drive also starts in first person and
 holds its loading cover until the detailed local vehicle, seated eye and active
-camera have produced a ready frame. Ordinary same-tab reconnects preserve your
+camera have produced a ready frame. Covered first-person entry also prepares
+the equipped driver's head materials for the main view, so their first exterior
+appearance need not initialize those programs at defeat. The same preparation
+gate protects garage departure and retains its existing retry/deadline behavior.
+Ordinary same-tab reconnects preserve your
 chosen view. A retained walking session uses its walking presentation. See the
 [world-entry audit](WORLD_ENTRY_AUDIT.md) for the canal-camera and seat-height
 fixes, their tests, and the remaining limits of crash reproduction.
@@ -28,7 +32,9 @@ The same vehicle's confirmed alive packet restores the prior view, including a
 saved first-person placement. Menus own camera input while open. A real lost
 connection still follows the separate reconnect flow. See the
 [world recovery audit](WORLD_RECOVERY_AUDIT.md) for measured impact rendering
-work and the remaining physical-device freeze investigation.
+work and the [first exterior-frame audit](WORLD_RECOVERY_FIRST_FRAME_AUDIT.md)
+for the shader initialization finding, covered-entry change and remaining
+physical-device freeze investigation.
 
 ## Driving and getting out
 
