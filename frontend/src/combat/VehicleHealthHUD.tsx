@@ -1,4 +1,5 @@
 import { useMotionView } from "../store/session/networkViews";
+import {useRecoveryCameraStore} from '../components/camera/recoveryCamera';
 import {RecoveryCountdown} from './RecoveryCountdown';
 import {recoveryStatus} from './recoveryStatus';
 import {useEffect,useState} from 'react';
@@ -53,25 +54,27 @@ export function VehicleHealthHUD(){
  const device=useMenuInputDevice();
  useEffect(startVehicleFeedbackFreshness,[]);
  const flash=useConfirmedDamageFlash();
- const live=useVehicleFeedbackFreshness(s=>s.signal==='live');
+ const {signal,delayedRecovery}=useVehicleFeedbackFreshness();
+ const live=signal==='live';
+ const orbitActive=useRecoveryCameraStore(s=>s.attached&&s.session!==null);
  const visible=useUIStore(s=>isDrivingScreen(s.screen)&&s.overlay===null&&!s.isModeLoading);
  const health=useMotionView(useShallow(s=>{
   const h=s.connected?s.getMe()?.health:undefined;
   if(!h||!finite(h.hp)||!finite(h.max_hp)||h.max_hp<=0||typeof h.defeated!=='boolean')return null;
   return {reason:h.disabled_reason,cause:h.defeated?h.last_damage_kind:undefined,window:h.recovery_window_s,dead:h.defeated,respawn:tenths(h.respawn_remaining_s)};
  }));
- const shown=visible&&health!==null&&live;
- if(!shown||!health)return null;
+ const delayed=delayedRecovery&&orbitActive&&health?.dead;
+ if(!visible||!health||(!live&&!delayed))return null;
  const recovery=recoveryStatus({defeated:health.dead,respawn_remaining_s:health.respawn,recovery_window_s:health.window,disabled_reason:health.reason,last_damage_kind:health.cause});
  return <>
-  {health.dead&&recovery&&<div className="vehicle-defeated-banner" aria-label="Vehicle recovery" data-waiting={recovery.remaining===0}>
-   <RecoveryCountdown status={recovery}/>
+  {health.dead&&recovery&&<div className="vehicle-defeated-banner" aria-label="Vehicle recovery" data-waiting={live&&recovery.remaining===0}>
+   {live?<RecoveryCountdown status={recovery}/>:<span className="recovery-countdown" aria-hidden="true">…</span>}
    <div className="vehicle-recovery-copy">
-    <strong role="status">{recovery.remaining>0?'Recovering vehicle':'Waiting for safe return'}</strong>
+    <strong role="status">{delayed?'Waiting for an update':recovery.remaining>0?'Recovering vehicle':'Waiting for safe return'}</strong>
     {device==='controller'?<small><ControlGlyph controller="RS"/> Orbit · <ControlGlyph controller={['LB','RB']}/> Zoom</small>:
      <small>Drag to orbit · {device==='touch'?'Pinch':'Scroll'} to zoom</small>}
    </div>
   </div>}
-  {flash!==null&&<div key={flash} className="vehicle-damage-flash" aria-hidden="true"/>}
+  {live&&flash!==null&&<div key={flash} className="vehicle-damage-flash" aria-hidden="true"/>}
  </>;
 }

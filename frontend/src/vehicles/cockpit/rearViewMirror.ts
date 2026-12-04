@@ -1,6 +1,6 @@
 import {
-  Box3, CircleGeometry, CylinderGeometry, DataTexture, Group, HalfFloatType, LinearFilter, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Quaternion, RGBAFormat, ShaderMaterial,
+  Box3, CircleGeometry, CylinderGeometry, Group, HalfFloatType, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Quaternion, ShaderMaterial,
   Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
@@ -9,7 +9,7 @@ import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
 import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews";
 
 /** The installed car already has a mirror face. Preserve its exact outline,
- * curved edge and frame; the owned face becomes a labeled rear-camera display. */
+ * curved edge and frame while displaying the live rear camera feed. */
 export const BRZ_REAR_VIEW_FACE = "Mesh125_mirror_0";
 const BRZ_REAR_VIEW_HOUSING = "Mesh125_black1_0";
 
@@ -101,42 +101,11 @@ export function aimRearViewMount(front: Vector3, ball: Vector3, faceCenter: Vect
   }
 }
 
-/** Original tiny bitmap lettering stays readable without an async font or a
- * second HUD layer. The label is composited on the physical display itself. */
-function rearCameraLabel() {
-  const glyphs: Record<string, readonly string[]> = {
-    A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-    E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-    R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-  };
-  const width = 148, height = 24, data = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    data.set([5, 12, 20, 232], (y * width + x) * 4);
-  }
-  for (const [letter, character] of [..."REAR CAMERA"].entries()) {
-    const glyph = glyphs[character];
-    if (!glyph) continue;
-    for (let row = 0; row < 7; row++) for (let col = 0; col < 5; col++) if (glyph[row][col] === "1") {
-      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
-        const px = 8 + letter * 12 + col * 2 + x, py = 5 + (6 - row) * 2 + y;
-        data.set([211, 238, 247, 255], (py * width + px) * 4);
-      }
-    }
-  }
-  const texture = new DataTexture(data, width, height, RGBAFormat);
-  texture.name = "REAR CAMERA"; texture.minFilter = LinearFilter; texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 export type RearCameraDisplay = Mesh<BufferGeometry, ShaderMaterial> & {
   camera: PerspectiveCamera; forceUpdate: boolean; getRenderTarget(): WebGLRenderTarget;
 };
 
-/** A camera-fed instrument, explicitly labeled on the authored mirror face.
- * This does not hide cage bars or pretend an exterior sensor is a reflection. */
+/** The exterior sensor fills the authored mirror face without an overlay. */
 export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera, reflectiveNormal?: Vector3) {
   if (!source.parent) return;
   const plane = facePlane(source.geometry);
@@ -151,9 +120,8 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   const textureMatrix = new Matrix4().set(1 / size.x, 0, 0, -bounds.min.x / size.x,
     0, 1 / size.y, 0, -bounds.min.y / size.y, 0, 0, 1, 0, 0, 0, 0, 1);
   const target = new WebGLRenderTarget(512, 160, { samples: 0, type: HalfFloatType });
-  const label = rearCameraLabel();
   const material = new ShaderMaterial({ name: "physical-rear-camera-display",
-    uniforms: { tDiffuse: { value: target.texture }, tLabel: { value: label }, textureMatrix: { value: textureMatrix } },
+    uniforms: { tDiffuse: { value: target.texture }, textureMatrix: { value: textureMatrix } },
     vertexShader: `
       uniform mat4 textureMatrix;
       varying vec2 vUv;
@@ -166,7 +134,6 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       }`,
     fragmentShader: `
       uniform sampler2D tDiffuse;
-      uniform sampler2D tLabel;
       varying vec2 vUv;
       #include <common>
       #include <logdepthbuf_pars_fragment>
@@ -174,11 +141,6 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
         #include <logdepthbuf_fragment>
         // A rear-facing sensor has the opposite screen handedness to a mirror.
         gl_FragColor = texture2D(tDiffuse, vec2(1.0 - vUv.x, vUv.y));
-        vec2 labelUv = (vUv - vec2(.025, .03)) / vec2(.36, .25);
-        if (labelUv.x >= 0.0 && labelUv.x <= 1.0 && labelUv.y >= 0.0 && labelUv.y <= 1.0) {
-          vec4 tag = texture2D(tLabel, labelUv);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, tag.rgb, tag.a);
-        }
         gl_FragColor.a = 1.0;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -188,7 +150,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     camera, forceUpdate: true, getRenderTarget: () => target,
   });
   mirror.name = "driver-rear-view-mirror";
-  mirror.userData.dynamic = true; mirror.userData.instrument = "REAR CAMERA";
+  mirror.userData.dynamic = true;
   mirror.matrixAutoUpdate = false; mirror.matrix.multiplyMatrices(source.matrix, localPlane);
   mirror.visible = false; source.parent.add(mirror);
   const view = bindSecondaryVehicleView("rear-camera:" + source.uuid);
@@ -249,7 +211,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     dispose() {
       if (disposed) return;
       disposed = true; view.dispose(); source.visible = originalVisible;
-      mirror.removeFromParent(); target.dispose(); label.dispose(); material.dispose(); geometry.dispose();
+      mirror.removeFromParent(); target.dispose(); material.dispose(); geometry.dispose();
     },
   };
 }
