@@ -3,6 +3,7 @@ import type { CockpitTab } from "../../../store/menus/uiStore";
  * accepted legacy routes in the shell so old shortcuts/bookmarks keep working. */
 export const COCKPIT_TABS: { id: CockpitTab; label: string }[] = [
   { id: "drive", label: "DRIVE" },
+  { id: "camera", label: "CAMERA" },
   { id: "lights", label: "COLUMN" },
   { id: "brightness", label: "DASHBOARD" },
   { id: "radio", label: "CONSOLE" },

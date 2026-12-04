@@ -26,6 +26,8 @@ on:
       - "frontend/src/vehicles/tools/vehicleMaterials.ts"
       - "frontend/src/vehicles/tools/staticVehicleBatches.ts"
       - "frontend/src/worldBuilder/vehicleEditor/vehicleEditorStore.ts"
+      - "frontend/src/worldBuilder/vehicleEditor/VehicleCameraRig.tsx"
+      - "frontend/src/worldBuilder/vehicleEditor/VehicleEditorPanel.tsx"
       - "frontend/src/effects/DriverWindshield.tsx"
       - "frontend/src/effects/windshield.ts"
       - "frontend/src/effects/windshieldSurface.ts"
@@ -65,6 +67,7 @@ on:
       - "frontend/src/game/preview/RosterGaragePreview.tsx"
       - "frontend/src/effects/Cameras.tsx"
       - "frontend/src/components/PlayerCameraControls.tsx"
+      - "frontend/src/components/camera/**"
       - "frontend/src/utils/cameraFollow.ts"
       - "frontend/src/utils/cameraGround.ts"
       - "frontend/src/utils/starterDriverCamera.ts"
@@ -75,6 +78,9 @@ on:
       - "frontend/tests/driving-camera-runtime.test.mjs"
       - "frontend/tests/starter-driver-camera.test.mjs"
       - "frontend/tests/camera-drag.test.mjs"
+      - "frontend/tests/camera-placement.test.mjs"
+      - "frontend/tests/camera-adjustment.test.mjs"
+      - "frontend/tests/vehicle-editor.test.mjs"
       - "frontend/tests/garage-fleet-glass.test.mjs"
       - "frontend/tests/context-actions*.test.mjs"
       - "frontend/tests/tactical-radial-geometry.test.mjs"
@@ -109,6 +115,7 @@ on:
       - "frontend/tests/wiper-controls.test.mjs"
       - "frontend/tests/weather-wipers.test.mjs"
       - "frontend/tests/weather-windshield-surface.test.mjs"
+      - "frontend/tests/brz-wiper-contact.test.mjs"
       - "frontend/tests/driver-glass.test.mjs"
       - "frontend/tests/futuristic-hud.test.mjs"
       - "frontend/tests/independent-hud.test.mjs"
@@ -136,6 +143,9 @@ jobs:
           tests/driving-camera-runtime.test.mjs
           tests/starter-driver-camera.test.mjs
           tests/camera-drag.test.mjs
+          tests/camera-placement.test.mjs
+          tests/camera-adjustment.test.mjs
+          tests/vehicle-editor.test.mjs
           tests/garage-fleet-glass.test.mjs
           tests/context-actions*.test.mjs
           tests/tactical-radial-geometry.test.mjs
@@ -162,6 +172,7 @@ jobs:
           tests/wiper-controls.test.mjs
           tests/weather-wipers.test.mjs
           tests/weather-windshield-surface.test.mjs
+          tests/brz-wiper-contact.test.mjs
           tests/driver-glass.test.mjs
           tests/futuristic-hud.test.mjs
           tests/independent-hud.test.mjs

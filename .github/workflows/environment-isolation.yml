@@ -149,6 +149,8 @@ on:
       - "frontend/src/world/props/linerGeometry.ts"
       - "frontend/src/audio/weather*.ts"
       - "avenlab-server/src/rail_impact_tests.rs"
+      - "avenlab-server/src/vehicle_life.rs"
+      - "avenlab-server/src/vehicle_life_tests.rs"
       - "avenlab-server/src/world_sessions.rs"
       - "avenlab-server/src/world/block_colliders.rs"
       - "avenlab-server/src/net.rs"

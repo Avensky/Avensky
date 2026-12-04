@@ -159,6 +159,62 @@ fn worn_out_mechanics_still_accept_impact_damage_at_the_existing_cadence() {
 }
 
 #[test]
+fn full_speed_wall_impact_keeps_a_finite_wreck_then_recovers_the_same_vehicle() {
+    let mut w = world();
+    w.despawn_vehicle_for_player("shooter");
+    let handle = w.vehicles["target"].body;
+    w.vehicles.get_mut("target").unwrap().powertrain.engine_requested = false;
+    for _ in 0..120 { w.step(SIMULATION_DT); }
+    vulnerable(&mut w);
+    let y = w.bodies[handle].translation().y;
+    w.bodies[handle].set_translation(vector![24.0, y, 5.0], true);
+    w.bodies[handle].set_rotation(Rotation::identity(), true);
+    w.bodies[handle].set_linvel(vector![0.0, 0.0, 62.0], true);
+    w.colliders.insert(ColliderBuilder::cuboid(10.0, 4.0, 0.3)
+        .translation(vector![24.0, 2.0, 13.0]).friction(0.0).build());
+    w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+    // The contact solver must create the lethal event. Calling damage_vehicle
+    // directly would omit the frame that combines collision, defeat and wreck.
+    for _ in 0..90 {
+        w.step(SIMULATION_DT);
+        if w.vehicle_health["target"].defeated { break; }
+    }
+    let health = &w.vehicle_health["target"];
+    assert!(health.defeated, "a 62 m/s direct wall impact must defeat the stock BRZ");
+    assert_eq!(health.hp, 0.0);
+    assert_eq!(health.last_damage_kind, "impact");
+    assert_eq!((health.damage_seq, health.deaths), (1, 1));
+    assert_eq!(health.last_attacker, None);
+    let downed = serde_json::to_value(health).unwrap();
+    assert_eq!(downed["defeated"], true);
+    assert_eq!(downed["disabled_reason"], "combat");
+    assert!(downed["respawn_remaining_s"].as_f64().unwrap() > 0.0);
+    assert_eq!(w.vehicles["target"].body, handle);
+    assert!(w.bodies[handle].is_enabled());
+    assert!(!w.vehicles["target"].powertrain.running);
+    for _ in 0..(crate::vehicle_health::RESPAWN_SECONDS / SIMULATION_DT).ceil() as usize + 5 {
+        w.step(SIMULATION_DT);
+        let body = &w.bodies[handle];
+        assert!(body.translation().iter().chain(body.linvel().iter()).all(|value| value.is_finite()),
+            "wreck and recovery poses must remain usable by the driver camera");
+        assert!(body.rotation().coords.iter().all(|value| value.is_finite()));
+        for wheel in w.wheel_snapshots_for_body(handle, w.vehicles["target"].steer_angle) {
+            assert!(wheel.position.iter().chain(wheel.rotation.iter()).all(|value| value.is_finite()));
+        }
+    }
+    let health = &w.vehicle_health["target"];
+    assert!(!health.defeated);
+    assert_eq!(health.hp, health.max_hp);
+    assert_eq!((health.deaths, health.stats.respawns), (1, 1));
+    assert_eq!(w.vehicles["target"].body, handle, "recovery preserves the driver entity/body identity");
+    let returned = w.bodies[handle].translation();
+    let supported_zone = (returned.z - 30.0).abs() < 0.1 || (returned.z - 15.0).abs() < 0.1;
+    assert!(returned.x.abs() < 0.1 && supported_zone && returned.y > 0.0,
+        "the recovered car returns to a supported home/central pad: {returned:?}");
+    assert_eq!(serde_json::to_value(health).unwrap()["defeated"], false);
+}
+
+#[test]
 fn real_head_on_contact_damages_hp_even_when_mechanical_condition_is_zero() {
     let mut w=world();w.change_vehicle_for_player("shooter","brz").unwrap();vulnerable(&mut w);
     for (id,z,speed) in [("shooter",-3.0,24.0),("target",3.0,-24.0)] {

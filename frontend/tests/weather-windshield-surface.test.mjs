@@ -102,21 +102,22 @@ test('missing or rear-only glass uses fallback and physical rigs share the one v
   release();
 });
 
-test('clearing follows both physical rubber segments at their real pivots and distinct sweep angles', () => {
+test('clearing follows both physical rubber segments with their independent spindle axes and sweep angles', () => {
   const { model, source } = windshield();
-  const axis = new Vector3(0, .73, .68).normalize();
   // Measured source-model rubber contact ends; the arm and linkage deliberately
   // extend nearer each pivot and must not clear glass themselves.
   const measurements = [
-    { name: 'left', origin: [.636712, .748, .889869], near: [.364443, .816511, .815244], far: [-.161173, .812880, .859327], radians: -1.01 },
-    { name: 'right', origin: [.269712, .768, .909869], near: [-.226537, .805533, .863212], far: [-.674374, .813133, .686205], radians: -.86 },
+    { name: 'left', origin: [.636712, .748, .889869], near: [.364443, .816511, .815244], far: [-.161173, .812880, .859327],
+      axis: [.226419, .778151, .585845], radians: -80 * Math.PI / 180 },
+    { name: 'right', origin: [.269712, .768, .909869], near: [-.226537, .805533, .863212], far: [-.674374, .813133, .686205],
+      axis: [.069299, .793276, .604906], radians: -.86 },
   ];
   for (const measure of measurements) {
     const pivot = new Group();
     pivot.name = `brz-wiper-${measure.name}-pivot`;
     pivot.position.fromArray(measure.origin);
     pivot.userData.windshieldWiper = {
-      axis: axis.toArray(), radians: measure.radians,
+      axis: new Vector3(...measure.axis).normalize().toArray(), radians: measure.radians,
       near: new Vector3(...measure.near).sub(pivot.position).toArray(),
       far: new Vector3(...measure.far).sub(pivot.position).toArray(),
     };
@@ -127,6 +128,7 @@ test('clearing follows both physical rubber segments at their real pivots and di
   assert.equal(wipers.length, 2);
   const rotation = new Quaternion();
   for (const [index, measure] of measurements.entries()) {
+    const axis = new Vector3(...measure.axis).normalize();
     const origin = new Vector3(...measure.origin), near = new Vector3(...measure.near).sub(origin), far = new Vector3(...measure.far).sub(origin);
     for (const pass of [0, .25, .5, .75, 1]) {
       rotation.setFromAxisAngle(axis, measure.radians * pass);

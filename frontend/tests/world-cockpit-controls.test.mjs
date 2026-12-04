@@ -572,7 +572,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         social.setState({view:{alpha:{active:{mode:'editor'}}}});
       });
       assert.equal(reset().disabled,true);
-      assert.match(document.body.textContent,/Exit vehicle camera editing to reset the driving view/);
+      assert.match(document.body.textContent,/Use the Camera tab in World Editor while editing a vehicle/);
       await click(reset());
       assert.ok(vehicleEditor.getState().cameras.brz);
       assert.equal(vehicleEditor.getState().view,'driver');

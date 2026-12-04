@@ -23,6 +23,10 @@ import { useDriverCockpit } from "../src/vehicles/cockpit/cockpitProjection";
 import { parseMapDocument } from "../src/worldBuilder/document/mapDocument";
 import { applyUITheme } from "../src/theme/catalog";
 import { weatherAt, weatherPeriod } from "../src/world/weather";
+import { canDrive } from "../src/controls/inputRouting";
+import { VehicleFlags } from "../src/store/input/protocol/inputMasks";
+import { useCameraAdjustmentStore } from "../src/components/camera/cameraAdjustment";
+import { useVehicleEditorStore } from "../src/worldBuilder/vehicleEditor/vehicleEditorStore";
 import "../src/index.css";
 import "../src/App.css";
 
@@ -65,7 +69,11 @@ let entity = { id: "audit-driver", kind: "vehicle", room_id: 7, vehicle_id: "brz
   fuel: 34, temp: 93, vehicle_mask: 97, player_mask: 0, cockpit_mask: 192, cabin_mask: 4100,
   boost_fraction: .74, condition: .92, ultimate_fraction: .68, telemetry_mask: 127,
   wheels: [] as WheelSnapshot[], driver: driverAppearance(choice)!,
-  health: { hp: 83, max_hp: 100, defeated: false, damage_seq: 0 } };
+  health: { hp: 415, max_hp: 500, defeated: false, damage_seq: 0, respawn_remaining_s: 0,
+    recovery_window_s: 12, disabled_reason: "", spawn_protection_s: 0, revive_cooldown_s: 0,
+    last_attacker: null, last_damage: 0, last_damage_kind: "", kills: 0, deaths: 0,
+    stats: { current_kill_streak: 0, best_kill_streak: 0, damage_dealt: 0, healing_done: 0,
+      self_healing: 0, gas_burned_liters: 0, gas_gained_liters: 0, assists: 0, resurrections: 0, respawns: 0 } } };
 const social = { profile: { id: "local-audit-profile", name: "Audit Driver", active_character_id: "audit-career",
     characters: [{ id: "audit-career", name: "Audit Driver", style: "dockwear", level: 1, appearance: choice }] },
   players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: ["harbor_gate"],
@@ -161,6 +169,12 @@ Object.assign(window, { audit: {
     const rain = scene?.getObjectByName("world-rain") as THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
     return { frames: [...frames], reveals: [...reveals], caughtErrors: [...caughtErrors], events: [...events], renders: renderCount, cameraMode: game.getState().camera,
       camera: camera?.position.toArray(), body: me?.position, eye: readDriverEye(entity.id, "brz"),
+      cameraDraft: useCameraAdjustmentStore.getState().session,
+      savedCamera: useVehicleEditorStore.getState().cameras.brz ?? null,
+      projection: camera instanceof THREE.PerspectiveCamera ? { fov: camera.fov, aspect: camera.aspect, view: camera.view } : null,
+      health: me?.health, canDrive: canDrive(), input: input.getState().input,
+      recovery: document.querySelector(".vehicle-defeated-banner")?.textContent ?? null,
+      recoveryLabel: document.querySelector(".vehicle-defeated-banner [role=timer]")?.getAttribute("aria-label") ?? null,
       look: camera?.getWorldDirection(new THREE.Vector3()).toArray(),
       cameraDistance: camera && me ? camera.position.distanceTo(new THREE.Vector3().fromArray(me.position)) : null,
       screen: ui.getState().screen, overlay: ui.getState().overlay, loading: ui.getState().isModeLoading,
@@ -168,6 +182,7 @@ Object.assign(window, { audit: {
       cockpit: useDriverCockpit.getState(), avatar: avatar && { visible: avatar.visible, children: avatar.children.length,
         position: avatar.getWorldPosition(new THREE.Vector3()).toArray() },
       windshieldCount: windshield.length, mirror: Boolean(scene?.getObjectByName("driver-rear-view-mirror")),
+      eyeMarker: Boolean(scene?.getObjectByName("driver-eye-marker")),
       windshieldWater: windshield[0]?.material.uniforms.water.value,
       weather: { rain: rain?.material.uniforms.rain.value ?? 0, visible: rain?.visible ?? false },
       wheels: wheelHubs.length, legacyWheels: document.querySelectorAll(".wheel-hud").length,
@@ -178,6 +193,7 @@ Object.assign(window, { audit: {
         pixelRatio: latest.renderer.getPixelRatio(), synchronousGpu: options.has("sync_gpu") } };
   },
   view(value: "FIRST_PERSON" | "DEFAULT" | "GALLERY") { game.setState({ camera: value }); },
+  openCamera() { ui.getState().openCockpit("camera"); },
   rain() {
     const now = (performance.now() - start) / 1000;
     const current = now + weatherOffset;
@@ -192,6 +208,34 @@ Object.assign(window, { audit: {
   },
   steer(amount: number) { input.getState().setInput({ steer: amount }); },
   move() { entity = { ...entity, position: [-54, .43, -250], speed: 12, rpm: 3000, gear: 2 }; snapshot(); },
+  fullSpeed() {
+    input.getState().setInput({ throttle: 1, steer: .65 });
+    entity = { ...entity, speed: 62, rpm: 7400, gear: 6 }; snapshot();
+  },
+  // Replay the server's public defeat contract. This exercises the complete
+  // production scene/UI lifecycle; it does not replace an actual Rapier impact
+  // test or claim to reproduce a particular user's hardware crash.
+  impact() {
+    entity = { ...entity, position: [-54, .43, -247], speed: 2, rpm: 0, condition: 0,
+      vehicle_mask: entity.vehicle_mask & ~(VehicleFlags.ENGINE_ON | VehicleFlags.BOOST), player_mask: 0,
+      health: { ...entity.health, hp: 0, defeated: true, disabled_reason: "combat",
+        respawn_remaining_s: 12, damage_seq: entity.health.damage_seq + 1,
+        last_damage: entity.health.hp, last_damage_kind: "impact", deaths: entity.health.deaths + 1 } };
+    snapshot();
+  },
+  recovery(seconds: number) {
+    entity = { ...entity, health: { ...entity.health, respawn_remaining_s: Math.max(0, seconds) } }; snapshot();
+  },
+  respawn() {
+    entity = { ...entity, position: [-57.2, .43, -270], rotation: [0, 0, 0, 1], speed: 0,
+      rpm: 900, gear: 1, fuel: 50, condition: 1, boost_fraction: 1, ultimate_fraction: 0,
+      vehicle_mask: 97, player_mask: 0, cockpit_mask: 192, cabin_mask: 4100,
+      health: { ...entity.health, hp: entity.health.max_hp, defeated: false,
+        respawn_remaining_s: 0, disabled_reason: "", spawn_protection_s: 2,
+        last_attacker: null, last_damage: 0, last_damage_kind: "",
+        stats: { ...entity.health.stats, respawns: entity.health.stats.respawns + 1 } } };
+    snapshot();
+  },
   reconnect() { socket.close(); login(); },
   remount() { disconnectRustServer(); ui.setState({ screen: "welcome" }); game.setState({ camera: "GALLERY" });
     setTimeout(login, 250); },

@@ -32,6 +32,7 @@ import "./driverConsole.css";
 import { MissionApps } from "./MissionApps";
 import { useMomentaryFeedback } from "./useMomentaryFeedback";
 import { usePhysicalMenuPress } from "../../controls/physicalMenuPress";
+import { CameraAdjustmentPanel } from "./CameraAdjustmentPanel";
 import {
   COCKPIT_TABS,
   useCockpitNavigation,
@@ -45,6 +46,11 @@ import {
 } from "./panels/index";
 
 export function CockpitPanel() {
+  const tab = useUIStore(s => s.cockpitTab);
+  return tab === "camera" ? <CameraAdjustmentPanel /> : <CockpitSystemsPanel />;
+}
+
+function CockpitSystemsPanel() {
   const angled = useAngledMenuHeader();
   const contact = useMomentaryFeedback();
   useEffect(startVehicleTelemetry, []);

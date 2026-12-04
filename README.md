@@ -35,6 +35,11 @@ manual views. See [driving controls](docs/DRIVING_CONTROLS.md) for the complete
 context and the distinct latched parking lever.
 The [camera and controls repair record](docs/DRIVING_VIEW_REPAIR.md) documents
 the seated view, garage glass and associated validation limits.
+**Controls → Camera** now provides a live per-vehicle placement tool, with
+Save/Cancel, orbit inspection and an optional landscape BRZ touch layout.
+See the [camera placement and impact audit](docs/CAMERA_PLACEMENT_AUDIT.md) for
+the wiper correction, lethal-wall regression and remaining crash-reproduction
+limits.
 
 Quest details, work status and earned AVB are in **Mission Log** (`L` or
 Actions → Mission Log). The compact radio/mission area carries brief updates;

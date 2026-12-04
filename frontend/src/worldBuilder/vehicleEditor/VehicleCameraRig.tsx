@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Group, MathUtils, Quaternion, Vector3 } from 'three';
+import { Group, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { useVehiclePhysicsInterpolator } from '../../hooks/usePhysicsInterpolator';
-import { DEFAULT_DRIVER, useVehicleEditorStore } from './vehicleEditorStore';
+import { DEFAULT_DRIVER, useVehicleEditorStore, type CameraProfile } from './vehicleEditorStore';
+import { applyCameraFraming, normalizeCameraPlacement } from '../../components/camera/cameraPlacement';
 import { recordAppliedPlayerCamera } from '../../game/modes/tools/worldEntryReadiness';
 /** Camera-only animation follows the same displayed pose as the vehicle. */
-export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, showMarker = false }: {
+export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, showMarker = false, profileOverride }: {
     playerId: string;
     vehicleId: string;
     enabled: boolean;
     reducedMotion: boolean;
     showMarker?: boolean;
+    profileOverride?: CameraProfile;
 }) {
-    const profile = useVehicleEditorStore(s => s.cameras[vehicleId]) ?? DEFAULT_DRIVER;
+    const savedProfile = useVehicleEditorStore(s => s.cameras[vehicleId]);
+    const profile = normalizeCameraPlacement(profileOverride ?? savedProfile ?? DEFAULT_DRIVER);
     const view = useVehicleEditorStore(s => s.view);
     const replay = useVehicleEditorStore(s => s.replay);
     const { camera } = useThree();
@@ -21,6 +24,10 @@ export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, 
     const marker = useRef<Group>(null);
     const vectors = useMemo(() => ({ p: new Vector3(), target: new Vector3(), local: new Vector3(), q: new Quaternion(), eye: new Vector3(), direction: new Vector3(), waypoint: new Vector3(), look: new Vector3() }), []);
     useEffect(() => { elapsed.current = 0; }, [replay, playerId, enabled]);
+    useEffect(() => {
+        if (!enabled) return;
+        return () => { if (camera instanceof PerspectiveCamera) applyCameraFraming(camera); };
+    }, [camera, enabled]);
     useFrame(({ clock }, delta) => {
         if (!enabled && !showMarker)
             return;
@@ -62,6 +69,8 @@ export function VehicleCameraRig({ playerId, vehicleId, enabled, reducedMotion, 
         }
         camera.position.copy(local.applyQuaternion(q).add(p));
         camera.lookAt(target);
+        if (view !== 'bird') camera.rotateZ(MathUtils.degToRad(profile.roll ?? 0));
+        if (camera instanceof PerspectiveCamera) applyCameraFraming(camera, view === 'bird' ? 0 : profile.frameX, view === 'bird' ? 0 : profile.frameY);
         camera.updateMatrixWorld(true);
         recordAppliedPlayerCamera(camera, clock.elapsedTime, playerId, pose.vehicle_id, "editor");
     }, -.5);
