@@ -4,6 +4,7 @@ import { destroyedAssetKey } from "../../world/destroyedAssets.ts";
 import { bridgeAngle } from "../../world/props/bridgeMotion.ts";
 import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLanes.ts";
+import { bindCircuit, layoutCircuit, type LaneCircuit } from "./quayCircuit.ts";
 
 const metadata = new WeakMap<WorldLayout, { lifts: string[]; network: boolean }>();
 function describe(layout: WorldLayout) {
@@ -35,6 +36,8 @@ export function roadClosures(layout?: WorldLayout, snapshot?: PhysicsSnapshot | 
 
 const parking = new WeakMap<DrivingMap, LayoutObject[]>();
 export const parkingBays = (map: DrivingMap) => parking.get(map) ?? [];
+const circuits = new WeakMap<DrivingMap, { name: string; track: LaneCircuit | null }>();
+export const liveCircuit = (map: DrivingMap | null) => map && circuits.get(map);
 
 const cache = new WeakMap<MapSnapshot, { closed: string; tx: number; tz: number; map: DrivingMap }>();
 function shifted(objects: LayoutObject[], [x,y,z]: number[], prefix = ""): LayoutObject[] {
@@ -74,7 +77,12 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
     objects = ax || az ? shifted(layout.objects, [ax * world.cell[0], 0, az * world.cell[1]]) : layout.objects;
   }
   const map = buildDrivingMap(objects, unavailable);
-  if (!repeats) parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
+  if (!repeats) {
+    parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
+    // Bind the starting gate in the same shifted coordinates as the lane graph.
+    const course = layoutCircuit(layout);
+    if (course) circuits.set(map, { name: course.name, track: bindCircuit(map, objects, course) });
+  }
   cache.set(world, { closed, tx, tz, map });
   return map;
 }

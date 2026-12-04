@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo,useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
+import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
 import type { PassRecipe } from "../generation/mountainPass";
 import { appendTransport,roadSocket } from "../generation/transport";
 import { modelAsset,modelSolid,transportAssets } from "../models/modelCatalog";
@@ -52,13 +53,45 @@ export function SnapTransport({doc,item,focus}:{doc:WorldLayout;item:LayoutObjec
   </>;
 }
 
-export function PassGenerator({create}:{create:(recipe:PassRecipe)=>void}) {
+function AlpinePlan({seed,biome}:Pick<PassRecipe,"seed"|"biome">) {
+  const path=useMemo(()=>alpineAlignment(seed),[seed]);
+  const length=path.reduce((sum,[x,y,z],i)=>{
+    const next=path[(i+1)%path.length];
+    return sum+Math.hypot(next[0]-x,next[1]-y,next[2]-z);
+  },0);
+  const crest=Math.round(Math.max(...path.map(p=>p[1])));
+  // Rotate the plan to fit the wide panel. The garage is on the east side.
+  const padding=24, left=south-radius-padding, top=Math.min(...path.map(p=>p[0]))-padding;
+  const garage=south+6, bridge=south+12, tunnel=bridge+240;
+  return <div className="ww-road-plan">
+    <svg role="img" aria-label="Alpine Circuit with a hillside return, viaduct, tunnel and parking"
+      viewBox={[left,top,north+radius+padding-left,100-top].join(" ")}>
+      <polygon points={path.map(([x,,z])=>z+","+x).join(" ")} fill={biome==="desert"?"#81513a":biome==="hills"?"#516237":"#234039"} stroke="#edf2e8" strokeWidth="10" strokeLinejoin="round"/>
+      <path d={"M"+bridge+" 0H"+tunnel} stroke="#62d5ff" strokeWidth="14"/>
+      <path d={"M"+tunnel+" 0H"+north} stroke="#fdbe57" strokeWidth="14" strokeDasharray="20 6"/>
+      <g transform={"translate("+garage+" 0)"}>
+        <path d="M0 0V40" stroke="#edf2e8" strokeWidth="10"/>
+        <rect x="-30" y="24" width="60" height="60" rx="9" fill="#edf2e8"/>
+        <text y="72" textAnchor="middle" fill="#16332b" fontWeight="bold" fontSize="48">P</text>
+      </g>
+    </svg>
+    <strong>{(length/1000).toFixed(2)} km loop · {crest} m crest</strong>
+    <p className="ww-note">Blue viaduct · Gold tunnel · P garage</p>
+  </div>;
+}
+
+export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:PassRecipe)=>void}) {
   const [biome,setBiome]=useState<PassRecipe["biome"]>("forest"),[levels,setLevels]=useState<1|2>(2);
-  const [flicker,setFlicker]=useState(false),[seed,setSeed]=useState(41);
+  const [flicker,setFlicker]=useState(false),[value,setSeed]=useState("41");
+  const seed=Number(value), valid=/^\d{1,10}$/.test(value) && seed<=0xffffffff;
   return <>
-    <p className="ww-note">Garage → 240 m bridge → 255 m tunnel → city crossing</p>
+    {circuit ? <>
+      {valid ? <AlpinePlan seed={seed} biome={biome}/> : <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
+      <label className="ww-field"><span>Map seed</span><input type="number" inputMode="numeric" min={0} max={0xffffffff} step={1} aria-invalid={!valid}
+        value={value} onChange={e=>setSeed(e.target.value)}/></label>
+    </> : <p className="ww-note">Garage → 240 m bridge → 255 m tunnel → city crossing</p>}
     <div className="ww-card-grid">
-      <WorldButton onPress={()=>setSeed((seed+1)>>>0)}>Seed {seed} · Next</WorldButton>
+      <WorldButton onPress={()=>setSeed(String(valid ? (seed+1)>>>0 : 41))}>{circuit?"Next seed":"Seed "+seed+" · Next"}</WorldButton>
       {(["forest","hills","desert"] as const).map((b,i)=><WorldButton key={b} selected={b===biome}
         onPress={()=>setBiome(b)}>{["Forested peaks","Rolling hills","Desert ridges"][i]}</WorldButton>)}
     </div>
@@ -68,7 +101,7 @@ export function PassGenerator({create}:{create:(recipe:PassRecipe)=>void}) {
       <WorldButton selected={levels===2} onPress={()=>setLevels(2)}>64 · Two decks</WorldButton>
     </div>
     <WorldButton selected={flicker} onPress={()=>setFlicker(!flicker)}>{flicker?"Gentle flicker":"Steady lights"}</WorldButton>
-    <WorldButton onPress={()=>create({seed,biome,levels,flicker})}>Create separate project</WorldButton>
+    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker})}>Create separate project</WorldButton>
     <TransportInstaller/>
   </>;
 }

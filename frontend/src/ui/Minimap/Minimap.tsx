@@ -1,7 +1,6 @@
-import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
+import { liveCircuit, liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { drivingDirections } from "../../navigation/lanes/drivingDirections";
 import { locateLane } from "../../navigation/lanes/laneRoute";
-import { bindCircuit, quayCircuit } from "../../navigation/lanes/quayCircuit";
 import { linePoints } from "../../navigation/lanes/lanePilot";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
@@ -116,7 +115,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     mile = usePreferencesStore((s) => s.speedUnit === "mph");
   const destination = useNavigationStore((s) => s.destination),
     set = useNavigationStore.getState().setDestination,
-    [range, setRange] = useState(!circular && isHarbor(map?.map_id)?850:600),
+    [driverRange, setDriverRange] = useState(!circular && isHarbor(map?.map_id)?850:600),
+    [lapRange, setLapRange] = useState<number>(),
     [notice, setNotice] = useState("");
   const objective = useNavigationStore((s) => s.mission?.target);
   const modern = usePreferencesStore(s => s.hudGroups.futuristic);
@@ -126,7 +126,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const closed=useMotionView(s=>roadClosures(layout,s.snapshot));
   const directed=liveDrivingMap(map,closed,x,z);
   const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
-  const circuit=useMemo(()=>gate && directed && layout ? bindCircuit(directed,layout.objects,quayCircuit):null,[gate,directed,layout]);
+  const itinerary=liveCircuit(directed), circuit=itinerary?.track;
   const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
   const networkLines=useMemo(()=>{
     const paths={road:[] as string[],trolley:[] as string[]};
@@ -174,8 +174,18 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           : metres >= 1000
             ? `${(metres / 1000).toFixed(1)} KM`
             : `${Math.round(metres)} M`;
-  const px = harbor && !circular ? 0 : x ?? 0,
-    pz = harbor && !circular ? 0 : z ?? 0,
+  // The expanded map can frame a complete mountain lap from any grid tile.
+  // Keep the compact map centred on the car and preserve normal GPS zoom.
+  const overview = useMemo(() => {
+    if (!showCircuit || !circuit || circular || harbor) return null;
+    const xs = circuit.points.map(p => p.x), zs = circuit.points.map(p => p.z);
+    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...zs), bottom = Math.max(...zs);
+    return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(right-left,bottom-top)*1.15};
+  }, [showCircuit,circuit,circular,harbor]);
+  const range = overview ? lapRange ?? overview.range : driverRange,
+    setRange = overview ? setLapRange : setDriverRange,
+    px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
+    pz = overview?.z ?? (harbor && !circular ? 0 : z ?? 0),
     depth = range,
     cell = range / 2,
     cx = Math.floor(px / cell),
@@ -244,7 +254,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           {networkLines.road && <path d={networkLines.road} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
           {networkLines.trolley && <path d={networkLines.trolley} fill="none" stroke="#6bd9ba" strokeWidth="1.5" pointerEvents="none"/>}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
-            <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>Harbor starting grid</title></circle></g>}
+            <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
           {route && (
             <polyline
               points={route.points}
@@ -298,7 +308,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
       </div>
       {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
-        {gate && <button type="button" aria-label="Show Quayside Circuit" title={circuit?"Quayside Circuit":"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>setShowCircuit(!showCircuit)}>{circular?"⚑":"Circuit"}</button>}
+        {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
         <button

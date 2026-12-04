@@ -4,6 +4,7 @@ import { terrainPatch } from "../document/terrainGrid.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { coastalTerrain } from "./coastalTerrain.ts";
 import { colliderBox, excavateRoute } from "./excavation.ts";
+import { floorOverlap } from "./excavationProfile.ts";
 import { guardrailRun } from "./harborPieces.ts";
 
 export type LakeRecipe = { seed: number; relief: "hills" | "peaks"; forest: "sparse" | "dense" };
@@ -90,12 +91,18 @@ export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", l
 export function paintHighway(road: LayoutObject, clearWidth=9) {
   road.color = "#424749";
   const slab = road.parts[0], tilted = !!slab.rise, width = road.size[tilted ? 2 : 0];
+  const span = road.size[tilted ? 0 : 2];
+  // Floors overlap across the full shoulder. Carrying that overlap into
+  // the double yellow creates visible forks on every tight bend. The
+  // widest center stripe needs only 0.18 m * tan(15°) at either end.
+  const center = 1 - (floorOverlap((width-2)*Math.cos(Math.PI/6)) - .1) / span;
   // Paint is attached to the editable grade. Only the first part bears tires.
   for (const stripe of [-clearWidth/2+.2,-.12,.12,clearWidth/2-.2]) {
     const y = slab.size[1] + .018/road.size[1], h = .018/road.size[1];
-    road.parts.push({ ...slab, solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
+    const ratio = Math.abs(stripe) > 1 ? 1 : center;
+    road.parts.push({ ...slab, rise:slab.rise && slab.rise*ratio, solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
       position: tilted ? [0,y,-stripe/width] : [stripe/width,y,0],
-      size: tilted ? [1,h,.12/width] : [.12/width,h,1] });
+      size: tilted ? [ratio,h,.12/width] : [.12/width,h,ratio] });
   }
 }
 

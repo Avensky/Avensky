@@ -1,3 +1,5 @@
+import { railObjects } from '../fences/railRuns.ts';
+import { cutRoadTerrain } from './terrainCuts.ts';
 import { floorOverlap } from './excavationProfile.ts';
 import { parseLayout, partTransform, type LayoutObject, type LayoutPart, type V3, type WorldLayout } from '../document/layoutDocument.ts';
 
@@ -173,8 +175,14 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const wallOffset = width / 2 / Math.cos(Math.PI / 6) + .7;
   const radius = wallOffset + .8;
   const cuts = points.slice(1).map((b, i) => ({ a: points[i], b, radius, bottom: Math.min(points[i][1],b[1]) - (canal ? depth : 0) - (Math.abs(b[1]-points[i][1])>.001 ? 1.5 : .5), top: covered ? Math.max(points[i][1],b[1]) + height + (Math.abs(b[1]-points[i][1])>.001 ? 2 : 1) : 100001 }));
-  let changed = 0;
+  const terrain = kind === 'road' || kind === 'tunnel' || kind === 'underpass'
+    ? cutRoadTerrain(doc.objects, points, wallOffset + .3, floorOverlap(width)/2, height, covered)
+    : undefined;
+  let changed = terrain?.changed ?? 0;
   const retained = doc.objects.flatMap(item => {
+    if (terrain?.removed.has(item)) return [];
+    const update = terrain?.edits.get(item);
+    if (update) return [update];
     if (!isExcavatable(item) || item.locked || !item.solid) return [item];
     if (item.parts.some(p => p.shape !== 'box' || p.rise)) throw Error(`Convert ${item.name} to box mountain segments before excavation`);
     const next = carveMountain(item, cuts, options.resolution);
@@ -226,8 +234,10 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const removedIds = new Set(doc.objects.filter(object => !retainedIds.has(object.id)).map(object => object.id));
   const groups = doc.groups?.map(group => ({ ...group, objectIds: group.objectIds.filter(id => !removedIds.has(id)) }));
   const result = parseLayout({ ...doc, ...(groups ? { groups } : {}), objects: [...retained, ...generated] });
-  return { doc: result, clearance, length, changed,
+  return { doc: result, clearance, length, changed, clearedScenery: terrain?.removed.size ?? 0,
     obstructions: passageObstructions(retained, clearance),
     uncheckedAssets: retained.filter(o => o.solid && (o.model || o.road || o.piece.startsWith('kit-'))).length,
-    shapes: result.objects.reduce((n, o) => n + o.parts.filter(p => o.solid && p.solid !== false).length, 0) };
+    shapes: railObjects(result.objects).reduce((n, o) => n + (!o.solid ? 0 : o.terrain
+      ? 2 * (o.terrain.columns-1) * (o.terrain.points.length/o.terrain.columns-1)
+      : o.parts.filter(p => p.solid !== false).length), 0) };
 }

@@ -336,22 +336,10 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
 
 // Run with `cargo test --locked -- parking --include-ignored` after frontend setup.
 // Generate the real document instead of checking in a second copy of its geometry.
-#[tokio::test]
-#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
-async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
+fn frontend_fixture(script: &str) -> Value {
     let export = std::process::Command::new("node")
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../frontend"))
-        .args([
-            "--input-type=module",
-            "-e",
-            r#"
-            import {mountainPass} from './src/worldBuilder/generation/mountainPass.ts';
-            import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
-            import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
-            const layout = mountainPass({seed:41,biome:'forest',levels:2,flicker:false});
-            process.stdout.write(mapExport({...lakeMap(layout), authored_layout:layout}));
-        "#,
-        ])
+        .args(["--input-type=module", "-e", script])
         .output()
         .unwrap();
     assert!(
@@ -359,7 +347,167 @@ async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
         "{}",
         String::from_utf8_lossy(&export.stderr)
     );
-    let map: Value = serde_json::from_slice(&export.stdout).unwrap();
+    serde_json::from_slice(&export.stdout).unwrap()
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
+async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
+    let map = frontend_fixture(
+        r#"
+        import {mountainPass} from './src/worldBuilder/generation/mountainPass.ts';
+        import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        const layout = mountainPass({seed:41,biome:'forest',levels:2,flicker:false});
+        process.stdout.write(mapExport({...lakeMap(layout), authored_layout:layout}));
+    "#,
+    );
+    check_all_brz_bays(map).await;
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
+async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_returns() {
+    let mut fixture = frontend_fixture(
+        r#"
+        import {alpineCircuit} from './src/worldBuilder/generation/alpineCircuit.ts';
+        import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        import {buildDrivingMap} from './src/navigation/lanes/drivingLanes.ts';
+        import {lanePath, routePoints} from './src/navigation/lanes/laneRoute.ts';
+        import {bindCircuit, layoutCircuit} from './src/navigation/lanes/quayCircuit.ts';
+        const seed = Number(process.env.ALPINE_TEST_SEED ?? 41);
+        const layout = alpineCircuit({seed,biome:'forest',levels:2,flicker:true});
+        const map = JSON.parse(mapExport(lakeMap(layout)));
+        const doc = map.authored_layout;
+        const graph = buildDrivingMap(doc.objects), {lanes} = graph;
+        const lap = bindCircuit(graph,doc.objects,layoutCircuit(doc));
+        if (!lap) throw Error("No directed Alpine lap after export");
+        // Follow legal turns from the circuit to the upper deck and back.
+        const junction = lap.lanes.find(i=>lanes[i].road==="alpine-junction");
+        const roof = lanes.flatMap((l,i)=>l.road==="garage-1-aisle"?[i]:[]);
+        function viaRamp(options) {
+            for (const [a,b] of options) {
+                const path = lanePath(graph,{lane:a,t:0},{lane:b,t:1});
+                if (path?.some(i=>lanes[i].road==="garage-ramp"))
+                    return routePoints(graph,path,lanes[a].start,lanes[b].end);
+            }
+            throw Error("Missing garage route");
+        }
+        const routes = [lap.points,viaRamp(roof.map(i=>[junction,i])),viaRamp(roof.map(i=>[i,lap.lanes[0]]))];
+        process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
+    "#,
+    );
+    let routes: [Vec<[f32; 3]>; 3] = serde_json::from_value(fixture["routes"].take()).unwrap();
+    let points = &routes[0];
+    assert!(points.len() > 100);
+    assert_eq!(points.first(), points.last());
+    let map = fixture["map"].take();
+    // Exercise editor admission and use the colliders actually installed in the room.
+    let s = alpha_server();
+    let (editor, _, _) = client(&s, "Editor").await;
+    mode(&s, &editor, "editor", "brz").await;
+    s.handle(&editor, json!({"action":"editor_apply","document":map}))
+        .await
+        .unwrap();
+    {
+        let runtime = s.runtime(&editor).await.unwrap();
+        let mut room = runtime.lock().await;
+        for _ in 0..24 {
+            room.physics.step(SIMULATION_DT);
+        }
+        check_routes(&room.physics, &routes);
+    }
+    cleanup(s).await;
+    check_all_brz_bays(map).await;
+}
+
+fn check_routes(physics: &crate::physics::PhysicsWorld, routes: &[Vec<[f32; 3]>]) {
+    use rapier3d::parry::query::ShapeCastOptions;
+    let map = physics.active_map_definition().unwrap();
+    let layout = map.authored_layout.as_ref().unwrap();
+    assert!(!layout.ground && !layout.repeat && layout.replaces_base());
+    let bodies = &physics.bodies;
+    let colliders = &physics.colliders;
+    let queries = &physics.query_pipeline;
+    let filter = QueryFilter::only_fixed().exclude_sensors();
+    // The valley floor sits close enough to hide a missing slab from a simple ray test.
+    let terrain = |handle: ColliderHandle| {
+        colliders[handle]
+            .parent()
+            .and_then(|h| bodies[h].user_data.checked_sub(1))
+            .and_then(|i| layout.objects.get(i as usize))
+            .is_some_and(|o| o.terrain.is_some())
+    };
+    assert!(colliders.iter().any(|(h, _)| terrain(h)));
+    // Same car envelope as Quayside, swept along each lane and connector.
+    let car = Cuboid::new(vector![0.87, 0.58, 1.98]);
+    let check = |p: Point<f32>, yaw: f32, delta: Vector<f32>| {
+        // Follow the measured entrance grade so the bumper clears the slope.
+        let pitch = -delta.y.atan2(delta.x.hypot(delta.z));
+        let pose = Isometry::from_parts(
+            Translation::new(p.x, p.y + 0.92, p.z),
+            Rotation::from_euler_angles(pitch, yaw, 0.0),
+        );
+        let blocked = if delta.norm_squared() == 0.0 {
+            queries.intersection_with_shape(bodies, colliders, &pose, &car, filter)
+        } else {
+            queries
+                .cast_shape(
+                    bodies,
+                    colliders,
+                    &pose,
+                    &delta,
+                    &car,
+                    ShapeCastOptions::with_max_time_of_impact(1.0),
+                    filter,
+                )
+                .map(|(handle, _)| handle)
+        };
+        if let Some(handle) = blocked {
+            panic!(
+                "car blocked from {p:?} along {delta:?} by collider at {:?}",
+                colliders[handle].translation()
+            );
+        }
+        let steps = (delta.norm() / 0.5).ceil().max(1.) as usize;
+        for i in 0..steps {
+            let q = p + delta * (i as f32 / steps as f32);
+            for side in [-0.78, 0.78] {
+                let origin = point![q.x + side * yaw.cos(), q.y + 0.7, q.z - side * yaw.sin()];
+                let hit = queries.cast_ray_and_get_normal(
+                    bodies,
+                    colliders,
+                    &Ray::new(origin, -Vector::y()),
+                    1.15,
+                    false,
+                    filter,
+                );
+                assert!(
+                    hit.is_some_and(|(handle, h)| !terrain(handle)
+                        && h.normal.y > 0.75
+                        && h.time_of_impact > 0.34),
+                    "unsupported wheel at {origin:?}: {hit:?}"
+                );
+            }
+        }
+    };
+    for team in [&map.team_spawns.red, &map.team_spawns.blue] {
+        assert!(!team.is_empty());
+        for spawn in team {
+            let [x, z] = spawn.world_xz(map.cell);
+            let y = spawn.surface_y.unwrap_or(map.surface.road_y);
+            check(point![x, y, z], spawn.yaw, Vector::zeros());
+        }
+    }
+    for pair in routes.iter().flat_map(|points| points.windows(2)) {
+        let p = Point::from(pair[0]);
+        let delta = Point::from(pair[1]) - p;
+        check(p, delta.x.atan2(delta.z), delta);
+    }
+}
+
+async fn check_all_brz_bays(map: Value) {
     let bays: Vec<_> = map["authored_layout"]["objects"]
         .as_array()
         .unwrap()

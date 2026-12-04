@@ -173,6 +173,45 @@ test('compact route authoring keeps preview, input and undo in the active layer'
       assert.equal(previews.getState().preview, null);
     });
 
+    await t.test('a painted sweep continues into a mirrored hillside tunnel at its exact exit', async () => {
+      const before = await reset();
+      await click('Choose road cut'); await click('Sweep');
+      assert.equal(field('Path length (m)').value, '120');
+      assert.ok(document.querySelector('.ww-road-plan svg polyline'));
+      await click('Preview collision cut');
+      const road = previews.getState().preview;
+      assert.equal(layout.getState().doc, before);
+      assert.ok(road.doc.objects.some(o => o.piece === 'excavated-road' && o.parts.length === 5));
+      await click('Apply excavation');
+      assert.deepEqual(layout.getState().doc, road.doc);
+      assert.equal(field('Entry heading (degrees)').value, '60');
+      await click('Route type'); await click('Choose tunnel'); await click('Hillside S'); await click('Mirror turn');
+      assert.equal(field('First turn (degrees)').value, '-60');
+      await click('Preview collision cut');
+      const tunnel = previews.getState().preview;
+      assert.deepEqual(tunnel.points[0], road.points.at(-1));
+      const [x,,z] = tunnel.points[0], [u,,v] = tunnel.points[1];
+      assert.ok(Math.abs(Math.atan2(u-x, v-z)*180/Math.PI - 60) < 1e-7);
+      assert.ok(tunnel.doc.objects.some(o => o.piece === 'excavated-tunnel-roof'));
+      await click('Apply excavation');
+      assert.deepEqual(layout.getState().doc, tunnel.doc);
+      assert.equal(field('Entry heading (degrees)').value, '60');
+      await act(async () => layout.getState().undo());
+      assert.deepEqual(layout.getState().doc, road.doc);
+      await click('Route type'); await click('Choose canal');
+      assert.equal(button('Sweep'), undefined);
+      assert.equal(field('Path length (m)').value, '24');
+    });
+
+    await t.test('scenic descents warn before passing through support ground', async () => {
+      await reset('road', { ground: true });
+      await click('Choose road cut'); await click('Hairpin');
+      await change('Average grade (%)', -4); await click('Preview collision cut');
+      assert.match(previews.getState().preview.obstructions[0], /Support ground/);
+      await click('Cancel preview'); await change('Average grade (%)', 4); await click('Preview collision cut');
+      assert.ok(!previews.getState().preview.obstructions.some(o => o.includes('Support ground')));
+    });
+
     await t.test('canal and trolley choices generate their existing physical pieces and water rules still apply', async () => {
       for (const [kind, expected] of [['canal', 'excavated-water'], ['trolley', 'trolley-rail']]) {
         await reset(kind); await click('Choose ' + kind);

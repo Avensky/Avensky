@@ -1,4 +1,4 @@
-import type { LayoutObject } from "../../worldBuilder/document/layoutDocument.ts";
+import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument.ts";
 import { distance, type DrivingMap, type LanePoint } from "./drivingLanes.ts";
 import { locateLane, routePoints } from "./laneRoute.ts";
 
@@ -15,6 +15,21 @@ export const quayCircuit = {
     "harbor-115", "harbor-113", "harbor-116", "harbor-217", "harbor-13", "harbor-8", "harbor-7",
     "street-west-64", "west-pit-lane", "west-pit-return", "harbor-7"],
 };
+
+/** A generated project can be renamed and saved to another Free Drive map.
+ * Use its persistent piece IDs, independent of array order and district names.
+ * Reconstruct consecutive IDs so losing a bend cannot shorten the lap. */
+export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
+  if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction"))
+    return layout.map_id === "harbor_gate" ? quayCircuit : null;
+  const bends = layout.objects.filter(o => /^alpine-road-\d+$/.test(o.id)).length;
+  return {
+    name: "Alpine Circuit", start: "alpine-start",
+    roads: ["viaduct", "descent", "bore", "evacuation", "ascent",
+      ...Array.from({length: bends}, (_, i) => "alpine-road-" + i), "alpine-junction", "viaduct"],
+  };
+}
+
 /** Bind the author's ordered roads to today's lane IDs. A closed bridge or a
  * disconnected street invalidates the course instead of changing its itinerary. */
 

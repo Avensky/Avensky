@@ -172,6 +172,50 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
     });
 
+    await t.test("Alpine Circuit previews a seeded loop and saves a separate garage project", async () => {
+      const original = await createAPI();
+      const before = layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      assert.equal(heading(), "Summit Crossing");
+      await back();
+      await act(async () => tile("Alpine Circuit").focus());
+      await route("activate");
+      assert.equal(heading(), "Alpine Circuit");
+      assert.equal(named("Forested peaks").getAttribute("aria-pressed"), "true");
+      assert.equal(named("64 · Two decks").getAttribute("aria-pressed"), "true");
+      const seed = document.querySelector('.ww-field input[inputmode="numeric"]');
+      const plan = () => document.querySelector(".ww-road-plan polygon")?.getAttribute("points");
+      const initial = plan();
+      assert.ok(initial);
+      await type(seed, "4294967296");
+      assert.equal(plan(), undefined);
+      assert.equal(named("Create separate project").getAttribute("aria-disabled"), "true");
+      await type(seed, "41");
+      assert.equal(plan(), initial);
+      await click(named("Next seed"));
+      assert.equal(seed.value, "42");
+      assert.notEqual(plan(), initial);
+      await act(async () => seed.focus());
+      await route("left");
+      assert.equal(plan(), initial);
+      await route("right");
+      assert.equal(seed.value, "42");
+      await click(named("Rolling hills"));
+      await click(named("32 spaces"));
+      await click(named("Steady lights"));
+      assert.equal(layout.getState().doc, before);
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId;
+      assert.notEqual(id, original);
+      const saved = await readWorldProject(id);
+      assert.equal(saved.project.template, "alpine-hills-42-1-1");
+      const objects = saved.document.authored_layout.objects;
+      assert.equal(objects.filter(o => o.piece === "parking-bay").length, 32);
+      assert.ok(objects.some(o => o.piece === "pass-flicker"));
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout, before);
+    });
+
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
       const id = await createAPI();
       const before = layout.getState().doc;
@@ -202,6 +246,20 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc.objects.at(-1).piece,"rail-bend-a");
       await click(named("Undo"));
       assert.deepEqual(layout.getState().doc,before);
+    });
+
+    await t.test("Connect opens a scenic sweep directly and preview is reversible", async () => {
+      await createAPI();
+      const before = layout.getState().doc;
+      const { useExcavationPreview } = await load("worldBuilder/state/excavationPreview.ts");
+      await click(named("Connect")); await click(tile("Scenic Roads"));
+      assert.equal(named("Sweep").getAttribute("aria-pressed"), "true");
+      assert.equal(document.querySelector('[aria-label="Path length (m)"]').value, "120");
+      await click(named("Preview collision cut"));
+      assert.equal(useExcavationPreview.getState().preview.base, before);
+      await click(named("Cancel preview"));
+      assert.equal(useExcavationPreview.getState().preview, null);
+      assert.equal(layout.getState().doc, before);
     });
 
     await t.test("grow and connect separately with independent undo steps", async () => {

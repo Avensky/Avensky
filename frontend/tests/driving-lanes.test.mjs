@@ -3,9 +3,10 @@ import fs from "node:fs";
 import test from "node:test";
 import { buildDrivingMap, distance } from "../src/navigation/lanes/drivingLanes.ts";
 import { locateLane, lanePath } from "../src/navigation/lanes/laneRoute.ts";
-import { bindCircuit, quayCircuit } from "../src/navigation/lanes/quayCircuit.ts";
+import { bindCircuit, layoutCircuit, quayCircuit } from "../src/navigation/lanes/quayCircuit.ts";
 import { driveLane, pilotCourse, previewStep, startPilot } from "../src/navigation/lanes/lanePilot.ts";
 import { colliderBox, excavateRoute, presetPath } from "../src/worldBuilder/generation/excavation.ts";
+import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { streetFrontage } from "../src/worldBuilder/generation/streetFrontage.ts";
 import { emptyLayout } from "../src/worldBuilder/document/layoutDocument.ts";
 import { roadAsset, newRoad } from "../src/worldBuilder/roads/roadCatalog.ts";
@@ -86,10 +87,14 @@ test("trolley track stays continuous around a graded underground curve and separ
 });
 test("the harbor pilot steers through a complete lap and rejects a missing span", () => {
   const doc = installed("harbor_gate"), map = buildDrivingMap(doc.objects);
+  assert.equal(layoutCircuit(doc), quayCircuit);
   const circuit = bindCircuit(map, doc.objects, quayCircuit);
   assert(circuit && circuit.metres > 1000);
   assert.deepEqual(circuit.points.at(-1), circuit.points[0]);
   assert.equal(bindCircuit(buildDrivingMap(doc.objects,new Set(["kit-east-span"])),doc.objects,quayCircuit),null);
+  assertPilotLap(circuit);
+});
+function assertPilotLap(circuit) {
   const course = pilotCourse(circuit), car = startPilot(course);
   let metres=0, maxError=0, finished=false;
   for (let frame=0; frame<60*180; frame++) {
@@ -102,6 +107,26 @@ test("the harbor pilot steers through a complete lap and rejects a missing span"
   }
   assert(finished);
   assert(maxError<1.2, "tracking error in metres: " + maxError);
+}
+test("the Alpine pilot follows the complete crossing and every ridge bend back to the grid", () => {
+  for (const [seed,biome,levels] of [[0,"hills",1],[41,"forest",2],[0xffffffff,"desert",2]]) {
+    const doc = alpineCircuit({seed,biome,levels,flicker:true});
+    const graph = buildDrivingMap(doc.objects), course = layoutCircuit(doc);
+    const track = bindCircuit(graph, doc.objects, course);
+    assert(track && track.metres > 1700, String(seed));
+    assert.deepEqual(track.points.at(-1), track.points[0]);
+    const roads = track.lanes.map(i => graph.lanes[i].road);
+    const bends = doc.objects.map(o => o.id).filter(id => id.startsWith("alpine-road-"));
+    assert.deepEqual(roads.filter((r,i) => r !== roads[i-1]), [
+      "viaduct","descent","bore","evacuation","ascent",...bends,"alpine-junction","viaduct",
+    ]);
+    assertPilotLap(track);
+  }
+});
+test("removing a bend cannot shorten the Alpine circuit", () => {
+  const doc = alpineCircuit({seed:41,biome:"forest",levels:1,flicker:false});
+  doc.objects = doc.objects.filter(o => o.id !== "alpine-road-12");
+  assert.equal(bindCircuit(buildDrivingMap(doc.objects),doc.objects,layoutCircuit(doc)),null);
 });
 test("frontage respects supported land, existing reservations and spawn clearances", () => {
   const doc=installed("harbor_gate"), lots=streetFrontage(doc,true);

@@ -6,7 +6,7 @@ import { modelAsset, transportAssets } from "./modelCatalog";
 
 const key = "transport-art-v1";
 type Kit = Record<string, Blob>;
-const status = create<{ kit?:Kit, busy:boolean, message:string }>(()=>({busy:false,message:""}));
+const useTransportStatus = create<{ kit?:Kit, busy:boolean, message:string }>(()=>({busy:false,message:""}));
 let started = false;
 async function digest(bytes:ArrayBuffer) {
   const hash = await crypto.subtle.digest("SHA-256",bytes);
@@ -15,15 +15,15 @@ async function digest(bytes:ArrayBuffer) {
 async function restore() {
   if (started) return;
   started=true;
-  status.setState({busy:true});
-  try {status.setState({kit:await localArt<Kit>(key)});}
-  catch {status.setState({message:"Local storage unavailable. Using structural previews."});}
-  finally {status.setState({busy:false});}
+  useTransportStatus.setState({busy:true});
+  try {useTransportStatus.setState({kit:await localArt<Kit>(key)});}
+  catch {useTransportStatus.setState({message:"Local storage unavailable. Using structural previews."});}
+  finally {useTransportStatus.setState({busy:false});}
 }
 export async function installTransport(file:File|null) {
-  if (status.getState().busy) return;
+  if (useTransportStatus.getState().busy) return;
   started=true;
-  status.setState({busy:true,message:""});
+  useTransportStatus.setState({busy:true,message:""});
   try {
     let kit:Kit|undefined;
     if (file) {
@@ -43,13 +43,13 @@ export async function installTransport(file:File|null) {
       }
     }
     await localArt(key,kit??null);
-    status.setState({kit});
-  } catch (e) {status.setState({message:e instanceof Error?e.message:"Unable to install this kit."});}
-  finally {status.setState({busy:false});}
+    useTransportStatus.setState({kit});
+  } catch (e) {useTransportStatus.setState({message:e instanceof Error?e.message:"Unable to install this kit."});}
+  finally {useTransportStatus.setState({busy:false});}
 }
 export function useTransportKit() {
   useEffect(()=>{void restore();},[]);
-  return status();
+  return useTransportStatus();
 }
 // Share a single parse across visible copies. Release high-detail meshes when
 // the final copy leaves the near-camera budget.
@@ -73,7 +73,7 @@ export function useTransportScene(id:string) {
     entry.users++;
     void entry.scene.then(root=>{
       if(active) setReady({blob,root:root.clone(true)});
-    }).catch(()=>status.setState({message:"Could not verify local geometry."}));
+    }).catch(()=>useTransportStatus.setState({message:"Could not verify local geometry."}));
     return ()=>{
       active=false;
       if (--entry.users) return;

@@ -86,11 +86,11 @@ export function waterCheck(water:LayoutObject[]) {
 }
 
 // Miter the two rail runs at a shared corner even on a graded turn.
-export function railEdge(path:V3[],i:number,side:number):V3 {
+export function railEdge(path:V3[],i:number,side:number,width=11):V3 {
   const a=path[i-1],p=path[i],b=path[i+1];
   const ux=(p[0]-a[0])/distance(a,p),uz=(p[2]-a[2])/distance(a,p);
   const vx=(b[0]-p[0])/distance(p,b),vz=(b[2]-p[2])/distance(p,b);
-  const scale=side*5.5/(1+ux*vx+uz*vz);
+  const scale=side*width/2/(1+ux*vx+uz*vz);
   return [p[0]+scale*(uz+vz),p[1],p[2]-scale*(ux+vx)];
 }
 
