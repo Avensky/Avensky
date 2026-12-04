@@ -21,6 +21,10 @@ const rainBeforeImpact = args.includes('--rain-before-impact');
 const weatherFirstUse = args.includes('--weather-first-use');
 const frameCadence = args.includes('--frame-cadence');
 const touchOrbit = args.includes('--touch-orbit');
+const inputLatency = args.includes('--input-latency');
+const multiprocess = args.includes('--touch-multiprocess');
+if (inputLatency && (!touchOrbit || reviewCaptures)) throw Error('--input-latency needs --touch-orbit without later review captures.');
+if (multiprocess && !inputLatency) throw Error('--touch-multiprocess requires --input-latency.');
 const firstExterior = args.includes('--touch-on-first-exterior');
 if (firstExterior && !touchOrbit) throw Error('--touch-on-first-exterior requires --touch-orbit.');
 if (touchOrbit && (!deathDiagnostics || !coldRecovery || !args.includes('--road-models') ||
@@ -71,6 +75,14 @@ if (touchOrbit) {
   for (const [key, path] of Object.entries({ touchObserver: touchPath, touchAnalysis: 'frontend/scripts/touch-orbit.mjs',
     touchPresentation: 'frontend/scripts/orbit-presentation.mjs' }))
     source[key] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+if (inputLatency) {
+  for (const name of ['input-latency-controls', 'input-latency-trace', 'input-workload']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
+  const path = 'frontend/scripts/chromium-input-route.sh';
+  source.inputRouteLauncher = { path, sha256: sha256(await readFile(join(checkout, path))) };
 }
 if (frameCadence) {
   source.cadenceObserver = { path: cadencePath, bytes: Buffer.byteLength(cadenceScript), sha256: sha256(cadenceScript) };
@@ -254,7 +266,8 @@ const playwrightPackage = JSON.parse(await readFile(join(dirname(fileURLToPath(p
 assert(['playwright', 'playwright-core'].includes(playwrightPackage.name), 'The supplied module must belong to an installed Playwright package');
 const { chromium } = await import(playwrightUrl);
 const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--single-process', '--no-zygote', '--use-gl=angle',
+  args: ['--no-sandbox', '--disable-dev-shm-usage', ...(inputLatency ? ['--enable-automation'] : []),
+    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), '--use-gl=angle',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
 // BrowserServer exposes the actual child process without private Playwright
 // properties, so native process loss is distinguishable from an app exception.
@@ -270,9 +283,9 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
+    coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
-let activePage, nativeTrace, touchAudit, orbitPresentation;
+let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment;
 let closingBrowser = false;
 let memoryTimer;
 let diagnosticsFrozen = false;
@@ -720,8 +733,8 @@ try {
   if (touchOrbit) {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
-    touchAudit = await openTouchOrbit(context, page, firstExterior);
-    orbitPresentation = await startOrbitPresentation(page);
+    touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency);
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency });
   }
   const cycles = coldRecovery ? 1 : 3;
   let restored;
@@ -752,6 +765,10 @@ try {
       // Keep the native submission control independent of per-call GL instrumentation.
       if (nativeTrace && !glAttribution) windows.push(...await measureDrawControl(page, cadenceSession));
       if (touchAudit) await touchAudit.wreck();
+      if (inputLatency) {
+        const { readInputEnvironment } = await import('./input-latency-controls.mjs');
+        inputEnvironment = await readInputEnvironment(page, multiprocess);
+      }
       await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
     }
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'waiting-for-safe-spawn-' + cycle);
@@ -840,13 +857,6 @@ try {
   if (coldRecovery) {
     await checkpointDiagnostics();
     const trace = report.deathAudit.trace;
-    if (touchAudit) {
-      const data = touchAudit.report();
-      const presentation = await orbitPresentation.finish(data.trials);
-      report.deathAudit.touchOrbitTrials = data.trials;
-      await writeFile(join(output, 'touch-orbit.json'), JSON.stringify({ source, environment: report.environment,
-        settings: report.deathAudit.settings, ...data, presentation }, null, 2));
-    }
     if (frameCadence) {
       const measurements = summarizeCadence(trace, windows);
       const native = nativeTrace ? await nativeTrace.stop(windows.map(({ phase }) => ({
@@ -891,6 +901,24 @@ try {
         report.deathAudit.verifiedRoadDraws = settled;
       }
       if (weatherFirstUse || verifyPreparedWeather) report.deathAudit.weatherReplay.verifiedFirstDraws = verifyWeatherReplay(profile);
+    }
+    if (touchAudit) {
+      const data = touchAudit.report();
+      let reference;
+      if (inputLatency) {
+        // The game, connection, road and render checks have finished. Preserve
+        // the final world diagnostics before replacing its document.
+        diagnosticsFrozen = true;
+        const { measureEmptyCanvas } = await import('./input-latency-controls.mjs');
+        reference = await measureEmptyCanvas(page, data.point, data.dx, inputEnvironment.canvas);
+      }
+      const trials = reference ? [...data.trials, reference.trial] : data.trials;
+      const captures = reference ? [...data.captures, reference.capture] : data.captures;
+      const presentation = await orbitPresentation.finish(trials, captures);
+      report.deathAudit.touchOrbitTrials = data.trials;
+      await writeFile(join(output, 'touch-orbit.json'), JSON.stringify({ source, environment: report.environment,
+        settings: report.deathAudit.settings, ...data, ...(reference ? { inputControls: { ...inputEnvironment, reference } } : {}),
+        presentation }, null, 2));
     }
   }
   report.auditComplete = true;

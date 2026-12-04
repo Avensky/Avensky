@@ -68,10 +68,33 @@ export function summarizeOrbitTrial(trial, rest, point, defeated) {
     firstResponseRadians: frame ? angleFrom(frame.bearing, home.bearing) : null };
 }
 
-export async function openTouchOrbit(context, page, firstExterior) {
+// Share the exact serial CDP stimulus and held/released observation windows
+// between the game and the unloaded-canvas reference.
+export async function sendOrbitSwipe(cdp, point, width, wait, measureRoundTrips = false) {
+  const contact = (x, y) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
+  const durations = measureRoundTrips ? {} : undefined;
+  async function send(type, touchPoints) {
+    const start = durations && performance.now();
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    if (durations) durations[type] = performance.now() - start;
+  }
+  let pressed = false;
+  try {
+    await send('touchStart', contact(point.x, point.y));
+    pressed = true;
+    await send('touchMove', contact(point.x + width, point.y));
+    // Hold through real renders so spring-return on release cannot hide a response.
+    await wait(5);
+  } finally {
+    if (pressed) await send('touchEnd', []);
+  }
+  await wait(2);
+  return durations;
+}
+
+export async function openTouchOrbit(context, page, firstExterior, measureRoundTrips = false) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-  const contact = (x, y) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
   const readBarePath = () => page.evaluate(width => {
     const canvas = document.querySelector('canvas');
     for (const y of [100, 140, 80, 180]) for (const x of [280, 160, 400, 520]) {
@@ -103,20 +126,9 @@ export async function openTouchOrbit(context, page, firstExterior) {
       assert(hit, label + ' must use the same bare canvas path');
       await begin(label);
     }
-    let pressed = false;
-    try {
-      // Touch is the next command after the selected anchor. Neither path polls,
-      // takes a screenshot or reads page state between that anchor and input.
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contact(point.x, point.y) });
-      pressed = true;
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contact(point.x + dx, point.y) });
-      // Hold through real renders so spring-return on release cannot hide a response.
-      await wait(5);
-    } finally {
-      if (pressed) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
-    await wait(2);
-    captures.push({ ...await end(), ...impact });
+    // Touch is the next command after the selected anchor.
+    const commandRoundTripMs = await sendOrbitSwipe(cdp, point, dx, wait, measureRoundTrips);
+    captures.push({ ...await end(), ...impact, commandRoundTripMs });
   }
   async function rest(label) {
     await begin(label + '-no-input');
