@@ -20,6 +20,12 @@ const glAttribution = args.includes('--gl-attribution');
 const rainBeforeImpact = args.includes('--rain-before-impact');
 const weatherFirstUse = args.includes('--weather-first-use');
 const frameCadence = args.includes('--frame-cadence');
+const touchOrbit = args.includes('--touch-orbit');
+const firstExterior = args.includes('--touch-on-first-exterior');
+if (firstExterior && !touchOrbit) throw Error('--touch-on-first-exterior requires --touch-orbit.');
+if (touchOrbit && (!deathDiagnostics || !coldRecovery || !args.includes('--road-models') ||
+    weatherFirstUse || rainBeforeImpact || frameCadence || glAttribution || args.includes('--sync-gpu')))
+  throw Error('--touch-orbit uses a dedicated clear --death-audit --cold-recovery-only --road-models replay without GL or cadence instrumentation.');
 const nativeCadence = args.includes('--native-cadence-trace');
 if (nativeCadence && !frameCadence) throw Error('--native-cadence-trace requires --frame-cadence.');
 if (frameCadence && (!deathDiagnostics || !coldRecovery || weatherFirstUse || rainBeforeImpact))
@@ -59,6 +65,13 @@ if (observerScript) source.glObserver = { path: 'frontend/previews/world-entry-g
   installation: 'Playwright addInitScript before game modules; existing Three devtools observe event; not compiled into the pinned runtime.' };
 const cadencePath = 'frontend/previews/world-entry-cadence-probe.js';
 const cadenceScript = frameCadence ? await readFile(join(checkout, cadencePath), 'utf8') : null;
+const touchPath = 'frontend/previews/world-entry-touch-probe.js';
+const touchScript = touchOrbit ? await readFile(join(checkout, touchPath), 'utf8') : null;
+if (touchOrbit) {
+  for (const [key, path] of Object.entries({ touchObserver: touchPath, touchAnalysis: 'frontend/scripts/touch-orbit.mjs',
+    touchPresentation: 'frontend/scripts/orbit-presentation.mjs' }))
+    source[key] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
 if (frameCadence) {
   source.cadenceObserver = { path: cadencePath, bytes: Buffer.byteLength(cadenceScript), sha256: sha256(cadenceScript) };
   const helper = 'frontend/scripts/recovery-frame-cadence.mjs';
@@ -257,9 +270,9 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
+    coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
-let activePage, nativeTrace;
+let activePage, nativeTrace, touchAudit, orbitPresentation;
 let closingBrowser = false;
 let memoryTimer;
 let diagnosticsFrozen = false;
@@ -391,7 +404,8 @@ try {
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
   if (deathDiagnostics) query.set('death_audit', '1');
   if (frameCadence) query.set('frame_cadence', '1');
-  if (frameCadence || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
+  if (touchOrbit) query.set('touch_orbit', '1');
+  if (frameCadence || touchOrbit || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
   if (!coldRecovery) {
     const failedEntry = await context.newPage();
@@ -414,6 +428,7 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (touchScript) await page.addInitScript({ content: touchScript });
   if (cadenceScript) await page.addInitScript({ content: cadenceScript });
   const cadenceSession = frameCadence ? await openCadenceSession(context, page) : null;
   if (nativeCadence) {
@@ -485,7 +500,7 @@ try {
     }
   }
   const settle = async (frames = 4) => {
-    if (frameCadence) { await page.evaluate(count => window.audit.waitForRenders(count), frames); return; }
+    if (frameCadence || touchOrbit) { await page.evaluate(count => window.audit.waitForRenders(count), frames); return; }
     const rendered = (await page.evaluate(() => window.audit.state())).renders;
     await page.waitForFunction(({ count, frames }) => window.audit.state().renders >= count + frames,
       { count: rendered, frames }, { timeout: 120000 });
@@ -702,10 +717,17 @@ try {
     await capture('defeat-' + kind + '-orbit');
     await page.evaluate(() => window.audit.drift(0));
   };
+  if (touchOrbit) {
+    const { openTouchOrbit } = await import('./touch-orbit.mjs');
+    const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
+    touchAudit = await openTouchOrbit(context, page, firstExterior);
+    orbitPresentation = await startOrbitPresentation(page);
+  }
   const cycles = coldRecovery ? 1 : 3;
   let restored;
   for (let cycle = 1; cycle <= cycles; cycle++) {
-    await page.evaluate(({ phase, destroy }) => {
+    if (touchAudit) await touchAudit.cold();
+    else await page.evaluate(({ phase, destroy }) => {
       if (phase) window.audit.mark(phase);
       window.audit.impact(destroy);
     }, { phase: deathDiagnostics ? cycle === 1 ? 'fatal-impact-destruction' : 'repeat-defeat-' + cycle : null,
@@ -729,6 +751,7 @@ try {
       if (frameCadence) windows.push(...await measureRasterControl(page, cadenceSession));
       // Keep the native submission control independent of per-call GL instrumentation.
       if (nativeTrace && !glAttribution) windows.push(...await measureDrawControl(page, cadenceSession));
+      if (touchAudit) await touchAudit.wreck();
       await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
     }
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'waiting-for-safe-spawn-' + cycle);
@@ -749,6 +772,13 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
+    if (touchAudit) {
+      await touchAudit.healthy();
+      await page.evaluate(() => window.audit.view('FIRST_PERSON'));
+      await settle(4);
+      restored = await page.evaluate(() => window.audit.state());
+      assertLiveCockpit(restored, 'after healthy touch comparison');
+    }
     if (frameCadence) {
       await cadenceWindow('cadence-restored', 'FIRST_PERSON', false);
       await page.evaluate(() => { window.audit.cadenceWreckPose(); window.audit.view('DEFAULT'); });
@@ -810,6 +840,13 @@ try {
   if (coldRecovery) {
     await checkpointDiagnostics();
     const trace = report.deathAudit.trace;
+    if (touchAudit) {
+      const data = touchAudit.report();
+      const presentation = await orbitPresentation.finish(data.trials);
+      report.deathAudit.touchOrbitTrials = data.trials;
+      await writeFile(join(output, 'touch-orbit.json'), JSON.stringify({ source, environment: report.environment,
+        settings: report.deathAudit.settings, ...data, presentation }, null, 2));
+    }
     if (frameCadence) {
       const measurements = summarizeCadence(trace, windows);
       const native = nativeTrace ? await nativeTrace.stop(windows.map(({ phase }) => ({
@@ -910,8 +947,13 @@ try {
   }
 } catch (error) {
   report.failure = error.stack ?? String(error);
+  if (touchAudit) await writeFile(join(output, 'touch-orbit-partial.json'), JSON.stringify({
+    source, environment: report.environment, settings: report.deathAudit.settings,
+    ...touchAudit.snapshot(), failure: report.failure }, null, 2));
   throw error;
 } finally {
+  if (orbitPresentation) await orbitPresentation.close();
+  if (touchAudit) await touchAudit.close();
   if (nativeTrace) await nativeTrace.close();
   clearInterval(memoryTimer);
   await checkpointDiagnostics();

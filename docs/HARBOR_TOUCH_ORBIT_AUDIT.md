@@ -1,0 +1,40 @@
+# Harbor touch-to-orbit audit
+
+Does the first horizontal drag rotate the camera when the Harbor BRZ switches from cockpit to recovery view? The browser replay tests a drag started at defeat and a fresh drag started at the first interactive exterior render. For each, it records whether a complete gesture turned the camera and how long the first changed image took to reach each observable stage.
+
+## Run the comparison
+
+Run the **World recovery cold-frame audit** workflow on the revision under test. Its optional `production_ref` accepts a full commit SHA for verifying production inputs. The touch step uses four fresh browser processes in the order `impact-1`, `exterior-1`, `exterior-2`, `impact-2`. Every process uses the same BRZ and seated driver, clear weather, loaded Harbor roads, 844 × 390 CSS viewport and renderer pixel ratio of 0.5 in headless Chromium with SwiftShader. Each process repeats the gesture on the settled wreck and on a healthy exterior camera at the same car position.
+
+For a local run, install the dependencies and fetch the models listed in the workflow. From the repository root, use a new output directory for each process. Keep the other settings identical and add `--touch-on-first-exterior` for the exterior arm.
+
+```sh
+node frontend/scripts/audit-world-entry.mjs \
+  --death-audit --cold-recovery-only --road-models --touch-orbit \
+  --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+  --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+  --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+  --output "$AUDIT_OUTPUT" --dpr 0.5 --asset-delay 1800 --no-screenshots
+```
+
+| Trial label | What the trial tests |
+| --- | --- |
+| `touch-first-impact` | The next browser command after the fixture delivers the fatal impact starts contact. Compare `impactToDownMs`, `downOrbitEnabled` and the recorded frames to see when the pointer actually reached the game. |
+| `touch-first-ready-exterior` | The probe waits for the first uncovered, connected exterior render with the recovery orbit enabled. The next command starts a new contact. This measures a player starting a drag once the view can accept it. |
+| `touch-settled-wreck` | After the game’s recenter action, a stationary no-input sample establishes the wreck’s resting camera bearing. The same drag tests recovery controls after the transition. |
+| `touch-healthy-exterior` | After safe spawn, the fixture restores the car to the wreck’s position and selects the exterior chase camera. Its own no-input sample and drag establish the healthy comparison. |
+
+Chromium sends a trusted, single-finger touch 96 CSS pixels to the right over bare canvas. The runner holds contact for five game renders after the move, releases, then records two more. A response requires a main exterior render showing more than 0.5° of horizontal orbit in the expected direction relative to the stationary control. The horizontal criterion excludes the automatic vertical movement as the camera leaves the cockpit.
+
+## Read the report
+
+Open `touch-orbit.json` in each `world-recovery-touch-*` artifact directory. Inspect `trials[].status` before comparing any milliseconds. `responded` means a complete gesture produced a qualifying render. `no-rendered-response` means the swipe arrived and no qualifying render appeared in the observation window. `incomplete-delivery` means Chromium did not deliver a complete uncanceled swipe. A trial with directional movement before touch is marked `unattributable-pre-move-motion`. Count each outcome separately. Keep missing timings empty. If the run itself fails, `touch-orbit-partial.json` preserves the captures available at failure.
+
+| Field | Clock boundary |
+| --- | --- |
+| `firstMoveToCameraChangeMs` | First delivered move to the first qualifying observed camera change. `firstChangeSource` identifies the orbit-change event or camera-matrix update. |
+| `firstMoveToRenderStartMs` / `firstMoveToRenderEndMs` | First delivered move to the start / CPU completion of the first changed main render. `firstMoveToRenderFrames` gives the corresponding render count. |
+| `firstDownToRenderStartMs` | Delivered finger-down to that same render. This includes the wait for the first move. |
+| `presentation.cases[].moveToBrowserPresentationMs` | First move to Chromium presentation feedback for the same animation frame. A value requires `matched-browser-frame`. Any other status explains the missing measurement. |
+
+Compare each cold gesture with its own settled-wreck and healthy gestures, then compare repeats at the same starting point. Preserve individual timings and presentation-match counts. These runs measure the page and browser on a software renderer. Measuring fingertip movement to illuminated pixels on a phone requires a recording of the fingertip and physical display together.
