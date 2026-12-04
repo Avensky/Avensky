@@ -87,6 +87,18 @@ export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", l
   return objects;
 }
 
+export function paintHighway(road: LayoutObject, clearWidth=9) {
+  road.color = "#424749";
+  const slab = road.parts[0], tilted = !!slab.rise, width = road.size[tilted ? 2 : 0];
+  // Paint is attached to the editable grade. Only the first part bears tires.
+  for (const stripe of [-clearWidth/2+.2,-.12,.12,clearWidth/2-.2]) {
+    const y = slab.size[1] + .018/road.size[1], h = .018/road.size[1];
+    road.parts.push({ ...slab, solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
+      position: tilted ? [0,y,-stripe/width] : [stripe/width,y,0],
+      size: tilted ? [1,h,.12/width] : [.12/width,h,1] });
+  }
+}
+
 /** Shared grade and lane paint for both open and closed routes. Repeat the
  * first point once at the end to close a lap. */
 export function landscapeRoad(path: V3[], prefix: string, name: (index:number) => string) {
@@ -99,15 +111,7 @@ export function landscapeRoad(path: V3[], prefix: string, name: (index:number) =
       const n = roads.length;
       road.id = prefix+"-road-"+n;
       road.name = name(n) + " · "+(n+1);
-      road.color = "#424749";
-      const slab = road.parts[0], tilted = !!slab.rise, width = road.size[tilted ? 2 : 0];
-      // Paint is attached to the editable grade. Only the first part bears tires.
-      for (const stripe of [-4.3,-.12,.12,4.3]) {
-        const y = slab.size[1] + .018/road.size[1], h = .018/road.size[1];
-        road.parts.push({ ...slab, solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
-          position: tilted ? [0,y,-stripe/width] : [stripe/width,y,0],
-          size: tilted ? [1,h,.12/width] : [.12/width,h,1] });
-      }
+      paintHighway(road);
       roads.push(road);
     }
   }

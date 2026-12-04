@@ -1,3 +1,6 @@
+import { useTunnelKit } from "../tunnels/privateTunnel";
+import { fitTunnel } from "../tunnels/tunnelGeometry";
+import { DoubleSide as TunnelSides } from "three";
 import { FenceInstances, FenceModel } from "../fences/FenceMeshes";
 import { useFenceKit } from "../fences/privateKit";
 import { isFence } from "../fences/catalog";
@@ -140,6 +143,9 @@ export const LayoutInstances = memo(function LayoutInstances({
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]);
   const detailed=!wireframe && !collisionOnly;
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
+  const kit=useTunnelKit(detailed && !lowDetail && objects.some(o=>o.piece==="excavated-tunnel-roof"));
+  const tunnels=useMemo(()=>kit?fitTunnel(kit,objects,exclude):null,[kit,objects,exclude]);
+  useEffect(()=>()=>tunnels?.geometry.dispose(),[tunnels]);
   const fences = useFenceKit(detailed && !lowDetail && objects.some(o=>isFence(o.piece)));
   const scenery = useMemo(() => {
     const visible = objects.filter(o => o.id !== exclude && (!collisionOnly || o.solid));
@@ -159,7 +165,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           (o) =>
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
-            !(detailed && scenicProp(o)) && !fences?.shapes.has(o.piece) &&
+            !(detailed && scenicProp(o)) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -171,7 +177,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             .filter((part) => !collisionOnly || part.solid !== false)
             .map((part) => ({ item, part })),
         ),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, fences],
+    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement] = useMemo(() => {
@@ -202,6 +208,15 @@ export const LayoutInstances = memo(function LayoutInstances({
   );
   return (
     <>
+      {tunnels && tunnels.ends.length>0 && <mesh geometry={tunnels.geometry} name="Fitted road tunnels"
+        onClick={onSelect ? e=>{
+          if(e.button!==0 || e.delta>=5 || e.faceIndex==null) return;
+          const face=e.faceIndex;
+          const hit=tunnels.ends.find(s=>face<s.end);
+          if(hit) {e.stopPropagation();onSelect(hit.id);}
+        }:undefined}>
+        <meshStandardMaterial vertexColors map={kit?.map??null} color={kit?.map?[6,6,6]:0xffffff} side={TunnelSides} roughness={.82}/>
+      </mesh>}
       {fences && <FenceInstances kit={fences} objects={objects} exclude={exclude} onSelect={onSelect}/>}
       {scenery.terrain.map(item => <group key={item.id} position={item.position} scale={item.size}
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
