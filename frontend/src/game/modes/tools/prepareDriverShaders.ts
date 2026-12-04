@@ -215,7 +215,7 @@ export function createWeatherShaderPreparation() {
     const owned = fence;
     fence = null;
     if (owned && job) {
-      try { job.input.renderer.getContext().deleteSync(owned); } catch { /* A lost context can reject cleanup. */ }
+      try { (job.input.renderer.getContext() as WebGL2RenderingContext).deleteSync(owned); } catch { /* A lost context can reject cleanup. */ }
     }
   };
   const reset = () => { releaseFence(); job = undefined; abandoned = false; lastFrame = undefined; };
@@ -229,7 +229,7 @@ export function createWeatherShaderPreparation() {
       lastFrame = frame;
       try {
         if (scene.overrideMaterial || !renderer.properties?.get || typeof renderer.compile !== "function") return;
-        const gl = renderer.getContext();
+        const gl = renderer.getContext() as WebGL2RenderingContext;
         if (gl.isContextLost()) { releaseFence(); abandoned = true; return; }
         const parallel = renderer.extensions?.has("KHR_parallel_shader_compile");
         if (!parallel && (!gl.fenceSync || !gl.clientWaitSync || !gl.deleteSync || !gl.flush)) return;
