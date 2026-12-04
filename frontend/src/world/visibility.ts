@@ -23,17 +23,22 @@ export function waterDatum(waters: readonly LayoutObject[]) {
  * ends at the original distance to keep finite terrain and sea edges hidden. */
 export function visibilityAt(
   y: number, datum: number | null, weather: { fog: number; rain: number; cloud: number },
-  clearNear: number, clearFar: number, basin = 0,
+  clearNear: number, clearFar: number, basin = 0, mist = 0,
 ) {
   const height = y - (datum ?? 0);
   const ridge = smooth(12, 40, height);
   const shore = datum === null ? 0 : smooth(0, 6, height);
   const low = weather.fog * (1 - ridge * (.55 - .45 * weather.rain));
-  const haze = low + (1 - low) * basin * weather.fog * .45;
+  const ambient = low + (1 - low) * basin * weather.fog * .45;
+  const haze = ambient + (1 - ambient)*mist;
+  const near = (clearNear + 32 * shore + 120 * ridge) * (1 - ambient) + 12 * ambient;
+  const far = clearFar * (1 - ambient) + (145 - 36 * basin) * ambient;
+  // Combine inverse ranges so nearby spray is visible before the distant
+  // atmospheric fog begins, even on a clear day at the elevated turnout.
   return {
     haze, cloud: weather.cloud, fog: weather.fog,
-    near: (clearNear + 32 * shore + 120 * ridge) * (1 - haze) + 12 * haze,
-    far: clearFar * (1 - haze) + (145 - 36 * basin) * haze,
+    near: near / (1 + near * mist / 2),
+    far: far / (1 + far * mist / 75),
     horizonBand: .065 - .018 * shore - .023 * ridge,
   };
 }

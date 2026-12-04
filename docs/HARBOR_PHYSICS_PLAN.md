@@ -72,7 +72,7 @@ Write conversion tests for basis vectors, angular velocity, torque, offsets from
 
 ## 4. Buoyancy increment
 
-The game pins `avenlab-physics` 0.1.3 at revision `8286f6f7b5052c592635c4125b5893f9cf8f9b8e`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
+The game pins `avenlab-physics` 0.1.4 at revision `c473550e429f6e0794fa7a9761539d8ead7dcdbf`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
 
 Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. Repeat partial immersion and grounding tests on the moving surface before expanding the cruise route.
 
@@ -175,8 +175,10 @@ Add model tests in the physics repository and meaningful server integration test
 
 ## Skid reporting and wet road contacts
 
-The game server keeps traction intervention (cluster bit 10) independent of tire marks and the SLIP lamp (bit 13). A loaded wheel must sustain road-relative lateral scrub or braking lock evidence for 75 ms. Losing that evidence resets the wheel immediately. The dashboard and tire effects consume that same decision. Light marks keep their measured strength.
+The game server keeps traction intervention (cluster bit 10) independent of tire marks and the SLIP lamp (bit 13). A loaded wheel must sustain road-relative lateral scrub, braking lock or driven-wheel overspeed for 75 ms. Losing that evidence resets the wheel immediately. The dashboard and tire effects consume that same decision. Light marks keep their measured strength.
 
-Recheck a full-throttle straight launch with TCS on and off, a sustained slide, a rear handbrake turn and recovery. Normal acceleration must leave the pavement clean even when the controller trims torque. The pinned physics package reconstructs grounded wheel speed from travel, so pure straight wheelspin cannot be confirmed. Add independent wheel rotation before bringing back burnout marks. This change leaves differential tuning and dry tire friction intact.
+Recheck a full-throttle straight launch with TCS on and off, a sustained slide, a rear handbrake turn and recovery. Normal acceleration must leave the pavement clean even when the controller trims torque. The [0.1.4 tire solver](https://github.com/Avensky/avenlab-physics/pull/6) stores each driven wheel's excess angular velocity in the rolling frame. It passes stored impulse through the friction ellipse once. The server adds slip speed to rolling speed for the existing wheel animation and debug channels. The mark threshold rises with vehicle speed. TCS mode, braking, respawn and loss of contact clear the affected rotor. No differential coupling, RPM feedback to the gearbox or wheel-lock inertia is modeled yet.
+
+December 4 regression checks with the FR-S, Camaro and Supra kept straight dry launches clean with TCS on and off. A low-grip FR-S marked only its driven wheels and cleared the lamp on lift. Powered corner peak sideslip in degrees (off / on) was 38.02 / 0.47, 20.17 / 0.42 and 23.31 / 0.58 respectively. On the rising Harbor turn the FR-S gained 9.29 m clear and 9.28 m in weather with zero unloaded front-axle ticks. These are simulation results. Check downhill braking, handbrake release, reverse, crest exits and the runoff crossing on controller and phone before handling signoff.
 
 See [weather and road water](WEATHER.md) for the Harbor Loop crossing. Water modifies each exposed contact before the traction and braking solvers run. Water spray can appear without a skid.

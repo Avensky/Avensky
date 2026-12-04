@@ -289,7 +289,8 @@ impl PhysicsWorld {
             for handle in body.colliders() {
                 if let Some(collider) = self.colliders.get_mut(*handle) { collider.set_collision_groups(vehicle_collision_groups(false)); collider.set_enabled(true); }
             }
-            v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();v.ram=crate::ram::RamState::default();
+            v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();
+            v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
             self.vehicle_health.insert(id,crate::vehicle_health::VehicleHealth::new(v.config.hull_hp));
@@ -1298,6 +1299,7 @@ impl PhysicsWorld {
                 player_flags: 0,
                 powertrain: Powertrain::new(config.resources),
                 cockpit: crate::cockpit::Cockpit::default(),
+                rotors: Default::default(), water_lift: [0.; 4],
             },
         );
 
@@ -2726,6 +2728,31 @@ mod tests {
     }
 
     #[test]
+    fn low_grip_spin_is_driven_wheel_only_and_clears_on_lift() {
+        let mut world = flat_world();
+        let handle = world.spawn_vehicle_for_player("driver".into(), [0.;3], "frs","red").unwrap();
+        let car = world.vehicles.get_mut("driver").unwrap();
+        car.powertrain.engine_requested = true;
+        car.config.mu_base *= 0.4;
+        for _ in 0..120 { world.step(SIMULATION_DT); }
+        let car = world.vehicles.get_mut("driver").unwrap();
+        car.vehicle_flags.remove(VehicleStateFlags::TCS);
+        car.throttle = 1.;
+        for _ in 0..30 { world.step(SIMULATION_DT); }
+        let wheels = &world.wheels[&handle];
+        let speed = world.bodies[handle].linvel().z;
+        for w in wheels {
+            assert_eq!(w.tire_contact.is_some(),w.drive);
+            if w.drive { assert!(w.wheel_speed*w.radius > speed + 4.5); }
+        }
+        assert_ne!(world.vehicles["driver"].cockpit.cluster_mask(0.) & (1<<13),0);
+        world.vehicles.get_mut("driver").unwrap().throttle = 0.;
+        for _ in 0..45 { world.step(SIMULATION_DT); }
+        assert!(world.wheels[&handle].iter().all(|w| w.tire_contact.is_none()));
+        assert_eq!(world.vehicles["driver"].cockpit.cluster_mask(0.) & (1<<13),0);
+    }
+
+    #[test]
     fn powered_corner_exit_keeps_rear_grip_with_traction_control() {
         for id in ["frs", "camaro", "supra"] {
             let run = |enabled| {
@@ -2787,6 +2814,26 @@ mod tests {
             assert!(crate::vehicle_setup::config_for_vehicle(id).unwrap().all_terrain_tires);
         }
         assert!(!crate::vehicle_setup::config_for_vehicle("frs").unwrap().all_terrain_tires);
+    }
+
+    #[test]
+    fn fast_overlook_crossing_lifts_the_leading_axle_first_then_drains() {
+        let mut world = PhysicsWorld::new();
+        world.select_map("harbor_loop").unwrap();
+        let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs","red").unwrap();
+        world.bodies[handle].set_position(Isometry::translation(-610.,21.9,-15.),true);
+        for _ in 0..120 { world.step(SIMULATION_DT); }
+        world.bodies[handle].set_linvel(vector![0.,0.,36.],true);
+        let mut front_first = false;
+        let mut rear_peak = 0_f32;
+        for _ in 0..40 {
+            world.step(SIMULATION_DT);
+            let [fl,fr,rl,rr] = world.vehicles["driver"].water_lift;
+            front_first |= fl.min(fr)>0.04 && rl.max(rr)==0.;
+            rear_peak = rear_peak.max(rl.min(rr));
+        }
+        assert!(front_first && rear_peak > 0.12, "front first={front_first} rear={rear_peak}");
+        assert!(world.vehicles["driver"].water_lift.iter().all(|&v| v<0.06));
     }
 
     #[test]
