@@ -139,6 +139,21 @@ World Builder and the room server fit independent panels along the same measured
 
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
+## Alpine Circuit and scenic roads
+
+[Generate a mountain loop](../frontend/src/worldBuilder/README.md#alpine-circuit-and-scenic-roads) in its own non-repeating Free Drive project. Seed 41 has about 1.79 km of road centerline and a 34 m crest above the bridge. The driving line is slightly shorter. A 240 m measured viaduct leads into 255 m of entrance, bore, evacuation section and exit. The skyline road closes the loop through a pit junction. A separate turn serves the garage, so the lap never requires a parking maneuver. The seed changes the return leg and planting while preserving the measured sockets and bay IDs.
+
+The pavement, lane edges and breakaway runs use the same alignment. The terrain grid supplies visible ground and solid triangles, with open slots for the portals and a roof above the bore. Trees and rocks are decorative. The water is visual. The lane inspector, GPS and export bind the circuit to the authored start stripe and ordered road IDs. A broken itinerary should report a disconnection. Rebuilding it must never silently shorten the course.
+
+Run the focused checks from the repository root with Node 24 and frontend dependencies installed.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/alpine-circuit.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/driving-lanes.test.mjs tests/live-driving-map.test.mjs)
+ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_generated_alpine_circuit -- --ignored
+```
+
+The Rust fixture imports an actual editor export and checks the driving corridor, tire support, both spawns, ramp access and all 64 BRZ returns. It samples static geometry. Check suspension at speed, impact behavior, frame pacing and multiplayer on devices separately.
+
 ## Breakaway lights
 
 Select **Generate → Summit Crossing**, choose two parking decks and use **Create separate project**. The tunnel has 22 ceiling strips and the garage has eight. A total of 16 roadside guide posts power them in groups of one or two. A post controls only its own row. Moving it keeps the link by ID. A missing post in an older save leaves the strips powered. A hand-placed Guide light works independently.

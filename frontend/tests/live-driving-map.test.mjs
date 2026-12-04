@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { liveDrivingMap, roadClosures } from "../src/navigation/lanes/liveDrivingMap.ts";
+import { liveCircuit, liveDrivingMap, roadClosures } from "../src/navigation/lanes/liveDrivingMap.ts";
 import { drivingDirections } from "../src/navigation/lanes/drivingDirections.ts";
 import { locateLane } from "../src/navigation/lanes/laneRoute.ts";
 import { createNativeConsoleNavigation } from "../src/vehicles/cockpit/nativeConsoleNavigation.ts";
 import { harborRoads } from "../src/ui/Minimap/harborChartGeometry.ts";
+import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
 import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
 
@@ -17,6 +18,7 @@ test("Harbor Gate GPS detours immediately and only reopens after the lift seats"
     roadClosures(layout, { tick, drawbridge: { start_angle, target_angle, start_tick: 0, broken } });
   const sample = closed => nav.sample(world, pose, goal, null, closed);
   const down = sample(key(0, 0));
+  assert.equal(liveCircuit(liveDrivingMap(world,key(0,0),pose.x,pose.z)).track.name,"Quayside Circuit");
   assert.equal(down.metres, 200);
   const liftIds = layout.objects.filter(o => o.piece === "canal-lift").map(o => o.id);
   assert.deepEqual(harborRoads(layout).filter(b => liftIds.includes(b.id)).map(b => Math.round(b.center[0])).sort((a,b)=>a-b), [-16,16]);
@@ -62,24 +64,42 @@ test("heading cannot pull a driver onto an opposite one-way deck above them", ()
   assert.equal(locateLane(map,{x:0,y:.65,z:0},0).lane,1);
 });
 
-test("each of the 64 Summit Crossing bays has a legal arrival and exit on its own level", () => {
-  const layout = mountainPass({ seed:41, levels:2, biome:"forest", flicker:false });
-  const world = { authored_layout:layout, map_id:"coastal_district" }, nav = createNativeConsoleNavigation();
-  const map = liveDrivingMap(world,"",0,0);
-  const src = map.lanes.find(l=>l.road==="ascent" && l.start.z>l.end.z);
-  const pose = {...src.start,yaw:180}, exit = {...src.start,x:-src.start.x};
-  const bays = layout.objects.filter(o=>o.piece==="parking-bay");
-  assert.equal(bays.length,64);
-  for (const bay of bays) {
-    const [x,y,z] = bay.position;
-    const dest = {x,y:y-.003,z,parkingBayId:bay.id};
-    const arrival = nav.sample(world,pose,dest,null);
-    assert.ok(arrival.metres > 450, bay.id);
-    assert.ok(Math.abs(arrival.route.at(-1).y - y) < .01, bay.id);
-    const depart = nav.sample(world,{...dest,yaw:bay.yaw},exit,null);
-    assert.ok(depart.metres > 450, bay.id);
-    assert.ok(Math.abs(depart.route[0].y - y) < .01, bay.id);
-    assert.equal(nav.sample(world,pose,{...dest,y:y+4},null).route,null);
-    assert.equal(Boolean(nav.sample(world,pose,dest,null,"garage-ramp").route),y < 1,bay.id);
+test("renamed Alpine circuits use world coordinates and close when any part of the lap is blocked", () => {
+  const layout = alpineCircuit({seed:41,levels:2,biome:"forest",flicker:false});
+  const world = {map_id:"custom", cell:[2000,2000], layout:{kind:"fixed_grid",origin:[-1,1]},
+    authored_layout:{...layout,title:"The pass", map_id:"custom", objects:[...layout.objects].reverse()}};
+  const course = closed => liveCircuit(liveDrivingMap(world,closed,-2000,1800));
+  const open = course("");
+  assert.equal(open.name,"Alpine Circuit");
+  assert.equal(open.track.points[0].x,-2002.5);
+  assert.equal(open.track.points[0].z,1800);
+  for (const closed of ["viaduct","bore","alpine-road-2","alpine-junction"]) {
+    assert.equal(course(closed).track,null,closed);
   }
+  assert.equal(course("garage-ramp").track.metres,open.track.metres);
 });
+
+for (const [name,generate] of [["Summit Crossing",mountainPass],["Alpine Circuit",alpineCircuit]]) {
+  test("each of the 64 "+name+" bays has a legal arrival and exit on its own level", () => {
+    const layout = generate({ seed:41, levels:2, biome:"forest", flicker:false });
+    const world = { authored_layout:layout, map_id:"coastal_district" }, nav = createNativeConsoleNavigation();
+    const closedWorld = {...world};
+    const map = liveDrivingMap(world,"",0,0);
+    const src = map.lanes.find(l=>l.road==="ascent" && l.start.z>l.end.z);
+    const pose = {...src.start,yaw:180}, exit = {...src.start,x:-src.start.x};
+    const bays = layout.objects.filter(o=>o.piece==="parking-bay");
+    assert.equal(bays.length,64);
+    for (const bay of bays) {
+      const [x,y,z] = bay.position;
+      const dest = {x,y:y-.003,z,parkingBayId:bay.id};
+      const arrival = nav.sample(world,pose,dest,null);
+      assert.ok(arrival.metres > 450, bay.id);
+      assert.ok(Math.abs(arrival.route.at(-1).y - y) < .01, bay.id);
+      const depart = nav.sample(world,{...dest,yaw:bay.yaw},exit,null);
+      assert.ok(depart.metres > 450, bay.id);
+      assert.ok(Math.abs(depart.route[0].y - y) < .01, bay.id);
+      assert.equal(nav.sample(world,pose,{...dest,y:y+4},null).route,null);
+      assert.equal(Boolean(nav.sample(closedWorld,pose,dest,null,"garage-ramp").route),y < 1,bay.id);
+    }
+  });
+}

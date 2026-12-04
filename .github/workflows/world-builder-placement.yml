@@ -8,6 +8,14 @@ on:
       - 'frontend/src/ui/Minimap/**'
       - 'frontend/tests/transport-lane-coverage.test.mjs'
       - 'frontend/tests/live-driving-map.test.mjs'
+      - 'frontend/tests/alpine-circuit.test.mjs'
+      - 'frontend/tests/scenic-road.test.mjs'
+      - 'frontend/tests/terrain-cuts.test.mjs'
+      - 'frontend/tests/excavation.test.mjs'
+      - 'frontend/tests/excavation-controls.test.mjs'
+      - 'frontend/tests/route-mobile.test.mjs'
+      - 'frontend/tests/driving-lanes.test.mjs'
+      - 'frontend/tests/minimap-visibility.test.mjs'
       - 'avenlab-server/src/assets/navigation/harbor_gate.json'
       - 'scripts/build-driving-map.mjs'
       - 'avenlab-server/src/assets/models/*rail*.json'
@@ -51,4 +59,6 @@ jobs:
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
           tests/lake-aster.test.mjs tests/river-valley.test.mjs
+          tests/alpine-circuit.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
+          tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs

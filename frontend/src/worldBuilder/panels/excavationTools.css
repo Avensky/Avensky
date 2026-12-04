@@ -24,3 +24,6 @@
 .ww-route-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:6px}
 .ww-route-custom{display:flex;flex-direction:column;gap:8px}
 @media(max-width:380px){.ww-route{gap:10px}.ww-route-steps .ww-button{font-size:.8rem}.ww-route-kinds .ww-tile-caption small{font-size:.7rem}}
+.ww-route-curves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ww-route-curves .ww-button{padding:6px;font-size:.85rem}
+.ww-route-curves button[aria-pressed="true"]{color:var(--app-accent);border-color:currentColor}

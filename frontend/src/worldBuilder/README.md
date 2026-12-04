@@ -59,6 +59,16 @@ If a new draft cannot be stored, creation keeps its name/form and leaves earlier
 
 World catalogs are generated from installed Rust assets by scripts/sync-world-builder-map.mjs. Do not hand-edit the generated maps.json. Add a matching schema-2 <map_id>_colliders.json, then dev auto-refreshes or build/redeploy production. metadata.name and metadata.description label the entry. Rust validates/discovers installed files on demand. A browser project does not add an installed source map. It can be tested or saved to an authorized world based on an installed environment through the existing editor workflow; publishing a new installed environment remains a separate source/build/deployment operation.
 
+## Alpine Circuit and scenic roads
+
+Choose **Generate → Alpine Circuit**. Start with seed 41, **Forested peaks** and **64 · Two decks**. The small plan shows the viaduct in blue, the tunnel in gold and the parking entrance at P. Try **Next seed** to change the ridge bends and crest, or type the same seed to reproduce a route. **Create separate project** leaves the current draft intact.
+
+From the start stripe, cross the viaduct, drive through the mountain, climb the winding ridge and descend to the junction. Stay on the main road for another lap or turn into the garage. Under **Test → Detailed Tools → Lanes**, choose **Run test lap** to check the directed route after edits. Use **Apply & Test Drive** for a vehicle check. The structural preview works without local art. Install your private structures ZIP on each device for detailed close views.
+
+Use **Connect → Scenic Roads** to add a **Sweep**, **Hillside S** or **Hairpin**. Turn the bend negative to reverse direction or use a negative average grade for a descent. The sketch runs from white to gold. Both ends level out. **Preview** reports terrain changes and clearance warnings. Inspect the cut, then select **Apply route**. The exit position and heading become the entry for the next segment. **Undo** restores the previous terrain, plants and road in one edit.
+
+The same presets are available for roads, tunnels and underpasses in the excavation tools. Open cuts lower unlocked terrain triangles, remove trees and rocks in the corridor and move nearby plants onto the reshaped slope. A covered route needs enough headroom below the surface. Cut an open approach first if the bore would break through a hillside. Imported model clearances still need a vehicle test. If the project hits its object limit, try a shorter cut or start with Rolling hills.
+
 ## Summit Crossing and modular transport
 
 Open an editable project and choose **Generate → Summit Crossing**. Pick a seed, forested peaks, rolling hills or desert ridges, **32 spaces** or **64 · Two decks**, and steady lights or gentle flicker. **Create separate project** leaves the original draft intact. The generator connects a garage, river viaduct, graded tunnel and city underpass. The cross street runs independently overhead. Use **Lake Aster** for a lake circuit or **River Valley** for an editable river alignment.

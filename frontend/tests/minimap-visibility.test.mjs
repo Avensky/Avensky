@@ -96,6 +96,30 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     window.setInterval=oldInterval;
    }
   });
+  await t.test('the expanded Alpine overlay fits every bend and leaves driver zoom intact',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {alpineCircuit}=await load('worldBuilder/generation/alpineCircuit.ts');
+   const layout=alpineCircuit({seed:41,levels:2,biome:"forest",flicker:false});
+   const map={map_id:layout.map_id,authored_layout:layout,collider_chunks:[]};
+   await act(async()=>{world.setState({map});root.render(h(Minimap,{forceExpanded:true}));});
+   const button=document.querySelector('[aria-label="Show Alpine Circuit"]');
+   const view=()=>document.querySelector('.gps-map').getAttribute('viewBox').split(' ').map(Number);
+   const original=view();
+   await act(async()=>button.click());
+   const [left,top,width,depth]=view();
+   const path=document.querySelector('.gps-map polyline').getAttribute('points').split(' ');
+   assert(path.length>100);
+   for(const point of path){
+    const [x,z]=point.split(',').map(Number);
+    assert(x>left&&x<left+width&&z>top&&z<top+depth,point);
+   }
+   await act(async()=>document.querySelector('[aria-label="Map zoom in"]').click());
+   assert.equal(view()[2],width/2);
+   await act(async()=>button.click());
+   assert.deepEqual(view(),original);
+   assert.equal(document.querySelector('.gps-map polyline'),null);
+   await act(async()=>{root.render(null);world.setState({map:null});});
+  });
   await t.test('map opens once per deployment and round, preserving later collapse and saved size',async()=>{
    const {useHudPanelsStore:panels}=await load('store/hud/hudPanelsStore.ts'),{MinimapSessionLifecycle}=await load('ui/Minimap/MinimapSessionLifecycle.tsx'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
    const size=prefs.getState().minimapScale;

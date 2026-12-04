@@ -9,10 +9,9 @@ import { fitPiece,measuredPiece,roadSocket } from "./transport.ts";
 
 export type PassRecipe={seed:number;biome:"forest"|"hills"|"desert";levels:1|2;flicker:boolean};
 const start=-215;
-export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
-  if (!Number.isInteger(seed)||seed<0||seed>0xffffffff) throw Error("Use an unsigned 32-bit seed");
-  let state=seed;
-  const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+/** Shared measured crossing. The exit socket can accept another road or a
+ * complete return leg, without constructing the original valley or garage. */
+export function summitSpine(flicker:boolean,city=false) {
   const route:LayoutObject[]=[],rails:LayoutObject[]=[],lights:LayoutObject[]=[];
   let socket={point:[0,0,start] as V3,width:12,yaw:0};
   function connect(name:string,asset:string,reverse=false) {
@@ -28,11 +27,11 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
   const boreFloor=socket.point[1];
   connect("evacuation","roadtunnel-15m-tunnelexit");
   const exit=connect("ascent","roadtunnelentrance",true);
-  const end=connect("city-crossing","underpath03");
+  const end=city ? connect("city-crossing","underpath03") : exit;
   const crossing=(exit+end)/2;
   for (const side of [-1,1]) {
     rails.push(...guardrailRun("river-rail-"+(side+1),side*5.91,start,side*5.91,bank,0));
-    route.push(colliderBox("cross-street-"+(side+1),"road",[side*41,-.3,crossing],[12,.3,30],"#434d52",90));
+    if (city) route.push(colliderBox("cross-street-"+(side+1),"road",[side*41,-.3,crossing],[12,.3,30],"#434d52",90));
   }
   for (const side of [-1,1]) {
     route.push(colliderBox("viaduct-beam-"+(side+1),"bridge-girder",[side*4,-.65,(start+bank)/2],[.7,.62,bank-start],"#485861"));
@@ -48,6 +47,14 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
     // Set posts just inside the 5.68 m rails. The 162 m post clears the exit at 167.5 m.
     if (j%2===0) lights.push(guidePost(id,[side*5.3,boreFloor,z]));
   }
+  return {start,bank,exit,end,crossing,route,rails,lights};
+}
+
+export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
+  if (!Number.isInteger(seed)||seed<0||seed>0xffffffff) throw Error("Use an unsigned 32-bit seed");
+  let state=seed;
+  const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const {bank,exit,end,crossing,route,rails,lights}=summitSpine(flicker,true);
   const parking=passParking(start,levels);
   const terrain:LayoutObject[]=[],props:LayoutObject[]=[];
   const sand=biome==="desert", high=biome!=="hills", phase=rng()*Math.PI*2;

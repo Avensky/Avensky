@@ -1,11 +1,11 @@
 import { useId } from "react";
 
 // Static miniatures keep the catalogue independent of the editor camera.
-export function LandscapePicture({scene}:{scene:"lake"|"river"|"hills"|"forest"|"water"|"cut"|"road"|"rail"|"tunnel"|"bridge"|"trolley"}) {
+export function LandscapePicture({scene}:{scene:"alpine"|"lake"|"river"|"hills"|"forest"|"water"|"cut"|"road"|"rail"|"tunnel"|"bridge"|"trolley"}) {
   const id=useId(), fill=(name:string)=>"url(#"+id+name+")";
   const river=scene==="river" || scene==="cut";
   const water=river || scene==="lake" || scene==="water" || scene==="bridge";
-  const road=!["hills","water","forest","cut","bridge"].includes(scene);
+  const road=!["alpine","hills","water","forest","cut","bridge"].includes(scene);
   const pine=(x:number,y:number,h:number,key:number)=><g key={key} transform={"translate("+x+" "+y+") scale("+h/100+")"}>
     <path fill="#463930" d="M-3 0V-73H3V0Z"/>
     <path fill="#163c36" d="M0-100L-17-56L-11-58L-25-28L-18-31L-31-8L0-15L30-8L18-32L24-29L11-59L16-55Z"/>
@@ -27,6 +27,15 @@ export function LandscapePicture({scene}:{scene:"lake"|"river"|"hills"|"forest"|
     {Array.from({length:30},(_,i)=>pine(i*11-7,104+Math.sin(i/4)*7,18+(i*13)%26,i))}
     {water && (river ? <path fill={fill("lake")} d="M113 97C241 109 16 130 119 146Q240 159 160 210H25Q150 167 72 153C-10 122 218 109 107 97Z"/> :
       <path fill={fill("lake")} d="M0 104Q145 100 194 118Q86 138 143 167L201 210H0Z"/>)}
+    {scene==="alpine" && <g>
+      <path fill="#aeb4a9" d="M187 105V90A26 26 0 0 1 239 90V105Z"/>
+      <path fill="#13282b" d="M193 105V90A20 20 0 0 1 233 90V105Z"/>
+      <path stroke="#ffc473" strokeWidth="3" d="M202 79L208 86M224 79L218 86"/>
+      <path fill="#bab7a2" d="M205 99C202 111 58 98 56 128C53 165 231 128 92 210H257C365 119 65 149 83 126C95 112 231 119 221 99Z"/>
+      <path fill="#3b434c" d="M208 99C204 112 62 101 61 128C59 161 244 125 106 210H246C351 124 60 151 78 126C91 109 225 118 218 99Z"/>
+      <path fill="none" stroke="#efbd59" strokeWidth="3" d="M213 99C214 115 79 105 70 126C60 152 295 124 176 210"/>
+      {pine(95,188,48,75)}{pine(54,192,70,76)}{pine(246,134,48,77)}
+    </g>}
     {scene==="tunnel" && <g><path fill="#66695f" d="M112 112V85A51 51 0 0 1 214 85V112Z"/>
       <path fill="#172325" stroke="#afb2a2" strokeWidth="5" d="M128 112V87A35 35 0 0 1 198 87V112Z"/>
       <path stroke="#ffc473" strokeWidth="3" d="M144 68L156 80M182 68L170 80"/></g>}

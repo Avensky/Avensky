@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildDrivingMap } from "../../navigation/lanes/drivingLanes";
-import { bindCircuit, quayCircuit } from "../../navigation/lanes/quayCircuit";
+import { bindCircuit, layoutCircuit } from "../../navigation/lanes/quayCircuit";
 import { driveLane, linePoints, pilotCourse, previewStep, startPilot } from "../../navigation/lanes/lanePilot";
 import { parseLayout, type WorldLayout } from "../document/layoutDocument";
 import { streetFrontage } from "../generation/streetFrontage";
@@ -24,7 +24,8 @@ function Frontage({doc,draft,setDraft}:{doc:WorldLayout;draft:Lots;setDraft:(lot
 
 export function TransportInspector({doc}:{doc:WorldLayout}) {
   const graph=useMemo(()=>buildDrivingMap(doc.objects),[doc.objects]);
-  const track=useMemo(()=>doc.map_id==="harbor_gate"?bindCircuit(graph,doc.objects,quayCircuit):null,[graph,doc]);
+  const itinerary=useMemo(()=>layoutCircuit(doc),[doc]);
+  const track=useMemo(()=>itinerary?bindCircuit(graph,doc.objects,itinerary):null,[graph,doc.objects,itinerary]);
   const course=useMemo(()=>track?pilotCourse(track):null,[track]);
   const [layer,setLayer]=useState("all"), [running,setRunning]=useState(false), [report,setReport]=useState("");
   const [level,setLevel]=useState("all");
@@ -84,7 +85,7 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
     const a=document.createElement("a");a.href=url;a.download=doc.map_id+"-lanes.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <div className="le-inspector-content le-transport">
-    <h3>{track?.name??"Transport map"}</h3>
+    <h3>{itinerary?.name??"Transport map"}</h3>
     <label>Show <select value={layer} onChange={e=>{setRunning(false);setLayer(e.target.value);}}><option value="all">All routes</option><option value="road">Road lanes</option><option value="trolley">Trolley track</option></select></label>
     <label>Elevation <select value={level} onChange={e=>{setRunning(false);setLevel(e.target.value);}}><option value="all">All levels</option><option value="street">Street · ±1 m</option><option value="above">Above street</option><option value="below">Below street</option></select></label>
     {graph.lanes.length>0 && <svg viewBox={extent} role="img" aria-label="Directed road lanes, trolley tracks and circuit">
@@ -101,7 +102,7 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
     </svg>}
     <p>{graph.lanes.length} directed lanes{track && " · "+(track.metres/1000).toFixed(2)+" km"}</p>
     {course && <button aria-pressed={running} onClick={()=>{setReport("");setLayer("road");setLevel("all");setRunning(!running);}}>{running?"Stop test driver":"Run test lap"}</button>}
-    {!track && doc.map_id==="harbor_gate" && <p role="status">Circuit disconnected. Check the starting grid, streets and bridges.</p>}
+    {!track && itinerary && <p role="status">Circuit disconnected. Check the starting grid, roads, tunnels and bridges.</p>}
     {report && <output aria-live="polite">{report}</output>}
     <button disabled={!graph.lanes.length} onClick={download}>Export lane map</button>
     <Frontage doc={doc} draft={draft} setDraft={setDraft}/>
