@@ -103,6 +103,8 @@ pub struct Vehicle {
     // ==========================================
     pub powertrain: Powertrain,
     pub cockpit: crate::cockpit::Cockpit,
+    pub rotors: [crate::aven_tire::rotation::Rotor; 4],
+    pub water_lift: [f32; 4],
 }
 
 bitflags! {

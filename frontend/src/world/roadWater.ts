@@ -51,3 +51,20 @@ export const waterNoise = `
                mix(waterHash(vec2(i.x,b)),waterHash(vec2(i.x+1.,b)),f.x),f.y);
   }
 `;
+
+// The plume spreads along the flow, then drifts downwind. Keep the effect
+// local to the crest even when the same road passes below the spring.
+export function waterfallMist(fall: Runoff, x: number, y: number, z: number,
+  weather: { windX: number; windZ: number; rain: number; fog: number }) {
+  if (!fall || Math.abs(y-fall.y) >= 8 || Math.abs(x-fall.x) > 40 || Math.abs(z-fall.z) > 40) return 0;
+  const along = (x-fall.x)*fall.dx + (z-fall.z)*fall.dz;
+  if (along <= -1 || along >= 24) return 0;
+  const crosswind = weather.windX*fall.dz - weather.windZ*fall.dx;
+  const offset = Math.max(-.45,Math.min(.45,crosswind*.04))*Math.max(0,along);
+  const across = (x-fall.x)*fall.dz - (z-fall.z)*fall.dx - offset;
+  const height = smooth(-1,0,y-fall.y)*(1-smooth(2,8,y-fall.y));
+  const extent = smooth(-1,1,along)*(1-smooth(3,24,along));
+  const width = fall.halfWidth + 2 + Math.max(0,along)*.33;
+  return height*extent*(1-smooth(.15,1,Math.abs(across)/width))*
+    (.36 + .19*weather.rain + .16*weather.fog);
+}
