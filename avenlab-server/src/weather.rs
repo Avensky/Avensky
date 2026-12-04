@@ -3,6 +3,7 @@ use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
 mod regional;
+pub(crate) mod pavement;
 pub(crate) mod terrain;
 mod route;
 pub(crate) use route::TornadoRoute;

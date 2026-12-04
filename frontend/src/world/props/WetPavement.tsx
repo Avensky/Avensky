@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import type { MeshStandardMaterial } from "three";
+import { Vector2, Vector4, type MeshStandardMaterial } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { useWorldStore } from "../../store/world/worldStore";
+import { runoffField, runoffFor } from "../roadWater";
 import { weatherSchedule } from "../weather";
 import { weatherField } from "../weatherShader";
 
@@ -11,24 +13,38 @@ import { weatherField } from "../weatherShader";
 // Sample at road vertices so the fragment cost is independent of the map size.
 function materialSettings() {
   const clock = { value: 0 }, flow = { value: 0 };
+  const source = new Vector4(0,0,0,0), direction = new Vector2();
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const compile: MeshStandardMaterial["onBeforeCompile"] = shader => {
+    shader.uniforms.spring = { value: source };
+    shader.uniforms.downstream = { value: direction };
     shader.uniforms.roadClock = clock;
     shader.uniforms.flowClock = flow;
     shader.vertexShader = `
       uniform float roadClock;
+      varying vec2 roadFace;
       varying float wet;
       varying vec4 drainage;
       ${weatherField}
     ` + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>
-      vec2 street = (modelMatrix * instanceMatrix * vec4(position, 1.)).xz;
+      vec4 worldRoad = modelMatrix * instanceMatrix * vec4(position, 1.);
+      vec2 street = worldRoad.xz;
+      roadFace = vec2(worldRoad.y, max(normal.y,0.));
       vec3 grade = mat3(modelMatrix) * instanceMatrix[0].xyz;
       drainage = vec4(street, -grade.xz * grade.y / max(.001, dot(grade.xz,grade.xz)));
       wet = max(normal.y, 0.) * (conditionsAt(street, roadClock).x +
         conditionsAt(street, roadClock - 10.).x + conditionsAt(street, roadClock - 20.).x) / 3.;
     `);
-    shader.fragmentShader = "varying float wet; varying vec4 drainage; uniform float flowClock;\n" + shader.fragmentShader
+    shader.fragmentShader = `
+      varying float wet;
+      varying vec4 drainage;
+      varying vec2 roadFace;
+      uniform float flowClock;
+      uniform vec4 spring;
+      uniform vec2 downstream;
+      ${runoffField}
+    ` + shader.fragmentShader
       .replace("#include <color_fragment>", `
         #include <color_fragment>
         float film = 0.;
@@ -48,6 +64,14 @@ function materialSettings() {
           float stream = smoothstep(.78,.98,sin(channel)) * smoothstep(-.34,.28,hollow);
           film = wet * mix(pool, stream*(.46+.30*pulse) + pool*.17, drain);
         }
+        float depth = roadFace.y * runoffDepth(vec3(drainage.x,roadFace.x,drainage.y),spring,downstream);
+        if (depth > .001) {
+          float travel = dot(drainage.xy-spring.xz,downstream);
+          float ripple = sin(travel*6. - flowClock*6.2831853 + 2.*sin(drainage.y*7.+travel));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.043,.14,.17) +
+            vec3(.14,.19,.21)*smoothstep(.77,1.,ripple), depth*.78);
+          film = max(film,depth);
+        }
         diffuseColor.rgb *= 1. - .32 * wet - .16 * film;
         diffuseColor.rgb += vec3(.034,.05,.066) * film;
       `)
@@ -56,7 +80,11 @@ function materialSettings() {
         roughnessFactor = mix(mix(roughnessFactor, .26, wet), .065, film);
       `);
   };
-  function setTime(seconds: number) {
+  function setTime(seconds: number, fall: ReturnType<typeof runoffFor>) {
+    if (fall) {
+      source.set(fall.x,fall.y,fall.z,fall.halfWidth);
+      direction.set(fall.dx,fall.dz);
+    } else source.w = 0;
     clock.value = seconds % weatherSchedule;
     flow.value = reduced?.matches || usePreferencesStore.getState().reducedMotion ? 0 : seconds % 60;
   }
@@ -64,9 +92,11 @@ function materialSettings() {
 }
 
 export function WetPavement() {
+  const map = useWorldStore(s => s.map);
+  const fall = useMemo(() => runoffFor(map), [map]);
   const { setTime, compile } = useMemo(() => materialSettings(), []);
   useFrame(() => {
-    setTime(vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
+    setTime(vehiclePresentationSeconds(useNetworkStore.getState().snapshot), fall);
   });
   return <meshStandardMaterial roughness={.9} metalness={.025} onBeforeCompile={compile} />;
 }

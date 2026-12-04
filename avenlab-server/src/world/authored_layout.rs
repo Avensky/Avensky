@@ -299,10 +299,13 @@ impl AuthoredLayout {
                     .user_data(surface as u128).build();
                 colliders.insert_with_parent(collider, handle, bodies);
             }
-            for part in object.parts.iter().filter(|p| p.solid) {
+            for (i, part) in object.parts.iter().enumerate().filter(|(_,p)| p.solid) {
+                let pavement = i == 0 && matches!(part.shape, PartShape::Box)
+                    && matches!(object.piece.as_str(), "excavated-road" | "exchange-ramp" | "harbor-forecourt");
+                let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
-                    .user_data(surface as u128).collision_groups(groups).friction(1.2).restitution(0.0).build();
+                    .user_data(tag).collision_groups(groups).friction(1.2).restitution(0.0).build();
                 colliders.insert_with_parent(shape, handle, bodies);
             }
             handles.push(handle);

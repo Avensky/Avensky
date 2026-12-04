@@ -74,5 +74,11 @@ export function addHarborOverlook(doc: WorldLayout): void {
     'overlook-pier-' + (z < 0 ? 'south' : 'north'), 'harbor-column', [-629, -60.04, z], [5, 80.04, 4], '#798684',
   ));
   rail('sea-wall', -633.8, 21, 0, .4, 39.2);
+  // Keep the rock face behind the east parapet. The non-solid sheet ends
+  // at the road and its local +Z points downhill toward the sea.
+  doc.objects.push(
+    colliderBox('overlook-spring', 'mountain-waterfall-blocker', [-595,18,-7], [14,14,11], '#56645f'),
+    colliderBox('overlook-cascade', 'excavated-waterfall', [-602.5,21,-7], [6,11,.12], '#71c3d2', -90, false),
+  );
   rail('hill-wall', -602.2, 21, 0, .4, 40);
 }
