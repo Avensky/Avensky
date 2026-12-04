@@ -339,6 +339,7 @@ function installGLAttribution(renderer) {
 			at: performance.now(),
 			target: glId(renderer.getRenderTarget()),
 			camera: camera.uuid,
+			cameraName: camera.name,
 			main,
 			shadowEnabled: renderer.shadowMap.enabled,
 			shadowAutoUpdate: renderer.shadowMap.autoUpdate,

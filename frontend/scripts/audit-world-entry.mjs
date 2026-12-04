@@ -316,8 +316,11 @@ function verifyWeatherReplay(profile) {
       pass.at <= first.use.at && first.use.at <= pass.endedAt &&
       pass.weatherDraws.some(draw => draw.draw === first.draw && draw.program === first.program));
     assert(pass && Number.isInteger(pass.render), label + ' first submission has timed weather calls and a matching world frame');
-    if (!canvas) assert(profile.passes.some(parent => parent.id === pass.parent && parent.main &&
-      parent.mode === 'FIRST_PERSON'), 'the first offscreen rain draw belongs to the restored cockpit frame');
+    if (!canvas) {
+      assert.equal(pass.cameraName, 'driver-rear-exterior-camera', 'the BRZ rear-view camera drew the offscreen rain');
+      assert(profile.passes.some(parent => parent.id === pass.parent && parent.main &&
+        parent.mode === 'FIRST_PERSON'), 'the first offscreen rain draw belongs to the restored cockpit frame');
+    }
     return { mesh, phase, program: first.program, pass: pass.id, render: pass.render, canvas };
   });
 }

@@ -133,6 +133,7 @@ test("wrapped native calls preserve arguments, receivers, results and errors wit
 
 test("actual draw cameras, nested targets, buffer ranges, shader textures and the existing finish retain distinct attribution", t => {
   const f = fixture(t), rear = new PerspectiveCamera(), rearTarget = {}, buffer = {}, directResult = {};
+  rear.name = 'driver-rear-exterior-camera';
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array(12), 3));
   const data = geometry.attributes.position.array, roof = new DataTexture(new Float32Array(16), 4, 4);
@@ -176,6 +177,7 @@ test("actual draw cameras, nested targets, buffer ranges, shader textures and th
   assert.equal(main.phase, "fatal-impact-destruction", "the bound original trace remains live");
   assert.equal(main.mode, "DEFAULT"); assert.equal(main.camera, f.camera.uuid); assert.equal(main.target, null);
   assert.equal(nested.parent, main.id); assert.equal(nested.camera, rear.uuid); assert(nested.target);
+  assert.equal(nested.cameraName, rear.name);
   assert.equal(main.calls.drawArrays.calls, 1); assert.equal(nested.calls.drawArrays.calls, 1);
   assert.equal(main.calls.bufferSubData.bytes, 12); assert.equal(nested.calls.bufferData.bytes, 16);
   assert.equal(main.calls.texSubImage2D.bytes, 0, "a provided texture view is not labeled exact transferred bytes");
