@@ -36,6 +36,23 @@ export function prepareVillagerFaceColors(materials: Iterable<MeshStandardMateri
   for (const material of materials) {
     if (material.name === "MAT_Cornea") {
       corneas.push({ material, opacity: material.opacity, env: material.envMapIntensity });
+      if (female) {
+        material.customProgramCacheKey = () => "vesper-clear-cornea-v1";
+        material.onBeforeCompile = shader => {
+          shader.uniforms.authoredEyeStrength = authoredStrength;
+          shader.fragmentShader = "uniform float authoredEyeStrength;\n" + shader.fragmentShader.replace(
+            "#include <opaque_fragment>", `
+              if (authoredEyeStrength > 0.0) {
+                // A clear cornea reflects the scene over the textured iris.
+                // Encode that reflection for the existing source-over blend:
+                // unlit areas transmit the eye beneath, bright glints cover it.
+                diffuseColor.a = clamp(max3(totalSpecular), 0.0, 1.0);
+                outgoingLight = totalSpecular / max(diffuseColor.a, 0.0001);
+              }
+              #include <opaque_fragment>
+            `);
+        };
+      }
     }
     if (material.name === "MAT_SkinFace") {
       material.customProgramCacheKey = () => "villager-face-makeup-v2";
