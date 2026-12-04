@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openCadenceSession, measureCadenceWindow, measureRasterControl, measureDrawControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -18,6 +19,11 @@ const coldRecovery = args.includes('--cold-recovery-only');
 const glAttribution = args.includes('--gl-attribution');
 const rainBeforeImpact = args.includes('--rain-before-impact');
 const weatherFirstUse = args.includes('--weather-first-use');
+const frameCadence = args.includes('--frame-cadence');
+const nativeCadence = args.includes('--native-cadence-trace');
+if (nativeCadence && !frameCadence) throw Error('--native-cadence-trace requires --frame-cadence.');
+if (frameCadence && (!deathDiagnostics || !coldRecovery || weatherFirstUse || rainBeforeImpact))
+  throw Error('--frame-cadence requires a clear --death-audit --cold-recovery-only replay.');
 const verifyPreparedWeather = args.includes('--verify-prepared-weather');
 if (verifyPreparedWeather && (!glAttribution || !(weatherFirstUse || rainBeforeImpact)))
   throw Error('--verify-prepared-weather requires --gl-attribution and one controlled weather scenario.');
@@ -51,6 +57,19 @@ const observerScript = glAttribution ? await readFile(observerPath, 'utf8') : nu
 if (observerScript) source.glObserver = { path: 'frontend/previews/world-entry-gl-probe.js',
   bytes: Buffer.byteLength(observerScript), sha256: createHash('sha256').update(observerScript).digest('hex'),
   installation: 'Playwright addInitScript before game modules; existing Three devtools observe event; not compiled into the pinned runtime.' };
+const cadencePath = 'frontend/previews/world-entry-cadence-probe.js';
+const cadenceScript = frameCadence ? await readFile(join(checkout, cadencePath), 'utf8') : null;
+if (frameCadence) {
+  source.cadenceObserver = { path: cadencePath, bytes: Buffer.byteLength(cadenceScript), sha256: sha256(cadenceScript) };
+  const helper = 'frontend/scripts/recovery-frame-cadence.mjs';
+  source.cadenceAnalysis = { path: helper, sha256: sha256(await readFile(join(checkout, helper))) };
+  if (nativeCadence) {
+    const helper = 'frontend/scripts/recovery-native-trace.mjs';
+    source.nativeTrace = { path: helper, sha256: sha256(await readFile(join(checkout, helper))) };
+    const drawControl = 'frontend/scripts/recovery-draw-control.mjs';
+    source.drawControl = { path: drawControl, sha256: sha256(await readFile(join(checkout, drawControl))) };
+  }
+}
 const mapSource = join(checkout, 'avenlab-server/src/assets/blocks/harbor_gate_colliders.json');
 const mapBytes = await readFile(mapSource);
 source.map = { bytes: mapBytes.length, sha256: createHash('sha256').update(mapBytes).digest('hex') };
@@ -218,9 +237,9 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
+    coldFirstRecoveryOnly: coldRecovery, frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
-let activePage;
+let activePage, nativeTrace;
 let closingBrowser = false;
 let memoryTimer;
 let diagnosticsFrozen = false;
@@ -351,7 +370,8 @@ try {
   const query = new URLSearchParams({ dpr: option('--dpr', '1') });
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
   if (deathDiagnostics) query.set('death_audit', '1');
-  if (weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
+  if (frameCadence) query.set('frame_cadence', '1');
+  if (frameCadence || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
   if (!coldRecovery) {
     const failedEntry = await context.newPage();
@@ -374,6 +394,16 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (cadenceScript) await page.addInitScript({ content: cadenceScript });
+  const cadenceSession = frameCadence ? await openCadenceSession(context, page) : null;
+  if (nativeCadence) {
+    const { openRecoveryNativeTrace } = await import('./recovery-native-trace.mjs');
+    nativeTrace = await openRecoveryNativeTrace(page);
+  }
+  const windows = [];
+  const cadenceWindow = async (phase, mode, defeated) => {
+    windows.push(await measureCadenceWindow(page, cadenceSession, phase, mode, defeated));
+  };
   if (observerScript) await page.addInitScript({ content: observerScript });
   await page.setViewportSize(coldRecovery ? { width: 844, height: 390 } : { width: 1024, height: 576 });
   page.on('pageerror', error => {
@@ -435,6 +465,7 @@ try {
     }
   }
   const settle = async (frames = 4) => {
+    if (frameCadence) { await page.evaluate(count => window.audit.waitForRenders(count), frames); return; }
     const rendered = (await page.evaluate(() => window.audit.state())).renders;
     await page.waitForFunction(({ count, frames }) => window.audit.state().renders >= count + frames,
       { count: rendered, frames }, { timeout: 120000 });
@@ -557,6 +588,8 @@ try {
   if (deathDiagnostics) await page.evaluate(() => window.audit.mark('alive-before-impact'));
   await page.evaluate(() => window.audit.fullSpeed());
   await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
+  if (nativeTrace) await nativeTrace.start();
+  if (frameCadence) await cadenceWindow('cadence-driving', 'FIRST_PERSON', false);
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
   if (weatherFirstUse) assert(!fast.weather.visible, 'the controlled drive stays clear before rain onset');
   if (rainBeforeImpact) {
@@ -652,8 +685,11 @@ try {
   const cycles = coldRecovery ? 1 : 3;
   let restored;
   for (let cycle = 1; cycle <= cycles; cycle++) {
-    if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), cycle === 1 ? 'fatal-impact-destruction' : 'repeat-defeat-' + cycle);
-    await page.evaluate(destroy => window.audit.impact(destroy), deathDiagnostics && cycle === 1);
+    await page.evaluate(({ phase, destroy }) => {
+      if (phase) window.audit.mark(phase);
+      window.audit.impact(destroy);
+    }, { phase: deathDiagnostics ? cycle === 1 ? 'fatal-impact-destruction' : 'repeat-defeat-' + cycle : null,
+      destroy: deathDiagnostics && cycle === 1 });
     await settle(deathDiagnostics ? 12 : 4);
     const defeated = cycle === 1 ? await capture('fatal-impact-first-person') : await page.evaluate(() => window.audit.state());
     if (rainBeforeImpact) assert(defeated.weather.rain > .5 && defeated.weather.visible,
@@ -670,6 +706,9 @@ try {
       expectation(fast.layoutInstances.length === defeated.layoutInstances.length && fast.layoutInstances.every(before =>
         defeated.layoutInstances.some(after => after.id === before.id && after.count === before.count && after.geometry === before.geometry)),
       'one destroyed rail preserves unrelated authored mesh identities, geometry and slots');
+      if (frameCadence) windows.push(...await measureRasterControl(page, cadenceSession));
+      // Keep the native submission control independent of per-call GL instrumentation.
+      if (nativeTrace && !glAttribution) windows.push(...await measureDrawControl(page, cadenceSession));
       await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
     }
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'waiting-for-safe-spawn-' + cycle);
@@ -690,6 +729,20 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
+    if (frameCadence) {
+      await cadenceWindow('cadence-restored', 'FIRST_PERSON', false);
+      await page.evaluate(() => { window.audit.cadenceWreckPose(); window.audit.view('DEFAULT'); });
+      await settle(6);
+      await cadenceWindow('cadence-alive-exterior', 'DEFAULT', false);
+      const wreck = windows.find(item => item.phase === 'cadence-wreck').state;
+      const alive = windows.at(-1).state;
+      assert.deepEqual(alive.body, wreck.body, 'Living exterior at the original fatal body pose');
+      assert.deepEqual(alive.identities, wreck.identities, 'Same world, vehicle and camera for the living exterior');
+      await page.evaluate(() => window.audit.view('FIRST_PERSON'));
+      await settle(4);
+      restored = await page.evaluate(() => window.audit.state());
+      assertLiveCockpit(restored, 'after alive exterior comparison');
+    }
     if (weatherFirstUse) {
       report.deathAudit.weatherReplay.strikeSeek = await page.evaluate(() =>
         window.audit.weatherFirstUse('lightning', 'weather-strike'));
@@ -737,6 +790,16 @@ try {
   if (coldRecovery) {
     await checkpointDiagnostics();
     const trace = report.deathAudit.trace;
+    if (frameCadence) {
+      const measurements = summarizeCadence(trace, windows);
+      const native = nativeTrace ? await nativeTrace.stop(windows.map(({ phase }) => ({
+        name: phase, start: phase + '-start', end: phase + '-end' }))) : undefined;
+      const cadenceReport = { source, native, environment: report.environment, settings: report.deathAudit.settings,
+        coldImpact: summarizeImpact(trace), supportsLongFrames: trace.cadence.supportsLongFrames, dropped: trace.cadence.dropped, windows: measurements };
+      report.deathAudit.cadenceWindows = windows;
+      await writeFile(join(output, 'cadence.json'), JSON.stringify(cadenceReport, null, 2));
+      await cadenceSession.detach();
+    }
     const impact = trace.marks.find(mark => mark.phase === 'fatal-impact-destruction');
     const priorFrames = trace.frames.filter(frame => frame.at < impact.at);
     const recoveryFrames = trace.frames.filter(frame => frame.at >= impact.at);
@@ -822,6 +885,7 @@ try {
   report.failure = error.stack ?? String(error);
   throw error;
 } finally {
+  if (nativeTrace) await nativeTrace.close();
   clearInterval(memoryTimer);
   await checkpointDiagnostics();
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));

@@ -8,6 +8,11 @@ on:
       - 'frontend/previews/world-entry-audit.html'
       - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/previews/world-entry-gl-probe.js'
+      - 'frontend/previews/world-entry-cadence-probe.js'
+      - 'frontend/scripts/recovery-frame-cadence.mjs'
+      - 'frontend/scripts/recovery-draw-control.mjs'
+      - 'frontend/scripts/recovery-native-trace.mjs'
+      - 'frontend/scripts/compare-recovery-cadence.mjs'
       - 'frontend/tests/world-entry-*.test.mjs'
       - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
       - 'frontend/src/game/modes/tools/prepareDriverShaders.ts'
@@ -41,7 +46,7 @@ concurrency:
 jobs:
   cold-recovery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 65
     env:
       # Each capture uses its exact requested head. Historical comparisons may
       # supply an immutable production reference; both are recorded in the report.
@@ -70,6 +75,35 @@ jobs:
           fetch-depth: 2
           lfs: true
           persist-credentials: false
+
+      - name: Select the dedicated cadence comparison
+        id: cadence
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$PR_BASE^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE"
+          fi
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml \
+            frontend/previews/world-entry-cadence-probe.js \
+            frontend/scripts/recovery-frame-cadence.mjs \
+            frontend/scripts/recovery-draw-control.mjs \
+            frontend/scripts/recovery-native-trace.mjs \
+            frontend/scripts/compare-recovery-cadence.mjs \
+            'frontend/tests/world-entry-*cadence*.test.mjs' \
+            frontend/tests/world-entry-native-trace.test.mjs; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Verify source revision and materialize only the four fixtures
         run: |
@@ -120,6 +154,8 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
+          tests/world-entry-*cadence*.test.mjs
+          tests/world-entry-native-trace.test.mjs
           tests/weather-first-use-audit.test.mjs
           tests/weather-shelter.test.mjs
           tests/driver-head-preparation.test.mjs
@@ -194,6 +230,34 @@ jobs:
               --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
           done
 
+      - name: Compare frame cadence in four fresh browser processes
+        if: steps.cadence.outputs.run == 'true'
+        timeout-minutes: 40
+        env:
+          NODE_OPTIONS: --max-old-space-size=1536
+        run: |
+          for arm in plain finish observed native; do
+            flags=()
+            if [[ "$arm" != plain ]]; then flags+=(--sync-gpu); fi
+            if [[ "$arm" == observed ]]; then flags+=(--gl-attribution); fi
+            if [[ "$arm" == native ]]; then flags+=(--native-cadence-trace); fi
+            output="$RUNNER_TEMP/world-recovery-cadence-$arm"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --frame-cadence --dpr 0.5 --asset-delay 1800 \
+              --no-screenshots "${flags[@]}"
+          done
+          node frontend/scripts/compare-recovery-cadence.mjs \
+            "$RUNNER_TEMP"/world-recovery-cadence-{plain,finish,observed}/cadence.json \
+            "$RUNNER_TEMP/world-recovery-cadence-comparison.json" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Summarize recovery and weather first use
         if: always()
         run: |
@@ -237,3 +301,6 @@ jobs:
             ${{ runner.temp }}/world-recovery-audit-orbit/build-output.json
             ${{ runner.temp }}/world-recovery-audit-orbit/build-provenance.json
             ${{ runner.temp }}/world-recovery-audit-orbit/source-verification.json
+            ${{ runner.temp }}/world-recovery-cadence-*/cadence.json
+            ${{ runner.temp }}/world-recovery-cadence-*/report.json
+            ${{ runner.temp }}/world-recovery-cadence-comparison.json

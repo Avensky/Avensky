@@ -16,7 +16,13 @@ const captureWindows = new Map([
 	["fatal-impact-destruction", 16],
 	["defeat-mouse-orbit", 16],
 	["confirmed-recovery-1", 16],
-	["weather-strike", 16]
+	["weather-strike", 16],
+	["cadence-driving", 16],
+	["cadence-wreck", 16],
+	["cadence-wreck-discard", 16],
+	["cadence-wreck-restored", 16],
+	["cadence-restored", 16],
+	["cadence-alive-exterior", 16]
 ]);
 const maxWeatherDrawsPerPass = 8;
 const glIds = new WeakMap();
