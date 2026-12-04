@@ -1,5 +1,20 @@
 import { InstancedMesh, Matrix4 } from "three";
 
+/** Commit all authored transforms before applying the current damage mask.
+ * Same-size edits reuse the buffer, so a partial hide in this commit must
+ * never turn the full rebuild into a partial upload. */
+export function commitInstanceTransforms(mesh: InstancedMesh, ids?: readonly string[]) {
+  const matrixBuffer = mesh.instanceMatrix;
+  matrixBuffer.clearUpdateRanges();
+  matrixBuffer.addUpdateRange(0, mesh.count * 16);
+  // Three clears ranges on updates, but not after the first bufferData.
+  matrixBuffer.onUpload(() => matrixBuffer.clearUpdateRanges());
+  matrixBuffer.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.visible = true;
+  return ids ? createInstanceVisibility(mesh, ids) : null;
+}
+
 /** Keep authored slots and resources alive when server-owned destruction changes. */
 export function createInstanceVisibility(mesh: InstancedMesh, ids: readonly string[]) {
   const original = new Float32Array(mesh.instanceMatrix.array);
