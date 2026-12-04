@@ -27,3 +27,11 @@ Perreo 99.7 plays reggaetón with Lola and Bebo. La Desvelada 104.5 plays two [o
 The [DJ text pack](djPack.json) contains station IDs, host exchanges, scripted callers and result reactions. Each call has a follow-up. The show stores the next episode separately per station after the last line. Radio captions use ambient dialogue and subtitle preferences and yield to menus and conversation. Hosts and callers appear as text while music plays.
 
 A new confirmed mission completion interrupts the program briefly. A future race adapter can add `raceResult` to its stable completion notice using `win`, `podium`, `finish` or `dnf`. Race scoring and timed races are still planned. Callers are fictional and use no player messages or relationship data.
+
+## Harbor programming
+
+The K-pop, Japan, Smooth jazz and Talk radio choices each play two [instrumentals](../../../scripts/radio-originals/README.md). Each new station interleaves five recurring English-language shows with five installments each from [harborShows.json](harborShows.json). Keep the same episode count in each series. A station advances only after its last exchange. A separate career-wide rotation visits all 500 [sponsor lines](sponsors.json) before repeating. Each of the 50 fictional businesses has ten spots. Keep the rows equally sized.
+
+Open Line uses shorter breaks. With ambient dialogue and character voices enabled it can read the scripts using installed local English speech synthesis. Without a suitable voice, turn on dialogue subtitles to read along. The other stations use captions. The news and scripts take a break for conversations, menus and muted playback. No microphone input, player messages or relationship details go on air.
+
+Each of the four new stations starts with public news about Sol, Inez, Ren and Dev among its first four segments. See [Contacts](../../game/social/README.md) for calendar behavior. Run the frontend tests with node --test tests/radio-dj.test.mjs tests/character-conversations.test.mjs.

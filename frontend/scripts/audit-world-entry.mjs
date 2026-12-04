@@ -16,6 +16,8 @@ const observeDeath = args.includes('--observe-death-orbit');
 const reviewCaptures = args.includes('--review-captures');
 const coldRecovery = args.includes('--cold-recovery-only');
 const glAttribution = args.includes('--gl-attribution');
+const rainBeforeImpact = args.includes('--rain-before-impact');
+if (rainBeforeImpact && (!deathDiagnostics || !coldRecovery)) throw Error('--rain-before-impact requires --death-audit --cold-recovery-only.');
 if (glAttribution && (!deathDiagnostics || !coldRecovery)) throw Error('--gl-attribution requires --death-audit --cold-recovery-only.');
 if (reviewCaptures && !deathDiagnostics) throw Error('--review-captures requires --death-audit.');
 if (coldRecovery && !deathDiagnostics) throw Error('--cold-recovery-only requires --death-audit.');
@@ -210,7 +212,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, glAttribution },
+    coldFirstRecoveryOnly: coldRecovery, glAttribution, rainBeforeImpact },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
 let activePage;
 let closingBrowser = false;
@@ -484,10 +486,22 @@ try {
     await page.evaluate(() => window.audit.view('FIRST_PERSON'));
     await page.setViewportSize({ width: 844, height: 390 }); await settle();
   }
+  if (rainBeforeImpact) {
+    await page.evaluate(() => { window.audit.mark('rain-preparation'); window.audit.rain(); });
+    await settle();
+    const wet = await page.evaluate(() => window.audit.state());
+    assert.equal(wet.cameraMode, 'FIRST_PERSON', 'explicit rain preparation keeps the seated view');
+    assert(wet.weather.rain > .5 && wet.weather.visible, 'explicit rain preparation draws sustained production rain');
+    report.deathAudit.rainPreparation = { render: wet.renders, mode: wet.cameraMode, weather: wet.weather };
+  }
   if (deathDiagnostics) await page.evaluate(() => window.audit.mark('alive-before-impact'));
   await page.evaluate(() => window.audit.fullSpeed());
   await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
+  if (rainBeforeImpact) {
+    assert.equal(fast.cameraMode, 'FIRST_PERSON', 'the rainy impact starts in the seated view');
+    assert(fast.weather.rain > .5 && fast.weather.visible, 'the full-speed state is actually raining');
+  }
   const assertLiveCockpit = (state, label) => {
     assert(!state.fatal && state.screen === 'sandbox' && !state.loading, label + ': the production world remains mounted');
     if (state.health?.defeated && state.cameraMode === 'DEFAULT') {
@@ -574,6 +588,8 @@ try {
     await page.evaluate(destroy => window.audit.impact(destroy), deathDiagnostics && cycle === 1);
     await settle(deathDiagnostics ? 12 : 4);
     const defeated = cycle === 1 ? await capture('fatal-impact-first-person') : await page.evaluate(() => window.audit.state());
+    if (rainBeforeImpact) assert(defeated.weather.rain > .5 && defeated.weather.visible,
+      'the fatal-impact state is actually raining');
     assertLiveCockpit(defeated, 'defeat ' + cycle);
     assert(defeated.health.defeated && defeated.health.hp === 0 && !defeated.canDrive);
     assert.equal(defeated.health.deaths, cycle, 'one confirmed defeat per replay');
@@ -658,7 +674,9 @@ try {
       priorRenderedModes: [...new Set(priorFrames.map(frame => frame.mode))],
       priorFrames: priorFrames.length, recoveryFrames: recoveryFrames.length,
       returnedMode: restored.cameraMode, resourceRequestsAfterImpact: trace.resources.filter(resource => resource.at >= impact.at).length,
-      skippedWarmups: ['injected chunk-failure page', 'turn/rain diagnostics', 'chase/overhead views', 'camera adjustment'],
+      skippedWarmups: ['injected chunk-failure page', 'turn diagnostics', ...(rainBeforeImpact ? [] : ['rain diagnostics']),
+        'chase/overhead views', 'camera adjustment'],
+      explicitPreparations: rainBeforeImpact ? ['rain in first person'] : [],
       environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
     if (glAttribution) {
       const profile = trace.glAttribution;

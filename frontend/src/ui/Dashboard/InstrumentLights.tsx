@@ -103,10 +103,10 @@ export const RpmLights = memo(function RpmLights({
       />
       <span
         className="traction-activity"
-        data-lamp="Traction intervention"
+        data-lamp="Tire skid"
         role="img"
-        aria-label={`Traction intervention: ${clusterMask === null ? "unavailable" : clusterFlag(clusterMask, ClusterFlags.TRACTION_ACTIVE) ? "on" : "off"}`}
-        data-active={clusterFlag(clusterMask, ClusterFlags.TRACTION_ACTIVE)}
+        aria-label={`Tire skid: ${clusterMask === null ? "unavailable" : clusterFlag(clusterMask, ClusterFlags.SKID_ACTIVE) ? "on" : "off"}`}
+        data-active={clusterFlag(clusterMask, ClusterFlags.SKID_ACTIVE)}
       />
       <span
         className="gauge-turn gauge-turn-left"

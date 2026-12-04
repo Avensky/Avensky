@@ -7,6 +7,7 @@ import {
   type ContactId, type ConversationAction, type ConversationBook, type Exchange, type Temperament,
 } from "./conversationModel";
 import "./contactsPage.css";
+import { calendar, life, lifeKey } from "./harborLives";
 
 const labels: Record<ConversationAction, string> = {
   cars: "Talk cars", city: "Talk about the city", work: "Ask about work", story: "Tell a harbor story", auctionStory: "Tell an auction story",
@@ -29,6 +30,7 @@ export function ContactsPage({ owner, slot, speaker, personality }: {
   owner: string; slot: string; speaker: string; personality?: CharacterPersonality;
 }) {
   const key = "avensky-relationships-v1:" + JSON.stringify([owner, slot]);
+  const [time, setTime] = useState(() => calendar(lifeKey(owner, slot)));
   const [book, setBook] = useState(() => loadBook(key));
   const [selected, setSelected] = useState<ContactId>("inez");
   const [latest, setLatest] = useState<{ revision: number; exchange: Exchange } | null>(null);
@@ -44,6 +46,14 @@ export function ContactsPage({ owner, slot, speaker, personality }: {
     } catch {
       setNotice("Relationship changes could not be saved on this device.");
     }
+  }
+
+  function catchUp() {
+    const current = calendar(lifeKey(owner, slot));
+    setTime(current);
+    const { reply, role } = life(selected, current, relation.romance);
+    const exchange = { player: "How’s your day been?", reply, thoughts: [role ?? contact.role] };
+    setLatest(previous => ({ revision: (previous?.revision ?? 0) + 1, exchange }));
   }
 
   function talk(action: ConversationAction) {
@@ -70,7 +80,7 @@ export function ContactsPage({ owner, slot, speaker, personality }: {
               if (selected !== item.id) { setSelected(item.id); setLatest(null); }
             }}>
             <strong>{item.name}</strong>
-            <small>{item.role}</small>
+            <small>{life(item.id, time).role ?? item.role}</small>
             <small>{friendshipLabel(history.rapport)}{history.romance === "dating" ? " · Dating" : history.romance === "ex" ? " · Exes" : ""}</small>
           </GameButton>;
         })}
@@ -102,6 +112,7 @@ export function ContactsPage({ owner, slot, speaker, personality }: {
           <p><strong>{contact.name}</strong>{latest?.exchange.reply ?? contact.hello}</p>
         </div>
         <div className="contact-actions" data-controller-row aria-label="Conversation options">
+          <GameButton variant="menu" onPress={catchUp}>Catch up</GameButton>
           {availableActions(book, contact).map(action =>
             <GameButton key={action} variant="menu" onPress={() => talk(action)}>{labels[action]}</GameButton>
           )}

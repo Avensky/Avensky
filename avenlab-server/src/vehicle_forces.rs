@@ -155,6 +155,7 @@ impl PhysicsWorld {
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
+            let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
@@ -226,6 +227,7 @@ impl PhysicsWorld {
             vehicle.steering.fr = fr;
 
             let mut surfaces = [Surface::Firm; 4];
+            let mut pavement_grade = [None; 4];
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
                 wheel.normal_force = 0.0;
@@ -276,7 +278,12 @@ impl PhysicsWorld {
                 }
 
                 if !vehicle.config.tracked {
-                    surfaces[id.index()] = Surface::from_collider_tag(self.colliders[support].user_data);
+                    let tag = self.colliders[support].user_data;
+                    surfaces[id.index()] = Surface::from_collider_tag(tag);
+                    let n = contact.ground_normal;
+                    if tag == crate::weather::pavement::PAVEMENT_TAG && n.y > 0.8 {
+                        pavement_grade[id.index()] = Some(n.x.hypot(n.z) / n.y);
+                    }
                 }
                 let grip=if thermal {
                     if thermal_dt>0.0 {
@@ -327,7 +334,9 @@ impl PhysicsWorld {
             let ambient = self.relief.air(position, crate::weather::wind(self.simulation_time_s, position.x, position.z));
             let wind = tornado.as_ref().map_or(ambient, |v| v.wind_at(ambient, position));
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
-            let exposed = !vehicle.config.tracked && (wetness > 0. || windy)
+            let near_stream = self.runoff.is_some_and(|fall| fall.near(position.x, position.z))
+                && pavement_grade.iter().any(Option::is_some);
+            let exposed = !vehicle.config.tracked && (wetness > 0. || windy || near_stream)
                 && self.query_pipeline.cast_ray(
                     &self.bodies, &self.colliders,
                     &Ray::new(Point::from(position), Vector::y()),
@@ -354,13 +363,20 @@ impl PhysicsWorld {
                 if exposed {
                     // Keep the same longitudinal and lateral budget for both
                     // axles. ABS and traction control see the reduced limits.
-                    let loss = wetness * match surface {
+                    let grade = pavement_grade[contact.wheel.index()];
+                    let [x,_,z] = contact.hit_point;
+                    let rain = if grade.is_some() && wetness > 0. {
+                        crate::weather::road_wetness(self.simulation_time_s,x,z)
+                    } else { wetness };
+                    let loss = rain * match surface {
                         Surface::Firm => 0.10,
                         Surface::Sand => 0.04,
                         Surface::Mud => 0.14,
                     };
-                    contact.mu_long *= 1.0 - loss;
-                    contact.mu_lat *= 1.0 - 0.75 * loss;
+                    let water = grade.map_or(0., |slope| crate::weather::pavement::loss(
+                        self.runoff, contact.hit_point, slope, rain, contact.v_long));
+                    contact.mu_long *= 1.0 - loss - water;
+                    contact.mu_lat *= 1.0 - 0.75 * loss - water;
                 }
                 if !matches!(surface, Surface::Firm) {
                     let tire = surface.tire_response(vehicle.config.all_terrain_tires);
@@ -410,10 +426,14 @@ impl PhysicsWorld {
                     .find(|wheel| WheelId::from_debug(&wheel.debug_id) == patch.wheel) {
                     wheel.tire_state = patch.tire_state;
                     if !disabled && !vehicle.config.tracked {
-                        wheel.skid_intensity=modeled_skid(patch.grounded,patch.normal_force,patch.v_long,patch.v_lat,
-                            patch.drive,traction.demand_n,patch.mu_long,ctx.tcs_enabled,ctx.abs_enabled,
-                            patch.tire_state==crate::aven_tire::state::TireState::Lock,
-                            control.handbrake>0.2&&!patch.wheel.is_front());
+                        let index = patch.wheel.index();
+                        let locked = (!ctx.abs_enabled && control.brake > 0.85
+                            && patch.tire_state == crate::aven_tire::state::TireState::Lock)
+                            || (control.handbrake >= 0.65 && !patch.wheel.is_front());
+                        let (age, intensity) = skid_sample(previous_skid[index], dt,
+                            patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked);
+                        vehicle.cockpit.skid_seconds[index] = age;
+                        wheel.skid_intensity = intensity;
                     }
                 }
             }
@@ -757,25 +777,53 @@ mod drafting_tests {
     }
 }
 
-// Launch slip is a force-demand proxy: the current solver has no rotating tire inertia.
-fn modeled_skid(grounded:bool,load:f32,long:f32,lateral:f32,driven:bool,demand:f32,mu:f32,tcs:bool,abs:bool,locked:bool,handbrake:bool)->f32{
-    if !grounded||load<50.0{return 0.0;}
-    let drift=((lateral.abs()-1.0)/5.0).clamp(0.0,1.0);
-    let launch=if driven&&!tcs {((demand/(load*mu).max(1.0)-1.05)/1.5).clamp(0.0,1.0)}else{0.0};
-    let braking=if (locked&&!abs)||handbrake {((long.abs()-1.5)/7.0).clamp(0.0,1.0)}else{0.0};
-    drift.max(launch).max(braking)
+// Grounded wheel speed is reconstructed from the road. Torque demand and
+// TCS limiting cannot prove wheelspin. Use road-relative scrub and braking
+// evidence only, independently of launch-assist recovery and the TCS lamp.
+fn skid_sample(previous: f32, dt: f32, grounded: bool, load: f32,
+    long: f32, lateral: f32, locked: bool) -> (f32, f32) {
+    if !grounded || load < 100. || !dt.is_finite() || dt <= 0. || dt > 0.1
+        || !long.is_finite() || !lateral.is_finite() || !load.is_finite() {
+        return (0., 0.);
+    }
+    // Require both meaningful lateral speed and a slip angle above ~7 degrees.
+    let scrub = (lateral.abs() - 1.4_f32.max(long.abs() * 0.12)) / 4.;
+    let braking = if locked { (long.abs() - 2.) / 6. } else { 0. };
+    let strength = scrub.max(braking).clamp(0., 1.);
+    if strength < 0.1 { return (0., 0.); }
+    let age = (previous + dt).min(crate::cockpit::SKID_CONFIRM_S);
+    (age, if age >= crate::cockpit::SKID_CONFIRM_S { strength } else { 0. })
 }
+
 #[cfg(test)]
 mod skid_effect_tests {
- use super::modeled_skid;
- #[test]fn launch_requires_loaded_driven_tire_and_excess_demand(){
-  let intensity=|ground,drive,demand,tcs|modeled_skid(ground,3000.0,0.0,0.0,drive,demand,1.0,tcs,true,false,false);
-  assert!(intensity(true,true,6000.0,false)>0.5);
-  for value in [intensity(false,true,6000.0,false),intensity(true,false,6000.0,false),intensity(true,true,1500.0,false),intensity(true,true,6000.0,true)]{assert_eq!(value,0.0);}
- }
- #[test]fn drift_and_lock_require_movement(){
-  assert!(modeled_skid(true,3000.0,15.0,4.0,false,0.0,1.0,true,true,false,false)>0.5);
-  assert!(modeled_skid(true,3000.0,15.0,0.0,false,0.0,1.0,true,false,true,false)>0.9);
-  assert_eq!(modeled_skid(true,3000.0,0.0,0.0,false,0.0,1.0,true,false,true,false),0.0);
- }
+    use super::skid_sample;
+
+    #[test]
+    fn traction_intervention_does_not_imply_a_skid() {
+        let mut cockpit = crate::cockpit::Cockpit::default();
+        cockpit.traction_active = true;
+        assert_eq!(cockpit.cluster_mask(0.), 1 << 10);
+        cockpit.traction_active = false;
+        cockpit.skid_seconds[2] = crate::cockpit::SKID_CONFIRM_S;
+        assert_eq!(cockpit.cluster_mask(0.), 1 << 13);
+    }
+
+    #[test]
+    fn scrub_must_persist_on_one_loaded_wheel_and_stops_immediately() {
+        let sample = |age, long, side, lock| skid_sample(age, 0.01, true, 3000., long, side, lock);
+        let mut age = 0.;
+        for i in 1..=8 {
+            let (next, mark) = sample(age, 15., 4., false);
+            assert_eq!(mark > 0.5, i == 8);
+            age = next;
+        }
+        for (speed, side) in [(0.,0.), (15.,0.5), (50.,3.)] {
+            assert_eq!(sample(age,speed,side,false),(0.,0.));
+        }
+        assert_eq!(skid_sample(age,0.01,false,3000.,15.,4.,false),(0.,0.));
+        assert_eq!(skid_sample(age,0.01,true,20.,15.,4.,false),(0.,0.));
+        assert_eq!(sample(age,0.,0.,true),(0.,0.));
+        assert_eq!(sample(age,-15.,0.,true).1,1.);
+    }
 }

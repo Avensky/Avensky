@@ -6,12 +6,10 @@ import {useNetworkStore} from '../../store/session/networkStore';
 import {useGameStore} from '../../store/presentation/gameStore';
 import {useUIStore} from '../../store/menus/uiStore';
 import {useTireEffectsSettings} from './tireEffectsSettings';
-import {SkidTrail,type Contact,type TrailSegment} from './skidTrail.ts';
-import {VehicleFlags} from '../../store/input/protocol/inputMasks.ts';
+import {SkidTrail,type TrailSegment} from './skidTrail.ts';
 import {createTireSqueal} from './tireSqueal';
 
 const CAPACITY=2048,LIFETIME=60;
-const TCS_SAMPLING={minIntensity:.14,minDistance:.18};
 /** Shared, bounded decal pool for local and nearby remote wheels. */
 export function TireEffects(){
  const getPose=useFleetPoseReader(),trails=useRef(new Map<string,SkidTrail>()),world=useRef<number|null>(null);
@@ -74,7 +72,6 @@ export function TireEffects(){
   nearby.sort((a,b)=>a.distanceSq-b.distanceSq);
   for(const {entity,distanceSq} of nearby.slice(0,24)){
    if(entity.health?.defeated)continue;
-   const tcsEnabled=(entity.vehicle_mask&VehicleFlags.TCS)!==0;
    const pose=getPose(entity.id);if(!pose)continue;
    const falloff=audible&&distanceSq<45*45 ? 1-Math.sqrt(distanceSq)/45 : 0;
    for(const wheel of pose.wheels??[]){
@@ -84,13 +81,10 @@ export function TireEffects(){
     if(!settings.marks)continue;
     const key=entity.id+':'+entity.vehicle_id+':'+(entity.health?.stats?.respawns??0)+':'+wheel.id;active.add(key);
     const trail=trails.current.get(key)??new SkidTrail();trails.current.set(key,trail);
-    // TCS reduces the visible trace density/strength only while enabled. The
-    // off setting keeps the prior full-strength, full-density behavior.
-    const markContact=tcsEnabled&&contact.length===7
-      ? [contact[0],contact[1],contact[2],contact[3],contact[4],contact[5],contact[6]*.7] as Contact
-      : contact;
-    const segment=trail.sample(markContact,true,now,tcsEnabled?TCS_SAMPLING:undefined);
-    if(segment)emit({...segment,intensity:Math.min(1,segment.intensity*(tcsEnabled?1:.5)+.5)});
+    // The server has already confirmed a skid. Preserve its intensity,
+    // including a faint onset, without boosting weak samples to half black.
+    const segment=trail.sample(contact,true,now);
+    if(segment)emit(segment);
    }
   }
   for(const key of trails.current.keys())if(!active.has(key))trails.current.delete(key);

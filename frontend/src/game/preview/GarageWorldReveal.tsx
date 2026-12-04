@@ -6,6 +6,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { worldEntryPresentation, worldEntrySession } from "../modes/tools/worldEntryReadiness";
+import { useDriverShaderPreparation } from "../modes/tools/useDriverShaderPreparation";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
 
 /** A failed world presentation returns to the same garage with a concrete retry.
@@ -45,6 +46,7 @@ export function GarageWorldReadinessDeadline() {
  * until one frame contains both the admitted map and the actual local car. */
 export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivElement | null> }) {
   const get = useThree(state => state.get);
+  const shaders = useDriverShaderPreparation();
   const ready = useRef(false);
   const frame = useRef(0);
   const fade = useRef<Animation | undefined>(undefined);
@@ -68,7 +70,10 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
   const presentation = () => {
     const target = useGarageParking.getState().departureTarget;
     const { scene, camera, clock } = get();
-    return worldEntryPresentation(scene, camera, clock.elapsedTime, target);
+    const state = worldEntryPresentation(scene, camera, clock.elapsedTime, target);
+    if (state !== "ready") { shaders.reset(); return state; }
+    const prepared = shaders.check(target);
+    return prepared === "pending" ? "loading" : prepared;
   };
   useFrame(() => {
     const state = presentation();

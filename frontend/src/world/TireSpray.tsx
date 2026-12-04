@@ -1,3 +1,4 @@
+import { runoffFor } from "./roadWater";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Points, ShaderMaterial } from "three";
@@ -44,6 +45,7 @@ const fragmentShader = `
 export function TireSpray() {
   const fast = useRenderSettingsStore(s => s.cityQuality === "fast");
   const map = useWorldStore(s => s.map);
+  const fall = useMemo(() => runoffFor(map), [map]);
   const sheltered = useMemo(() => rainCover(map), [map]);
   const pool = useMemo(() => new TireSprayPool(fast), [fast]);
   useEffect(() => () => pool.dispose(), [pool]);
@@ -70,9 +72,9 @@ export function TireSpray() {
         if (!pose) continue;
         const [x, y, z] = pose.position;
         const wet = roadWetness(now, x, z);
-        if (wet <= .01 || sheltered(x, y, z)) continue;
+        if ((wet <= .01 && (!fall || Math.abs(y-fall.y) > 5 || Math.hypot(x-fall.x,z-fall.z) > 40)) || sheltered(x, y, z)) continue;
         const wind = surfaceWeatherAt(tornadoSite(map), now, x, z, y, map);
-        pool.emit(pose, wet, wind.windX, wind.windZ);
+        pool.emit(pose, wet, wind.windX, wind.windZ, fall);
       }
     }
     field.visible = pool.active(now);

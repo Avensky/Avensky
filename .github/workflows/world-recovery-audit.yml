@@ -8,8 +8,21 @@ on:
       - 'frontend/previews/world-entry-audit.html'
       - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/previews/world-entry-gl-probe.js'
-      - 'frontend/tests/world-entry-gl-probe.test.mjs'
+      - 'frontend/tests/world-entry-*.test.mjs'
+      - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
+      - 'frontend/src/game/modes/tools/prepareDriverShaders.ts'
+      - 'frontend/src/game/modes/tools/useDriverShaderPreparation.ts'
+      - 'frontend/src/game/preview/GarageWorldReveal.tsx'
+      - 'frontend/tests/driver-head-preparation.test.mjs'
+      - 'frontend/src/vehicles/drivers/driverEye.ts'
+      - 'frontend/src/vehicles/drivers/localHeroSeat.ts'
+      - 'frontend/scripts/summarize-world-recovery-audit.mjs'
   workflow_dispatch:
+    inputs:
+      production_ref:
+        description: 'Optional full commit SHA for production-input comparison; defaults to the requested head'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -23,9 +36,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # This attribution baseline intentionally remains PR334. The runner also
-      # records the actual PR-head build; it must not relabel it as current main.
-      AUDIT_BASELINE_SHA: 8b8ebe798020af173867b2fd9db4ae5731944dac
+      # Each capture uses its exact requested head. Historical comparisons may
+      # supply an immutable production reference; both are recorded in the report.
+      AUDIT_BASELINE_SHA: ${{ inputs.production_ref || github.event.pull_request.head.sha || github.sha }}
       AUDIT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       AUDIT_PLAYWRIGHT_VERSION: 1.62.1
       GIT_LFS_SKIP_SMUDGE: '1'
@@ -37,6 +50,7 @@ jobs:
           git config --global lfs.fetchexclude ''
           {
             echo "AUDIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit"
+            echo "AUDIT_RAIN_OUTPUT=$RUNNER_TEMP/world-recovery-audit-rain"
             echo "AUDIT_TOOLS=$RUNNER_TEMP/world-recovery-playwright"
             echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/world-recovery-browsers"
           } >> "$GITHUB_ENV"
@@ -52,6 +66,7 @@ jobs:
       - name: Verify source revision and materialize only the four fixtures
         run: |
           test "$(git rev-parse HEAD)" = "$AUDIT_HEAD_SHA"
+          [[ "$AUDIT_BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
           if ! git cat-file -e "$AUDIT_BASELINE_SHA^{commit}"; then
             git fetch --no-tags --depth=1 origin "$AUDIT_BASELINE_SHA"
           fi
@@ -92,8 +107,16 @@ jobs:
         timeout-minutes: 8
         run: npm --prefix frontend ci --no-audit --no-fund
 
-      - name: Verify the diagnostic observer
-        run: node --test frontend/tests/world-entry-gl-probe.test.mjs
+      - name: Verify preparation ownership and the diagnostic observer
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/world-entry-gl-probe.test.mjs
+          tests/driver-head-preparation.test.mjs
+          tests/world-entry-driver-shaders.test.mjs
+          tests/local-hero-seat.test.mjs
+          tests/world-entry-readiness.test.mjs
+          tests/garage-world-reveal.test.mjs
 
       - name: Install the pinned Playwright browser outside the checkout
         timeout-minutes: 8
@@ -111,7 +134,7 @@ jobs:
             `AUDIT_PLAYWRIGHT_MODULE=${modulePath}\nAUDIT_CHROMIUM=${chromium.executablePath()}\n`);
           JS
 
-      - name: Build the exact head and verify PR334 production inputs
+      - name: Build the exact head and verify production inputs
         timeout-minutes: 10
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -136,6 +159,38 @@ jobs:
             --death-audit --cold-recovery-only --gl-attribution \
             --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
 
+      - name: Capture rainy recovery from the same compiled bytes
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=768
+        run: |
+          test ! -e "$AUDIT_RAIN_OUTPUT"
+          mkdir -p "$AUDIT_RAIN_OUTPUT"
+          cp -a "$AUDIT_OUTPUT/web" "$AUDIT_RAIN_OUTPUT/web"
+          cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+            "$AUDIT_OUTPUT/build-provenance.json" "$AUDIT_OUTPUT/source-verification.json" \
+            "$AUDIT_RAIN_OUTPUT/"
+          node frontend/scripts/audit-world-entry.mjs \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+            --output "$AUDIT_RAIN_OUTPUT" --reuse-build \
+            --verify-production-ref "$AUDIT_BASELINE_SHA" \
+            --death-audit --cold-recovery-only --rain-before-impact --gl-attribution \
+            --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      - name: Summarize measured cold recovery work
+        if: always()
+        run: |
+          if [ -f "$AUDIT_OUTPUT/report.json" ]; then
+            node frontend/scripts/summarize-world-recovery-audit.mjs \
+              "$AUDIT_OUTPUT/report.json" "$AUDIT_OUTPUT/summary.json" --label candidate
+          fi
+          if [ -f "$AUDIT_RAIN_OUTPUT/report.json" ]; then
+            node frontend/scripts/summarize-world-recovery-audit.mjs \
+              "$AUDIT_RAIN_OUTPUT/report.json" "$AUDIT_RAIN_OUTPUT/summary.json" --label candidate-rain
+          fi
+
       # Deliberate file allowlist: never upload the web/ bundle, models, images,
       # browser profile, dependency installation, or arbitrary output directory.
       - name: Preserve nonsecret measurements and source receipts
@@ -143,11 +198,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: world-recovery-audit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: warn
           path: |
             ${{ runner.temp }}/world-recovery-audit/report.json
+            ${{ runner.temp }}/world-recovery-audit/summary.json
             ${{ runner.temp }}/world-recovery-audit/build-sources.json
             ${{ runner.temp }}/world-recovery-audit/build-output.json
             ${{ runner.temp }}/world-recovery-audit/build-provenance.json
             ${{ runner.temp }}/world-recovery-audit/source-verification.json
+            ${{ runner.temp }}/world-recovery-audit-rain/report.json
+            ${{ runner.temp }}/world-recovery-audit-rain/summary.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-output.json
+            ${{ runner.temp }}/world-recovery-audit-rain/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit-rain/source-verification.json
