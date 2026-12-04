@@ -25,6 +25,8 @@ on:
       - 'frontend/tests/weather-shelter.test.mjs'
       - 'frontend/src/world/StormLightning.tsx'
       - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
+      - 'frontend/src/vehicles/cockpit/rearCameraBatches.ts'
+      - 'frontend/tests/rear-view-mirror.test.mjs'
       - 'frontend/src/game/preview/GarageWorldReveal.tsx'
       - 'frontend/tests/driver-head-preparation.test.mjs'
       - 'frontend/src/vehicles/drivers/driverEye.ts'
@@ -156,11 +158,14 @@ jobs:
         timeout-minutes: 8
         run: npm --prefix frontend ci --no-audit --no-fund
 
-      - name: Verify preparation ownership and the diagnostic observer
+      - name: Verify preparation ownership, rear visibility and the diagnostic observer
         working-directory: frontend
+        env:
+          AVENSKY_BRZ_GLB: public/models/vehicles/land/sports-cars/brz/model.glb
         run: >-
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
+          tests/rear-view-mirror.test.mjs
           tests/road-streaming-fallback.test.mjs
           tests/world-entry-*cadence*.test.mjs
           tests/world-entry-native-trace.test.mjs
