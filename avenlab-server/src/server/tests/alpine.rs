@@ -5,7 +5,7 @@ use rapier3d::prelude::*;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
-fn alpine_car() -> (PhysicsWorld, RigidBodyHandle, serde_json::Value) {
+fn alpine_car() -> (PhysicsWorld, RigidBodyHandle, serde_json::Value, f32) {
     let mut fixture = alpine_fixture();
     let mut w =
         PhysicsWorld::from_editor_document(serde_json::from_value(fixture["map"].take()).unwrap())
@@ -14,13 +14,14 @@ fn alpine_car() -> (PhysicsWorld, RigidBodyHandle, serde_json::Value) {
     let h = w
         .spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red")
         .unwrap();
-    (w, h, fixture["routes"][0].take())
+    let end = fixture["exit"].as_f64().unwrap() as f32;
+    (w, h, fixture["routes"][0].take(), end)
 }
 
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 fn paced_lap_keeps_brz_on_the_exported_driving_line() {
-    let (mut w, h, points) = alpine_car();
+    let (mut w, h, points, end) = alpine_car();
     let mut pilot = Command::new("node")
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../frontend"))
         .arg("tests/fixtures/alpine-driver.mjs")
@@ -37,8 +38,6 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
     let mut peak = 0_f32;
     let mut worst = 0_f32;
     let mut lost = 0;
-    let mut previous_loss = None;
-    let mut unsupported = false;
     let mut finish_tick = None;
     let mut entrance = None;
     let mut exit = None;
@@ -58,11 +57,6 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
         }
         let grounded = w.wheels[&h].iter().filter(|wheel| wheel.grounded).count();
         if grounded != 4 {
-            // Demand four contacts across the viaduct and both portals.
-            // On the winding ridge, distinguish a single
-            // tire unloading for one sample from loss of axle support.
-            unsupported |= metres < 490. || grounded < 3 || previous_loss == Some(i - 1);
-            previous_loss = Some(i);
             lost += 1;
             if lost <= 5 {
                 eprintln!(
@@ -74,7 +68,7 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
         if p.z >= 25. {
             entrance.get_or_insert(speed);
         }
-        if p.z >= 280. {
+        if p.z >= end {
             exit.get_or_insert(speed);
         }
         if finished || error > 5. && metres > 0. {
@@ -99,20 +93,16 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
         finish_tick.is_some() && crest > 30.,
         "driver did not finish the ridge lap"
     );
-    assert!(peak > 28. && entrance.unwrap() > 20. && exit.unwrap() > 14.);
+    assert!(peak > 36. && entrance.unwrap() > 35. && exit.unwrap() > 14.);
     assert!(worst < 1.2, "maximum lane error {worst:.2} m");
-    assert!(!unsupported, "portal, axle or sustained tire contact loss");
-    assert!(
-        lost * 1000 < finish_tick.unwrap(),
-        "frequent wheel unloading on the ridge"
-    );
+    assert_eq!(lost, 0, "wheel lift on the paced circuit");
     assert!(w.asset_health.is_empty(), "{:?}", w.asset_health);
 }
 
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 fn ridge_impact_opens_only_the_struck_panel() {
-    let (mut w, h, _) = alpine_car();
+    let (mut w, h, _, _) = alpine_car();
     // Match the installation indices without changing the compact source.
     let mut layout = w
         .active_map_definition()
@@ -158,35 +148,46 @@ fn ridge_impact_opens_only_the_struck_panel() {
     }
 }
 
-// Report the unrestricted approach separately. A smoother future portal
-// should pass too, so the test never requires the BRZ to go airborne.
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
-fn full_throttle_portal_reference() {
-    let (mut w, h, _) = alpine_car();
+fn full_throttle_portals_keep_brz_on_the_road() {
+    let (mut w, h, _, end) = alpine_car();
     for _ in 0..60 {
         w.step(SIMULATION_DT);
     }
     let mut entry = None;
-    let mut airborne = 0;
-    for _ in 0..1200 {
+    let mut exit = None;
+    let mut lost = 0;
+    for _ in 0..1800 {
         let v = w.vehicles.get_mut("driver").unwrap();
         v.powertrain.engine_requested = true;
         v.throttle = 1.;
         w.step(SIMULATION_DT);
         let b = &w.bodies[h];
-        if b.translation().z >= 25. {
-            entry.get_or_insert(b.linvel().norm());
-            airborne += usize::from(w.wheels[&h].iter().all(|wheel| !wheel.grounded));
+        let z = b.translation().z;
+        let grounded = w.wheels[&h].iter().filter(|wheel| wheel.grounded).count();
+        if grounded != 4 {
+            lost += 1;
+            if lost <= 5 {
+                eprintln!("At z={z:.2}, {grounded} tires grounded");
+            }
         }
-        if b.translation().z >= 130. {
+        if z >= 25. {
+            entry.get_or_insert(b.linvel().norm());
+        }
+        if z >= end {
+            exit.get_or_insert(b.linvel().norm());
+        }
+        if z >= end + 10. {
             break;
         }
     }
     let speed = entry.unwrap();
-    eprintln!(
-        "Full throttle entrance {speed:.2} m/s, airborne {airborne} ticks through the descent"
+    eprintln!("Full throttle entrance {speed:.2} m/s, exit {exit:?}, lost contact {lost} ticks");
+    assert!((end - 490.).abs() < 0.01);
+    assert!(speed > 36. && exit.unwrap() > 45. && w.bodies[h].translation().z >= end + 10.);
+    assert_eq!(
+        lost, 0,
+        "wheel lift through the portals or first 10 m of the bend"
     );
-    assert!(speed > 32. && w.bodies[h].translation().z >= 130.);
-    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
 }

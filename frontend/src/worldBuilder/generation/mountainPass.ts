@@ -11,11 +11,13 @@ export type PassRecipe={seed:number;biome:"forest"|"hills"|"desert";levels:1|2;f
 const start=-215;
 /** Shared measured crossing. The exit socket can accept another road or a
  * complete return leg, without constructing the original valley or garage. */
-export function summitSpine(flicker:boolean,city=false) {
+export function summitSpine(flicker:boolean,city=false,portalScale=1) {
   const route:LayoutObject[]=[],rails:LayoutObject[]=[],lights:LayoutObject[]=[];
   let socket={point:[0,0,start] as V3,width:12,yaw:0};
   function connect(name:string,asset:string,reverse=false) {
-    const item=fitPiece(measuredPiece(name,"wb-bridgeset-"+asset,[0,0,0]),socket,reverse);
+    const piece=measuredPiece(name,"wb-bridgeset-"+asset,[0,0,0]);
+    if (asset==="roadtunnelentrance") piece.size[2]*=portalScale;
+    const item=fitPiece(piece,socket,reverse);
     route.push(item);
     socket=roadSocket(item,!reverse);
     if (reverse) socket.yaw+=180;
@@ -40,11 +42,14 @@ export function summitSpine(flicker:boolean,city=false) {
     route.push(colliderBox("viaduct-support-"+x+"-"+z,"bridge-pier",[x,-13.25,z],[1.8,13,3],"#777c7d"));
   for(let j=0;j<30;j++) route.push(colliderBox("median-"+j,"bay-stripe",[0,.006,start+j*8+4],[.12,.02,3],"#e4d297",0,false));
   // Two rows below the measured soffit, clear of the center piers.
-  for (const side of [-1,1]) for (let j=0;j<11;j++) {
-    const id="bore-light-"+(side+1)+"-"+j, z=bottom-40+j*12;
+  // Add 12 m bays at both ends of the longer covered section. Keep
+  // the same post spacing through the evacuation opening.
+  const extraPairs=Math.round(45*(portalScale-1)/24);
+  for (const side of [-1,1]) for (let j=0;j<11+4*extraPairs;j++) {
+    const id="bore-light-"+(side+1)+"-"+j, z=bottom-40+(j-2*extraPairs)*12;
     lights.push(colliderBox(id,flicker && j%4===1?"pass-flicker":"pass-light",
       [side*3.35,-1.89,z],[2.5,.09,.28],"#fff0c6",0,false));
-    // Set posts just inside the 5.68 m rails. The 162 m post clears the exit at 167.5 m.
+    // Set posts just inside the 5.68 m rails. Leave the evacuation door clear.
     if (j%2===0) lights.push(guidePost(id,[side*5.3,boreFloor,z]));
   }
   return {start,bank,exit,end,crossing,route,rails,lights};

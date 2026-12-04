@@ -99,7 +99,9 @@ function assertPilotLap(circuit, paced=false) {
   const course = pilotCourse(circuit,paced), car = startPilot(course);
   let peak=0, braking=false;
   let metres=0, maxError=0, finished=false;
-  for (let frame=0; frame<60*180; frame++) {
+  // Allow the inspection driver to cover longer generated routes at 10 m/s.
+  const seconds = Math.max(180,Math.ceil(course.length/10));
+  for (let frame=0; frame<60*seconds; frame++) {
     const input=driveLane(course,car,metres);
     peak=Math.max(peak,car.speed);
     braking ||= input.brake>0;
@@ -122,7 +124,7 @@ test("the Alpine pilot follows the complete crossing and every ridge bend back t
     const doc = alpineCircuit({seed,biome,levels,flicker:true});
     const graph = buildDrivingMap(doc.objects), course = layoutCircuit(doc);
     const track = bindCircuit(graph, doc.objects, course);
-    assert(track && track.metres > 1700, String(seed));
+    assert(track && track.metres > 2150, String(seed));
     assert.deepEqual(track.points.at(-1), track.points[0]);
     const roads = track.lanes.map(i => graph.lanes[i].road);
     const bends = doc.objects.map(o => o.id).filter(id => id.startsWith("alpine-road-"));
@@ -133,23 +135,24 @@ test("the Alpine pilot follows the complete crossing and every ridge bend back t
     assertPilotLap(track,true);
   }
 });
-test("fast laps brake before the downhill portal and recompute when the grade changes", () => {
+test("fast laps carry speed over the eased shoulder and brake before the bottom of the descent", () => {
   const doc = alpineCircuit({seed:41,biome:"forest",levels:2,flicker:true});
   const track = bindCircuit(buildDrivingMap(doc.objects),doc.objects,layoutCircuit(doc));
   const course = pilotCourse(track,true);
   const flat = pilotCourse({...track, points:track.points.map(p=>({...p,y:0}))},true);
-  // The first 225 m are straight and level, followed by a steep drop.
+  // The first 225 m are level. The gentler descent moves braking into the approach.
   const target = course.pace.target;
-  assert(target(0)>target(170) && target(170)>target(225));
-  assert(target(225)<27 && flat.pace.target(225)>35);
+  assert.equal(target(225),40);
+  assert(target(225)>target(295) && target(295)>target(330));
+  assert(target(330)<37 && flat.pace.target(330)===40);
   assert.equal(target(0),target(course.length));
-  const car = {...course.sample(170),yaw:0,speed:33};
-  assert(driveLane(course,car,170).brake>0);
-  assert.equal(driveLane(flat,car,170).brake,0);
+  const car = {...course.sample(295),yaw:0,speed:39};
+  assert(driveLane(course,car,295).brake>0);
+  assert.equal(driveLane(flat,car,295).brake,0);
   // Move the stripe forward so the same approach spans the lap boundary.
-  const cut=track.points.findIndex(p=>p.z>0);
+  const cut=track.points.findIndex(p=>p.z>120);
   const rotated=pilotCourse({...track,points:[...track.points.slice(cut),...track.points.slice(1,cut+1)]},true);
-  assert(Math.abs(rotated.pace.target(rotated.length-48)-target(170))<.5);
+  assert(Math.abs(rotated.pace.target(rotated.length-(track.points[cut].z+200-295))-target(295))<.5);
 });
 test("removing a bend cannot shorten the Alpine circuit", () => {
   const doc = alpineCircuit({seed:41,biome:"forest",levels:1,flicker:false});
