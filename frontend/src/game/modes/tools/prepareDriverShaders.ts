@@ -256,13 +256,17 @@ export function createWeatherShaderPreparation() {
             return;
           }
         }
+        // This may be the only covered frame left before the driver is ready.
+        // Finish the ready rain/bolt pair, but never wait for the other effect
+        // or expand the budget if a material grows extra shader variants.
+        let remaining = 2;
         for (const program of job.pending) {
           if (!program.isReady()) continue;
           program.getUniforms();
           program.getAttributes();
           job.pending.delete(program);
           job.initialized.add(program);
-          break;
+          if (--remaining === 0) break;
         }
       } catch {
         releaseFence();

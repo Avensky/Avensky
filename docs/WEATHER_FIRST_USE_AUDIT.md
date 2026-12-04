@@ -195,3 +195,56 @@ in-repository material test also switches canvas, mirror and canvas again to
 check the output tint and transparent depth behavior.
 
 The [Harbor frame cadence audit](WORLD_RECOVERY_CADENCE_AUDIT.md) follows the long intervals between browser animation callbacks observed during defeat and seated driving.
+
+## First strike after a fast asset load
+
+A three-strike replay reproduced a path left open by the optional preparation
+in [#342](https://github.com/Avensky/Avensky/pull/342). Both programs linked
+before the first world render. The WebGL2 fence timed out twice and signaled
+before render 2 (zero-based). Rain used that opportunity. Lightning's program
+was still missing its initial log and location checks when the cover lifted.
+On the first visible strike, the same native program spent 1,049.3 ms in
+`getProgramInfoLog` and 1,852.0 ms across two `getShaderInfoLog` calls.
+The following 13 bolt submissions took at most 0.1 ms each.
+
+The revised loop initializes up to two ready weather programs on a covered
+frame when the required driver has used no initialization slot. The driver
+retains priority. The existing zero-timeout fence or per-program parallel
+completion check still applies. If neither effect is ready before reveal,
+ordinary first use can still incur the cost. No extra render or wait for
+weather is required to enter the world.
+
+| Local capture | Rain / bolt setup render | First uncovered render | First bolt draw | Main render containing it |
+| --- | --- | --- | ---: | ---: |
+| Baseline `82b6822` | 2 / 28 | 12 | 2,903.1 ms | 2,925.5 ms |
+| Ready pair | 2 / 2 | 12 | 0.1 ms | 19.0 ms |
+| Ready pair, second cold start | 2 / 2 | 12 | <0.1 ms | 18.8 ms |
+
+The local harness extended the world-entry fixture to advance to three
+distinct scheduled strikes (slots 7, 8 and 11) after rain started. It used
+Chromium 158 with SwiftShader, DPR 0.5, zero injected asset delay and a
+stationary, healthy BRZ in Harbor chase view. It matched the WebGL program
+bound at each native draw to the material and recorded info-log calls under
+cover and inside the draw. The camera, scene and program stayed stable within
+each sequence. The car remained connected and drivable through cockpit return.
+Of 1,411 production inputs, only `prepareDriverShaders.ts` differed.
+
+All three runs uncovered on render 12. From first world render to uncover
+they took 5.72 s, 6.53 s and 5.81 s respectively. The bolt's covered program-log
+call took 0.9 ms in each revised run. All 28 revised bolt draws skipped
+info-log queries. Frame delivery remained slow. Median intervals between
+consecutive main renders within a strike were 1,333, 1,297 and 1,249 ms
+respectively (11 intervals per capture).
+
+These timings include variable browser and graphics queue delays.
+A separate baseline control had already prepared both
+programs on different frames, yet a diagnostic one-pixel readback before
+the first bolt took 31.15 s. That artificial synchronization is excluded from
+the table. No readback was added to the game. The result isolates deferred
+first use and leaves overall frame pacing and phone performance unresolved.
+
+Run `node --test tests/world-entry-driver-shaders.test.mjs` from `frontend`
+to reproduce the one-opportunity case deterministically with a renderer
+double. It covers both completion APIs, driver priority, a late program and
+the cap on additional variants. The controlled browser runs above exercise
+actual draws with a longer artificial asset delay.
