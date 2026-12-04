@@ -1,6 +1,7 @@
 // Standalone local production-world browser audit; not an application entry point.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { addEffect, addAfterEffect, getRootState } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { GameUI } from "../src/game/GameUI";
@@ -37,6 +38,20 @@ import "../src/App.css";
 const events: unknown[] = [];
 const options = new URLSearchParams(location.search);
 const deathAudit = options.has("death_audit");
+type CadenceProbe = {
+  bind(phase: () => string): void;
+  beginLoop(stamp: number, state: ReturnType<typeof getRootState>): void;
+  endLoop(): void;
+  scene(render: number): void;
+  finish(at: number, end: number): void;
+  sceneEnd(): void;
+  timed<F extends (...args: never[]) => unknown>(kind: string, fn: F): F;
+  snapshot(): unknown;
+  dispose(): void;
+};
+const cadence = deathAudit && options.has("frame_cadence")
+  ? (window as Window & { auditCadence?: CadenceProbe }).auditCadence : undefined;
+if (options.has("frame_cadence") && !cadence) throw Error("The frame cadence probe must be installed before the audit");
 const weatherFirstUseReplay = deathAudit && options.has("weather_first_use");
 let probePhase = "world-loading", heartbeat = 0;
 const probeMarks = [{ phase: probePhase, at: performance.now() }];
@@ -111,9 +126,15 @@ const social = { profile: { id: "local-audit-profile", name: "Audit Driver", act
 let socket: AuditSocket;
 let tick = 0, weatherOffset = 0, drift = 0, lastSnapshot = performance.now();
 let assetHealth: Record<string, number> | undefined;
+let wreckPose: { position: number[]; rotation: number[] } | undefined;
 const start = performance.now();
 let latest: { scene: THREE.Scene; camera: THREE.Camera; renderer: THREE.WebGLRenderer } | undefined;
 let renderCount = 0;
+cadence?.bind(() => probePhase);
+const stopBefore = cadence && addEffect(stamp => cadence.beginLoop(stamp, latest && getRootState(latest.scene)));
+const stopAfter = cadence && addAfterEffect(() => cadence.endLoop());
+const renderWaiters = new Set<{ target: number; resolve: (value: { render: number; at: number }) => void;
+  reject: (error: Error) => void; timeout: number }>();
 // In the weather replay, keep each sample inside its forecast interval and
 // advance every packet. Vehicle interpolation accepts strictly increasing
 // server times. Drift and input still run on the ordinary transport clock.
@@ -125,7 +146,8 @@ const frames: unknown[] = [];
 const reveals: unknown[] = [];
 const coveredScenes = new WeakMap<THREE.Object3D, boolean>();
 const wheelHubs: { id: WheelId; anchor: THREE.Vector3 }[] = [];
-function snapshot() {
+const snapshot = cadence?.timed("snapshot", deliverSnapshot) ?? deliverSnapshot;
+function deliverSnapshot() {
   if (socket.readyState !== AuditSocket.OPEN || seekingWeather) return;
   const now = performance.now(), dt = Math.min(.25, Math.max(0, (now - lastSnapshot) / 1000));
   lastSnapshot = now;
@@ -199,11 +221,21 @@ THREE.Scene.prototype.onAfterRender = function (...args) {
   // Optional software-renderer pacing: finish each actual GPU frame instead of
   // accumulating a long command queue ahead of a screenshot. No game time,
   // camera, asset, scene or weather behavior is replaced by this audit option.
-  if (options.has("sync_gpu") && renderer.getRenderTarget() === null && scene === latest?.scene)
+  if (options.has("sync_gpu") && renderer.getRenderTarget() === null && scene === latest?.scene) {
+    const at = cadence ? performance.now() : 0;
     renderer.getContext().finish();
+    cadence?.finish(at, performance.now());
+  }
   if (deathAudit && renderer.getRenderTarget() === null && scene === latest?.scene) {
     const sample = renderSamples.at(-1);
     if (sample?.render === renderCount) sample.finishedAt = performance.now();
+    cadence?.sceneEnd();
+    if (renderWaiters.size) for (const waiter of renderWaiters) {
+      if (renderCount < waiter.target) continue;
+      renderWaiters.delete(waiter);
+      clearTimeout(waiter.timeout);
+      waiter.resolve({ render: renderCount, at: performance.now() });
+    }
   }
 };
 THREE.Scene.prototype.onBeforeRender = function (...args) {
@@ -212,6 +244,7 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
   if (main) {
     latest = { scene: scene as THREE.Scene, camera, renderer };
     renderCount++;
+    cadence?.scene(renderCount);
     const covered = Boolean(document.querySelector("[data-world-cover]"));
     const currentFrame = { render: renderCount, screen: ui.getState().screen,
       covered, mode: game.getState().camera, camera: camera.position.toArray(), body: [...entity.position],
@@ -270,8 +303,7 @@ function login() {
 }
 login();
 const timer = setInterval(snapshot, 100);
-Object.assign(window, { audit: {
-  state() {
+function readAuditState() {
     const scene = latest?.scene, camera = latest?.camera, me = network.getState().getMe();
     const avatar = scene?.getObjectByName(`hub-avatar-${entity.id}`);
     const windshield = scene?.getObjectsByProperty("name", "driver-windshield") as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] ?? [];
@@ -319,12 +351,26 @@ Object.assign(window, { audit: {
       renderer: latest && { memory: latest.renderer.info.memory, calls: latest.renderer.info.render.calls,
         triangles: latest.renderer.info.render.triangles, programs: latest.renderer.info.programs?.length,
         pixelRatio: latest.renderer.getPixelRatio(), synchronousGpu: options.has("sync_gpu") } };
+}
+Object.assign(window, { audit: {
+  state: cadence?.timed("state", readAuditState) ?? readAuditState,
+  renderCount: () => renderCount,
+  waitForRenders(count: number) {
+    if (!cadence || !Number.isSafeInteger(count) || count < 1) throw Error("Expected a positive cadence render count");
+    return new Promise<{ render: number; at: number }>((resolve, reject) => {
+      const target = renderCount + count;
+      const waiter = { target, resolve, reject, timeout: window.setTimeout(() => {
+        renderWaiters.delete(waiter);
+        reject(Error(`Timed out waiting for cadence render ${target} (observed ${renderCount})`));
+      }, 120_000) };
+      renderWaiters.add(waiter);
+    });
   },
   view(value: "FIRST_PERSON" | "DEFAULT" | "GALLERY") { game.setState({ camera: value }); },
   mark,
   diagnostics() {
     if (!deathAudit) return null;
-    return { marks: probeMarks, frames: renderSamples, heartbeats, longTasks, instanceWrites,
+    return { marks: probeMarks, frames: renderSamples, heartbeats, longTasks, instanceWrites, cadence: cadence?.snapshot(),
       resources: performance.getEntriesByType("resource").map(value => {
         const entry = value as PerformanceResourceTiming;
         return { path: new URL(entry.name, location.href).pathname, phase: phaseAt(entry.startTime),
@@ -333,6 +379,12 @@ Object.assign(window, { audit: {
       }) };
   },
   drift(value: number) { if (deathAudit) drift = Math.max(-2, Math.min(2, Number.isFinite(value) ? value : 0)); },
+  cadenceWreckPose() {
+    if (!cadence || !wreckPose || entity.health.defeated || drift !== 0)
+      throw Error("Replaying the measured wreck pose requires a recovered stationary driver");
+    entity = { ...entity, position: [...wreckPose.position], rotation: [...wreckPose.rotation], speed: 0 };
+    snapshot();
+  },
   disconnect() { socket.close(); },
   openCamera() { ui.getState().openCockpit("camera"); },
   weatherFirstUse,
@@ -364,6 +416,7 @@ Object.assign(window, { audit: {
       health: { ...entity.health, hp: 0, defeated: true, disabled_reason: "combat",
         respawn_remaining_s: 12, damage_seq: entity.health.damage_seq + 1,
         last_damage: entity.health.hp, last_damage_kind: "impact", deaths: entity.health.deaths + 1 } };
+    if (cadence) wreckPose = { position: [...entity.position], rotation: [...entity.rotation] };
     snapshot();
   },
   recovery(seconds: number) {
@@ -383,7 +436,14 @@ Object.assign(window, { audit: {
   reconnect() { socket.close(); login(); },
   remount() { disconnectRustServer(); ui.setState({ screen: "welcome" }); game.setState({ camera: "GALLERY" });
     setTimeout(login, 250); },
-  dispose() { clearInterval(timer); cancelAnimationFrame(heartbeat); longTaskObserver?.disconnect(); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
+  dispose() {
+    for (const waiter of renderWaiters) {
+      clearTimeout(waiter.timeout);
+      waiter.reject(Error("Frame cadence audit disposed"));
+    }
+    renderWaiters.clear();
+    stopBefore?.(); stopAfter?.(); cadence?.dispose();
+    clearInterval(timer); cancelAnimationFrame(heartbeat); longTaskObserver?.disconnect(); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
     THREE.Scene.prototype.onAfterRender = originalAfterRender;
     if (deathAudit) { THREE.InstancedMesh.prototype.setMatrixAt = originalSetMatrix; THREE.InstancedMesh.prototype.setColorAt = originalSetColor; }
     AssetBoundary.prototype.componentDidCatch = originalCatch; },

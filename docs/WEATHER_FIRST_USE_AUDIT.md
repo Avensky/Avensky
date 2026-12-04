@@ -193,3 +193,5 @@ Every case had visible translucent rain, and the roof cut the number of wet
 pixels in each view. This comparison used Chromium 158 SwiftShader. The
 in-repository material test also switches canvas, mirror and canvas again to
 check the output tint and transparent depth behavior.
+
+The [Harbor frame cadence audit](WORLD_RECOVERY_CADENCE_AUDIT.md) follows the long intervals between browser animation callbacks observed during defeat and seated driving.

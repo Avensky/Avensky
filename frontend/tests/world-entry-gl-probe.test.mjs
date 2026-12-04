@@ -227,7 +227,8 @@ test("each named weather or recovery window captures sixteen main frames and the
     try { f.renderer.render(scene, rear); } finally { f.setTarget(null); }
   };
   const phases = ["rain-preparation", "alive-before-impact", "fatal-impact-destruction",
-    "defeat-mouse-orbit", "confirmed-recovery-1", "weather-strike"];
+    "defeat-mouse-orbit", "confirmed-recovery-1", "weather-strike",
+    "cadence-driving", "cadence-wreck", "cadence-wreck-discard", "cadence-wreck-restored", "cadence-restored", "cadence-alive-exterior"];
   for (const phase of ["world-loading", ...phases, "defeat-touch-orbit", "rain-preparation"]) {
     f.trace.marks.push({ phase });
     for (let frame = 0; frame < 17; frame++) f.renderer.render(f.scene, f.camera);
