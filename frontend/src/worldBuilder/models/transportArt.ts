@@ -1,3 +1,4 @@
+import {stripFixedRails} from "../fences/railGeometry";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { localArt } from "../state/localArt";
@@ -64,7 +65,9 @@ export function useTransportScene(id:string) {
     let active=true;
     const entry=pool.get(blob)??{users:0,scene:blob.arrayBuffer().then(async bytes=>{
       if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
-      return (await new GLTFLoader().parseAsync(bytes,"")).scene;
+      const gltf=await new GLTFLoader().parseAsync(bytes,"");
+      stripFixedRails(id,gltf);
+      return gltf.scene;
     })};
     pool.set(blob,entry);
     entry.users++;

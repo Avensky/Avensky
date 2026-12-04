@@ -5,7 +5,7 @@ const read = path => JSON.parse(fs.readFileSync(new URL(path, import.meta.url)))
 const outlines = read("../frontend/src/worldBuilder/mapKit/outlines.json");
 const kits = read("../frontend/src/worldBuilder/mapKit/generated/catalog.json");
 const meshes = read("../avenlab-server/src/assets/roads/map-kit-colliders.json").assets;
-const lines = {};
+const lines = {}, rails = {};
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 function nearest(ring, p) {
@@ -63,7 +63,7 @@ function height(mesh, x, z, estimate) {
     throw Error("Missing highway deck at " + [x, z]);
   return result;
 }
-for (const asset of kits.pieces.filter(x => /bend|rise/.test(x.id))) {
+for (const asset of kits.pieces.filter(x => x.id.startsWith("highway_"))) {
   const id = "kit-" + asset.id, ring = outlines[id], [a, b] = asset.sockets;
   if (!ring || !b)
     continue;
@@ -71,16 +71,33 @@ for (const asset of kits.pieces.filter(x => /bend|rise/.test(x.id))) {
   const edges = entry.map((i, k) => border(ring, i, exit[k], entry[1 - k]));
   const length = Math.max(...edges.map(e => e.slice(1).reduce((sum, p, i) => sum + gap(e[i], p), 0)));
   const mesh = meshes.find(m => m.id === id).colliders[0], steps = Math.ceil(length / 4);
-  lines[id] = Array.from({ length: steps + 1 }, (_, i) => {
+  const stations = (steps, top = false) => Array.from({ length: steps + 1 }, (_, i) => {
     if (i === 0)
       return a.position;
     if (i === steps)
       return b.position;
     const t = i / steps, one = sample(edges[0], t), two = sample(edges[1], t);
     const x = (one[0] + two[0]) / 2, z = (one[1] + two[1]) / 2;
-    return [x, height(mesh, x, z, a.position[1] + t * (b.position[1] - a.position[1])), z].map(n => +n.toFixed(4));
+    return [x, height(mesh, x, z, top ? 1e4 : a.position[1] + t * (b.position[1] - a.position[1])), z].map(n => +n.toFixed(4));
   });
+  if (/bend|rise/.test(asset.id)) lines[id]=stations(steps);
+  // Keep both tapered ramp edges on their measured asphalt borders. Reverse
+  // one run so the posts and debris face away from traffic on both shoulders.
+  // On steep ramps the straight socket chord can be closer to the soffit.
+  // Probe the top of the road from above, independent of the lane estimate.
+  const deck=stations(Math.ceil(length / 3.55),true);
+  const runs=edges.map(edge=>deck.map((point,i)=>{
+    const [x,z]=sample(edge,i/(deck.length-1));
+    return [+x.toFixed(5),point[1],+z.toFixed(5)];
+  }));
+  runs[1].reverse();
+  rails[id]={runs};
 }
+const railFile=new URL("../avenlab-server/src/assets/models/highway-rails.json",import.meta.url);
+const railData="{\n"+Object.entries(rails).map(([id,data])=>JSON.stringify(id)+":"+JSON.stringify(data)).join(",\n")+"\n}\n";
+if(process.argv.includes("--check")){
+  if(fs.readFileSync(railFile,"utf8")!==railData)throw Error("Rebuild highway guardrail samples");
+} else fs.writeFileSync(railFile,railData);
 const file = new URL("../frontend/src/navigation/lanes/highwayCenterlines.json", import.meta.url);
 const content = JSON.stringify(lines) + "\n";
 if (process.argv.includes("--check")) {

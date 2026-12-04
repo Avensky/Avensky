@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'avenlab-server/src/assets/models/*rail*.json'
+      - 'scripts/build-highway-lanes.mjs'
       - 'frontend/src/world/AuthoredWorld.tsx'
       - 'frontend/src/world/props/HarborStructures.tsx'
       - 'frontend/src/world/destroyedAssets.ts'
@@ -28,10 +30,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
+      - run: node scripts/build-highway-lanes.mjs --check
       - name: Check rail fitting, district previews and project history
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
-          tests/world-fence-placement.test.mjs tests/world-workspace.test.mjs
+          tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
           tests/lake-aster.test.mjs tests/river-valley.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs

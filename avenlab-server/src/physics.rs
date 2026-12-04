@@ -79,6 +79,7 @@ pub struct PhysicsWorld {
     pub(crate) land_tornado: bool,
     map_json: std::sync::OnceLock<String>,
     map_revision: std::sync::OnceLock<String>,
+    source_map: Option<Arc<BlockColliderFile>>, // compact editor snapshot before rail fitting
     active_map: Option<Arc<BlockColliderFile>>, // currently active map
     pub joints: ImpulseJointSet, // for constraints
     pub multibody_joints: MultibodyJointSet,// for articulated bodies
@@ -121,7 +122,12 @@ impl PhysicsWorld {
         )
     }
 
-    fn install_map(&mut self, map: Arc<BlockColliderFile>) {
+    fn install_map(&mut self, mut map: Arc<BlockColliderFile>) {
+        self.source_map = None;
+        if map.authored_layout.as_ref().is_some_and(crate::world::rails::needs_expansion) {
+            self.source_map = Some(map.clone());
+            crate::world::rails::expand(Arc::make_mut(&mut map).authored_layout.as_mut().unwrap());
+        }
         self.map_revision.take();
         self.land_tornado = false;
         self.drawbridges.clear();
@@ -139,7 +145,8 @@ impl PhysicsWorld {
                 if matches!(object.piece.as_str(), "fuel-station" | "repair-shop" | "service-center") {
                     self.service_bays.push(index);
                 }
-                self.has_impact_barriers |= !layout.repeat && object.destruction.as_ref().is_some_and(|d| d.enabled) && matches!(object.piece.as_str(), "barrier" | "highway-guardrail" | "breakaway-glass" | "downtown-metal-barrier");
+                self.has_impact_barriers |= object.destruction.as_ref().is_some_and(|d| d.enabled)
+                    && crate::world::rails::impact_piece(&object.piece, layout.repeat);
             }
         }
         self.active_map = Some(map);
@@ -159,7 +166,7 @@ impl PhysicsWorld {
     }
 
     pub fn active_map_definition(&self) -> Option<&BlockColliderFile> {
-        self.active_map.as_deref()
+        self.source_map.as_deref().or(self.active_map.as_deref())
     }
 
     pub fn combat_allowed(&self) -> bool { self.combat_allowed }
@@ -188,9 +195,9 @@ impl PhysicsWorld {
     /// or a client snapshot. Cached until another definition is installed.
     pub fn map_revision(&self) -> Option<&str> {
         use sha2::{Digest, Sha256};
-        let map = self.active_map.as_ref()?;
+        let map = self.active_map_definition()?;
         Some(self.map_revision.get_or_init(|| {
-            format!("{:x}", Sha256::digest(serde_json::to_vec(map.as_ref()).expect("validated map serializes")))
+            format!("{:x}", Sha256::digest(serde_json::to_vec(map).expect("validated map serializes")))
         }))
     }
 
@@ -202,7 +209,7 @@ impl PhysicsWorld {
     }
 
     pub fn map_snapshot(&self) -> Option<MapSnapshot> {
-        let map = self.active_map.as_ref()?;
+        let map = self.active_map_definition()?;
         let mut snapshot = map.snapshot(&self.block_world);
         snapshot.map_revision = self.map_revision().map(str::to_string);
         snapshot.combat_allowed = self.combat_allowed;
@@ -508,11 +515,14 @@ impl PhysicsWorld {
             }
         }
         // Restore destruction only for newly created bodies, before their first tick.
-        if let Some(layout) = file.authored_layout.as_ref().filter(|layout| !layout.repeat && !self.asset_health.is_empty()) {
+        if let Some(layout) = file.authored_layout.as_ref().filter(|_| !self.asset_health.is_empty()) {
             for handle in &handles {
                 let body = &self.bodies[*handle];
                 let object = body.user_data.checked_sub(1).and_then(|i| layout.objects.get(i as usize));
-                if object.is_some_and(|o| self.asset_health.get(&o.id) == Some(&0.0)) {
+                if object.is_some_and(|o| {
+                    if layout.repeat { self.asset_health.get(&format!("{bx},{bz}/{}", o.id)) == Some(&0.0) }
+                    else { self.asset_health.get(&o.id) == Some(&0.0) }
+                }) {
                     for collider in body.colliders() { self.colliders[*collider].set_enabled(false); }
                 }
             }
@@ -708,6 +718,7 @@ impl PhysicsWorld {
             land_tornado: false,
             map_json: Default::default(),
             map_revision: Default::default(),
+            source_map: None,
             active_map: None,
             joints: ImpulseJointSet::new(),
             multibody_joints: MultibodyJointSet::new(),
@@ -1647,7 +1658,7 @@ impl PhysicsWorld {
     fn apply_barrier_impacts(&mut self,motion:&HashMap<RigidBodyHandle,(Vector<Real>,Vector<Real>)>,dt:f32){
         if !self.has_impact_barriers {return;}
         self.barrier_impacts.retain(|_,t|{*t-=dt;*t>0.0});
-        let Some(layout)=self.active_map.as_ref().and_then(|m|m.authored_layout.as_ref()).filter(|l|!l.repeat)else{return};
+        let Some(layout)=self.active_map.as_ref().and_then(|m|m.authored_layout.as_ref())else{return};
         let mut hits=HashMap::new();
         for v in self.vehicles.values(){
             let Some(body)=self.bodies.get(v.body)else{continue};
@@ -1658,9 +1669,9 @@ impl PhysicsWorld {
                 let other=if pair.collider1==*collider{pair.collider2}else{pair.collider1};
                 let Some(target)=self.colliders.get(other).and_then(|c|c.parent())else{continue};
                 if self.barrier_impacts.contains_key(&(v.body,target)){continue;}
-                let Some(object)=self.bodies[target].user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).filter(|o|matches!(o.piece.as_str(), "barrier" | "highway-guardrail" | "breakaway-glass" | "downtown-metal-barrier"))else{continue};
+                let Some(object)=self.bodies[target].user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).filter(|o|crate::world::rails::impact_piece(&o.piece, layout.repeat))else{continue};
                 let pane = object.piece == "breakaway-glass";
-                let metal_rail = matches!(object.piece.as_str(),"highway-guardrail"|"downtown-metal-barrier");
+                let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
                 if pair.total_impulse_magnitude() < (if rail {140.0} else {1000.0}) {continue;}
                 let Some(d)=object.destruction.as_ref().filter(|d|d.enabled)else{continue};
@@ -1672,7 +1683,11 @@ impl PhysicsWorld {
                 // independent grazing floor and the contact impulse gate stay unchanged.
                 let joules_per_hp = if metal_rail { 4000.0 } else { 5000.0 };
                 let damage = (0.5 * body.mass() * impact_speed.powi(2) / joules_per_hp).min(400.0);
-                hits.insert((v.body,target),(object.id.clone(),d.hp,damage,rail,pane));
+                let id = if layout.repeat {
+                    let Some((&(x,z),_)) = self.block_world.loaded.iter().find(|(_,bodies)| bodies.contains(&target)) else { continue };
+                    format!("{x},{z}/{}",object.id)
+                } else { object.id.clone() };
+                hits.insert((v.body,target),(id,d.hp,damage,rail,pane));
             }}
         }
         for ((source,target),(id,max_hp,damage,rail,pane)) in hits{
@@ -3268,8 +3283,9 @@ mod combat_structure_tests {
   for _ in 0..180{w.step(SIMULATION_DT);}
   w.bodies[body].set_linvel(Vector::new(0.0,0.0,speed),true);
   for _ in 0..120{w.step(SIMULATION_DT);}
-  let hp=w.asset_health.get("edge-rail").copied();
-  if hp==Some(0.0){assert!(w.bodies.iter().filter(|(_,b)|b.user_data==1).all(|(_,b)|b.colliders().iter().all(|h|!w.colliders[*h].is_enabled())));}
+  let (key,index)=if rail_kind=="highway-guardrail" && destructible {("@edge-rail:2",4)}else{("edge-rail",1)};
+  let hp=w.asset_health.get(key).copied();
+  if hp==Some(0.0){assert!(w.bodies.iter().filter(|(_,b)|b.user_data==index).all(|(_,b)|b.colliders().iter().all(|h|!w.colliders[*h].is_enabled())));}
   hp
  }
  #[test]fn heavy_tank_breaks_an_authored_edge_rail_without_ram_while_light_car_does_less(){

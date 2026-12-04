@@ -1,3 +1,4 @@
+import {railObjects,railParent} from "../fences/railRuns";
 import { useThree } from "@react-three/fiber";
 import {
   OrbitControls,
@@ -355,6 +356,7 @@ export default function LayoutScene() {
   };
   const select = useCallback(
     (id: string | null) => {
+      if(id)id=railParent(id);
       const state = useLayoutStore.getState(), currentScope = useWorldEditorNavigation.getState().scopeId;
       if (id && currentScope && state.doc?.groups?.some(group => group.id === currentScope) &&
           !scopeObjects(state.doc, currentScope, { recursive: true }).some(object => object.id === id)) return;
@@ -362,6 +364,10 @@ export default function LayoutScene() {
     },
     [],
   );
+  const sources=preview?.doc.objects ?? doc?.objects;
+  const fitted=useMemo(()=>railObjects(sources??[]),[sources]);
+  const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
+    ? fitted.filter(o=>railParent(o.id)!==selectedObject.id) : fitted,[fitted,placing,preview,selectedObject]);
   const floor = source?.surface.road_y ?? 0;
   const activePlane = cursor[1];
   // Slightly above the water/road skin, so the active floor remains visible
@@ -455,7 +461,7 @@ export default function LayoutScene() {
         color="#45d9f3" lineWidth={2.5} dashed={false} />}
       {doc && (
         <LayoutInstances
-          objects={preview?.doc.objects ?? doc.objects}
+          objects={display}
           exclude={placing || preview ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}

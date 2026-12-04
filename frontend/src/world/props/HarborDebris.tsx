@@ -1,3 +1,4 @@
+import {isFence} from "../../worldBuilder/fences/catalog";
 import {useEffect,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import type {Group,Mesh} from 'three';
@@ -9,7 +10,7 @@ import {vehiclePresentationSeconds} from '../../hooks/usePhysicsInterpolator';
 import {bridgeAngle} from './bridgeMotion';
 
 type Fall={item:LayoutObject;key:number;start:number;angle:number};
-const canFall=(o:LayoutObject)=>['canal-lift','highway-guardrail','downtown-metal-barrier'].includes(o.piece);
+const canFall=(o:LayoutObject)=>isFence(o.piece)||['canal-lift','downtown-metal-barrier'].includes(o.piece);
 function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
   const root=useRef<Group>(null),ring=useRef<Mesh>(null);
   const {item}=fall;
@@ -33,8 +34,9 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
       const sign=Math.sign((item.position[0]-258)*nx+(item.position[2]-439)*nz)||1;
       dx=sign*nx;dz=sign*nz;
     }else if(!lift){
-      if(Math.abs(item.position[2])>285)dz=Math.sign(item.position[2]);
-      else dx=(Math.abs(item.position[0])<40?-1:1)*Math.sign(item.position[0]);
+      const a=item.yaw*Math.PI/180;
+      const side=/(river-rail|garage-slope)-2-/.test(item.id)?-1:1;
+      dx=side*Math.sin(a);dz=side*Math.cos(a);
     }
     const drop=1.7*t-4.905*t*t;
     o.position.set(item.position[0]+dx*3*t,item.position[1]+(waterfront?drop:Math.max(-.44,drop)),item.position[2]+dz*3*t);

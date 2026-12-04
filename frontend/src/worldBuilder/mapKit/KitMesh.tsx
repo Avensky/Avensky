@@ -1,3 +1,4 @@
+import {stripHighwayEdges} from "../fences/railGeometry";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -53,9 +54,10 @@ function Loaded({
         }
       }
     });
-    return clone;
+    return {clone,owned:stripHighwayEdges("kit-"+asset.id,clone)};
   }, [scene, asset, url, tint]);
-  return <primitive object={model} dispose={null} />;
+  useEffect(()=>()=>model.owned.forEach(g=>g.dispose()),[model]);
+  return <primitive object={model.clone} dispose={null} />;
 }
 
 export function KitMesh({

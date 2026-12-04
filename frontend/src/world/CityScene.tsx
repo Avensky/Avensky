@@ -43,6 +43,7 @@ export function CityScene() {
             {map.authored_layout && (map.authored_layout.repeat!==false || (chunk.x===anchor[0] && chunk.z===anchor[1])) && (
               <group position={chunk.origin}>
                 <AuthoredWorld
+                  tileX={chunk.x} tileZ={chunk.z}
                   layout={map.authored_layout}
                   mode={mode}
                   cell={map.cell}
