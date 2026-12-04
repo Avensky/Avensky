@@ -1,3 +1,4 @@
+import {railCount} from "../fences/railRuns.ts";
 import { validateTornadoRoute, type TornadoRoute } from "./tornadoRoute.ts";
 import { validateValley, type ValleyRecipe } from "./valleyProfile.ts";
 import { validateTerrain, terrainOutline, type TerrainGrid } from "./terrainGrid.ts";
@@ -457,6 +458,9 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         throw Error("Invalid piece shape");
     }
   }
+  const fitted = railCount(doc.objects as LayoutObject[]);
+  if (fitted > 4096) throw Error("Layout exceeds 4096 fitted guardrail panels");
+  parts += fitted;
   if (parts > MAX_LAYOUT_PARTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
@@ -525,7 +529,7 @@ export function addPiece(
         solid: piece.solid !== false,
         parts: structuredClone(piece.parts),
         ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
-        ...(isFence(piece.id)?{destruction:{...railDamage}}:{}),
+        ...(isFence(piece.id)||piece.id==="downtown-metal-barrier"?{destruction:{...railDamage}}:{}),
         ...(piece.road ? { road: structuredClone(piece.road) } : {}),
         ...(piece.model ? { model: structuredClone(piece.model) } : {}),
         ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),

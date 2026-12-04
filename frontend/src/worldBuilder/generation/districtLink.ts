@@ -5,7 +5,7 @@ import { scopeObjects } from "../document/layoutScopes.ts";
 import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
 import { canCut, carvePass, mountainPass, type MountainPass } from "./mountainLink.ts";
 import { colliderBox } from "./excavation.ts";
-import { guardrailRun } from "./harborPieces.ts";
+import { guardrailRun, railDamage } from "./harborPieces.ts";
 import { landscapeRoad } from "./lakeAster.ts";
 import { isWaterRegion, waterSurfaceAt } from "./waterRegions.ts";
 import { bend, crossesRoad, distance, faces, railEdge, waterCheck, type Approach } from "./linkCurves.ts";
@@ -71,6 +71,7 @@ function bridge(path:V3[],id:string,water:LayoutObject[],compact:boolean,pass:Mo
         const rail=colliderBox(key,"highway-guardrail",[(x+u)/2,(start[1]+end[1])/2,(z+v)/2],
           [Math.hypot(u-x,v-z),1.05,.4],"#9da9aa",yaw);
         rail.name="Link guardrail";
+        rail.destruction={...railDamage};
         rail.parts[0]={shape:"box",size:[1,1,1],position:[0,.5,0],rise:rise/1.05};
         extras.push(rail);
       }

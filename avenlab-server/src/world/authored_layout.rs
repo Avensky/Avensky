@@ -226,6 +226,9 @@ impl AuthoredLayout {
                 anyhow::ensure!(part.collider(object).is_some(), "Degenerate authored collision shape");
             }
         }
+        let panels = super::rails::count(self);
+        anyhow::ensure!(panels <= 4096, "Layout exceeds 4096 fitted guardrail panels");
+        count += panels;
         anyhow::ensure!(count <= 16384, "Authored layout exceeds 16384 shapes");
         self.validate_groups(&ids)?;
         Ok(())

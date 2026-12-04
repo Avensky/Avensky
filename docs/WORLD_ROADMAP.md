@@ -20,6 +20,8 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 ## Baseline and remaining work
 
+[Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
+
 Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79676b474`. The observations below come from code and repository documentation, not a fresh physical-device or deployment test.
 
 | Area | Existing foundation | Work to prove next |
