@@ -6,3 +6,4 @@ pub mod model;
 pub mod garage;
 pub mod security;
 pub mod authoring;
+pub mod relationships;

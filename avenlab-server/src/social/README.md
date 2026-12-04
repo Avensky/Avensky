@@ -9,3 +9,11 @@ server.rs serializes admission and persistence; server/views.rs constructs
 personalized views without hashes or credentials. world_sessions.rs owns each
 occupied world's map/physics; net.rs owns rate-limited transport and mailboxes.
 See docs/SOCIAL_WORLDS.md for operational limits and protocols.
+
+## Shared Harbor relationships
+
+The social document stores one Harbor registry with per-career histories, an index for the two exclusive NPCs and one latest gossip event per exclusive NPC. Older documents start with an empty registry. Private room changes leave it intact. Character deletion releases that career’s claims in the same commit. Server::operations serializes competing invitations and commit restores the previous document if persistence fails.
+
+A harbor_contact request carries career, revision, resident and intent. The server verifies the connected profile’s selected career and computes affinity from equipped personality. The reply contains the new personal view and outcome. An ordinary turn refreshes only the sender. Shared decisions publish new personalized views. No relationship owns the NPC’s quest lock.
+
+Wall-clock deadlines project into the next view or contact turn, including after a restart. The first subsequent eligible invitation can replace an expired index entry. No scan of other residents or offline simulation tick is required. The existing database still serializes the whole social document on writes and enforces its 8 MiB budget. This is a four-contact pilot for one Harbor per server, not a population-scale persistence benchmark.

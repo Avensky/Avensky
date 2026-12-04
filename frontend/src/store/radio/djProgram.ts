@@ -1,3 +1,4 @@
+import { radioRumor, type Rumor } from "../../game/social/harborRelationships";
 import shows from "./harborShows.json";
 import spots from "./sponsors.json";
 import { calendar, life } from "../../game/social/harborLives";
@@ -31,8 +32,18 @@ function readEpisode(key: string, count: number) {
 
 /** Advance only while the station is audible and the subtitle area is free.
  * A completed episode unlocks its follow-up, even across a retune or reload. */
-export function* djProgram(station: DjStation, career = ""): Generator<DjCue> {
-  if (!spanish(station)) return yield* englishShow(station, career);
+export function* djProgram(station: DjStation, career = "", news: () => Rumor[] = () => []): Generator<DjCue> {
+  const aired = new Set<string>();
+  function* gossip() {
+    const item = news().find(r => !aired.has(JSON.stringify(r)));
+    if (!item) return;
+    const host = spanish(station) ? pack[station].signOn[0][0] : shows[station].signOn[0][0];
+    yield cue([host, radioRumor(item, spanish(station))], "Harbor gossip");
+    if (aired.size >= 8) aired.clear();
+    aired.add(JSON.stringify(item));
+    yield gap(station === "open-line" ? 700 : 2500);
+  }
+  if (!spanish(station)) return yield* englishShow(station, career, gossip);
   const { signOn, breaks, calls } = pack[station];
   const key = "avensky.radio.episode.v1." + station;
   let episode = readEpisode(key, calls.length);
@@ -40,6 +51,7 @@ export function* djProgram(station: DjStation, career = ""): Generator<DjCue> {
   yield cue(signOn[Math.floor(Math.random() * signOn.length)]);
   yield { speaker: "", text: "", segment: "", ms: 8000 };
   while (true) {
+    yield* gossip();
     const call = calls[episode];
     for (const line of call.lines) yield cue(line, call.title);
     episode = (episode + 1) % calls.length;
@@ -87,7 +99,7 @@ export function commercial(index: number) {
   return cue([brand, lines[round]], "Sponsor");
 }
 
-function* englishShow(station: EnglishStation, career: string): Generator<DjCue> {
+function* englishShow(station: EnglishStation, career: string, gossip: () => Generator<DjCue, void>): Generator<DjCue> {
   const { series, signOn } = shows[station];
   const talk = station === "open-line";
   const key = "avensky.air.v1." + career + "." + station;
@@ -99,6 +111,7 @@ function* englishShow(station: EnglishStation, career: string): Generator<DjCue>
   yield cue(signOn[Math.floor(Math.random() * signOn.length)]);
   yield gap(talk ? 650 : 4000);
   while (true) {
+    yield* gossip();
     if (career && bulletin < 4) {
       const time = calendar(career);
       const id = (["sol", "inez", "ren", "dev"] as const)[bulletin++];

@@ -290,7 +290,7 @@ export function SocialPanel() {
             )}
             {tab === "CONTACTS" && (view?.profile.active_character_id ?
               <ContactsPage key={JSON.stringify([view.profile.id, view.profile.active_character_id])}
-                owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
+                command={command} busy={busy} owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
               : <p className="social-hint">Select a character to talk to harbor contacts.</p>)}
             {menuWorlds && tab === "PROFILE" && <MainMenuProfile />}
             {view?.permissions?.edit_characters && tab === "PROFILE" && (

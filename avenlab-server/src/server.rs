@@ -634,6 +634,26 @@ impl Server {
                 return Ok(json!({"activated":true}));
             }
 
+            "harbor_contact" => {
+                let actor = self.actor(player).await?;
+                let request: crate::social::relationships::Request =
+                    serde_json::from_value(value).map_err(|_| "Invalid contact request.")?;
+                let mut data = self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                if profile.active_character.as_ref() != Some(&request.career) || !profile.characters.contains_key(&request.career) {
+                    return Err("Select the character who started this conversation.".into());
+                }
+                let personality = profile.progression.equipped_character().and_then(|c| c.personality()).unwrap_or("").to_owned();
+                let previous = data.clone();
+                let now = timestamp();
+                let career = request.career.clone();
+                let (outcome, shared) = data.relationships.act(request, &personality, now)?;
+                let relationships = data.relationships.view(&career, now);
+                drop(data);
+                self.commit(previous).await?;
+                if shared { self.publish().await; } else { self.publish_for(Some(player)).await; }
+                return Ok(json!({"relationships": relationships, "outcome": outcome}));
+            }
             "refresh" => {
                 self.publish_for(Some(player)).await;
                 return Ok(json!({}));
