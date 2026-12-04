@@ -14,6 +14,8 @@ pub struct VehicleConfig {
     pub hull_hp: f32,
     pub front_wheel_drive: bool,
     #[serde(skip)]
+    pub differential: crate::aven_tire::differential::Differential,
+    #[serde(skip)]
     pub resources: ResourceConfig,
     pub mass: f32,              // kg
     pub engine_force: f32,      // N

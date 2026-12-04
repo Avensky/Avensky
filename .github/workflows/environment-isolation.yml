@@ -123,6 +123,7 @@ on:
       - "frontend/tests/skid-trail.test.mjs"
       - "frontend/src/world/TireSpray.tsx"
       - "frontend/src/world/tireSprayPool.ts"
+      - "frontend/src/world/tireParticleShader.ts"
       - "frontend/src/world/CityScene.tsx"
       - "frontend/src/audio/stormThunder.ts"
       - "frontend/src/effects/DriverWindshield.tsx"

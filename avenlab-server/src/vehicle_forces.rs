@@ -7,7 +7,7 @@ use crate::suspension_contact::{
     build_suspension_contact_with_collider, cast_wheel_ground, planar_wheel_basis,
     SuspensionContact,
 };
-use crate::aven_tire::{solve::solve_rotating, ContactPatch, ControlInput, SolveContext, WheelId};
+use crate::aven_tire::{solve::solve_axle, ContactPatch, ControlInput, SolveContext, WheelId};
 use crate::aven_tire::brush_lite::{solve_brush_lite, BrushLiteConfig};
 use crate::aven_tire::solve::assess_drive;
 use crate::aven_tire::steering::{approach_steer_angle, solve_steering, SteeringConfig};
@@ -428,7 +428,10 @@ impl PhysicsWorld {
                 || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
             let tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
-            } else {solve_rotating(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors).impulses};
+            } else {
+                solve_axle(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
+                    vehicle.config.differential).impulses
+            };
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);
             vehicle.cockpit.observe_traction(dt, traction.grounded, slipping_drive, vehicle.powertrain.running);
