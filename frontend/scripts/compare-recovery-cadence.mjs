@@ -12,7 +12,7 @@ export function compareCadence(plain, finish, observed) {
     assert.equal(arm.settings.synchronousGpu, name !== 'plain');
     assert.equal(arm.settings.glAttribution, name === 'observed');
     assert(!arm.settings.nativeCadence, 'The head-to-head controls exclude Chromium tracing');
-    for (const field of ['environment', 'cadenceObserver', 'cadenceAnalysis', 'runner', 'brz', 'hero', 'map', 'brz-near', 'brz-medium', 'brz-far']) {
+    for (const field of ['environment', 'cadenceObserver', 'cadenceAnalysis', 'runner', 'brz', 'hero', 'map', 'roads', 'brz-near', 'brz-medium', 'brz-far']) {
       const read = src => field === 'environment' ? src.environment : src.source[field];
       assert.deepEqual(read(arm), read(plain), 'Mismatched ' + field);
     }

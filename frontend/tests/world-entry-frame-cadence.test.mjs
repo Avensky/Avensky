@@ -86,3 +86,18 @@ test('compares matching fresh process arms and catches asset, source, geometry a
   arms[1].windows[2].state.camera = [0, 3, 0];
   assert.throws(() => compareCadence(...arms), /camera moved/);
 });
+
+test('cadence comparisons require the same road models in all three captures', () => {
+  const arms = matrixFixture();
+  for (const arm of arms) arm.source.roads = [
+    { url: '/models/roads/narrow.glb', sha256: 'narrow' },
+    { url: '/models/roads/wide.glb', sha256: 'wide' },
+  ];
+  assert.doesNotThrow(() => compareCadence(...arms));
+  arms[2].source.roads[1].sha256 = 'changed';
+  assert.throws(() => compareCadence(...arms), /Mismatched roads/);
+  arms[2].source.roads.pop();
+  assert.throws(() => compareCadence(...arms), /Mismatched roads/);
+  delete arms[2].source.roads;
+  assert.throws(() => compareCadence(...arms), /Mismatched roads/);
+});

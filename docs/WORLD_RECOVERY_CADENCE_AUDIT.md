@@ -88,3 +88,66 @@ Use a fresh output directory and browser process for each variant. Add `--sync-g
 ## Scope of the result
 
 The comparison uses an 844 × 390 CSS viewport, a 422 × 195 drawing buffer, a deterministic clear forecast and simulated transport. The living exterior uses the saved wreck body pose and the game’s ordinary chase camera. The results include actual camera displacement and view angle, which can differ between living and defeated states. Only the three stationary wreck windows provide the same view for the rasterization control. Missing decorative and road GLBs use the fixture’s normal fallbacks. SwiftShader runs graphics in software. Physical-device frame pacing, compositor presentation times and the cost of individual Harbor materials require separate measurements.
+
+## Harbor road streaming follow-up
+
+Earlier recovery replays omitted the road models from the compiled release.
+That exercised the missing-asset path for every street, even after the world
+was ready. In a stationary Harbor chase view on `b23db4f`, 53 visible road
+segments submitted 106 transparent wireframe draws. They accounted for
+531,600 of 531,960 lines. Each segment drew both sides of its triangle mesh
+as lines with depth testing disabled.
+
+A local Chromium 158 SwiftShader probe held the healthy BRZ, camera, clear
+weather and scene fixed at Harbor entry. It suppressed one draw group at a
+time and used a one-pixel readback after each main render to include pending
+graphics work. The first sample after each switch was excluded. These are
+medians of five render-plus-readback measurements per group.
+
+| Draws omitted | Calls | Lines | Wall time |
+| --- | ---: | ---: | ---: |
+| None, opening control | 384 | 531,960 | 1,826 ms |
+| Wireframe roads | 278 | 360 | 323 ms |
+| Coastal water | 383 | 531,960 | 1,356 ms |
+| Sky | 383 | 531,960 | 1,325 ms |
+| Local vehicle | 198 | 531,960 | 1,886 ms |
+| None, closing control | 384 | 531,960 | 1,997 ms |
+
+These controls change the image. The readback can stall the browser and
+includes queued work. It was used only for diagnosis. The most useful
+finding is the cost of a specific asset fallback in the old test scene.
+The table cannot establish the cost of a fully loaded street or predict
+phone frame rates.
+
+Live roads now use shared opaque asphalt and concrete materials on the same
+filtered collision geometry until the visual model is available, including
+when a request fails. The editor and explicit collision views keep their
+existing visualization. The test in `frontend/tests/road-streaming-fallback.test.mjs`
+exercises model transitions and switching between live and editor views.
+
+A second pair of local processes used ordinary asynchronous submission and
+kept all visible groups enabled. Each settled on the same chase camera for
+19 consecutive renders with the road assets omitted. The median of 18
+render-start intervals was 1,642 ms with the old fallback and 571 ms with
+the solid fallback. Draw calls fell from 384 to 331, lines from 531,960 to
+360, and triangles rose from 381,406 to 470,006. Both replays returned to
+the cockpit with a connected, drivable vehicle. These are single runs on a
+software renderer. More than 98% of each sample's elapsed time was still
+between renderer return and the next render.
+
+### Reproducing the loaded-road audit
+
+The hosted workflow now materializes the three narrow and three wide road
+LODs used by Harbor Street. For the same setup locally, materialize the six
+Git LFS files under `frontend/public/models/roads/Road_Narrow_Oneway` and
+`frontend/public/models/roads/Road_Wide_Twoway`. Add `--road-models` to
+both the build and every replay of the command above, using the current
+commit for `--verify-production-ref`. Omit the flag in a separate clean
+build to exercise missing roads.
+
+The runner checks each road against the collision catalog, registers it
+in the browser release, and records its URL, byte count and digest. Reuse
+rejects a different road set. The GL observer counts actual model and fallback
+draws separately for each pass. The recorded exterior impact check requires
+visible road model submissions and zero fallback submissions on the last
+captured main pass. Early loading frames can still contain temporary surfaces.

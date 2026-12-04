@@ -306,3 +306,29 @@ test("covered program initialization follows its native handle to an uncovered w
   assert.deepEqual(f.calls.map(call => call.name), ["createProgram", "getProgramInfoLog", "drawArrays", "drawArrays"]);
   mesh.geometry.dispose(); mesh.material.dispose();
 });
+
+test("road counts require native submissions and separate a mirror fallback from loaded streets", t => {
+  const f = fixture(t), rear = new PerspectiveCamera(), target = {};
+  const geometry = new BufferGeometry(), material = new ShaderMaterial();
+  const [road, pending, wire, empty] = ["road-visual-surface", "road-fallback-surface", "road-collision-surface", "road-visual-markings"]
+    .map(name => Object.assign(new Mesh(geometry, material), { name }));
+  f.observe(f.renderer);
+  f.trace.marks.push({ phase: "fatal-impact-destruction" });
+  f.behavior.direct = (_camera, _scene, _geometry, _material, mesh) => {
+    if (mesh !== empty) f.gl.drawArrays(4, 0, 3);
+  };
+  f.behavior.render = (scene, camera) => {
+    if (camera === f.camera) {
+      f.setTarget(target);
+      f.renderer.render(scene, rear);
+      f.setTarget(null);
+    }
+    for (const mesh of camera === rear ? [pending, wire] : [road, empty])
+      f.renderer.renderBufferDirect(camera, scene, geometry, material, mesh, null);
+  };
+  f.renderer.render(f.scene, f.camera);
+  const [main, mirror] = f.snapshot().passes;
+  assert.deepEqual(main.roadDraws, { visual: 1, fallback: 0 });
+  assert.deepEqual(mirror.roadDraws, { visual: 0, fallback: 2 });
+  geometry.dispose(); material.dispose();
+});

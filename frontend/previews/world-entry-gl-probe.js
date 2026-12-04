@@ -171,7 +171,12 @@ function installGLAttribution(renderer) {
 			metric.calls++;
 			metric.ms += ms;
 			metric.maxMs = Math.max(metric.maxMs, ms);
-			if (weatherCallOwner?.pass === pass && name.startsWith("draw")) weatherCallOwner.nativeDraws++;
+			if (name.startsWith("draw")) {
+				if (weatherCallOwner?.pass === pass) weatherCallOwner.nativeDraws++;
+				const mesh = glDraws.get(glDraw)?.name;
+				if (mesh?.startsWith("road-visual-")) pass.roadDraws.visual++;
+				else if (mesh?.startsWith("road-fallback-") || mesh?.startsWith("road-collision-")) pass.roadDraws.fallback++;
+			}
 			if (name === "getProgramInfoLog") {
 				const program = glPrograms.get(glId(args[0]));
 				if (program) program.firstInfoLog ??= { at, ms, covered: worldCovered(), phase: phase() };
@@ -370,6 +375,7 @@ function installGLAttribution(renderer) {
 			uploads: [],
 			slowCalls: [],
 			slowDraws: [],
+			roadDraws: { visual: 0, fallback: 0 },
 			weatherDraws: [],
 			weatherDrawsDropped: 0,
 			newDraws: []

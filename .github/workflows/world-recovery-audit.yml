@@ -14,6 +14,9 @@ on:
       - 'frontend/scripts/recovery-native-trace.mjs'
       - 'frontend/scripts/compare-recovery-cadence.mjs'
       - 'frontend/tests/world-entry-*.test.mjs'
+      - 'frontend/tests/road-streaming-fallback.test.mjs'
+      - 'frontend/src/worldBuilder/roads/RoadMeshes.tsx'
+      - 'frontend/src/world/props/HarborStructures.tsx'
       - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
       - 'frontend/src/game/modes/tools/prepareDriverShaders.ts'
       - 'frontend/src/game/modes/tools/useDriverShaderPreparation.ts'
@@ -56,9 +59,15 @@ jobs:
       GIT_LFS_SKIP_SMUDGE: '1'
       RAYON_NUM_THREADS: '2'
     steps:
-      - name: Limit LFS retrieval to the existing audit fixtures
+      - name: Limit LFS retrieval to the driver, vehicle and Harbor street models
         run: |
-          git config --global lfs.fetchinclude 'frontend/public/models/vehicles/land/sports-cars/brz/model.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb,frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb'
+          fixtures=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${fixtures[*]}")
           git config --global lfs.fetchexclude ''
           {
             echo "AUDIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit"
@@ -105,18 +114,16 @@ jobs:
             echo 'run=true' >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify source revision and materialize only the four fixtures
+      - name: Verify source revision and materialize the selected fixtures
         run: |
           test "$(git rev-parse HEAD)" = "$AUDIT_HEAD_SHA"
           [[ "$AUDIT_BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
           if ! git cat-file -e "$AUDIT_BASELINE_SHA^{commit}"; then
             git fetch --no-tags --depth=1 origin "$AUDIT_BASELINE_SHA"
           fi
-          git lfs checkout \
-            frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
-            frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb \
-            frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb \
-            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          IFS=, read -ra fixtures <<< "$(git config --global --get lfs.fetchinclude)"
+          git lfs checkout "${fixtures[@]}"
+          # The runner verifies each road LOD against the road collision catalog.
           python3 - <<'PY'
           import hashlib
           from pathlib import Path
@@ -154,6 +161,7 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
+          tests/road-streaming-fallback.test.mjs
           tests/world-entry-*cadence*.test.mjs
           tests/world-entry-native-trace.test.mjs
           tests/weather-first-use-audit.test.mjs
@@ -185,7 +193,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
-          node frontend/scripts/audit-world-entry.mjs \
+          node frontend/scripts/audit-world-entry.mjs --road-models \
             --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
             --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
             --output "$AUDIT_OUTPUT" --build-only \
@@ -196,7 +204,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=768
         run: |
-          node frontend/scripts/audit-world-entry.mjs \
+          node frontend/scripts/audit-world-entry.mjs --road-models \
             --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
             --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
             --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
@@ -221,7 +229,7 @@ jobs:
             cp -a "$AUDIT_OUTPUT/web" "$output/web"
             cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
               "$AUDIT_OUTPUT/build-provenance.json" "$AUDIT_OUTPUT/source-verification.json" "$output/"
-            node frontend/scripts/audit-world-entry.mjs \
+            node frontend/scripts/audit-world-entry.mjs --road-models \
               --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
               --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
               --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
@@ -246,7 +254,7 @@ jobs:
             cp -a "$AUDIT_OUTPUT/web" "$output/web"
             cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
               "$AUDIT_OUTPUT/build-provenance.json" "$output/"
-            node frontend/scripts/audit-world-entry.mjs \
+            node frontend/scripts/audit-world-entry.mjs --road-models \
               --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
               --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
               --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
