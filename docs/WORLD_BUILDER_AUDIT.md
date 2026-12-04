@@ -25,8 +25,8 @@ Use 2 or 3 blocks per side. For lake and river settings, copy a preview from the
 ## Audit findings and remaining risks
 
 - **Placement.** Water tiles were excluded but the underlying Harbor seabed still pushed additions far offshore. The footprint now excludes both. A selected anchor is checked against neighboring objects, planned bounds and spawns. Preview overlays carefully because reference geometry outside the authored layout is not included.
-- **Connectivity.** Proximity alone cannot prove a route. The planner tries a bounded set of straight and curved approaches between existing junctions, checks obstructions, slope and water, then requires directed lane transitions across every new road segment in both directions. An incoming lake can have its hillside lowered at the approach. Already placed landscapes are protected, so a separate lake may need a manual approach.
-- **Diagnostics.** The diagram shows lane geometry and highlights proposed links. Exit warnings cover road-owning districts only. Two disconnected pairs can each have exits. A full network reachability check, explicit boundary connection points and automatic tunnel design are the next priorities.
+- **Connectivity.** Proximity alone cannot prove a route. The planner tries a bounded set of straight and curved approaches between existing junctions, checks obstructions, slope and water, then requires directed lane transitions across every new road segment in both directions. An incoming lake can have its hillside lowered at the approach. Only eligible unlocked mountain segments can be excavated on an existing landscape. Separate lakes may still need a manual approach.
+- **Diagnostics.** The diagram shows lane geometry and highlights proposed links. Exit warnings cover road-owning districts only. Two disconnected pairs can each have exits. A full network reachability check, explicit boundary connection points and multi-ridge tunnel design are the next priorities.
 - **Scale.** A chunk is an editable district in one project. All geometry still lives in the same layout. Profile several connected districts on phones before adding runtime streaming or unattended expansion. The city grid uses simple building volumes pending finished commercial assets.
 - **Validation.** Regression coverage includes a four-district expansion, blocked approaches, two-way shoreline links, independent road undo/redo, controller Back, storage and layout round trips. A lane check cannot measure vehicle handling or clearance for every vehicle.
 
@@ -38,7 +38,7 @@ Use **Generate → River Valley → Add to this map → East** on Harbor Loop to
 - The search samples road ends and junctions across the map. It tries cubic approaches with offsets on both sides and ranks them by length, a penalty for water exposure and a small turn penalty. A shorter bridge can win over a long detour. A route through a blocked ridge or low water crossing is rejected.
 - The deck follows distance along the curve. Each join shares a guardrail endpoint. The planner checks a 10% maximum grade and at least 2 m between the road surface and still water across the expanded water footprints. This is a road clearance check. It does not guarantee navigable headroom for boats or account for waves.
 - A proposed route must pass the driving graph in both directions. Mid-road crossings without junctions are rejected. The planner leaves existing districts intact and may thin incoming decorative trees and rocks to keep a new district under the live piece limit. Existing districts are never thinned to fit a manual link.
-- The default Harbor, Lake Aster and River Valley fixtures cover all eight side choices. Other seeds and hand-built districts may need a manually extended road, a different side or **Separate**. The search caps links at 1,600 m and does not excavate a new tunnel through existing mountains.
+- The default Harbor, Lake Aster and River Valley fixtures cover all eight side choices. Other seeds and hand-built districts may need a manually extended road, a different side or **Separate**. The search caps links at 1,600 m and allows one continuous mountain crossing per link.
 - Check the bridge from road level in both directions before racing. The regression fixtures cover a hill bypass, a pond detour, a narrow canal, a blocked ridge, a rotated water overlap, rail seams and undo. Physical steering, waves and mobile frame times need separate playtesting.
 
 ## What was blocking the edit
@@ -66,3 +66,13 @@ Select the original road-fence-kit.zip in **Install Road Fence Kit** once per br
 ## Reproducible checks
 
 From the frontend directory run `node --test --test-concurrency=1 tests/world-fence-placement.test.mjs tests/world-workspace.test.mjs tests/lake-aster.test.mjs tests/river-valley.test.mjs` and `npm run typecheck`. Public tests use generated triangles and synthetic ZIPs. Private archive import, visual fit, browser persistence and real-device performance require a separate check with the owner's archive.
+
+## Mountain crossings and modular highways
+
+District connections compare detours with a straight, dry pass through unlocked, solid mountain segments made of level boxes. The crossing needs clear approaches on both ends and can span up to 384 m. Low ridges get an open cut and taller ridges get walls and a roof. Check the proposed excavation in the link summary before applying. Undo restores the terrain with the road edit. Locked terrain stays protected.
+
+In **Connect → Tunnels & Cuts**, select **Highway** for a 72 m section with a 9 m roadway, shoulders and two-way paint. Choose a road cut, set turn and grade, preview the collision cut and apply. Switch to Tunnel for the next section. It starts at the previous endpoint with the exit heading and grade. Set a new turn for each section.
+
+Use **Install Tunnel System** with Tunnelsystem.obj, choose style A, B or C and optionally add a brick or concrete base-color tile. The finish wraps around the lining using generated coordinates. The selection applies across the editor on this browser. The original assets stay local and are excluded from world exports. Low detail and collision views use the portable structure. Fitting requires intact matching walls and roof, widths of 7–24 m and heights of 4–14 m. The road surface still supplies the driving geometry.
+
+Separate FBX modules and bridge imports remain future work. Four-lane road artwork needs matching lane geometry and junction transitions before use.

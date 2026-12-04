@@ -3,6 +3,7 @@ import { laneObstacles } from "../../navigation/lanes/laneObstacles.ts";
 import { parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeObjects } from "../document/layoutScopes.ts";
 import { terrainIndices, terrainPatch } from "../document/terrainGrid.ts";
+import { canCut, carvePass, mountainPass, type MountainPass } from "./mountainLink.ts";
 import { colliderBox } from "./excavation.ts";
 import { guardrailRun } from "./harborPieces.ts";
 import { landscapeRoad } from "./lakeAster.ts";
@@ -45,13 +46,17 @@ function alignment(a:V3,b:V3) {
   });
 }
 
-function bridge(path:V3[],id:string,water:LayoutObject[],compact:boolean) {
+function bridge(path:V3[],id:string,water:LayoutObject[],compact:boolean,pass:MountainPass|null) {
   const roads=landscapeRoad(path,id,()=>"District link");
   const extras:LayoutObject[]=[];
   const channels=water.filter(o=>o.piece==="excavated-water" || o.id.includes("vale-water-"));
   for (let i=1;i<path.length;i++) {
     const start=path[i-1],end=path[i],rise=end[1]-start[1],span=distance(start,end);
     if(Math.abs(rise)>.1*span) throw Error("Approach grade exceeds 10%.");
+    if(pass?.tunnel && i-1>=pass.first && i-1<=pass.last) {
+      roads[i-1].id=id+"-bore-"+(i-1)+"-floor";
+      continue;
+    }
     const level=waterSurfaceAt(water,end[0],end[2]);
     if (level!==null && end[1]-level<2) throw Error("The deck is too close to the water.");
     if (level!==null && i%4===0 && i<path.length-2 && waterSurfaceAt(channels,end[0],end[2])===null)
@@ -125,8 +130,13 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
   while([...groupIds].some(id=>id==="link-"+n || id.startsWith("link-"+n+"-"))) n++;
   const id="link-"+n;
   const blocked=laneObstacles(base.objects,new Set(),4.5,4.5);
+  const hills=base.objects.filter(canCut);
+  const fixed=hills.length ? laneObstacles(base.objects.filter(o=>!canCut(o)),new Set(),6.8,8) : blocked;
   const water=base.objects.filter(isWaterRegion);
   const wet=waterCheck(water);
+  // Harbor also has a sea plane beneath its dry land. The ordinary deck
+  // clearance check still applies to it, even on a mountain approach.
+  const wetCut=waterCheck(water.filter(o=>o.piece!=="coastal-water-visual" || !o.id.startsWith("sea-")));
   const candidates:{s:Approach;e:Approach;length:number;direct:boolean}[]=[];
   for(const s of starts) for(const e of ends) {
     const a=s.point,b=e.point,length=distance(a,b);
@@ -142,15 +152,19 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
   const obstacles=hard.map(o=>({o,r:Math.hypot(o.size[0],o.size[2])/2+6}));
   const junctions=graph.junctions.map(xyz);
   const segments=graph.lanes.map(({from,to}):[V3,V3]=>[junctions[from],junctions[to]]);
-  const choices:{path:V3[];length:number;crossing:number;cost:number;curved:boolean}[]=[];
+  const choices:{pass:MountainPass|null;path:V3[];length:number;crossing:number;cost:number;curved:boolean}[]=[];
   const point=([x,y,z]:V3)=>({x,y,z});
   function consider(path:V3[]|null,curved:boolean) {
     if(!path) return;
-    let length=0,crossing=0;
+    let length=0,crossing=0,needsCut=false;
     const a=path[0],b=path.at(-1)!;
     for(let i=1;i<path.length;i++) {
       const p=path[i-1],q=path[i],span=distance(p,q);
-      if(Math.abs(p[1]-q[1])>.1*span || blocked(point(p),point(q),"")) return;
+      if(Math.abs(p[1]-q[1])>.1*span) return;
+      if(blocked(point(p),point(q),"")) {
+        if(curved || !hills.length || fixed(point(p),point(q),"")) return;
+        needsCut=true;
+      }
       length+=span;
       crossing+=wet(p,q);
       if(!Number.isFinite(crossing)) return;
@@ -175,7 +189,10 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
       }
     }
     if(crossesRoad(path,segments)) return;
-    choices.push({path,length,crossing,curved,cost:length+crossing*1.5+(curved?5:0)});
+    const pass=needsCut?mountainPass(path,hills):null;
+    if(needsCut && (!pass || pass.points.slice(1).some((q,i)=>
+      fixed(point(pass.points[i]),point(q),"") || wetCut(pass.points[i],q)>0))) return;
+    choices.push({path,length,crossing,curved,pass,cost:length+crossing*1.5+(curved?5:0)+(pass?.cost??0)});
   }
   for(const {s,e} of candidates.filter(c=>c.direct).slice(0,120)) consider(alignment(s.point,e.point),false);
   // Preserve endpoint diversity so a long densely sampled river cannot crowd
@@ -205,11 +222,20 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
     }
   }
   let attempts=0;
-  for(const {path,length,crossing,curved} of choices.sort((a,b)=>a.cost-b.cost)) {
+  for(const {path,length,crossing,curved,pass} of choices.sort((a,b)=>a.cost-b.cost)) {
     if(++attempts>8) break;
-    const {roads,extras}=bridge(path,id,water,base.objects.length+length*.74>2048);
+    let cut:ReturnType<typeof carvePass>=null;
+    try {
+      if(pass) cut=carvePass(pass,id);
+    } catch(error) {
+      // A dense ridge can exceed the shape budget. Keep trying other approaches.
+      if(error instanceof Error && /Cut is too complex|exceeds 512 collision shapes after cutting/.test(error.message)) continue;
+      throw error;
+    }
+    if(pass && !cut) continue;
+    const {roads,extras}=bridge(path,id,water,base.objects.length+length*.74>2048,pass);
     const {objects,removed}=cutHills(base.objects,path,incoming?right:new Set());
-    const additions=[...roads,...extras];
+    const additions=[...roads,...extras,...(cut?.shell??[])];
     if(incoming && objects.length+additions.length>2048) {
       // Preserve existing work. Thin only the new generator's decorative pieces.
       const decor=objects.filter(o=>right.has(o.id) && (o.piece==="scenic-pine" || o.piece==="scenic-rock"));
@@ -218,10 +244,10 @@ export function linkDistricts(base:WorldLayout,from:string,to:string,incoming=fa
     }
     const groups=base.groups!.map(g=>removed.size?{...g,objectIds:g.objectIds.filter(key=>!removed.has(key))}:g);
     groups.push({id,kind:"block",parentId:to,name:"Road link "+n,objectIds:additions.map(o=>o.id)});
-    const doc=parseLayout({...base,groups,objects:[...objects.filter(o=>!removed.has(o.id)),...additions]});
+    const doc=parseLayout({...base,groups,objects:[...objects.filter(o=>!removed.has(o.id)).map(o=>cut?.retained.get(o.id)??o),...additions]});
     const lanes=buildDrivingMap(doc.objects),ids=roads.map(o=>o.id);
     if (!traversable(lanes,left,ids,right) || !traversable(lanes,right,ids.slice().reverse(),left)) continue;
-    return {base,doc,id,path,curved,crossing:Math.round(crossing),length:Math.round(length),removed:removed.size,from,to};
+    return {base,doc,id,path,curved,excavation:pass?{kind:pass.tunnel?"Tunnel":"Hillside cut",length:Math.round(pass.length),count:pass.touched.length}:null,crossing:Math.round(crossing),length:Math.round(length),removed:removed.size,from,to};
   }
   throw Error("No clear two-way approach. Try a different side or extend a road toward the other district.");
 }

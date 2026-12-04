@@ -1,3 +1,6 @@
+import {readTunnel,fitTunnel} from "../src/worldBuilder/tunnels/tunnelGeometry.ts";
+import {excavateRoute,presetPath} from "../src/worldBuilder/generation/excavation.ts";
+import {paintHighway} from "../src/worldBuilder/generation/lakeAster.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Zip, ZipPassThrough, strToU8, zipSync } from "fflate";
@@ -170,7 +173,7 @@ test("an existing hill or pond gets a smooth bypass with continuous rails, leavi
   }
 });
 
-test("bridge a clear canal, reject submerged spans, an impassable ridge and unplanned road crossings",()=>{
+test("bridge a clear canal, reject submerged spans, a locked ridge and unplanned road crossings",()=>{
   const canal=colliderBox("channel","excavated-water",[0,0,0],[9,.1,400],"#888888",0,false);
   const link=linkDistricts(gap(canal),"west","east");
   assert.ok(!link.curved && link.crossing>0);
@@ -179,8 +182,62 @@ test("bridge a clear canal, reject submerged spans, an impassable ridge and unpl
   const high={...canal,position:[0,4,0]};
   assert.throws(()=>linkDistricts(gap(high),"west","east"),/No clear/);
   const ridge=colliderBox("wall","mountain-segment-standard",[0,0,0],[30,20,500]);
+  ridge.locked=true;
   assert.throws(()=>linkDistricts(gap(ridge),"west","east"),/No clear/);
   const narrow={...high,size:[.5,.1,5],yaw:45,position:[1,4,4]};
   assert.equal(waterCheck([canal,narrow])([-7,5,0],[7,5,0]),Infinity);
   assert.ok(crossesRoad(link.path,[[[10,5,-80],[10,5,80]]]));
+});
+
+const sample=["v 0 0 -700","v 100 80 -700","v 50 110 -700",
+  ...["A","B","C"].flatMap(style=>["g Entrance"+style,"f 1 2 3","g Straight"+style,"f 1 2 3"])].join("\n");
+
+test("wide ridges get an undoable cut or covered road with a portable lane surface",()=>{
+  for(const height of [8,20]) {
+    const base=gap(colliderBox("wall","mountain-segment-standard",[0,0,0],[30,height,500]));
+    const initial=structuredClone(base),link=linkDistricts(base,"west","east");
+    assert.deepEqual(base,initial);
+    assert.equal(link.excavation.kind,height===20?"Tunnel":"Hillside cut");
+    assert.equal(link.excavation.count,1);
+    assert.notDeepEqual(link.doc.objects.find(o=>o.id==="wall").parts,initial.objects.at(-1).parts);
+    const saved=parseLayoutText(layoutJSON(link.doc));
+    const roofs=saved.objects.filter(o=>o.piece==="excavated-tunnel-roof");
+    assert.equal(roofs.length>0,height===20);
+    const result=fitTunnel(readTunnel(sample),saved.objects);
+    assert.equal(result.ends.length,roofs.length);
+    assert.equal(result.hidden.size,3*roofs.length);
+    assert.ok(result.geometry.attributes.position.array.every(Number.isFinite));
+  }
+});
+
+test("a water channel through a wide ridge prevents automatic excavation",()=>{
+  const base=gap(colliderBox("wall","mountain-segment-standard",[0,0,0],[30,20,500]));
+  base.objects.push(colliderBox("water","excavated-water",[0,0,0],[12,.1,500],"#888888",0,false));
+  assert.throws(()=>linkDistricts(base,"west","east"),/No clear/);
+});
+
+test("private styles fit graded highway turns and fall back on edited walls",()=>{
+  assert.throws(()=>readTunnel("garbage"),/Choose/);
+  assert.throws(()=>readTunnel(sample.replace("v 0","v NaN")),/Invalid/);
+  const points=presetPath(48,50,[0,0,0],0,4);
+  const {doc}=excavateRoute(emptyLayout("test"),{points,kind:"tunnel",width:9,height:7,depth:6,shoulder:1.5,resolution:2,rails:true,waterfall:false});
+  for(const road of doc.objects.filter(o=>o.piece==="excavated-road")) {
+    const slab=structuredClone(road.parts[0]);
+    paintHighway(road,9);
+    assert.deepEqual(road.parts[0],slab);
+    assert.equal(road.parts.length,5);
+    assert.ok(road.parts.slice(1).every(p=>p.rise===slab.rise && !p.solid));
+  }
+  const saved=parseLayoutText(layoutJSON(doc));
+  for(const style of ["A","B","C"]) {
+    const kit=readTunnel(sample,style);
+    const m=fitTunnel(kit,saved.objects);
+    assert.equal(m.ends.length,12);
+    assert.equal(m.geometry.attributes.uv.count,m.geometry.attributes.position.count);
+    assert.ok(m.geometry.attributes.uv.array.every(Number.isFinite));
+    assert.equal(fitTunnel(kit,saved.objects,m.ends[0].id).ends.length,11);
+    assert.equal(fitTunnel(kit,harborLoop().objects).ends.length,4);
+  }
+  saved.objects.find(o=>o.id.endsWith("-wall-left")).position[1]++;
+  assert.equal(fitTunnel(readTunnel(sample),saved.objects).ends.length,11);
 });
