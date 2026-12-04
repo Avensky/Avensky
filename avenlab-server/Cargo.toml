@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-avenlab-physics = { git = "https://github.com/Avensky/avenlab-physics.git", rev = "8286f6f7b5052c592635c4125b5893f9cf8f9b8e", version = "0.1.3" }
+avenlab-physics = { git = "https://github.com/Avensky/avenlab-physics.git", rev = "c473550e429f6e0794fa7a9761539d8ead7dcdbf", version = "0.1.4" }
 anyhow = "1"
 rand = "0.8"
 nalgebra = "0.32"

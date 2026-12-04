@@ -7,7 +7,7 @@ use crate::suspension_contact::{
     build_suspension_contact_with_collider, cast_wheel_ground, planar_wheel_basis,
     SuspensionContact,
 };
-use crate::aven_tire::{solve_step, ContactPatch, ControlInput, SolveContext, WheelId};
+use crate::aven_tire::{solve::solve_rotating, ContactPatch, ControlInput, SolveContext, WheelId};
 use crate::aven_tire::brush_lite::{solve_brush_lite, BrushLiteConfig};
 use crate::aven_tire::solve::assess_drive;
 use crate::aven_tire::steering::{approach_steer_angle, solve_steering, SteeringConfig};
@@ -156,6 +156,8 @@ impl PhysicsWorld {
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
+            let previous_lift = std::mem::take(&mut vehicle.water_lift);
+            if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
@@ -227,9 +229,11 @@ impl PhysicsWorld {
             vehicle.steering.fr = fr;
 
             let mut surfaces = [Surface::Firm; 4];
+            let mut radii = [0.; 4];
             let mut pavement_grade = [None; 4];
             for wheel in wheels.iter_mut() {
                 let id = WheelId::from_debug(&wheel.debug_id);
+                if !disabled { radii[id.index()] = wheel.radius; }
                 wheel.normal_force = 0.0;
                 let Some((support, mut contact)) = build_suspension_contact_with_collider(
                     wheel, &vehicle.steering, body_ro, &self.query_pipeline,
@@ -373,11 +377,22 @@ impl PhysicsWorld {
                         Surface::Sand => 0.04,
                         Surface::Mud => 0.14,
                     };
-                    let water = grade.map_or(0., |slope| crate::weather::pavement::loss(
-                        self.runoff, contact.hit_point, slope, rain, contact.v_long));
+                    let depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
+                        self.runoff, contact.hit_point, slope, rain));
+                    let water = crate::weather::pavement::loss(depth, contact.v_long);
+                    let i = contact.wheel.index();
+                    vehicle.water_lift[i] = crate::weather::pavement::lift(
+                        previous_lift[i], depth, contact.v_long, contact.normal_force / fz_ref.max(1.), dt);
                     contact.mu_long *= 1.0 - loss - water;
                     contact.mu_lat *= 1.0 - 0.75 * loss - water;
                 }
+                let index = contact.wheel.index();
+                if !exposed && previous_lift[index] > 0. {
+                    vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
+                }
+                let support = 1. - vehicle.water_lift[index];
+                contact.mu_long *= support;
+                contact.mu_lat *= support;
                 if !matches!(surface, Surface::Firm) {
                     let tire = surface.tire_response(vehicle.config.all_terrain_tires);
                     contact.mu_long *= tire.drive_grip;
@@ -413,7 +428,7 @@ impl PhysicsWorld {
                 || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
             let tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
-            } else {solve_step(&ctx, &assisted, &mut contacts).impulses};
+            } else {solve_rotating(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors).impulses};
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);
             vehicle.cockpit.observe_traction(dt, traction.grounded, slipping_drive, vehicle.powertrain.running);
@@ -431,7 +446,8 @@ impl PhysicsWorld {
                             && patch.tire_state == crate::aven_tire::state::TireState::Lock)
                             || (control.handbrake >= 0.65 && !patch.wheel.is_front());
                         let (age, intensity) = skid_sample(previous_skid[index], dt,
-                            patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked);
+                            patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
+                            vehicle.rotors[index].slip_speed(wheel.radius));
                         vehicle.cockpit.skid_seconds[index] = age;
                         wheel.skid_intensity = intensity;
                     }
@@ -575,11 +591,12 @@ impl PhysicsWorld {
                     hit_point.unwrap_or(center),
                 );
                 let (v_long, v_lat) = kinematics::slip_components(velocity, forward, side);
-                if wheel.grounded { wheel.wheel_speed = v_long / wheel.radius.max(0.001); }
+                if wheel.grounded {
+                    let index = WheelId::from_debug(&wheel.debug_id).index();
+                    let slip = vehicle.rotors[index].slip_speed(wheel.radius);
+                    wheel.wheel_speed = (v_long + slip) / wheel.radius.max(0.001);
+                }
                 let slip_angle = v_lat.atan2(v_long.abs().max(0.1));
-                // Grounded speed is assigned v_long/radius, so this visual slip
-                // ratio is normally zero by construction. It cannot diagnose
-                // real wheelspin; a rotational wheel inertia model is absent.
                 let slip_ratio = (wheel.wheel_speed * wheel.radius - v_long) / v_long.abs().max(1.0);
 
                 if ray_debug {
@@ -703,6 +720,7 @@ mod tests {
             vehicle_flags: VehicleStateFlags::ENGINE_ON, player_flags: 0,
             powertrain: Powertrain::new(BRZ.resources),
             cockpit: crate::cockpit::Cockpit::default(),
+            rotors: Default::default(), water_lift: [0.; 4],
         });
         world.query_pipeline.update(&world.colliders);
         world.refresh_vehicle_wheel_snapshots();
@@ -777,19 +795,18 @@ mod drafting_tests {
     }
 }
 
-// Grounded wheel speed is reconstructed from the road. Torque demand and
-// TCS limiting cannot prove wheelspin. Use road-relative scrub and braking
-// evidence only, independently of launch-assist recovery and the TCS lamp.
+// Require sustained contact evidence independent of torque requests and the assist lamp.
 fn skid_sample(previous: f32, dt: f32, grounded: bool, load: f32,
-    long: f32, lateral: f32, locked: bool) -> (f32, f32) {
+    long: f32, lateral: f32, locked: bool, spin: f32) -> (f32, f32) {
     if !grounded || load < 100. || !dt.is_finite() || dt <= 0. || dt > 0.1
-        || !long.is_finite() || !lateral.is_finite() || !load.is_finite() {
+        || !long.is_finite() || !lateral.is_finite() || !spin.is_finite() || !load.is_finite() {
         return (0., 0.);
     }
     // Require both meaningful lateral speed and a slip angle above ~7 degrees.
     let scrub = (lateral.abs() - 1.4_f32.max(long.abs() * 0.12)) / 4.;
     let braking = if locked { (long.abs() - 2.) / 6. } else { 0. };
-    let strength = scrub.max(braking).clamp(0., 1.);
+    let burnout = (spin.abs() - 3.5_f32.max(long.abs() * 0.20)) / 10.;
+    let strength = scrub.max(braking).max(burnout).clamp(0., 1.);
     if strength < 0.1 { return (0., 0.); }
     let age = (previous + dt).min(crate::cockpit::SKID_CONFIRM_S);
     (age, if age >= crate::cockpit::SKID_CONFIRM_S { strength } else { 0. })
@@ -811,7 +828,7 @@ mod skid_effect_tests {
 
     #[test]
     fn scrub_must_persist_on_one_loaded_wheel_and_stops_immediately() {
-        let sample = |age, long, side, lock| skid_sample(age, 0.01, true, 3000., long, side, lock);
+        let sample = |age, long, side, lock| skid_sample(age, 0.01, true, 3000., long, side, lock, 0.);
         let mut age = 0.;
         for i in 1..=8 {
             let (next, mark) = sample(age, 15., 4., false);
@@ -821,8 +838,8 @@ mod skid_effect_tests {
         for (speed, side) in [(0.,0.), (15.,0.5), (50.,3.)] {
             assert_eq!(sample(age,speed,side,false),(0.,0.));
         }
-        assert_eq!(skid_sample(age,0.01,false,3000.,15.,4.,false),(0.,0.));
-        assert_eq!(skid_sample(age,0.01,true,20.,15.,4.,false),(0.,0.));
+        assert_eq!(skid_sample(age,0.01,false,3000.,15.,4.,false,0.),(0.,0.));
+        assert_eq!(skid_sample(age,0.01,true,20.,15.,4.,false,0.),(0.,0.));
         assert_eq!(sample(age,0.,0.,true),(0.,0.));
         assert_eq!(sample(age,-15.,0.,true).1,1.);
     }

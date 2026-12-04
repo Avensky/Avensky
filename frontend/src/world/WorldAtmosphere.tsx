@@ -16,6 +16,7 @@ import { LandTornado } from "./LandTornado";
 import { surfaceWeatherAt, tornadoSite } from "./tornadoTrack";
 import { Waterspout } from "./Waterspout";
 import { WeatherSky } from "./WeatherSky";
+import { runoffFor, waterfallMist } from "./roadWater";
 import { visibilityAt, waterDatum } from "./visibility";
 import { WorldRain, type RainMesh } from "./WorldRain";
 import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
@@ -78,6 +79,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const key = useRef<DirectionalLight>(null);
   const ambient = useRef<HemisphereLight>(null);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
+  const fall = useMemo(() => runoffFor(map), [map]);
   const datum = useMemo(() => waterDatum(waters), [waters]);
   const visibility = useRef<ReturnType<typeof visibilityAt> | null>(null);
   const surfaceFog=useMemo(()=>new Fog(sky.horizon,sky.fogNear,sky.fogFar),[sky]);
@@ -134,7 +136,8 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
       visibility.current = visibilityAt(camera.position.y, datum, weather,
-        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar), weather.basin);
+        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar), weather.basin,
+        waterfallMist(fall, x, camera.position.y, z, weather));
       scene.fog.near = visibility.current.near;
       scene.fog.far = visibility.current.far;
       daylight(scene.fog.color, weather.cloud);

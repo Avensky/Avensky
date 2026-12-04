@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import harbor from '../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json' with { type: 'json' };
-import { runoffFor, runoffDepth, runoffField } from '../src/world/roadWater.ts';
+import { visibilityAt } from "../src/world/visibility.ts";
+import { waterfallMist, runoffFor, runoffDepth, runoffField } from '../src/world/roadWater.ts';
 import { TireSprayPool } from '../src/world/tireSprayPool.ts';
 import { checkWeatherGl, webGL } from './helpers/weatherGl.mjs';
 
@@ -36,4 +37,22 @@ test('rendered runoff matches spray at the crossing, edges and lower level', web
     return [...render(points.length,1)];
   });
   points.forEach((p,i) => assert.ok(Math.abs(pixels[i*4]/255-runoffDepth(fall,...p)) < .005));
+});
+
+test('mist follows the wind across the crest without reaching the road below', () => {
+  const clear = { windX:0, windZ:0, rain:0, fog:0, cloud:0 };
+  const storm = { ...clear, rain:1, fog:.7 };
+  const sample = (x,y,z,w=clear) => waterfallMist(fall,x,y,z,w);
+  const mist = sample(-610,22.4,-7);
+  assert.ok(mist > 0 && mist < sample(-610,22.4,-7,storm));
+  assert.ok(sample(-610,22.4,-3,{...clear,windZ:10}) > sample(-610,22.4,-3,{...clear,windZ:-10}));
+  for (const p of [[-610,0,-7],[-610,30,-7],[-631,22,-7],[-610,22,13],[-600,22,-7]]) {
+    assert.equal(sample(...p),0);
+  }
+  assert.equal(waterfallMist(null,-610,22,-7,clear),0);
+  for (const weather of [clear,storm]) {
+    const sight = m => visibilityAt(22,0,weather,30,900,.2,m);
+    assert.ok(sight(mist).near < 8);
+    assert.ok(sight(mist).far < sight(0).far && sight(mist).far > 60);
+  }
 });
