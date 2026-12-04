@@ -52,6 +52,15 @@ type CadenceProbe = {
 const cadence = deathAudit && options.has("frame_cadence")
   ? (window as Window & { auditCadence?: CadenceProbe }).auditCadence : undefined;
 if (options.has("frame_cadence") && !cadence) throw Error("The frame cadence probe must be installed before the audit");
+type TouchProbe = {
+  bind(readContext: (submittedCamera?: THREE.Camera) => unknown): void;
+  frame(covered: boolean, submittedCamera: THREE.Camera): void;
+  finish(render: number): void;
+  dispose(): void;
+};
+const touchProbe = deathAudit && options.has("touch_orbit")
+  ? (window as Window & { auditTouch?: TouchProbe }).auditTouch : undefined;
+if (options.has("touch_orbit") && !touchProbe) throw Error("The touch probe must be installed before the audit");
 const weatherFirstUseReplay = deathAudit && options.has("weather_first_use");
 let probePhase = "world-loading", heartbeat = 0;
 const probeMarks = [{ phase: probePhase, at: performance.now() }];
@@ -130,6 +139,14 @@ let wreckPose: { position: number[]; rotation: number[] } | undefined;
 const start = performance.now();
 let latest: { scene: THREE.Scene; camera: THREE.Camera; renderer: THREE.WebGLRenderer } | undefined;
 let renderCount = 0;
+touchProbe?.bind(submittedCamera => {
+  if (!latest) return null;
+  const rootState = getRootState(latest.scene);
+  return { camera: submittedCamera ?? rootState?.camera ?? latest.camera, controls: rootState?.controls, canvas: latest.renderer.domElement,
+    render: renderCount, scene: latest.scene.uuid, mode: game.getState().camera, defeated: entity.health.defeated,
+    body: entity.position, connected: network.getState().connected, tick: network.getState().tick,
+    visible: document.visibilityState === "visible", loading: ui.getState().isModeLoading, overlay: ui.getState().overlay };
+});
 cadence?.bind(() => probePhase);
 const stopBefore = cadence && addEffect(stamp => cadence.beginLoop(stamp, latest && getRootState(latest.scene)));
 const stopAfter = cadence && addAfterEffect(() => cadence.endLoop());
@@ -230,6 +247,7 @@ THREE.Scene.prototype.onAfterRender = function (...args) {
     const sample = renderSamples.at(-1);
     if (sample?.render === renderCount) sample.finishedAt = performance.now();
     cadence?.sceneEnd();
+    touchProbe?.finish(renderCount);
     if (renderWaiters.size) for (const waiter of renderWaiters) {
       if (renderCount < waiter.target) continue;
       renderWaiters.delete(waiter);
@@ -246,6 +264,7 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
     renderCount++;
     cadence?.scene(renderCount);
     const covered = Boolean(document.querySelector("[data-world-cover]"));
+    touchProbe?.frame(covered, camera);
     const currentFrame = { render: renderCount, screen: ui.getState().screen,
       covered, mode: game.getState().camera, camera: camera.position.toArray(), body: [...entity.position],
       eye: readDriverEye(entity.id, "brz"), fullModel: useDriverCockpit.getState().instruments };
@@ -356,8 +375,19 @@ function readAuditState() {
 Object.assign(window, { audit: {
   state: cadence?.timed("state", readAuditState) ?? readAuditState,
   renderCount: () => renderCount,
+  touchRoads() {
+    if (!touchProbe || !latest) throw Error("Road context requires a mounted touch replay");
+    let visual = 0, fallback = 0;
+    latest.scene.traverseVisible(object => {
+      if (!(object as THREE.Mesh).isMesh) return;
+      if (object.name.startsWith("road-visual-")) visual++;
+      else if (object.name.startsWith("road-fallback-") || object.name.startsWith("road-collision-")) fallback++;
+    });
+    return { world: network.getState().room_id, map: world.getState().map?.map_id,
+      scene: latest.scene.uuid, render: renderCount, visual, fallback };
+  },
   waitForRenders(count: number) {
-    if (!cadence || !Number.isSafeInteger(count) || count < 1) throw Error("Expected a positive cadence render count");
+    if ((!cadence && !touchProbe) || !Number.isSafeInteger(count) || count < 1) throw Error("Expected a positive cadence render count");
     return new Promise<{ render: number; at: number }>((resolve, reject) => {
       const target = renderCount + count;
       const checkMs = 120_000, deadline = performance.now() + 3 * checkMs;
@@ -392,7 +422,7 @@ Object.assign(window, { audit: {
   },
   drift(value: number) { if (deathAudit) drift = Math.max(-2, Math.min(2, Number.isFinite(value) ? value : 0)); },
   cadenceWreckPose() {
-    if (!cadence || !wreckPose || entity.health.defeated || drift !== 0)
+    if ((!cadence && !touchProbe) || !wreckPose || entity.health.defeated || drift !== 0)
       throw Error("Replaying the measured wreck pose requires a recovered stationary driver");
     entity = { ...entity, position: [...wreckPose.position], rotation: [...wreckPose.rotation], speed: 0 };
     snapshot();
@@ -428,7 +458,7 @@ Object.assign(window, { audit: {
       health: { ...entity.health, hp: 0, defeated: true, disabled_reason: "combat",
         respawn_remaining_s: 12, damage_seq: entity.health.damage_seq + 1,
         last_damage: entity.health.hp, last_damage_kind: "impact", deaths: entity.health.deaths + 1 } };
-    if (cadence) wreckPose = { position: [...entity.position], rotation: [...entity.rotation] };
+    if (cadence || touchProbe) wreckPose = { position: [...entity.position], rotation: [...entity.rotation] };
     snapshot();
   },
   recovery(seconds: number) {
@@ -454,7 +484,7 @@ Object.assign(window, { audit: {
       waiter.reject(Error("Frame cadence audit disposed"));
     }
     renderWaiters.clear();
-    stopBefore?.(); stopAfter?.(); cadence?.dispose();
+    stopBefore?.(); stopAfter?.(); cadence?.dispose(); touchProbe?.dispose();
     clearInterval(timer); cancelAnimationFrame(heartbeat); longTaskObserver?.disconnect(); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
     THREE.Scene.prototype.onAfterRender = originalAfterRender;
     if (deathAudit) { THREE.InstancedMesh.prototype.setMatrixAt = originalSetMatrix; THREE.InstancedMesh.prototype.setColorAt = originalSetColor; }

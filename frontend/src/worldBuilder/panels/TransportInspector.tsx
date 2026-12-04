@@ -26,11 +26,13 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
   const graph=useMemo(()=>buildDrivingMap(doc.objects),[doc.objects]);
   const itinerary=useMemo(()=>layoutCircuit(doc),[doc]);
   const track=useMemo(()=>itinerary?bindCircuit(graph,doc.objects,itinerary):null,[graph,doc.objects,itinerary]);
-  const course=useMemo(()=>track?pilotCourse(track):null,[track]);
+  const [paced,setPaced]=useState(false);
+  const course=useMemo(()=>track?pilotCourse(track,paced):null,[track,paced]);
   const [layer,setLayer]=useState("all"), [running,setRunning]=useState(false), [report,setReport]=useState("");
   const [level,setLevel]=useState("all");
   const [draft,setDraft]=useState<Lots>(null);
   const marker=useRef<SVGPathElement>(null);
+  const readout=useRef<HTMLSpanElement>(null);
   const [previewDocument, setPreviewDocument] = useState(doc);
   if (previewDocument !== doc) {
     setPreviewDocument(doc);
@@ -41,18 +43,26 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
   useEffect(()=>{
     if(!course || !running || !marker.current) return;
     const car=startPilot(course), pin=marker.current;
-    let metres=0, time=0, last=0, frame=0;
+    let metres=0, time=0, last=0, frame=0, peak=0, nextUpdate=0, pending=0;
     function tick(now:number) {
       const elapsed=last?Math.min((now-last)/1000,.1):0; last=now;
       // Four times simulation speed while fixed small steps keep the preview reproducible.
-      for(let remaining=elapsed*4;remaining>1e-8;) {
-        const dt=Math.min(1/60,remaining);remaining-=dt;
+      pending+=elapsed*4;
+      const dt=1/60;
+      while(pending>=dt) {
+        pending-=dt;
         const ctrl=driveLane(course!,car,metres);metres=ctrl.metres;time+=dt;
         if(ctrl.finished || time>240) {
-          setReport(ctrl.finished?"Lap complete · "+time.toFixed(1)+" s":"Driver stopped before the finish");
+          const result = ctrl.finished ? "Lap complete · "+time.toFixed(1)+" s" : "Driver stopped before the finish";
+          setReport(course!.pace ? result+" · "+Math.round(peak*3.6)+" km/h peak" : result);
           setRunning(false);return;
         }
         previewStep(car,ctrl,dt);
+        peak=Math.max(peak,car.speed);
+      }
+      if(readout.current && now>=nextUpdate) {
+        readout.current.textContent=Math.round(car.speed*3.6)+" km/h · "+Math.round(metres)+" m";
+        nextUpdate=now+100;
       }
       pin.setAttribute("transform",`translate(${car.x} ${car.z}) rotate(${-car.yaw*180/Math.PI})`);
       frame=requestAnimationFrame(tick);
@@ -92,15 +102,21 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
       <path d={paths.road.join("")} fill="none" stroke="#96b2c7" strokeWidth="1.25"/>
       <path d={paths.arrows.join("")} fill="none" stroke="#c2d7e6" strokeWidth="1"/>
       <path d={paths.trolley.join("")} fill="none" stroke="#6bd9ba" strokeWidth="3"/>
-      {track && layer!=="trolley" && level!=="above" && level!=="below" && <><polyline points={linePoints(track.points)} fill="none" stroke="#edb767" strokeWidth="2.8"/>
-        <circle cx={track.points[0].x} cy={track.points[0].z} r="4" fill="#fff"/></>}
+      {track && layer!=="trolley" && level!=="above" && level!=="below" && <><polyline points={linePoints(track.points)} fill="none" stroke={course?.pace?"#6fe2c2":"#edb767"} vectorEffect="non-scaling-stroke" strokeWidth="2"/>
+        {course?.pace && <path d={course.pace.braking} fill="none" stroke="#ff715f" vectorEffect="non-scaling-stroke" strokeWidth="3" strokeLinecap="round"/>}
+        <circle cx={track.points[0].x} cy={track.points[0].z} r="7" fill="#fff"/></>}
       {draft && level!=="above" && level!=="below" && draft.map(o=><rect key={o.id}
         x={-o.size[0]/2} y={-o.size[2]/2} width={o.size[0]} height={o.size[2]}
         transform={`translate(${o.position[0]} ${o.position[2]}) rotate(${-o.yaw})`}
         fill={o.piece==="housing-plot"?"#efba67":"#83b793"}><title>{o.name}</title></rect>)}
-      {running && layer!=="trolley" && level!=="above" && level!=="below" && <path ref={marker} d="M0 8l-5 -10h10z" fill="white" stroke="#222" strokeWidth="1"/>}
+      {running && layer!=="trolley" && level!=="above" && level!=="below" && <path ref={marker} d="M0 18l-13 -29 13 6 13 -6z" fill="white" stroke="#111c28" strokeWidth="3"/>}
     </svg>}
     <p>{graph.lanes.length} directed lanes{track && " · "+(track.metres/1000).toFixed(2)+" km"}</p>
+    {course && <label>Test pace <select value={paced?"fast":"standard"} onChange={e=>{
+      setPaced(e.target.value==="fast");setRunning(false);setReport("");setLayer("road");setLevel("all");
+    }}><option value="standard">Standard</option><option value="fast">Fast lap</option></select></label>}
+    {course?.pace && layer!=="trolley" && level!=="above" && level!=="below" && <p className="le-pace-key">Braking zones · Dry preview</p>}
+    {running && course?.pace && <span className="le-pace-speed" ref={readout}/>}
     {course && <button aria-pressed={running} onClick={()=>{setReport("");setLayer("road");setLevel("all");setRunning(!running);}}>{running?"Stop test driver":"Run test lap"}</button>}
     {!track && itinerary && <p role="status">Circuit disconnected. Check the starting grid, roads, tunnels and bridges.</p>}
     {report && <output aria-live="polite">{report}</output>}
