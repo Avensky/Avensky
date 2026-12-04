@@ -154,12 +154,18 @@ test("Vesper's loaded authored iris bypasses its native normal while preserving 
   const atlas = trackedTexture(), normal = trackedTexture(), roughness = trackedTexture(), ao = trackedTexture();
   const iris = new MeshStandardMaterial({ map: atlas, normalMap: normal, roughnessMap: roughness, aoMap: ao,
     roughness: .84, metalness: 0, aoMapIntensity: .7 }); iris.name = "MAT_Details";
-  const cornea = new MeshStandardMaterial({ opacity: .8, envMapIntensity: 1.2 }); cornea.name = "MAT_Cornea";
+  const cornea = new MeshStandardMaterial({ transparent: true, opacity: .12, roughness: .08, envMapIntensity: 1.2 }); cornea.name = "MAT_Cornea";
   const apply = face.prepareVillagerFaceColors([iris, cornea], true);
   const standardShader = () => ({ uniforms: {}, vertexShader: ShaderLib.standard.vertexShader,
     fragmentShader: ShaderLib.standard.fragmentShader });
   const shader = standardShader();
   iris.onBeforeCompile(shader);
+  const shellShader = standardShader();
+  cornea.onBeforeCompile(shellShader);
+  assert.equal(shellShader.uniforms.authoredEyeStrength, shader.uniforms.authoredEyeStrength,
+    "The cornea switches together with the iris on load, dye, and restore");
+  assert.match(shellShader.fragmentShader, /if \(authoredEyeStrength > 0\.0\) \{[\s\S]*?diffuseColor\.a = clamp\(max3\(totalSpecular\), 0\.0, 1\.0\);/,
+    "Only a loaded named eye replaces the pale diffuse layer with scene reflections");
   assert.ok(Math.abs(shader.uniforms.authoredEyeFront.value - .0855) < 1e-10);
   assert.equal(shader.uniforms.authoredEyeNormalStrength.value, 1);
   const correction = shader.fragmentShader.indexOf("float authoredNormalMask");
@@ -196,7 +202,7 @@ test("Vesper's loaded authored iris bypasses its native normal while preserving 
   apply({ ...look("obsidian"), iris: "#101014" });
   assert.equal(shader.uniforms.authoredEyeStrength.value, 0);
   assert.equal(shader.uniforms.faceTint.value.getHexString(), "101014");
-  assert.ok(cornea.opacity < .2);
+  assert.ok(cornea.opacity < nativeCornea.opacity);
   unchangedAtlas();
   apply(look("dorian-eye-17"));
   assert.equal(shader.uniforms.authoredEyeStrength.value, 0, "A pending texture cannot alter the native normal");
@@ -204,7 +210,7 @@ test("Vesper's loaded authored iris bypasses its native normal while preserving 
   assert.equal(shader.uniforms.authoredEyeStrength.value, 1);
   assert.equal(shader.uniforms.authoredEyeMap.value.colorSpace, SRGBColorSpace);
   unchangedAtlas();
-  assert.equal(cornea.opacity, .8);
+  assert.equal(cornea.opacity, .12);
   assert.equal(cornea.envMapIntensity, 1.2);
   const authored = shader.uniforms.authoredEyeMap.value;
   let authoredDisposals = 0;
