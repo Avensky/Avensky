@@ -4,11 +4,13 @@ import { Zip, ZipPassThrough, strToU8, zipSync } from "fflate";
 import { previewChunk, readChunkPlan } from "../src/worldBuilder/generation/chunkPlan.ts";
 import { linkDistricts } from "../src/worldBuilder/generation/districtLink.ts";
 import { Vector3 } from "three";
-import { addPiece, emptyLayout, parseLayoutText, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
+import { addPiece, emptyLayout, parseLayout, parseLayoutText, layoutJSON } from "../src/worldBuilder/document/layoutDocument.ts";
 import { scopeBounds } from "../src/worldBuilder/document/layoutScopes.ts";
 import { harborLoop, harborLoopMap } from "../src/worldBuilder/generation/harborLoop.ts";
 import { guardrail } from "../src/worldBuilder/generation/harborPieces.ts";
-import { lakeAster } from "../src/worldBuilder/generation/lakeAster.ts";
+import { waterCheck, crossesRoad } from "../src/worldBuilder/generation/linkCurves.ts";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
+import { lakeAster, landscapeRoad } from "../src/worldBuilder/generation/lakeAster.ts";
 import { riverValley } from "../src/worldBuilder/generation/riverValley.ts";
 import { placeLandscape, sides } from "../src/worldBuilder/generation/landscapePlacement.ts";
 import { fenceShapes, straight } from "../src/worldBuilder/fences/catalog.ts";
@@ -111,17 +113,74 @@ test("reusable plans grow a chain of uniquely named, linked city districts",()=>
   assert.ok(doc.objects.length<=2048);
 });
 
-test("shoreline approaches clear the seabed, preserve Harbor and reject blocked sides",()=>{
+test("shoreline approaches connect all four sides of both default layouts within the live piece budget",()=>{
   const base=harborLoop();
   for(const source of [lakeAster(),riverValley()]) {
-    for(const side of ["North","South","East"]) {
+    for(const side of sides) {
       const p=placeLandscape(base,source,side);
       const join=()=>linkDistricts(p.doc,"harbor-district",p.id,true);
-      if(side==="East") {assert.throws(join,/No clear/);continue;}
+
       const link=join();
-      assert.ok(link.length<350);
+      assert.equal(link.curved,side==="East" || side==="West");
+      assert.ok(link.doc.objects.length<=2048);
+      assert.ok(link.crossing>0);
+      assert.ok(link.length<(link.curved?1000:350));
+      assert.equal(parseLayoutText(layoutJSON(link.doc)).objects.length,link.doc.objects.length);
+      for(let i=1;i<link.path.length;i++){
+        const a=link.path[i-1],b=link.path[i];
+        assert.ok(Math.abs(b[1]-a[1])<=.1*Math.hypot(a[0]-b[0],a[2]-b[2]));
+      }
       assert.deepEqual(link.doc.objects.slice(0,base.objects.length),base.objects);
       assert.deepEqual(link.doc.spawns,base.spawns);
     }
   }
+});
+
+function gap(obstacle) {
+  const a=landscapeRoad([[-140,5,0],[-100,5,0]],"a",()=>"A");
+  const b=landscapeRoad([[100,5,0],[140,5,0]],"b",()=>"B");
+  return parseLayout({...emptyLayout("coastal_district"),objects:[...a,...b,obstacle],spawns:[],
+    groups:[a,b].map((r,i)=>({kind:"district",id:i?"east":"west",name:i?"East":"West",parentId:null,objectIds:r.map(o=>o.id)}))});
+}
+
+test("an existing hill or pond gets a smooth bypass with continuous rails, leaving both districts intact",()=>{
+  for(const piece of ["mountain-segment-standard","excavated-water"]) {
+    const hill=piece.startsWith("mountain");
+    const base=gap(colliderBox("obstacle",piece,[0,0,0],[50,hill?36:.1,60],"#888888",0,hill));
+    const before=structuredClone(base);
+    const link=linkDistricts(base,"west","east");
+    assert.deepEqual(base,before);
+    assert.deepEqual(link.doc.objects.slice(0,base.objects.length),before.objects);
+    assert.ok(link.curved && link.length>200 && link.crossing===0);
+    assert.deepEqual(linkDistricts(base,"west","east").path,link.path);
+    for(const [x,,z] of link.path) if(Math.abs(x)<30) assert.ok(Math.abs(z)>34.5);
+    for(const side of [-1,1]) {
+      let last;
+      for(let i=2;i<link.path.length-1;i++) {
+        const panels=link.doc.objects.filter(o=>o.id.startsWith("link-1-rail-"+i+"-"+side+"-"));
+        assert.ok(panels.length);
+        for(const rail of panels){
+          const [x,,z]=rail.position,angle=rail.yaw*Math.PI/180;
+          const dx=Math.cos(angle)*rail.size[0]/2,dz=-Math.sin(angle)*rail.size[0]/2;
+          if(last) assert.ok(Math.hypot(x-dx-last[0],z-dz-last[1])<.001);
+          last=[x+dx,z+dz];
+        }
+      }
+    }
+  }
+});
+
+test("bridge a clear canal, reject submerged spans, an impassable ridge and unplanned road crossings",()=>{
+  const canal=colliderBox("channel","excavated-water",[0,0,0],[9,.1,400],"#888888",0,false);
+  const link=linkDistricts(gap(canal),"west","east");
+  assert.ok(!link.curved && link.crossing>0);
+  assert.equal(link.length,200);
+  assert.ok(!link.doc.objects.some(o=>o.piece==="bridge-pier"));
+  const high={...canal,position:[0,4,0]};
+  assert.throws(()=>linkDistricts(gap(high),"west","east"),/No clear/);
+  const ridge=colliderBox("wall","mountain-segment-standard",[0,0,0],[30,20,500]);
+  assert.throws(()=>linkDistricts(gap(ridge),"west","east"),/No clear/);
+  const narrow={...high,size:[.5,.1,5],yaw:45,position:[1,4,4]};
+  assert.equal(waterCheck([canal,narrow])([-7,5,0],[7,5,0]),Infinity);
+  assert.ok(crossesRoad(link.path,[[[10,5,-80],[10,5,80]]]));
 });
