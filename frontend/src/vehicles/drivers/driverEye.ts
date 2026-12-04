@@ -1,4 +1,4 @@
-import type { Mesh } from "three";
+import type { Mesh, PerspectiveCamera } from "three";
 import type { CameraPoint } from "../../utils/starterDriverCamera";
 import { canonicalVehicleId } from "../vehicleIdentity.ts";
 
@@ -18,7 +18,9 @@ export function readDriverEye(actorId: string, vehicle: string | null | undefine
   return eye?.vehicle === canonicalVehicleId(vehicle) ? eye.position : undefined;
 }
 
-type RestoreHead = <T>(render: () => T) => T;
+/** The renderer replaces its resource cache on WebGL context restoration. */
+export type RearDriverView = { camera: PerspectiveCamera; resources: object };
+type RestoreHead = <T>(render: () => T, rear?: RearDriverView) => T;
 /** The current seated rig owns both its mirror mask and its selected head
  * surfaces. Registration identity changes when that rig is replaced. */
 export type DriverHeadView = {
@@ -38,9 +40,9 @@ export function readDriverHeadView(actorId: string) {
   return headViews.get(actorId);
 }
 
-/** A mirror render sees authored head/hair visibility. Always restore the
- * first-person mask, including when the secondary render throws. */
-export function withDriverHeadVisible<T>(actorId: string, render: () => T): T {
+/** Restore authored head/hair for secondary views. Only the exterior sensor
+ * may then skip a fully offscreen seated rig. Both masks unwind on errors. */
+export function withDriverHeadVisible<T>(actorId: string, render: () => T, rear?: RearDriverView): T {
   const view = headViews.get(actorId);
-  return view ? view.withHeadVisible(render) : render();
+  return view ? view.withHeadVisible(render, rear) : render();
 }

@@ -93,7 +93,7 @@ function fakeRenderer(onRender, { pixelRatio = 1, offscreen = true } = {}) {
   };
   bind();
   return {
-    originalTarget, pixelRatio, xr: { enabled: true }, shadowMap: { autoUpdate: true }, autoClear: true,
+    originalTarget, pixelRatio, properties: {}, xr: { enabled: true }, shadowMap: { autoUpdate: true }, autoClear: true,
     state: { buffers: { depth: { setMask() {} } } },
     getRenderTarget: () => target, getActiveCubeFace: () => cube, getActiveMipmapLevel: () => mip,
     setRenderTarget(next, nextCube = 0, nextMip = 0) { target = next; cube = nextCube; mip = nextMip; bind(); },
@@ -133,7 +133,9 @@ test('rear-camera capture keeps the last image and restores every renderer/head 
   const originalPositions = geometry.getAttribute('position').data.array.slice();
   let captures = 0, headVisible = false, headRestores = 0, fail = false;
   let frame = { active: true, elapsedSeconds: 1, compact: false, eye: measured.eye,
-    withDriverVisible(render) {
+    withDriverVisible(render, sensor) {
+      assert.equal(sensor.resources, renderer.properties);
+      assert.equal(sensor.camera, rearCamera, 'use the live exterior sensor for the seated bound');
       headVisible = true;
       try { render(); } finally { headVisible = false; headRestores++; }
     } };
@@ -201,7 +203,11 @@ test('only proven offscreen owner batches are hidden during rear capture, includ
   hidden.visible = false; assembly.add(new Group()); delete unbatched.userData.staticVehicleParts;
   let captures = 0;
   function capture(check, shadowEnabled = false) {
-    controller.update({ active: true, elapsedSeconds: captures + 1, compact: false, eye: measured.eye });
+    controller.update({ active: true, elapsedSeconds: captures + 1, compact: false, eye: measured.eye,
+      withDriverVisible(render, sensor) {
+        assert.equal(sensor?.camera, shadowEnabled || scene.overrideMaterial ? undefined : rearCamera);
+        render();
+      } });
     scene.updateMatrixWorld(true);
     const renderer = fakeRenderer(() => { captures++; check(); });
     Object.assign(renderer.shadowMap, { enabled: shadowEnabled, needsUpdate: true });
@@ -227,6 +233,9 @@ test('only proven offscreen owner batches are hidden during rear capture, includ
     }), /interrupted batch capture/);
     capture(() => assert.equal(body.visible, false));
     capture(() => assert.equal(body.visible, true, 'an explicit shadow refresh retains casters'), true);
+    scene.overrideMaterial = source.material;
+    capture(() => assert.equal(body.visible, true, 'a scene override retains the ordinary geometry'));
+    scene.overrideMaterial = null;
     carrier.position.z = -2;
     capture(() => assert.equal(body.visible, true, 'parent movement brings the batch into view'));
     carrier.position.z = 0; rearCamera.rotation.y = Math.PI;

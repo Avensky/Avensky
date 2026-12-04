@@ -2,6 +2,7 @@ import { Group, Mesh, Vector3, type Object3D } from "three";
 import { prepareGarageCockpit } from "../../game/preview/garageCockpit";
 import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import { driverEyeFit } from "../../game/characters/driverFaceRig";
+import { createRearDriverMask } from "../../game/characters/seatedDriverBounds";
 import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
@@ -83,7 +84,9 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   root.updateWorldMatrix(true, true);
   const eye = head && eyeInHead ? parent.worldToLocal(head.localToWorld(eyeInHead)).toArray() as [number, number, number] : undefined;
   const releaseEye = actorId && eye ? publishDriverEye(actorId, cabin.model, eye) : undefined;
-  const releaseHead = actorId ? registerDriverHeadView(actorId, view.withHeadVisible, view.meshes) : undefined;
+  const mask = actorId && cabin.model === "brz" ? createRearDriverMask(root) : undefined;
+  const releaseHead = actorId ? registerDriverHeadView(actorId, (render, rear) =>
+    view.withHeadVisible(() => rear && mask ? mask(rear, render) : render()), view.meshes) : undefined;
   // Other interiors keep their existing pose until their real steering meshes
   // use this same presentation angle too.
   const steering = cabin.model === "brz" ? prepareDriverSteeringPose(root, parent, station) : undefined;
