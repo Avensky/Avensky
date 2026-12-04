@@ -2859,6 +2859,55 @@ mod tests {
     }
 
     #[test]
+    fn trail_drive_uses_four_contacts_without_an_engine_bonus() {
+        use crate::loose_surface::Surface;
+        use crate::aven_tire::differential::Differential;
+        let launch = |id: &str, surface: Surface, rear_only: bool| {
+            let mut world = flat_world();
+            let body = world.spawn_vehicle_for_player("driver".into(), [0.; 3], id, "red").unwrap();
+            for (_, collider) in world.colliders.iter_mut() {
+                if collider.parent() != Some(body) { collider.user_data = surface as u128; }
+            }
+            let car = world.vehicles.get_mut("driver").unwrap();
+            if rear_only { car.config.differential = Differential::Open; }
+            car.powertrain.engine_requested = true;
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let start = world.bodies[body].translation().z;
+            world.vehicles.get_mut("driver").unwrap().throttle = 1.;
+            for _ in 0..180 { world.step(SIMULATION_DT); }
+            let trail = !rear_only && id != "frs" && !matches!(surface, Surface::Firm);
+            let driven = |w: &PhysicsWorld| w.wheels[&body].iter().filter(|wheel| wheel.drive).count();
+            assert_eq!(driven(&world), if trail { 4 } else { 2 });
+            let distance = world.bodies[body].translation().z - start;
+            if trail {
+                for (_, collider) in world.colliders.iter_mut() {
+                    if collider.parent() != Some(body) { collider.user_data = Surface::Firm as u128; }
+                }
+                world.step(SIMULATION_DT);
+                assert_eq!(driven(&world), 2);
+            }
+            distance
+        };
+        let mut pavement = [0.; 3];
+        for surface in [Surface::Firm, Surface::Sand, Surface::Mud] {
+            let frs = launch("frs", surface, false);
+            for (i, id) in ["landcruiser", "fortuner", "sierra"].into_iter().enumerate() {
+                let awd = launch(id, surface, false);
+                let rear = launch(id, surface, true);
+                println!("Trail {id} tag {} 3s AWD={awd:.2} rear={rear:.2} FR-S={frs:.2}", surface as u128);
+                assert!(rear > 1.);
+                match surface {
+                    Surface::Firm => {
+                        assert_eq!(awd, rear);
+                        pavement[i] = awd;
+                    }
+                    _ => assert!(awd < pavement[i] && awd > rear * 1.15 && awd > frs * 1.5),
+                }
+            }
+        }
+    }
+
+    #[test]
     fn tire_fitment_changes_loose_surface_launches_but_preserves_pavement() {
         use crate::loose_surface::Surface;
         let launch = |id: &str, surface: Surface, fitment: Option<bool>| {
@@ -3001,6 +3050,7 @@ mod tests {
             }).collect()
         };
         let split = tags(&world);
+        assert!(world.wheels[&handle].iter().all(|wheel| wheel.drive));
         assert_eq!(split.iter().filter(|&&t| matches!(Surface::from_collider_tag(t), Surface::Firm)).count(), 2);
         assert_eq!(split.iter().filter(|&&t| t == Surface::Sand as u128).count(), 2);
         let height = world.bodies[handle].translation().y;

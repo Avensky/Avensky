@@ -296,6 +296,7 @@ pub const MINI: VehicleConfig = VehicleConfig {
 // Measured hub positions in chassis space. The front axle uses the midpoint
 // of the Fortuner source's slightly asymmetric left/right tire centers.
 pub const FORTUNER: VehicleConfig = VehicleConfig {
+    differential: Differential::AllWheel { preload_nm: 65., power_lock: 0.32, center_lock: 0.4 },
     all_terrain_tires: true,
     mass: 2100.0, engine_force: 12_960.0, brake_force: 11300.0, max_speed: 45.0,
     chassis_half_extents: [0.93,0.80,2.398], center_of_mass_height: 0.64,
@@ -304,6 +305,7 @@ pub const FORTUNER: VehicleConfig = VehicleConfig {
 };
 
 pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
+    differential: Differential::AllWheel { preload_nm: 90., power_lock: 0.4, center_lock: 0.5 },
     all_terrain_tires: true,
     mass: 2450.0, engine_force: 14_280.0, brake_force: 12800.0, max_speed: 43.0,
     chassis_half_extents: [0.966,0.82,2.464], center_of_mass_height: 0.67,
@@ -314,6 +316,7 @@ pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
 // The AT4X is a wheeled Tank. Its independent hull capacity does not enable
 // tracked pivot steering, the Vanguard cannon, scope or directional barrier.
 pub const SIERRA: VehicleConfig = VehicleConfig {
+    differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
     all_terrain_tires: true,
     hull_hp: 900.0, mass: 2650.0, engine_force: 15_720.0, brake_force: 14100.0,
     max_speed: 45.0, chassis_half_extents: [1.045,0.92,2.934], center_of_mass_height: 0.68,

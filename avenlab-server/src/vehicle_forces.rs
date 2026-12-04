@@ -10,6 +10,7 @@ use crate::suspension_contact::{
 use crate::aven_tire::{solve::solve_axle, ContactPatch, ControlInput, SolveContext, WheelId};
 use crate::aven_tire::brush_lite::{solve_brush_lite, BrushLiteConfig};
 use crate::aven_tire::solve::assess_drive;
+use crate::aven_tire::differential::Differential;
 use crate::aven_tire::steering::{approach_steer_angle, solve_steering, SteeringConfig};
 use crate::aven_tire::kinematics;
 use crate::aven_tire::anti_roll::apply_arb_load_transfer;
@@ -404,9 +405,27 @@ impl PhysicsWorld {
                     && matches!(contact.wheel,WheelId::RL|WheelId::RR) {contact.mu_lat*=0.75;}
             }
 
+            // Automatic transfer case. Use the same loaded contacts for drive
+            // selection, traction control, wheel telemetry and torque division.
+            let mut differential = vehicle.config.differential;
+            if matches!(differential, Differential::AllWheel { .. }) {
+                let trail = contacts.iter().any(|p| p.grounded && p.normal_force >= 100.
+                    && matches!(surfaces[p.wheel.index()], Surface::Sand | Surface::Mud));
+                for wheel in wheels.iter_mut() {
+                    wheel.drive = trail || !WheelId::from_debug(&wheel.debug_id).is_front();
+                }
+                for patch in &mut contacts {
+                    patch.drive = trail || !patch.wheel.is_front();
+                }
+                if !trail { differential = Differential::Open; }
+            }
+
+            // Account for the additional driven axle and transfer case under
+            // load. Calibrated against the same vehicle launching on pavement.
+            let efficiency = if matches!(differential, Differential::AllWheel { .. }) { 0.87 } else { 1. };
             let ctx = SolveContext {
                 dt, mass: body_mass,
-                engine_force: vehicle.config.engine_force * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier}, brake_force: vehicle.config.brake_force,
+                engine_force: vehicle.config.engine_force * efficiency * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier}, brake_force: vehicle.config.brake_force,
                 abs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::ABS),
                 tcs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::TCS),
                 abs_limit: vehicle.config.abs_nx_limit,
@@ -430,7 +449,7 @@ impl PhysicsWorld {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
             } else {
                 solve_axle(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
-                    vehicle.config.differential).impulses
+                    differential).impulses
             };
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);

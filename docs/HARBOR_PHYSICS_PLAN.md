@@ -72,7 +72,7 @@ Write conversion tests for basis vectors, angular velocity, torque, offsets from
 
 ## 4. Buoyancy increment
 
-The game pins `avenlab-physics` 0.1.5 at revision `90c541d2ec9bfd1dd4677adf9cffdd8f8b10176d`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
+The game pins `avenlab-physics` 0.1.6 at revision `003ce632185b0593fa8619eb0ec93a870338cf5a`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
 
 Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. Repeat partial immersion and grounding tests on the moving surface before expanding the cruise route.
 
@@ -187,7 +187,7 @@ See [weather and road water](WEATHER.md) for the Harbor Loop crossing. Water mod
 
 The [shared axle solver](https://github.com/Avensky/avenlab-physics/pull/7) uses mean excess wheel speed to reduce drive as the axle spins. An open differential requests equal drive on both sides. Limited slip shifts unused drive toward the wheel with spare capacity after lateral load and TCS. The friction ellipse still limits the final impulse. Ordinary rolling speed differences do not bind the axle.
 
-The FR-S/BRZ uses 28 Nm preload and 18% power locking, the Camaro 40 Nm and 22%, and the Supra 34 Nm and 20%. These are game settings. Other road configurations use open differentials. The tracked drive path is unchanged. No player tuning control, coast lock, center differential or airborne torque transfer is included.
+The FR-S/BRZ uses 28 Nm preload and 18% power locking, the Camaro 40 Nm and 22%, and the Supra 34 Nm and 20%. These are game settings. Other road configurations use open differentials on pavement. The tracked drive path is unchanged. Player tuning, coast lock and airborne torque transfer remain future work.
 
 To reproduce, run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- frs_differential powered_corner_exit straight_launch frs_steers_up --nocapture`. The Harbor Loop FR-S starts with one side on sand, settles for two seconds, then applies 65% throttle for one second. Compare forward speed, peak excess tread speed and side displacement.
 
@@ -199,3 +199,24 @@ To reproduce, run `cargo test --locked --manifest-path avenlab-server/Cargo.toml
 The separate bend test starts at 18 m/s with 23% steer and full throttle. After two seconds the FR-S reached 21.02 m/s open and 21.59 m/s limited with TCS off. With TCS on it reached 20.01 and 19.80 m/s respectively. Check pull toward the shoulder, turn-in and throttle release on phone and controller. The measured split-surface gain does not predict a lap-time improvement.
 
 Dry burnout smoke uses the existing tire spray buffer. Require a grounded, server-confirmed skid and more than 5 m/s of tread overspeed beyond chassis speed for another 180 ms. Wet contacts use spray. Loss of evidence, room changes and replay seeks break the sequence. This is a visual estimate using existing wheel telemetry. Dry loose surfaces do not yet supply separate dust or dirt particle tags.
+
+
+## Automatic four-wheel drive (0.1.6)
+
+The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on firm ground. When any loaded tire supports at least 100 N on authored sand or mud, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
+
+The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) starts at 50/50. It redistributes drive when both wheels on one axle are saturated and both opposite wheels have grip. Each axle then applies limited slip. The transfer case uses an efficiency of 0.87 under drive to account for additional losses. These are gameplay settings. Engine ratings and maximum speed are unchanged.
+
+| Vehicle | Axle preload | Power locking | Maximum share to either axle |
+| --- | ---: | ---: | ---: |
+| Fortuner | 65 Nm | 32% | 70% |
+| Land Cruiser | 90 Nm | 40% | 75% |
+| Sierra | 100 Nm | 42% | 75% |
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- trail_drive tire_fitment harbor_trail --nocapture`. Compare three seconds of full throttle with the same vehicle, tires and engine using rear drive. The Harbor test starts the Sierra straddling the sand boundary and drives across the mud seam. Check for steering or throttle jolts on repeated edge crossings with a controller and phone. Engagement is immediate and has no driver switch or rigid axle lock.
+
+| Three-second distance | Firm, both | Sand, rear → auto | Mud, rear → auto |
+| --- | ---: | ---: | ---: |
+| Fortuner | 18.96 m | 12.81 → 17.96 m | 10.50 → 17.93 m |
+| Land Cruiser | 19.78 m | 13.59 → 16.86 m | 11.13 → 17.18 m |
+| Sierra | 19.26 m | 13.27 → 17.16 m | 10.93 → 17.39 m |
