@@ -117,7 +117,7 @@ export function prepareBrzInstruments(root: Object3D) {
           ["EPS", ClusterFlags.EPS_WARNING, "#ffb956"], ["OIL", ClusterFlags.LOW_OIL, "#ff6656"],
           ["BATT", ClusterFlags.LOW_BATTERY, "#ff6656"], ["CHECK", ClusterFlags.ENGINE_WARNING, "#ffb956"],
           ["BELT", ClusterFlags.SEATBELT, "#ff6656"], ["BRAKE", ClusterFlags.PARK_BRAKE, "#ff6656"],
-          ["SLIP", ClusterFlags.TRACTION_ACTIVE, "#ffb956"], ["FOG", ClusterFlags.FOG_LIGHT, "#7adb8b"],
+          ["SLIP", ClusterFlags.SKID_ACTIVE, "#ffb956"], ["FOG", ClusterFlags.FOG_LIGHT, "#7adb8b"],
           ["FUEL", ClusterFlags.LOW_FUEL, "#ffb956"],
         ] as const;
         const lit = lamps.filter(([, bit]) => data.clusterMask !== null && Boolean(data.config.clusterFields & bit) && Boolean(data.clusterMask & bit));

@@ -68,6 +68,7 @@ pub struct PhysicsWorld {
     chunks_ready: bool,
     service_bays: Vec<usize>,
     serviced_home: std::collections::HashSet<String>,
+    pub(crate) runoff: Option<crate::weather::pavement::Runoff>,
     pub(crate) relief: crate::weather::terrain::Relief,
     pub(crate) coast:Option<crate::harbor::Coast>,
     pub(crate) simulation_time_s: f64,
@@ -129,6 +130,7 @@ impl PhysicsWorld {
             l.objects.iter().any(|o|o.piece=="bridge-lever") && l.objects.iter().any(|o|o.piece=="canal-lift")).map(|_|Default::default());
         self.service_bays.clear();
         self.serviced_home.clear();
+        self.runoff = crate::weather::pavement::Runoff::from_map(&map);
         self.relief = crate::weather::terrain::Relief::build(&map);
         self.coast=crate::harbor::Coast::from_map(&map);
         self.has_impact_barriers = false;
@@ -696,6 +698,7 @@ impl PhysicsWorld {
             chunks_ready: false,
             service_bays: Vec::new(),
             serviced_home: Default::default(),
+            runoff: None,
             relief: Default::default(),
             coast:None,
             simulation_time_s: 0.0,
@@ -2701,6 +2704,28 @@ mod tests {
     }
 
     #[test]
+    fn straight_launch_does_not_light_slip_or_paint_the_road() {
+        for id in ["frs", "camaro", "supra"] {
+            for enabled in [true, false] {
+                let mut world = flat_world();
+                let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], id, "red").unwrap();
+                world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+                for _ in 0..120 { world.step(SIMULATION_DT); }
+                let car = world.vehicles.get_mut("driver").unwrap();
+                car.vehicle_flags.set(VehicleStateFlags::TCS, enabled);
+                car.throttle = 1.;
+                for _ in 0..90 {
+                    world.step(SIMULATION_DT);
+                    let cockpit = &world.vehicles["driver"].cockpit;
+                    assert_eq!(cockpit.cluster_mask(0.) & (1 << 13), 0, "{id}, TCS={enabled}");
+                    assert!(world.wheels[&handle].iter().all(|w| w.tire_contact.is_none() && w.skid_intensity == 0.));
+                }
+                assert!(world.bodies[handle].linvel().norm() > 1., "{id} never launched");
+            }
+        }
+    }
+
+    #[test]
     fn powered_corner_exit_keeps_rear_grip_with_traction_control() {
         for id in ["frs", "camaro", "supra"] {
             let run = |enabled| {
@@ -2765,6 +2790,32 @@ mod tests {
     }
 
     #[test]
+    fn overlook_runoff_reduces_lateral_grip_and_a_real_slide_leaves_marks() {
+        let slide = |stream: bool| {
+            let mut world = PhysicsWorld::new();
+            world.select_map("harbor_loop").unwrap();
+            assert!(world.runoff.is_some());
+            if !stream { world.runoff = None; }
+            let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red").unwrap();
+            world.bodies[handle].set_position(Isometry::translation(-610., 21.9, -7.), true);
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            assert!(world.wheels[&handle].iter().all(|w| w.grounded));
+            world.bodies[handle].set_linvel(vector![12., 0., 0.], true);
+            let mut marked = false;
+            for _ in 0..(0.12 / SIMULATION_DT).ceil() as usize {
+                world.step(SIMULATION_DT);
+                let lamp = world.vehicles["driver"].cockpit.cluster_mask(0.) & (1 << 13) != 0;
+                marked |= lamp && world.wheels[&handle].iter().any(|w| w.tire_contact.is_some());
+            }
+            assert!(marked, "sustained sideways slide should produce a lamp and contact");
+            world.bodies[handle].linvel().x
+        };
+        let dry = slide(false);
+        let wet = slide(true);
+        assert!(wet > dry, "lateral speed after slide: wet={wet}, dry={dry}");
+    }
+
+    #[test]
     fn harbor_trail_reads_split_grip_per_wheel_then_crosses_the_mud_seam() {
         use crate::loose_surface::Surface;
         use crate::suspension_contact::build_suspension_contact_with_collider;
@@ -2789,7 +2840,7 @@ mod tests {
             }).collect()
         };
         let split = tags(&world);
-        assert_eq!(split.iter().filter(|&&t| t == Surface::Firm as u128).count(), 2);
+        assert_eq!(split.iter().filter(|&&t| matches!(Surface::from_collider_tag(t), Surface::Firm)).count(), 2);
         assert_eq!(split.iter().filter(|&&t| t == Surface::Sand as u128).count(), 2);
         let height = world.bodies[handle].translation().y;
         world.bodies[handle].set_translation(vector![seam_x - 14.0, height, edge_z + 6.0], true);

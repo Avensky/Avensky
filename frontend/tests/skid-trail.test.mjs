@@ -24,3 +24,12 @@ test('a stale interval starts a new trail instead of connecting across the gap',
  const trail=new SkidTrail();trail.sample(contact(),true,0);assert.equal(trail.sample(contact(.3),true,1),null);
  assert.deepEqual(trail.sample(contact(.6),true,1.1).from,[.3,0,0]);
 });
+
+test('a traction intervention alone leaves the skid lamp off and light marks stay faint', async () => {
+ const { ClusterFlags, clusterFlag } = await import('../src/store/telemetry/clusterMasks.ts');
+ assert.equal(clusterFlag(1 << 10, ClusterFlags.SKID_ACTIVE), false);
+ assert.equal(clusterFlag(1 << 13, ClusterFlags.SKID_ACTIVE), true);
+ const trail = new SkidTrail();
+ trail.sample(contact(0,.15),true,0);
+ assert.equal(trail.sample(contact(.25,.15),true,.05).intensity,.15);
+});

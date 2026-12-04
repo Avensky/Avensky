@@ -140,7 +140,7 @@ impl ResourceConfig {
             forward_gears:self.gear_ratios.len() as u8,
             cockpit_controls: true,
             cockpit_version: 8,
-            cluster_fields: (1 << 2) | (1 << 3) | (1 << 9) | (1 << 10),
+            cluster_fields: (1 << 2) | (1 << 3) | (1 << 9) | (1 << 10) | (1 << 13),
             telemetry_mask: RPM
                 | GEAR
                 | FUEL

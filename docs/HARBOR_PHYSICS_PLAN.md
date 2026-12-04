@@ -172,3 +172,11 @@ Add model tests in the physics repository and meaningful server integration test
 [jsbsim-license]: https://github.com/JSBSim-Team/jsbsim/blob/master/COPYING
 [salva-repo]: https://github.com/dimforge/salva
 [salva-license]: https://github.com/dimforge/salva/blob/master/LICENSE
+
+## Skid reporting and wet road contacts
+
+The game server keeps traction intervention (cluster bit 10) independent of tire marks and the SLIP lamp (bit 13). A loaded wheel must sustain road-relative lateral scrub or braking lock evidence for 75 ms. Losing that evidence resets the wheel immediately. The dashboard and tire effects consume that same decision. Light marks keep their measured strength.
+
+Recheck a full-throttle straight launch with TCS on and off, a sustained slide, a rear handbrake turn and recovery. Normal acceleration must leave the pavement clean even when the controller trims torque. The pinned physics package reconstructs grounded wheel speed from travel, so pure straight wheelspin cannot be confirmed. Add independent wheel rotation before bringing back burnout marks. This change leaves differential tuning and dry tire friction intact.
+
+See [weather and road water](WEATHER.md) for the Harbor Loop crossing. Water modifies each exposed contact before the traction and braking solvers run. Water spray can appear without a skid.

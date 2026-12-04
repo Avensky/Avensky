@@ -1,3 +1,4 @@
+import { runoffDepth, type Runoff } from "./roadWater.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Quaternion, Vector3 } from "three";
 import type { PhysicsEntitySnapshot } from "../store/session/networkStore.ts";
 import { vehicleSystems } from "../vehicles/vehicleSystems.ts";
@@ -74,9 +75,9 @@ export class TireSprayPool extends BufferGeometry {
     return now - this.lastBirth < lifetime;
   }
 
-  emit(pose: PhysicsEntitySnapshot, wetness: number, windX: number, windZ: number) {
+  emit(pose: PhysicsEntitySnapshot, wetness: number, windX: number, windZ: number, fall: Runoff = null) {
     const speed = Math.min(1, (pose.speed - 2) / 19);
-    if (speed <= 0 || wetness <= .01 || !pose.wheels || pose.health?.defeated) return;
+    if (speed <= 0 || (!fall && wetness <= .01) || !pose.wheels || pose.health?.defeated) return;
     const { rotation, up, forward, right, point, chassis } = this;
     rotation.fromArray(pose.rotation);
     chassis.fromArray(pose.position);
@@ -92,9 +93,11 @@ export class TireSprayPool extends BufferGeometry {
       if (wheel.tire_contact) point.fromArray(wheel.tire_contact);
       else if (wheel.radius && wheel.radius > 0) point.fromArray(wheel.position).addScaledVector(up, -wheel.radius);
       else continue;
+      const water = Math.max(wetness, runoffDepth(fall, point.x, point.y, point.z));
+      if (water <= .01) continue;
       const side = point.dot(right) < chassis.dot(right) ? -1 : 1;
       const trailing = point.dot(forward) < chassis.dot(forward);
-      const strength = wetness * speed * (trailing ? 1 : .5);
+      const strength = water * speed * (trailing ? 1 : .5);
       for (let i = 0; i < this.perWheel; i++) {
         const slot = this.cursor++ % position.count;
         const spread = side * (.35 + this.random() * 2.2) * speed;

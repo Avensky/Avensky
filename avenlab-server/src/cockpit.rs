@@ -1,6 +1,8 @@
 //! Small, authoritative cockpit state. Packed requests are sampled with normal
 //! input; they never add another physics step, timer, or socket writer.
 //! FR-S switch states; Sport relaxes traction limits but is not a VSC yaw model.
+pub(crate) const SKID_CONFIRM_S: f32 = 0.075;
+
 #[derive(Clone, Debug)]
 pub struct Cockpit {
     pub enabled: bool,
@@ -15,6 +17,8 @@ pub struct Cockpit {
     pub washer: bool,
     pub assist: u8, // normal / VSC Sport / TRAC off / TRAC + VSC off
     pub traction_active: bool,
+    // Duration of continuous scrub per wheel. Never fed back to the controller.
+    pub skid_seconds: [f32; 4],
     traction_requested: bool, // Sport supports TRAC on or off independently
     cruise_enabled: bool,
     cruise_target: Option<f32>,
@@ -37,7 +41,7 @@ pub struct Cockpit {
 }
 impl Default for Cockpit {
     fn default() -> Self { Self { enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
-        lights:1, wipers:0, washer:false, assist:0, traction_active:false, traction_requested:true,
+        lights:1, wipers:0, washer:false, assist:0, traction_active:false, skid_seconds:[0.;4], traction_requested:true,
         cruise_enabled:false, cruise_target:None, last_target:None, rearmed:false, traction_latched_off:false, launch_slip_seen:false, launch_clear_s:0.0,
         revision:0, rejected:0, last_request:None, rejected_gear:None,
         cabin_mask:4, key_override:false, key_position:2, key_inserted:true,
@@ -227,6 +231,7 @@ impl Cockpit {
             | (if self.cruise_enabled { 1 << 2 } else { 0 })
             | (if self.parked() || handbrake > 0.05 { 1 << 9 } else { 0 })
             | (if self.traction_active { 1 << 10 } else { 0 })
+            | (if self.skid_seconds.iter().any(|&t| t >= SKID_CONFIRM_S) { 1 << 13 } else { 0 })
     }
     pub fn snapshot(&self) -> u32 {
         (self.lights as u32) | ((self.wipers as u32) << 2) | ((self.assist as u32) << 4)

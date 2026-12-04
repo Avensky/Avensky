@@ -47579,6 +47579,76 @@
         ]
       },
       {
+        "id": "overlook-spring",
+        "name": "overlook-spring",
+        "piece": "mountain-waterfall-blocker",
+        "position": [
+          -595,
+          18,
+          -7
+        ],
+        "size": [
+          14,
+          14,
+          11
+        ],
+        "yaw": 0,
+        "color": "#56645f",
+        "locked": false,
+        "solid": true,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": true
+          }
+        ]
+      },
+      {
+        "id": "overlook-cascade",
+        "name": "overlook-cascade",
+        "piece": "excavated-waterfall",
+        "position": [
+          -602.5,
+          21,
+          -7
+        ],
+        "size": [
+          6,
+          11,
+          0.12
+        ],
+        "yaw": -90,
+        "color": "#71c3d2",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
         "id": "overlook-hill-wall",
         "name": "overlook-hill-wall",
         "piece": "overlook-parapet",
@@ -49605,6 +49675,8 @@
           "overlook-pier-south",
           "overlook-pier-north",
           "overlook-sea-wall",
+          "overlook-spring",
+          "overlook-cascade",
           "overlook-hill-wall"
         ],
         "bounds": {
