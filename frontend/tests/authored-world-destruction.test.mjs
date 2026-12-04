@@ -208,6 +208,69 @@ test("authored destruction updates existing slots without rebuilding the world",
       await act(async () => renderer.render(h(LayoutInstances, { objects: [first, moved], exclude: first.id, collisionOnly: true })));
       assert.equal(batches()[0].count, 1, "selected editor object is excluded normally");
     });
+    await t.test("fitted Harbor fences keep their batch and upload only the hit or repaired panel", async t => {
+      const { useFenceStatus } = await vite.ssrLoadModule("/src/worldBuilder/fences/privateKit.ts");
+      const { railObjects } = await vite.ssrLoadModule("/src/worldBuilder/fences/railRuns.ts");
+      // Keep the installed panel transforms and live snapshot path. Only the
+      // optional local art is stand-in geometry, isolated from other scenery.
+      const rails = railObjects(layout.objects).filter(item => item.piece === "highway-guardrail");
+      const geometry = new THREE.BoxGeometry(), texture = new THREE.Texture();
+      const kit = { shapes: new Map([["highway-guardrail", geometry]]), texture };
+      const render = objects => renderer.render(h(AuthoredWorld, { layout: { ...layout, objects },
+        mode: "glb", tileX: 0, tileZ: 0, cell: map.cell, surface: map.surface.road_y }));
+      const fitted = () => batches().find(mesh => mesh.geometry === geometry);
+      try {
+        await act(async () => { useFenceStatus.setState({ kit }); render(rails); });
+        const mesh = fitted(), matrix = mesh.instanceMatrix, original = matrix.array.slice();
+        const bounds = mesh.boundingSphere.clone(), gpu = bufferFixture();
+        assert(mesh.count > 1000 && mesh.count === rails.length);
+        const slot = rails.findIndex(item => item.id === "harbor-40-4");
+        assert(slot > 0, "exercise a nonzero panel offset");
+        const hit = { [rails[slot].id]: 0 };
+        const patch = [{ kind: "sub", offset: slot * 16 * Float32Array.BYTES_PER_ELEMENT, count: 16 }];
+        let disposals = 0;
+        mesh.addEventListener("dispose", () => disposals++);
+        assert.deepEqual(gpu.upload(matrix), [{ kind: "data", offset: 0, count: original.length }]);
+        const changed = await publish(hit);
+        t.diagnostic(`Fitted Harbor rails: ${mesh.count} → ${fitted().count} slots, matrix writes = ${changed}, disposals = ${disposals} on impact.`);
+        assert.equal(changed, 1);
+        assert.equal(fitted().uuid, mesh.uuid);
+        assert.equal(fitted().instanceMatrix, matrix);
+        assert(mesh.boundingSphere.equals(bounds));
+        const collapsed = original.slice();
+        collapsed.fill(0, slot * 16, slot * 16 + 12);
+        assert.deepEqual(matrix.array, collapsed);
+        assert.deepEqual(gpu.upload(matrix), patch);
+        assert.deepEqual(gpu.contents(), collapsed);
+        assert.equal(await publish({ ...hit, "unknown-asset": 0 }), 0);
+        assert.deepEqual(gpu.upload(matrix), []);
+        assert.equal(await publish({}), 1);
+        assert.deepEqual(gpu.upload(matrix), patch);
+        assert.deepEqual(gpu.contents(), original);
+        assert.equal(disposals, 0);
+
+        // A same-count layout edit must upload the moved neighbor too, even
+        // when the hidden panel gets another queued update in the same commit.
+        await publish(hit);
+        gpu.upload(matrix);
+        const moved = rails.slice();
+        moved[0] = { ...rails[0], position: [17, 1, 20] };
+        await act(async () => { render(moved); });
+        assert.equal(fitted().uuid, mesh.uuid);
+        assert.equal(matrix.array[12], 17);
+        assert.equal(matrix.array[slot * 16 + 5], 0);
+        assert.deepEqual(gpu.upload(matrix), [{ kind: "sub", offset: 0, count: original.length }]);
+        assert.deepEqual(gpu.contents(), matrix.array);
+        assert.equal(await publish({}), 1);
+        assert.deepEqual(gpu.upload(matrix), patch);
+        assert.deepEqual(gpu.contents(), matrix.array);
+        assert.equal(disposals, 0);
+      } finally {
+        await act(async () => { renderer.render(null); });
+        useFenceStatus.setState({ kit: null });
+        texture.dispose(); geometry.dispose();
+      }
+    });
     await t.test("fitted tunnels survive unrelated rail destruction and restore portable wall fallbacks when a span breaks", async () => {
       const { readTunnel, fitTunnel } = await vite.ssrLoadModule("/src/worldBuilder/tunnels/tunnelGeometry.ts");
       const { useStatus: tunnelStatus } = await vite.ssrLoadModule("/src/worldBuilder/tunnels/privateTunnel.ts");

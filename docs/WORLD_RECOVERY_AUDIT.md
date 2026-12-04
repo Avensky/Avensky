@@ -130,6 +130,37 @@ indexing. Hidden instances retain vertex slots until the authored batch changes.
 This bounded cost avoids reconstructing the batch at impact; it is not a general
 LOD, draw-call reduction or deferred world-compaction system.
 
+### Fitted Harbor rail destruction
+
+With a local fence kit installed, a broken panel previously left the fitted
+object list. The new list length forced React Three Fiber to replace the
+instanced mesh and rewrite the transforms for every surviving segment.
+The fitted batch now keeps stable slots and uses the same visibility updates
+as the generic shapes. A damaged panel retains its original ID and position.
+Repair restores its transform. World Builder edits still rebuild the affected
+batch, including full uploads when a neighbor moves while a panel is hidden.
+
+The baseline at `b7062c8` used the installed Harbor Gate straight rails and
+stand-in fence geometry. The regression in `authored-world-destruction.test.mjs`
+exercises the live snapshot path, with Three's attribute uploads recorded by a
+CPU-backed GL fixture. The counts include constructor initialization.
+
+| One fitted panel | Previous behavior | Stable slots |
+| --- | ---: | ---: |
+| Matrix writes on impact | 2,206 | 1 |
+| Instanced mesh disposals on impact | 1 | 0 |
+| Matrix bytes submitted on impact | 70,592 | 64 |
+| Matrix writes on repair | 2,208 | 1 |
+| Matrix bytes submitted on repair | 70,656 | 64 |
+
+The test checks the nonzero slot for `harbor-40-4`, all 1,104 original
+transforms on repair and no upload for unrelated damage. The canonical matrix
+copy costs 69 KiB for this batch, plus the index of panel IDs. A collapsed
+segment keeps its vertex slots while other segments are visible.
+The ordinary browser replay has no local fence kit, so this measurement
+cannot explain the long presentation intervals in that replay or predict
+a frame rate on a phone.
+
 ### Building proxy transitions
 
 The separate cold first-recovery run exposed another batch-reconstruction path.

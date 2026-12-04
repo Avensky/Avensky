@@ -38,7 +38,7 @@ import { RoadInstances, RoadModel } from "../roads/RoadMeshes";
 import { localBounds } from "../roads/layoutSnapping";
 import { useEditorPreferences } from "../state/editorPreferences";
 import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
-import { createInstanceVisibility, createVisibleItemsSelector } from "./instanceVisibility";
+import { commitInstanceTransforms, createVisibleItemsSelector } from "./instanceVisibility";
 
 function useVisibleObjects(objects: LayoutObject[], hiddenIds?: ReadonlySet<string>) {
   const select = useMemo(() => createVisibleItemsSelector<LayoutObject>(), []);
@@ -82,7 +82,7 @@ function ShapeInstances({
 }) {
   const mesh = useRef<InstancedMesh>(null),
     geometries = useGeometries();
-  const visibility = useRef<ReturnType<typeof createInstanceVisibility> | null>(null);
+  const visibility = useRef<ReturnType<typeof commitInstanceTransforms>>(null);
   const tracksVisibility = hiddenIds !== undefined;
   useLayoutEffect(() => {
     if (!mesh.current) { visibility.current = null; return; }
@@ -99,21 +99,10 @@ function ShapeInstances({
       mesh.current!.setMatrixAt(i, transform.matrix);
       mesh.current!.setColorAt(i, tint.set(part.color ?? item.color));
     });
-    const matrixBuffer = mesh.current.instanceMatrix;
-    matrixBuffer.clearUpdateRanges();
-    // A same-size authored edit reuses this GPU buffer. Keep its full upload
-    // pending even if the visibility effect also changes a few slots this commit.
-    matrixBuffer.addUpdateRange(0, items.length * 16);
-    // Three clears ranges on updates, but its first bufferData upload leaves
-    // them pending. This attribute is owned here; acknowledge either upload.
-    matrixBuffer.onUpload(() => matrixBuffer.clearUpdateRanges());
-    matrixBuffer.needsUpdate = true;
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
-    mesh.current.computeBoundingSphere();
-    mesh.current.visible = true;
-    visibility.current = tracksVisibility
-      ? createInstanceVisibility(mesh.current, items.map(({ item }) => item.id)) : null;
+    visibility.current = commitInstanceTransforms(mesh.current,
+      tracksVisibility ? items.map(({ item }) => item.id) : undefined);
   }, [items, tracksVisibility]);
   useLayoutEffect(() => {
     visibility.current?.setHidden(hiddenIds);
@@ -195,7 +184,6 @@ export const LayoutInstances = memo(function LayoutInstances({
     ? objects.filter(o => o.id !== exclude && o.piece === "coastal-water-visual")
     : [], [objects, live, detailed, exclude]), hiddenIds);
   const buildings=useVisibleObjects(useMemo(()=>detailed?objects.filter(o=>o.id!==exclude && o.piece==="coastal-building"):[],[objects,exclude,detailed]), hiddenIds);
-  const fenceObjects = useVisibleObjects(useMemo(() => objects.filter(o => fences?.shapes.has(o.piece)), [objects, fences]), hiddenIds);
   const kitObjects = useVisibleObjects(useMemo(() => objects.filter(o => kitAsset(o.piece)), [objects]), hiddenIds);
   const roadObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.road), [objects]), hiddenIds);
   const vehicleObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.vehicle), [objects]), hiddenIds);
@@ -269,7 +257,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         }:undefined}>
         <meshStandardMaterial vertexColors map={kit?.map??null} color={kit?.map?[6,6,6]:0xffffff} side={TunnelSides} roughness={.82}/>
       </mesh>}
-      {fences && <FenceInstances kit={fences} objects={fenceObjects} exclude={exclude} onSelect={onSelect}/>}
+      {fences && <FenceInstances kit={fences} objects={objects} hiddenIds={hiddenIds} exclude={exclude} onSelect={onSelect}/>}
       {terrain.map(item => <group key={item.id} position={item.position} scale={item.size}
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
