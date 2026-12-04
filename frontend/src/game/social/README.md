@@ -35,3 +35,11 @@ and keep outcome visibility between the two players. World reputation can track
 shop or auction interactions independently of a contact's personal rapport.
 Dialogue and animation can share authored story beats that specify the line, emote
 and thought cue, with the character's selected voice used for playback.
+
+### Catch up
+
+Choose **Catch up** in Contacts to hear a character’s day. The active profile and character share one local calendar with the English-language radio shows. UTC date changes advance the authored chapters even across a long absence. Reopening the game jumps to the current shift without replaying every missed day. Solo calendar updates never grant rapport, rewards or mission completion.
+
+Sol leaves a grocery job after a scripted robbery and starts either ferry or dispatch work, fixed for that career. Dev revives a family cinema. Ren reconnects with a parent through coaching. Inez’s night market advances only after a matching server-confirmed First Delivery. The public account is shared with radio. The personal ending is only heard in Contacts, according to the saved relationship.
+
+This is a device-local story simulation. No background process runs while the game is closed. A job change updates the contact tile, story and broadcast. It does not move a 3D actor, change shared shop staffing or create new server quests.

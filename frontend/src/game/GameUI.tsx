@@ -45,6 +45,8 @@ import { PerformanceOverlay } from "../performance/PerformanceOverlay";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { ModeSelection } from "./alpha/ModeSelection";
 import { QueueScreen } from "./alpha/QueueScreen";
+import { calendar, lifeKey } from "./social/harborLives";
+import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
@@ -90,6 +92,12 @@ export function GameUI() {
   const screen = useUIStore((s) => s.screen);
   const overlay = useUIStore((s) => s.overlay);
   const isModeLoading = useUIStore((s) => s.isModeLoading);
+  const lifeOwner = useSocialStore(s => s.view?.profile.id);
+  const lifeSlot = useSocialStore(s => s.view?.profile.active_character_id);
+  const delivery = useHubQuestStore(s => s.view?.stage === "complete" ? s.view.career_id : null);
+  useEffect(() => {
+    if (lifeOwner && lifeSlot) calendar(lifeKey(lifeOwner, lifeSlot), delivery === lifeSlot);
+  }, [lifeOwner, lifeSlot, delivery]);
   const socialReady = useSocialStore((s) => Boolean(s.view));
   useEffect(() => {
     const url = new URL(window.location.href);

@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import shows from "../src/store/radio/harborShows.json" with { type: "json" };
 import pack from "../src/store/radio/djPack.json" with { type: "json" };
 
 test("Spanish radio serials and confirmed results", async t => {
@@ -24,7 +25,7 @@ test("Spanish radio serials and confirmed results", async t => {
       define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
     });
     const load = path => server.ssrLoadModule("/src/" + path);
-    const { djProgram } = await load("store/radio/djProgram.ts");
+    const { djProgram, commercial } = await load("store/radio/djProgram.ts");
     const { useRadioStore: radio, radioStations } = await load("store/radio/radioStore.ts");
     const { useMissionRadioStore: notices } = await load("store/missions/missionRadioStore.ts");
     const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
@@ -54,6 +55,59 @@ test("Spanish radio serials and confirmed results", async t => {
         }
         assert.equal(start().next().value.segment, script.calls[0].title);
       }
+    });
+
+    await t.test("all new episodes, casts and sponsor spots play in order without early repeats", () => {
+      const ads = Array.from({ length: 500 }, (_, i) => commercial(i));
+      assert.equal(new Set(ads.map(a => a.text)).size, 500);
+      assert.equal(new Set(ads.map(a => a.speaker)).size, 50);
+      assert.deepEqual(commercial(500), ads[0]);
+      for (const [station, { series }] of Object.entries(shows)) {
+        assert.equal(radioStations.find(s => s.id === station).tracks.length, 2);
+        const program = djProgram(station, "test-" + station);
+        const next = () => program.next().value;
+        assert.ok(next().text);
+        assert.equal(next().text, "");
+        for (let i = 0; i < 25; i++) {
+          if (i < 4) {
+            assert.equal(next().segment, "Harbor news");
+            assert.equal(next().text, "");
+          }
+          const slot = series[i % 5];
+          for (const [j, line] of slot.episodes[Math.floor(i / 5)].entries()) {
+            const item = next();
+            assert.equal(item.speaker, j === 1 ? slot.guest : slot.host);
+            assert.equal(item.text, line);
+          }
+          assert.equal(next().text, "");
+          assert.deepEqual(next(), ads[i]);
+          assert.equal(next().text, "");
+        }
+        assert.equal(next().text, series[0].episodes[0][0]);
+      }
+    });
+
+    await t.test("talk uses installed voices only and releases speech on interruption", async () => {
+      const { readBroadcast } = await load("game/dialogue/talkRadio.ts");
+      const line = commercial(0);
+      const spoken = [];
+      let cancelled = 0;
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      const synth = window.speechSynthesis = {
+        getVoices: () => [{ lang: "en-US", localService: false }],
+        speak: speech => spoken.push(speech), cancel: () => cancelled++,
+      };
+      assert.equal(readBroadcast(line, .3, () => {}), undefined);
+      synth.getVoices = () => [{ lang: "en-GB", localService: true }];
+      const stop = readBroadcast(line, .3, () => {});
+      assert.equal(spoken[0].volume, .3);
+      assert.ok(spoken[0].text.includes(line.speaker));
+      stop();
+      assert.equal(cancelled, 1);
+      synth.speaking = true;
+      assert.equal(readBroadcast(line, .3, () => {}), undefined);
+      delete window.speechSynthesis;
+      delete window.SpeechSynthesisUtterance;
     });
 
     await t.test("a shared call yields to menus and results, resumes, and stops on retune", async () => {
