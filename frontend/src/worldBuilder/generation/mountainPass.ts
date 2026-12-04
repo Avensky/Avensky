@@ -38,8 +38,9 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
   for (const z of [-165,-95,-25]) for (const x of [-4,4])
     route.push(colliderBox("viaduct-support-"+x+"-"+z,"bridge-pier",[x,-13.25,z],[1.8,13,3],"#777c7d"));
   for(let j=0;j<30;j++) route.push(colliderBox("median-"+j,"bay-stripe",[0,.006,start+j*8+4],[.12,.02,3],"#e4d297",0,false));
-  for (let j=0;j<11;j++) lights.push(colliderBox("bore-light-"+j,
-    flicker && j%4===1?"pass-flicker":"pass-light",[0,-.93,bottom-40+j*12],[3.6,.09,.28],"#fff0c6",0,false));
+  // Two rows below the measured soffit, clear of the center piers.
+  for (const side of [-1,1]) for (let j=0;j<11;j++) lights.push(colliderBox("bore-light-"+(side+1)+"-"+j,
+    flicker && j%4===1?"pass-flicker":"pass-light",[side*3.35,-1.89,bottom-40+j*12],[2.5,.09,.28],"#fff0c6",0,false));
   const parking=passParking(start,levels);
   const terrain:LayoutObject[]=[],props:LayoutObject[]=[];
   const sand=biome==="desert", high=biome!=="hills", phase=rng()*Math.PI*2;
@@ -102,9 +103,13 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
   strip("mountain-cover",rows(bank+60,exit-60),11,crest,green);
   strip("parking-base",[near,start],19,()=>-.32,"#686b61");
   const water=colliderBox("pass-river","coastal-water-visual",[0,-4.1,(start+bank)/2],[186,.1,bank-start-20],"#356b78",0,false);
+  // Leave room under the live editor's 2048-piece limit for user additions.
+  // Sample across both banks, preserving the IDs and positions of retained trees.
+  const scatterCount=Math.min(props.length,1400);
+  const scatter=Array.from({length:scatterCount},(_,i)=>props[Math.floor(i*props.length/scatterCount)]);
   const districts:[string,string,LayoutObject[]][]=[
     ["garage","Parking decks",parking],["pass","Mountain road",route.concat(rails,lights)],
-    ["valley","Valley ground",terrain.concat(water)],["forest",sand?"Outcrops":"Woodland",props]];
+    ["valley","Valley ground",terrain.concat(water)],["forest",sand?"Outcrops":"Woodland",scatter]];
   return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Summit Crossing · "+seed,ground:false,repeat:false,
     objects:districts.flatMap(d=>d[2]),groups:districts.map(([id,name,items])=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})),
     spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[1.8,0,start-17-i*12],yaw:0}))});

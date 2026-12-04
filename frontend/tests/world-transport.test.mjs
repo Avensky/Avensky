@@ -97,3 +97,20 @@ test("seeded landscape is reproducible, editable and survives a map round trip",
   const recovered=parseMapText(mapExport({...lakeMap(layout),authored_layout:layout})).authored_layout;
   assert.deepEqual(recovered,layout);
 });
+
+test("dense projects leave live-edit headroom and lights sit below the measured roof", () => {
+  for (const seed of [0,41,12345,0xffffffff]) {
+    const draft=mountainPass({...recipe,seed});
+    const file=JSON.parse(mapExport({...lakeMap(draft),authored_layout:draft}));
+    assert.ok(file.authored_layout.objects.length<=1900);
+    assert.ok(Buffer.byteLength(JSON.stringify(file))<2*1024*1024);
+    assert.ok(file.roads.length+file.buildings.length<=512);
+  }
+  const bore=get("bore"), asset=transportAssets.find(a=>a.id===bore.model.asset);
+  const roof=asset.colliders.find(c=>c.role==="roof").vertices[0][1]+bore.position[1];
+  const strips=layout.objects.filter(o=>o.id.startsWith("bore-light-"));
+  assert.equal(strips.length,22);
+  assert.ok(strips.every(o=>o.position[1]+o.size[1]<roof && Math.abs(o.position[0])>o.size[0]/2+.57));
+  const walls=asset.colliders.find(c=>c.role==="walls");
+  assert.ok(walls.vertices.some(v=>Math.abs(v[0])<.6));
+});
