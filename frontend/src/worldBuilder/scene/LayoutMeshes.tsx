@@ -40,6 +40,14 @@ import { useEditorPreferences } from "../state/editorPreferences";
 import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
 import { commitInstanceTransforms, createVisibleItemsSelector } from "./instanceVisibility";
 
+// First slab only. Keep in sync with authored_layout.rs for wet grip.
+const pavedSlabs = new Set([
+  "excavated-road", "exchange-ramp", "harbor-forecourt", "road", "intersection",
+  "coastal-road", "coastal-bridge", "coastal-broken-bridge", "coastal-land-bridge",
+  "coastal-landing", "canal-lift", "canal-breakable", "bridge-span",
+  "garage-apron", "garage-turn", "garage-ramp-turn",
+]);
+
 function useVisibleObjects(objects: LayoutObject[], hiddenIds?: ReadonlySet<string>) {
   const select = useMemo(() => createVisibleItemsSelector<LayoutObject>(), []);
   return select(objects, hiddenIds);
@@ -222,8 +230,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     for (const entry of items) {
       const { item, part } = entry;
       if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
-      if (covered && part === item.parts[0] && (item.piece === "excavated-road" ||
-          item.piece === "exchange-ramp" || item.piece === "harbor-forecourt")) {
+      if (covered && part === item.parts[0] && pavedSlabs.has(item.piece)) {
         const { position: [x, y, z], size } = partTransform(item, part);
         if (!covered(x, y + size[1] / 2 + .1, z)) {
           roads.push(entry);

@@ -22,7 +22,9 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 [Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
 
-[Breakaway lights](WORLD_DESIGN.md#breakaway-lights) adds individual highway masts, streetlamp impacts and local outages in Summit Crossing. Check damage and recovery across clients. Parking return points have stable addresses. Player ownership and restoring a reserved spot across sessions remain separate work.
+[Breakaway lights](WORLD_DESIGN.md#breakaway-lights) adds individual highway masts, streetlamp impacts and local outages in Summit Crossing. Check damage and recovery across clients.
+
+[Driving routes and reserved parking](WORLD_DESIGN.md#driving-routes-and-reserved-parking) connect the HUD and cockpit GPS to authored decks and live bridge closures. Free Drive now saves one bay per profile per world. The server test returned a BRZ to all 64 generated Summit Crossing bays. Next, check both GPS displays during a lift cycle, then have two drivers contest a bay, reconnect and return on the correct deck. Phone and controller checks remain open.
 
 Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79676b474`. The observations below come from code and repository documentation, not a fresh physical-device or deployment test.
 

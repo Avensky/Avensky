@@ -222,6 +222,10 @@ pub struct SocialData {
     pub friend_requests: BTreeSet<(String, String)>,
     pub groups: BTreeMap<String, Group>,
     pub worlds: BTreeMap<usize, World>,
+    /// One stable authored bay ID per profile per Free Drive world.
+    /// Coordinates always come from the current admitted layout.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parking: BTreeMap<usize, BTreeMap<String, String>>,
     /// Authoritative, validated editor documents shared by every player and
     /// reloaded by the server after a restart. Browser drafts remain private.
     #[serde(default)]
@@ -275,6 +279,7 @@ impl Default for SocialData {
             friend_requests: BTreeSet::new(),
             groups: BTreeMap::new(),
             worlds: BTreeMap::new(),
+            parking: BTreeMap::new(),
             saved_maps: BTreeMap::new(),
             vehicle_defaults: BTreeMap::new(),
             world_invites: Vec::new(),
@@ -311,6 +316,15 @@ impl SocialData {
                 && data.groups.len() <= 256,
             "Unsupported or oversized social data"
         );
+        for (world, owners) in &data.parking {
+            let mut bays = BTreeSet::new();
+            anyhow::ensure!(
+                data.worlds.get(world).is_some_and(|w| w.mode.is_none())
+                    && owners.iter().all(|(owner, bay)| data.profiles.contains_key(owner)
+                        && !bay.is_empty() && bay.len() <= 96 && bays.insert(bay)),
+                "Invalid parking reservations"
+            );
+        }
         data.world_invites
             .retain(|invite| invite.expires > timestamp());
         // IDs never reuse a saved world's number after a restart.

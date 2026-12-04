@@ -52,6 +52,11 @@ export const PAUSE_MENU_ITEMS = [
     label: "Worlds & social",
     description: "Your current world, teammates and invitations.",
   },
+  {
+    id: "parking",
+    label: "Parking",
+    description: "Reserve a bay or return to your space.",
+  },
 ] as const;
 
 type PauseRailItem = Exclude<(typeof PAUSE_MENU_ITEMS)[number]["id"], "resume">;
@@ -65,15 +70,17 @@ function pauseRail(label: string, ...ids: PauseRailItem[]) {
 
 export const PAUSE_RESUME_INDEX = PAUSE_MENU_ITEMS.findIndex((item) => item.id === "resume");
 export const PAUSE_CHANGE_VEHICLE_INDEX = PAUSE_MENU_ITEMS.findIndex((item) => item.id === "vehicle_select");
-export const PAUSE_MENU_RAILS = [
-  { ...pauseRail("Drive", "vehicle_select", "cockpit", "settings", "debug_menu"), controller: "LB", keyboard: "Q" },
+export const PAUSE_PARKING_INDEX = PAUSE_MENU_ITEMS.findIndex((item) => item.id === "parking");
+const PAUSE_MENU_RAILS = [
+  { ...pauseRail("Drive", "vehicle_select", "cockpit", "parking", "settings", "debug_menu"), controller: "LB", keyboard: "Q" },
   { ...pauseRail("Session", "missions", "career", "social", "leave_game"), controller: "RB", keyboard: "E" },
 ] as const;
 
-const pauseRailsWithoutVehicleSelection = PAUSE_MENU_RAILS.map(rail => ({
-  ...rail, indices: rail.indices.filter(index => index !== PAUSE_CHANGE_VEHICLE_INDEX),
-}));
-
-export function pauseMenuRails(vehicleSelectionAvailable: boolean) {
-  return vehicleSelectionAvailable ? PAUSE_MENU_RAILS : pauseRailsWithoutVehicleSelection;
+export function pauseMenuRails(vehicleSelectionAvailable: boolean, parkingAvailable: boolean) {
+  return PAUSE_MENU_RAILS.map(rail => ({
+    ...rail,
+    indices: rail.indices.filter(index =>
+      (vehicleSelectionAvailable || index !== PAUSE_CHANGE_VEHICLE_INDEX) &&
+      (parkingAvailable || index !== PAUSE_PARKING_INDEX)),
+  }));
 }

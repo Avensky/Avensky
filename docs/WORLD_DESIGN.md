@@ -116,6 +116,18 @@ Prove one public block with two players before multiplying systems. Both players
 
 Then prove one justified historical scene: compatible party admission, current runtime with earlier narrative data, interruption and reconnect recovery, and return to the shared Harbor without duplicate rewards. Exercise a blocked bridge, edited tunnel, full destination, retired content revision, and two devices. Record code checks separately from browser, controller, physical-phone, and performance evidence. A design document or successful build alone does not establish these behaviors.
 
+## Driving routes and reserved parking
+
+[World Builder](../frontend/src/worldBuilder/README.md#summit-crossing-and-modular-transport) derives lanes from the road surface inside a tunnel or on a bridge. At Harbor Exchange the ramps turn onto the supported side of the viaduct. The lower route stays separate. The [live GPS](../frontend/src/ui/Minimap/README.md#live-driving-routes) excludes destroyed decks and stops routing over both lift leaves as soon as a raise command arrives. Routing resumes when both leaves settle intact.
+
+In a non-repeating Free Drive world with marked bays, park a supported road car facing in or out. Open **Game menu → Drive → Parking → My bay** and choose **Reserve this bay**. Each profile can hold one exclusive reservation per world. Another car can still physically block the space.
+
+- **Route to my bay** sets a personal GPS destination at the saved level. Follow the aisle and park manually.
+- **Return car to my bay** moves the current car after you stop with all four wheels grounded. The [server](../avenlab-server/src/server/parking.rs) checks the current world and revision, vehicle fit, floor support, hazards, vehicles and pedestrians. A blocked return leaves the car in place.
+- Use **Move reservation here** from another free bay, or **Release my bay → Confirm release**. The server saves the bay ID across reconnects and restarts and resolves its pose from the current map. Preserve IDs when editing. Saving a world with a deleted bay removes its reservation.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml parking -- --include-ignored` with Node 24 and frontend dependencies installed. The [server tests](../avenlab-server/src/server/tests/parking.rs) cover competing drivers, stale requests, blocked spaces and SQLite restart. The generated fixture checks BRZ placement and four grounded wheels at all 64 bays on two decks with forest seed 41. Live two-client and phone checks are still needed.
+
 ## Detachable roadside rails
 
 World Builder and the room server fit independent panels along the same measured paths. The 22 BridgeSet and tunnel profiles in `avenlab-server/src/assets/models/rail-runs.json` pair deck coordinates with material and height filters for the matching private art revision. The 28 highway paths in `highway-rails.json` come from the asphalt outline and deck triangles. Regenerate them with `node scripts/build-highway-lanes.mjs` and verify with `--check`. Keep the original licensed files private.

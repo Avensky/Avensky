@@ -1123,10 +1123,24 @@ impl PhysicsWorld {
             let bottom = y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
             if self.coast.as_ref().is_some_and(|coast| coast.hazard(&pose.translation.vector, bottom).is_some()) { continue; }
             if !self.vehicle_pose_clear(handle,config,pose)||!self.vehicle_recovery_support(config,pose,road){continue;}
-            let body=self.bodies.get_mut(handle).unwrap();body.set_position(pose,true);body.set_linvel(Vector::zeros(),true);body.set_angvel(Vector::zeros(),true);body.reset_forces(true);body.reset_torques(true);
-            self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);self.query_pipeline.update(&self.colliders);self.falling_seconds.remove(player_id);return Ok(());
+            self.relocate_vehicle(player_id, pose);
+            return Ok(());
         }
         Err("Waiting for a safe central or home-base recovery zone.".into())
+    }
+
+    /// The caller validates support and occupancy under the same room lock.
+    /// Keep the current vehicle, gauges and ordinary reset point intact.
+    pub(crate) fn relocate_vehicle(&mut self, player_id: &str, pose: Isometry<Real>) {
+        let body = &mut self.bodies[self.vehicles[player_id].body];
+        body.set_position(pose, true);
+        body.set_linvel(Vector::zeros(), true);
+        body.set_angvel(Vector::zeros(), true);
+        body.reset_forces(true);
+        body.reset_torques(true);
+        self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
+        self.synchronize_queries();
+        self.falling_seconds.remove(player_id);
     }
 
     fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {

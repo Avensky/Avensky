@@ -303,8 +303,9 @@ impl AuthoredLayout {
                 colliders.insert_with_parent(collider, handle, bodies);
             }
             for (i, part) in object.parts.iter().enumerate().filter(|(_,p)| p.solid) {
-                let pavement = i == 0 && matches!(part.shape, PartShape::Box)
-                    && matches!(object.piece.as_str(), "excavated-road" | "exchange-ramp" | "harbor-forecourt");
+                // Only the first part is the running surface. Parapets, support
+                // columns and trim share its body but must keep their own grip.
+                let pavement = i == 0 && part.is_pavement(&object.piece);
                 let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
@@ -317,6 +318,18 @@ impl AuthoredLayout {
     }
 }
 impl LayoutPart {
+    fn is_pavement(&self, piece: &str) -> bool {
+        match self.shape {
+            PartShape::Box => matches!(piece,
+                "road" | "intersection" | "excavated-road" | "exchange-ramp" |
+                "harbor-forecourt" | "coastal-road" | "coastal-bridge" |
+                "coastal-land-bridge" | "coastal-broken-bridge" | "coastal-landing" |
+                "bridge-span" | "canal-breakable" | "canal-lift" |
+                "garage-apron" | "garage-turn" | "garage-ramp-turn"),
+            PartShape::Wedge | PartShape::Deck => matches!(piece, "ramp" | "coastal-ramp"),
+        }
+    }
+
     fn collider(&self, object: &LayoutObject) -> Option<ColliderBuilder> {
         let h = [self.size[0] * object.size[0] / 2.0, self.size[1] * object.size[1] / 2.0, self.size[2] * object.size[2] / 2.0];
         match self.shape {
@@ -443,6 +456,41 @@ mod tests {
         serde_json::from_value(serde_json::json!({"format":"avenlab-world-layout","version":1,"map_id":"test","title":"Test","base":"replace","objects":[
             {"id":"ramp-1","name":"Ramp","piece":"ramp","position":[10,2,20],"size":[8,4,16],"yaw":90,"color":"#c2a879","solid":true,"locked":false,"parts":[{"shape":"wedge","position":[0,0.5,0],"size":[1,1,1]}]}
         ]})).unwrap()
+    }
+    #[test]
+    fn wet_pavement_follows_drivable_parts_without_tagging_rails_or_piers() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+        let mut doc = sample();
+        let mut deck = doc.objects[0].clone();
+        deck.parts[0].shape = PartShape::Box;
+        let mut rail = deck.parts[0].clone();
+        rail.position = [-0.47, 1.04, 0.];
+        rail.size = [0.05, 0.15, 1.];
+        deck.parts.push(rail);
+        for piece in ["bridge-span", "canal-lift", "canal-breakable", "coastal-bridge",
+                      "coastal-broken-bridge", "coastal-land-bridge", "coastal-road",
+                      "road", "intersection", "garage-turn", "garage-ramp-turn", "garage-apron",
+                      "excavated-road", "harbor-forecourt", "coastal-landing", "exchange-ramp",
+                      "ramp", "coastal-ramp", "highway-guardrail", "bridge-pier", "excavated-tunnel-roof"] {
+            let object = &mut doc.objects[0];
+            *object = deck.clone();
+            object.piece = piece.into();
+            match piece {
+                "ramp" => object.parts[0].shape = PartShape::Wedge,
+                "coastal-ramp" => object.parts[0].shape = PartShape::Deck,
+                "exchange-ramp" => object.parts[0].rise = Some(0.5),
+                _ => {}
+            }
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+            let body = &bodies[handles[0]];
+            assert_eq!(body.user_data, 1);
+            assert_eq!(body.colliders().len(), 2);
+            let pavement = !matches!(piece, "highway-guardrail" | "bridge-pier" | "excavated-tunnel-roof");
+            assert_eq!(colliders[body.colliders()[0]].user_data == PAVEMENT_TAG, pavement, "{piece}");
+            assert_ne!(colliders[body.colliders()[1]].user_data, PAVEMENT_TAG, "{piece} trim");
+        }
     }
     #[test]
     fn road_jump_lab_has_explicit_surfaces_and_no_support_across_the_gap() {

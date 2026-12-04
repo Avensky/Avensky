@@ -1,11 +1,18 @@
 # Minimap and mission navigation
 
-Minimap.tsx owns expansion/range, static road layer and route/marker presentation. navigation/roadNavigation.ts builds the bounded graph and routes. store/world/navigationStore.ts owns destination/objective; store/telemetry/mapTelemetry.ts owns 10 Hz pose.
+`Minimap.tsx` owns expansion, range, road layers, routes and markers. `store/world/navigationStore.ts` keeps the personal GPS destination separate from the mission objective. `store/telemetry/mapTelemetry.ts` supplies the 10 Hz pose.
 
 ## How to edit
 
-Change map styling/layout here and drivingHud.css. Road graph rebuilds on map changes; route search is memoized by road IDs. Only an open map mounts its telemetry owner. Mission objective and personal GPS waypoint remain independent.
+Change map styling and layout here and in `drivingHud.css`. Only an open map mounts its telemetry owner.
 
+## Live driving routes
+
+The minimap and BRZ console share [liveDrivingMap](../../navigation/lanes/liveDrivingMap.ts). It rebuilds for map, closure or driver tile changes. Repeated layouts use only loaded tiles within ±1 tile on each axis, at most a 3 × 3 window. A route beyond that window may be unavailable. Fixed layouts use their authored origin.
+
+GPS excludes both lift leaves before the first snapshot, on the raise command and while raised, broken or lowering. They reopen only when intact and fully down. A destroyed span closes in its own tile. The Harbor chart also hides closed crossings. A disconnected lane graph yields **NO ROUTE**, even if a collider box still spans the gap. Maps without authored streets can still use the legacy box router, including overlays with only stunt ramps.
+
+GPS uses driver height and heading, target elevation when available, and legal lane exits. Both endpoints must be within 80 m of a lane. [Route to my bay](../../../../docs/WORLD_DESIGN.md#driving-routes-and-reserved-parking) sets the bay marker at its deck elevation. [Driving directions](../../navigation/lanes/drivingDirections.ts) check both directions on the aisle in front of the bay, rejecting other decks and the ramp behind the row. Without a legal approach GPS leaves the route blank. The separate return action asks the server to place the car.
 
 ## Team and detected enemy contacts
 

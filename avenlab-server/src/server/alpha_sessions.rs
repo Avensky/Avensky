@@ -791,7 +791,6 @@ impl Server {
         physics.set_tire_thermals(world.tire_thermals);
         let room = WorldRuntime::from_parts(game, physics);
         let packet = room.physics.map_snapshot_packet(world.id);
-        let runtime = Arc::new(Mutex::new(room));
         // Environment switches update this editor slot only, after successful validation.
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
@@ -800,6 +799,7 @@ impl Server {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {
+                room.reconcile_parking(&mut data, id);
                 data.authored.documents.insert(id, saved_document);
                 data.authored.approved.remove(&id);
             }
@@ -808,6 +808,7 @@ impl Server {
             self.commit(previous).await?;
         }
         // Only the editor slot is replaced, and only after the full build succeeded.
+        let runtime = Arc::new(Mutex::new(room));
         self.runtimes
             .lock()
             .await

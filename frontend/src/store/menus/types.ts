@@ -28,6 +28,7 @@ export type UIOverlay =
   | "vehicle_select"
   | "career"
   | "missions"
+  | "parking"
   | "leave_game"
   | "cockpit"
   | "world_builder"

@@ -1,0 +1,69 @@
+import type { NavigationDestination } from "../../store/world/navigationStore";
+import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
+import { interpolate, type DrivingMap } from "./drivingLanes.ts";
+import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
+import { parkingBays } from "./liveDrivingMap.ts";
+
+type Pose = { x: number; z: number; y?: number };
+const routes = new WeakMap<DrivingMap, Map<string, number[] | null>>();
+
+// The HUD and dashboard sample frequently. Only recompute shortest paths
+// when the legal graph or endpoint lanes change, including a passed turn.
+function pathBetween(map: DrivingMap, start: LanePosition, end: LanePosition) {
+  let paths = routes.get(map);
+  if (!paths) routes.set(map, paths = new Map());
+  const key = [start.lane, end.lane, start.lane === end.lane && start.t > end.t].join("/");
+  if (!paths.has(key)) {
+    if (paths.size >= 16) paths.clear();
+    paths.set(key, lanePath(map, start, end));
+  }
+  return paths.get(key);
+}
+
+function inside(bay: LayoutObject, p: Pose) {
+  const [x, y, z] = bay.position, angle = bay.yaw * Math.PI / 180;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return p.y !== undefined && Math.abs(p.y - y) < 1.5 &&
+    Math.abs((p.x-x)*c - (p.z-z)*s) <= bay.size[0]/2 &&
+    Math.abs((p.x-x)*s + (p.z-z)*c) <= bay.size[2]/2;
+}
+
+// A double-loaded row can be accessed from either direction on its aisle.
+// Check the untrimmed span for end stalls, then project onto the legal lanes.
+// Never snap to a cross aisle, a parallel ramp behind the bay or another deck.
+function approaches(map: DrivingMap, bay: LayoutObject) {
+  const [x, y, z] = bay.position, angle = bay.yaw * Math.PI / 180;
+  const nx = Math.sin(angle), nz = Math.cos(angle);
+  const candidates: LanePosition[] = [];
+  for (const [i, lane] of map.lanes.entries()) {
+    if (lane.mode !== "road") continue;
+    const a = map.junctions[lane.from], b = map.junctions[lane.to];
+    const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+    if (!length || Math.abs(dx * nx + dz * nz) > length * .25) continue;
+    const t = ((x - a.x) * dx + (z - a.z) * dz) / (length * length);
+    if (t < 0 || t > 1) continue;
+    const p = interpolate(a, b, t);
+    const gap = (x - p.x) * nx + (z - p.z) * nz - bay.size[2] / 2;
+    if (gap < 0 || gap > 5 || Math.abs(p.y - y) > .5) continue;
+    candidates.push(projectLane(lane, i, { x, y, z }));
+  }
+  return candidates.sort((a,b) => a.distance - b.distance);
+}
+
+export function drivingDirections(map: DrivingMap, pose: Pose, heading: number | undefined, destination: NavigationDestination) {
+  const bays = parkingBays(map);
+  const from = bays.find(bay => inside(bay, pose));
+  const to = destination.parkingBayId ? bays.find(bay => bay.id === destination.parkingBayId) : undefined;
+  if (destination.parkingBayId && (!to || !inside(to, destination))) return null;
+  const starts = from ? approaches(map, from) : [locateLane(map, pose, heading)];
+  const goals = to ? approaches(map, to) : [locateLane(map, destination)];
+  for (const start of starts) {
+    if (!start || start.distance > 80) continue;
+    for (const goal of goals) {
+      if (!goal || goal.distance > 80) continue;
+      const path = pathBetween(map, start, goal);
+      if (path) return routePoints(map, path, start.point, goal.point);
+    }
+  }
+  return null;
+}

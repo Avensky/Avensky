@@ -1,8 +1,8 @@
-import { buildDrivingMap } from "../../navigation/lanes/drivingLanes";
-import { lanePath, locateLane, routePoints } from "../../navigation/lanes/laneRoute";
+import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
+import { drivingDirections } from "../../navigation/lanes/drivingDirections";
+import { locateLane } from "../../navigation/lanes/laneRoute";
 import { bindCircuit, quayCircuit } from "../../navigation/lanes/quayCircuit";
 import { linePoints } from "../../navigation/lanes/lanePilot";
-import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
 import { HarborChart } from "./HarborChart";
@@ -123,34 +123,26 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const gate=map?.map_id==="harbor_gate";
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
   const layout=map?.authored_layout;
-  const closed=useMotionView(s=>layout?destroyedAssetKey(s.snapshot?.asset_health):"");
-  const lanes=useMemo(()=>layout && layout.repeat===false ? buildDrivingMap(layout.objects,new Set(closed.split("|"))) : null,[layout,closed]);
-  // A blocked authored network still owns routing. Falling back to nearby
-  // collider boxes here would draw a route straight through a closure.
-  const directed=lanes && (gate || lanes.junctions.length>0)?lanes:null;
+  const closed=useMotionView(s=>roadClosures(layout,s.snapshot));
+  const directed=liveDrivingMap(map,closed,x,z);
   const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
   const circuit=useMemo(()=>gate && directed && layout ? bindCircuit(directed,layout.objects,quayCircuit):null,[gate,directed,layout]);
   const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
   const networkLines=useMemo(()=>{
     const paths={road:[] as string[],trolley:[] as string[]};
-    for(const l of lanes?.lanes??[]) paths[l.mode].push(`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`);
+    for(const l of directed?.lanes??[]) paths[l.mode].push(`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`);
     return {road:paths.road.join(""),trolley:paths.trolley.join("")};
-  },[lanes]);
-  const bridgeId=useMemo(()=>harbor?.objects.find(o=>o.piece==="canal-breakable")?.id,[harbor]);
-  const collapsed=useMotionView(s=>!!bridgeId && s.snapshot?.asset_health?.[bridgeId]===0);
-  const boxes = useMemo(() => harbor ? harborRoads(harbor,collapsed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,collapsed]);
+  },[directed]);
+  const boxes = useMemo(() => harbor ? harborRoads(harbor,closed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,closed]);
   const graph = useMemo(() => buildRoadGraph(boxes), [boxes]);
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
   const hasRoads=directed ? openRoads : graph.roads.length>0;
-  const navigating = destination !== null && !directed;
-  const driver=useMemo(()=>directed && destination && x!==null && z!==null ?
-    locateLane(directed,{x,z,y:height??undefined},yaw===null?undefined:yaw*Math.PI/180):null,[directed,destination,x,z,height,yaw]);
-  const goal=useMemo(()=>directed && destination?locateLane(directed,destination):null,[directed,destination]);
-  const from=driver?.lane, to=goal?.lane, forward=(driver?.t??0)<=(goal?.t??0);
-  const itinerary=useMemo(()=>directed && from!==undefined && to!==undefined ?
-    lanePath(directed,{lane:from,t:forward?0:1},{lane:to,t:0}):null,[directed,from,to,forward]);
+  const navigating = destination !== null && !directed && !destination.parkingBayId;
+  const directions = useMemo(() => directed && destination && x !== null && z !== null ?
+    drivingDirections(directed, { x, z, y: height ?? undefined }, yaw === null ? undefined : yaw * Math.PI / 180, destination)
+    : null, [directed, destination, x, z, height, yaw]);
   const start = useMemo(
     () => navigating && x !== null && z !== null ? nearestRoad(graph, { x, z }) : null,
     [graph, navigating, x, z],
@@ -161,14 +153,14 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const middle = useMemo(() => roadRoute(graph, si, ei), [graph, si, ei]);
   const route = useMemo(() => {
     if(directed) {
-      if(!driver || !goal || !itinerary || driver.distance>80 || goal.distance>80) return null;
-      const points=routePoints(directed,itinerary,driver.point,goal.point);
+      if (!directions) return null;
+      const points = directions;
       return {points:linePoints(points),metres:pathDistance(points)};
     }
     if (!start || !end || !middle || start.distance > 80 || end.distance > 80) return null;
     const points = [start.point, ...middle, end.point];
     return { points: points.map(p => `${p.x},${p.z}`).join(" "), metres: pathDistance(points) };
-  }, [start, end, middle, directed, driver, goal, itinerary]);
+  }, [start, end, middle, directed, directions]);
   const metres = route?.metres ?? null;
   const units =
     metres === null

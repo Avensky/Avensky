@@ -1,7 +1,8 @@
-import { buildRoadGraph, nearestRoad, pathDistance, roadRoute, type Point, type Road } from "../../navigation/roadNavigation";
-import { buildDrivingMap } from "../../navigation/lanes/drivingLanes";
-import { lanePath, locateLane, routePoints } from "../../navigation/lanes/laneRoute";
-import { harborRoads, isHarbor } from "../../ui/Minimap/harborChartGeometry";
+import { buildRoadGraph, nearestRoad, pathDistance, roadRoute, type Point, type Road } from "../../navigation/roadNavigation.ts";
+import { liveDrivingMap } from "../../navigation/lanes/liveDrivingMap.ts";
+import { drivingDirections } from "../../navigation/lanes/drivingDirections.ts";
+import type { NavigationDestination } from "../../store/world/navigationStore";
+import { harborRoads, isHarbor } from "../../ui/Minimap/harborChartGeometry.ts";
 import type { MapSnapshot } from "../../store/world/worldStore";
 
 export type NativeConsoleMapPose = { x: number | null; y: number | null; z: number | null; yaw: number | null };
@@ -28,27 +29,25 @@ export type NativeConsoleNavigationView = {
  * or straight-line route is introduced. Sample with the shared 10 Hz map pose. */
 export function createNativeConsoleNavigation() {
   let previousMap: MapSnapshot | null | undefined, previousClosed = "", previousPose = "";
-  let graph = buildRoadGraph([]), lanes: ReturnType<typeof buildDrivingMap> | null = null;
-  let directed: ReturnType<typeof buildDrivingMap> | null = null;
+  let graph = buildRoadGraph([]);
+  let previousGraph: ReturnType<typeof liveDrivingMap> = null;
   let blocks: NativeConsoleNavigationView["blocks"] = [];
   let view: NativeConsoleNavigationView = {
     revision: 0, available: false, x: null, z: null, yaw: null, roads: [], lanes: [], blocks: [],
     destination: null, objective: null, title: "FREE DRIVE", route: null, metres: null,
   };
   return {
-    sample(map: MapSnapshot | null, pose: NativeConsoleMapPose, destination: (Point & { y?: number }) | null,
+    sample(map: MapSnapshot | null, pose: NativeConsoleMapPose, destination: NavigationDestination | null,
       mission: Mission, closedKey = ""): NativeConsoleNavigationView {
-      const mapChanged = map !== previousMap || closedKey !== previousClosed;
+      const directed = liveDrivingMap(map, closedKey, pose.x, pose.z);
+      const mapChanged = map !== previousMap || closedKey !== previousClosed || directed !== previousGraph;
       if (mapChanged) {
         previousMap = map;
         previousClosed = closedKey;
         const layout = map?.authored_layout, gate = map?.map_id === "harbor_gate";
-        const closed = new Set(closedKey.split("|"));
-        lanes = layout && layout.repeat === false ? buildDrivingMap(layout.objects, closed) : null;
-        directed = lanes && (gate || lanes.junctions.length > 0) ? lanes : null;
+        previousGraph = directed;
         const harbor = gate || isHarbor(map?.map_id);
-        const bridge = layout?.objects.find(object => object.piece === "canal-breakable");
-        const boxes = layout && harbor ? harborRoads(layout, !!bridge && closed.has(bridge.id))
+        const boxes = layout && harbor ? harborRoads(layout, closedKey)
           : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes);
         graph = buildRoadGraph(boxes);
         blocks = boxes.filter(box => box.kind === "building" && box.center.every(Number.isFinite) && box.half_extents.every(Number.isFinite))
@@ -61,15 +60,9 @@ export function createNativeConsoleNavigation() {
       let route: Point[] | null = null;
       if (destination && x !== null && z !== null && Number.isFinite(x) && Number.isFinite(z)) {
         if (directed) {
-          const start = locateLane(directed, { x, z, y: pose.y ?? undefined }, yaw === null ? undefined : yaw * Math.PI / 180);
-          const end = locateLane(directed, destination);
-          if (start && end && start.distance <= 80 && end.distance <= 80) {
-            const path = lanePath(directed, start, end);
-            if (path) route = routePoints(directed, path, start.point, end.point);
-          }
-          // A closed authored network still owns routing. Collider boxes must
-          // never silently draw a path through a closed bridge or blocked exit.
-        } else {
+          route = drivingDirections(directed, { x, z, y: pose.y ?? undefined },
+            yaw === null ? undefined : yaw * Math.PI / 180, destination);
+        } else if (!destination.parkingBayId) {
           const start = nearestRoad(graph, { x, z }), end = nearestRoad(graph, destination);
           if (start && end && start.distance <= 80 && end.distance <= 80) {
             const middle = roadRoute(graph, start.index, end.index);
@@ -79,7 +72,7 @@ export function createNativeConsoleNavigation() {
       }
       view = {
         revision: view.revision + 1, available: !!map, x, z, yaw, roads: graph.roads,
-        lanes: lanes?.lanes ?? [], blocks, destination, objective: mission?.target ?? null,
+        lanes: directed?.lanes ?? [], blocks, destination, objective: mission?.target ?? null,
         title: mission?.title || (destination ? "GPS DESTINATION" : "FREE DRIVE"),
         route, metres: route ? pathDistance(route) : null,
       };

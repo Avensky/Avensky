@@ -1,3 +1,4 @@
+import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { useEffect, useId, useMemo } from "react";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -30,13 +31,10 @@ export function SurveyMap() {
     z = useMapTelemetryStore((s) => s.z);
   const mask = useId().replaceAll(":", ""),
     harbor = isHarbor(map?.map_id) ? map?.authored_layout : undefined;
-  const broken = useMemo(
-    () => harbor?.objects.find((o) => o.piece === "canal-breakable")?.id,
-    [harbor],
-  );
-  const collapsed = useMotionView(
-    (s) => !!broken && s.snapshot?.asset_health?.[broken] === 0,
-  );
+  const closed = useMotionView(s => roadClosures(map?.authored_layout, s.snapshot));
+  const graph = liveDrivingMap(map, closed, x, z);
+  const lanes = useMemo(() => graph?.lanes.filter(l => l.mode === "road")
+    .map(l => `M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`).join(""), [graph]);
   useEffect(startVehicleTelemetry, []);
   const cells = useMemo(
     () => personalChart(stored, harbor ? bits : undefined),
@@ -63,8 +61,8 @@ export function SurveyMap() {
     );
   }, [harbor, cells]);
   const roads = useMemo(
-    () => (harbor ? harborRoads(harbor, collapsed) : []),
-    [harbor, collapsed],
+    () => (harbor ? harborRoads(harbor, closed) : []),
+    [harbor, closed],
   );
   return (
     <section
@@ -127,7 +125,8 @@ export function SurveyMap() {
             ))}
           {harbor
             ? roads.map(drawBox)
-            : cells.flatMap((c) => c.boxes).map(drawBox)}
+            : cells.flatMap((c) => c.boxes).filter(b => b.id !== "authored_ground").map(drawBox)}
+          {lanes && <path d={lanes} fill="none" stroke="#a4b7be" strokeWidth="2.5" strokeLinecap="round" />}
           {harbor?.objects
             .filter(
               (o) =>
