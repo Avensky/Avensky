@@ -10,6 +10,15 @@ const boundedPush = (items, value, limit = 2400) => {
 };
 const glPasses = [], glStack = [];
 const glPhaseFrames = {};
+const captureWindows = new Map([
+	["rain-preparation", 16],
+	["alive-before-impact", 16],
+	["fatal-impact-destruction", 16],
+	["defeat-mouse-orbit", 16],
+	["confirmed-recovery-1", 16],
+	["weather-strike", 16]
+]);
+const maxWeatherDrawsPerPass = 8;
 const glIds = new WeakMap();
 const glDraws = new Map();
 const glPrograms = new Map();
@@ -65,6 +74,7 @@ function installGLAttribution(renderer) {
 	});
 	const methods = gl;
 	const boundBuffers = new Map();
+	let weatherCallOwner;
 	const bufferBytes = (value, offset = 0, length) => {
 		if (typeof value === "number") return value;
 		if (value instanceof ArrayBuffer) return value.byteLength;
@@ -144,6 +154,11 @@ function installGLAttribution(renderer) {
 			metric.calls++;
 			metric.ms += ms;
 			metric.maxMs = Math.max(metric.maxMs, ms);
+			if (weatherCallOwner?.pass === pass && (name === "getProgramInfoLog" || name === "getShaderInfoLog")) {
+				const logs = weatherCallOwner.calls[name] ??= { calls: 0, ms: 0 };
+				logs.calls++;
+				logs.ms += ms;
+			}
 			const call = {
 				name,
 				at,
@@ -251,6 +266,14 @@ function installGLAttribution(renderer) {
 		}
 		const previousDraw = glDraw;
 		glDraw = key;
+		const previousWeatherOwner = weatherCallOwner;
+		weatherCallOwner = undefined;
+		// The slowest-call sample may omit fast or zero-duration native calls.
+		// Count every log query for these named submissions in captured passes.
+		if (pass && (object.name === "world-rain" || object.name === "storm-lightning")) {
+			if (pass.weatherDraws.length < maxWeatherDrawsPerPass) weatherCallOwner = { pass, calls: {} };
+			else pass.weatherDrawsDropped++;
+		}
 		const at = pass ? performance.now() : 0;
 		if (pass) pass.probeBookkeepingMs += at - beforeProbe;
 		try {
@@ -270,6 +293,7 @@ function installGLAttribution(renderer) {
 					at: performance.now(),
 					phase: phase(),
 					mode: mode(),
+					pass: pass?.id,
 					target: glId(renderer.getRenderTarget()),
 					camera: camera.uuid,
 					name: program.name,
@@ -277,17 +301,20 @@ function installGLAttribution(renderer) {
 				};
 			}
 			if (pass) {
-				retainSlow(pass.slowDraws, {
+				const submission = {
 					draw: key,
 					ms: done - at,
 					at,
 					program: programId,
 					target: glId(renderer.getRenderTarget()),
 					camera: camera.uuid
-				});
+				};
+				retainSlow(pass.slowDraws, submission);
+				if (weatherCallOwner) pass.weatherDraws.push({ ...submission, calls: weatherCallOwner.calls });
 				pass.probeBookkeepingMs += performance.now() - done;
 			}
 			glDraw = previousDraw;
+			weatherCallOwner = previousWeatherOwner;
 		}
 	};
 	glRestores.push(() => {
@@ -295,22 +322,24 @@ function installGLAttribution(renderer) {
 	});
 	const original = renderer.render;
 	renderer.render = function(scene, camera) {
-		const main = renderer.getRenderTarget() === null && Boolean(scene.getObjectByName("occupied-gameplay-drivers"));
 		const parent = glStack.at(-1);
-		const eligible = ["alive-before-impact", "fatal-impact-destruction"].includes(phase());
-		const capture = Boolean(parent) || main && eligible && (glPhaseFrames[phase()] ?? 0) < 16;
-		if (!capture) return original.call(renderer, scene, camera);
-		if (main) glPhaseFrames[phase()] = (glPhaseFrames[phase()] ?? 0) + 1;
+		const phaseName = parent?.phase ?? phase();
+		const main = !parent && renderer.getRenderTarget() === null && Boolean(scene.getObjectByName("occupied-gameplay-drivers"));
+		if (!parent && (!main || (glPhaseFrames[phaseName] ?? 0) >= (captureWindows.get(phaseName) ?? 0))) {
+			return original.call(renderer, scene, camera);
+		}
+		if (main) glPhaseFrames[phaseName] = (glPhaseFrames[phaseName] ?? 0) + 1;
 		const pass = {
 			id: ++glPassCount,
 			renderer: glId(renderer),
 			context: glId(gl),
 			parent: parent?.id ?? null,
-			phase: phase(),
+			phase: phaseName,
 			mode: mode(),
 			at: performance.now(),
 			target: glId(renderer.getRenderTarget()),
 			camera: camera.uuid,
+			cameraName: camera.name,
 			main,
 			shadowEnabled: renderer.shadowMap.enabled,
 			shadowAutoUpdate: renderer.shadowMap.autoUpdate,
@@ -320,6 +349,8 @@ function installGLAttribution(renderer) {
 			uploads: [],
 			slowCalls: [],
 			slowDraws: [],
+			weatherDraws: [],
+			weatherDrawsDropped: 0,
 			newDraws: []
 		};
 		glPasses.push(pass);
@@ -350,7 +381,9 @@ Object.assign(window, { auditGL: {
 	},
 	snapshot() {
 		return {
-			scope: "First 16 main frames of alive-before-impact and fatal-impact-destruction, including nested passes. Call totals are exclusive to each pass; draw and render wall times are inclusive. Existing sync_gpu finish only; no added synchronous queries. First-use registries span the finite cold run, including earlier renders, and are not individually capped.",
+			scope: "Each named capture window counts main frames and includes their nested renders. Native call totals belong to the innermost pass. Draw and render wall times include child work. First-use registries span the finite cold run.",
+			captureWindows: Object.fromEntries(captureWindows),
+			maxWeatherDrawsPerPass,
 			limits: "CPU wall time inside GL APIs is not GPU elapsed time. finish can include previously queued work. Buffer upload bytes follow supplied offsets/lengths. Texture sourceViewBytes count the provided typed view, not exact transferred bytes or driver allocation sizes. Ownership covers geometry attributes, material textures, shallow shader uniforms and bone textures; internally generated textures may remain unattributed. Top 16 slow calls/draws and last 256 upload calls per pass are retained. Observer bookkeeping is approximate, without a matched uninstrumented timing claim. Pass modes/frame numbers are joined to the original fixture trace after capture.",
 			observedRenderers,
 			passes: glPasses,

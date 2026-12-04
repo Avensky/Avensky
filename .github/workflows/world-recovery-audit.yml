@@ -17,6 +17,8 @@ on:
       - 'frontend/src/vehicles/drivers/driverEye.ts'
       - 'frontend/src/vehicles/drivers/localHeroSeat.ts'
       - 'frontend/scripts/summarize-world-recovery-audit.mjs'
+      - 'frontend/scripts/summarize-weather-first-use.mjs'
+      - 'frontend/tests/weather-first-use-audit.test.mjs'
   workflow_dispatch:
     inputs:
       production_ref:
@@ -51,6 +53,7 @@ jobs:
           {
             echo "AUDIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit"
             echo "AUDIT_RAIN_OUTPUT=$RUNNER_TEMP/world-recovery-audit-rain"
+            echo "AUDIT_ORBIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit-orbit"
             echo "AUDIT_TOOLS=$RUNNER_TEMP/world-recovery-playwright"
             echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/world-recovery-browsers"
           } >> "$GITHUB_ENV"
@@ -112,6 +115,7 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
+          tests/weather-first-use-audit.test.mjs
           tests/driver-head-preparation.test.mjs
           tests/world-entry-driver-shaders.test.mjs
           tests/local-hero-seat.test.mjs
@@ -159,37 +163,42 @@ jobs:
             --death-audit --cold-recovery-only --gl-attribution \
             --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
 
-      - name: Capture rainy recovery from the same compiled bytes
-        timeout-minutes: 10
+      - name: Capture rain from the cockpit and the recovery orbit
+        timeout-minutes: 20
         env:
           NODE_OPTIONS: --max-old-space-size=768
         run: |
-          test ! -e "$AUDIT_RAIN_OUTPUT"
-          mkdir -p "$AUDIT_RAIN_OUTPUT"
-          cp -a "$AUDIT_OUTPUT/web" "$AUDIT_RAIN_OUTPUT/web"
-          cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
-            "$AUDIT_OUTPUT/build-provenance.json" "$AUDIT_OUTPUT/source-verification.json" \
-            "$AUDIT_RAIN_OUTPUT/"
-          node frontend/scripts/audit-world-entry.mjs \
-            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
-            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
-            --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
-            --output "$AUDIT_RAIN_OUTPUT" --reuse-build \
-            --verify-production-ref "$AUDIT_BASELINE_SHA" \
-            --death-audit --cold-recovery-only --rain-before-impact --gl-attribution \
-            --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+          for scenario in --rain-before-impact --weather-first-use; do
+            if [[ "$scenario" == --rain-before-impact ]]; then
+              output="$AUDIT_RAIN_OUTPUT"
+            else
+              output="$AUDIT_ORBIT_OUTPUT"
+            fi
+            test ! -e "$output"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$AUDIT_OUTPUT/source-verification.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --gl-attribution "$scenario" \
+              --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+          done
 
-      - name: Summarize measured cold recovery work
+      - name: Summarize recovery and weather first use
         if: always()
         run: |
-          if [ -f "$AUDIT_OUTPUT/report.json" ]; then
-            node frontend/scripts/summarize-world-recovery-audit.mjs \
-              "$AUDIT_OUTPUT/report.json" "$AUDIT_OUTPUT/summary.json" --label candidate
-          fi
-          if [ -f "$AUDIT_RAIN_OUTPUT/report.json" ]; then
-            node frontend/scripts/summarize-world-recovery-audit.mjs \
-              "$AUDIT_RAIN_OUTPUT/report.json" "$AUDIT_RAIN_OUTPUT/summary.json" --label candidate-rain
-          fi
+          for output in "$AUDIT_OUTPUT" "$AUDIT_RAIN_OUTPUT" "$AUDIT_ORBIT_OUTPUT"; do
+            if [[ -f "$output/report.json" ]]; then
+              node frontend/scripts/summarize-world-recovery-audit.mjs \
+                "$output/report.json" "$output/summary.json" --label "$(basename "$output")"
+              node frontend/scripts/summarize-weather-first-use.mjs \
+                "$output/report.json" "$output/weather-first-use.json"
+            fi
+          done
 
       # Deliberate file allowlist: never upload the web/ bundle, models, images,
       # browser profile, dependency installation, or arbitrary output directory.
@@ -213,3 +222,12 @@ jobs:
             ${{ runner.temp }}/world-recovery-audit-rain/build-output.json
             ${{ runner.temp }}/world-recovery-audit-rain/build-provenance.json
             ${{ runner.temp }}/world-recovery-audit-rain/source-verification.json
+            ${{ runner.temp }}/world-recovery-audit/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-rain/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/report.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/summary.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/weather-first-use.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-output.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit-orbit/source-verification.json

@@ -23,6 +23,7 @@ import { useDriverCockpit } from "../src/vehicles/cockpit/cockpitProjection";
 import { parseMapDocument } from "../src/worldBuilder/document/mapDocument";
 import { applyUITheme } from "../src/theme/catalog";
 import { weatherAt, weatherPeriod } from "../src/world/weather";
+import { nearestStrike, strikeWindow } from "../src/world/stormEvents";
 import { canDrive } from "../src/controls/inputRouting";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks";
 import { useCameraAdjustmentStore } from "../src/components/camera/cameraAdjustment";
@@ -36,8 +37,12 @@ import "../src/App.css";
 const events: unknown[] = [];
 const options = new URLSearchParams(location.search);
 const deathAudit = options.has("death_audit");
+const weatherFirstUseReplay = deathAudit && options.has("weather_first_use");
 let probePhase = "world-loading", heartbeat = 0;
 const probeMarks = [{ phase: probePhase, at: performance.now() }];
+function mark(phase: string) {
+  if (deathAudit) { probePhase = phase; probeMarks.push({ phase, at: performance.now() }); }
+}
 const heartbeats: number[] = [];
 const renderSamples: Record<string, unknown>[] = [];
 const longTasks: { at: number; duration: number }[] = [];
@@ -109,12 +114,19 @@ let assetHealth: Record<string, number> | undefined;
 const start = performance.now();
 let latest: { scene: THREE.Scene; camera: THREE.Camera; renderer: THREE.WebGLRenderer } | undefined;
 let renderCount = 0;
+// In the weather replay, keep each sample inside its forecast interval and
+// advance every packet. Vehicle interpolation accepts strictly increasing
+// server times. Drift and input still run on the ordinary transport clock.
+let weatherSample: "clear" | "rain" | "lightning" = "clear";
+let sampleStart = 40, samplePackets = 0;
+let seekingWeather = false, weatherPacketAt = 0;
+const sampleTime = () => sampleStart + .2 * samplePackets / (200 + samplePackets);
 const frames: unknown[] = [];
 const reveals: unknown[] = [];
 const coveredScenes = new WeakMap<THREE.Object3D, boolean>();
 const wheelHubs: { id: WheelId; anchor: THREE.Vector3 }[] = [];
 function snapshot() {
-  if (socket.readyState !== AuditSocket.OPEN) return;
+  if (socket.readyState !== AuditSocket.OPEN || seekingWeather) return;
   const now = performance.now(), dt = Math.min(.25, Math.max(0, (now - lastSnapshot) / 1000));
   lastSnapshot = now;
   if (deathAudit && drift) entity = { ...entity, position: [entity.position[0], entity.position[1], entity.position[2] + drift * dt], speed: Math.abs(drift) };
@@ -122,9 +134,62 @@ function snapshot() {
   entity = { ...entity, wheels: wheelHubs.map(({ id, anchor }) => ({ id,
     position: anchor.clone().applyQuaternion(rotation).add(position).toArray(), rotation: rotation.toArray(),
     wheel_speed: 0, radius: .34, grounded: true })) };
+  if (weatherFirstUseReplay) { samplePackets++; weatherPacketAt = performance.now(); }
   socket.receive({ type: "snapshot", world_id: 7,
-    data: { tick: ++tick, simulation_time_s: (performance.now() - start) / 1000 + weatherOffset,
+    data: { tick: ++tick, simulation_time_s: weatherFirstUseReplay ? sampleTime() : (performance.now() - start) / 1000 + weatherOffset,
       entities: [entity], ...(assetHealth ? { asset_health: assetHealth } : {}) } });
+}
+
+async function weatherFirstUse(stage: "rain" | "lightning", phase: "defeat-mouse-orbit" | "weather-strike") {
+  if (!weatherFirstUseReplay || !latest || seekingWeather || drift !== 0)
+    throw Error("Weather sampling requires a stationary vehicle in an active weather replay");
+  if (phase !== (stage === "rain" ? "defeat-mouse-orbit" : "weather-strike"))
+    throw Error("Unexpected weather sampling phase");
+  const { camera } = latest;
+  const { x, z } = camera.position;
+  const current = sampleTime();
+  let time: number | undefined;
+  let strike: { slot: number; time: number; x: number; z: number; projected: number[] } | undefined;
+  if (stage === "rain" && weatherSample === "clear") {
+    for (let next = Math.ceil(current); next <= current + weatherPeriod; next++) {
+      const slot = Math.floor(next / strikeWindow);
+      if (weatherAt(next, x, z).rain >= .57 && !nearestStrike(slot, x, z)) { time = next; break; }
+    }
+  } else if (stage === "lightning" && weatherSample === "rain") {
+    const firstSlot = Math.floor(current / strikeWindow) + 1;
+    for (let slot = firstSlot; slot < firstSlot + 80; slot++) {
+      const event = nearestStrike(slot, x, z);
+      if (!event) continue;
+      // The authored billboard center is 154 m high. Require its center to
+      // land inside the active camera, including its asymmetric cockpit view.
+      const projected = new THREE.Vector3(event.x, 154, event.z).project(camera);
+      if (Math.abs(projected.x) >= .9 || Math.abs(projected.y) >= .9 ||
+          projected.z <= -1 || projected.z >= 1) continue;
+      // Presentation interpolates up to 90 ms behind a snapshot. Sampling
+      // 180–380 ms into the actual 700 ms pulse keeps it active across frames.
+      time = event.time + .18;
+      strike = { slot, time: event.time, x: event.x, z: event.z, projected: projected.toArray() };
+      break;
+    }
+  }
+  if (time === undefined) throw Error(`No forward ${stage} weather sample from ${weatherSample} at ${current}`);
+  // A clock seek with back-to-back poses would leave interpolation waiting
+  // for the previous timeline. Its existing stale-gap path accepts the new
+  // time on the next measured packet. Keep the stationary pose through the
+  // gap, and open the detailed weather window only when that packet is due.
+  const previousPacketAt = weatherPacketAt;
+  const waitMs = 275 - (performance.now() - previousPacketAt);
+  seekingWeather = true;
+  try {
+    if (waitMs > 0) await new Promise<void>(resolve => setTimeout(resolve, Math.ceil(waitMs)));
+  } finally { seekingWeather = false; }
+  weatherSample = stage; sampleStart = time; samplePackets = 0;
+  mark(phase);
+  snapshot();
+  const packetGapMs = weatherPacketAt - previousPacketAt;
+  if (packetGapMs <= 250) throw Error("Weather seek did not reach the pose interpolation gap");
+  return { stage, simulationTime: sampleTime(), camera: camera.position.toArray(),
+    forecastRain: weatherAt(time, x, z).rain, packetGapMs, strike };
 }
 const originalRender = THREE.Scene.prototype.onBeforeRender;
 const originalAfterRender = THREE.Scene.prototype.onAfterRender;
@@ -211,6 +276,8 @@ Object.assign(window, { audit: {
     const avatar = scene?.getObjectByName(`hub-avatar-${entity.id}`);
     const windshield = scene?.getObjectsByProperty("name", "driver-windshield") as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] ?? [];
     const rain = scene?.getObjectByName("world-rain") as THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
+    const bolt = weatherFirstUseReplay ? scene?.getObjectByName("storm-lightning") as
+      THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined : undefined;
     return { frames: [...frames], reveals: [...reveals], caughtErrors: [...caughtErrors], events: [...events], renders: renderCount, cameraMode: game.getState().camera,
       camera: camera?.position.toArray(), body: me?.position, eye: readDriverEye(entity.id, "brz"),
       cameraDraft: useCameraAdjustmentStore.getState().session,
@@ -244,6 +311,8 @@ Object.assign(window, { audit: {
       eyeMarker: Boolean(scene?.getObjectByName("driver-eye-marker")),
       windshieldWater: windshield[0]?.material.uniforms.water.value,
       weather: { rain: rain?.material.uniforms.rain.value ?? 0, visible: rain?.visible ?? false },
+      weatherReplay: weatherFirstUseReplay ? { stage: weatherSample, simulationTime: sampleTime(),
+        boltVisible: bolt?.visible ?? false, boltLevel: bolt?.material.uniforms.level.value ?? 0 } : undefined,
       wheels: wheelHubs.length, legacyWheels: document.querySelectorAll(".wheel-hud").length,
       fatal: document.body.textContent?.includes("Staging could not load"),
       exit: document.querySelector(".driving-exit-action")?.textContent,
@@ -252,7 +321,7 @@ Object.assign(window, { audit: {
         pixelRatio: latest.renderer.getPixelRatio(), synchronousGpu: options.has("sync_gpu") } };
   },
   view(value: "FIRST_PERSON" | "DEFAULT" | "GALLERY") { game.setState({ camera: value }); },
-  mark(phase: string) { if (deathAudit) { probePhase = phase; probeMarks.push({ phase, at: performance.now() }); } },
+  mark,
   diagnostics() {
     if (!deathAudit) return null;
     return { marks: probeMarks, frames: renderSamples, heartbeats, longTasks, instanceWrites,
@@ -266,6 +335,7 @@ Object.assign(window, { audit: {
   drift(value: number) { if (deathAudit) drift = Math.max(-2, Math.min(2, Number.isFinite(value) ? value : 0)); },
   disconnect() { socket.close(); },
   openCamera() { ui.getState().openCockpit("camera"); },
+  weatherFirstUse,
   rain() {
     const now = (performance.now() - start) / 1000;
     const current = now + weatherOffset;
