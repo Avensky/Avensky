@@ -198,6 +198,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     ackermann: 0.80,
 
     // Suspension
+    damper_scale: [1.; 2],
     suspension_rest_length: 0.18,
     suspension_max_length: 0.12,
     suspension_sag: 0.065,
@@ -295,8 +296,13 @@ pub const MINI: VehicleConfig = VehicleConfig {
 
 // Measured hub positions in chassis space. The front axle uses the midpoint
 // of the Fortuner source's slightly asymmetric left/right tire centers.
+// Trail springs compress farther at rest. Increase travel by the same
+// amount to preserve the nominal hub pose. Lift only the collision box,
+// independently of the handling center of mass.
 pub const FORTUNER: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 65., power_lock: 0.32, center_lock: 0.4 },
+    suspension_max_length: 0.165, suspension_sag: 0.110, suspension_damping_ratio: 0.90,
+    chassis_com_offset: [0., 0.065, 0.],
     all_terrain_tires: true,
     mass: 2100.0, engine_force: 12_960.0, brake_force: 11300.0, max_speed: 45.0,
     chassis_half_extents: [0.93,0.80,2.398], center_of_mass_height: 0.64,
@@ -306,6 +312,8 @@ pub const FORTUNER: VehicleConfig = VehicleConfig {
 
 pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 90., power_lock: 0.4, center_lock: 0.5 },
+    suspension_max_length: 0.165, suspension_sag: 0.110, suspension_damping_ratio: 0.90,
+    chassis_com_offset: [0., 0.11, 0.],
     all_terrain_tires: true,
     mass: 2450.0, engine_force: 14_280.0, brake_force: 12800.0, max_speed: 43.0,
     chassis_half_extents: [0.966,0.82,2.464], center_of_mass_height: 0.67,
@@ -317,6 +325,8 @@ pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
 // tracked pivot steering, the Vanguard cannon, scope or directional barrier.
 pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
+    suspension_max_length: 0.165, suspension_sag: 0.110, suspension_damping_ratio: 0.90,
+    chassis_com_offset: [0., 0.105, 0.],
     all_terrain_tires: true,
     hull_hp: 900.0, mass: 2650.0, engine_force: 15_720.0, brake_force: 14100.0,
     max_speed: 45.0, chassis_half_extents: [1.045,0.92,2.934], center_of_mass_height: 0.68,
@@ -394,6 +404,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     ackermann: 0.85,
 
     // Suspension
+    damper_scale: [1.; 2],
     suspension_rest_length: 0.20,
     suspension_max_length: 0.14,
     suspension_sag: 0.070,
@@ -450,6 +461,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     ackermann: 0.0,
 
     // Suspension
+    damper_scale: [1.; 2],
     suspension_rest_length: 0.30,
     suspension_max_length: 0.50,
     suspension_sag: 0.10,
@@ -513,3 +525,46 @@ pub const LOUISIANA: VehicleConfig = VehicleConfig {
     max_steer_angle: 0.0,
     ..HAWAII_RESCUE
 };
+
+/// One immutable catalog per server build, sent on initial connection only.
+/// Use the resolved setup so aliases and inherited settings stay consistent.
+pub(crate) fn garage_specs() -> &'static serde_json::Value {
+    static SPECS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    SPECS.get_or_init(|| {
+        let mut specs = serde_json::Map::new();
+        for id in crate::hub::WALKING_VEHICLES.into_iter().chain(["gt86", "frs"]) {
+            let c = config_for_vehicle(id).expect("garage vehicle requires physics");
+            let drive = if c.front_wheel_drive { "FWD" } else { "RWD" };
+            let diff = match c.differential {
+                Differential::AllWheel { .. } => "auto4",
+                Differential::LimitedSlip { .. } => "lsd",
+                _ => "open",
+            };
+            specs.insert(id.into(), serde_json::json!({
+                "drive": drive, "diff": diff, "at": c.all_terrain_tires,
+                "mu": c.mu_base, "damping": c.suspension_damping_ratio,
+                "sag": (1000. * c.suspension_sag).round() as u16,
+                "front": (-100. * c.rear_axle_z / c.wheelbase()).round() as u8,
+                "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_com_offset[1] - c.chassis_half_extents[1])).round() as u16,
+            }));
+        }
+        serde_json::Value::Object(specs)
+    })
+}
+
+#[test]
+fn garage_matches_resolved_chassis_and_trail_clearance() {
+    let specs = garage_specs();
+    assert_eq!(specs["brz"], specs["frs"]);
+    assert_eq!(specs["mini"]["drive"], "FWD");
+    assert_eq!(specs["cx30"]["drive"], "RWD");
+    assert_eq!(specs["brz"]["diff"], "lsd");
+    for id in ["sierra", "fortuner", "landcruiser"] {
+        let c = config_for_vehicle(id).unwrap();
+        assert_eq!(specs[id]["diff"], "auto4");
+        assert!(specs[id]["clearance"].as_u64().unwrap() >= 240);
+        assert!(c.suspension_sag > BRZ.suspension_sag);
+        assert!((c.nominal_wheel_center_y() - (c.wheel_y - 0.235)).abs() < 1e-5);
+        assert!((c.nominal_chassis_y(0.) + c.mass_properties().local_com.y - c.center_of_mass_height).abs() < 1e-5);
+    }
+}

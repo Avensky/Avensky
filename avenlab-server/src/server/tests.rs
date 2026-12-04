@@ -1969,3 +1969,38 @@ async fn garage_departure_releases_only_its_own_seat_and_unconfirmed_vehicle() {
     assert!(s.runtime(&p).await.is_err());
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn garage_ride_only_applies_at_first_practice_spawn() {
+    for kind in ["sandbox", "quickplay"] {
+        let s = alpha_server();
+        let (player, _, _) = client(&s, "Suspension test").await;
+        let joined = mode(&s, &player, kind, "brz").await;
+        let map = joined["map"].as_str().unwrap();
+        let tune = json!({"height":2,"spring":-2,"compression":-1,"rebound":1,"front":1,"rear":-1});
+        if kind == "sandbox" {
+            assert!(s.spawn_with_ride(&player, map, "brz", None, Some(&json!({"height":99}))).await.is_err());
+            assert!(!s.runtime(&player).await.unwrap().lock().await.physics.vehicles.contains_key(&player));
+        }
+        s.spawn_with_ride(&player, map, "brz", None, Some(&tune)).await.unwrap();
+        s.spawn_with_ride(&player, map, "brz", None, Some(&json!({"height":-2}))).await.unwrap();
+        let runtime = s.runtime(&player).await.unwrap();
+        {
+            let room = runtime.lock().await;
+            let car = &room.physics.vehicles[&player];
+            let c = car.config;
+            let stock = crate::vehicle_setup::BRZ;
+            let height = c.nominal_chassis_y(0.) - stock.nominal_chassis_y(0.);
+            if kind == "sandbox" {
+                assert!((height - 0.02).abs() < 1e-5);
+                assert_eq!(c.damper_scale, [0.9, 1.1]);
+                let k = room.physics.wheels[&car.body][0].stiffness;
+                assert!((k - stock.mass * 9.81 / 4. / stock.suspension_sag * 0.8).abs() < 0.1);
+            } else {
+                assert_eq!(height, 0.);
+                assert_eq!(c.damper_scale, [1.; 2]);
+            }
+        }
+        cleanup(s).await;
+    }
+}

@@ -457,6 +457,9 @@ impl Server {
         self.spawn_for_departure(player, map, vehicle, None).await
     }
     pub async fn spawn_for_departure(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>) -> Result<(), String> {
+        self.spawn_with_ride(player, map, vehicle, departure, None).await
+    }
+    pub async fn spawn_with_ride(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>, ride: Option<&serde_json::Value>) -> Result<(), String> {
         let _operation = self.operations.lock().await;
         let current = {
             let clients = self.connections.lock().await;
@@ -526,22 +529,30 @@ impl Server {
         let [dive_cooldown,guard_cooldown,heal_cooldown]=if let Some(profile)=profile.as_deref() {
             self.revivals.lock().await.ability_cooldowns(profile,["dive_shield",guard_ability,"heal_pack"])
         } else {[0.0;3]};
-        let server_default=self.data.lock().await.vehicle_defaults.get(vehicle).cloned();
+        let (server_default, allow_ride) = {
+            let data = self.data.lock().await;
+            let practice = joined_world.and_then(|id| data.worlds.get(&id))
+                .is_some_and(|w| matches!(w.mode, None | Some(crate::alpha::Mode::Sandbox)));
+            (data.vehicle_defaults.get(vehicle).cloned(), practice)
+        };
         let mut room = runtime.lock().await;
         if room.round.as_ref().is_some_and(|r| r.phase == crate::ctf::CtfPhase::Ended) {
             return Err("This match has ended. Start another match to deploy.".into());
         }
         let initial=!room.physics.vehicles.contains_key(player);
+        let ride = ride.filter(|_| allow_ride && room.round.is_none());
+        let config = if initial && (server_default.is_some() || ride.is_some()) {
+            let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
+            if let Some(value) = ride { c = crate::vehicle_tuning::garage_ride(c, value)?; }
+            Some(c)
+        } else { None };
         room.spawn(player, vehicle)?;
-        if initial {
-            if let Some(patch)=server_default {
-                let factory=crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
-                let config=crate::vehicle_tuning::validated_config(factory,&patch)?;
-                room.physics.configure_vehicle_for_player(player,config)?;
-                room.game.broadcast_vehicle_config_json(player,serde_json::json!({
-                    "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
-                }));
-            }
+        if let Some(config) = config {
+            room.physics.configure_vehicle_for_player(player,config)?;
+            room.game.broadcast_vehicle_config_json(player,serde_json::json!({
+                "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
+            }));
         }
         room.physics.set_assigned_hero(player,&assigned);
         let retained_guard_cooldown=room.physics.guard_view(player).cooldown_s.max(guard_cooldown);

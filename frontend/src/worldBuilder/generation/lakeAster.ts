@@ -156,7 +156,7 @@ function tunnel(route: Section[], relief: number) {
   return [
     ...roof,
     terrainPatch("aster-vault", "Tunnel · vaulted lining", lining, "#939490", "tunnel-lining"),
-    terrainPatch("aster-ridge", "Tunnel · ridge", cover, "#687b48"),
+    terrainPatch("aster-ridge", "Tunnel · ridge", cover, "#687b48", "terrain-grid", "grass"),
     ...[0,leave-enter].map((i,end) => terrainPatch("aster-portal-"+end, "Tunnel · portal "+(end+1),
       end ? [cover[i],lining[i].slice().reverse()] : [lining[i].slice().reverse(),cover[i]], "#a4a59b", "tunnel-lining")),
   ];
@@ -181,7 +181,7 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
   rows.push(rows[0]);
   const terrain: LayoutObject[] = [];
   for (let i=0; i<count; i+=24)
-    terrain.push(terrainPatch("aster-hills-"+i, "Lakeshore · sector "+(i/24+1), rows.slice(i,i+25), "#608044"));
+    terrain.push(terrainPatch("aster-hills-"+i, "Lakeshore · sector "+(i/24+1), rows.slice(i,i+25), "#608044", "terrain-grid", "grass"));
   const water = lakeWater(route.map(r => r.shore));
   const roads = landscapeRoad([...route.map(r=>r.center),route[0].center], "aster",
     n => route[n].tunnel ? "Ridge tunnel" : "Lake road");

@@ -1,3 +1,5 @@
+import { ridePayload } from "./rideSetup";
+import { installGarageSpecs } from "./garageSpecs";
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
 import { returnToStagingSignIn } from "./stagingAccount";
 import { receiveHubActors, receiveHubCharacters, receiveNearbySpeech, resetHub } from "../game/hub/hubStore";
@@ -128,7 +130,7 @@ function resumeDeployment(){
    failRecovery('Your previous match deployment is no longer available.');return;
   }
   intent.step="requested";
-  socket.send(JSON.stringify({type:"spawn_request",map:intent.map,vehicle:intent.vehicle}));
+  socket.send(JSON.stringify({type:"spawn_request",map:intent.map,vehicle:intent.vehicle, ...ridePayload(intent.vehicle)}));
  }
  if((intent.step==="retained"||intent.step==="requested")&&net.getMe()?.vehicle_id===intent.vehicle){
   forgetRecovery();
@@ -630,6 +632,7 @@ export function connectRustServer(): WebSocket {
         sessionGeneration++;
         if (setupTimer !== null) clearTimeout(setupTimer);
         setupTimer = null;
+        if (message.server_id !== undefined) installGarageSpecs(message.garage_specs);
         if (message.packed_input_version === 1) packedInputPeers.add(connection);
         if ([1,2,3].includes(message.compact_snapshot_version)) {
           snapshotVersion=message.compact_snapshot_version;

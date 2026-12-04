@@ -264,7 +264,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                 return;
             }
             let server_id = server.data.lock().await.server_id.clone();
-            let _=tx.send(json!({"type":"welcome","player_id":player,"room_id":0,"team":"blue","spawned":false,"social_version":1,"packed_input_version":1,"compact_snapshot_version":crate::snapshot_wire::VERSION,"snapshot_hz":30,"server_id":server_id,"player_accounts":server.player_accounts_enabled(),"body_tattoos":true,"staging_sign_in":approved.is_some()}).to_string());
+            let _=tx.send(json!({"type":"welcome","garage_specs":crate::vehicle_setup::garage_specs(),"player_id":player,"room_id":0,"team":"blue","spawned":false,"social_version":1,"packed_input_version":1,"compact_snapshot_version":crate::snapshot_wire::VERSION,"snapshot_hz":30,"server_id":server_id,"player_accounts":server.player_accounts_enabled(),"body_tattoos":true,"staging_sign_in":approved.is_some()}).to_string());
             if let Some((profile, expires, issued, session)) = &approved {
                 if let Err(reason) = server.attach_staging_profile(&player, profile, *issued, *expires, session.as_deref()).await {
                     tx.close(reason);
@@ -415,7 +415,7 @@ pub async fn start_websocket_server(server: Arc<Server>, gate: Option<Arc<Stagin
                             .and_then(Value::as_str)
                             .unwrap_or_default();
                         let map = value.get("map").and_then(Value::as_str).unwrap_or_default();
-                        if let Err(message) = server.spawn_for_departure(&player, map, vehicle, value.get("garage_departure").and_then(Value::as_str)).await {
+                        if let Err(message) = server.spawn_with_ride(&player, map, vehicle, value.get("garage_departure").and_then(Value::as_str), value.get("ride")).await {
                             let _ = tx.send(
                                 json!({"type":"spawn_error","map":map,"message":message})
                                     .to_string(),

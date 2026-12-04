@@ -203,7 +203,7 @@ Dry burnout smoke uses the existing tire spray buffer. Require a grounded, serve
 
 ## Automatic four-wheel drive (0.1.6)
 
-The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on firm ground. When any loaded tire supports at least 100 N on authored sand or mud, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
+The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on firm ground. When any loaded tire supports at least 100 N on authored sand, mud, grass or dirt, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
 
 The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) starts at 50/50. It redistributes drive when both wheels on one axle are saturated and both opposite wheels have grip. Each axle then applies limited slip. The transfer case uses an efficiency of 0.87 under drive to account for additional losses. These are gameplay settings. Engine ratings and maximum speed are unchanged.
 
@@ -215,8 +215,32 @@ The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) sta
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- trail_drive tire_fitment harbor_trail --nocapture`. Compare three seconds of full throttle with the same vehicle, tires and engine using rear drive. The Harbor test starts the Sierra straddling the sand boundary and drives across the mud seam. Check for steering or throttle jolts on repeated edge crossings with a controller and phone. Engagement is immediate and has no driver switch or rigid axle lock.
 
-| Three-second distance | Firm, both | Sand, rear → auto | Mud, rear → auto |
-| --- | ---: | ---: | ---: |
-| Fortuner | 18.96 m | 12.81 → 17.96 m | 10.50 → 17.93 m |
-| Land Cruiser | 19.78 m | 13.59 → 16.86 m | 11.13 → 17.18 m |
-| Sierra | 19.26 m | 13.27 → 17.16 m | 10.93 → 17.39 m |
+| Three-second distance | Firm, both | Sand, rear → auto | Mud, rear → auto | Grass, rear → auto | Dirt, rear → auto |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fortuner | 19.01 m | 12.83 → 17.95 m | 10.51 → 17.92 m | 12.18 → 17.92 m | 14.72 → 18.70 m |
+| Land Cruiser | 19.85 m | 13.63 → 16.86 m | 11.16 → 17.18 m | 12.94 → 16.83 m | 15.58 → 17.60 m |
+| Sierra | 19.29 m | 13.28 → 17.15 m | 10.95 → 17.39 m | 12.64 → 17.12 m | 15.13 → 17.92 m |
+
+## Race surfaces and suspension
+
+Grass and packed dirt reduce drive and lateral grip per loaded wheel. Rolling resistance opposes motion, fades at rest and costs more on grass. Rain further reduces grip. The three-second FR-S launch covered 18.88 m on firm ground, 11.52 m on dirt and 8.12 m on grass. These are flat simulation runs, not lap times.
+
+Generate Alpine Circuit or Mountain Pass to get dirt in the desert biome and grass elsewhere. Lake Aster and River Valley have grassy hillsides. World Builder also offers Grass verge and Packed dirt under Terrain. Match the top to road height and place it beside the running surface. Terrain cuts and district joins preserve the optional grid surface. Older untagged grids remain firm until regenerated or edited. Paint colors have no effect on grip. Tunnel lining, road decks and storm route selection keep their original behavior.
+
+The FR-S keeps 65 mm of static sag, 120 mm travel and 1.05 damping ratio. The three trail setups have 110 mm sag, 165 mm travel and 0.90 damping ratio. The extra 45 mm of travel matches the change in sag to preserve wheel centers. The collision boxes move up by 65 mm on the Fortuner, 110 mm on the Land Cruiser and 105 mm on the Sierra. Their handling center of mass stays fixed. Nominal clearance refers to the collision box at rest. Check loaded clearance on crests and low garage entries in a live vehicle.
+
+### Garage contract
+
+The initial WebSocket welcome includes `garage_specs` from resolved road configurations. Room welcomes keep this catalog. Vehicle Studio displays the drive layout, axle estimate, differential, tires, sag, damping and clearance, and applies the shared mod catalog to base grip and damping. Dashed front drive indicates automatic engagement. Base grip is the tire coefficient before load, surface, water and steering effects. Missing road specs hide grip and show an unknown drive layout. Do not add a second drivetrain table. Transmission choices remain garage preview controls.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- garage_matches trail_drive terrain_grid_matches loose_surface:: harbor_trail --nocapture` and, in frontend, `node --test tests/hero-hold-ui.test.mjs tests/alpine-circuit.test.mjs tests/terrain-cuts.test.mjs`. Follow up with mixed-surface braking, phone readability and controller laps. The garage adjustments below use the same wheel model. Individual suspension geometries remain future work.
+
+## Hills and garage suspension
+
+The server already applies gravity to the chassis. Keep forces tangent to the actual road and avoid extra uphill throttle cuts. The FR-S starts at 12 m/s on a planar ramp. At 45% throttle after two seconds, road-direction speeds were 18.829 m/s downhill at 10%, 17.248 m/s on level pavement, 15.963 m/s uphill at 10% and 14.756 m/s uphill at 20%. All four wheels remained grounded. Grade is rise divided by horizontal run. The separate installed Harbor bend checks steering and front contact in clear and storm conditions.
+
+Under Garage → Upgrades → Chassis, choose Stock, Circuit or Rally, then adjust height in 10 mm steps and spring rate, compression, rebound and axle anti-roll stiffness in 10% steps. Each setting has two steps either side of stock. The device keeps one setup per vehicle. Stock clears it. These settings apply on a fresh practice or free-drive spawn. Existing cars keep their settings across reconnects. Matchmaking and editor sessions retain their own rules. The existing mod stage export is separate from this device setup.
+
+The server applies the bounded offsets to its configured default. Spring rate changes use inverse sag and compensate the rest length to keep ride height independent. Height changes move the chassis and its mass center together. Downward strut travel uses compression damping and upward body motion uses rebound. The shared suspension solver supplies the signed road-normal velocity and bump stop. The garage displays nominal clearance and sag relative to factory values. Damping ratio is the base value before the two directional adjustments. Validate crests, repeated curbs, low garage ceilings and controller input on a device before widening the tuning range.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- frs_grade_cost frs_steers_up garage_dampers garage_ride ride_adjustments --nocapture`. Run `node --test tests/hero-hold-ui.test.mjs tests/session-recovery.test.mjs` from frontend.

@@ -41,6 +41,8 @@ pub struct VehicleConfig {
     pub suspension_rest_length: f32,    // m; shortest represented suspension length
     pub suspension_max_length: f32,     // m; travel from full droop to maximum compression
     pub suspension_sag: f32,            // m; desired compression from full droop under static load
+    #[serde(skip)]
+    pub damper_scale: [f32; 2], // compression, rebound
     pub suspension_damping_ratio: f32,  // dimensionless; 1 = critical damping in the quarter-car approximation
     pub wheel_y: f32,                   // m; SUSPENSION MOUNT Y relative to the body origin, not wheel center Y
 

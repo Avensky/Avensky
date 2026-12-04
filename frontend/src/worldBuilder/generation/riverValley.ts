@@ -132,7 +132,7 @@ export function riverValley(recipe: ValleyRecipe = valleyDefault): WorldLayout {
   const rows = valleyAlignment(recipe), grid = rows.map(section);
   if (valleyStats(rows).grade>.12) throw Error("Reduce the slope to 12% or less.");
   const land = Array.from({length:8},(_,i) => terrainPatch("vale-sector-"+i,"River reach "+(i+1),
-    grid.slice(i*steps,(i+1)*steps+1),"#638346"));
+    grid.slice(i*steps,(i+1)*steps+1),"#638346","terrain-grid","grass"));
   const water = lakeWater([...rows.map(r=>r.left),...rows.map(r=>r.right).reverse()],"vale","River",0);
   const path = rows.map(r=>r.road);
   // Recheck curvature across batch boundaries and check the two edges and

@@ -1,3 +1,4 @@
+import { ridePayload } from "../../net/rideSetup";
 import { socket } from "../../net/rustSocket";
 import { requestSocial } from "../../net/socialClient";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -130,7 +131,7 @@ export async function deploySelectedHero(departure?: GarageDeparture) {
       connection.addEventListener("close", closed);
       try {
         connection.send(JSON.stringify({
-          type: "spawn_request", map, vehicle: hero.vehicle,
+          type: "spawn_request", map, vehicle: hero.vehicle, ...ridePayload(hero.vehicle),
           ...(departure?.ticket && { garage_departure: departure.ticket }),
           mode: departure ? "sandbox" : active?.mode ?? selected.mode,
         }));

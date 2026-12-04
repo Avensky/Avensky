@@ -79,7 +79,7 @@ function reshape(o: LayoutObject, vertices: Vertex[]): LayoutObject {
   const points = o.terrain!.points.map(([x,,z],i):V3 =>
     [x, Number(((heights[i]-low)/span).toFixed(7)), z]);
   return {...o, position:[o.position[0],low,o.position[2]], size:[o.size[0],span,o.size[2]],
-    terrain:{columns:o.terrain!.columns,points}};
+    terrain:{...o.terrain!,points}};
 }
 
 // Preserve the original embed depth of scenery on the shoulders. The

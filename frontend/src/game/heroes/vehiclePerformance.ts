@@ -1,11 +1,10 @@
 import { HULLS } from "../../vehicles/hullDimensions.ts";
 import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
 
-/**
- * Stock preview values mirror avenlab-server/src/vehicle_setup.rs.
- * Keep this table in sync with the server physics presets; these are in-game
- * tuning values, not claims about the real-world vehicles.
- */
+import { garageSpec } from "../../net/garageSpecs.ts";
+
+// Legacy performance estimates for the offline preview. Connected road grip
+// and damping come from the authoritative chassis, including inherited fields.
 export type VehiclePerformanceSummary = {
   engine_force: number;
   max_speed: number; // m/s
@@ -16,26 +15,27 @@ export type VehiclePerformanceSummary = {
   cooling_multiplier?: number; // Radiator/charge-cooling capacity, relative to stock.
   angular_damping?: number;
 };
-type VehiclePhysics = VehiclePerformanceSummary;
+type VehiclePhysics = Omit<VehiclePerformanceSummary, "mu_base" | "suspension_damping_ratio"> &
+  Partial<Pick<VehiclePerformanceSummary, "mu_base" | "suspension_damping_ratio">>;
 export const VEHICLE_PHYSICS_STOCK: Readonly<Record<string, VehiclePhysics>> = Object.freeze({
-  ae86: { mass:950, engine_force:7800, brake_force:6500, max_speed:50, mu_base:.85, suspension_damping_ratio:1.05 },
-  gt86: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55, mu_base:.85, suspension_damping_ratio:1.05 },
-  brz: { mass:1280, engine_force:10200, brake_force:7600, max_speed:62, mu_base:.85, suspension_damping_ratio:1.05 },
-  cx30: { mass:1510, engine_force:10080, brake_force:8600, max_speed:48, mu_base:.85, suspension_damping_ratio:1.05 },
-  mini: { mass:1180, engine_force:9360, brake_force:7500, max_speed:53, mu_base:.85, suspension_damping_ratio:1.05 },
-  fortuner: { mass:2100, engine_force:12960, brake_force:11300, max_speed:45, mu_base:.85, suspension_damping_ratio:1.05 },
-  landcruiser: { mass:2450, engine_force:14280, brake_force:12800, max_speed:43, mu_base:.85, suspension_damping_ratio:1.05 },
-  sierra: { mass:2650, engine_force:15720, brake_force:14100, max_speed:45, mu_base:.85, suspension_damping_ratio:1.05 },
-  camaro: { mass:1650, engine_force:13200, brake_force:9000, max_speed:65, mu_base:.85, suspension_damping_ratio:.86 },
-  supra: { mass:1540, engine_force:12600, brake_force:8800, max_speed:69, mu_base:.95, suspension_damping_ratio:1.08 },
+  ae86: { mass:950, engine_force:7800, brake_force:6500, max_speed:50 },
+  gt86: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55 },
+  brz: { mass:1280, engine_force:10200, brake_force:7600, max_speed:62 },
+  cx30: { mass:1510, engine_force:10080, brake_force:8600, max_speed:48 },
+  mini: { mass:1180, engine_force:9360, brake_force:7500, max_speed:53 },
+  fortuner: { mass:2100, engine_force:12960, brake_force:11300, max_speed:45 },
+  landcruiser: { mass:2450, engine_force:14280, brake_force:12800, max_speed:43 },
+  sierra: { mass:2650, engine_force:15720, brake_force:14100, max_speed:45 },
+  camaro: { mass:1650, engine_force:13200, brake_force:9000, max_speed:65 },
+  supra: { mass:1540, engine_force:12600, brake_force:8800, max_speed:69 },
   tank: { mass:40000, engine_force:200000, brake_force:240000, max_speed:30, mu_base:1.2, suspension_damping_ratio:1.1 },
   "hawaii-rescue": { mass:7000000, engine_force:5400000, brake_force:3600000, max_speed:16, mu_base:1.2, suspension_damping_ratio:1.1 },
   louisiana: { mass:48000000, engine_force:35000000, brake_force:22000000, max_speed:14, mu_base:1.2, suspension_damping_ratio:1.1 },
-  enforcer: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55, mu_base:.85, suspension_damping_ratio:1.05 },
-  interceptor: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55, mu_base:.85, suspension_damping_ratio:1.05 },
-  skyline34: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55, mu_base:.85, suspension_damping_ratio:1.05 },
-  timecar: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55, mu_base:.85, suspension_damping_ratio:1.05 },
-  charger70: { mass:1650, engine_force:13200, brake_force:9000, max_speed:65, mu_base:.85, suspension_damping_ratio:.86 },
+  enforcer: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55 },
+  interceptor: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55 },
+  skyline34: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55 },
+  timecar: { mass:1270, engine_force:9600, brake_force:7500, max_speed:55 },
+  charger70: { mass:1650, engine_force:13200, brake_force:9000, max_speed:65 },
 });
 
 export const SUPERCAR_BENCHMARK = Object.freeze({
@@ -57,9 +57,11 @@ export type PerformanceReadout = {
   grade: string;
 };
 
-export function getVehicleStockPerformance(vehicle: string): VehiclePerformanceSummary {
+export function getVehicleStockPerformance(vehicle: string, chassis = garageSpec(vehicle)): VehiclePerformanceSummary {
   const spec = VEHICLE_PHYSICS_STOCK[vehicle] ?? VEHICLE_PHYSICS_STOCK.gt86;
-  return { ...spec, cooling_multiplier: vehicleSystems(vehicle) === "road" ? 1 : 16, angular_damping: HULLS[vehicle]?.angularDamping };
+  return { ...spec, mu_base: chassis?.mu ?? spec.mu_base ?? 0.85,
+    suspension_damping_ratio: chassis?.damping ?? spec.suspension_damping_ratio ?? 1,
+    cooling_multiplier: vehicleSystems(vehicle) === "road" ? 1 : 16, angular_damping: HULLS[vehicle]?.angularDamping };
 }
 
 /** Vehicle classes have different fictional upgrade ceilings and max stages. */
@@ -137,7 +139,7 @@ export function getPerformanceReadouts(
     ...(mpg == null ? [] : [{ key:"fuel_economy" as const,label:"FUEL ECONOMY",value:mpg,valueText:`${mpg} MPG`,benchmarkText:"30 MPG",ratio:mpg/30,grade:"" }]),
     { key:"mass", label:"MASS", value:summary.mass, valueText:metric?`${number(summary.mass)} kg`:`${number(summary.mass*POUNDS_PER_KG)} lb`, benchmarkText:metric?"1,540 kg":"3,395 lb", ratio:SUPERCAR_BENCHMARK.mass/summary.mass, grade:"" },
     { key:"suspension_damping_ratio", label:"SUSPENSION", value:summary.suspension_damping_ratio, valueText:number(summary.suspension_damping_ratio,2), benchmarkText:"1.08", ratio:1-Math.min(1,Math.abs(summary.suspension_damping_ratio-SUPERCAR_BENCHMARK.suspension_damping_ratio)/1.08), grade:"" },
-    { key:"mu_base", label:road?"TIRE GRIP":"TRACK GRIP", value:summary.mu_base, valueText:`μ ${number(summary.mu_base,2)}`, benchmarkText:road?"μ 0.95":"Stock", ratio:summary.mu_base/benchmark.mu_base, grade:"" },
+    { key:"mu_base", label:road?"BASE GRIP":"TRACK GRIP", value:summary.mu_base, valueText:`μ ${number(summary.mu_base,2)}`, benchmarkText:road?"μ 0.95":"Stock", ratio:summary.mu_base/benchmark.mu_base, grade:"" },
     { key:"brake_force", label:"BRAKES", value:summary.brake_force, valueText:`${number(summary.brake_force/1000,1)} kN`, benchmarkText:road?"9.0 kN":"Stock", ratio:summary.brake_force/benchmark.brake_force, grade:"" },
   ];
   return values.map((row) => ({ ...row, ratio:clampRatio(row.ratio), grade:gradeFor(clampRatio(row.ratio)) }));
