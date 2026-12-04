@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useRadioStore } from "../../store/radio/radioStore";
-import { djProgram, djReaction, type DjCue, type DjStation } from "../../store/radio/djProgram";
+import { readBroadcast } from "./talkRadio";
+import { lifeKey } from "../social/harborLives";
+import { useSocialStore } from "../../store/social/socialStore";
+import { hasShow, spanish, djProgram, djReaction, type DjCue, type DjStation } from "../../store/radio/djProgram";
 import { useMissionRadioStore } from "../../store/missions/missionRadioStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useNetworkStore } from "../../store/session/networkStore";
@@ -13,14 +16,20 @@ import "./dialogueSubtitle.css";
 
 export function RadioDjCaptions() {
   const station = useRadioStore(s => s.stationId);
-  if (station !== "perreo" && station !== "la-desvelada") return null;
-  return <StationShow key={station} station={station} />;
+  const owner = useSocialStore(s => s.view?.profile.id);
+  const slot = useSocialStore(s => s.view?.profile.active_character_id);
+  if (!hasShow(station)) return null;
+  const career = owner && slot ? lifeKey(owner, slot) : "";
+  return <StationShow key={station + career} station={station} career={career} />;
 }
 
-function StationShow({ station }: { station: DjStation }) {
+function StationShow({ station, career }: { station: DjStation; career: string }) {
   const tuned = useRadioStore(s => s.playing && s.powered && !s.muted && s.volume > 0);
   const name = useRadioStore(s => s.station);
-  const enabled = usePreferencesStore(s => s.dialogueSubtitles && s.ambientDialogue);
+  const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
+  const voices = usePreferencesStore(s => station === "open-line" && s.characterVoices);
+  const ambient = usePreferencesStore(s => s.ambientDialogue);
+  const enabled = ambient && (subtitles || voices);
   const covered = useUIStore(s => Boolean(s.overlay || s.isModeLoading));
   const player = useNetworkStore(s => s.playerId);
   const peer = useHubStore(s => Boolean(s.speech && s.actors[player]));
@@ -28,7 +37,7 @@ function StationShow({ station }: { station: DjStation }) {
   const inez = useHubQuestStore(s => s.view?.npc.owned);
   const uri = useUriStore(s => Boolean(s.view?.npc.owned || s.line));
   const [hidden, setHidden] = useState(() => document.hidden);
-  const [program] = useState(() => djProgram(station));
+  const [program] = useState(() => djProgram(station, career));
   const [line, setLine] = useState<DjCue | null>(null);
   const [reaction, setReaction] = useState<DjCue | null>(null);
   const listening = tuned && enabled && !hidden;
@@ -51,22 +60,27 @@ function StationShow({ station }: { station: DjStation }) {
     });
   }, [listening, station]);
 
-  useEffect(() => {
-    if (!reaction) return;
-    // Allow a conversation to finish, but discard stale shout-outs.
-    const timer = window.setTimeout(() => setReaction(null), visible ? reaction.ms : 30000);
-    return () => window.clearTimeout(timer);
-  }, [reaction, visible]);
-
-  useEffect(() => {
-    if (!visible || reaction) return;
-    const timer = window.setTimeout(() => setLine(program.next().value), line?.ms ?? 600);
-    return () => window.clearTimeout(timer);
-  }, [visible, program, line, reaction]);
-
   const active = reaction ?? line;
-  if (!visible || !active?.text) return null;
-  return <div className="dialogue-subtitle-region" data-dialogue-context="radio" title={active.segment || undefined} role="status" aria-atomic="true" lang="es">
+  useEffect(() => {
+    if (!visible) {
+      if (!reaction) return;
+      const expiry = window.setTimeout(() => setReaction(null), 30000);
+      return () => window.clearTimeout(expiry);
+    }
+    const advance = () => reaction ? setReaction(null) : setLine(program.next().value);
+    const ms = active?.ms ?? 600;
+    let timer: number;
+    const start = performance.now();
+    const stop = voices && active?.text ? readBroadcast(active, useRadioStore.getState().volume, () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(advance, Math.max(180, ms - (performance.now() - start)));
+    }) : undefined;
+    timer = window.setTimeout(advance, stop ? ms + 8000 : ms);
+    return () => { window.clearTimeout(timer); stop?.(); };
+  }, [visible, program, active, reaction, voices]);
+
+  if (!visible || !subtitles || !active?.text) return null;
+  return <div className="dialogue-subtitle-region" data-dialogue-context="radio" title={active.segment || undefined} role="status" aria-atomic="true" lang={spanish(station) ? "es" : "en"}>
     <div className="dialogue-subtitle menu-panel-frame">
       <span className="dialogue-subtitle-speaker">{name} · {active.speaker}</span>
       <span className="dialogue-subtitle-text">{active.text}</span>

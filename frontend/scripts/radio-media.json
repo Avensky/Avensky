@@ -322,5 +322,53 @@
     "url": "radio-originals/la-curva-del-muelle.mp3",
     "sha256": "7cbd37141ebd98855aad43f6eb3a4491fe16c525e48fccac896cd242b9b7f9ce",
     "bytes": 2122857
+  },
+  {
+    "file": "photocard-crush-3605c1a1f975.mp3",
+    "url": "radio-originals/photocard-crush.mp3",
+    "bytes": 1487466,
+    "sha256": "3605c1a1f975d4459006d61b17aa1895e75ccf06f9c1f3b645a8f811a361c6be"
+  },
+  {
+    "file": "glowstick-weather-3a636f3e8e16.mp3",
+    "url": "radio-originals/glowstick-weather.mp3",
+    "bytes": 1707788,
+    "sha256": "3a636f3e8e1693c77669548c7cbc5505eef670da267307324c6352d627322e62"
+  },
+  {
+    "file": "last-train-to-namba-372bbe9eae26.mp3",
+    "url": "radio-originals/last-train-to-namba.mp3",
+    "bytes": 1590286,
+    "sha256": "372bbe9eae26b59d233caaa6c9a1eea0a29a056f8c181eddf7ee240667e351c8"
+  },
+  {
+    "file": "bay-route-express-3500cce9e2d5.mp3",
+    "url": "radio-originals/bay-route-express.mp3",
+    "bytes": 1198028,
+    "sha256": "3500cce9e2d511d0019d015869b20b3c6286f64bf86a42acd66d49705c146286"
+  },
+  {
+    "file": "table-for-one-77acaabfb922.mp3",
+    "url": "radio-originals/table-for-one.mp3",
+    "bytes": 1773448,
+    "sha256": "77acaabfb922b7b64090e18deaaf9f87bddd1ce0a85acd7e94e6e4f0c4d7fbe0"
+  },
+  {
+    "file": "salt-on-the-rim-e4059ca3b734.mp3",
+    "url": "radio-originals/salt-on-the-rim.mp3",
+    "bytes": 1520298,
+    "sha256": "e4059ca3b7346a240ddd1e9e5b12d651fb62791977e8011d50188d196bda145f"
+  },
+  {
+    "file": "studio-b-55cfce12695f.mp3",
+    "url": "radio-originals/studio-b.mp3",
+    "bytes": 804899,
+    "sha256": "55cfce12695f1ae2300689851df62949c050fc44571b27d77b58c50dba43d618"
+  },
+  {
+    "file": "ferry-interval-cc39a5599e5f.mp3",
+    "url": "radio-originals/ferry-interval.mp3",
+    "bytes": 699497,
+    "sha256": "cc39a5599e5f8bf060fa2c4292d2ca5f4f9ad7e3e65866fd2c60c1a6f6f5c9b5"
   }
 ]

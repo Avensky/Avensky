@@ -632,5 +632,121 @@
         "file": "la-curva-del-muelle-7cbd37141ebd.mp3"
       }
     ]
+  },
+  {
+    "id": "neon-seoul",
+    "name": "Neon Seoul 101.3",
+    "label": "K-pop",
+    "tracks": [
+      {
+        "id": "photocard-crush",
+        "title": "Photocard Crush",
+        "artist": "Avensky",
+        "source": "/audio/radio/photocard-crush-3605c1a1f975.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "photocard-crush-3605c1a1f975.mp3"
+      },
+      {
+        "id": "glowstick-weather",
+        "title": "Glowstick Weather",
+        "artist": "Avensky",
+        "source": "/audio/radio/glowstick-weather-3a636f3e8e16.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "glowstick-weather-3a636f3e8e16.mp3"
+      }
+    ]
+  },
+  {
+    "id": "midnight-pass",
+    "name": "Midnight Pass 86.0",
+    "label": "Japan",
+    "tracks": [
+      {
+        "id": "last-train-to-namba",
+        "title": "Last Train to Namba",
+        "artist": "Avensky",
+        "source": "/audio/radio/last-train-to-namba-372bbe9eae26.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "last-train-to-namba-372bbe9eae26.mp3"
+      },
+      {
+        "id": "bay-route-express",
+        "title": "Bay Route Express",
+        "artist": "Avensky",
+        "source": "/audio/radio/bay-route-express-3500cce9e2d5.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "bay-route-express-3500cce9e2d5.mp3"
+      }
+    ]
+  },
+  {
+    "id": "velvet",
+    "name": "Velvet Pier 98.1",
+    "label": "Smooth jazz",
+    "tracks": [
+      {
+        "id": "table-for-one",
+        "title": "Table for One",
+        "artist": "Avensky",
+        "source": "/audio/radio/table-for-one-77acaabfb922.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "table-for-one-77acaabfb922.mp3"
+      },
+      {
+        "id": "salt-on-the-rim",
+        "title": "Salt on the Rim",
+        "artist": "Avensky",
+        "source": "/audio/radio/salt-on-the-rim-e4059ca3b734.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "salt-on-the-rim-e4059ca3b734.mp3"
+      }
+    ]
+  },
+  {
+    "id": "open-line",
+    "name": "Open Line 880",
+    "label": "Talk radio",
+    "tracks": [
+      {
+        "id": "studio-b",
+        "title": "Studio B",
+        "artist": "Avensky",
+        "source": "/audio/radio/studio-b-55cfce12695f.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "studio-b-55cfce12695f.mp3"
+      },
+      {
+        "id": "ferry-interval",
+        "title": "Ferry Interval",
+        "artist": "Avensky",
+        "source": "/audio/radio/ferry-interval-cc39a5599e5f.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Code-composed and synthesized for Avensky",
+        "content": "Instrumental",
+        "file": "ferry-interval-cc39a5599e5f.mp3"
+      }
+    ]
   }
 ]
