@@ -63,6 +63,16 @@ the overlay must not reveal a camera left behind the car. Looking around rotates
 the view without moving the seat through the cabin. The first-person seat is
 not raised to a bridge, tunnel or other terrain surface sampled above the car.
 
+During connected vehicle recovery, an exterior orbit temporarily replaces the
+driving view. Drag rotates; pinch or scroll zooms. Controller RS rotates and
+LB/RB zoom after those controls return to neutral. Camera, C/F6 and View recenter
+the orbit instead of changing mode. Menus, typing and focused diagnostics block
+gestures while the camera continues following the wreck. Driving controls stay
+released, including while a same-session health packet is missing. The prior
+view returns only after the server confirms the same vehicle is alive; a zero
+countdown keeps waiting. A disconnect or identity/world change invalidates the
+old return view. See the [recovery audit](WORLD_RECOVERY_AUDIT.md).
+
 LT's brake-to-reverse behavior applies to automatic Drive with RT released.
 Explicit gear selections and manual shifting keep their existing behavior.
 Holding both triggers keeps separate accelerator and service-brake inputs.

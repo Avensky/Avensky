@@ -11,6 +11,8 @@ import {useScoreboardStore} from "../store/hud/scoreboardStore";
 import { setParkingInput, useGarageParking } from "../game/preview/garageParkingStore";
 import {controllerDrive} from "./controllerDrive";
 import { cycleDrivingCamera } from "./drivingCamera";
+import { canControlRecoveryCamera, releaseRecoveryOrbitInput, setRecoveryOrbitInput,
+  useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 import {unpackCockpit} from "../store/input/protocol/cockpitMasks";
 import {useNetworkStore} from '../store/session/networkStore';
 import {toggleTankScope,resetTurretOrientation,cycleTankWeapon,toggleTurretOrientationLock,setWeaponHeld,releaseWeaponSource} from '../combat/turretControls';
@@ -62,6 +64,8 @@ export function GameController() {
     let liveActivityActive = false;
     const stopTrackingMenuInput = listenForMenuInput();
     let armed = false;
+    let recoverySession: unknown = null;
+    let recoveryArmed = false;
     let onFoot = false;
     let footArmed = false;
     let footLookAt = 0;
@@ -81,7 +85,9 @@ export function GameController() {
       panelPressHeld = false;
       routePhysicalMenuPress(false, cancelled);
     };
-    const release = () => {
+    const release = (retainRecovery = false) => {
+      releaseRecoveryOrbitInput();
+      if (!retainRecovery) { recoverySession = null; recoveryArmed = false; }
       setParkingInput("controller");
       releaseHubMove("gamepad");
       footArmed = false;
@@ -383,6 +389,23 @@ export function GameController() {
         useUIStore.getState().togglePauseMenu();
         return;
       }
+      if (canControlRecoveryCamera()) {
+        release(true);
+        const session = useRecoveryCameraStore.getState().session;
+        if (session !== recoverySession) { recoverySession = session; recoveryArmed = false; }
+        const preferences = usePreferencesStore.getState();
+        const yaw = axis(pad.axes[2], preferences.controllerDeadzone);
+        const pitch = axis(pad.axes[3], preferences.controllerDeadzone);
+        const zoom = Number(pressed(5)) - Number(pressed(4));
+        if (!recoveryArmed) {
+          recoveryArmed = !yaw && !pitch && !pressed(4) && !pressed(5);
+          return;
+        }
+        setRecoveryOrbitInput(yaw, pitch, zoom);
+        if (yaw || pitch || zoom || edges.some(Boolean)) reportMenuDevice("controller");
+        return;
+      }
+      releaseRecoveryOrbitInput(); recoverySession = null; recoveryArmed = false;
       if (!canDrive()) {
         release();
         if (!canNavigateMenu()) {

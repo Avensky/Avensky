@@ -20,7 +20,7 @@ export function AuthoredWorld({
   surface: number;
 }) {
   const destroyed=useMotionView(s=>destroyedAssetKey(s.snapshot?.asset_health));
-  const objects=useMemo(()=>{const ids=new Set(destroyed.split("|"));return layout.objects.filter(o=>!ids.has(o.id));},[layout, destroyed]);
+  const hiddenIds=useMemo(()=>new Set(destroyed ? destroyed.split("|") : []),[destroyed]);
   if (mode === "hidden") return null;
   return (
     <group name="authored-world">
@@ -34,12 +34,13 @@ export function AuthoredWorld({
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
       <LayoutInstances live
-        objects={objects}
+        objects={layout.objects}
+        hiddenIds={hiddenIds}
         wireframe={mode === "collider"}
         collisionOnly={mode === "collider" || mode === "geometry"}
       />
       {mode === "hybrid" && (
-        <LayoutInstances live objects={objects} wireframe collisionOnly />
+        <LayoutInstances live objects={layout.objects} hiddenIds={hiddenIds} wireframe collisionOnly />
       )}
     </group>
   );

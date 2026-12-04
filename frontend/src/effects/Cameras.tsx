@@ -16,7 +16,7 @@ import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls as ThreeOrbitControls } from "three-stdlib";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
@@ -27,6 +27,8 @@ import { PlayerCameraControls } from "../components/PlayerCameraControls";
 import { DRIVER_EYE_SOCKETS } from "../components/camera/driverCameraProfile";
 import { adjustCameraLook, matchesCameraAdjustment, useCameraAdjustmentStore } from "../components/camera/cameraAdjustment";
 import { normalizeCameraPlacement } from "../components/camera/cameraPlacement";
+import { RecoveryCameraControls } from "../components/camera/RecoveryCameraControls";
+import { hasRecoveryCamera, useRecoveryCameraStore, watchRecoveryCamera } from "../components/camera/recoveryCamera";
 import {
   beginVehicleRenderFrame,
   releaseVehicleRenderFrameClock,
@@ -133,6 +135,10 @@ export default function Cameras() {
   const overlay = useUIStore((s) => s.overlay);
   const screen = useUIStore((state) => state.screen);
   const camMode = useGameStore((state) => state.camera);
+  const recoverySession = useRecoveryCameraStore(state => state.session);
+  const recoverySinking = useRecoveryCameraStore(state => state.sinking);
+  const recovering = Boolean(recoverySession) && hasRecoveryCamera();
+  useLayoutEffect(watchRecoveryCamera, []);
   const editor = useGameStore((state) => state.editor);
   const playerId = useConnectionView(state => state.playerId);
   const playerWorld = useConnectionView(state => state.room_id);
@@ -142,10 +148,11 @@ export default function Cameras() {
       snapshotEntity(state.snapshot, state.playerId)
         ?.vehicle_id ?? null,
   );
-  const sinkingWreck = useMotionView(state=>{
+  const snapshotSinking = useMotionView(state=>{
     const health=snapshotEntity(state.snapshot,state.playerId)?.health;
     return health?.defeated===true && health.last_damage_kind==='water';
   });
+  const sinkingWreck = recovering ? recoverySinking : snapshotSinking;
   const playerCameraPreset =
     camMode === "FIRST_PERSON" || camMode === "BIRDS_EYE"
       ? specialCameraPreset(camMode, playerVehicleId)
@@ -168,7 +175,7 @@ export default function Cameras() {
   const expectedMode = cameraView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON";
   // Menus own input, not the moving camera attachment. Retain the editor rig's
   // exact profile beneath them instead of handing off to a different default.
-  const rigActive = !adjustment && editorSession && overlay !== "vehicle_select" &&
+  const rigActive = !recovering && !adjustment && editorSession && overlay !== "vehicle_select" &&
     (overlay !== "world_builder" || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
   const socket = DRIVER_EYE_SOCKETS[playerVehicleId ?? ""];
   if (!profile && socket && camMode === "FIRST_PERSON") {
@@ -183,9 +190,9 @@ export default function Cameras() {
   }
   const controlsRef = useRef<ThreeOrbitControls | null>(null);
   const walkingActive = walking && Boolean(playerId) && screen === "sandbox" && !editor;
-  const scopeActive = scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
-  const inspectionActive = cameraInspect || (editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select");
-  const inDriverSeat = camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
+  const scopeActive = !recovering && scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
+  const inspectionActive = !recovering && (cameraInspect || (editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select"));
+  const inDriverSeat = !recovering && camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
     overlay !== "vehicle_select" && (!editor || rigActive);
   // Run before body (-20), seated pose (-10) and camera (-1). Keep the clock alive in
   // editor mode too. Negative priority retains automatic R3F rendering.
@@ -250,7 +257,7 @@ export default function Cameras() {
         maxYaw={camMode === "BIRDS_EYE" ? 0 : Math.PI * 0.65}
         maxPitch={camMode === "BIRDS_EYE" ? 0 : 0.45}
         playerId={playerId}
-        enabled={(isChanging || isDriving) && !rigActive}
+        enabled={(isChanging || isDriving) && !rigActive && !recovering}
         offset={isChanging ? [7, 3.5, -8] : playerCameraPreset.offset}
         targetOffset={isChanging ? [0, .5, 0] : playerCameraPreset.targetOffset}
         sourceModelOffset={Boolean(starter) && !isChanging}
@@ -261,13 +268,16 @@ export default function Cameras() {
         frameY={profile?.frameY}
         onAdjustLook={adjustment?.mode === "seat" ? adjustCameraLook : undefined}
       />
+      {recovering && recoverySession && <RecoveryCameraControls
+        key={`recovery:${recoverySession.world}:${recoverySession.playerId}:${recoverySession.vehicleId}`}
+        playerId={recoverySession.playerId} offset={cameraPresetForVehicle(recoverySession.vehicleId).offset} />}
       {isDriving && playerId && playerVehicleId &&
         vehicleSystems(playerVehicleId) === "road" &&
         <DriverWindshield key={`${playerWorld}:${playerId}:${playerVehicleId}`} player={playerId} visible={inDriverSeat && !reducedMotion} />}
       <VehicleCameraRig playerId={playerId} vehicleId={playerVehicleId ?? ""} enabled={rigActive} reducedMotion={reducedMotion} showMarker={cameraEditing && (cameraView === "chase" || cameraView === "bird")} />
       <OrbitControls
         ref={controlsRef}
-        makeDefault
+        makeDefault={!recovering}
         enabled={isGallery}
         maxPolarAngle={Math.PI / 2 - 0.05}
         minPolarAngle={0}

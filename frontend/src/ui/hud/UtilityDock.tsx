@@ -18,7 +18,9 @@ import "./utilityDock.css";
 
 /** One layout owner packs GPS, media and HVAC. The map's height is a real grid
  * row, so media always drops below an open map and rises when it minimizes. */
-export const UtilityDock = memo(function UtilityDock({ walking = false }: { walking?: boolean }) {
+export const UtilityDock = memo(function UtilityDock({ walking = false, cockpitPresentation }: {
+  walking?: boolean; cockpitPresentation?: { active: boolean; console: boolean };
+}) {
   const root = useRef<HTMLElement>(null);
   const match = useMotionView((state) => Boolean(state.snapshot?.match_state));
   const reduced = usePreferencesStore((state) => state.reducedMotion);
@@ -29,8 +31,10 @@ export const UtilityDock = memo(function UtilityDock({ walking = false }: { walk
   const radio = useHudPanelsStore((state) => state.radio);
   const displayTab = useHudPanelsStore((state) => state.displayTab);
   const climate = useHudPanelsStore((state) => state.climate);
-  const integrated = useDriverCockpit(state => state.active);
-  const consoleReady = useDriverCockpit(state => state.console);
+  const liveIntegrated = useDriverCockpit(state => state.active);
+  const liveConsoleReady = useDriverCockpit(state => state.console);
+  const integrated = cockpitPresentation?.active ?? liveIntegrated;
+  const consoleReady = cockpitPresentation?.console ?? liveConsoleReady;
   const consoleEnabled = useCockpitView(state => state.centerConsole);
   const inConsole = !walking && consoleReady && consoleEnabled;
   const toggle = useHudPanelsStore.getState().toggle;

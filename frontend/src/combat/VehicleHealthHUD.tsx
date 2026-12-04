@@ -6,6 +6,8 @@ import {useShallow} from 'zustand/react/shallow';
 import {isDrivingScreen,useUIStore} from '../store/menus/uiStore';
 import {HUD_STALE_MS} from '../store/telemetry/vehicleTelemetryStore';
 import {startVehicleFeedbackFreshness,useVehicleFeedbackFreshness} from './vehicleFeedbackFreshness';
+import {useMenuInputDevice} from '../components/controller/useMenuInputDevice';
+import {ControlGlyph} from '../components/controller/ControlGlyph';
 import './vehicleHealthHUD.css';
 
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
@@ -48,6 +50,7 @@ function useConfirmedDamageFlash(){
 /** Critical feedback remains independent of the optional instrument dashboard.
  * The retired standalone hull-HP card must not compete with either dashboard. */
 export function VehicleHealthHUD(){
+ const device=useMenuInputDevice();
  useEffect(startVehicleFeedbackFreshness,[]);
  const flash=useConfirmedDamageFlash();
  const live=useVehicleFeedbackFreshness(s=>s.signal==='live');
@@ -61,7 +64,14 @@ export function VehicleHealthHUD(){
  if(!shown||!health)return null;
  const recovery=recoveryStatus({defeated:health.dead,respawn_remaining_s:health.respawn,recovery_window_s:health.window,disabled_reason:health.reason,last_damage_kind:health.cause});
  return <>
-  {health.dead&&recovery&&<div className="vehicle-defeated-banner" aria-label="Respawn countdown"><RecoveryCountdown status={recovery}/></div>}
+  {health.dead&&recovery&&<div className="vehicle-defeated-banner" aria-label="Vehicle recovery" data-waiting={recovery.remaining===0}>
+   <RecoveryCountdown status={recovery}/>
+   <div className="vehicle-recovery-copy">
+    <strong role="status">{recovery.remaining>0?'Recovering vehicle':'Waiting for safe return'}</strong>
+    {device==='controller'?<small><ControlGlyph controller="RS"/> Orbit · <ControlGlyph controller={['LB','RB']}/> Zoom</small>:
+     <small>Drag to orbit · {device==='touch'?'Pinch':'Scroll'} to zoom</small>}
+   </div>
+  </div>}
   {flash!==null&&<div key={flash} className="vehicle-damage-flash" aria-hidden="true"/>}
  </>;
 }

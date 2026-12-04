@@ -14,6 +14,13 @@
   -webkit-touch-callout: none;
   cursor: pointer;
 }
+/* Recovery retains the HUD's owners, chat and navigation while releasing the
+   view to orbit gestures. Disabled vehicle controls need no hit area. */
+.driving-hud[data-recovering="true"][data-driving-layout] :is(
+  .instrument-hud, .wheel-hud, .world-cockpit-controls,
+  .wheel-ignition-station, .center-combat-dock, .drive-dock,
+  .harbor-bridge-control, .inspection-panel, .editor-drive-bar
+) { display: none; }
 .hud-group {
   min-width: 0;
   pointer-events: auto;

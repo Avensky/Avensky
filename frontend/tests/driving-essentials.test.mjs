@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 test("world controls remove the Actions toolbar while retaining direct Camera, Comms and guarded interaction", async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const previous = new Map(), sent = [];
-  let vite, root, transport;
+  let vite, root, transport, stopRecovery;
   class TestSocket {
     static OPEN = 1; static CONNECTING = 0; static CLOSED = 3;
     readyState = 1;
@@ -38,6 +38,8 @@ test("world controls remove the Actions toolbar while retaining direct Camera, C
     const { useCombatStore: combat } = await load("combat/combatStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
     const { useWorldStore: world } = await load("store/world/worldStore.ts");
+    const recovery = await load("components/camera/recoveryCamera.ts");
+    stopRecovery = recovery.watchRecoveryCamera();
     transport = await load("net/rustSocket.ts");
     transport.connectRustServer();
     const car = { id: "me", kind: "car", vehicle_id: "brz", room_id: 4, position: [0, 0, 0], rotation: [0, 0, 0, 1], speed: 0, rpm: 800, gear: 1, vehicle_mask: 0, player_mask: 0 };
@@ -125,6 +127,22 @@ test("world controls remove the Actions toolbar while retaining direct Camera, C
       assert.equal(ui.getState().overlay, "pause", "the corner action opens the real Pause menu during inspection");
       await act(async () => { game.setState({ editor: false }); ui.getState().closeOverlay(); });
       assert.equal(cameraButton().disabled, false);
+    });
+    await t.test("hidden optional HUD keeps a readable recovery banner and a working Orbit recenter action", async () => {
+      const previous = game.getState().camera;
+      await act(async () => network.setState({ snapshot: snapshot({ health: { defeated: true, hp: 0, max_hp: 100,
+        respawn_remaining_s: 10, recovery_window_s: 12, disabled_reason: "combat", last_damage_kind: "impact" } }) }));
+      assert(document.querySelector('.vehicle-defeated-banner [role="timer"]'), "recovery remains visible when all optional HUD groups are hidden");
+      assert.match(document.querySelector('.vehicle-defeated-banner').textContent, /recover|disabled/i);
+      assert.equal(cameraButton().disabled, false); assert.match(cameraButton().textContent, /Orbit/);
+      assert.match(cameraButton().getAttribute("aria-label"), /Center recovery camera/);
+      const revision = recovery.useRecoveryCameraStore.getState().centerRevision;
+      await act(async () => cameraButton().click());
+      assert.equal(recovery.useRecoveryCameraStore.getState().centerRevision, revision + 1);
+      assert.equal(game.getState().camera, "DEFAULT");
+      await act(async () => network.setState({ snapshot: snapshot({ health: { defeated: false, hp: 100, max_hp: 100 } }) }));
+      assert.equal(document.querySelector('.vehicle-defeated-banner'), null);
+      assert.equal(game.getState().camera, previous);
     });
     await t.test("direct Get out rejects orphan, dragged, cancelled and stale-session touch releases", async () => {
       const pointer = (type, x = 20) => {
@@ -244,6 +262,7 @@ test("world controls remove the Actions toolbar while retaining direct Camera, C
       assert.equal(hub.getState().pending, null);
     });
   } finally {
+    await act(async () => stopRecovery?.());
     if (root) await act(async () => root.unmount());
     transport?.disconnectRustServer();
     await vite?.close(); dom.window.close();

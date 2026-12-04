@@ -3,7 +3,12 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/world/AuthoredWorld.tsx'
+      - 'frontend/src/world/props/HarborStructures.tsx'
+      - 'frontend/src/world/destroyedAssets.ts'
       - 'frontend/tests/world-*.test.mjs'
+      - 'frontend/tests/authored-world-destruction.test.mjs'
+      - 'frontend/tests/destroyed-assets.test.mjs'
       - 'frontend/tests/lake-aster.test.mjs'
       - 'frontend/tests/river-valley.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
@@ -25,4 +30,8 @@ jobs:
       - run: npm --prefix frontend ci
       - name: Check rail fitting, district previews and project history
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/world-fence-placement.test.mjs tests/world-workspace.test.mjs tests/lake-aster.test.mjs tests/river-valley.test.mjs
+        run: >-
+          node --test --test-concurrency=1
+          tests/world-fence-placement.test.mjs tests/world-workspace.test.mjs
+          tests/lake-aster.test.mjs tests/river-valley.test.mjs
+          tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs

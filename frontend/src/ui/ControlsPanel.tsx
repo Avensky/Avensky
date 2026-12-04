@@ -20,12 +20,15 @@ import { DrivingExitControl } from "./DrivingExitControl";
 import { useLayoutEffect, useRef } from "react";
 import { bindCockpitBlocker, useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
 
-export default function ControlsPanel({ controlsOnly = false, cockpitInstruments = false }: { controlsOnly?: boolean; cockpitInstruments?: boolean }) {
+export default function ControlsPanel({ controlsOnly = false, cockpitInstruments = false, cockpitPresentation }: {
+  controlsOnly?: boolean; cockpitInstruments?: boolean; cockpitPresentation?: { active: boolean; console: boolean };
+}) {
   const armed=useCombatStore(s=>s.enabled);
   const allowed=useCombatAllowed();
   const groups = usePreferencesStore(s=>s.hudGroups);
   const layout = usePreferencesStore((s) => s.touchLayout);
-  const integrated = useDriverCockpit(s => s.active);
+  const liveIntegrated = useDriverCockpit(s => s.active);
+  const integrated = cockpitPresentation?.active ?? liveIntegrated;
   const physicalControls = useRef<HTMLElement>(null);
   const aimControls=!controlsOnly&&allowed&&armed&&groups.turret;
   const expanded=groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists);
@@ -34,7 +37,7 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
     [groups, layout, integrated, aimControls, expanded]);
   return (
     <>
-      {!controlsOnly && <UtilityDock />}
+      {!controlsOnly && <UtilityDock cockpitPresentation={cockpitPresentation} />}
       <aside
         ref={physicalControls}
         className="drive-dock"

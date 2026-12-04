@@ -40,6 +40,11 @@ Save/Cancel, orbit inspection and an optional landscape BRZ touch layout.
 See the [camera placement and impact audit](docs/CAMERA_PLACEMENT_AUDIT.md) for
 the wiper correction, lethal-wall regression and remaining crash-reproduction
 limits.
+When a connected vehicle is disabled, recovery keeps the same world running
+and gives you an exterior orbit: drag to look, pinch/scroll to zoom, or use
+controller RS and LB/RB. The confirmed alive packet restores your previous
+view. See the [world recovery audit](docs/WORLD_RECOVERY_AUDIT.md) for input
+continuity, reduced scenery rebuild work and performance evidence limits.
 
 Quest details, work status and earned AVB are in **Mission Log** (`L` or
 Actions → Mission Log). The compact radio/mission area carries brief updates;
