@@ -14,6 +14,18 @@ function rendererDouble(options = {}) {
   const initialTarget = { name: "previous-target" };
   const state = { target: initialTarget, face: 2, mip: 3 };
   let sequence = 0, frame = 0, throwCompile, contextLost = false;
+  const context = { isContextLost: () => contextLost };
+  if (options.fence) Object.assign(context, {
+    SYNC_GPU_COMMANDS_COMPLETE: 37143, ALREADY_SIGNALED: 37146, TIMEOUT_EXPIRED: 37147,
+    CONDITION_SATISFIED: 37148, WAIT_FAILED: 37149,
+    fenceSync() { const sync = {}; calls.push({ kind: "fence", sync, frame }); return sync; },
+    flush() { calls.push({ kind: "flush", frame }); },
+    clientWaitSync(sync, flags, timeout) {
+      assert.equal(flags, 0); assert.equal(timeout, 0, "optional work cannot wait for the graphics driver");
+      calls.push({ kind: "wait", sync, frame }); return options.fence();
+    },
+    deleteSync(sync) { calls.push({ kind: "deleteFence", sync, frame }); },
+  });
   const renderer = {
     isWebGLRenderer: true,
     outputColorSpace: THREE.SRGBColorSpace,
@@ -21,12 +33,13 @@ function rendererDouble(options = {}) {
     toneMappingExposure: 1,
     shadowMap: { enabled: false, type: THREE.PCFShadowMap },
     xr: { enabled: false, isPresenting: false },
+    extensions: { has: name => name === "KHR_parallel_shader_compile" && options.parallel !== false },
     properties: { get(material) {
       let value = properties.get(material);
       if (!value) { value = { programs: new Map() }; properties.set(material, value); }
       return value;
     } },
-    getContext: () => ({ isContextLost: () => contextLost }),
+    getContext: () => context,
     getRenderTarget: () => state.target,
     getActiveCubeFace: () => state.face,
     getActiveMipmapLevel: () => state.mip,
@@ -36,23 +49,24 @@ function rendererDouble(options = {}) {
     },
     compile(selection, camera, scene) {
       calls.push({ kind: "compile", selection, camera, scene, frame, target: state.target });
-      assert.equal(state.target, null, "preparation compiles the actual main-canvas output variant");
+      if (!options.weather) assert.equal(state.target, null, "driver preparation compiles the actual main-canvas output variant");
       if (throwCompile) throw throwCompile;
       const materials = new Set();
       selection.traverse(object => {
-        if (!object.isMesh) return;
+        if (!object.isMesh && !object.isLineSegments) return;
         calls.push({ kind: "mesh", object, frame });
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           materials.add(material);
           const stored = renderer.properties.get(material);
-          const key = [object.uuid, material.side, material.transparent, material.forceSinglePass,
+          const key = [object.uuid, state.target ? "offscreen" : "canvas", material.side, material.transparent, material.forceSinglePass,
             renderer.outputColorSpace, renderer.toneMapping, material.alphaTest > 0, scene.fog?.constructor.name,
             scene.environment?.uuid ?? ""].join("/");
           let program = stored.programs.get(key);
           if (!program) {
+            material.onBeforeCompile({}, renderer);
             let initialized = false;
             program = {
-              id: ++sequence, cacheKey: key, ready: Boolean(options.immediatelyReady), material, object, side: material.side,
+              id: ++sequence, cacheKey: key, target: state.target, camera, ready: Boolean(options.immediatelyReady), material, object, side: material.side,
               polls: 0, diagnostics: undefined,
               isReady() { this.polls++; calls.push({ kind: "poll", program: this, frame }); return this.ready; },
               getUniforms() {
@@ -126,7 +140,7 @@ test("driver shader preparation waits for exact main-view programs", async t => 
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error" });
   try {
-    const { createDriverShaderPreparation } = await vite.ssrLoadModule("/src/game/modes/tools/prepareDriverShaders.ts");
+    const { createDriverShaderPreparation, createWeatherShaderPreparation } = await vite.ssrLoadModule("/src/game/modes/tools/prepareDriverShaders.ts");
 
     await t.test("a ready mirror program cannot complete or restart pending main preparation", () => {
       const f = fixture(createDriverShaderPreparation);
@@ -153,6 +167,85 @@ test("driver shader preparation waits for exact main-view programs", async t => 
         assert.equal(Object.getPrototypeOf(compiledView), f.mesh);
         assert.equal(compiledView.geometry, f.geometry); assert.equal(compiledView.material, f.material);
       } finally { f.dispose(); }
+    });
+
+    await t.test("clear weather prepares one rain program even when a rear camera is installed later", () => {
+      const f = fixture(createDriverShaderPreparation, { weather: true, immediatelyReady: true });
+      const optional = createWeatherShaderPreparation();
+      const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+      const bolt = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.ShaderMaterial());
+      const mirror = new THREE.Group(), vehicle = new THREE.Group(), target = new THREE.WebGLRenderTarget(16, 8);
+
+      const sensor = new THREE.PerspectiveCamera();
+      try {
+        rain.name = "world-rain"; bolt.name = "storm-lightning";
+        for (const effect of [rain, bolt]) {
+          effect.visible = false;
+          effect.onBeforeRender = () => assert.fail("compilation must not invoke a weather render callback");
+        }
+        vehicle.name = "vehicle-presentation-local"; mirror.name = "driver-rear-view-mirror";
+        mirror.camera = sensor; mirror.getRenderTarget = () => target;
+        f.scene.add(vehicle, rain, bolt);
+        const weather = { lightning: false };
+        for (let frame = 1; frame <= 5; frame++) {
+          f.frame(frame); optional.update({ ...f.input, frame, weather });
+        }
+        assert.equal(f.programs.length, 1, "a seat without a mirror and reduced motion only needs main rain");
+        const canvasRain = f.programs[0];
+        assert.equal(canvasRain.material, rain.material); assert.equal(canvasRain.target, null);
+        vehicle.add(mirror, sensor); weather.lightning = true;
+        for (let frame = 6; frame <= 18; frame++) {
+          f.update(frame);
+          optional.update({ ...f.input, frame, weather }, !f.controller.initializedOn(frame));
+        }
+        const mainBolt = f.programs.find(program => program.material === bolt.material);
+        assert.equal(f.programs.length, 3, "head, shared rain, canvas bolt");
+        assert(!f.calls.some(call => call.kind === "target" && call.target === target),
+          "the rear display needs no preparation bind or additional program");
+        assert.equal(mainBolt.camera, f.camera); assert.equal(mainBolt.target, null);
+        const initializations = f.calls.filter(call => call.kind === "initialize");
+        assert.equal(initializations.length, 3);
+        assert.equal(new Set(initializations.map(call => call.frame)).size, 3, "head and weather share a single frame budget");
+        assert.equal(f.state.target, f.initialTarget); assert.equal(f.state.face, 2); assert.equal(f.state.mip, 3);
+        assert(!rain.visible && !bolt.visible);
+      } finally {
+        optional.reset(); rain.geometry.dispose(); rain.material.dispose(); bolt.geometry.dispose(); bolt.material.dispose();
+        target.dispose(); f.dispose();
+      }
+    });
+
+    await t.test("optional work abandons unsupported and failed preparations and releases outstanding fences", () => {
+      for (const condition of ["unsupported", "compile-error", "timeout", "wait-failed", "signaled"]) {
+        const fence = { timeout: 37147, "wait-failed": 37149, signaled: 37148 }[condition];
+        const f = fixture(createDriverShaderPreparation, { weather: true, immediatelyReady: true,
+          parallel: condition === "compile-error", fence: fence && (() => fence) });
+        const optional = createWeatherShaderPreparation();
+        const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+        rain.name = "world-rain"; rain.visible = false; f.scene.add(rain);
+        let compileAttempts = 0;
+        rain.material.onBeforeCompile = () => {
+          compileAttempts++;
+          if (condition === "compile-error") throw Error("unavailable weather variant");
+        };
+        try {
+          for (let frame = 1; frame <= 8; frame++) {
+            f.frame(frame);
+            optional.update({ ...f.input, frame, weather: { playerId: "local", lightning: false } });
+          }
+          if (condition === "compile-error") assert.equal(compileAttempts, 1, "a broken owner is not retried every frame");
+          if (condition === "unsupported") assert.equal(compileAttempts, 0);
+          if (fence) assert(eventCount(f, "wait") > 0, "observe the actual fence status");
+          assert.equal(eventCount(f, "initialize"), condition === "signaled" ? 1 : 0);
+          optional.reset(); optional.reset();
+          if (fence) {
+            const created = f.calls.filter(call => call.kind === "fence").map(call => call.sync);
+            const released = f.calls.filter(call => call.kind === "deleteFence").map(call => call.sync);
+            assert.deepEqual(released, created, "including pending and failed fences, each owned sync is released once");
+          }
+          assert.equal(f.disposals.length, 0, "Three retains ownership of material programs");
+          assert.equal(f.state.target, f.initialTarget);
+        } finally { optional.reset(); rain.geometry.dispose(); rain.material.dispose(); f.dispose(); }
+      }
     });
 
     await t.test("both transparent sides finish deferred first use, at most once per frame", () => {
@@ -377,6 +470,26 @@ test("the real first-frame gate prepares only an occupied driver under its exist
       const callbacks = [...paints.values()]; paints.clear(); callbacks.forEach(callback => callback());
     });
 
+    await t.test("the mounted rain material encodes its RGB for each draw and preserves transparency", async () => {
+      const { WorldRain } = await load("world/WorldRain.tsx");
+      const rain = { current: null };
+      await act(async () => root.render(h(WorldRain, { rainRef: rain })));
+      const mesh = rain.current, material = mesh.material;
+      assert(material.isRawShaderMaterial && material.transparent && !material.depthWrite && !material.toneMapped);
+      const camera = new THREE.PerspectiveCamera(), target = new THREE.WebGLRenderTarget(8, 4, { type: THREE.HalfFloatType });
+      try {
+        const linear = [.63, .78, .93];
+        const srgb = linear.map(n => 1.055 * n ** (1 / 2.4) - .055);
+        for (const [output, expected] of [[null, srgb], [target, linear], [null, srgb]]) {
+          probe.state.target = output;
+          mesh.onBeforeRender(probe.renderer, mesh.parent, camera, mesh.geometry, material);
+          const rgb = material.uniforms.tint.value.toArray();
+          assert(rgb.every((value, i) => Math.abs(value - expected[i]) < 2e-5), "each draw uses its output encoding");
+          assert.equal(material.blending, THREE.NormalBlending);
+        }
+      } finally { probe.state.target = null; target.dispose(); }
+    });
+
     await t.test("a ready local presentation remains covered until its head programs are initialized", async () => {
       await begin(); await frames(); await paint();
       assert.equal(ui.getState().isModeLoading, true);
@@ -439,6 +552,35 @@ test("the real first-frame gate prepares only an occupied driver under its exist
       await frames(); await paint();
       assert.equal(probe.calls.length, calls);
       assert.equal(ui.getState().screen, "sandbox");
+    });
+
+    await t.test("a ready driver reveals the connected world while an optional rain program is still pending", async () => {
+      await begin();
+      const scene = store.getState().scene;
+      const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+      rain.name = "world-rain"; rain.visible = false; scene.add(rain);
+      const originalMaterial = rain.material, replacement = new THREE.ShaderMaterial();
+      try {
+        await frames(4);
+        const driver = probe.programs.find(program => program.material === head.material);
+        const weather = probe.programs.find(program => program.material === rain.material);
+        assert(driver && weather, "use an actual pending weather job alongside the mandatory driver");
+        const polls = weather.polls;
+        driver.ready = true;
+        rain.material = replacement;
+        await frames(); await paint();
+        assert(!probe.programs.some(program => program.material === replacement),
+          "the reveal frame cannot launch even a newly selected weather material");
+        assert.equal(weather.polls, polls, "the reveal never polls pending weather");
+        assert.equal(ui.getState().screen, "sandbox"); assert.equal(ui.getState().isModeLoading, false);
+        assert.equal(ui.getState().mainWorldError, null);
+        assert.equal(weather.ready, false);
+        const afterReveal = probe.calls.length;
+        await frames(2); await paint();
+        assert.equal(probe.calls.length, afterReveal, "revealing ends all entry preparation");
+      } finally {
+        scene.remove(rain); rain.geometry.dispose(); originalMaterial.dispose(); replacement.dispose();
+      }
     });
 
     await t.test("an actual shader link failure uses the existing entry retry path", async () => {

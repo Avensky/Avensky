@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { coverSize, coverSpan, rainCover, rainHeightField, rainShelter } from '../src/world/rainCover.ts';
+import { DataTexture, Group, PerspectiveCamera, Vector2 } from 'three';
+import { coverSize, coverSpan, rainCover, rainHeightField, rainRoofUpdate, rainShelter } from '../src/world/rainCover.ts';
 
 const loop = JSON.parse(readFileSync(new URL(
   '../../avenlab-server/src/assets/blocks/harbor_loop_colliders.json', import.meta.url
@@ -61,4 +62,35 @@ test('rotated sloping roofs agree with point sensors across fixed grid offsets a
       assert.equal(covered(field, x, y, z), expected);
     }
   }
+});
+
+test('the rear camera and cockpit share a parked roof field and follow the car through a tunnel', () => {
+  const field = rainHeightField(loop);
+  const update = rainRoofUpdate(field);
+  const texture = new DataTexture(field.heights, coverSize, coverSize);
+  const origin = new Vector2();
+  const material = { uniforms: { roofOrigin: { value: origin }, roofHeight: { value: texture } } };
+  const car = new Group(), camera = new PerspectiveCamera(), rearCamera = new PerspectiveCamera();
+  car.add(rearCamera);
+  rearCamera.position.set(0, 1, -2);
+  car.position.set(-384, 0, -320);
+  car.rotation.y = Math.PI / 2;
+  function drawFrame() {
+    camera.position.copy(car.position);
+    car.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    for (const eye of [rearCamera, camera]) update(null, null, eye, null, material);
+  }
+  drawFrame();
+  assert.equal(texture.version, 1);
+  assert.equal(covered(field, -380, 3, -307), true);
+  drawFrame();
+  assert.equal(texture.version, 1, 'both cameras reuse the same world-space texture while parked');
+  car.position.set(-540, 0, 77);
+  drawFrame();
+  assert.equal(texture.version, 2, 'moving to the tunnel refreshes the installed texture once');
+  assert.deepEqual(origin.toArray(), [field.left, field.top]);
+  assert.equal(covered(field, -540, 2, 77), true);
+  assert.equal(covered(field, -540, 2, 84), false);
+  texture.dispose();
 });

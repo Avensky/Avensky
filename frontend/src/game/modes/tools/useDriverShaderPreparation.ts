@@ -1,22 +1,25 @@
 import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { useUIStore } from "../../../store/menus/uiStore";
+import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { useNetworkStore } from "../../../store/session/networkStore";
 import { useGameStore } from "../../../store/presentation/gameStore";
 import { useCombatStore } from "../../../combat/combatStore";
 import { useHubStore } from "../../hub/hubStore";
 import { useGarageParking } from "../../preview/garageParkingStore";
 import { readDriverHeadView } from "../../../vehicles/drivers/driverEye";
-import { createDriverShaderPreparation } from "./prepareDriverShaders";
-import type { WorldEntryTarget } from "./worldEntryReadiness";
+import { createDriverShaderPreparation, createWeatherShaderPreparation } from "./prepareDriverShaders";
+import { worldEntrySession, type WorldEntryTarget, type worldEntryPresentation } from "./worldEntryReadiness";
 
 /** Shared by the loading cover and the existing garage departure blend.
- * Call only after the ordinary session/model/applied-camera gate is ready. */
+ * Weather can use loading frames while the required model/camera are pending. */
 export function useDriverShaderPreparation() {
   const get = useThree(state => state.get);
   const preparation = useMemo(() => createDriverShaderPreparation(), []);
-  useLayoutEffect(() => () => preparation.reset(), [preparation]);
-  const check = useCallback((target: WorldEntryTarget | null): "pending" | "ready" | "failed" => {
+  const optionalWeather = useMemo(() => createWeatherShaderPreparation(), []);
+  const reset = useCallback(() => { preparation.reset(); optionalWeather.reset(); }, [preparation, optionalWeather]);
+  useLayoutEffect(() => reset, [reset]);
+  const check = useCallback((target: WorldEntryTarget | null, state: ReturnType<typeof worldEntryPresentation>) => {
     const ui = useUIStore.getState();
     const game = useGameStore.getState();
     const hub = useHubStore.getState();
@@ -28,14 +31,25 @@ export function useDriverShaderPreparation() {
       !game.editor && target.mode !== "editor" && !walking && !(combat.enabled && combat.scope) &&
       useNetworkStore.getState().getMe()?.driver);
     const { gl: renderer, scene, camera, clock } = get();
+    const weather = target && covered && !game.editor && target.mode !== "editor" && worldEntrySession(target) === "ready"
+      ? { lightning: !usePreferencesStore.getState().reducedMotion &&
+          !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches }
+      : undefined;
+    const view = { renderer, scene, camera, owner: target, frame: clock.elapsedTime };
     try {
-      return preparation.update({ renderer, scene, camera, owner: target, frame: clock.elapsedTime,
-        head: enabled && target ? readDriverHeadView(target.playerId) : undefined, enabled });
+      const required = state === "ready"
+        ? preparation.update({ ...view, head: enabled && target ? readDriverHeadView(target.playerId) : undefined, enabled })
+        : state;
+      if (state !== "ready") preparation.reset();
+      if (weather && (required === "pending" || required === "loading"))
+        optionalWeather.update({ ...view, weather }, !preparation.initializedOn(view.frame));
+      else optionalWeather.reset();
+      return required;
     } catch (error) {
-      preparation.reset();
-      console.warn("Driver shader preparation failed", error);
+      reset();
+      console.warn("World entry shader preparation failed", error);
       return "failed";
     }
-  }, [get, preparation]);
-  return { check, reset: preparation.reset };
+  }, [get, preparation, optionalWeather, reset]);
+  return { check };
 }

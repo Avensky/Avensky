@@ -1,6 +1,9 @@
 import { useEffect, useMemo, type RefObject } from "react";
-import { DataTexture, FloatType, RedFormat, Vector2, type BufferGeometry, type LineSegments, type ShaderMaterial } from "three";
-import { coverSize, coverSpan, rainHeightField } from "./rainCover";
+import {
+  Color, ColorManagement, DataTexture, FloatType, GLSL3, LinearSRGBColorSpace, RedFormat, Vector2,
+  type BufferGeometry, type LineSegments, type ShaderMaterial, type WebGLRenderer,
+} from "three";
+import { coverSize, coverSpan, rainHeightField, rainRoofUpdate } from "./rainCover";
 import { useWorldStore } from "../store/world/worldStore";
 import { weatherPeriod } from "./weather";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
@@ -21,11 +24,32 @@ function rainSeeds(count: number) {
   return seeds;
 }
 
+// Rain has one fixed RGB and a varying alpha. Encoding that RGB per output
+// lets the ordinary canvas and the linear rear target use the same program.
+const tints = new Map<string, Color>();
+function rainTint(renderer: WebGLRenderer) {
+  const target = renderer.getRenderTarget();
+  let output = renderer.outputColorSpace;
+  if (target) output = "isXRRenderTarget" in target && target.isXRRenderTarget === true
+    ? target.texture.colorSpace : LinearSRGBColorSpace;
+  let tint = tints.get(output);
+  if (!tint) {
+    tint = ColorManagement.workingToColorSpace(new Color(.63, .78, .93), output);
+    tints.set(output, tint);
+  }
+  return tint;
+}
+
 const vertexShader = `
+  precision highp float;
+  precision highp int;
+  in vec3 position;
+  uniform vec3 cameraPosition;
+  uniform mat4 projectionMatrix, viewMatrix;
   uniform float seconds, rain;
   uniform vec2 wind;
-  varying vec3 pointOnStreak;
-  varying float alpha;
+  out vec3 pointOnStreak;
+  out float alpha;
   void main() {
     float tip = float(gl_VertexID % 2);
     // Whole falls per cycle prevent a visible jump when the global clock wraps.
@@ -45,17 +69,20 @@ const vertexShader = `
     gl_Position = projectionMatrix * viewMatrix * vec4(pointOnStreak, 1.);
   }`;
 const fragmentShader = `
+  precision highp float;
+  precision highp sampler2D;
+  uniform vec3 tint;
+  out vec4 rainColor;
   uniform sampler2D roofHeight;
   uniform vec2 roofOrigin;
-  varying vec3 pointOnStreak;
-  varying float alpha;
+  in vec3 pointOnStreak;
+  in float alpha;
   void main() {
     // Clip the visible part of each streak, including one crossing a roof edge.
     vec2 uv = (pointOnStreak.xz - roofOrigin) / ${coverSpan.toFixed(1)};
-    float above = texture2D(roofHeight, uv).r - pointOnStreak.y;
+    float above = texture(roofHeight, uv).r - pointOnStreak.y;
     if (above > 0. && above <= 120.) discard;
-    gl_FragColor = vec4(.63, .78, .93, alpha);
-    #include <colorspace_fragment>
+    rainColor = vec4(tint, alpha);
   }`;
 
 export function WorldRain({ rainRef }: { rainRef: RefObject<RainMesh | null> }) {
@@ -63,23 +90,27 @@ export function WorldRain({ rainRef }: { rainRef: RefObject<RainMesh | null> }) 
   const seeds = useMemo(() => rainSeeds(fast ? 3200 : 6400), [fast]);
   const map = useWorldStore(s => s.map);
   const field = useMemo(() => rainHeightField(map), [map]);
+  const updateRoof = useMemo(() => rainRoofUpdate(field), [field]);
   const uniforms = useMemo(() => ({
     seconds: { value: 0 }, wind: { value: new Vector2() }, rain: { value: 0 },
-    roofOrigin: { value: new Vector2() },
+    roofOrigin: { value: new Vector2() }, tint: { value: new Color() },
     roofHeight: { value: new DataTexture(field.heights, coverSize, coverSize, RedFormat, FloatType) },
   }), [field]);
   useEffect(() => () => uniforms.roofHeight.value.dispose(), [uniforms]);
   return <lineSegments ref={rainRef} name="world-rain" frustumCulled={false} raycast={() => {}}
-    onBeforeRender={(_renderer, _scene, camera, _geometry, material) => {
-      if (!field.update(camera.position.x, camera.position.z)) return;
-      const u = (material as ShaderMaterial).uniforms as typeof uniforms;
-      u.roofOrigin.value.set(field.left, field.top);
-      u.roofHeight.value.needsUpdate = true;
+    onBeforeRender={(renderer, scene, camera, geometry, material, group) => {
+      updateRoof(renderer, scene, camera, geometry, material, group);
+      const shader = material as ShaderMaterial;
+      const tint = rainTint(renderer);
+      if (shader.uniforms.tint.value !== tint) {
+        shader.uniforms.tint.value = tint;
+        shader.uniformsNeedUpdate = true;
+      }
     }}>
     <bufferGeometry key={seeds.length}>
       <bufferAttribute attach="attributes-position" args={[seeds, 3]} />
     </bufferGeometry>
-    <shaderMaterial transparent depthWrite={false} toneMapped={false}
+    <rawShaderMaterial glslVersion={GLSL3} transparent depthWrite={false} toneMapped={false}
       uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
   </lineSegments>;
 }

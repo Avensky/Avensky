@@ -22,7 +22,7 @@ function fixture(t, onObserve) {
   t.after(dispose);
   const calls = [], faults = new Map(), returns = new Map();
   const gl = {};
-  for (const name of ["createProgram", "createShader", "shaderSource", "getProgramParameter", "useProgram",
+  for (const name of ["createProgram", "createShader", "shaderSource", "getProgramParameter", "getProgramInfoLog", "getShaderInfoLog", "useProgram",
     "bindBuffer", "bufferData", "bufferSubData", "texSubImage2D", "drawArrays", "finish",
     "getParameter", "getError", "fenceSync", "clientWaitSync", "waitSync", "flush"]) {
     gl[name] = function (...args) {
@@ -133,11 +133,12 @@ test("wrapped native calls preserve arguments, receivers, results and errors wit
 
 test("actual draw cameras, nested targets, buffer ranges, shader textures and the existing finish retain distinct attribution", t => {
   const f = fixture(t), rear = new PerspectiveCamera(), rearTarget = {}, buffer = {}, directResult = {};
+  rear.name = 'driver-rear-exterior-camera';
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array(12), 3));
   const data = geometry.attributes.position.array, roof = new DataTexture(new Float32Array(16), 4, 4);
   const material = new ShaderMaterial({ uniforms: { roofHeight: { value: roof } } });
-  const mesh = new Mesh(geometry, material); mesh.name = "probe-rain"; f.scene.add(mesh);
+  const mesh = new Mesh(geometry, material); mesh.name = "world-rain"; f.scene.add(mesh);
   const group = { start: 0, count: 3 }, nativePrograms = new Map(), finishes = [];
   f.observe(f.renderer);
   f.trace.marks.push({ phase: "fatal-impact-destruction" }); f.trace.frames.push({ mode: "DEFAULT" });
@@ -152,6 +153,14 @@ test("actual draw cameras, nested targets, buffer ranges, shader textures and th
     if (camera === rear) f.gl.bufferData(34962, data, 35044, 1, 4);
     else f.gl.bufferSubData(34962, 20, data, 2, 3);
     f.gl.texSubImage2D(3553, 0, 0, 0, 1, 1, 6403, 5126, roof.image.data, 2);
+    // Fill the slow-call list with equally timed calls before the log queries.
+    // A fast or repeated native call still needs to count in the weather draw.
+    for (let i = 0; i < 16; i++) f.gl.useProgram(program);
+    if (camera === rear) {
+      f.gl.getProgramInfoLog(program);
+      f.gl.getShaderInfoLog({});
+      f.gl.getShaderInfoLog({});
+    }
     f.gl.drawArrays(4, 0, 3);
     return directResult;
   };
@@ -168,6 +177,7 @@ test("actual draw cameras, nested targets, buffer ranges, shader textures and th
   assert.equal(main.phase, "fatal-impact-destruction", "the bound original trace remains live");
   assert.equal(main.mode, "DEFAULT"); assert.equal(main.camera, f.camera.uuid); assert.equal(main.target, null);
   assert.equal(nested.parent, main.id); assert.equal(nested.camera, rear.uuid); assert(nested.target);
+  assert.equal(nested.cameraName, rear.name);
   assert.equal(main.calls.drawArrays.calls, 1); assert.equal(nested.calls.drawArrays.calls, 1);
   assert.equal(main.calls.bufferSubData.bytes, 12); assert.equal(nested.calls.bufferData.bytes, 16);
   assert.equal(main.calls.texSubImage2D.bytes, 0, "a provided texture view is not labeled exact transferred bytes");
@@ -185,7 +195,17 @@ test("actual draw cameras, nested targets, buffer ranges, shader textures and th
   assert.equal(uses.length, 2, "offscreen and main native programs retain independent identities");
   assert.deepEqual(uses.map(([, use]) => use.camera), [rear.uuid, f.camera.uuid]);
   assert.deepEqual(uses.map(([, use]) => use.target), [nested.target, null]);
-  for (const [id, use] of uses) assert.equal(profile.programs[id].target, use.target);
+  for (const [id, use] of uses) {
+    assert.equal(profile.programs[id].target, use.target);
+    assert.equal(use.pass, use.target ? nested.id : main.id);
+  }
+  const mirrorWeather = nested.weatherDraws[0], canvasWeather = main.weatherDraws[0];
+  assert.equal(mirrorWeather.draw, drawKey); assert.equal(mirrorWeather.camera, rear.uuid);
+  assert.equal(mirrorWeather.target, nested.target); assert.equal(mirrorWeather.program, uses[0][0]);
+  assert.equal(canvasWeather.target, null); assert.equal(canvasWeather.program, uses[1][0]);
+  assert.deepEqual(mirrorWeather.calls, { getProgramInfoLog: { calls: 1, ms: 1 }, getShaderInfoLog: { calls: 2, ms: 2 } });
+  assert.deepEqual(canvasWeather.calls, {}, "a captured draw with no log calls has an explicit empty receipt");
+  assert(!nested.slowCalls.some(call => call.name.endsWith("InfoLog")), "exact weather counts survive slow-list eviction");
   assert.equal(main.slowDraws[0].camera, f.camera.uuid); assert.equal(nested.slowDraws[0].camera, rear.uuid);
   assert(f.directCalls.every(call => call.receiver === f.renderer));
   assert.equal(nativePrograms.size, 2);
@@ -196,4 +216,92 @@ test("actual draw cameras, nested targets, buffer ranges, shader textures and th
   assert.equal(nested.submittedAt, undefined, "the rear pass cannot claim the main frame's finish");
   assert.equal(main.finishedAt - main.submittedAt, main.calls.finish.ms);
   geometry.dispose(); material.dispose(); roof.dispose();
+});
+
+test("each named weather or recovery window captures sixteen main frames and their nested renders", t => {
+  const f = fixture(t), rear = new PerspectiveCamera(), target = {};
+  f.observe(f.renderer);
+  f.behavior.render = (scene, camera) => {
+    if (camera === rear) return;
+    f.setTarget(target);
+    try { f.renderer.render(scene, rear); } finally { f.setTarget(null); }
+  };
+  const phases = ["rain-preparation", "alive-before-impact", "fatal-impact-destruction",
+    "defeat-mouse-orbit", "confirmed-recovery-1", "weather-strike"];
+  for (const phase of ["world-loading", ...phases, "defeat-touch-orbit", "rain-preparation"]) {
+    f.trace.marks.push({ phase });
+    for (let frame = 0; frame < 17; frame++) f.renderer.render(f.scene, f.camera);
+  }
+  const profile = f.snapshot();
+  assert.deepEqual(profile.captureWindows, Object.fromEntries(phases.map(phase => [phase, 16])));
+  assert.equal(profile.passes.length, phases.length * 16 * 2, "unlisted phases and repeats cannot expand the window");
+  for (const phase of phases) {
+    const captured = profile.passes.filter(pass => pass.phase === phase);
+    const main = captured.filter(pass => pass.main), nested = captured.filter(pass => !pass.main);
+    assert.equal(main.length, 16, phase);
+    assert.deepEqual(nested.map(pass => pass.parent), main.map(pass => pass.id), phase + " nested mirror ownership");
+    assert(nested.every(pass => pass.camera === rear.uuid && pass.target));
+  }
+});
+
+test("weather receipts preserve each submission up to the bound and count omitted draws", t => {
+  const f = fixture(t), mesh = new Mesh(new BufferGeometry(), new ShaderMaterial());
+  const ordinary = new Mesh(mesh.geometry, mesh.material), sharedProgram = {};
+  mesh.name = "storm-lightning";
+  f.observe(f.renderer);
+  f.trace.marks.push({ phase: "weather-strike" });
+  f.renderer.properties.get(mesh.material).currentProgram = { program: sharedProgram };
+  f.behavior.direct = () => f.gl.getProgramInfoLog(sharedProgram);
+  f.behavior.render = () => {
+    for (let draw = 0; draw < 10; draw++) {
+      f.renderer.renderBufferDirect(f.camera, f.scene, mesh.geometry, mesh.material, mesh, null);
+      f.renderer.renderBufferDirect(f.camera, f.scene, ordinary.geometry, ordinary.material, ordinary, null);
+    }
+    f.gl.getProgramInfoLog(sharedProgram);
+  };
+  f.renderer.render(f.scene, f.camera);
+  const profile = f.snapshot(), pass = profile.passes[0];
+  assert.equal(profile.maxWeatherDrawsPerPass, 8);
+  assert.equal(pass.weatherDraws.length, 8); assert.equal(pass.weatherDrawsDropped, 2);
+  assert(pass.weatherDraws.every(draw => profile.draws[draw.draw].name === mesh.name &&
+    draw.program && draw.target === null && draw.camera === f.camera.uuid));
+  assert.deepEqual(pass.weatherDraws.map(draw => draw.calls.getProgramInfoLog.calls), Array(8).fill(1),
+    "ordinary meshes and native calls outside a draw cannot contribute to a weather receipt");
+  assert.equal(pass.calls.getProgramInfoLog.calls, 21, "pass totals include even the omitted weather and ordinary calls");
+  mesh.geometry.dispose(); mesh.material.dispose();
+});
+
+test("covered program initialization follows its native handle to an uncovered weather draw", t => {
+  const f = fixture(t), native = {}, mirror = {}, mesh = new Mesh(new BufferGeometry(), new ShaderMaterial());
+  let covered = true;
+  f.window.document = { querySelector(selector) {
+    assert.equal(selector, "[data-world-cover]");
+    return covered ? {} : null;
+  } };
+  f.observe(f.renderer);
+  f.returns.set("createProgram", native);
+  f.gl.createProgram();
+  // Readiness polling can finish later with a different target bound.
+  f.setTarget(null); f.gl.getProgramInfoLog(native);
+  covered = false; mesh.name = "world-rain";
+  f.renderer.properties.get(mesh.material).currentProgram = { program: native };
+  f.behavior.direct = () => f.gl.drawArrays(1, 0, 2);
+  const rear = new PerspectiveCamera();
+  f.behavior.render = (scene, camera) => {
+    if (camera === rear) return f.renderer.renderBufferDirect(camera, scene, mesh.geometry, mesh.material, mesh, null);
+    f.setTarget(mirror);
+    try { f.renderer.render(scene, rear); } finally { f.setTarget(null); }
+    f.renderer.renderBufferDirect(camera, scene, mesh.geometry, mesh.material, mesh, null);
+  };
+  f.renderer.render(f.scene, f.camera);
+  const profile = f.snapshot(), draw = profile.passes[1].weatherDraws[0], receipt = profile.programs[draw.program];
+  assert(draw.program && receipt.covered && receipt.firstInfoLog.covered && receipt.firstInfoLog.ms >= 0);
+  assert.equal(receipt.target, null); assert(draw.target); assert(receipt.firstInfoLog.at < draw.at);
+  assert.equal(receipt.draw, undefined); assert.equal(draw.nativeDraws, 1); assert.deepEqual(draw.calls, {});
+  const uses = Object.values(profile.draws[draw.draw].weatherFirstUses);
+  assert.deepEqual(uses.map(use => use.program), [draw.program, draw.program]);
+  assert.deepEqual(uses.map(use => use.camera), [rear.uuid, f.camera.uuid]);
+  assert.deepEqual(uses.map(use => use.target), [draw.target, null]);
+  assert.deepEqual(f.calls.map(call => call.name), ["createProgram", "getProgramInfoLog", "drawArrays", "drawArrays"]);
+  mesh.geometry.dispose(); mesh.material.dispose();
 });

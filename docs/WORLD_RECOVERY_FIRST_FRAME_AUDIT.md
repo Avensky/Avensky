@@ -216,6 +216,10 @@ entry tradeoffs and remaining limitations.
 
 ## Remaining weather first-use stalls
 
+The [weather first-use audit](WEATHER_FIRST_USE_AUDIT.md) follows the rain
+field through exterior orbit and cockpit return and traces a visible strike.
+The measurements in this section come from the earlier driver-shader run.
+
 The forced-rain run directly attributes another blocking task to
 `storm-lightning` in `StormLightning.tsx`. At alive render 26, the outer pass
 took 2,274.0 ms; 2,263.1 ms was recorded in native program/shader info-log calls

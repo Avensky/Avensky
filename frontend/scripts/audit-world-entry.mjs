@@ -17,6 +17,12 @@ const reviewCaptures = args.includes('--review-captures');
 const coldRecovery = args.includes('--cold-recovery-only');
 const glAttribution = args.includes('--gl-attribution');
 const rainBeforeImpact = args.includes('--rain-before-impact');
+const weatherFirstUse = args.includes('--weather-first-use');
+const verifyPreparedWeather = args.includes('--verify-prepared-weather');
+if (verifyPreparedWeather && (!glAttribution || !(weatherFirstUse || rainBeforeImpact)))
+  throw Error('--verify-prepared-weather requires --gl-attribution and one controlled weather scenario.');
+if (weatherFirstUse && (!coldRecovery || !deathDiagnostics || !glAttribution || rainBeforeImpact))
+  throw Error('--weather-first-use requires --death-audit --cold-recovery-only --gl-attribution and a clear entry.');
 if (rainBeforeImpact && (!deathDiagnostics || !coldRecovery)) throw Error('--rain-before-impact requires --death-audit --cold-recovery-only.');
 if (glAttribution && (!deathDiagnostics || !coldRecovery)) throw Error('--gl-attribution requires --death-audit --cold-recovery-only.');
 if (reviewCaptures && !deathDiagnostics) throw Error('--review-captures requires --death-audit.');
@@ -212,7 +218,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, glAttribution, rainBeforeImpact },
+    coldFirstRecoveryOnly: coldRecovery, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
 let activePage;
 let closingBrowser = false;
@@ -292,10 +298,60 @@ const checkpointDiagnostics = async () => {
     }
   } catch (error) { report.deathAudit.traceError = String(error); }
 };
+
+function verifyWeatherReplay(profile) {
+  // Join the first use in the full registry to the timed draw. A forecast,
+  // visible mesh or a later draw of an already used program cannot satisfy it.
+  const targets = rainBeforeImpact ? [
+    ['world-rain', 'rain-preparation', false],
+    ['world-rain', 'rain-preparation', true],
+  ] : [
+    ['world-rain', 'defeat-mouse-orbit', true],
+    ['world-rain', 'confirmed-recovery-1', false],
+    ['storm-lightning', 'weather-strike', true],
+  ];
+  const receipts = targets.map(([mesh, phase, canvas]) => {
+    const uses = Object.entries(profile.draws).filter(([, draw]) => draw.name === mesh)
+      .flatMap(([draw, owner]) => Object.values(owner.weatherFirstUses ?? {}).map(use => ({ draw, program: use.program, use })))
+      .filter(({ use }) => (use.target === null) === canvas)
+      .sort((a, b) => a.use.at - b.use.at);
+    const first = uses[0], label = mesh + ' ' + (canvas ? 'canvas' : 'mirror');
+    assert.equal(first?.use.phase, phase, label + ' first draws during ' + phase);
+    const pass = profile.passes.find(pass => pass.phase === phase && pass.main === canvas &&
+      pass.target === first.use.target && pass.camera === first.use.camera &&
+      pass.at <= first.use.at && first.use.at <= pass.endedAt &&
+      pass.weatherDraws.some(draw => draw.draw === first.draw && draw.program === first.program));
+    assert(pass && Number.isInteger(pass.render), label + ' first submission has timed weather calls and a matching world frame');
+    if (!canvas) {
+      assert.equal(pass.cameraName, 'driver-rear-exterior-camera', 'the BRZ rear-view camera drew the offscreen rain');
+      assert(profile.passes.some(parent => parent.id === pass.parent && parent.main &&
+        parent.mode === 'FIRST_PERSON'), 'the first offscreen rain draw belongs to a first-person frame');
+    }
+    const submission = pass.weatherDraws.find(draw => draw.draw === first.draw && draw.program === first.program);
+    const program = profile.programs[first.program];
+    if (verifyPreparedWeather) {
+      assert(submission.nativeDraws > 0, label + ' issues a real native drawing command');
+      assert(program?.covered && !program.draw && program.target === null,
+        label + ' uses the native handle created on the canvas under the entry cover');
+      assert(program.firstInfoLog?.covered && program.firstInfoLog.at + program.firstInfoLog.ms <= submission.at,
+        label + ' deferred program initialization completed under the cover before this draw');
+      for (const method of ['getProgramInfoLog', 'getShaderInfoLog'])
+        assert.equal(submission.calls[method]?.calls ?? 0, 0, label + ' first draw has no ' + method);
+    }
+    return { mesh, phase, program: first.program, pass: pass.id, render: pass.render, canvas,
+      at: submission.at, drawMs: submission.ms, nativeDraws: submission.nativeDraws,
+      infoLogs: submission.calls, createdAt: program?.at, coveredInfoLog: program?.firstInfoLog };
+  });
+  assert(receipts[0].at < receipts[1].at, 'the two first rain draws occur in the requested target order');
+  if (verifyPreparedWeather) assert.equal(receipts[0].program, receipts[1].program,
+    'both rain views use the same prepared native program');
+  return receipts;
+}
 try {
   const query = new URLSearchParams({ dpr: option('--dpr', '1') });
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
   if (deathDiagnostics) query.set('death_audit', '1');
+  if (weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
   if (!coldRecovery) {
     const failedEntry = await context.newPage();
@@ -487,7 +543,11 @@ try {
     await page.setViewportSize({ width: 844, height: 390 }); await settle();
   }
   if (rainBeforeImpact) {
-    await page.evaluate(() => { window.audit.mark('rain-preparation'); window.audit.rain(); });
+    if (verifyPreparedWeather) {
+      assert(!ready.weather.visible, 'the controlled cockpit starts clear before its first rain');
+      const rainSeek = await page.evaluate(() => window.audit.weatherFirstUse('rain', 'rain-preparation'));
+      report.deathAudit.weatherReplay = { rainSeek };
+    } else await page.evaluate(() => { window.audit.mark('rain-preparation'); window.audit.rain(); });
     await settle();
     const wet = await page.evaluate(() => window.audit.state());
     assert.equal(wet.cameraMode, 'FIRST_PERSON', 'explicit rain preparation keeps the seated view');
@@ -498,6 +558,7 @@ try {
   await page.evaluate(() => window.audit.fullSpeed());
   await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
+  if (weatherFirstUse) assert(!fast.weather.visible, 'the controlled drive stays clear before rain onset');
   if (rainBeforeImpact) {
     assert.equal(fast.cameraMode, 'FIRST_PERSON', 'the rainy impact starts in the seated view');
     assert(fast.weather.rain > .5 && fast.weather.visible, 'the full-speed state is actually raining');
@@ -533,7 +594,14 @@ try {
   };
   const dragDuringRecovery = async kind => {
     report.deathAudit.operation = kind + '-recovery-drag';
-    await page.evaluate(phase => { window.audit.mark(phase); window.audit.drift(1); }, 'defeat-' + kind + '-orbit');
+    const rainSeek = await page.evaluate(async ({ kind, seekRain }) => {
+      const phase = 'defeat-' + kind + '-orbit';
+      const receipt = seekRain ? await window.audit.weatherFirstUse('rain', phase) : null;
+      if (!seekRain) window.audit.mark(phase);
+      window.audit.drift(1);
+      return receipt;
+    }, { kind, seekRain: weatherFirstUse && kind === 'mouse' });
+    if (rainSeek) report.deathAudit.weatherReplay = { rainSeek };
     const point = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
       for (const y of [60, 100, 140, 180]) for (const x of [160, 280, 400, 520])
@@ -622,6 +690,15 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
+    if (weatherFirstUse) {
+      report.deathAudit.weatherReplay.strikeSeek = await page.evaluate(() =>
+        window.audit.weatherFirstUse('lightning', 'weather-strike'));
+      await settle(4);
+      const strike = await capture('weather-strike');
+      assertLiveCockpit(strike, 'weather strike');
+      assert(strike.connected && strike.canDrive && !strike.health.defeated, 'the restored car remains drivable during the strike');
+      assert(strike.weatherReplay?.boltVisible && strike.weatherReplay.boltLevel > 0, 'the production strike has a visible pulse');
+    }
     if (cycle < cycles) { await page.evaluate(() => window.audit.fullSpeed()); await settle(); }
   }
   if (deathDiagnostics && !coldRecovery) {
@@ -674,9 +751,10 @@ try {
       priorRenderedModes: [...new Set(priorFrames.map(frame => frame.mode))],
       priorFrames: priorFrames.length, recoveryFrames: recoveryFrames.length,
       returnedMode: restored.cameraMode, resourceRequestsAfterImpact: trace.resources.filter(resource => resource.at >= impact.at).length,
-      skippedWarmups: ['injected chunk-failure page', 'turn diagnostics', ...(rainBeforeImpact ? [] : ['rain diagnostics']),
+      skippedWarmups: ['injected chunk-failure page', 'turn diagnostics', ...(rainBeforeImpact || weatherFirstUse ? [] : ['rain diagnostics']),
         'chase/overhead views', 'camera adjustment'],
-      explicitPreparations: rainBeforeImpact ? ['rain in first person'] : [],
+      explicitPreparations: weatherFirstUse ? ['rain onset during recovery orbit', 'lightning after cockpit return'] :
+        rainBeforeImpact ? ['rain in first person'] : [],
       environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
     if (glAttribution) {
       const profile = trace.glAttribution;
@@ -685,6 +763,7 @@ try {
       assert(exterior.length && exterior.every(pass => Number.isInteger(pass.render)), 'Captured exterior passes join the original rendered-frame trace');
       if (args.includes('--sync-gpu')) assert(exterior.every(pass => pass.calls.finish?.calls === 1 && Number.isFinite(pass.submittedAt)),
         'Each captured exterior frame splits the single pre-existing GPU finish call');
+      if (weatherFirstUse || verifyPreparedWeather) report.deathAudit.weatherReplay.verifiedFirstDraws = verifyWeatherReplay(profile);
     }
   }
   report.auditComplete = true;

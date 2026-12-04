@@ -1,3 +1,4 @@
+import type { LineSegments, ShaderMaterial } from "three";
 import { partTransform } from "../worldBuilder/document/layoutDocument.ts";
 import type { MapSnapshot } from "../store/world/worldStore.ts";
 
@@ -120,5 +121,17 @@ export function rainHeightField(map: MapSnapshot | null) {
       }
       return true;
     },
+  };
+}
+
+/** Use the live draw camera and material. The BRZ rear sensor is mounted on the
+ * trunk, so its local position cannot locate its weather field in the world. */
+export function rainRoofUpdate(field: ReturnType<typeof rainHeightField>): LineSegments["onBeforeRender"] {
+  return (_renderer, _scene, camera, _geometry, material) => {
+    const world = camera.matrixWorld.elements;
+    if (!field.update(world[12], world[14])) return;
+    const { roofOrigin, roofHeight } = (material as ShaderMaterial).uniforms;
+    roofOrigin.value.set(field.left, field.top);
+    roofHeight.value.needsUpdate = true;
   };
 }
