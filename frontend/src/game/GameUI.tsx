@@ -45,6 +45,7 @@ import { PerformanceOverlay } from "../performance/PerformanceOverlay";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { ModeSelection } from "./alpha/ModeSelection";
 import { QueueScreen } from "./alpha/QueueScreen";
+import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
 const LazyWorkshop = lazy(loadGarageWorkshop);
@@ -125,6 +126,7 @@ export function GameUI() {
       <MinimapSessionLifecycle />
       <TacticalLifecycle />
       <CtfMissionLifecycle />
+      {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
       </div>}>

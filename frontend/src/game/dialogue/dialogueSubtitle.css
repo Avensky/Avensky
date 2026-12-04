@@ -61,3 +61,8 @@ html[data-high-contrast="true"] .dialogue-subtitle {
   color: var(--app-text);
   font-size: .75rem;
 }
+
+.dialogue-subtitle-region[data-dialogue-context="radio"] {
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 46px);
+  bottom: auto;
+}

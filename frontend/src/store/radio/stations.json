@@ -503,5 +503,134 @@
         "file": "basement-tape-cipher-a785a82b4c40.m4a"
       }
     ]
+  },
+  {
+    "id": "perreo",
+    "label": "Perreo 99.7",
+    "name": "Perreo 99.7",
+    "tracks": [
+      {
+        "id": "escapada",
+        "title": "Escapada",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/single/escapada/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "escapada-e1a889db8373.mp3",
+        "credit": "Johnathon M. Horner (Beat Mekanik / JMHBM)"
+      },
+      {
+        "id": "la-discoteca",
+        "title": "La Discoteca",
+        "artist": "Tadiwanaishe",
+        "source": "https://freemusicarchive.org/music/tadiwanaishe/wi-fi/la-discoteca/",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Radio-safe per uploader",
+        "file": "la-discoteca-9f3d5df1ed1a.mp3"
+      },
+      {
+        "id": "honey-1",
+        "title": "Honey",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/single/honey-1/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "honey-1-446d35dc0a04.mp3",
+        "credit": "Johnathon M. Horner (Beat Mekanik / JMHBM)"
+      },
+      {
+        "id": "dont-worry-1",
+        "title": "DONT WORRY",
+        "artist": "Chris Wolverine Matthew",
+        "source": "https://freemusicarchive.org/music/chris-wolverine-matthew/single/dont-worry-1/",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Radio-safe per uploader",
+        "file": "dont-worry-1-dfd59b994785.mp3"
+      },
+      {
+        "id": "pasion-hermosa",
+        "title": "Pasión Hermosa",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/single/pasion-hermosa/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "pasion-hermosa-346e3fabdc98.mp3",
+        "credit": "Johnathon M. Horner (Beat Mekanik / JMHBM)"
+      },
+      {
+        "id": "bloom-3",
+        "title": "Bloom",
+        "artist": "1000 Handz",
+        "source": "https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-tropical-vibes/bloom-3/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "bloom-3-e3f21b249d2e.mp3"
+      },
+      {
+        "id": "mirage-2",
+        "title": "Mirage",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/single/mirage-2/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "mirage-2-f1c93734be2b.mp3",
+        "credit": "Johnathon M. Horner (Beat Mekanik / JMHBM)"
+      },
+      {
+        "id": "margaritas",
+        "title": "Margaritas",
+        "artist": "JMHBM",
+        "source": "https://freemusicarchive.org/music/beat-mekanik/single/margaritas/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Uploader reports no AI generation",
+        "content": "Instrumental",
+        "file": "margaritas-64c82f74518f.mp3",
+        "credit": "Johnathon M. Horner (Beat Mekanik / JMHBM)"
+      }
+    ]
+  },
+  {
+    "id": "la-desvelada",
+    "label": "La Desvelada 104.5",
+    "name": "La Desvelada 104.5",
+    "tracks": [
+      {
+        "id": "luces-del-malecon",
+        "title": "Luces del Malecón",
+        "artist": "Avensky",
+        "source": "/audio/radio/luces-del-malecon-29d22e7d5fd7.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Original arrangement with sampled guitars and synthesized accompaniment",
+        "content": "Instrumental",
+        "file": "luces-del-malecon-29d22e7d5fd7.mp3"
+      },
+      {
+        "id": "la-curva-del-muelle",
+        "title": "La Curva del Muelle",
+        "artist": "Avensky",
+        "source": "/audio/radio/la-curva-del-muelle-7cbd37141ebd.mp3",
+        "license": "Avensky original",
+        "licenseUrl": "https://github.com/Avensky/Avensky/tree/main/frontend/scripts/radio-originals",
+        "production": "Original arrangement with sampled guitars and synthesized accompaniment",
+        "content": "Instrumental",
+        "file": "la-curva-del-muelle-7cbd37141ebd.mp3"
+      }
+    ]
   }
 ]

@@ -113,7 +113,7 @@ export function RadioPanel({
       </button>
       {radio.credits && (
         <small className="radio-credits">
-          <a href={radio.credits.source} target="_blank" rel="noreferrer">{radio.credits.title} · {radio.credits.artist}</a>
+          <a href={radio.credits.source} target="_blank" rel="noreferrer">{radio.credits.title} · {radio.credits.credit ?? radio.credits.artist}</a>
           {" · "}
           <a href={radio.credits.licenseUrl} target="_blank" rel="noreferrer">{radio.credits.license}</a>
           {radio.credits.content === "Explicit title" && " · Explicit"}
