@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,6 +15,8 @@ const deathDiagnostics = args.includes('--death-audit');
 const observeDeath = args.includes('--observe-death-orbit');
 const reviewCaptures = args.includes('--review-captures');
 const coldRecovery = args.includes('--cold-recovery-only');
+const glAttribution = args.includes('--gl-attribution');
+if (glAttribution && (!deathDiagnostics || !coldRecovery)) throw Error('--gl-attribution requires --death-audit --cold-recovery-only.');
 if (reviewCaptures && !deathDiagnostics) throw Error('--review-captures requires --death-audit.');
 if (coldRecovery && !deathDiagnostics) throw Error('--cold-recovery-only requires --death-audit.');
 if (coldRecovery && args.includes('--camera-adjustment')) throw Error('Camera adjustment would warm other views; run it separately from --cold-recovery-only.');
@@ -26,7 +29,20 @@ const output = resolve(option('--output', '/tmp/avensky-world-entry'));
 const checkout = dirname(frontend);
 if (output === checkout || output.startsWith(checkout + '/')) throw Error('Keep private audit output outside the checkout.');
 await mkdir(output, { recursive: true });
-const source = {};
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const gitBytes = (...values) => execFileSync('git', values, { cwd: checkout, maxBuffer: 32 * 1024 * 1024 });
+const git = (...values) => gitBytes(...values).toString('utf8').trim();
+const checkoutHead = git('rev-parse', 'HEAD');
+const runnerPath = 'frontend/scripts/audit-world-entry.mjs';
+const runnerSha256 = sha256(await readFile(fileURLToPath(import.meta.url)));
+const installedDependencies = { frontendLockSha256: sha256(await readFile(join(frontend, 'package-lock.json'))),
+  threeVersion: JSON.parse(await readFile(join(frontend, 'node_modules/three/package.json'), 'utf8')).version };
+const source = { checkoutHead, runner: { path: runnerPath, sha256: runnerSha256 }, node: process.version, installedDependencies };
+const observerPath = join(frontend, 'previews/world-entry-gl-probe.js');
+const observerScript = glAttribution ? await readFile(observerPath, 'utf8') : null;
+if (observerScript) source.glObserver = { path: 'frontend/previews/world-entry-gl-probe.js',
+  bytes: Buffer.byteLength(observerScript), sha256: createHash('sha256').update(observerScript).digest('hex'),
+  installation: 'Playwright addInitScript before game modules; existing Three devtools observe event; not compiled into the pinned runtime.' };
 const mapSource = join(checkout, 'avenlab-server/src/assets/blocks/harbor_gate_colliders.json');
 const mapBytes = await readFile(mapSource);
 source.map = { bytes: mapBytes.length, sha256: createHash('sha256').update(mapBytes).digest('hex') };
@@ -83,24 +99,61 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
     copyPublicDir: false, minify: false, target: 'esnext' } });
 await writeFile(join(output, 'build-output.json'), JSON.stringify(await bundleHashes(), null, 2));
 }
-if (args.includes('--build-only')) process.exit(0);
+const sourceReceipt = await readFile(join(output, 'build-sources.json'));
+const outputReceipt = await readFile(join(output, 'build-output.json'));
+const inputs = JSON.parse(sourceReceipt);
 if (args.includes('--reuse-build')) {
-  const inputs = JSON.parse(await readFile(join(output, 'build-sources.json'), 'utf8'));
-  if (args.includes('--pinned-build')) {
-    assert.deepEqual(await bundleHashes(), JSON.parse(await readFile(join(output, 'build-output.json'), 'utf8')),
-      'The pinned audit bundle must still match its build receipt');
-    source.build = { kind: 'pinned-bundle', inputs: Object.keys(inputs).length,
-      receiptSha256: createHash('sha256').update(JSON.stringify(inputs)).digest('hex') };
-  } else {
-    for (const [path, hash] of Object.entries(inputs))
-      assert.equal(createHash('sha256').update(await readFile(join(checkout, path))).digest('hex'), hash,
-        'Rebuild the audit after changing ' + path);
-    source.build = { kind: 'current-checkout', inputs: Object.keys(inputs).length,
-      receiptSha256: createHash('sha256').update(JSON.stringify(inputs)).digest('hex') };
+  assert.deepEqual(await bundleHashes(), JSON.parse(outputReceipt), 'The emitted audit bundle must still match its build receipt');
+  if (!args.includes('--pinned-build')) for (const [path, hash] of Object.entries(inputs))
+    assert.equal(sha256(await readFile(join(checkout, path))), hash, 'Rebuild the audit after changing ' + path);
+}
+source.build = { kind: args.includes('--pinned-build') ? 'pinned-bundle' : args.includes('--reuse-build') ? 'current-checkout' : 'fresh-build',
+  inputs: Object.keys(inputs).length, receiptSha256: sha256(JSON.stringify(inputs)),
+  sourceReceiptSha256: sha256(sourceReceipt), bundleReceiptSha256: sha256(outputReceipt) };
+const reference = option('--verify-production-ref');
+if (reference) {
+  const commit = git('rev-parse', '--verify', '--end-of-options', reference + '^{commit}');
+  const harnessInputs = [], productionInputs = [];
+  for (const [path, compiledSha256] of Object.entries(inputs)) {
+    // Compare immutable Git blob bytes, not HEAD identity or a mutable checkout.
+    // An audit-only PR may add the observer/workflow without changing runtime.
+    const referenceSha256 = sha256(gitBytes('cat-file', 'blob', commit + ':' + path));
+    if (path === 'frontend/previews/world-entry-audit.tsx') {
+      const currentSha256 = sha256(await readFile(join(checkout, path)));
+      harnessInputs.push({ path, compiledSha256, referenceSha256, currentSha256,
+        identicalToReference: compiledSha256 === referenceSha256, identicalToCheckout: compiledSha256 === currentSha256 });
+    } else {
+      assert.equal(compiledSha256, referenceSha256, 'The compiled production input must match the explicit reference: ' + path);
+      productionInputs.push(path);
+    }
   }
+  source.build.productionParity = { commit, verifiedInputs: productionInputs.length, harnessInputs,
+    runner: { path: runnerPath, referenceSha256: sha256(gitBytes('cat-file', 'blob', commit + ':' + runnerPath)), currentSha256: runnerSha256 },
+    note: 'Every compiled nonharness input is compared with the named immutable Git blobs; build/checkout HEAD may differ by audit-only changes. Observer, runner and served HTML have separate receipts.' };
+}
+if (!args.includes('--reuse-build')) {
+  source.build.provenance = { buildHead: checkoutHead, node: process.version, runnerSha256, installedDependencies,
+    sourceBase: source.build.productionParity?.commit ?? null, sourceReceiptSha256: source.build.sourceReceiptSha256,
+    bundleReceiptSha256: source.build.bundleReceiptSha256, createdAt: new Date().toISOString() };
+  await writeFile(join(output, 'build-provenance.json'), JSON.stringify(source.build.provenance, null, 2));
+} else {
+  const recorded = await readFile(join(output, 'build-provenance.json'), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  source.build.provenance = recorded ? JSON.parse(recorded) : null;
+  if (source.build.provenance) {
+    assert.equal(source.build.provenance.sourceReceiptSha256, source.build.sourceReceiptSha256, 'Build provenance must match the compiled source receipt');
+    assert.equal(source.build.provenance.bundleReceiptSha256, source.build.bundleReceiptSha256, 'Build provenance must match the emitted bundle receipt');
+  }
+}
+if (args.includes('--build-only')) {
+  await writeFile(join(output, 'source-verification.json'), JSON.stringify(source, null, 2));
+  process.exit(0);
 }
 const shell = (await readFile(join(frontend, 'previews/world-entry-audit.html'), 'utf8'))
   .replace('./world-entry-audit.tsx', '/runtime.js').replace('</head>', '<link rel="stylesheet" href="/runtime.css"></head>');
+source.servedHtml = { bytes: Buffer.byteLength(shell), sha256: createHash('sha256').update(shell).digest('hex') };
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary',
   '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
 const server = createServer(async (req, res) => {
@@ -131,9 +184,15 @@ const server = createServer(async (req, res) => {
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const playwrightModule = process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES
-  ? pathToFileURL(join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright/index.mjs')).href : 'playwright';
-const { chromium } = await import(playwrightModule);
+const suppliedPlaywright = option('--playwright-module');
+const playwrightModule = suppliedPlaywright
+  ? (suppliedPlaywright.startsWith('file:') ? suppliedPlaywright : pathToFileURL(resolve(suppliedPlaywright)).href)
+  : process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES
+    ? pathToFileURL(join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright/index.mjs')).href : 'playwright';
+const playwrightUrl = import.meta.resolve(playwrightModule);
+const playwrightPackage = JSON.parse(await readFile(join(dirname(fileURLToPath(playwrightUrl)), 'package.json'), 'utf8'));
+assert(['playwright', 'playwright-core'].includes(playwrightPackage.name), 'The supplied module must belong to an installed Playwright package');
+const { chromium } = await import(playwrightUrl);
 const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--single-process', '--no-zygote', '--use-gl=angle',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
@@ -143,12 +202,15 @@ const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptio
 const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint()) : await chromium.launch(launchOptions);
 // Single-process Chromium must retain one context between fixture pages.
 const context = await browser.newContext({ deviceScaleFactor: 1 });
-const report = { source, release, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
+const report = { source, release, environment: { node: process.version, playwright: playwrightPackage.version,
+  playwrightPackage: playwrightPackage.name, chromium: browser.version(), chromiumArguments: launchOptions.args,
+  threeInstalled: installedDependencies.threeVersion, threeAtBuild: source.build.provenance?.installedDependencies?.threeVersion ?? null,
+  checkoutHead, buildHead: source.build.provenance?.buildHead ?? null, productionBase: source.build.productionParity?.commit ?? null }, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
 if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviations: [], gestures: [],
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery },
+    coldFirstRecoveryOnly: coldRecovery, glAttribution },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
 let activePage;
 let closingBrowser = false;
@@ -186,6 +248,8 @@ const summarizeDiagnostics = trace => {
       firstCompleteFrameDelayMs: frames.length ? frames[0].finishedAt - mark.at : null,
       frameGapMs: statistics(frames.slice(1).map((frame, i) => frame.at - frames[i].at)),
       renderDurationMs: statistics(frames.map(frame => frame.finishedAt - frame.at)),
+      ...(glAttribution ? { submissionDurationMs: statistics(frames.map(frame => frame.submittedAt - frame.at)),
+        finishWaitMs: statistics(frames.map(frame => frame.finishedAt - frame.submittedAt)) } : {}),
       heartbeatGapMs: statistics(beats.slice(1).map((at, i) => at - beats[i])),
       longTasks: trace.longTasks.filter(task => task.at >= mark.at && task.at < end),
       sceneIds: [...new Set(frames.map(frame => frame.scene))],
@@ -202,8 +266,28 @@ const summarizeDiagnostics = trace => {
 const checkpointDiagnostics = async () => {
   if (!deathDiagnostics || diagnosticsFrozen || !activePage || activePage.isClosed()) return;
   try {
-    const trace = await activePage.evaluate(() => window.audit.diagnostics());
-    if (trace) { report.deathAudit.trace = trace; report.deathAudit.summary = summarizeDiagnostics(trace); }
+    const trace = await activePage.evaluate(() => {
+      const result = window.audit.diagnostics();
+      if (result && window.auditGL) result.glAttribution = window.auditGL.snapshot();
+      return result;
+    });
+    if (trace) {
+      // Join the injected observer with the original, unchanged fixture trace.
+      // No diagnostics snapshots are taken inside a GL call or draw callback.
+      const passes = new Map(trace.glAttribution?.passes.map(pass => [pass.id, pass]) ?? []);
+      for (const pass of passes.values()) {
+        if (pass.main) {
+          const frame = trace.frames.find(frame => frame.cameraId === pass.camera && frame.at >= pass.at && frame.at <= pass.endedAt);
+          if (frame) {
+            pass.render = frame.render; pass.mode = frame.mode;
+            if (Number.isFinite(pass.submittedAt)) frame.submittedAt = pass.submittedAt;
+          }
+        } else {
+          const parent = passes.get(pass.parent); pass.render = parent?.render; pass.mode = parent?.mode ?? pass.mode;
+        }
+      }
+      report.deathAudit.trace = trace; report.deathAudit.summary = summarizeDiagnostics(trace);
+    }
   } catch (error) { report.deathAudit.traceError = String(error); }
 };
 try {
@@ -232,6 +316,7 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (observerScript) await page.addInitScript({ content: observerScript });
   await page.setViewportSize(coldRecovery ? { width: 844, height: 390 } : { width: 1024, height: 576 });
   page.on('pageerror', error => {
     // R3F reports errors caught by a local AssetBoundary through window.reportError
@@ -254,6 +339,10 @@ try {
   page.on('requestfailed', request => report.requests.push({ url: new URL(request.url()).pathname, failure: request.failure()?.errorText }));
   await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.ready, null, { timeout: 120000 });
+  if (glAttribution) await page.evaluate(() => {
+    if (!window.auditGL) throw Error('The opt-in GL observer did not install before the game modules.');
+    window.auditGL.bind(window.audit.diagnostics());
+  });
   console.log('Fixture transport initialized');
   const capture = async name => {
     if (deathDiagnostics) report.deathAudit.operation = 'capture:' + name;
@@ -571,6 +660,14 @@ try {
       returnedMode: restored.cameraMode, resourceRequestsAfterImpact: trace.resources.filter(resource => resource.at >= impact.at).length,
       skippedWarmups: ['injected chunk-failure page', 'turn/rain diagnostics', 'chase/overhead views', 'camera adjustment'],
       environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
+    if (glAttribution) {
+      const profile = trace.glAttribution;
+      assert(profile?.observedRenderers.length, 'The observer saw an actual Three renderer');
+      const exterior = profile.passes.filter(pass => pass.main && pass.phase === 'fatal-impact-destruction');
+      assert(exterior.length && exterior.every(pass => Number.isInteger(pass.render)), 'Captured exterior passes join the original rendered-frame trace');
+      if (args.includes('--sync-gpu')) assert(exterior.every(pass => pass.calls.finish?.calls === 1 && Number.isFinite(pass.submittedAt)),
+        'Each captured exterior frame splits the single pre-existing GPU finish call');
+    }
   }
   report.auditComplete = true;
   if (reviewCaptures) {

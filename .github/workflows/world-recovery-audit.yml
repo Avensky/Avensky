@@ -1,0 +1,153 @@
+name: World recovery cold-frame audit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/world-recovery-audit.yml'
+      - 'frontend/scripts/audit-world-entry.mjs'
+      - 'frontend/previews/world-entry-audit.html'
+      - 'frontend/previews/world-entry-audit.tsx'
+      - 'frontend/previews/world-entry-gl-probe.js'
+      - 'frontend/tests/world-entry-gl-probe.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-recovery-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cold-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # This attribution baseline intentionally remains PR334. The runner also
+      # records the actual PR-head build; it must not relabel it as current main.
+      AUDIT_BASELINE_SHA: 8b8ebe798020af173867b2fd9db4ae5731944dac
+      AUDIT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      AUDIT_PLAYWRIGHT_VERSION: 1.62.1
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Limit LFS retrieval to the existing audit fixtures
+        run: |
+          git config --global lfs.fetchinclude 'frontend/public/models/vehicles/land/sports-cars/brz/model.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb,frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb,frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb'
+          git config --global lfs.fetchexclude ''
+          {
+            echo "AUDIT_OUTPUT=$RUNNER_TEMP/world-recovery-audit"
+            echo "AUDIT_TOOLS=$RUNNER_TEMP/world-recovery-playwright"
+            echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/world-recovery-browsers"
+          } >> "$GITHUB_ENV"
+
+      - name: Check out the exact requested head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+          lfs: true
+          persist-credentials: false
+
+      - name: Verify source revision and materialize only the four fixtures
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD_SHA"
+          if ! git cat-file -e "$AUDIT_BASELINE_SHA^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$AUDIT_BASELINE_SHA"
+          fi
+          git lfs checkout \
+            frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb \
+            frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb \
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          fixtures = {
+              'frontend/public/models/vehicles/land/sports-cars/brz/model.glb':
+                  (18193436, '3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d'),
+              'frontend/public/models/vehicles/land/sports-cars/brz/lod-near.glb':
+                  (586208, '0142f5f6b8950f4d28da8bcbc31abf25840c29268f0f994524eee55d7de7b15e'),
+              'frontend/public/models/vehicles/land/sports-cars/brz/lod-medium.glb':
+                  (143452, '59064dd2841f39ab6df10953d08617d124617c483f1616c72049f7d0b5671e32'),
+              'frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb':
+                  (5499572, '488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592'),
+          }
+          for path, (length, expected) in fixtures.items():
+              content = Path(path).read_bytes()
+              assert content[:4] == b'glTF', f'{path} is not a complete GLB'
+              assert len(content) == length, f'{path} has an unexpected length'
+              assert hashlib.sha256(content).hexdigest() == expected, f'{path} does not match the retained baseline'
+              print(f'Verified {path}: {length} bytes, SHA-256 {expected}')
+          PY
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked frontend dependencies
+        timeout-minutes: 8
+        run: npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Verify the diagnostic observer
+        run: node --test frontend/tests/world-entry-gl-probe.test.mjs
+
+      - name: Install the pinned Playwright browser outside the checkout
+        timeout-minutes: 8
+        run: |
+          npm install --prefix "$AUDIT_TOOLS" --no-save --package-lock=false \
+            --ignore-scripts --no-audit --no-fund "playwright@$AUDIT_PLAYWRIGHT_VERSION"
+          node "$AUDIT_TOOLS/node_modules/playwright/cli.js" install --with-deps chromium
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const modulePath = join(process.env.AUDIT_TOOLS, 'node_modules/playwright/index.mjs');
+          const { chromium } = await import(pathToFileURL(modulePath).href);
+          appendFileSync(process.env.GITHUB_ENV,
+            `AUDIT_PLAYWRIGHT_MODULE=${modulePath}\nAUDIT_CHROMIUM=${chromium.executablePath()}\n`);
+          JS
+
+      - name: Build the exact head and verify PR334 production inputs
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          node frontend/scripts/audit-world-entry.mjs \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --output "$AUDIT_OUTPUT" --build-only \
+            --verify-production-ref "$AUDIT_BASELINE_SHA"
+
+      - name: Attribute the first cold recovery frame
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=768
+        run: |
+          node frontend/scripts/audit-world-entry.mjs \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+            --output "$AUDIT_OUTPUT" --reuse-build \
+            --verify-production-ref "$AUDIT_BASELINE_SHA" \
+            --death-audit --cold-recovery-only --gl-attribution \
+            --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      # Deliberate file allowlist: never upload the web/ bundle, models, images,
+      # browser profile, dependency installation, or arbitrary output directory.
+      - name: Preserve nonsecret measurements and source receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-recovery-audit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/world-recovery-audit/report.json
+            ${{ runner.temp }}/world-recovery-audit/build-sources.json
+            ${{ runner.temp }}/world-recovery-audit/build-output.json
+            ${{ runner.temp }}/world-recovery-audit/build-provenance.json
+            ${{ runner.temp }}/world-recovery-audit/source-verification.json
