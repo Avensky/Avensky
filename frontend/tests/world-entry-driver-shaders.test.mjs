@@ -205,13 +205,89 @@ test("driver shader preparation waits for exact main-view programs", async t => 
         assert.equal(mainBolt.camera, f.camera); assert.equal(mainBolt.target, null);
         const initializations = f.calls.filter(call => call.kind === "initialize");
         assert.equal(initializations.length, 3);
-        assert.equal(new Set(initializations.map(call => call.frame)).size, 3, "head and weather share a single frame budget");
+        assert.equal(new Set(initializations.map(call => call.frame)).size, 3, "the newly enabled bolt yields to the driver");
         assert.equal(f.state.target, f.initialTarget); assert.equal(f.state.face, 2); assert.equal(f.state.mip, 3);
         assert(!rain.visible && !bolt.visible);
       } finally {
         optional.reset(); rain.geometry.dispose(); rain.material.dispose(); bolt.geometry.dispose(); bolt.material.dispose();
         target.dispose(); f.dispose();
       }
+    });
+
+    function weatherPair(options) {
+      const f = fixture(createDriverShaderPreparation, { weather: true, ...options });
+      const optional = createWeatherShaderPreparation();
+      const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+      const bolt = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.ShaderMaterial());
+      rain.name = "world-rain"; bolt.name = "storm-lightning";
+      rain.visible = bolt.visible = false; f.scene.add(rain, bolt);
+      return { ...f, rain, bolt,
+        updateWeather(frame) {
+          f.frame(frame);
+          optional.update({ ...f.input, frame, weather: { lightning: true } }, !f.controller.initializedOn(frame));
+        },
+        dispose() {
+          optional.reset(); rain.geometry.dispose(); rain.material.dispose(); bolt.geometry.dispose(); bolt.material.dispose();
+          f.dispose();
+        } };
+    }
+
+    for (const parallel of [true, false]) {
+      await t.test(`one spare covered frame prepares both ready weather programs via ${parallel ? "KHR" : "a shared fence"}`, () => {
+        const f = weatherPair({ immediatelyReady: true, doubleSide: true, parallel,
+          fence: () => f.renderer.getContext().CONDITION_SATISFIED });
+        try {
+          assert.equal(f.update(1), "pending");
+          f.updateWeather(1);
+          const weather = f.programs.filter(program => program.material !== f.material);
+          assert.equal(weather.length, 2);
+          assert(weather.every(program => !program.polls), "the driver gets the entire initialization frame");
+          assert.equal(eventCount(f, "wait"), 0);
+          assert.equal(eventCount(f, "initialize"), 1);
+          const remainingSide = f.programs.find(program => program.material === f.material && !program.polls);
+          remainingSide.ready = false;
+          assert.equal(f.update(2), "pending");
+          f.updateWeather(2);
+          const prepared = f.calls.filter(call => call.kind === "initialize" && call.frame === 2);
+          assert.deepEqual(new Set(prepared.map(call => call.program.id)), new Set(weather.map(program => program.id)));
+          remainingSide.ready = true;
+          assert.equal(f.update(3), "ready");
+          for (const kind of ["fence", "flush", "wait", "deleteFence"])
+            assert.equal(eventCount(f, kind), parallel ? 0 : 1, kind);
+        } finally { f.dispose(); }
+      });
+    }
+
+    await t.test("KHR prepares a ready bolt independently while rain is still linking", () => {
+      const f = weatherPair();
+      try {
+        f.updateWeather(1);
+        assert.equal(eventCount(f, "initialize"), 0);
+        const rain = f.programs.find(program => program.material === f.rain.material);
+        const bolt = f.programs.find(program => program.material === f.bolt.material);
+        bolt.ready = true;
+        f.updateWeather(2);
+        assert.deepEqual(f.calls.filter(call => call.kind === "initialize").map(call => call.program.id), [bolt.id]);
+        const polls = bolt.polls;
+        rain.ready = true;
+        f.updateWeather(3);
+        assert.equal(bolt.polls, polls, "completed programs leave the pending set");
+        assert.deepEqual(f.calls.filter(call => call.kind === "initialize").map(call => call.program.id), [bolt.id, rain.id]);
+      } finally { f.dispose(); }
+    });
+
+    await t.test("additional weather variants cannot exceed two initializations per covered frame", () => {
+      const f = weatherPair({ immediatelyReady: true });
+      try {
+        Object.assign(f.bolt.material, { transparent: true, side: THREE.DoubleSide, forceSinglePass: false });
+        f.updateWeather(1);
+        assert.equal(f.programs.length, 3);
+        assert.equal(eventCount(f, "initialize"), 2);
+        f.updateWeather(1);
+        assert.equal(eventCount(f, "initialize"), 2, "a repeated check cannot spend another frame");
+        f.updateWeather(2);
+        assert.equal(eventCount(f, "initialize"), 3);
+      } finally { f.dispose(); }
     });
 
     await t.test("optional work abandons unsupported and failed preparations and releases outstanding fences", () => {
