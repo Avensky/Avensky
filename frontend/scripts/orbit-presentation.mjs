@@ -51,12 +51,22 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page) {
+export async function startOrbitPresentation(page, { inputLatency = false } = {}) {
+  const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
+  const workload = inputLatency ? await import('./input-workload.mjs') : null;
   const cdp = await page.context().newCDPSession(page);
   const events = [];
+  const inputs = [], work = [];
+  const categories = ['blink.user_timing', 'devtools.timeline'];
+  if (inputLatency) categories.push(input.INPUT_TRACE_CATEGORIES, workload.WORKLOAD_TRACE_CATEGORIES);
   let ended = false;
   const collect = ({ value }) => {
     for (const e of value) {
+      if (inputLatency) {
+        const native = input.retainInputEvent(e), span = workload.retainWorkloadEvent(e);
+        if (native) inputs.push(native);
+        if (span) work.push(span);
+      }
       if (e.name === 'AnimationFrame' && (e.ph === 'b' || e.ph === 'e') ||
           e.name === 'AnimationFrame::Presentation' || e.cat?.split(',').includes('blink.user_timing') && e.name.startsWith('orbit:') && (e.ph === 'I' || e.ph === 'R')) {
         events.push({ name: e.name, pid: e.pid, tid: e.tid, ts: e.ts, ph: e.ph, id: e.id, id2: e.id2,
@@ -78,11 +88,20 @@ export async function startOrbitPresentation(page) {
     }
   };
   try {
-    await cdp.send('Tracing.start', { categories: 'blink.user_timing,devtools.timeline', transferMode: 'ReportEvents' });
+    await cdp.send('Tracing.start', { categories: [...new Set(categories.join(',').split(','))].join(','), transferMode: 'ReportEvents' });
   } catch (error) {
     cdp.off('Tracing.dataCollected', collect);
     await cdp.detach();
     throw error;
   }
-  return { close, async finish(trials) { await close(); return summarizeOrbitPresentation(events, trials); } };
+  return { close, async finish(trials, captures = []) {
+    await close();
+    const result = summarizeOrbitPresentation(events, trials);
+    if (inputLatency) {
+      const marks = events.filter(row => row.name.startsWith('orbit:'));
+      result.inputLatency = input.summarizeInputTrace(inputs, trials, captures);
+      result.inputWorkload = workload.summarizeInputWorkload(work.concat(marks), trials, captures);
+    }
+    return result;
+  } };
 }
