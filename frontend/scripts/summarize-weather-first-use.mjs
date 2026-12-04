@@ -93,11 +93,15 @@ function firstUses(gl, frames, passes) {
       candidates.set(index, { key, program, use, registry });
   };
   for (const [key, draw] of Object.entries(gl.draws ?? {})) {
-    if (effects.includes(draw.name)) for (const [program, use] of Object.entries(draw.programs ?? {}))
-      remember(key, program, use, true);
+    if (!effects.includes(draw.name)) continue;
+    if (draw.weatherFirstUses) {
+      for (const use of Object.values(draw.weatherFirstUses)) remember(key, use.program, use, true);
+    } else {
+      for (const [program, use] of Object.entries(draw.programs ?? {})) remember(key, program, use, true);
+    }
   }
-  // The uncapped registry keeps one first use per draw/program. A reused
-  // program can also appear on a second target in the retained submissions.
+  // Older reports kept only the first target per draw/program. Reconstruct
+  // other observed targets from retained submissions when reading those reports.
   for (const pass of passes) {
     const submissions = [...list(pass.weatherDraws), ...list(pass.slowDraws)];
     for (const draw of submissions) {

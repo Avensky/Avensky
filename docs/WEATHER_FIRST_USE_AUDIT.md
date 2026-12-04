@@ -125,13 +125,17 @@ for that experiment.
 
 ## Covered entry and the cockpit rain mask
 
-The runtime experiment adds canvas rain and lightning and the installed local
-vehicle's rear-camera rain program to the existing covered-entry preparation.
-The entry cover uses the same queue for driver and weather shaders. Three.js
-creates the programs for the actual materials and targets and the queue checks
-readiness, finishing at most one pending program per frame. The compiler uses material and camera state directly. The storm scheduler and
-both motion preferences govern visible flashes. A car without a rear
-camera only prepares the main-view variants.
+Fresh world entry and garage departure can use already-covered frames to
+prepare one rain program shared by the main view and the installed rear camera,
+plus the main view's lightning program. Required driver shaders have priority. Weather
+uses the actual materials, cameras and render target. It polls parallel shader
+completion where available. The WebGL2 fallback submits a fence and polls it
+with zero timeout before querying shader locations. If the optional work
+cannot finish under cover, the game can reveal and use its ordinary draw path.
+The storm scheduler and both motion preferences govern visible flashes. The
+rain material converts its fixed tint for each target at draw time. The mirror
+and canvas can therefore use the same native program while retaining their
+respective output colors.
 
 The rear camera is parented to the vehicle. Its local translation previously
 centered the rain shelter mask near the world origin, while the cockpit used
@@ -150,3 +154,42 @@ and renderer resource counts at the ready checkpoint. Each phase's
 `roofHeightTransfers` counts captured texture updates attributed to the live
 rain material's roof-height uniform. Its byte total measures source views, and
 counts apply to the retained passes.
+
+### Why weather preparation must be optional
+
+[The integrated baseline](https://github.com/Avensky/Avensky/actions/runs/47295959940)
+used Chromium 151. In the exterior-first sequence the canvas rain, rear-camera
+rain and canvas bolt took 1,498.5, 820.2 and 2,135.6 ms for their respective
+first draws. In the mirror-first sequence rain took 2,285.9 ms in the mirror.
+During twelve wet cockpit frames before impact, all twenty-four rain draws
+uploaded the 256 KiB roof texture, for 6 MiB in the captured frames.
+
+The first implementation required all three weather programs to finish before
+entry. On a local Chromium 158 SwiftShader run, the unmodified BRZ entered in
+11.81 s. One run of the combined queue submitted its programs around 18.3 s.
+At 33.36 s, the rear-camera rain program's first program-log query blocked for
+26.17 s. The world missed its 45 s loading deadline. This is wall time inside a
+native graphics call and can include earlier GPU work. It demonstrates the
+admission risk on an implementation without parallel shader completion.
+
+The [first candidate CI run](https://github.com/Avensky/Avensky/actions/runs/47298972123)
+completed all 25 checkpoints. Its first exterior rain, cockpit-return mirror
+rain and scheduled bolt drew in 0.8, 0.4 and 0.2 ms, with zero program or
+shader log queries. First uncover in that sequence grew from 10.95 to 15.69 s.
+The mirror-first and natural sessions also took longer to uncover. Together
+with the local timeout, this prompted separating weather work from admission.
+
+[The continuing comparison in PR #342](https://github.com/Avensky/Avensky/pull/342)
+records measurements for the revised optional preparation and the staging
+decision. The original twelve-frame cockpit sample and the three integrated
+baseline sessions are reproducible with the commands above.
+
+
+A separate pixel comparison used the previous and revised production rain
+materials with the same drops, camera, time and shelter on a 96 × 64 surface.
+All 196,608 RGBA channel samples matched across the sRGB canvas and linear
+half-float mirror target, open sky and a partial roof, and both draw orders.
+Every case had visible translucent rain, and the roof cut the number of wet
+pixels in each view. This comparison used Chromium 158 SwiftShader. The
+in-repository material test also switches canvas, mirror and canvas again to
+check the output tint and transparent depth behavior.

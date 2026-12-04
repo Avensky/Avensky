@@ -304,17 +304,16 @@ function installGLAttribution(renderer) {
 			const program = renderer.properties.get(material).currentProgram;
 			const programId = glId(program?.program);
 			if (programId) {
-				const uses = record.programs;
-				uses[programId] ??= {
-					at: performance.now(),
-					phase: phase(),
-					mode: mode(),
-					pass: pass?.id,
-					target: glId(renderer.getRenderTarget()),
-					camera: camera.uuid,
-					name: program.name,
-					type: program.type
-				};
+				const target = glId(renderer.getRenderTarget());
+				const weather = object.name === "world-rain" || object.name === "storm-lightning";
+				const byTarget = weather ? (record.weatherFirstUses ??= {}) : null;
+				const targetKey = programId + "/" + (target ?? "canvas");
+				if (!record.programs[programId] || (byTarget && !byTarget[targetKey])) {
+					const use = { program: programId, target, camera: camera.uuid, at: performance.now(),
+						phase: phase(), mode: mode(), pass: pass?.id, name: program.name, type: program.type };
+					record.programs[programId] ??= use;
+					if (byTarget) byTarget[targetKey] = use;
+				}
 			}
 			if (pass) {
 				const submission = {

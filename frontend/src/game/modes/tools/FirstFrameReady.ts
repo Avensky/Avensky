@@ -55,8 +55,7 @@ export function FirstFrameReady({ target }: { target: WorldEntryTarget | null })
   const presentation = () => {
     const { scene, camera, clock } = get();
     const state = worldEntryPresentation(scene, camera, clock.elapsedTime, target);
-    if (state !== "ready") { shaders.reset(); return state; }
-    const prepared = shaders.check(target);
+    const prepared = shaders.check(target, state);
     return prepared === "pending" ? "loading" : prepared;
   };
   useLayoutEffect(() => cancel, [cancel, target]);

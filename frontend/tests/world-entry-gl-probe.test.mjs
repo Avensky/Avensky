@@ -280,7 +280,7 @@ test("covered program initialization follows its native handle to an uncovered w
   } };
   f.observe(f.renderer);
   f.returns.set("createProgram", native);
-  f.setTarget(mirror); f.gl.createProgram();
+  f.gl.createProgram();
   // Readiness polling can finish later with a different target bound.
   f.setTarget(null); f.gl.getProgramInfoLog(native);
   covered = false; mesh.name = "world-rain";
@@ -291,12 +291,17 @@ test("covered program initialization follows its native handle to an uncovered w
     if (camera === rear) return f.renderer.renderBufferDirect(camera, scene, mesh.geometry, mesh.material, mesh, null);
     f.setTarget(mirror);
     try { f.renderer.render(scene, rear); } finally { f.setTarget(null); }
+    f.renderer.renderBufferDirect(camera, scene, mesh.geometry, mesh.material, mesh, null);
   };
   f.renderer.render(f.scene, f.camera);
   const profile = f.snapshot(), draw = profile.passes[1].weatherDraws[0], receipt = profile.programs[draw.program];
   assert(draw.program && receipt.covered && receipt.firstInfoLog.covered && receipt.firstInfoLog.ms >= 0);
-  assert.equal(receipt.target, draw.target); assert(receipt.firstInfoLog.at < draw.at);
+  assert.equal(receipt.target, null); assert(draw.target); assert(receipt.firstInfoLog.at < draw.at);
   assert.equal(receipt.draw, undefined); assert.equal(draw.nativeDraws, 1); assert.deepEqual(draw.calls, {});
-  assert.deepEqual(f.calls.map(call => call.name), ["createProgram", "getProgramInfoLog", "drawArrays"]);
+  const uses = Object.values(profile.draws[draw.draw].weatherFirstUses);
+  assert.deepEqual(uses.map(use => use.program), [draw.program, draw.program]);
+  assert.deepEqual(uses.map(use => use.camera), [rear.uuid, f.camera.uuid]);
+  assert.deepEqual(uses.map(use => use.target), [draw.target, null]);
+  assert.deepEqual(f.calls.map(call => call.name), ["createProgram", "getProgramInfoLog", "drawArrays", "drawArrays"]);
   mesh.geometry.dispose(); mesh.material.dispose();
 });

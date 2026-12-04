@@ -312,7 +312,7 @@ function verifyWeatherReplay(profile) {
   ];
   const receipts = targets.map(([mesh, phase, canvas]) => {
     const uses = Object.entries(profile.draws).filter(([, draw]) => draw.name === mesh)
-      .flatMap(([draw, owner]) => Object.entries(owner.programs).map(([program, use]) => ({ draw, program, use })))
+      .flatMap(([draw, owner]) => Object.values(owner.weatherFirstUses ?? {}).map(use => ({ draw, program: use.program, use })))
       .filter(({ use }) => (use.target === null) === canvas)
       .sort((a, b) => a.use.at - b.use.at);
     const first = uses[0], label = mesh + ' ' + (canvas ? 'canvas' : 'mirror');
@@ -331,8 +331,8 @@ function verifyWeatherReplay(profile) {
     const program = profile.programs[first.program];
     if (verifyPreparedWeather) {
       assert(submission.nativeDraws > 0, label + ' issues a real native drawing command');
-      assert(program?.covered && !program.draw && program.target === first.use.target,
-        label + ' uses the same native handle created under the entry cover on this target');
+      assert(program?.covered && !program.draw && program.target === null,
+        label + ' uses the native handle created on the canvas under the entry cover');
       assert(program.firstInfoLog?.covered && program.firstInfoLog.at + program.firstInfoLog.ms <= submission.at,
         label + ' deferred program initialization completed under the cover before this draw');
       for (const method of ['getProgramInfoLog', 'getShaderInfoLog'])
@@ -343,6 +343,8 @@ function verifyWeatherReplay(profile) {
       infoLogs: submission.calls, createdAt: program?.at, coveredInfoLog: program?.firstInfoLog };
   });
   assert(receipts[0].at < receipts[1].at, 'the two first rain draws occur in the requested target order');
+  if (verifyPreparedWeather) assert.equal(receipts[0].program, receipts[1].program,
+    'both rain views use the same prepared native program');
   return receipts;
 }
 try {

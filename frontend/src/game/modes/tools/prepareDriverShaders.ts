@@ -1,9 +1,7 @@
 import {
   BackSide, DoubleSide, FrontSide, Object3D,
-  type Camera, type LineSegments, type Material, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget,
+  type Camera, type LineSegments, type Material, type Mesh, type Scene, type WebGLRenderer,
 } from "three";
-import type { RearCameraDisplay } from "../../../vehicles/cockpit/rearViewMirror";
-import { vehiclePresentationName } from "../../../vehicles/vehiclePresentation";
 import type { DriverHeadView } from "../../../vehicles/drivers/driverEye";
 
 /** Three owns these programs. Retain exact objects, not currentProgram, which
@@ -18,27 +16,30 @@ type Draw = {
   mesh: Mesh | LineSegments;
   geometry: Mesh["geometry"];
   material: Material;
-  camera: Camera;
-  target: WebGLRenderTarget | null;
 };
-export type DriverShaderPreparationInput = {
+type EntryView = {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: Camera;
-  head: DriverHeadView | undefined;
   owner: unknown;
   frame: number;
+};
+export type DriverShaderPreparationInput = EntryView & {
+  head: DriverHeadView | undefined;
   /** Whether the selected driver's head needs a canvas variant. */
   enabled: boolean;
-  /** Set only during covered gameplay entry, independent of the selected camera or seat. */
-  weather?: { playerId: string; lightning: boolean };
 };
-type Job = {
-  input: DriverShaderPreparationInput;
+type WeatherInput = EntryView & {
+  weather: { lightning: boolean };
+};
+type ProgramSelection<T extends EntryView> = {
+  input: T;
   draws: Draw[];
   configuration: unknown[];
   initialized: Set<EntryProgram>;
   pending: Set<EntryProgram>;
+};
+type Job = ProgramSelection<DriverShaderPreparationInput> & {
   lastFrame: number | undefined;
   ready: boolean;
 };
@@ -54,7 +55,7 @@ function selectedDraws(head: DriverHeadView, scene: Scene, camera: Camera): Draw
       ? mesh.geometry.groups.map(group => source[group.materialIndex ?? 0])
       : [source];
     for (const material of new Set(materials)) {
-      if (material?.visible) draws.push({ mesh, geometry: mesh.geometry, material, camera, target: null });
+      if (material?.visible) draws.push({ mesh, geometry: mesh.geometry, material });
     }
   }
   return draws;
@@ -62,25 +63,18 @@ function selectedDraws(head: DriverHeadView, scene: Scene, camera: Camera): Draw
 
 /** Both effects remain mounted while clear. Compilation must not force them
  * visible, run rain's per-camera roof update, or simulate a lightning event. */
-function addWeatherDraws(draws: Draw[], { scene, camera, weather }: DriverShaderPreparationInput) {
-  if (!weather) return;
+function selectWeather({ scene, camera, weather }: WeatherInput) {
+  const draws: Draw[] = [];
   const rain = scene.getObjectByName("world-rain") as LineSegments | undefined;
   const bolt = weather.lightning ? scene.getObjectByName("storm-lightning") as Mesh | undefined : undefined;
-  function add(mesh: Mesh | LineSegments, view: Camera, target: WebGLRenderTarget | null) {
-    if (!Array.isArray(mesh.material) && mesh.material.visible && mesh.layers.test(view.layers))
-      draws.push({ mesh, geometry: mesh.geometry, material: mesh.material, camera: view, target });
+  for (const mesh of [rain?.isLineSegments ? rain : undefined, bolt?.isMesh ? bolt : undefined]) {
+    if (mesh && !Array.isArray(mesh.material) && mesh.material.visible && mesh.layers.test(camera.layers))
+      draws.push({ mesh, geometry: mesh.geometry, material: mesh.material });
   }
-  if (rain?.isLineSegments) add(rain, camera, null);
-  if (bolt?.isMesh) add(bolt, camera, null);
-  if (rain?.isLineSegments) {
-    const vehicle = scene.getObjectByName(vehiclePresentationName(weather.playerId));
-    const mirror = vehicle?.getObjectByName("driver-rear-view-mirror") as RearCameraDisplay | undefined;
-    if (mirror?.camera?.isCamera && typeof mirror.getRenderTarget === "function")
-      add(rain, mirror.camera, mirror.getRenderTarget());
-  }
+  return draws;
 }
 
-function shaderConfiguration({ renderer, scene, camera }: DriverShaderPreparationInput) {
+function shaderConfiguration({ renderer, scene, camera }: EntryView) {
   // Colors, light motion/intensity, exposure and material.version are uniforms
   // or ordinary mirror bookkeeping; they must not restart a pending job.
   const values: unknown[] = [
@@ -100,16 +94,15 @@ function sameValues(a: readonly unknown[], b: readonly unknown[]) {
 }
 function sameDraws(a: readonly Draw[], b: readonly Draw[]) {
   return a.length === b.length && a.every((draw, index) =>
-    draw.mesh === b[index].mesh && draw.geometry === b[index].geometry && draw.material === b[index].material &&
-    draw.camera === b[index].camera && draw.target === b[index].target);
+    draw.mesh === b[index].mesh && draw.geometry === b[index].geometry && draw.material === b[index].material);
 }
 
 /** A compiler-only view inherits the actual skin/morph/instancing parameters.
  * It owns no geometry, material or skeleton and never enters the live graph.
  * Native compile traverses hidden descendants, so give it exactly one selected
  * draw/material instead of the complete actor and its unequipped wardrobe. */
-function compileDraw(job: Job, draw: Draw) {
-  const { renderer, scene } = job.input;
+function compileDraw(job: ProgramSelection<EntryView>, draw: Draw) {
+  const { renderer, scene, camera } = job.input;
   const view = Object.create(draw.mesh) as Draw["mesh"];
   Object.defineProperty(view, "material", { value: draw.material });
   const scope = new Object3D();
@@ -123,7 +116,7 @@ function compileDraw(job: Job, draw: Draw) {
       // Match Three's transparent two-pass preparation, taking each program
       // immediately so neither the second side nor a mirror can replace it.
       if (material.side !== side) { material.side = side; material.needsUpdate = true; }
-      renderer.compile(scope, draw.camera, scene);
+      renderer.compile(scope, camera, scene);
       const cached = renderer.properties.get(material) as { currentProgram?: EntryProgram } | undefined;
       const program = cached?.currentProgram;
       if (!program || typeof program.isReady !== "function" ||
@@ -134,17 +127,14 @@ function compileDraw(job: Job, draw: Draw) {
   } finally { material.side = originalSide; }
 }
 
-function acquirePrograms(job: Job) {
+function acquirePrograms(job: ProgramSelection<EntryView>) {
   const { renderer } = job.input;
   const target = renderer.getRenderTarget();
   const face = renderer.getActiveCubeFace();
   const mip = renderer.getActiveMipmapLevel();
   try {
-    // Offscreen targets use a different output/tone-mapping shader variant.
-    for (const draw of job.draws) {
-      if (renderer.getRenderTarget() !== draw.target) renderer.setRenderTarget(draw.target);
-      compileDraw(job, draw);
-    }
+    renderer.setRenderTarget(null);
+    for (const draw of job.draws) compileDraw(job, draw);
   } finally { renderer.setRenderTarget(target, face, mip); }
 }
 
@@ -152,13 +142,15 @@ function acquirePrograms(job: Job) {
  * resource disposal or work after the existing loading context ends. */
 export function createDriverShaderPreparation() {
   let job: Job | undefined;
-  const reset = () => { job = undefined; };
+  let initializedFrame: number | undefined;
+  const reset = () => { job = undefined; initializedFrame = undefined; };
   return {
     reset,
+    initializedOn: (frame: number) => initializedFrame === frame,
     update(input: DriverShaderPreparationInput): "pending" | "ready" {
       try {
         const { renderer, scene, camera, head, owner, frame, enabled } = input;
-        if ((!input.weather && (!enabled || !head)) || scene.overrideMaterial ||
+        if (!enabled || !head || scene.overrideMaterial ||
             typeof renderer.compile !== "function" || !renderer.properties?.get) {
           reset();
           return "ready";
@@ -167,8 +159,7 @@ export function createDriverShaderPreparation() {
           reset();
           throw Error("The graphics context was lost while preparing world entry.");
         }
-        const draws = enabled && head ? selectedDraws(head, scene, camera) : [];
-        addWeatherDraws(draws, input);
+        const draws = selectedDraws(head, scene, camera);
         if (!draws.length) { reset(); return "ready"; }
         const configuration = shaderConfiguration(input);
         // Check owners and selections BEFORE touching a possibly disposed old
@@ -188,6 +179,7 @@ export function createDriverShaderPreparation() {
         // deferred link/log/location work must still happen under this cover.
         for (const program of job.pending) {
           if (!program.isReady()) continue;
+          initializedFrame = frame;
           program.getUniforms();
           program.getAttributes();
           if (program.diagnostics?.runnable === false) {
@@ -207,6 +199,75 @@ export function createDriverShaderPreparation() {
         }
         return job.ready ? "ready" : "pending";
       } catch (error) { reset(); throw error; }
+    },
+  };
+}
+
+/** Optional weather only spends frames already covered by world entry. Without
+ * KHR, Three reports every program ready immediately. Submit one fence after
+ * linking and poll with zero wait before querying native locations. */
+export function createWeatherShaderPreparation() {
+  let job: ProgramSelection<WeatherInput> | undefined;
+  let fence: WebGLSync | null = null;
+  let abandoned = false;
+  let lastFrame: number | undefined;
+  const releaseFence = () => {
+    const owned = fence;
+    fence = null;
+    if (owned && job) {
+      try { job.input.renderer.getContext().deleteSync(owned); } catch { /* A lost context can reject cleanup. */ }
+    }
+  };
+  const reset = () => { releaseFence(); job = undefined; abandoned = false; lastFrame = undefined; };
+  return {
+    reset,
+    update(input: WeatherInput, allowInitialize = true) {
+      const { renderer, scene, camera, owner, frame } = input;
+      if (job && (job.input.owner !== owner || job.input.renderer !== renderer ||
+          job.input.scene !== scene || job.input.camera !== camera)) reset();
+      if (abandoned || lastFrame === frame) return;
+      lastFrame = frame;
+      try {
+        if (scene.overrideMaterial || !renderer.properties?.get || typeof renderer.compile !== "function") return;
+        const gl = renderer.getContext();
+        if (gl.isContextLost()) { releaseFence(); abandoned = true; return; }
+        const parallel = renderer.extensions?.has("KHR_parallel_shader_compile");
+        if (!parallel && (!gl.fenceSync || !gl.clientWaitSync || !gl.deleteSync || !gl.flush)) return;
+        const draws = selectWeather(input);
+        if (!draws.length) { releaseFence(); job = undefined; return; }
+        const configuration = shaderConfiguration(input);
+        if (!job || !sameDraws(job.draws, draws) || !sameValues(job.configuration, configuration)) {
+          releaseFence();
+          job = { input, draws, configuration, initialized: job?.initialized ?? new Set(), pending: new Set() };
+          acquirePrograms(job);
+          if (!parallel && job.pending.size) {
+            fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (!fence) { abandoned = true; return; }
+            gl.flush();
+          }
+        }
+        if (!allowInitialize || !job.pending.size) return;
+        if (fence) {
+          const status = gl.clientWaitSync(fence, 0, 0);
+          if (status === gl.TIMEOUT_EXPIRED) return;
+          releaseFence();
+          if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED) {
+            abandoned = true;
+            return;
+          }
+        }
+        for (const program of job.pending) {
+          if (!program.isReady()) continue;
+          program.getUniforms();
+          program.getAttributes();
+          job.pending.delete(program);
+          job.initialized.add(program);
+          break;
+        }
+      } catch {
+        releaseFence();
+        abandoned = true;
+      }
     },
   };
 }
