@@ -1,4 +1,4 @@
-import { PassLight } from "./PassLights";
+import { FixtureLights } from "./PassLights";
 import { useTunnelKit } from "../tunnels/privateTunnel";
 import { fitTunnel } from "../tunnels/tunnelGeometry";
 import { DoubleSide as TunnelSides } from "three";
@@ -152,6 +152,7 @@ function ShapeInstances({
 export const LayoutInstances = memo(function LayoutInstances({
   objects,
   live = false,
+  tilePrefix = "",
   exclude = null,
   wireframe = false,
   collisionOnly = false,
@@ -160,6 +161,7 @@ export const LayoutInstances = memo(function LayoutInstances({
 }: {
   objects: LayoutObject[];
   live?: boolean;
+  tilePrefix?: string;
   exclude?: string | null;
   wireframe?: boolean;
   collisionOnly?: boolean;
@@ -204,7 +206,8 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !(live && !wireframe && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
+            !(detailed && o.piece==="highway-lamp") &&
+            !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && scenicProp(o)) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
@@ -216,7 +219,8 @@ export const LayoutInstances = memo(function LayoutInstances({
         )
         .flatMap((item) =>
           item.parts
-            .filter((part) => !collisionOnly || part.solid !== false)
+            .filter((part) => (!collisionOnly || part.solid !== false) &&
+              !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part })),
         ),
     [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels],
@@ -295,7 +299,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         hiddenIds={hiddenIds}
       />
       {!!decks.length && <ShapeInstances items={decks} shape="deck" wireframe={wireframe} onSelect={onSelect} hiddenIds={hiddenIds} />}
-      {live && !wireframe && !collisionOnly && visibleObjects.filter(o=>o.id!==exclude && (o.piece==="pass-light" || o.piece==="pass-flicker")).map(o=><PassLight key={o.id} item={o}/>)}
+      {live && detailed && <FixtureLights objects={objects} exclude={exclude} hiddenIds={hiddenIds} tilePrefix={tilePrefix}/>}
       {live && visibleObjects.filter(o=>o.piece==="bridge-lever" && o.id!==exclude).map(o=><BridgeLever key={o.id} item={o}/>)}
       {live && detailed && visibleObjects.filter(o => o.piece === 'excavated-waterfall' && o.id !== exclude).map(o => <ExcavatedWaterfall key={o.id} item={o} />)}
       {live && visibleObjects.filter(o=>o.piece===LIFT && o.id!==exclude).map(o=><BridgeLeaf key={o.id} item={o} wireframe={wireframe}/> )}
@@ -333,8 +337,8 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o}/>
         </group>)}
       {buildingMeshes}
-      <StreetPropInstances objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} shape="box" wireframe={false} onSelect={onSelect}/>}/>
-      <KitInstances objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
+      <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} shape="box" wireframe={false} onSelect={onSelect}/>}/>
+      <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
         objects={roadObjects}
         exclude={exclude}

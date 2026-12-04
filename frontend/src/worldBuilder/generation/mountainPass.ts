@@ -3,6 +3,7 @@ import { terrainPatch } from "../document/terrainGrid.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
 import { guardrailRun } from "./harborPieces.ts";
+import { guidePost } from "./fixturePieces.ts";
 import { passParking,garageLength } from "./passParking.ts";
 import { fitPiece,measuredPiece,roadSocket } from "./transport.ts";
 
@@ -24,6 +25,7 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
   const bank=connect("viaduct","bridge03");
   const bottom=connect("descent","roadtunnelentrance");
   connect("bore","roadtunnel-30m");
+  const boreFloor=socket.point[1];
   connect("evacuation","roadtunnel-15m-tunnelexit");
   const exit=connect("ascent","roadtunnelentrance",true);
   const end=connect("city-crossing","underpath03");
@@ -39,8 +41,13 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
     route.push(colliderBox("viaduct-support-"+x+"-"+z,"bridge-pier",[x,-13.25,z],[1.8,13,3],"#777c7d"));
   for(let j=0;j<30;j++) route.push(colliderBox("median-"+j,"bay-stripe",[0,.006,start+j*8+4],[.12,.02,3],"#e4d297",0,false));
   // Two rows below the measured soffit, clear of the center piers.
-  for (const side of [-1,1]) for (let j=0;j<11;j++) lights.push(colliderBox("bore-light-"+(side+1)+"-"+j,
-    flicker && j%4===1?"pass-flicker":"pass-light",[side*3.35,-1.89,bottom-40+j*12],[2.5,.09,.28],"#fff0c6",0,false));
+  for (const side of [-1,1]) for (let j=0;j<11;j++) {
+    const id="bore-light-"+(side+1)+"-"+j, z=bottom-40+j*12;
+    lights.push(colliderBox(id,flicker && j%4===1?"pass-flicker":"pass-light",
+      [side*3.35,-1.89,z],[2.5,.09,.28],"#fff0c6",0,false));
+    // Set posts just inside the 5.68 m rails. The 162 m post clears the exit at 167.5 m.
+    if (j%2===0) lights.push(guidePost(id,[side*5.3,boreFloor,z]));
+  }
   const parking=passParking(start,levels);
   const terrain:LayoutObject[]=[],props:LayoutObject[]=[];
   const sand=biome==="desert", high=biome!=="hills", phase=rng()*Math.PI*2;

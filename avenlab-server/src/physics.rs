@@ -37,6 +37,29 @@ pub const SIMULATION_DT: Real = (1.0 / SIMULATION_HZ) as Real;
 const MAX_PHYSICS_SUBSTEP: Real = 1.0 / 120.0;
 const MAX_PHYSICS_SUBSTEPS: usize = 8;
 
+struct RoadsideTarget {
+    hp: f32,
+    fixture: bool,
+}
+
+// Older maps have lamp geometry but no damage settings. Resolve these defaults
+// only for vehicle contacts, leaving the saved document and its revision intact.
+fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat: bool) -> Option<RoadsideTarget> {
+    if !object.solid { return None; }
+    let default_hp = match object.piece.as_str() {
+        "lamp" | "harbor-lamp" | "highway-lamp" => Some(12.0),
+        "pass-marker" => Some(6.0),
+        piece if crate::world::rails::impact_piece(piece, repeat) => None,
+        _ => return None,
+    };
+    let hp = match &object.destruction {
+        Some(d) if d.enabled => d.hp,
+        Some(_) => return None,
+        None => default_hp?,
+    };
+    Some(RoadsideTarget { hp, fixture: default_hp.is_some() })
+}
+
 pub struct PhysicsWorld {
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
@@ -145,8 +168,7 @@ impl PhysicsWorld {
                 if matches!(object.piece.as_str(), "fuel-station" | "repair-shop" | "service-center") {
                     self.service_bays.push(index);
                 }
-                self.has_impact_barriers |= object.destruction.as_ref().is_some_and(|d| d.enabled)
-                    && crate::world::rails::impact_piece(&object.piece, layout.repeat);
+                self.has_impact_barriers |= roadside_target(object, layout.repeat).is_some();
             }
         }
         self.active_map = Some(map);
@@ -1653,7 +1675,7 @@ impl PhysicsWorld {
         }
     }
 
-    /// Only authored, destructible rail/barrier pieces use mass-based impacts.
+    /// Only authored, destructible roadside pieces use mass-based impacts.
     /// No broad city collider scan and no damage from merely resting against one.
     fn apply_barrier_impacts(&mut self,motion:&HashMap<RigidBodyHandle,(Vector<Real>,Vector<Real>)>,dt:f32){
         if !self.has_impact_barriers {return;}
@@ -1669,16 +1691,23 @@ impl PhysicsWorld {
                 let other=if pair.collider1==*collider{pair.collider2}else{pair.collider1};
                 let Some(target)=self.colliders.get(other).and_then(|c|c.parent())else{continue};
                 if self.barrier_impacts.contains_key(&(v.body,target)){continue;}
-                let Some(object)=self.bodies[target].user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).filter(|o|crate::world::rails::impact_piece(&o.piece, layout.repeat))else{continue};
+                let Some(object)=self.bodies[target].user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize))else{continue};
+                let Some(profile) = roadside_target(object, layout.repeat) else { continue };
                 let pane = object.piece == "breakaway-glass";
                 let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
-                if pair.total_impulse_magnitude() < (if rail {140.0} else {1000.0}) {continue;}
-                let Some(d)=object.destruction.as_ref().filter(|d|d.enabled)else{continue};
-                let normal = self.bodies[target].rotation() * Vector::z();
-                let normal_speed = velocity.dot(&normal);
-                if rail && normal_speed.abs() < 3.0 { continue; }
-                let impact_speed = if rail { normal_speed.abs() } else { speed };
+                if pair.total_impulse_magnitude() < (if rail || profile.fixture {140.0} else {1000.0}) {continue;}
+                let impact_speed = if profile.fixture {
+                    // A pole can be struck from any side. Resolve the pre-solve
+                    // horizontal approach along Rapier's actual contact normal.
+                    // A fast parallel scrape or vertical landing must not count.
+                    let (_, n) = pair.max_impulse();
+                    let closing = velocity.x * n.x + velocity.z * n.z;
+                    if pair.collider1 == *collider { closing } else { -closing }
+                } else if rail {
+                    velocity.dot(&(self.bodies[target].rotation() * Vector::z())).abs()
+                } else { speed };
+                if impact_speed < 3.0 { continue; }
                 // Metal panels yield a little sooner; glass, concrete, the
                 // independent grazing floor and the contact impulse gate stay unchanged.
                 let joules_per_hp = if metal_rail { 4000.0 } else { 5000.0 };
@@ -1687,7 +1716,10 @@ impl PhysicsWorld {
                     let Some((&(x,z),_)) = self.block_world.loaded.iter().find(|(_,bodies)| bodies.contains(&target)) else { continue };
                     format!("{x},{z}/{}",object.id)
                 } else { object.id.clone() };
-                hits.insert((v.body,target),(id,d.hp,damage,rail,pane));
+                // A multi-part lamp can touch several chassis colliders at once.
+                let key = (v.body, target);
+                if profile.fixture && hits.get(&key).is_some_and(|(_,_,prior,_,_)| *prior >= damage) { continue; }
+                hits.insert(key,(id,profile.hp,damage,rail,pane));
             }}
         }
         for ((source,target),(id,max_hp,damage,rail,pane)) in hits{
@@ -3356,3 +3388,7 @@ mod combat_structure_tests {
 #[cfg(test)]
 #[path = "rail_impact_tests.rs"]
 mod rail_impact_tests;
+
+#[cfg(test)]
+#[path = "fixture_impact_tests.rs"]
+mod fixture_impact_tests;

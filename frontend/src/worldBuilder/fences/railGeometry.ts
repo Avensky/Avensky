@@ -1,3 +1,4 @@
+import {lampStations} from "../generation/highwayLamps.ts";
 import {BufferGeometry,Mesh,Vector3,type Object3D} from "three";
 import type {GLTF} from "three/examples/jsm/loaders/GLTFLoader.js";
 import highways from "../../../../avenlab-server/src/assets/models/highway-rails.json" with {type:"json"};
@@ -45,17 +46,20 @@ export function stripFixedRails(id:string,{scene,parser}:Pick<GLTF,"scene"|"pars
 // All connector LODs and the wireframe collision GLB share the inlet frame.
 // The loader cache also serves the original catalog thumbnails. Give each
 // mounted clone its own filtered index and leave the cached geometry intact.
-export function stripHighwayEdges(piece:string,root:Object3D){
+export function stripHighwayEdges(piece:string,root:Object3D,lampMask?:number){
   const owned:BufferGeometry[]=[];
   if(!Object.hasOwn(highways,piece))return owned;
   // Match strip_highway_edges on the server. Lamp masts share steel with
   // the rails, and some bend triangles span well beyond the shoulder.
   const mast=/^kit-highway_2[567]_/.test(piece)?3.1:2.2;
+  const lamps=lampStations(piece);
   const {runs}=highways[piece as keyof typeof highways];
   root.updateMatrixWorld(true);
   const v=new Vector3();
   root.traverse(node=>{
     if(!(node instanceof Mesh))return;
+    // The live batch supplies the lit lenses. Preview clones retain the baked ones.
+    if(lampMask!==undefined && node.material.name==="lamp"){node.visible=false;return;}
     const g:BufferGeometry=node.geometry,p=g.getAttribute("position"),idx=g.index;
     const heights=new Float64Array(p.count);
     for(let i=0;i<p.count;i++){
@@ -69,7 +73,20 @@ export function stripHighwayEdges(piece:string,root:Object3D){
       for(let i=group.start;i<group.start+group.count;i+=3){
         const a=idx?idx.getX(i):i,b=idx?idx.getX(i+1):i+1,c=idx?idx.getX(i+2):i+2;
         const top=Math.max(heights[a],heights[b],heights[c]);
-        if(top<.18||top>=mast)keep.push(a,b,c);
+        if(top>=.18 && top<mast)continue;
+        if(top>=mast && lampMask){
+          // Steel includes the mast and arm. Assign the whole triangle to its
+          // nearest surveyed footing, even where the connector curves or climbs.
+          v.set((p.getX(a)+p.getX(b)+p.getX(c))/3, (p.getY(a)+p.getY(b)+p.getY(c))/3,
+            (p.getZ(a)+p.getZ(b)+p.getZ(c))/3).applyMatrix4(node.matrixWorld);
+          let best=Infinity,station=-1;
+          for(let j=0;j<lamps.length;j++){
+            const distance=(v.x-lamps[j][0])**2+(v.z-lamps[j][2])**2;
+            if(distance<best){best=distance;station=j;}
+          }
+          if(station>=0 && (lampMask & (1<<station)))continue;
+        }
+        keep.push(a,b,c);
       }
       if(g.groups.length)filtered.push({start,count:keep.length-start,materialIndex:group.materialIndex});
     }

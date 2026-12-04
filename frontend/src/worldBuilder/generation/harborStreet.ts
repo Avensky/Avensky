@@ -2,12 +2,13 @@ import {DOCK_DEPTH} from './coastalTerrain.ts';
 import {pieceById,type LayoutObject,type V3} from '../document/layoutDocument.ts';
 import {kitAsset} from '../mapKit/catalog.ts';
 import {worldSocket} from '../mapKit/sockets.ts';
+import {fixtureDamage} from './fixturePieces.ts';
 import {railDamage} from './harborPieces.ts';
 
 function prop(id:string,piece:string,at:V3,yaw=0):LayoutObject {
-  const template=pieceById(piece)!;
+  const template=pieceById(piece)!, damage=fixtureDamage(piece);
   return {id,piece,name:template.label,position:at,yaw,size:[...template.size],color:template.color,
-    locked:false,solid:template.solid!==false,parts:structuredClone(template.parts)};
+    locked:false,solid:template.solid!==false,parts:structuredClone(template.parts),...(damage?{destruction:damage}:{})};
 }
 
 function viaduct(objects:LayoutObject[]) {

@@ -51,9 +51,9 @@ test("authored destruction updates existing slots without rebuilding the world",
   }
   const localPreview = process.env.AVENSKY_LOCAL_HUB_PREVIEW;
   process.env.AVENSKY_LOCAL_HUB_PREVIEW = "1";
-  // Private GLBs and cosmetic debris are independent of the generic authored
+  // Private GLBs are independent of the generic authored
   // batches under test. Keep AuthoredWorld, LayoutInstances and real Three/R3F.
-  const omitted = { HarborDebris: ["HarborDebris"], RoadMeshes: ["RoadInstances", "RoadModel"],
+  const omitted = { RoadMeshes: ["RoadInstances", "RoadModel"],
     ModelMeshes: ["ModelInstances", "ModelMesh"], VehicleProps: ["VehicleInstances", "VehicleMesh"],
     KitMesh: ["KitInstances", "KitMesh"] };
   let vite, renderer;
@@ -376,6 +376,52 @@ test("authored destruction updates existing slots without rebuilding the world",
       assert(store.getState().scene.getObjectByName("audit-empty-near-proxy"), "only the unavailable-facade LOD path retains its empty fallback");
       await act(async () => renderer.render(h(HarborBuildings, { items: [], fallback })));
       assert.equal(store.getState().scene.getObjectByName("audit-empty-near-proxy"), undefined, "ordinary editor callers retain their empty behavior");
+    });
+    await t.test("live guide light outage, repair, streaming and tile isolation use one persistent lens batch", async () => {
+      const { mountainPass } = await vite.ssrLoadModule("/src/worldBuilder/generation/mountainPass.ts");
+      const doc = mountainPass({seed:1,biome:"forest",levels:2,flicker:false});
+      const ids = ["feed-garage-strip-0","garage-strip-0","garage-strip-1","garage-strip-2"];
+      const objects = ids.map(id=>doc.objects.find(o=>o.id===id));
+      const testLayout = {...doc,repeat:true,objects};
+      const mount = () => h(AuthoredWorld, { layout:testLayout, tileX:2, tileZ:-1, mode:"art", cell:map.cell, surface:0 });
+      const lens = () => store.getState().scene.getObjectByName("fixture-lenses");
+      const fallen = () => store.getState().scene.getObjectByName("fallen-fixture");
+      const key = "2,-1/"+ids[0];
+      const step = async health => {
+        await publish(health);
+        await act(async()=>store.getState().advance(tick, false));
+      };
+      await publish({});
+      await act(async()=>renderer.render(mount()));
+      await step({});
+      const mesh = lens();
+      assert.equal(mesh.count,4);
+      const red = i=>mesh.instanceColor.getX(i);
+      const original = mesh.instanceMatrix.array.slice();
+      const version = mesh.instanceColor.version;
+      await step({["1,0/"+ids[0]]:0});
+      assert.equal(mesh.instanceColor.version,version);
+      assert.equal(fallen(),undefined);
+      await step({[key]:3});
+      assert.ok(red(1)<.8 && red(1)>.1 && red(1)===red(2) && red(3)===1);
+      assert.deepEqual(mesh.instanceMatrix.array,original);
+      await step({[key]:0});
+      assert.equal(lens(),mesh);
+      assert.ok(fallen());
+      assert.equal(mesh.instanceMatrix.array[0],0);
+      assert.ok(red(1)<.02 && red(2)<.02 && red(3)===1);
+      assert.deepEqual(mesh.instanceMatrix.array.slice(16),original.slice(16),"ceiling strips stay mounted");
+      await step({});
+      assert.equal(lens(),mesh);
+      assert.deepEqual(mesh.instanceMatrix.array,original);
+      assert.equal(red(1),1);
+      assert.equal(fallen(),undefined);
+      await act(async()=>renderer.render(null));
+      await publish({[key]:0});
+      await act(async()=>renderer.render(mount()));
+      await step({[key]:0});
+      assert.equal(fallen(),undefined,"existing outage never replays the fall on join");
+      assert.ok(lens().instanceColor.getX(1)<.02);
     });
   } finally {
     THREE.InstancedMesh.prototype.setMatrixAt = originalSetMatrix;

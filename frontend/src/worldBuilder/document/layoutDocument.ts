@@ -1,3 +1,5 @@
+import { lampStations } from "../generation/highwayLamps.ts";
+import { fixtureDamage, guideMarker } from "../generation/fixturePieces.ts";
 import {railCount} from "../fences/railRuns.ts";
 import { validateTornadoRoute, type TornadoRoute } from "./tornadoRoute.ts";
 import { validateValley, type ValleyRecipe } from "./valleyProfile.ts";
@@ -141,6 +143,7 @@ const RAW_PIECES: Piece[] = [
   ...kitPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "World Builder Map Kit" })),
   ...harborPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "Harbor Infrastructure" })),
   ...streetProps,
+  guideMarker,
   ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({
     id: `vehicle-${a.id}`,
@@ -461,6 +464,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const fitted = railCount(doc.objects as LayoutObject[]);
   if (fitted > 4096) throw Error("Layout exceeds 4096 fitted guardrail panels");
   parts += fitted;
+  for (const item of doc.objects as LayoutObject[]) parts += lampStations(item.piece).length;
   if (parts > MAX_LAYOUT_PARTS)
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
@@ -507,6 +511,7 @@ export function addPiece(
 ): WorldLayout {
   const piece = pieceById(pieceId);
   if (!piece) throw Error("Choose a piece from the library");
+  const damage = fixtureDamage(pieceId);
   const ids = new Set(doc.objects.map((o) => o.id));
   let n = 1;
   while (ids.has(`${pieceId}-${n}`)) n++;
@@ -528,6 +533,7 @@ export function addPiece(
         locked: false,
         solid: piece.solid !== false,
         parts: structuredClone(piece.parts),
+        ...(damage ? { destruction: damage } : {}),
         ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
         ...(isFence(piece.id)||piece.id==="downtown-metal-barrier"?{destruction:{...railDamage}}:{}),
         ...(piece.road ? { road: structuredClone(piece.road) } : {}),

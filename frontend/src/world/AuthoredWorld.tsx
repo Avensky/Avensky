@@ -1,3 +1,4 @@
+import {withHighwayLamps} from "../worldBuilder/generation/highwayLamps";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
 import {useMemo} from "react";
@@ -12,7 +13,7 @@ const fitted=new WeakMap<WorldLayout,WorldLayout>();
 function fit(layout:WorldLayout){
   const existing=fitted.get(layout);
   if(existing)return existing;
-  const result={...layout,objects:railObjects(layout.objects)};
+  const result={...layout,objects:withHighwayLamps(railObjects(layout.objects))};
   fitted.set(layout,result);
   return result;
 }
@@ -46,6 +47,7 @@ export function AuthoredWorld({
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
       <LayoutInstances live
+        tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={layout.objects}
         hiddenIds={hiddenIds}
         wireframe={mode === "collider"}

@@ -199,7 +199,7 @@ impl AuthoredLayout {
             }
             if kit.is_some() {
                 anyhow::ensure!(object.parts.is_empty(), "Map kit pieces use their measured triangle surfaces");
-                count += 1;
+                count += 1 + super::highway_lamps::fixtures(&object.piece).len();
                 continue;
             }
             if let Some(vehicle) = &object.vehicle {
