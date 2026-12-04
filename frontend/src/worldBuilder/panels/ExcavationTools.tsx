@@ -1,3 +1,5 @@
+import { paintHighway } from "../generation/lakeAster";
+import { TunnelInstaller } from "../tunnels/TunnelLibrary";
 import { useEffect, useRef, useState } from 'react';
 import { excavateRoute, presetPath, SEGMENT_PRESETS, type RouteKind } from '../generation/excavation';
 import { useLayoutStore, layoutAction } from '../state/layoutStore';
@@ -28,6 +30,7 @@ const clearPreview = () => {
 export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { initialKind?: RouteKind; compact?: boolean } = {}) {
   const doc = useLayoutStore(s => s.doc), cursor = useLayoutStore(s => s.cursor);
   const preview = useExcavationPreview(s => s.preview);
+  const [highway,setHighway]=useState(false);
   const [kind, setKind] = useState<RouteKind>(initialKind), [length, setLength] = useState(24), [bend, setBend] = useState(0);
   const [origin, setOrigin] = useState<V3>([...cursor]), [yaw, setYaw] = useState(0);
   const [width, setWidth] = useState(12), [height, setHeight] = useState(7), [depth, setDepth] = useState(6), [resolution, setResolution] = useState(2);
@@ -71,6 +74,10 @@ export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { i
       return pair.length===3 ? pair as V3 : [pair[0], origin[1], pair[1]];
     }) : presetPath(length, bend, origin, yaw, canal ? 0 : grade);
     const result = excavateRoute(doc, { kind, points, width, height, depth, shoulder: canal ? 0 : shoulder, resolution, rails, waterfall: canal && waterfall });
+    if(highway && (kind==="road" || kind==="tunnel")) {
+      const ids=new Set(doc.objects.map(o=>o.id));
+      for(const o of result.doc.objects) if(o.piece==="excavated-road" && !ids.has(o.id)) paintHighway(o,width);
+    }
     // Preview the complete scoped edit, so Apply commits geometry and ownership
     // together. Existing objects retain their owner even if their shape is cut.
     if (compact) {
@@ -80,7 +87,7 @@ export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { i
       result.doc = addScopeMembers(result.doc, scope, result.doc.objects.filter(object => !previousIds.has(object.id)).map(object => object.id));
     }
     useLayoutStore.setState({ placing: null, selected: null, view: '3d', status: 'Excavation preview · cyan outlines show the requested passage. Apply commits one undoable edit.' });
-    useExcavationPreview.setState({ preview: { ...result, base: doc } });
+    useExcavationPreview.setState({ preview: { ...result, base: doc, points } });
     });
     if (!valid) setError(useLayoutStore.getState().status);
     else if (compact) setStep('review');
@@ -93,6 +100,12 @@ export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { i
       'Excavation applied. Undo restores the mountain and route together. Save / Export includes every physical shape.'));
     if (!valid) { setError(useLayoutStore.getState().status); return; }
     clearPreview(); setError(''); setNotice('Route added. Undo restores the previous landscape.');
+    if (compact && highway && preview.points && (kind==="road" || kind==="tunnel")) {
+      const end=preview.points.at(-1)!,prev=preview.points.at(-2)!;
+      const heading=custom.trim()?Math.atan2(end[0]-prev[0],end[2]-prev[2])*180/Math.PI:yaw+bend;
+      setOrigin([...end]); setYaw(((heading+540)%360)-180); setBend(0); setCustom("");
+      setNotice("Section added. Next section starts at its exit.");
+    }
     if (compact) setStep('shape');
   };
   const number = (label: string, value: number, update: (n: number) => void, min: number, max: number, increment = 1, disabled = false) => {
@@ -120,9 +133,18 @@ export function ExcavationTools({ initialKind = 'tunnel', compact = false }: { i
     {error && <p className="ww-route-error" role="alert">{error}</p>}
     {notice && <p className="ww-route-note" role="status">{notice}</p>}
     {step === 'route' && <>
+      <TunnelInstaller/>
+      <WorldButton selected={highway} onPress={()=>{
+        clear(); setHighway(!highway);
+        if(!highway) {
+          setKind("road"); setLength(72); setWidth(9); setShoulder(1.5); setHeight(7);
+          setBend(0); setGrade(0); setCustom(""); setRails(true);
+        }
+      }}>{highway?"Highway mode on":"Highway preset"}</WorldButton>
+      {highway && <p className="ww-route-note">Choose Road cut or Tunnel. Painted sections continue from the last exit.</p>}
       <div className="ww-card-grid ww-route-kinds">{ROUTES.map(choice => <WorldTile key={choice.kind} title={choice.name}
         detail={choice.detail} selected={kind === choice.kind} label={'Choose ' + choice.name.toLowerCase()}
-        onPress={() => { clear(); setKind(choice.kind); setAdvanced(false); setStep('shape'); }}><Icon name={choice.icon}/></WorldTile>)}</div>
+        onPress={() => { clear(); if(choice.kind!=="road" && choice.kind!=="tunnel") setHighway(false); setKind(choice.kind); setAdvanced(false); setStep('shape'); }}><Icon name={choice.icon}/></WorldTile>)}</div>
       <p className="ww-route-note">Choose a route, shape it, then review the cut before adding it.</p>
     </>}
     {step === 'shape' && <>

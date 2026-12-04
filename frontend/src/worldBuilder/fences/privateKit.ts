@@ -1,3 +1,4 @@
+import { localArt } from "../state/localArt";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { SRGBColorSpace, Texture, type BufferGeometry } from "three";
@@ -7,24 +8,7 @@ export type FenceKit = {shapes:Map<string,BufferGeometry>; texture:Texture};
 export const useFenceStatus = create<{kit:FenceKit|null; busy:boolean; error:string}>(()=>({kit:null,busy:false,error:""}));
 
 // No file contents, object URLs or texture paths enter a map or a server request.
-function cache(value?:FenceSource|null) {
-  return new Promise<FenceSource|undefined>((resolve,reject)=>{
-    const request = indexedDB.open("avensky-world-art",1);
-    request.onupgradeneeded=()=>request.result.createObjectStore("kits");
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result;
-      const tx=db.transaction("kits",value===undefined?"readonly":"readwrite");
-      const store=tx.objectStore("kits"), key="road-fence-v1";
-      const read=value===undefined ? store.get(key) : null;
-      if (value===null) store.delete(key);
-      else if (value) store.put(value,key);
-      tx.oncomplete=()=>resolve(read?.result);
-      tx.onabort=()=>reject(tx.error);
-      db.close();
-    };
-  });
-}
+const cache=(value?:FenceSource|null)=>localArt("road-fence-v1",value);
 function dispose(kit:FenceKit|null) {
   kit?.texture.dispose();
   kit?.shapes.forEach(g=>g.dispose());

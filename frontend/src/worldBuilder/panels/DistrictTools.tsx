@@ -10,6 +10,7 @@ import { useLayoutStore } from "../state/layoutStore";
 export function LinkSummary({link,origin}:{link:ReturnType<typeof linkDistricts>;origin?:string}) {
   return <div role="status">
     <strong>{link.curved?"Curved":"Straight"} · {link.length} m{origin && " to "+origin}</strong>
+    {link.excavation && <p role="alert">{link.excavation.kind} · {link.excavation.length} m · Reshapes {link.excavation.count} mountain segment(s). Undo restores them.</p>}
     <p className="ww-note">{link.crossing ? "Water crossing" : "Land route"} · Both directions checked</p>
   </div>;
 }
