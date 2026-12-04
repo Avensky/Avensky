@@ -329,12 +329,13 @@ export const LayoutInstances = memo(function LayoutInstances({
       {detailed && visibleObjects.filter(o=>o.piece==="coastal-road" && o.id!==exclude).map(o=>
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{if(e.button===0&&e.delta<5){e.stopPropagation();onSelect(o.id);}}:undefined}>
-          <HarborStreet item={o}/>
+          <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} shape="box" wireframe={false} onSelect={onSelect}/>}/>
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
+        live={live}
         objects={roadObjects}
         exclude={exclude}
         collisionOnly={collisionOnly}

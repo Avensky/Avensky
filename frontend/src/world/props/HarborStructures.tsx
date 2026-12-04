@@ -25,7 +25,7 @@ import { roadAsset, newRoad } from "../../worldBuilder/roads/roadCatalog";
 
 // Draw the stored asphalt over the authored surface. Layout physics still
 // uses its existing flat footprint and never needs a snapshot of visual LODs.
-export function HarborStreet({ item }: { item: LayoutObject }) {
+export function HarborStreet({ item, live = false }: { item: LayoutObject; live?: boolean }) {
   const alongX = item.size[0] > item.size[2],
     width = alongX ? item.size[2] : item.size[0];
   const length = alongX ? item.size[0] : item.size[2],
@@ -55,7 +55,7 @@ export function HarborStreet({ item }: { item: LayoutObject }) {
               ((length / count) * asset.size[2]) / asphaltLength,
             ]}
           >
-            <RoadModel item={visual} />
+            <RoadModel item={visual} live={live} />
           </group>
         ))}
       </group>

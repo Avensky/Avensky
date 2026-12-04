@@ -8,6 +8,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  MeshStandardMaterial,
   Vector3,
   type Material,
   type Object3D,
@@ -159,12 +160,19 @@ function RoadVisual({
     </group>
   );
 }
+// Shared with the cached collision geometry for the lifetime of the catalog.
+// Keep live roads solid while their visual meshes stream in.
+const asphalt = new MeshStandardMaterial({ color: "#46494b", roughness: 1, side: DoubleSide });
+const concrete = new MeshStandardMaterial({ color: "#868889", roughness: 1, side: DoubleSide });
+
 export function RoadCollision({
   item,
+  fallback = false,
   wireframe = true,
   ghost = false,
 }: {
   item: LayoutObject;
+  fallback?: boolean;
   wireframe?: boolean;
   ghost?: boolean;
 }) {
@@ -174,7 +182,15 @@ export function RoadCollision({
     <group dispose={null}>
       {collisionDraws(asset)
         .filter((d) => roleSolid(d.role, item.road!))
-        .map((d) => (
+        .map((d) => fallback ? (
+          <mesh
+            key={`fallback-${d.role}`}
+            name={`road-fallback-${d.role}`}
+            geometry={d.geometry}
+            material={d.role === "surface" ? asphalt : concrete}
+            receiveShadow
+          />
+        ) : (
           <mesh
             key={d.role}
             name={`road-collision-${d.role}`}
@@ -198,11 +214,13 @@ export function RoadCollision({
 }
 export function RoadModel({
   item,
+  live = false,
   collisionOnly = false,
   wireframe = false,
   ghost = false,
 }: {
   item: LayoutObject;
+  live?: boolean;
   collisionOnly?: boolean;
   wireframe?: boolean;
   ghost?: boolean;
@@ -245,6 +263,7 @@ export function RoadModel({
   });
   if (collisionOnly)
     return <RoadCollision item={item} wireframe={wireframe} ghost={ghost} />;
+  const fallback = <RoadCollision item={item} fallback={live && !ghost} wireframe />;
   const lod =
     detail === "low"
       ? 2
@@ -256,13 +275,13 @@ export function RoadModel({
   return (
     <group ref={group}>
       {lod === null ? (
-        <RoadCollision item={item} wireframe />
+        fallback
       ) : (
         <AssetBoundary
           key={`${item.road!.asset}-${lod}`}
-          fallback={<RoadCollision item={item} wireframe />}
+          fallback={fallback}
         >
-          <Suspense fallback={<RoadCollision item={item} wireframe />}>
+          <Suspense fallback={fallback}>
             <RoadVisual item={item} lod={lod} ghost={ghost} />
           </Suspense>
         </AssetBoundary>
@@ -272,12 +291,14 @@ export function RoadModel({
 }
 export function RoadInstances({
   objects,
+  live = false,
   exclude,
   collisionOnly,
   wireframe,
   onSelect,
 }: {
   objects: LayoutObject[];
+  live?: boolean;
   exclude: string | null;
   collisionOnly: boolean;
   wireframe: boolean;
@@ -307,6 +328,7 @@ export function RoadInstances({
           >
             <RoadModel
               item={item}
+              live={live}
               collisionOnly={collisionOnly}
               wireframe={wireframe}
             />

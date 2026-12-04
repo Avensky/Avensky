@@ -73,6 +73,24 @@ if (frameCadence) {
 const mapSource = join(checkout, 'avenlab-server/src/assets/blocks/harbor_gate_colliders.json');
 const mapBytes = await readFile(mapSource);
 source.map = { bytes: mapBytes.length, sha256: createHash('sha256').update(mapBytes).digest('hex') };
+// HarborStreet selects the narrow and wide models. Verify the full LOD
+// chains before advertising them in the release compiled into the browser.
+source.roads = [];
+if (args.includes('--road-models')) {
+  const catalog = JSON.parse(await readFile(join(checkout, 'avenlab-server/src/assets/roads/road-colliders.json')));
+  for (const id of ['road_narrow', 'road_wide']) {
+    const road = catalog.assets.find(asset => asset.id === id);
+    assert.deepEqual(road?.lods.map(entry => entry.lod), [0, 1, 2], 'Expected all Harbor LODs for ' + id);
+    for (const { url, sha256: expected } of road.lods) {
+      assert(/^\/models\/roads\/Road_\w+\/Road_\w+_LOD[012]\.glb$/.test(url), 'Unexpected road path ' + url);
+      const bytes = await readFile(join(frontend, 'public', url));
+      assert.equal(bytes.toString('ascii', 0, 4), 'glTF', 'Materialize the road LFS asset at ' + url);
+      const digest = sha256(bytes);
+      assert.equal(digest, expected, 'Road model disagrees with the collision catalog at ' + url);
+      source.roads.push({ url, sha256: digest, bytes: bytes.length });
+    }
+  }
+}
 const installedLods = new Map();
 for (const [key, file] of Object.entries({ brz, hero })) {
   const bytes = await readFile(file);
@@ -98,6 +116,7 @@ const bundleHashes = async (directory = dist, entries = {}) => {
 };
 const release = { id: 'local-world-entry-audit', paths: {
   '/models/vehicles/land/sports-cars/brz/model.glb': true,
+  ...Object.fromEntries(source.roads.map(({ url }) => [url, true])),
   ...Object.fromEntries([...installedLods.keys()].map(tier => ['/models/vehicles/land/sports-cars/brz/lod-' + tier + '.glb', true])),
 } };
 const define = { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_RUST_WS_URL': '"ws://audit.invalid"',
@@ -159,7 +178,7 @@ if (reference) {
     note: 'Every compiled nonharness input is compared with the named immutable Git blobs; build/checkout HEAD may differ by audit-only changes. Observer, runner and served HTML have separate receipts.' };
 }
 if (!args.includes('--reuse-build')) {
-  source.build.provenance = { buildHead: checkoutHead, node: process.version, runnerSha256, installedDependencies,
+  source.build.provenance = { buildHead: checkoutHead, roads: source.roads, node: process.version, runnerSha256, installedDependencies,
     sourceBase: source.build.productionParity?.commit ?? null, sourceReceiptSha256: source.build.sourceReceiptSha256,
     bundleReceiptSha256: source.build.bundleReceiptSha256, createdAt: new Date().toISOString() };
   await writeFile(join(output, 'build-provenance.json'), JSON.stringify(source.build.provenance, null, 2));
@@ -169,6 +188,7 @@ if (!args.includes('--reuse-build')) {
     throw error;
   });
   source.build.provenance = recorded ? JSON.parse(recorded) : null;
+  assert.deepEqual(source.build.provenance?.roads ?? [], source.roads, 'Road fixtures differ from the compiled release. Rebuild with matching --road-models settings.');
   if (source.build.provenance) {
     assert.equal(source.build.provenance.sourceReceiptSha256, source.build.sourceReceiptSha256, 'Build provenance must match the compiled source receipt');
     assert.equal(source.build.provenance.bundleReceiptSha256, source.build.bundleReceiptSha256, 'Build provenance must match the emitted bundle receipt');
@@ -826,6 +846,13 @@ try {
       assert(exterior.length && exterior.every(pass => Number.isInteger(pass.render)), 'Captured exterior passes join the original rendered-frame trace');
       if (args.includes('--sync-gpu')) assert(exterior.every(pass => pass.calls.finish?.calls === 1 && Number.isFinite(pass.submittedAt)),
         'Each captured exterior frame splits the single pre-existing GPU finish call');
+      if (source.roads.length) {
+        // Initial loading and LOD changes can legitimately use a fallback.
+        // Require a real main-view road draw in the settled exterior scene.
+        const settled = exterior.at(-1).roadDraws;
+        assert(settled.visual > 0 && settled.fallback === 0, 'Expected loaded roads in the settled exterior view');
+        report.deathAudit.verifiedRoadDraws = settled;
+      }
       if (weatherFirstUse || verifyPreparedWeather) report.deathAudit.weatherReplay.verifiedFirstDraws = verifyWeatherReplay(profile);
     }
   }
