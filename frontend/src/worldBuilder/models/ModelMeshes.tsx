@@ -1,3 +1,4 @@
+import { useTransportScene } from "./transportArt";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Suspense, useMemo, useRef, useState } from "react";
@@ -252,6 +253,12 @@ function ModelProxy({
     </group>
   );
 }
+function TransportVisual({item}:{item:LayoutObject}) {
+  const model=item.model!, a=modelAsset(model.asset)!;
+  const root=useTransportScene(model.asset);
+  if (!root || !Object.values(model.visible).every(Boolean)) return <ModelProxy item={item}/>;
+  return <primitive object={root} dispose={null} scale={a.size.map(n=>1/n)}/>;
+}
 export function ModelMesh({
   item,
   ghost = false,
@@ -268,6 +275,7 @@ export function ModelMesh({
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   if (proxy || ghost) return <ModelProxy item={item} ghost={ghost} />;
+  if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   return (
     <AssetBoundary fallback={<ModelProxy item={item} />}>
       <Suspense fallback={<ModelProxy item={item} />}>

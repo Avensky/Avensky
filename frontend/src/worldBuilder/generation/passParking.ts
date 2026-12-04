@@ -1,0 +1,71 @@
+import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { colliderBox } from "./excavation.ts";
+import { guardrailRun } from "./harborPieces.ts";
+import { measuredPiece } from "./transport.ts";
+
+// 90° double-loaded module, 9 × 18 ft spaces and a 24 ft two-way aisle.
+// https://www.utah.gov/pmn/files/1214761.pdf#page=189
+const foot=.3048;
+export const stall=9*foot, depth=18*foot, aisle=24*foot, half=depth+aisle/2;
+const count=16, run=stall*count, landing=10, rampX=half+aisle/2, floorHeight=4;
+export const garageLength=run+2*landing;
+
+export function passParking(front:number,levels:1|2) {
+  const objects:LayoutObject[]=[], z=front-garageLength/2;
+  for (let level=0;level<levels;level++) {
+    const y=level*floorHeight, id="garage-"+level;
+    const slab=(name:string,x:number,mid:number,w:number,d:number,yaw=0,piece="garage-apron")=>
+      objects.push(colliderBox(id+"-"+name,piece,[x,y-.26,mid],[w,.26,d],"#646966",yaw));
+    slab("aisle",0,z,aisle,run,0,"road");
+    for (const side of [-1,1]) {
+      const x=side*(depth+aisle)/2, row=side<0?"W":"E";
+      slab("row-"+row,x,z,depth,run);
+      for (let k=0;k<=count;k++) {
+        const edge=z-run/2+k*stall;
+        objects.push(colliderBox(id+"-"+row+"-line-"+k,"bay-stripe",[x,y+.002,edge],
+          [depth,.02,.095],k===2?"#e3b353":"#e3e6db",0,false));
+        if (k<count) {
+          const bay=colliderBox(id+"-"+row+"-"+(k+1),"parking-bay",[x,y+.003,edge+stall/2],
+            [stall,.02,depth],k===1?"#deb455":"#eee7d4",side*90,false);
+          // Mark the back of the space. The object pivot is the return pose.
+          bay.parts[0].position=[0,.5,.435];
+          bay.parts[0].size=[.63,1,.022];
+          bay.name="Level "+(level+1)+" · "+row+(k+1);
+          objects.push(bay);
+        }
+        if (level===0 && levels===2 && k%4===0) {
+          objects.push(measuredPiece(id+"-"+row+"-pier-"+k,"wb-parking-pillar-pt01",[side*(half-.65),0,edge]));
+        }
+      }
+      const mid=z+side*(run+landing)/2, wraps=levels===2 && side===(level===0?-1:1);
+      // The entire landing forms a cross aisle. The ramp is outside the
+      // slabs, with a clear turn between its end and the central aisle.
+      slab("turn-"+row,wraps?aisle/2:0,mid,2*half+(wraps?aisle:0),landing,0,wraps?"garage-ramp-turn":"garage-turn");
+      if (level===1 || side<0) objects.push(...guardrailRun(id+"-cap-"+row,-half,mid+side*landing/2,half+(wraps?aisle:0),mid+side*landing/2,y));
+      if (level===1) {
+        objects.push(...guardrailRun(id+"-edge-"+row,side*half,z-run/2,side*half,z+run/2,y));
+        for(const edge of [-half,half+(wraps?aisle:0)]) {
+          objects.push(...guardrailRun(id+"-corner-"+row+(edge<0?"-W":"-E"),edge,mid-landing/2,edge,mid+landing/2,y));
+        }
+      }
+    }
+  }
+  if (levels===2) {
+    const ramp=colliderBox("garage-ramp","exchange-ramp",[rampX,1,z],[run,1,aisle],"#525b63",-90);
+    ramp.parts[0].rise=4;
+    objects.push(ramp);
+    for (const side of [-1,1]) {
+      const x=rampX+side*aisle/2;
+      objects.push(...guardrailRun("garage-slope-"+(side+1),x,z-run/2,x,z+run/2,2,4));
+    }
+    for (let i=0;i<8;i++) objects.push(colliderBox("garage-strip-"+i,"pass-light",
+      [0,3.56,z-run/2+(i+.5)*run/8],[3.2,.08,.18],"#ffefd0",0,false));
+  }
+  return objects;
+}
+
+export function parkingReturns(objects:readonly LayoutObject[]) {
+  return objects.filter(o=>o.piece==="parking-bay").map(o=>({
+    id:o.id,position:[o.position[0],o.position[1]-.003,o.position[2]] as V3,yaw:o.yaw
+  }));
+}

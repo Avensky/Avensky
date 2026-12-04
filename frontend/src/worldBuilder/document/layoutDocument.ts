@@ -166,6 +166,7 @@ const RAW_PIECES: Piece[] = [
     collection: asset.collection ?? "Imported Model Assets",
     source: asset.source ?? asset.lods[0]?.url,
     model: newModel(asset),
+    solid: asset.solid !== false,
   })),
   ...ROAD_ASSETS.map((asset) => ({
     id: `glb-${asset.id}`,

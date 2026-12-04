@@ -1,3 +1,4 @@
+import { PassLight } from "./PassLights";
 import { useTunnelKit } from "../tunnels/privateTunnel";
 import { fitTunnel } from "../tunnels/tunnelGeometry";
 import { DoubleSide as TunnelSides } from "three";
@@ -203,6 +204,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
+            !(live && !wireframe && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && scenicProp(o)) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
@@ -293,6 +295,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         hiddenIds={hiddenIds}
       />
       {!!decks.length && <ShapeInstances items={decks} shape="deck" wireframe={wireframe} onSelect={onSelect} hiddenIds={hiddenIds} />}
+      {live && !wireframe && !collisionOnly && visibleObjects.filter(o=>o.id!==exclude && (o.piece==="pass-light" || o.piece==="pass-flicker")).map(o=><PassLight key={o.id} item={o}/>)}
       {live && visibleObjects.filter(o=>o.piece==="bridge-lever" && o.id!==exclude).map(o=><BridgeLever key={o.id} item={o}/>)}
       {live && detailed && visibleObjects.filter(o => o.piece === 'excavated-waterfall' && o.id !== exclude).map(o => <ExcavatedWaterfall key={o.id} item={o} />)}
       {live && visibleObjects.filter(o=>o.piece===LIFT && o.id!==exclude).map(o=><BridgeLeaf key={o.id} item={o} wireframe={wireframe}/> )}

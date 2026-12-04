@@ -4,7 +4,11 @@ use rapier3d::prelude::*;
 use serde::{Deserialize,Serialize};
 use super::{authored_layout::LayoutObject,road_colliders::{RoadAsset,prepared_shapes}};
 #[derive(Deserialize)]struct ModelCatalog{assets:Vec<RoadAsset>}
-pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceLock::new();DATA.get_or_init(||{let mut catalog:ModelCatalog=serde_json::from_str(include_str!("../assets/models/placement-colliders.json")).expect("valid generated prefab catalog");let buildings:ModelCatalog=serde_json::from_str(include_str!("../assets/models/commercial-buildings.json")).expect("valid commercial building prefab catalog");catalog.assets.extend(buildings.assets);catalog.assets}).as_slice()}
+pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceLock::new();DATA.get_or_init(||{let mut catalog:ModelCatalog=serde_json::from_str(include_str!("../assets/models/placement-colliders.json")).expect("valid generated prefab catalog");let buildings:ModelCatalog=serde_json::from_str(include_str!("../assets/models/commercial-buildings.json")).expect("valid commercial building prefab catalog");catalog.assets.extend(buildings.assets);
+    let transport: ModelCatalog = serde_json::from_str(include_str!("../assets/models/transport.json"))
+        .expect("valid transport prefab catalog");
+    catalog.assets.extend(transport.assets);
+    catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelPlacement{pub asset:String,pub source_sha256:String,pub visible:Visibility,pub collision:Collision}
@@ -37,4 +41,22 @@ mod tests{
  #[test]fn roof_cutaway_and_display_only_masks_change_only_explicit_physics(){let mut d=fixture();d.objects.truncate(1);assert!(height(&spawn(&d),0.0,0.0).unwrap()>7.0);d.objects[0].model.as_mut().unwrap().visible.roof=false;let c=spawn(&d);assert_eq!(c.len(),2);assert!(height(&c,0.0,0.0).unwrap().abs()<0.0001);d.objects[0].model.as_mut().unwrap().visible.details=false;assert_eq!(spawn(&d).len(),2);d.objects[0].solid=false;assert!(spawn(&d).is_empty());}
  #[test]fn floor_anchor_rotation_and_resize_match_the_visual_normalization(){let mut d=fixture();d.objects.truncate(1);let o=&mut d.objects[0];o.model.as_mut().unwrap().visible.roof=false;o.position=[10.0,3.0,20.0];o.yaw=90.0;o.size[0]*=2.0;o.size[1]*=1.5;d.validate("workshop_yard").unwrap();let c=spawn(&d);assert!((height(&c,10.0,20.0).unwrap()-3.0).abs()<0.0001);assert!(height(&c,50.0,20.0).is_none());}
  #[test]fn stale_prefab_references_and_road_prefab_mix_are_rejected(){let mut d=fixture();d.objects[0].model.as_mut().unwrap().source_sha256="old".into();assert!(d.validate("workshop_yard").is_err());let mut d=fixture();d.objects[0].road=d.objects[1].road.clone();assert!(d.validate("workshop_yard").is_err());}
+
+ #[test]
+ fn measured_transport_assets_cook_and_preserve_both_crossing_levels() {
+     let kit: Vec<_> = assets().iter().filter(|a| a.id.starts_with("wb-")).collect();
+     assert_eq!(kit.len(), 145);
+     for asset in kit {
+         let shapes = prepared_shapes(asset, asset.size);
+         assert_eq!(shapes.len(), asset.colliders.len());
+         if asset.id == "wb-bridgeset-underpath03" {
+             let floor = &shapes.iter().find(|(role, _)| role == "floor").unwrap().1;
+             for (y, expected) in [(15.0, 6.422), (4.0, 0.2)] {
+                 let ray = Ray::new(point![0.0, y, 0.0], vector![0.0, -1.0, 0.0]);
+                 let t = floor.cast_local_ray(&ray, 16.0, true).unwrap();
+                 assert!((y - t - expected).abs() < 0.01);
+             }
+         }
+     }
+ }
 }
