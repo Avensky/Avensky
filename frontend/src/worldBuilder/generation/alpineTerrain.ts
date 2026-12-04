@@ -1,6 +1,6 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
-import { capSteps, north, radius, ridgeSteps, south } from "./alpineAlignment.ts";
+import { capSteps, north, portalScale, radius, ridgeSteps, south } from "./alpineAlignment.ts";
 import { colliderBox } from "./excavation.ts";
 import type { PassRecipe } from "./mountainPass.ts";
 
@@ -53,7 +53,7 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
 
   // The valley floor rises to the abutments. The portal slots stay open
   // through the sloping approaches. Only the enclosed bore gets a cover.
-  const roof = bank+60, open = exit-60;
+  const roof = bank+60*portalScale, open = exit-60*portalScale;
   function east(x: number,z: number): V3 {
     const distance = Math.abs(x);
     const bed = -13*Math.min(1,Math.max(0,Math.min(z-start,bank-z)/34));
@@ -88,8 +88,13 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
       eastBank.push(outside.map(x=>east(x,z)));
     }
   }
-  patch("ridge-bank","Skyline slope",west,true);
-  patch("river-bank","River slope",eastBank,true);
+  // Split the long banks at a shared station to stay within the 512 m
+  // piece limit. Plant each cell once, including both sides of the seam.
+  for (const [id,name,rows] of [["ridge-bank","Skyline slope",west],["river-bank","River slope",eastBank]] as const) {
+    const middle = Math.floor(rows.length/2);
+    patch(id+"-south",name,rows.slice(0,middle+1),true);
+    patch(id+"-north",name,rows.slice(middle),true);
+  }
   ground.push(colliderBox("pass-river","coastal-water-visual",[0,-4.1,(start+bank)/2],
     [180,.1,bank-start-20],"#356b78",0,false));
 

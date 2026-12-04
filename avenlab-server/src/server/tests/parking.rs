@@ -368,6 +368,7 @@ async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
 pub(super) fn alpine_fixture() -> Value {
     frontend_fixture(
         r#"
+        import {roadSocket} from './src/worldBuilder/generation/transport.ts';
         import {alpineCircuit} from './src/worldBuilder/generation/alpineCircuit.ts';
         import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
         import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
@@ -393,7 +394,8 @@ pub(super) fn alpine_fixture() -> Value {
             throw Error("Missing garage route");
         }
         const routes = [lap.points,viaRamp(roof.map(i=>[junction,i])),viaRamp(roof.map(i=>[i,lap.lanes[0]]))];
-        process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
+        const exit = roadSocket(doc.objects.find(o=>o.id==="ascent"),false).point[2];
+        process.stdout.write(JSON.stringify({map,exit,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
     "#,
     )
 }

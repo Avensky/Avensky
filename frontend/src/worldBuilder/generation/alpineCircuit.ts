@@ -1,10 +1,11 @@
-import { emptyLayout, parseLayout, type WorldLayout } from "../document/layoutDocument.ts";
-import { alpineAlignment, capSteps, ridgeSteps, south } from "./alpineAlignment.ts";
+import { emptyLayout, parseLayout, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { alpineAlignment, capSteps, portalScale, ridgeSteps, south } from "./alpineAlignment.ts";
 import { alpineTerrain } from "./alpineTerrain.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
 import { guardrailRun } from "./harborPieces.ts";
 import { landscapeRoad } from "./lakeAster.ts";
+import { fitBendJoints } from "./bendJoints.ts";
 import { roadEdges } from "./roadEdges.ts";
 import { summitSpine, type PassRecipe } from "./mountainPass.ts";
 import { passParking } from "./passParking.ts";
@@ -28,12 +29,14 @@ function pitLane(levels: 1|2) {
  * sits on the actual viaduct, clear of the junction and both spawn poses. */
 export function alpineCircuit(recipe: PassRecipe): WorldLayout {
   const path = alpineAlignment(recipe.seed);
-  const {route,rails,lights,start,bank,exit} = summitSpine(recipe.flicker);
+  const {route,rails,lights,start,bank,exit} = summitSpine(recipe.flicker,false,portalScale);
   const stripe = colliderBox("alpine-start","bay-stripe",[0,.012,-200],[10.8,.02,.55],"#fff7d1",0,false);
   stripe.name = "Alpine Circuit · start / finish";
   const roads = landscapeRoad(path,"alpine",i => i < capSteps ? "Pine bend" : i < capSteps + ridgeSteps ? "Skyline road" : "Valley descent");
+  const neighbors: [V3,V3] = [[0,0,path[0][2]-10],[0,0,south+10]];
+  fitBendJoints(roads,path,neighbors);
   const edges = roadEdges(path,11,(side,i)=> "ridge-rail-" + (side<0 ? "in-" : "out-") + i,
-    [[0,0,path[0][2]-10],[0,0,south+10]]);
+    neighbors);
   const {ground,scenery} = alpineTerrain(path,recipe,start,bank,exit);
   const districts = [
     ["crossing","Viaduct and tunnel",[...route,...rails,...lights,stripe]],

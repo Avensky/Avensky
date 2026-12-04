@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alpineAlignment, north, south } from "../src/worldBuilder/generation/alpineAlignment.ts";
+import { alpineAlignment, north, south, portalScale } from "../src/worldBuilder/generation/alpineAlignment.ts";
 import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
@@ -8,6 +8,7 @@ import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { terrainIndices } from "../src/worldBuilder/document/terrainGrid.ts";
 import { parkingReturns } from "../src/worldBuilder/generation/passParking.ts";
+import { partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
 import { roadSocket } from "../src/worldBuilder/generation/transport.ts";
 
 const recipe = {seed:41, biome:"forest", levels:2, flicker:false};
@@ -29,11 +30,46 @@ test("seeded ridge climbs with gentle grade transitions and sweeping turns", () 
       const [x,y,z]=path[i].map((v,j)=>v-path[i-1][j]), d=Math.hypot(x,z);
       const heading=Math.atan2(x,z), change=Math.acos(Math.cos(heading-yaw));
       assert(d>5 && d<11 && change<.19 && change*32<d);
-      assert(Math.abs(y/d)<.113 && Math.abs(y/d-grade)<.01);
+      assert(Math.abs(y/d)<.074 && Math.abs(y/d-grade)<.007);
+      // At a wheel track 3.5 m off center the two planar slabs meet
+      // at opposite longitudinal offsets along the angle bisector.
+      assert(3.5*Math.tan(change/2)*Math.abs(grade+y/d)<.025);
       grade=y/d;
       yaw=heading;
     }
     assert(Math.abs(yaw)<.04 && Math.abs(grade)<.005);
+  }
+});
+
+test("both long approaches keep full depth, aligned cover and powered lighting", () => {
+  const route = [["viaduct",false],["descent",false],["bore",false],["evacuation",false],["ascent",true]];
+  let previous;
+  for (const [id,reverse] of route) {
+    const start=roadSocket(get(id),reverse), end=roadSocket(get(id),!reverse);
+    if (previous) same(previous,start.point);
+    if (id==="descent" || id==="ascent") {
+      same([end.point[2]-start.point[2], Math.abs(end.point[1]-start.point[1])],[210,6.17653]);
+    }
+    previous=end.point;
+  }
+  same(previous,[0,0,north]);
+  const roof=25+60*portalScale, open=north-60*portalScale, cover=get("mountain-cover");
+  same([cover.position[2]-cover.size[2]/2,cover.position[2]+cover.size[2]/2],[roof,open]);
+  for (const side of [0,2]) {
+    const lights=doc.objects.filter(o=>o.id.startsWith("bore-light-"+side+"-"));
+    assert.equal(lights.length,19);
+    lights.forEach(({position:[,,z]},i)=>{
+      assert(z>roof && z<open);
+      if (i) same([z-lights[i-1].position[2]],[12]);
+      if (!(i%2)) same([get("feed-bore-light-"+side+"-"+i).position[2]],[z]);
+    });
+  }
+  for (const id of ["ridge-bank","river-bank"]) {
+    const section=(suffix,first)=>{
+      const item=get(id+suffix), {columns,points}=item.terrain;
+      return (first?points.slice(0,columns):points.slice(-columns)).flatMap(p=>p.map((x,i)=>item.position[i]+x*item.size[i]));
+    };
+    same(section("-south",false),section("-north",true));
   }
 });
 
@@ -47,8 +83,20 @@ test("paint, pavement and breakaway shoulders follow the same elevation through 
     same(run.b,path[i+1]);
     assert.equal(road.parts.length,5);
     const axis = road.parts[0].rise ? 0 : 2;
-    same([road.parts[2].size[axis]*road.size[axis]],[Math.hypot(run.b[0]-run.a[0],run.b[2]-run.a[2])+.1]);
-    assert(road.parts.slice(1).every(p=>!p.solid && Math.abs((p.rise??0)/p.size[0] - (road.parts[0].rise??0))<1e-8));
+    const floor = road.parts[0], span = road.size[axis];
+    const runLength = Math.hypot(run.b[0]-run.a[0],run.b[2]-run.a[2]);
+    // The old floor extended 72 cm past each socket, even on straight runs.
+    assert(floor.size[axis]*span < runLength+1.1);
+    assert(road.parts.slice(1).every(p=>!p.solid && Math.abs((p.rise??0)/p.size[0] - (floor.rise??0)/floor.size[0])<1e-8));
+    function stripeEnd(item,index,sign) {
+      const part=item.parts[index], {position:[x,,z],size,yaw}=partTransform(item,part);
+      const long=part.rise ? 0 : 2, angle=yaw+(long===0 ? Math.PI/2 : 0);
+      const d=sign*(size[long]/2-.02);
+      return [x+d*Math.sin(angle),z+d*Math.cos(angle)];
+    }
+    if (i) for (let j=1;j<=4;j++) {
+      same(stripeEnd(get("alpine-road-"+(i-1)),j,1),stripeEnd(road,j,-1));
+    }
     for (const side of ["in","out"]) {
       const edge=get("ridge-rail-"+side+"-"+i);
       assert(edge.solid && edge.destruction.enabled);
@@ -76,7 +124,7 @@ test("solid terrain faces point up and leave both tunnel mouths open", () => {
       assert((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]),o.id);
       const xs=[a[0],b[0],c[0]], zs=[a[2],b[2],c[2]];
       if (Math.min(...xs)>=5.99 || Math.max(...xs)<=-5.99) continue;
-      for(const [from,to] of [[25,85],[220,280]])
+      for(const [from,to] of [[25,25+60*portalScale],[north-60*portalScale,north]])
         assert(Math.min(...zs)>=to-.001 || Math.max(...zs)<=from+.001,o.id);
     }
   }

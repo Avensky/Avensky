@@ -14,9 +14,12 @@ export function excavationRun(item: LayoutObject) {
   const length = span - (ramp ? 0 : floorOverlap(width));
   if (width <= 0 || length <= 0)
     return null;
-  const rise = (part.rise ?? 0) * item.size[1] * length / span;
+  // A fitted slab can be shorter than the editing envelope. Recover its
+  // gradient from the actual solid, then sample the original lane sockets.
+  const rise = (part.rise ?? 0) * item.size[1] * length / (span * part.size[0]);
   const yaw = (item.yaw + (inclined ? 90 : 0)) * Math.PI / 180;
-  const top = item.position[1] + (part.position[1] + part.size[1] / 2) * item.size[1];
+  const top = item.position[1] + (part.position[1] + part.size[1] / 2) * item.size[1]
+    - (inclined ? part.position[0] * span * rise / length : 0);
   const end = (side: number): V3 => [item.position[0] + side * Math.sin(yaw) * length / 2,
     top + side * rise / 2, item.position[2] + side * Math.cos(yaw) * length / 2];
   return { a: end(-1), b: end(1), width };

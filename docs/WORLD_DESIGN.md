@@ -141,9 +141,11 @@ For acceptance, run the placement workflow and `cargo test --locked --manifest-p
 
 ## Alpine Circuit and scenic roads
 
-[Generate a mountain loop](../frontend/src/worldBuilder/README.md#alpine-circuit-and-scenic-roads) in its own non-repeating Free Drive project. Seed 41 has about 1.79 km of road centerline and a 34 m crest above the bridge. The driving line is slightly shorter. A 240 m measured viaduct leads into 255 m of entrance, bore, evacuation section and exit. The skyline road closes the loop through a pit junction. A separate turn serves the garage, so the lap never requires a parking maneuver. The seed changes the return leg and planting while preserving the measured sockets and bay IDs.
+[Generate a mountain loop](../frontend/src/worldBuilder/README.md#alpine-circuit-and-scenic-roads) in its own non-repeating Free Drive project. Seed 41 has about 2.20 km of road centerline and a 34 m crest above the bridge. The driving line is slightly shorter. A 240 m measured viaduct leads into 465 m of entrance, bore, evacuation section and exit. The skyline road closes the loop through a pit junction. A separate turn serves the garage, so the lap never requires a parking maneuver. The seed changes the return leg and planting while preserving the measured sockets and bay IDs.
 
-The pavement, lane edges and breakaway runs use the same alignment. The terrain grid supplies visible ground and solid triangles, with open slots for the portals and a roof above the bore. Trees and rocks are decorative. The water is visual. The lane inspector, GPS and export bind the circuit to the authored start stripe and ordered road IDs. A broken itinerary should report a disconnection. Rebuilding it must never silently shorten the course.
+New Alpine projects double the longitudinal scale of both 105 m entrance placements. The 6.18 m drop, width and level central pieces stay unchanged. The lane, art transform, collision ribbon and fitted rails use the same placements. This also stretches visual details along the tunnel. Check private close-up art separately. The cover follows the two 120 m approach slots. Each light row has 19 strips at 12 m spacing. The two halves of each valley bank share one row to fit the editor’s 512 m limit. Existing saves and Summit Crossing keep their original dimensions.
+
+The pavement, lane edges and breakaway runs use the same alignment. Each stripe ends at the intersection of its two offset lines with 2 cm of overlap per end. The rectangular floor reaches the longer outside edge. Recover lane sockets from the original span and the fitted slab’s actual gradient. The slabs remain planar, so a small height difference can remain across a sloping bend. The terrain grid supplies visible ground and solid triangles, with open slots for the portals and a roof above the bore. Trees and rocks are decorative. The water is visual. The lane inspector, GPS and export bind the circuit to the authored start stripe and ordered road IDs. A broken itinerary should report a disconnection. Rebuilding it must never silently shorten the course.
 
 Run the focused checks from the repository root with Node 24 and frontend dependencies installed.
 
@@ -153,15 +155,28 @@ ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.tom
 CARGO_PROFILE_TEST_OPT_LEVEL=2 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::alpine -- --ignored --nocapture
 ```
 
-The parking fixture imports an editor export and checks the driving corridor, static tire support, both spawns, ramp access and all 64 BRZ returns. The second command runs three driving checks. The optimized test profile speeds up the full simulation.
+The parking fixture imports an editor export and checks the driving corridor, static tire support, both spawns, ramp access and all 64 BRZ returns. The final command runs three driving checks. The optimized test profile speeds up the full simulation.
 
-- The reference run holds full throttle from the red spawn and counts ticks with all four tires airborne on the descent. It allows future geometry changes to bring that count down to zero.
-- The paced run sends the BRZ’s pose to the same Fast lap controller used by the inspector. Only steering, throttle and braking control the car. All four tires must stay grounded at every 60 Hz sample through the viaduct and both portals. On the winding return the test reports the first five contact losses with position and speed. It rejects an unloaded axle, consecutive losses or a missing contact in 0.1% or more of the samples. After crossing the start stripe the car must stay within 1.2 m of the lane, reach the crest, finish the lap and leave the scenery intact.
+- The full-throttle run requires four tire contacts at every tick from the red spawn through 10 m past the uphill socket. It must enter faster than 36 m/s and exit faster than 45 m/s.
+- The paced run sends the BRZ’s pose to the same Fast lap controller used by the inspector. Only steering, throttle and braking control the car. All four tires must stay grounded at every 60 Hz sample through the viaduct and both portals. That four-contact requirement also covers the entire winding return. The test prints the first five misses with position and speed. After crossing the start stripe the car must stay within 1.2 m of the lane, reach the crest, finish the lap and leave the scenery intact.
 - A separate BRZ hits the middle panel of a graded ridge rail at a launch speed of 10 m/s. The test checks the damage key, the gap and both adjacent colliders.
 
-On seeds 0, 41 and 4294967295 the unrestricted BRZ entered at 37.91 m/s and spent 29 ticks fully airborne during the descent. The paced BRZ entered at about 24.8 m/s with all four tires supported through both portals. On seed 4294967295 a single tire lost contact for one tick about 1,514 m into the lap. The other two laps had four contacts at every tick. Inspect that ridge seam in a future pavement pass. Player inputs and the measured portal geometry are unchanged.
+On the earlier layout at `f2544cb`, the BRZ entered at 37.91 m/s and spent 29 ticks fully airborne on the descent. On the longer layout, seeds 0, 41 and 4294967295 entered at 37.91 m/s and exited at 49.93 m/s. All four tires stayed grounded throughout that run. The driver, suspension and tire settings are unchanged. The three paced laps kept all four tires grounded, reached 39.47 m/s and stayed within 0.15 m of the lane. The ridge eases into and out of a steady grade over 120 m. Across seeds 0 through 255 and 4294967295, the maximum sampled grade fell from 11.21% to 7.31%. At a 3.5 m lateral offset the calculated height mismatch at the bend joint stayed below 25 mm. These checks cover dry conditions with a single BRZ.
 
 The inspector samples the directed lane by distance, estimates corner and vertical curvature, then works backward around the closed lap to account for braking distance and grade. The red zones estimate sustained braking from a standing start. The browser preview and server BRZ have different acceleration and steering models. Neither result certifies a speed for a human driver, another car or wet conditions.
+
+### Alpine forest rendering check
+
+Start the frontend Vite server and open [the forest preview](../frontend/previews/alpine-forest.html) at `/previews/alpine-forest.html`. Set the viewport before reloading. The preview repeats the same 24 ridge views with scenery hidden, shown, shown and hidden. Each pass skips six warm-up frames. It renders the generated terrain and the live scenery components at DPR 1, without shadows, antialiasing, vehicles or the rest of the game. Hiding the grove leaves its wind update mounted. The on-screen report and `pre[data-report]` contain frame intervals and mean render counts.
+
+Seed 41 rendered 789 pines and 91 rocks. At both viewport sizes, showing the forest added two draw calls and 175,337 submitted triangles per frame. A Chromium SwiftShader run produced the following frame intervals over 48 samples per setting.
+
+| Viewport | Hidden median | Visible median | Hidden p95 | Visible p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 390 × 844 | 22.0 ms | 28.6 ms | 80.4 ms | 122.1 ms |
+| 844 × 390 | 24.7 ms | 19.9 ms | 92.7 ms | 102.7 ms |
+
+Software-renderer timing varied enough that the landscape median reversed direction. Use the geometry counts for this comparison. Repeat on a physical phone before setting a frame budget or increasing district density.
 
 ## Breakaway lights
 
