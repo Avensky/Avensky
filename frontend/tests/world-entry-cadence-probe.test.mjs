@@ -119,3 +119,50 @@ test('restores the last subscribed callback after an interrupted fiber loop and 
   assert.equal(rafs[0].stamp, 1);
   assert.equal(rafs.at(-1).stamp, cap);
 });
+
+test('render waiter distinguishes slow progress from a stalled renderer and caps its total wait', async () => {
+  // Use the public fixture method with a virtual clock. Loading the full fixture
+  // would start the 3D game and require the private browser replay assets.
+  const { default: ts } = await import('typescript');
+  const fixture = readFileSync(new URL('../previews/world-entry-audit.tsx', import.meta.url), 'utf8');
+  const tree = ts.createSourceFile('fixture.tsx', fixture, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const methods = [];
+  function visit(node) {
+    if (ts.isMethodDeclaration(node) && node.name.getText(tree) === 'waitForRenders') methods.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  assert.equal(methods.length, 1);
+  const { outputText } = ts.transpileModule(`({ ${methods[0].getText(tree)} }).waitForRenders`, {
+    compilerOptions: { target: ts.ScriptTarget.ESNext },
+  });
+  const scenarios = [
+    { renders: [40], error: /observed 40, no render progress for two minutes/ },
+    { renders: [44, 44], error: /observed 44, no render progress for two minutes/ },
+    { renders: [41, 45, 49], error: /observed 49, six-minute deadline/ },
+  ];
+  for (const { renders, error } of scenarios) {
+    let now = 0, pending;
+    const renderWaiters = new Set();
+    const scope = { cadence: true, renderCount: 40, renderWaiters, performance: { now: () => now },
+      window: { setTimeout(callback, delay) {
+        assert.equal(pending, undefined, 'At most one watchdog may be active');
+        pending = { callback, at: now + delay };
+        return pending;
+      } } };
+    const waitForRenders = runInNewContext(outputText, scope);
+    const rejected = assert.rejects(waitForRenders(12), error);
+    for (const count of renders) {
+      assert.equal([...renderWaiters][0].timeout, pending, 'Completion or disposal can cancel the current handle');
+      assert.equal(pending.at - now, 120_000);
+      const timer = pending;
+      pending = undefined;
+      now = timer.at;
+      scope.renderCount = count;
+      timer.callback();
+    }
+    await rejected;
+    assert.equal(renderWaiters.size, 0);
+    assert.equal(pending, undefined);
+  }
+});

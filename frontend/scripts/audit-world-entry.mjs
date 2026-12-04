@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openCadenceSession, measureCadenceWindow, measureRasterControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
+import { openCadenceSession, measureCadenceWindow, measureRasterControl, measureDrawControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -66,6 +66,8 @@ if (frameCadence) {
   if (nativeCadence) {
     const helper = 'frontend/scripts/recovery-native-trace.mjs';
     source.nativeTrace = { path: helper, sha256: sha256(await readFile(join(checkout, helper))) };
+    const drawControl = 'frontend/scripts/recovery-draw-control.mjs';
+    source.drawControl = { path: drawControl, sha256: sha256(await readFile(join(checkout, drawControl))) };
   }
 }
 const mapSource = join(checkout, 'avenlab-server/src/assets/blocks/harbor_gate_colliders.json');
@@ -705,6 +707,8 @@ try {
         defeated.layoutInstances.some(after => after.id === before.id && after.count === before.count && after.geometry === before.geometry)),
       'one destroyed rail preserves unrelated authored mesh identities, geometry and slots');
       if (frameCadence) windows.push(...await measureRasterControl(page, cadenceSession));
+      // Keep the native submission control independent of per-call GL instrumentation.
+      if (nativeTrace && !glAttribution) windows.push(...await measureDrawControl(page, cadenceSession));
       await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
     }
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'waiting-for-safe-spawn-' + cycle);

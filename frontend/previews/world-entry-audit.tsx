@@ -359,10 +359,21 @@ Object.assign(window, { audit: {
     if (!cadence || !Number.isSafeInteger(count) || count < 1) throw Error("Expected a positive cadence render count");
     return new Promise<{ render: number; at: number }>((resolve, reject) => {
       const target = renderCount + count;
-      const waiter = { target, resolve, reject, timeout: window.setTimeout(() => {
-        renderWaiters.delete(waiter);
-        reject(Error(`Timed out waiting for cadence render ${target} (observed ${renderCount})`));
-      }, 120_000) };
+      const checkMs = 120_000, deadline = performance.now() + 3 * checkMs;
+      let lastCheckedRender = renderCount;
+      // Wait for real scene completions. Only the watchdog wakes on a timer.
+      function checkProgress() {
+        const remaining = deadline - performance.now();
+        if (renderCount === lastCheckedRender || remaining <= 0) {
+          renderWaiters.delete(waiter);
+          const reason = remaining <= 0 ? "six-minute deadline" : "no render progress for two minutes";
+          reject(Error(`Timed out waiting for cadence render ${target} (observed ${renderCount}, ${reason})`));
+          return;
+        }
+        lastCheckedRender = renderCount;
+        waiter.timeout = window.setTimeout(checkProgress, Math.min(checkMs, remaining));
+      }
+      const waiter = { target, resolve, reject, timeout: window.setTimeout(checkProgress, checkMs) };
       renderWaiters.add(waiter);
     });
   },

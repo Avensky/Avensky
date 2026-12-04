@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { installDrawControl } from './recovery-draw-control.mjs';
 
 // Use Chromium's monotonic main-thread counters for each window. Script, style
 // and layout are subsets of task time. These counters cannot measure GPU time.
@@ -26,11 +27,12 @@ export async function measureCadenceWindow(page, cdp, phase, mode, defeated) {
   const span = await page.evaluate(async ({ phase, frames }) => {
     window.audit.mark(phase);
     performance.mark(phase + '-start');
+    window.auditDrawControl?.start();
     const first = window.audit.renderCount();
     const end = await window.audit.waitForRenders(frames);
     performance.mark(phase + '-end');
     window.audit.mark(phase + '-complete');
-    return { first: first + 1, last: end.render };
+    return { first: first + 1, last: end.render, draws: window.auditDrawControl?.end() };
   }, { phase, frames: framesPerWindow });
   const end = await read();
   assert.equal(span.last - span.first + 1, framesPerWindow, phase + ' consecutive render count');
@@ -56,7 +58,7 @@ export function summarizeCadence(trace, windows) {
   const byLoop = new Map(cadence.loops.map(item => [item.id, item]));
   const byRender = new Map(cadence.renders.map(item => [item.render, item]));
   const byWorld = new Map(trace.frames.map(item => [item.render, item]));
-  return windows.map(({ phase, first, last, state, chromiumMs }) => {
+  return windows.map(({ phase, first, last, state, chromiumMs, draws }) => {
     const samples = [];
     for (let n = first; n < last; n++) {
       const render = byRender.get(n), next = byRender.get(n + 1);
@@ -101,7 +103,7 @@ export function summarizeCadence(trace, windows) {
         assert(typedFrames.some(pass => pass.render === n), phase + ' missing GL observer frame ' + n);
     }
     const distributions = Object.fromEntries(Object.keys(samples[0]).filter(key => key !== 'render').map(key => [key, stats(samples.map(row => row[key]))]));
-    return { phase, first, last, state, chromiumMs, ...distributions, samples };
+    return { phase, first, last, state, chromiumMs, draws, transportTicks: [byWorld.get(first).tick, byWorld.get(last).tick], ...distributions, samples };
   });
 }
 
@@ -157,4 +159,39 @@ export function summarizeImpact(trace) {
     fromPriorCallbackStartMs: raf.at - priorRaf.at, fromPriorCallbackEndMs: raf.at - priorRaf.end,
     beforeRendererMs: render.at - raf.at, rendererMs: render.end - render.at, afterRendererMs: raf.end - render.end,
     finishMs: Number.isFinite(render.finishEnd) ? render.finishEnd - render.finishAt : 0 };
+}
+
+export async function measureDrawControl(page, cdp) {
+  await page.evaluate(installDrawControl);
+  try {
+    const windows = [];
+    for (const [phase, suppress] of [['cadence-draw-before', false], ['cadence-draw-suppressed', true], ['cadence-draw-restored', false]]) {
+      await page.evaluate(async disabled => {
+        window.auditDrawControl.setSuppression(disabled);
+        await window.audit.waitForRenders(3);
+      }, suppress);
+      const window = await measureCadenceWindow(page, cdp, phase, 'DEFAULT', true);
+      const { calls } = window.draws;
+      assert.equal(window.draws.suppress, suppress);
+      const geometry = Object.values(calls).filter(row => row.geometry);
+      assert(geometry.some(row => row.attempted > 0), phase + ' attempted actual geometry');
+      for (const row of geometry) {
+        assert.equal(row.delivered, suppress ? 0 : row.attempted);
+        assert.equal(row.suppressed, suppress ? row.attempted : 0);
+      }
+      const clears = Object.values(calls).filter(row => !row.geometry);
+      assert(clears.some(row => row.delivered > 0), phase + ' continued clearing the scene');
+      assert(clears.every(row => row.delivered === row.attempted && row.suppressed === 0));
+      assert.equal(window.state.rasterizerDiscard, false);
+      if (windows.length) {
+        const state = windows[0].state;
+        for (const field of ['body', 'identities', 'drawingBuffer']) assert.deepEqual(window.state[field], state[field], phase + ' ' + field);
+        const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+        assert(distance(window.state.camera, state.camera) < .01 && distance(window.state.look, state.look) < .001,
+          phase + ' fixed camera position and direction');
+      }
+      windows.push(window);
+    }
+    return windows;
+  } finally { await page.evaluate(() => window.auditDrawControl.dispose()); }
 }

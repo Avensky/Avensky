@@ -10,6 +10,7 @@ on:
       - 'frontend/previews/world-entry-gl-probe.js'
       - 'frontend/previews/world-entry-cadence-probe.js'
       - 'frontend/scripts/recovery-frame-cadence.mjs'
+      - 'frontend/scripts/recovery-draw-control.mjs'
       - 'frontend/scripts/recovery-native-trace.mjs'
       - 'frontend/scripts/compare-recovery-cadence.mjs'
       - 'frontend/tests/world-entry-*.test.mjs'
@@ -92,6 +93,7 @@ jobs:
             .github/workflows/world-recovery-audit.yml \
             frontend/previews/world-entry-cadence-probe.js \
             frontend/scripts/recovery-frame-cadence.mjs \
+            frontend/scripts/recovery-draw-control.mjs \
             frontend/scripts/recovery-native-trace.mjs \
             frontend/scripts/compare-recovery-cadence.mjs \
             'frontend/tests/world-entry-*cadence*.test.mjs' \
