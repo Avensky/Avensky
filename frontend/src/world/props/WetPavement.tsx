@@ -5,7 +5,7 @@ import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useWorldStore } from "../../store/world/worldStore";
-import { runoffField, runoffFor } from "../roadWater";
+import { runoffField, runoffFor, waterNoise } from "../roadWater";
 import { weatherSchedule } from "../weather";
 import { weatherField } from "../weatherShader";
 
@@ -43,6 +43,7 @@ function materialSettings() {
       uniform float flowClock;
       uniform vec4 spring;
       uniform vec2 downstream;
+      ${waterNoise}
       ${runoffField}
     ` + shader.fragmentShader
       .replace("#include <color_fragment>", `
@@ -67,9 +68,14 @@ function materialSettings() {
         float depth = roadFace.y * runoffDepth(vec3(drainage.x,roadFace.x,drainage.y),spring,downstream);
         if (depth > .001) {
           float travel = dot(drainage.xy-spring.xz,downstream);
-          float ripple = sin(travel*6. - flowClock*6.2831853 + 2.*sin(drainage.y*7.+travel));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.043,.14,.17) +
-            vec3(.14,.19,.21)*smoothstep(.77,1.,ripple), depth*.78);
+          float crossFlow = dot(drainage.xy-spring.xz,vec2(downstream.y,-downstream.x));
+          float eddy = waterGrain(vec2(crossFlow*2., travel*1.7-flowClock*3.));
+          float ripple = waterGrain(vec2(crossFlow*5.+eddy,travel*9.-flowClock*16.+eddy*3.));
+          float foam = (1.-smoothstep(.4,3.6,travel))*(.35+.65*eddy);
+          float glint = smoothstep(.62,.92,ripple)*(.2+.8*eddy);
+          vec3 streamColor = mix(vec3(.024,.076,.09),vec3(.079,.18,.21),eddy);
+          streamColor += vec3(.48,.63,.68)*(foam+glint*.52);
+          diffuseColor.rgb = mix(diffuseColor.rgb,streamColor,depth*.82);
           film = max(film,depth);
         }
         diffuseColor.rgb *= 1. - .32 * wet - .16 * film;

@@ -34,3 +34,20 @@ export const runoffField = `
       (1.-smoothstep(.55,1.,band))*(1.-smoothstep(.2,.8,abs(p.y-source.y)));
   }
 `;
+
+// Value noise elongated along the flow. Wrap the moving coordinate so the
+// road clock can loop without a visible jump in the stream.
+export const waterNoise = `
+  float waterHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    q += dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float waterGrain(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    float a = mod(i.y,60.), b = mod(i.y+1.,60.);
+    return mix(mix(waterHash(vec2(i.x,a)),waterHash(vec2(i.x+1.,a)),f.x),
+               mix(waterHash(vec2(i.x,b)),waterHash(vec2(i.x+1.,b)),f.x),f.y);
+  }
+`;
