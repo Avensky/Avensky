@@ -1,3 +1,4 @@
+import { ShoreSpray } from "./ShoreSpray";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
@@ -268,9 +269,9 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
   });
   // A single draw with a bounded vertex budget across the complete authored sea.
   const segments = Math.max(4, Math.min(80, Math.floor(Math.sqrt(96_000 / tiles.length))));
-  return <instancedMesh key={tiles.length} name="coastal-water" ref={mesh} args={[undefined, undefined, tiles.length]}>
+  return <><ShoreSpray level={level} /><instancedMesh key={tiles.length} name="coastal-water" ref={mesh} args={[undefined, undefined, tiles.length]}>
     <planeGeometry args={[1, 1, segments, segments]} />
     <shaderMaterial ref={material} uniforms={initialUniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}
       side={DoubleSide} fog />
-  </instancedMesh>;
+  </instancedMesh></>;
 }

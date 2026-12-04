@@ -224,7 +224,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         } : undefined}>
         <TerrainSurface item={item} wireframe={wireframe}/>
       </group>)}
-      {!!scenery.pines.length && <ScenicProps items={scenery.pines} pine onSelect={onSelect}/>}
+      {!!scenery.pines.length && <ScenicProps items={scenery.pines} pine live={live} onSelect={onSelect}/>}
       {!!scenery.rocks.length && <ScenicProps items={scenery.rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
       {detailed && objects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>

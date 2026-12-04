@@ -9,6 +9,10 @@ const step = 12;
 const cache = new WeakMap<MapSnapshot, Relief>();
 const key = (i: number, j: number) => i + j * 1_000_000;
 export class Relief {
+  location(k: number) {
+    const j = Math.round(k / 1_000_000);
+    return [(k - j * 1_000_000) * step, j * step];
+  }
   heights = new Map<number, number>();
   budget = 400_000;
 
