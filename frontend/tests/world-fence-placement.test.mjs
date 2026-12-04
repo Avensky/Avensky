@@ -226,7 +226,12 @@ test("private styles fit graded highway turns and fall back on edited walls",()=
     paintHighway(road,9);
     assert.deepEqual(road.parts[0],slab);
     assert.equal(road.parts.length,5);
-    assert.ok(road.parts.slice(1).every(p=>p.rise===slab.rise && !p.solid));
+    // The shorter center stripes must keep the deck's slope through the bend.
+    for (const stripe of road.parts.slice(1)) {
+      assert.equal(stripe.solid, false);
+      assert.equal(stripe.rise, slab.rise * stripe.size[0]);
+    }
+    assert.ok(road.parts[2].size[0] < slab.size[0]);
   }
   const saved=parseLayoutText(layoutJSON(doc));
   for(const style of ["A","B","C"]) {

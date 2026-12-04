@@ -100,7 +100,7 @@ export function paintHighway(road: LayoutObject, clearWidth=9) {
   for (const stripe of [-clearWidth/2+.2,-.12,.12,clearWidth/2-.2]) {
     const y = slab.size[1] + .018/road.size[1], h = .018/road.size[1];
     const ratio = Math.abs(stripe) > 1 ? 1 : center;
-    road.parts.push({ ...slab, rise:slab.rise && slab.rise*ratio, solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
+    road.parts.push({ ...slab, ...(slab.rise ? {rise:slab.rise*ratio} : {}), solid:false, color: Math.abs(stripe) > 1 ? "#e3e3d9" : "#e9b949",
       position: tilted ? [0,y,-stripe/width] : [stripe/width,y,0],
       size: tilted ? [ratio,h,.12/width] : [.12/width,h,ratio] });
   }
