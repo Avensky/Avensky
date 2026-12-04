@@ -173,6 +173,8 @@
 
 .radio-stations {
   display: grid;
+  max-height: 50dvh;
+  overflow-y: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   margin-top: 4px;
@@ -189,6 +191,10 @@
 }
 
 .radio-stations button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
   min-height: 34px;
   color: inherit;
   background: var(--app-raised, #142d36);

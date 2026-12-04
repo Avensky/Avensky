@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -32,7 +32,8 @@ export async function prepareRadio() {
         !/^[a-f0-9]{64}$/.test(entry.sha256) ||
         !entry.file.includes("-" + entry.sha256.slice(0, 12) + ".") ||
         !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 ||
-        !/^https:\/\/(?:wsos\.app\/media\/music\/[a-z0-9-]+\.m4a|files\.freemusicarchive\.org\/storage-freemusicarchive-org\/tracks\/[A-Za-z0-9_./-]+\.mp3)$/.test(entry.url)) {
+        (!/^radio-originals\/[a-z0-9-]+\.mp3$/.test(entry.url) &&
+         !/^https:\/\/(?:wsos\.app\/media\/music\/[a-z0-9-]+\.m4a|files\.freemusicarchive\.org\/storage-freemusicarchive-org\/tracks\/[A-Za-z0-9_./-]+\.mp3)$/.test(entry.url))) {
       throw new Error(`Invalid radio source: ${entry.file}`);
     }
   }
@@ -45,9 +46,13 @@ export async function prepareRadio() {
       if (await matches(destination, entry)) continue;
       const temporary = new URL(`${entry.file}.${process.pid}.partial`, audio);
       try {
-        await curl("curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https",
-          "--proto-redir", "=https", "--retry", "2", "--connect-timeout", "10", "--max-time", "90",
-          "--max-filesize", String(entry.bytes), "--output", fileURLToPath(temporary), entry.url]);
+        if (entry.url.startsWith("radio-originals/")) {
+          await copyFile(new URL(entry.url, manifest), temporary);
+        } else {
+          await curl("curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+            "--proto-redir", "=https", "--retry", "2", "--connect-timeout", "10", "--max-time", "90",
+            "--max-filesize", String(entry.bytes), "--output", fileURLToPath(temporary), entry.url]);
+        }
         if (!await matches(temporary, entry)) throw new Error("size or SHA-256 changed");
         await rename(temporary, destination);
       } catch (error) {

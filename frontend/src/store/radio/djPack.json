@@ -1,0 +1,334 @@
+{
+  "perreo": {
+    "signOn": [
+      ["Lola", "¡Perreo noventa y nueve punto siete! Si estás en un semáforo, baila de la cintura pa’ arriba."],
+      ["Bebo", "Lola tiene los mensajes, yo tengo el bajo. ¿Quién tiene las llaves de la cabina?"],
+      ["Lola", "En Perreo suena lo que tu ex aún tiene guardado en la playlist que hicieron juntos."],
+      ["Bebo", "Desde el puerto, con el aire dañado y el bajo al cien. ¡Esto es Perreo!"]
+    ],
+    "breaks": [
+      [
+        ["Lola", "La llamada número diez se lleva dos pases para el festival."],
+        ["Bebo", "Vamos por la once."],
+        ["Lola", "¿Y la diez?"],
+        ["Bebo", "Era mi casero. Colgué por instinto."]
+      ],
+      [
+        ["Bebo", "Tráfico en el malecón. Hay una fila de carros que no se mueve."],
+        ["Lola", "Bebo, esa es la exhibición de clásicos."]
+      ],
+      [
+        ["Lola", "La próxima va pa’ la gente que jura que ya llegó."],
+        ["Bebo", "Se escucha el portón del garaje abriendo en la nota de voz."]
+      ],
+      [
+        ["Bebo", "Nos patrocina Lavado El Pulpo. Ocho manos, cero preguntas."],
+        ["Lola", "¿Y mi antena?"],
+        ["Bebo", "Dije cero preguntas."]
+      ],
+      [
+        ["Lola", "¡Estreno mundial!"],
+        ["Bebo", "Esa la pusiste ayer."],
+        ["Lola", "¿Y en qué otro planeta la han puesto, Bebo?"]
+      ],
+      [
+        ["Bebo", "Parte del tiempo. Noventa por ciento de probabilidad de que llueva."],
+        ["Lola", "¿Según quién?"],
+        ["Bebo", "Acabo de encerar el carro."]
+      ],
+      [
+        ["Lola", "Un saludo al que pidió perreo lento para practicar estacionarse de reversa."],
+        ["Bebo", "Dale suave, que el poste no sigue el ritmo."]
+      ],
+      [
+        ["Bebo", "Se busca al dueño del carro gris. Se le quedaron las luces prendidas."],
+        ["Lola", "¿Cuál de los veinte?"],
+        ["Bebo", "El que alumbra, Lola."]
+      ],
+      [
+        ["Lola", "Nos llegó un audio de siete minutos. Dice que no le importa."],
+        ["Bebo", "Ponlo a doble velocidad, que sí le importa."]
+      ],
+      [
+        ["Bebo", "En la cabina hay un botón rojo que dice «aire». Llevo media hora dándole."],
+        ["Lola", "Por eso toda la ciudad te oyó ensayando cómo pedirle perdón."]
+      ]
+    ],
+    "reactions": {
+      "mission": [
+        ["Lola", "¡Trabajo hecho! Ahora sí puedes contestar el «¿cómo vas?» con una foto."],
+        ["Bebo", "Misión cumplida. El taller pone el café y yo pongo la próxima."],
+        ["Lola", "¡Se hizo! Esa vuelta que nadie quería hacer ya tiene quién la presuma."],
+        ["Bebo", "Un aplauso en la cabina. ¡Acabas de tachar lo más pesado de la lista!"]
+      ],
+      "win": [
+        ["Bebo", "¡Primer lugar! Pásame la repetición, que estaba gritándole a la pantalla."],
+        ["Lola", "Ganaste. Ahora sí, súbele. Esta vuelta de honor corre por cuenta de Perreo."],
+        ["Lola", "¡La de cuadros fue tuya! Tu club de fans acaba de ocupar las dos líneas."]
+      ],
+      "podium": [
+        ["Lola", "¡Al podio! Sonríe, que esa foto va pa’ la nevera de tu mamá."],
+        ["Bebo", "Te ganaste un puesto en el podio. Y yo perdí una apuesta en la cabina."]
+      ],
+      "finish": [
+        ["Bebo", "Cruzaste la meta. Si te preguntan, estabas estudiando al rival de cerca."],
+        ["Lola", "Se acabó la carrera. Respira, guarda la repetición y nos vemos en la revancha."]
+      ],
+      "dnf": [
+        ["Lola", "Se quedó pendiente esa bandera. Aquí te guardamos la canción de la revancha."],
+        ["Bebo", "Hoy tocó retirarse. A mí me han sacado de tres emisoras y mírame."]
+      ]
+    },
+    "calls": [
+      {
+        "title": "¿A quién le mandas flores? · La del jueves",
+        "lines": [
+          ["Lola", "Dani, te ganaste doce rosas. ¿Para quién y qué ponemos en la tarjeta?"],
+          ["Dani", "Para Gina. Ponle «El jueves se repite». Sin firma, porfa."],
+          ["Meli", "¿Y si le ponen «El viernes recoges tus cosas»? Soy Meli. Tu novia."],
+          ["Dani", "¿Meli? ¿Tú no estabas en clase de inglés?"],
+          ["Meli", "Sí. Hoy vimos el pasado. Tú y yo, por ejemplo."],
+          ["Bebo", "Dani, antes de que cuelgues…"],
+          ["Dani", "¡Tú cállate! A ti te dejaron en visto y llamaste a la compañía de teléfonos."],
+          ["Lola", "Y todavía tiene el número de reporte."],
+          ["Gina", "¿Ya puedo hablar? A mí me dijo que Meli era la profesora."]
+        ]
+      },
+      {
+        "title": "¿A quién le mandas flores? · Nivel avanzado",
+        "lines": [
+          ["Bebo", "Volvió Gina, la de las rosas del jueves. Gina, ¿qué pasó con Dani?"],
+          ["Gina", "Nos citó a las dos en el café. Dizque para aclarar las cosas."],
+          ["Dani", "Yo pedí dos mesas. ¡Ustedes las juntaron!"],
+          ["Meli", "¿Tú ibas a ir de mesa en mesa como el del pan?"],
+          ["Dani", "¡Lola, me dijiste que iba a hablar yo solo!"],
+          ["Lola", "Eso me dijiste tú de Meli y de Gina. Estamos a mano."],
+          ["Gina", "Meli y yo nos fuimos a bailar. Dani, te dejamos pagado el café."],
+          ["Meli", "El pan no. Ese era de la otra mesa."]
+        ]
+      },
+      {
+        "title": "¿A quién le mandas flores? · El taller",
+        "lines": [
+          ["Bebo", "Rafa, ramo gratis con entrega hoy. ¿A dónde lo mandamos?"],
+          ["Rafa", "A Paola, al taller. Que diga «Gracias por guardar el secreto»."],
+          ["Bebo", "¿Al taller de la esquina del malecón, el del portón azul?"],
+          ["Iris", "¡Rafa! ¿La misma Paola que me dijo que el carro no tenía arreglo?"],
+          ["Rafa", "Iris, por favor, no vayas al taller."],
+          ["Iris", "Pues abre el portón, que estoy afuera."],
+          ["Paola", "Bebo, te voy a cobrar la pintura si esta señora me tumba el portón."],
+          ["Bebo", "¿Por qué a mí?"],
+          ["Paola", "¡Porque tú le diste la dirección al aire, animal!"]
+        ]
+      },
+      {
+        "title": "¿A quién le mandas flores? · La visera",
+        "lines": [
+          ["Lola", "Iris, ayer casi entraste al taller con todo y portón. ¿Qué había adentro?"],
+          ["Iris", "El carrito de mi papá. Rafa y Paola llevaban seis meses restaurándolo."],
+          ["Rafa", "¡Era sorpresa! ¿Todavía quieres que te devuelva las llaves del apartamento?"],
+          ["Iris", "No, mi amor. Pero explícame el arete que encontré en mi asiento."],
+          ["Rafa", "¡Otra vez! Paola, díselo tú."],
+          ["Paola", "Iris, baja la visera del copiloto."],
+          ["Iris", "El otro arete… «Póntelos, mija. Hoy manejas tú». Es la letra de mi papá."],
+          ["Bebo", "Lola, pon música. Yo no puedo leer eso en voz alta."]
+        ]
+      },
+      {
+        "title": "¿A quién le mandas flores? · El copiloto",
+        "lines": [
+          ["Lola", "Mar, tenemos un ramo para esa persona que siempre va contigo."],
+          ["Mar", "Para Fer. Ponle «Mi copiloto favorito». Que llegue antes de las ocho."],
+          ["Álex", "¿Fer? ¿El que según tú ni sabe manejar?"],
+          ["Mar", "¡Precisamente, Álex! Por eso va de copiloto."],
+          ["Álex", "¡El sábado me dejaste esperando dos horas en el muelle!"],
+          ["Mar", "Tú dijiste «vamos viendo». Pues fui viendo a Fer."],
+          ["Bebo", "A ver, uno a la vez…"],
+          ["Álex", "¡Tú ni te metas! Yo te compré ese carro y todavía me debes el repuesto."]
+        ]
+      },
+      {
+        "title": "¿A quién le mandas flores? · La refacción",
+        "lines": [
+          ["Lola", "Tenemos a Mar, a Álex y al famoso Fer. Bebo se encerró en el baño."],
+          ["Fer", "Álex, ¿tu carro es el rojo que hace ruido cuando dobla a la derecha?"],
+          ["Álex", "Sí. ¿También te subiste a mi carro?"],
+          ["Fer", "Soy el mecánico. El repuesto llegó en abril. Bebo nunca pasó a pagarlo."],
+          ["Mar", "¿Ves? Llevas meses peleando con el hombre equivocado."],
+          ["Álex", "Mar, corazón, ¿me llevas al taller?"],
+          ["Mar", "Vamos viendo."],
+          ["Bebo", "¿Se oye hasta acá adentro?"],
+          ["Lola", "El micrófono es inalámbrico, campeón."]
+        ]
+      }
+    ]
+  },
+  "la-desvelada": {
+    "signOn": [
+      ["Chayo", "La Desvelada, ciento cuatro punto cinco. Si ya te dio el alba, mínimo que te dé con música."],
+      ["Neto", "Aquí anda el Neto con la Chayo. Puro requinto pa’ la vuelta larga por el malecón."],
+      ["Chayo", "Esta es La Desvelada. Aquí hasta los que dicen «ya la superé» se saben la segunda voz."],
+      ["Neto", "Prendieron las luces del muelle. Nos toca el turno a los que no tenemos sueño."]
+    ],
+    "breaks": [
+      [
+        ["Neto", "Me piden un corrido para el compa del carro bajito."],
+        ["Chayo", "Échate dos. Todavía no termina de pasar el tope."]
+      ],
+      [
+        ["Chayo", "Llegó una dedicatoria anónima. «Para Lupita, de parte del que tú ya sabes»."],
+        ["Neto", "¿Y esa lista qué es?"],
+        ["Chayo", "Los que hablaron a preguntar si eran ellos."]
+      ],
+      [
+        ["Neto", "La hora exacta se la da Relojería El Güero."],
+        ["Chayo", "¿Y qué hora es?"],
+        ["Neto", "Le quedamos a deber. Trae el mío en reparación."]
+      ],
+      [
+        ["Chayo", "Reporte vial. Hay neblina en el puerto."],
+        ["Neto", "Eso es humo del puesto de asada."],
+        ["Chayo", "Entonces hay dos de harina y uno de maíz. Ahí te encargo."]
+      ],
+      [
+        ["Neto", "Se regalan dos boletos pa’ primera fila. Nomás díganme el nombre de mi primer grupo."],
+        ["Chayo", "Los Inafinados del Norte."],
+        ["Neto", "¡Tú no participas!"]
+      ],
+      [
+        ["Chayo", "Un saludo pa’ los del turno de noche. Ya salió el café."],
+        ["Neto", "¿Y el pan?"],
+        ["Chayo", "También salió. Te vi salir con la bolsa."]
+      ],
+      [
+        ["Neto", "Me pidió espacio y se lo di."],
+        ["Chayo", "¿Cuánto?"],
+        ["Neto", "Dos cajones. Y todavía me rayó la puerta."]
+      ],
+      [
+        ["Chayo", "Patrocina este bloque Grúas El Compadre. Te recogen a la hora que sea."],
+        ["Neto", "¿Y si ando bien?"],
+        ["Chayo", "Pues te recogen el carro. A ti qué."]
+      ],
+      [
+        ["Neto", "Dicen que al requinto le hace falta sentimiento."],
+        ["Chayo", "Enséñale cuánto llegó de luz. Ahorita llora."]
+      ],
+      [
+        ["Chayo", "Neto se aprendió esta de oído."],
+        ["Neto", "¿La canto?"],
+        ["Chayo", "Mejor te la ponemos. Pa’ qué nos arriesgamos."]
+      ]
+    ],
+    "reactions": {
+      "mission": [
+        ["Chayo", "¡Chamba cumplida! Ahora sí, esa llamada que dice «¿ya quedó?» da gusto contestarla."],
+        ["Neto", "Salió el jale, compa. Que entre el requinto, que ya se lo ganó."],
+        ["Chayo", "Palabra dada, palabra cumplida. De eso sí se acuerda la gente del puerto."],
+        ["Neto", "Ya quedó el pendiente. Dedícate la que sigue, que hoy sí te la rifaste."]
+      ],
+      "win": [
+        ["Neto", "¡Ganaste! Se me fue el café encima de la consola y ni me dolió."],
+        ["Chayo", "Primer lugar. Ve a saludar a los del taller, que te andan pitando desde la reja."],
+        ["Neto", "¡Esa bandera fue pa’ ti! Que alguien le avise a mi compadre, que ya me debe la cena."]
+      ],
+      "podium": [
+        ["Chayo", "Te subiste al podio. Nomás no le hagas caso al fotógrafo que pide otro brinquito."],
+        ["Neto", "¡Hay podio! Deja tantito espacio en la repisa del taller, que van a caer más."]
+      ],
+      "finish": [
+        ["Neto", "Llegaste a la meta. Ahora sí, cuéntame en cuál curva se te fue la buena."],
+        ["Chayo", "Se cerró la carrera. La próxima vez les vas a reconocer hasta el ruido del motor."]
+      ],
+      "dnf": [
+        ["Chayo", "No se pudo terminar hoy. Guarda el casco, que todavía tiene muchas vueltas por dar."],
+        ["Neto", "Tocó volver antes de la meta. Préstame la llave del diez y a ver qué traemos."]
+      ]
+    },
+    "calls": [
+      {
+        "title": "La Güera del turno de noche",
+        "lines": [
+          ["Neto", "De parte de Tavo, del taller del muelle, para su Güera. ¿Qué le ponemos, compa?"],
+          ["Tavo", "La que sea. Que sepa que anoche me dejó temblando hasta las rodillas."],
+          ["Chayo", "Qué puntería, Tavo. Tu esposa acaba de marcar para vender unas bocinas."],
+          ["Maru", "¿Cuál Güera, Gustavo?"],
+          ["Tavo", "Mi amor, tú sabes que en el taller le decimos la Güera a la grúa…"],
+          ["Maru", "¡Yo le puse el apodo, baboso! ¡La grúa lleva quince días sin motor!"],
+          ["Neto", "A lo mejor por eso le temblaban las rodillas. Le tocó empujar."],
+          ["Maru", "¡Y tú cállate, Neto, que todavía me debes dos servicios de grúa!"],
+          ["Chayo", "Maru, tengo a una Güera en la otra línea. Ésta sí arrancó."]
+        ]
+      },
+      {
+        "title": "Grúas Maru",
+        "lines": [
+          ["Chayo", "Seguimos con Tavo, su esposa Maru y la Güera. Güera, ¿tú sabías de Maru?"],
+          ["Güera", "¡Claro! Grúas Maru. Me dijo que así se llamaba el negocio por su abuelita."],
+          ["Maru", "¿Abuelita? ¡Tengo treinta y dos, desgraciado!"],
+          ["Tavo", "A ver, Maru, si me dejas explicar lo de mi abuelita…"],
+          ["Güera", "¡A mí explícame por qué traes mi foto en el celular con el nombre de «Refacciones»!"],
+          ["Neto", "Una por una, por favor. Tavo, ¿qué tienes que decir?"],
+          ["Tavo", "¿Me pueden sacar del aire?"],
+          ["Chayo", "Ya te saqué, mijo. Maru, ¿en cuánto las bocinas?"],
+          ["Maru", "Pa' la Güera, gratis. Si abre la cajuela, ahí están. Anda en mi carro."]
+        ]
+      },
+      {
+        "title": "La sorpresa en la guantera",
+        "lines": [
+          ["Chuy", "Neto, pon la que bailamos en la graduación. Vero, abre la guantera, mi amor."],
+          ["Vero", "Ay, Chuy. ¿La cajita de terciopelo?"],
+          ["Neto", "¡Paren la música! Tengo años esperando que alguien diga que sí en este programa."],
+          ["Vero", "¿Qué chingados hace aquí la llave de mi carro?"],
+          ["Chuy", "Es que anoche, saliendo del malecón, yo…"],
+          ["Vero", "¡Me juraste que se te había caído al mar!"],
+          ["Chuy", "¡Déjame acabar! ¡La llave sí la encontré! ¡Lo otro no!"],
+          ["Chayo", "Neto, no llores todavía. A lo mejor nomás perdió el control del portón."],
+          ["Vero", "Ahorita vuelvo. Le voy a hablar a mi hermano. Sigue allá abajo con el visor."]
+        ]
+      },
+      {
+        "title": "El buzo pide otra",
+        "lines": [
+          ["Chayo", "Volvió Vero, la de la llave. ¿Ya salió tu hermano del agua?"],
+          ["Beto", "Sí, Chayo. Aquí estoy. ¿Quién dijo que en el malecón no había anillos?"],
+          ["Chuy", "¡Ése es! ¡Se me cayó cuando saqué la llave!"],
+          ["Vero", "¿Y por qué fregados no me dijiste que buscábamos un anillo?"],
+          ["Chuy", "¡Porque era sorpresa, Verónica!"],
+          ["Beto", "Pues sí se va a sorprender. Por dentro dice «Lupita, 1986»."],
+          ["Neto", "¡Chuy, por lo que más quieras, dime que Lupita es tu mamá!"],
+          ["Chuy", "¡Es mi mamá! ¡Beto, pásame el anillo!"],
+          ["Beto", "Te lo paso en cuanto me pagues las aletas. Y ponme una de divorciados, Neto."]
+        ]
+      },
+      {
+        "title": "La cortinilla de las doce",
+        "lines": [
+          ["Lili", "Le quiero dedicar a Neto la de «Ya estuvo bueno». A ver si ahora sí entiende."],
+          ["Neto", "Esa voz la conozco. ¿Lili? ¿Por fin me extrañas?"],
+          ["Lili", "¡Extraño poder ir a las tortillas sin oírme cortando contigo a todo volumen!"],
+          ["Chayo", "¿Tú eres la de «Neto, saca tus cosas y deja al perro»?"],
+          ["Lili", "¡Esa mera! Me dijeron que ya la habían quitado."],
+          ["Neto", "La quité de las mañanas, chiquita. A medianoche la pide mucho el trailero."],
+          ["Lili", "¡No me digas chiquita! Pon el audio completo, a ver si muy gallito."],
+          ["Chayo", "Lo tengo aquí. Dura cuatro minutos. ¿Por qué dice «Neto llorando, toma dos»?"]
+        ]
+      },
+      {
+        "title": "¿Me lo repites?",
+        "lines": [
+          ["Neto", "Lili, antes de que Chayo ponga la grabación, yo sí quería formar una familia."],
+          ["Lili", "¿Y por eso me pediste que repitiera la ruptura porque le entró ruido al micrófono?"],
+          ["Chayo", "¡Con razón sonó tan clarito el portazo!"],
+          ["Neto", "Bueno, pero el perro sí me extraña. Cada que paso por tu casa se asoma."],
+          ["Lili", "Se asoma porque traes arrastrando el mofle desde febrero."],
+          ["Chayo", "Lili, ¿qué quieres que pongamos a medianoche en lugar de tu voz?"],
+          ["Lili", "Graba esto. Neto, ya me voy a casar."],
+          ["Neto", "¿Cómo que te vas a…? Perdón, ¿me lo repites?"],
+          ["Lili", "¡Ni madres! Esta vez te quedaste sin cortinilla."]
+        ]
+      }
+    ]
+  }
+}

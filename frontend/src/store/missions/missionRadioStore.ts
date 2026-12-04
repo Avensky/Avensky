@@ -6,6 +6,7 @@ export type MissionRadioNotice = {
   title: string;
   message: string;
   kind: "briefing" | "complete" | "update";
+  raceResult?: "win" | "podium" | "finish" | "dnf";
   source?: "ctf" | "quest" | "uri";
 };
 export const useMissionRadioStore = create<{
@@ -31,6 +32,8 @@ export const useMissionRadioStore = create<{
       title: notice.title.slice(0, 100),
       message: notice.message.slice(0, 240),
       kind: notice.kind,
+      ...(notice.kind === "complete" && notice.raceResult && ["win", "podium", "finish", "dnf"].includes(notice.raceResult)
+        ? { raceResult: notice.raceResult } : {}),
       ...(notice.source ? { source: notice.source } : {}),
     };
     set((state) =>

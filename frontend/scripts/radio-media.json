@@ -262,5 +262,65 @@
     "url": "https://wsos.app/media/music/basement-tape-cipher.m4a",
     "sha256": "a785a82b4c4020af89fd61a56aee1a0f5e8adc63e60d3fb906ae1ce785d3d649",
     "bytes": 812342
+  },
+  {
+    "file": "escapada-e1a889db8373.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/e9XxUl5gCqTzMRIREXHtMtc0aiIovSbftnvKUUUu.mp3",
+    "sha256": "e1a889db83739e251101393f27eb3354765d46be612e4ce6c73ad41a01eab710",
+    "bytes": 7267610
+  },
+  {
+    "file": "la-discoteca-9f3d5df1ed1a.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/mpFF4zzTomIPodjZrl3iK0E32WiWXVkguTP7go5l.mp3",
+    "sha256": "9f3d5df1ed1abc62ac0520725d3a33994faa35731f97ff51e2b973d06578fe56",
+    "bytes": 3059732
+  },
+  {
+    "file": "honey-1-446d35dc0a04.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/T9ngrGLQrlvXLdxPWf8B0MT2Tn9Fwlf7RxuDb1vH.mp3",
+    "sha256": "446d35dc0a04d034a6b91c0430c2dfd38426f20fcbc8b2f5b061bec943d9e5d4",
+    "bytes": 9557062
+  },
+  {
+    "file": "dont-worry-1-dfd59b994785.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/Vpa1uz165pVM5fpaCpS8HzSNMPHGE9iEQwx3o8I3.mp3",
+    "sha256": "dfd59b9947857245af5e45c9ace3d904cdb6638e708458f250bcf489659abc97",
+    "bytes": 2294870
+  },
+  {
+    "file": "pasion-hermosa-346e3fabdc98.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/lVlXBWWSCliOmoImlLyIx6xtm03L95EykpWn4nad.mp3",
+    "sha256": "346e3fabdc98dac5bc5d153b906f13a4ba452510475cdf42c8ab7a717c8d7299",
+    "bytes": 5954227
+  },
+  {
+    "file": "bloom-3-e3f21b249d2e.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/gmdAAhI6s9FLrjtdFf27gnbdJ82VCiqc9UGGsHFs.mp3",
+    "sha256": "e3f21b249d2e74e8a1813a8c566d8f4a461780cdd10c94f1fff9c38a11fb2ec1",
+    "bytes": 3671840
+  },
+  {
+    "file": "mirage-2-f1c93734be2b.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/EiYrkQsmps6mz725q1Tm06iNmsbVYRQC6cN544se.mp3",
+    "sha256": "f1c93734be2b5417fc8b8c4deb10648434e12c9d93c07c995b4b048fb0285d9c",
+    "bytes": 8858049
+  },
+  {
+    "file": "margaritas-64c82f74518f.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/3BFMoiKHGswXlIc5BoViBgQ0R8nujsm8nBNSNz7W.mp3",
+    "sha256": "64c82f74518f7fe0b66c1fe727f59446be51d6ef318bab307eee269ec01ac472",
+    "bytes": 7199965
+  },
+  {
+    "file": "luces-del-malecon-29d22e7d5fd7.mp3",
+    "url": "radio-originals/luces-del-malecon.mp3",
+    "sha256": "29d22e7d5fd77423f209b47612fc7a5a0346fc89e8916074bf0d532f63237ebc",
+    "bytes": 2117109
+  },
+  {
+    "file": "la-curva-del-muelle-7cbd37141ebd.mp3",
+    "url": "radio-originals/la-curva-del-muelle.mp3",
+    "sha256": "7cbd37141ebd98855aad43f6eb3a4491fe16c525e48fccac896cd242b9b7f9ce",
+    "bytes": 2122857
   }
 ]
