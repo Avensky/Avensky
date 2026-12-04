@@ -84,6 +84,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
     const { useUIStore: ui } = await load('store/menus/uiStore.ts');
     const { useNetworkStore: network } = await load('store/session/networkStore.ts');
     const { useGameStore: game } = await load('store/presentation/gameStore.ts');
+    const { watchRecoveryCamera, useRecoveryCameraStore: recoveryCamera } = await load('components/camera/recoveryCamera.ts');
     const { usePreferencesStore: prefs, DEFAULT_PREFERENCES, DEFAULT_HUD_GROUPS } = await load('store/preferences/index.ts');
     const { useVehicleConfigStore: config } = await load('store/session/vehicleConfigStore.ts');
     const { updateVehicleTelemetry, useVehicleTelemetryStore: telemetry } = await load('store/telemetry/vehicleTelemetryStore.ts');
@@ -140,10 +141,12 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       }, h(DrivingHUD)));
     });
     t.beforeEach(async () => act(async () => {
+      delete entity.health;
       root.render(null); owner?.dispose(); owner = bindDriverCockpit('driver', {wheel:true,instruments:true,stalks:true,console:true});
       input.getState().resetWorldControls();
       input.getState().setInput({ vehicleMask: entity.vehicle_mask });
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
+      network.setState({room_id:0});
       cockpitView.setState({ integrated: true, centerConsole: true, consoleTab: 'nav', gaugePlacement: 'console' });
       game.setState({ editor: false, camera: 'FIRST_PERSON' });
       prefs.getState().update({ ...DEFAULT_PREFERENCES, steeringTravel: 1, researchHud: true,
@@ -152,6 +155,85 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
           minimap: true, display: true, climate: true, missions: true } });
       fresh(); owner.update(true, targets()); cameraEvents = 0;
     }));
+
+    await t.test('temporary recovery keeps HUD owners and never mounts a fallback cockpit during exterior orbit', async () => {
+      await render();
+      const hud = document.querySelector('.driving-hud'), dock = document.querySelector('.drive-dock');
+      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor'), null);
+      entity.health = {hp:0,max_hp:100,defeated:true,respawn_remaining_s:12};
+      await act(async () => { fresh(); owner.update(false, {}); });
+      assert.equal(document.querySelector('.driving-hud'), hud, 'recovery retains the existing HUD owner');
+      assert.equal(document.querySelector('.drive-dock'), dock, 'the physical input owner is retained while hidden');
+      assert.equal(hud.dataset.recovering, 'true');
+      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null,
+        'leaving the native camera cannot mount the retired controls at impact');
+      assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null,
+        'recovery does not build the floating map or load cabin widgets');
+      assert.equal(document.querySelector('.world-cockpit-controls'), null, 'live projected hit targets release their ownership');
+      entity.health.respawn_remaining_s = 0;
+      await act(async () => fresh());
+      assert.equal(hud.dataset.recovering, 'true', 'zero timer remains a temporary recovery state');
+      entity.health = {...entity.health,hp:100,defeated:false};
+      await act(async () => fresh());
+      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null,
+        'the recovered health packet cannot flash a legacy cockpit before its first projected frame');
+      assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null);
+      await act(async () => owner.update(true, targets()));
+      assert.equal(document.querySelector('.driving-hud'), hud);
+      assert.equal(document.querySelector('.drive-dock'), dock);
+      assert.equal(hud.dataset.recovering, 'false');
+      assert.ok(document.querySelector('.world-cockpit-wheel'));
+      await act(async () => owner.update(false, {}));
+      assert.ok(document.querySelector('[data-dashboard-fallback]'), 'an ordinary live camera change can still use its normal dashboard');
+    });
+
+    await t.test('incomplete same-session recovery snapshots keep the native HUD family until confirmed alive', async () => {
+      await render();
+      const hud = document.querySelector('.driving-hud'), utilities = document.querySelector('.hud-utilities');
+      const legacy = '[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback], [data-floating-map], [data-floating-radio="true"], .hud-climate';
+      let stop;
+      try {
+        await act(async () => { stop = watchRecoveryCamera(); });
+        entity.health = {hp:0,max_hp:100,defeated:true,respawn_remaining_s:9};
+        await act(async () => { fresh(); owner.update(false, {}); });
+        assert.equal(game.getState().camera, 'DEFAULT');
+        const health = entity.health;
+        delete entity.health;
+        await act(async () => fresh());
+        assert.equal(hud.dataset.recovering, 'true', 'missing health is not recovery');
+        assert.equal(document.querySelector(legacy), null);
+        await act(async () => {
+          network.getState().setSnapshot({tick:++tick,entities:[]}, performance.now());
+          owner.dispose();
+        });
+        assert.equal(hud.dataset.recovering, 'true', 'missing entity retains the valid recovery session');
+        assert.equal(document.querySelector(legacy), null);
+        entity.health = health;
+        await act(async () => fresh());
+        assert.equal(document.querySelector('.driving-hud'), hud);
+        assert.equal(document.querySelector('.hud-utilities'), utilities);
+        assert.equal(document.querySelector(legacy), null);
+        await act(async () => { owner = bindDriverCockpit('driver', {wheel:true,instruments:true,stalks:true,console:true}); });
+        entity.health = {...health,hp:100,defeated:false};
+        await act(async () => fresh());
+        assert.equal(hud.dataset.recovering, 'false');
+        assert.equal(game.getState().camera, 'FIRST_PERSON');
+        assert.equal(document.querySelector(legacy), null, 'native projection may arrive one frame after explicit recovery');
+        await act(async () => owner.update(true, targets()));
+        assert.ok(document.querySelector('.world-cockpit-wheel'));
+      } finally {
+        await act(async () => { stop?.(); recoveryCamera.setState({session:null}); });
+      }
+    });
+
+    await t.test('joining an already disabled vehicle does not load a hidden legacy wheel', async () => {
+      entity.health = {hp:0,max_hp:100,defeated:true,respawn_remaining_s:5};
+      await act(async () => owner.update(false, {}));
+      await render();
+      assert.equal(document.querySelector('.driving-hud').dataset.recovering, 'true');
+      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null);
+      assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null);
+    });
 
     await t.test('selecting the projected wiper stalk opens its existing page without steering or camera events', async () => {
       await render();

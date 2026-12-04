@@ -37,6 +37,12 @@ import { RoadInstances, RoadModel } from "../roads/RoadMeshes";
 import { localBounds } from "../roads/layoutSnapping";
 import { useEditorPreferences } from "../state/editorPreferences";
 import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
+import { createInstanceVisibility, createVisibleItemsSelector } from "./instanceVisibility";
+
+function useVisibleObjects(objects: LayoutObject[], hiddenIds?: ReadonlySet<string>) {
+  const select = useMemo(() => createVisibleItemsSelector<LayoutObject>(), []);
+  return select(objects, hiddenIds);
+}
 
 function useGeometries() {
   const geometries = useMemo(
@@ -63,6 +69,7 @@ function ShapeInstances({
   onSelect,
   glass = false,
   pavement = false,
+  hiddenIds,
 }: {
   glass?: boolean;
   pavement?: boolean;
@@ -70,11 +77,14 @@ function ShapeInstances({
   shape: LayoutPart["shape"];
   wireframe: boolean;
   onSelect?: (id: string) => void;
+  hiddenIds?: ReadonlySet<string>;
 }) {
   const mesh = useRef<InstancedMesh>(null),
     geometries = useGeometries();
+  const visibility = useRef<ReturnType<typeof createInstanceVisibility> | null>(null);
+  const tracksVisibility = hiddenIds !== undefined;
   useLayoutEffect(() => {
-    if (!mesh.current) return;
+    if (!mesh.current) { visibility.current = null; return; }
     const transform = new Object3D(),
       tint = new Color();
     items.forEach(({ item, part }, i) => {
@@ -88,11 +98,25 @@ function ShapeInstances({
       mesh.current!.setMatrixAt(i, transform.matrix);
       mesh.current!.setColorAt(i, tint.set(part.color ?? item.color));
     });
-    mesh.current.instanceMatrix.needsUpdate = true;
+    const matrixBuffer = mesh.current.instanceMatrix;
+    matrixBuffer.clearUpdateRanges();
+    // A same-size authored edit reuses this GPU buffer. Keep its full upload
+    // pending even if the visibility effect also changes a few slots this commit.
+    matrixBuffer.addUpdateRange(0, items.length * 16);
+    // Three clears ranges on updates, but its first bufferData upload leaves
+    // them pending. This attribute is owned here; acknowledge either upload.
+    matrixBuffer.onUpload(() => matrixBuffer.clearUpdateRanges());
+    matrixBuffer.needsUpdate = true;
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
     mesh.current.computeBoundingSphere();
-  }, [items]);
+    mesh.current.visible = true;
+    visibility.current = tracksVisibility
+      ? createInstanceVisibility(mesh.current, items.map(({ item }) => item.id)) : null;
+  }, [items, tracksVisibility]);
+  useLayoutEffect(() => {
+    visibility.current?.setHidden(hiddenIds);
+  }, [items, hiddenIds, tracksVisibility]);
   if (!items.length) return null;
   return (
     <instancedMesh
@@ -131,6 +155,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   wireframe = false,
   collisionOnly = false,
   onSelect,
+  hiddenIds,
 }: {
   objects: LayoutObject[];
   live?: boolean;
@@ -138,25 +163,40 @@ export const LayoutInstances = memo(function LayoutInstances({
   wireframe?: boolean;
   collisionOnly?: boolean;
   onSelect?: (id: string) => void;
+  hiddenIds?: ReadonlySet<string>;
 }) {
-  const props = useMemo(() => collisionOnly || wireframe ? [] :
-    objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]);
+  const visibleObjects = useVisibleObjects(objects, hiddenIds);
+  const props = useVisibleObjects(useMemo(() => collisionOnly || wireframe ? [] :
+    objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]), hiddenIds);
   const detailed=!wireframe && !collisionOnly;
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
   const kit=useTunnelKit(detailed && !lowDetail && objects.some(o=>o.piece==="excavated-tunnel-roof"));
-  const tunnels=useMemo(()=>kit?fitTunnel(kit,objects,exclude):null,[kit,objects,exclude]);
+  // Fitted lining needs every floor/roof/wall span for neighbor joins. Keep
+  // that complete subgroup stable when an unrelated rail is destroyed.
+  const tunnelObjects = useVisibleObjects(useMemo(() => objects.filter(o =>
+    o.piece === "excavated-road" || o.piece === "excavated-tunnel-roof" ||
+    o.piece === "excavated-retaining-wall"), [objects]), hiddenIds);
+  const tunnels=useMemo(()=>kit?fitTunnel(kit,tunnelObjects,exclude):null,[kit,tunnelObjects,exclude]);
   useEffect(()=>()=>tunnels?.geometry.dispose(),[tunnels]);
   const fences = useFenceKit(detailed && !lowDetail && objects.some(o=>isFence(o.piece)));
-  const scenery = useMemo(() => {
+  const scenerySources = useMemo(() => {
     const visible = objects.filter(o => o.id !== exclude && (!collisionOnly || o.solid));
     const decorative = detailed ? visible.filter(scenicProp) : [];
     return { terrain: visible.filter(o => o.terrain), pines: decorative.filter(o => o.piece === "scenic-pine"),
       rocks: decorative.filter(o => o.piece === "scenic-rock") };
   }, [objects, exclude, detailed, collisionOnly]);
-  const water = useMemo(() => live && detailed
+  const terrain = useVisibleObjects(scenerySources.terrain, hiddenIds);
+  const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
+  const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);
+  const water = useVisibleObjects(useMemo(() => live && detailed
     ? objects.filter(o => o.id !== exclude && o.piece === "coastal-water-visual")
-    : [], [objects, live, detailed, exclude]);
-  const buildings=useMemo(()=>detailed?objects.filter(o=>o.id!==exclude && o.piece==="coastal-building"):[],[objects,exclude,detailed]);
+    : [], [objects, live, detailed, exclude]), hiddenIds);
+  const buildings=useVisibleObjects(useMemo(()=>detailed?objects.filter(o=>o.id!==exclude && o.piece==="coastal-building"):[],[objects,exclude,detailed]), hiddenIds);
+  const fenceObjects = useVisibleObjects(useMemo(() => objects.filter(o => fences?.shapes.has(o.piece)), [objects, fences]), hiddenIds);
+  const kitObjects = useVisibleObjects(useMemo(() => objects.filter(o => kitAsset(o.piece)), [objects]), hiddenIds);
+  const roadObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.road), [objects]), hiddenIds);
+  const vehicleObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.vehicle), [objects]), hiddenIds);
+  const modelObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.model), [objects]), hiddenIds);
   const propFallback = useMemo(() => props.flatMap(item => item.parts.map(part => ({item,part}))), [props]);
   const items = useMemo(
     () =>
@@ -206,6 +246,12 @@ export const LayoutInstances = memo(function LayoutInstances({
     () => items.filter((i) => i.part.shape === "wedge"),
     [items],
   );
+  const buildingParts = useMemo(() => buildings.flatMap(item => item.parts.map(part => ({ item, part }))), [buildings]);
+  const buildingMeshes = useMemo(() => buildings.length > 0 &&
+    <HarborBuildingLods items={buildings} onSelect={onSelect}
+      renderProxy={hiddenIds => <ShapeInstances items={buildingParts} hiddenIds={hiddenIds}
+        shape="box" wireframe={false} onSelect={onSelect} />} />,
+  [buildings, buildingParts, onSelect]);
   return (
     <>
       {tunnels && tunnels.ends.length>0 && <mesh geometry={tunnels.geometry} name="Fitted road tunnels"
@@ -217,90 +263,90 @@ export const LayoutInstances = memo(function LayoutInstances({
         }:undefined}>
         <meshStandardMaterial vertexColors map={kit?.map??null} color={kit?.map?[6,6,6]:0xffffff} side={TunnelSides} roughness={.82}/>
       </mesh>}
-      {fences && <FenceInstances kit={fences} objects={objects} exclude={exclude} onSelect={onSelect}/>}
-      {scenery.terrain.map(item => <group key={item.id} position={item.position} scale={item.size}
+      {fences && <FenceInstances kit={fences} objects={fenceObjects} exclude={exclude} onSelect={onSelect}/>}
+      {terrain.map(item => <group key={item.id} position={item.position} scale={item.size}
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
         } : undefined}>
         <TerrainSurface item={item} wireframe={wireframe}/>
       </group>)}
-      {!!scenery.pines.length && <ScenicProps items={scenery.pines} pine live={live} onSelect={onSelect}/>}
-      {!!scenery.rocks.length && <ScenicProps items={scenery.rocks} pine={false} onSelect={onSelect}/>}
+      {!!pines.length && <ScenicProps items={pines} pine live={live} onSelect={onSelect}/>}
+      {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
-      {detailed && objects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
+      {detailed && visibleObjects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
       <ShapeInstances
         items={boxes}
         shape="box"
         wireframe={wireframe}
         onSelect={onSelect}
+        hiddenIds={hiddenIds}
       />
       {pavement.length > 0 && <ShapeInstances items={pavement} shape="box" wireframe={false}
-        onSelect={onSelect} pavement />}
-      {panes.length>0 && <ShapeInstances items={panes} shape="box" wireframe={false} glass onSelect={onSelect}/>}
+        onSelect={onSelect} hiddenIds={hiddenIds} pavement />}
+      {panes.length>0 && <ShapeInstances items={panes} shape="box" wireframe={false} glass onSelect={onSelect} hiddenIds={hiddenIds}/>}
       <ShapeInstances
         items={wedges}
         shape="wedge"
         wireframe={wireframe}
         onSelect={onSelect}
+        hiddenIds={hiddenIds}
       />
-      {!!decks.length && <ShapeInstances items={decks} shape="deck" wireframe={wireframe} onSelect={onSelect} />}
-      {live && objects.filter(o=>o.piece==="bridge-lever" && o.id!==exclude).map(o=><BridgeLever key={o.id} item={o}/>)}
-      {live && detailed && objects.filter(o => o.piece === 'excavated-waterfall' && o.id !== exclude).map(o => <ExcavatedWaterfall key={o.id} item={o} />)}
-      {live && objects.filter(o=>o.piece===LIFT && o.id!==exclude).map(o=><BridgeLeaf key={o.id} item={o} wireframe={wireframe}/> )}
-      {!collisionOnly && !wireframe && objects.filter(o=>o.piece===CARRIER && o.id!==exclude).map(o=>(
+      {!!decks.length && <ShapeInstances items={decks} shape="deck" wireframe={wireframe} onSelect={onSelect} hiddenIds={hiddenIds} />}
+      {live && visibleObjects.filter(o=>o.piece==="bridge-lever" && o.id!==exclude).map(o=><BridgeLever key={o.id} item={o}/>)}
+      {live && detailed && visibleObjects.filter(o => o.piece === 'excavated-waterfall' && o.id !== exclude).map(o => <ExcavatedWaterfall key={o.id} item={o} />)}
+      {live && visibleObjects.filter(o=>o.piece===LIFT && o.id!==exclude).map(o=><BridgeLeaf key={o.id} item={o} wireframe={wireframe}/> )}
+      {!collisionOnly && !wireframe && visibleObjects.filter(o=>o.piece===CARRIER && o.id!==exclude).map(o=>(
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{e.stopPropagation();onSelect(o.id);}:undefined}>
           <BigEDocked fallback={<group>{o.parts.map((p,i)=><mesh key={i} position={p.position} scale={p.size}>
             <boxGeometry/><meshStandardMaterial color={o.color}/></mesh>)}</group>}/>
         </group>
       ))}
-      {!collisionOnly && !wireframe && objects.filter(o=>o.piece===DESTROYER && o.id!==exclude).map(o=>(
+      {!collisionOnly && !wireframe && visibleObjects.filter(o=>o.piece===DESTROYER && o.id!==exclude).map(o=>(
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{if(e.button===0&&e.delta<5){e.stopPropagation();onSelect(o.id);}}:undefined}>
           <ArleighBurke fallback={<group>{o.parts.map((p,i)=><mesh key={i} position={p.position} scale={p.size}>
             <boxGeometry/><meshStandardMaterial color={o.color}/></mesh>)}</group>}/>
         </group>
       ))}
-      {!collisionOnly && !wireframe && objects.filter(o=>o.piece===HAWAII_DOCKED && o.id!==exclude).map(o=>(
+      {!collisionOnly && !wireframe && visibleObjects.filter(o=>o.piece===HAWAII_DOCKED && o.id!==exclude).map(o=>(
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{if(e.button===0&&e.delta<5){e.stopPropagation();onSelect(o.id);}}:undefined}>
           <HawaiiDocked fallback={<group>{o.parts.map((p,i)=><mesh key={i} position={p.position} scale={p.size}>
             <boxGeometry/><meshStandardMaterial color={o.color}/></mesh>)}</group>}/>
         </group>
       ))}
-      {!collisionOnly && !wireframe && objects.filter(o=>o.piece===LOUISIANA_DOCKED && o.id!==exclude).map(o=>(
+      {!collisionOnly && !wireframe && visibleObjects.filter(o=>o.piece===LOUISIANA_DOCKED && o.id!==exclude).map(o=>(
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{if(e.button===0&&e.delta<5){e.stopPropagation();onSelect(o.id);}}:undefined}>
           <LouisianaDocked fallback={<group>{o.parts.map((p,i)=><mesh key={i} position={p.position} scale={p.size}>
             <boxGeometry/><meshStandardMaterial color={o.color}/></mesh>)}</group>}/>
         </group>
       ))}
-      {detailed && objects.filter(o=>o.piece==="coastal-road" && o.id!==exclude).map(o=>
+      {detailed && visibleObjects.filter(o=>o.piece==="coastal-road" && o.id!==exclude).map(o=>
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{if(e.button===0&&e.delta<5){e.stopPropagation();onSelect(o.id);}}:undefined}>
           <HarborStreet item={o}/>
         </group>)}
-      {buildings.length>0 && <HarborBuildingLods items={buildings} onSelect={onSelect}
-        renderProxy={items=><ShapeInstances items={items.flatMap(item=>item.parts.map(part=>({item,part})))}
-          shape="box" wireframe={false} onSelect={onSelect}/>}/>}
+      {buildingMeshes}
       <StreetPropInstances objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} shape="box" wireframe={false} onSelect={onSelect}/>}/>
-      <KitInstances objects={objects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
+      <KitInstances objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
-        objects={objects}
+        objects={roadObjects}
         exclude={exclude}
         collisionOnly={collisionOnly}
         wireframe={wireframe}
         onSelect={onSelect}
       />
       <VehicleInstances
-        objects={objects}
+        objects={vehicleObjects}
         exclude={exclude}
         collisionOnly={collisionOnly}
         onSelect={onSelect}
       />
       <ModelInstances
-        objects={objects}
+        objects={modelObjects}
         exclude={exclude}
         collisionOnly={collisionOnly}
         wireframe={wireframe}

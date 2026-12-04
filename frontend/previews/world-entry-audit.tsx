@@ -35,6 +35,31 @@ import "../src/App.css";
 // No private source assets or generated captures belong in this checkout.
 const events: unknown[] = [];
 const options = new URLSearchParams(location.search);
+const deathAudit = options.has("death_audit");
+let probePhase = "world-loading", heartbeat = 0;
+const probeMarks = [{ phase: probePhase, at: performance.now() }];
+const heartbeats: number[] = [];
+const renderSamples: Record<string, unknown>[] = [];
+const longTasks: { at: number; duration: number }[] = [];
+const instanceWrites: Record<string, Record<string, { matrices: number; colors: number }>> = {};
+const originalSetMatrix = THREE.InstancedMesh.prototype.setMatrixAt, originalSetColor = THREE.InstancedMesh.prototype.setColorAt;
+const boundedPush = <T,>(items: T[], value: T, limit = 2400) => { if (items.length === limit) items.shift(); items.push(value); };
+const phaseAt = (at: number) => [...probeMarks].reverse().find(mark => mark.at <= at)?.phase ?? "world-loading";
+const longTaskObserver = deathAudit && PerformanceObserver.supportedEntryTypes.includes("longtask")
+  ? new PerformanceObserver(list => { for (const entry of list.getEntries())
+    boundedPush(longTasks, { at: entry.startTime, duration: entry.duration }, 500); }) : null;
+if (deathAudit) {
+  const wrote = (id: string, key: "matrices" | "colors") => {
+    const phase = instanceWrites[probePhase] ??= {};
+    const mesh = phase[id] ??= { matrices: 0, colors: 0 }; mesh[key]++;
+  };
+  THREE.InstancedMesh.prototype.setMatrixAt = function (index, matrix) { wrote(this.uuid, "matrices"); return originalSetMatrix.call(this, index, matrix); };
+  THREE.InstancedMesh.prototype.setColorAt = function (index, color) { wrote(this.uuid, "colors"); return originalSetColor.call(this, index, color); };
+  performance.setResourceTimingBufferSize(2000);
+  const beat = (at: number) => { boundedPush(heartbeats, at, 6000); heartbeat = requestAnimationFrame(beat); };
+  heartbeat = requestAnimationFrame(beat);
+  longTaskObserver?.observe({ type: "longtask", buffered: true });
+}
 const caughtErrors: { message: string; componentStack?: string | null }[] = [];
 const originalCatch = AssetBoundary.prototype.componentDidCatch;
 AssetBoundary.prototype.componentDidCatch = function (error, info) {
@@ -52,7 +77,7 @@ class AuditSocket {
   }
   open() { this.readyState = 1; this.onopen?.(); }
   close() { this.readyState = 3; this.onclose?.(); }
-  receive(packet: unknown) { this.onmessage?.({ data: JSON.stringify(packet) }); }
+  receive(packet: unknown) { if (this.readyState === AuditSocket.OPEN) this.onmessage?.({ data: JSON.stringify(packet) }); }
 }
 Object.assign(window, { WebSocket: AuditSocket });
 useGLTF.setDecoderPath("/draco/");
@@ -79,7 +104,8 @@ const social = { profile: { id: "local-audit-profile", name: "Audit Driver", act
   players: [], teammates: [], requests: [], groups: [], worlds: [], world_invites: [], maps: ["harbor_gate"],
   current_world_id: 7, limits: { active_worlds: 1, max_active_worlds: 10, active_players: 1, max_players: 24 } };
 let socket: AuditSocket;
-let tick = 0, weatherOffset = 0;
+let tick = 0, weatherOffset = 0, drift = 0, lastSnapshot = performance.now();
+let assetHealth: Record<string, number> | undefined;
 const start = performance.now();
 let latest: { scene: THREE.Scene; camera: THREE.Camera; renderer: THREE.WebGLRenderer } | undefined;
 let renderCount = 0;
@@ -88,12 +114,17 @@ const reveals: unknown[] = [];
 const coveredScenes = new WeakMap<THREE.Object3D, boolean>();
 const wheelHubs: { id: WheelId; anchor: THREE.Vector3 }[] = [];
 function snapshot() {
+  if (socket.readyState !== AuditSocket.OPEN) return;
+  const now = performance.now(), dt = Math.min(.25, Math.max(0, (now - lastSnapshot) / 1000));
+  lastSnapshot = now;
+  if (deathAudit && drift) entity = { ...entity, position: [entity.position[0], entity.position[1], entity.position[2] + drift * dt], speed: Math.abs(drift) };
   const position = new THREE.Vector3().fromArray(entity.position), rotation = new THREE.Quaternion().fromArray(entity.rotation);
   entity = { ...entity, wheels: wheelHubs.map(({ id, anchor }) => ({ id,
     position: anchor.clone().applyQuaternion(rotation).add(position).toArray(), rotation: rotation.toArray(),
     wheel_speed: 0, radius: .34, grounded: true })) };
   socket.receive({ type: "snapshot", world_id: 7,
-    data: { tick: ++tick, simulation_time_s: (performance.now() - start) / 1000 + weatherOffset, entities: [entity] } });
+    data: { tick: ++tick, simulation_time_s: (performance.now() - start) / 1000 + weatherOffset,
+      entities: [entity], ...(assetHealth ? { asset_health: assetHealth } : {}) } });
 }
 const originalRender = THREE.Scene.prototype.onBeforeRender;
 const originalAfterRender = THREE.Scene.prototype.onAfterRender;
@@ -105,6 +136,10 @@ THREE.Scene.prototype.onAfterRender = function (...args) {
   // camera, asset, scene or weather behavior is replaced by this audit option.
   if (options.has("sync_gpu") && renderer.getRenderTarget() === null && scene === latest?.scene)
     renderer.getContext().finish();
+  if (deathAudit && renderer.getRenderTarget() === null && scene === latest?.scene) {
+    const sample = renderSamples.at(-1);
+    if (sample?.render === renderCount) sample.finishedAt = performance.now();
+  }
 };
 THREE.Scene.prototype.onBeforeRender = function (...args) {
   const [renderer, scene, camera] = args;
@@ -116,6 +151,15 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
     const currentFrame = { render: renderCount, screen: ui.getState().screen,
       covered, mode: game.getState().camera, camera: camera.position.toArray(), body: [...entity.position],
       eye: readDriverEye(entity.id, "brz"), fullModel: useDriverCockpit.getState().instruments };
+    if (deathAudit) boundedPush(renderSamples, { at: performance.now(), phase: probePhase, render: renderCount,
+      scene: scene.uuid, cameraId: camera.uuid, roster: scene.getObjectByName("network-vehicle-roster")?.uuid,
+      drivers: scene.getObjectByName("occupied-gameplay-drivers")?.uuid,
+      avatar: scene.getObjectByName(`hub-avatar-${entity.id}`)?.uuid,
+      windshield: scene.getObjectByName("driver-windshield")?.uuid,
+      mode: currentFrame.mode, camera: currentFrame.camera, body: currentFrame.body,
+      tick: network.getState().tick, connected: network.getState().connected,
+      defeated: entity.health.defeated, covered, loading: ui.getState().isModeLoading,
+      overlay: ui.getState().overlay });
     if (frames.length < 12) frames.push(currentFrame);
     if (!covered && coveredScenes.get(scene) !== false) reveals.push(currentFrame);
     coveredScenes.set(scene, covered);
@@ -173,6 +217,21 @@ Object.assign(window, { audit: {
       savedCamera: useVehicleEditorStore.getState().cameras.brz ?? null,
       projection: camera instanceof THREE.PerspectiveCamera ? { fov: camera.fov, aspect: camera.aspect, view: camera.view } : null,
       health: me?.health, canDrive: canDrive(), input: input.getState().input,
+      connected: network.getState().connected, socketState: socket.readyState, tick: network.getState().tick,
+      identities: deathAudit ? { scene: scene?.uuid, camera: camera?.uuid,
+        roster: scene?.getObjectByName("network-vehicle-roster")?.uuid,
+        drivers: scene?.getObjectByName("occupied-gameplay-drivers")?.uuid, avatar: avatar?.uuid } : undefined,
+      layoutInstances: deathAudit ? (() => {
+        const instances: { id: string; count: number; geometry: string; matrixVersion: number }[] = [];
+        scene?.getObjectByName("authored-world")?.traverse(object => {
+          const mesh = object as THREE.InstancedMesh;
+          if (mesh.isInstancedMesh) instances.push({ id: mesh.uuid, count: mesh.count,
+            geometry: mesh.geometry.uuid, matrixVersion: mesh.instanceMatrix.version });
+        });
+        return instances;
+      })() : undefined,
+      assetHealth: deathAudit ? network.getState().snapshot?.asset_health : undefined,
+      cameraActionDisabled: document.querySelector<HTMLButtonElement>(".driving-camera-action")?.disabled,
       recovery: document.querySelector(".vehicle-defeated-banner")?.textContent ?? null,
       recoveryLabel: document.querySelector(".vehicle-defeated-banner [role=timer]")?.getAttribute("aria-label") ?? null,
       look: camera?.getWorldDirection(new THREE.Vector3()).toArray(),
@@ -193,6 +252,19 @@ Object.assign(window, { audit: {
         pixelRatio: latest.renderer.getPixelRatio(), synchronousGpu: options.has("sync_gpu") } };
   },
   view(value: "FIRST_PERSON" | "DEFAULT" | "GALLERY") { game.setState({ camera: value }); },
+  mark(phase: string) { if (deathAudit) { probePhase = phase; probeMarks.push({ phase, at: performance.now() }); } },
+  diagnostics() {
+    if (!deathAudit) return null;
+    return { marks: probeMarks, frames: renderSamples, heartbeats, longTasks, instanceWrites,
+      resources: performance.getEntriesByType("resource").map(value => {
+        const entry = value as PerformanceResourceTiming;
+        return { path: new URL(entry.name, location.href).pathname, phase: phaseAt(entry.startTime),
+          at: entry.startTime, duration: entry.duration, initiator: entry.initiatorType,
+          transferred: entry.transferSize, decoded: entry.decodedBodySize };
+      }) };
+  },
+  drift(value: number) { if (deathAudit) drift = Math.max(-2, Math.min(2, Number.isFinite(value) ? value : 0)); },
+  disconnect() { socket.close(); },
   openCamera() { ui.getState().openCockpit("camera"); },
   rain() {
     const now = (performance.now() - start) / 1000;
@@ -215,7 +287,8 @@ Object.assign(window, { audit: {
   // Replay the server's public defeat contract. This exercises the complete
   // production scene/UI lifecycle; it does not replace an actual Rapier impact
   // test or claim to reproduce a particular user's hardware crash.
-  impact() {
+  impact(destroyRail = false) {
+    if (deathAudit && destroyRail) assetHealth = { ...assetHealth, "harbor-38": 0 };
     entity = { ...entity, position: [-54, .43, -247], speed: 2, rpm: 0, condition: 0,
       vehicle_mask: entity.vehicle_mask & ~(VehicleFlags.ENGINE_ON | VehicleFlags.BOOST), player_mask: 0,
       health: { ...entity.health, hp: 0, defeated: true, disabled_reason: "combat",
@@ -227,6 +300,7 @@ Object.assign(window, { audit: {
     entity = { ...entity, health: { ...entity.health, respawn_remaining_s: Math.max(0, seconds) } }; snapshot();
   },
   respawn() {
+    drift = 0;
     entity = { ...entity, position: [-57.2, .43, -270], rotation: [0, 0, 0, 1], speed: 0,
       rpm: 900, gear: 1, fuel: 50, condition: 1, boost_fraction: 1, ultimate_fraction: 0,
       vehicle_mask: 97, player_mask: 0, cockpit_mask: 192, cabin_mask: 4100,
@@ -239,7 +313,8 @@ Object.assign(window, { audit: {
   reconnect() { socket.close(); login(); },
   remount() { disconnectRustServer(); ui.setState({ screen: "welcome" }); game.setState({ camera: "GALLERY" });
     setTimeout(login, 250); },
-  dispose() { clearInterval(timer); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
+  dispose() { clearInterval(timer); cancelAnimationFrame(heartbeat); longTaskObserver?.disconnect(); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
     THREE.Scene.prototype.onAfterRender = originalAfterRender;
+    if (deathAudit) { THREE.InstancedMesh.prototype.setMatrixAt = originalSetMatrix; THREE.InstancedMesh.prototype.setColorAt = originalSetColor; }
     AssetBoundary.prototype.componentDidCatch = originalCatch; },
 }, ready: true });

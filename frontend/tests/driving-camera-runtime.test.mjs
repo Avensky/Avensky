@@ -43,6 +43,7 @@ test("production driving camera follows a translated and rotated vehicle across 
     const { prepareLocalHeroSeat } = await vite.ssrLoadModule("/src/vehicles/drivers/localHeroSeat.ts");
     const { readDriverEye } = await vite.ssrLoadModule("/src/vehicles/drivers/driverEye.ts");
     const { usePreferencesStore: preferences } = await vite.ssrLoadModule("/src/store/preferences/preferencesStore.ts");
+    const recovery = await vite.ssrLoadModule("/src/components/camera/recoveryCamera.ts");
     const { useCameraAdjustmentStore: cameraAdjustment, beginCameraAdjustment, changeCameraPlacement,
       setCameraAdjustmentMode, cancelCameraAdjustment, saveCameraAdjustment, watchCameraAdjustment } =
       await vite.ssrLoadModule("/src/components/camera/cameraAdjustment.ts");
@@ -170,6 +171,20 @@ test("production driving camera follows a translated and rotated vehicle across 
     await act(async () => pointer("pointerup", 360, 200));
     await frames(180);
 
+    await t.test("a real disconnect cannot keep bare-canvas look input against the retained vehicle snapshot", async () => {
+      await act(async () => network.setState({ connected: false })); await frames(180);
+      const direction = store.getState().camera.getWorldDirection(new THREE.Vector3());
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 210); pointer("pointerup", 360, 210); });
+      await frames(30);
+      assert(direction.angleTo(store.getState().camera.getWorldDirection(new THREE.Vector3())) < 1e-5,
+        "offline retained scene is visible without retaining camera gesture ownership");
+      await act(async () => network.setState({ connected: true }));
+      // The shared physics timeline deliberately rejects the pre-disconnect
+      // snapshot until a fresh connected packet arrives.
+      await move({});
+      close(localEye(), eye, "reconnection keeps the active seat without replaying the rejected drag");
+    });
+
     const ordinaryFov = preferences.getState().fov;
     const draftEye = [eye[0] + .04, eye[1] + .08, eye[2] - .05];
     const draftDirection = profile => new THREE.Vector3(
@@ -291,6 +306,74 @@ test("production driving camera follows a translated and rotated vehicle across 
         .add(new THREE.Vector3().fromArray(entity.position)));
       assert(camera.quaternion.angleTo(expected.quaternion) < 1e-6, "chase has no residual saved roll");
     });
+    await t.test("defeat retains the camera instance, releases seat framing, and permits real touch and controller orbit until confirmed recovery", async () => {
+      await act(async () => { ui.setState({ overlay: null }); game.setState({ camera: "FIRST_PERSON" }); }); await frames();
+      const cameraId = store.getState().camera.uuid;
+      const savedProfile = { ...vehicleEditor.getState().cameras.brz };
+      await move({ health: { defeated: true, hp: 0, respawn_remaining_s: 12 } });
+      assert.equal(game.getState().camera, "DEFAULT");
+      assert.equal(recovery.useRecoveryCameraStore.getState().session.previousView, "FIRST_PERSON");
+      assert.equal(store.getState().camera.uuid, cameraId, "recovery reuses the same perspective camera");
+      assert(!store.getState().camera.view?.enabled, "the cabin's off-axis lens is cleared");
+      assert(store.getState().camera.position.distanceTo(new THREE.Vector3().fromArray(entity.position)) > 4);
+      const beforeDrag = store.getState().camera.position.clone();
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 210); });
+      await frames(30); await act(async () => pointer("pointerup", 360, 210)); await frames(60);
+      assert(beforeDrag.distanceTo(store.getState().camera.position) > 1, "real Drei touch orbit moves the eye around the wreck");
+
+      await act(async () => ui.setState({ overlay: "pause" })); await frames();
+      const pausedOffset = store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position));
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 360, 200); pointer("pointerup", 360, 200); });
+      await move({ position: entity.position.map(value => value + 5) }); await frames(30);
+      close(store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position)), pausedOffset.toArray(),
+        "a menu blocks gestures while the same orbit attachment follows a moving wreck");
+      await act(async () => ui.setState({ overlay: null })); await frames();
+      const beforeStick = store.getState().camera.position.clone();
+      recovery.setRecoveryOrbitInput(.8, -.2, .5); await frames(30);
+      recovery.releaseRecoveryOrbitInput(); await frames(60);
+      assert(beforeStick.distanceTo(store.getState().camera.position) > 1, "controller intent changes the actual orbit camera");
+      await move({ health: { defeated: true, hp: 0, respawn_remaining_s: 0 } });
+      assert.equal(game.getState().camera, "DEFAULT"); assert(recovery.useRecoveryCameraStore.getState().session);
+      await act(async () => recovery.recenterRecoveryCamera()); await frames();
+      await move({ position: [810, 6, -790], rotation: rotation(0, 1.2), health: { defeated: false, hp: 100 } });
+      assert.equal(recovery.useRecoveryCameraStore.getState().session, null);
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(store.getState().camera.uuid, cameraId);
+      close(localEye(), draftEye, "confirmed recovery restores the saved seat on its first frame");
+      assert.equal(store.getState().camera.view?.enabled, true);
+      assert.equal(store.getState().camera.fov, savedProfile.fov);
+      assert.deepEqual(vehicleEditor.getState().cameras.brz, savedProfile, "orbit never edits the persistent seat profile");
+    });
+    await t.test("missing local entity and health packets preserve the recovery orbit controller, camera and chosen view", async () => {
+      await move({ health: { defeated: true, hp: 0, respawn_remaining_s: 8 } });
+      await act(async () => { pointer("pointerdown", 250, 185); pointer("pointermove", 350, 215); pointer("pointerup", 350, 215); });
+      await frames(360);
+      const camera = store.getState().camera, controls = store.getState().controls;
+      const session = recovery.useRecoveryCameraStore.getState().session;
+      const position = camera.position.clone(), quaternion = camera.quaternion.clone(), target = controls.target.clone();
+      assert.equal(session.previousView, "FIRST_PERSON");
+      for (const entities of [[], [{ ...entity, health: undefined }]]) {
+        await act(async () => network.setState({ snapshot: { tick: ++snapshotTick, entities } }));
+        await frames(30);
+        assert.equal(recovery.useRecoveryCameraStore.getState().session, session, "an incomplete packet is still the same recovery");
+        assert.equal(store.getState().camera, camera);
+        assert.equal(store.getState().controls, controls, "a packet gap does not replace the orbit owner");
+        assert.equal(controls.enabled, false, "missing authoritative health suspends gestures");
+        close(camera.position, position.toArray(), "the chosen exterior eye stays in place during a packet gap");
+        close(controls.target, target.toArray(), "the orbit target does not reset to the origin");
+        assert(camera.quaternion.angleTo(quaternion) < 1e-5, "the chosen look direction remains unchanged");
+        assert.equal(game.getState().camera, "DEFAULT");
+        await move({}); await frames(30);
+        assert.equal(store.getState().controls, controls, "the same wreck resumes the same orbit controller");
+        assert.equal(controls.enabled, true);
+        close(camera.position, position.toArray(), "resuming the wreck does not recenter the chosen orbit");
+      }
+      await move({ health: { defeated: false, hp: 100 } });
+      assert.equal(recovery.useRecoveryCameraStore.getState().session, null);
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(store.getState().camera, camera);
+      close(localEye(), draftEye, "confirmed recovery still restores the saved driver eye");
+    });
     releaseAdjustmentWatch(); releaseAdjustmentWatch = undefined;
     await act(async () => {
       vehicleEditor.setState({ cameras: {} });
@@ -338,14 +421,43 @@ test("production driving camera follows a translated and rotated vehicle across 
       assert.equal(readDriverEye(entity.id, 'ae86'), undefined, 'the previous BRZ actor cannot supply another vehicle eye');
     });
     seated.stop(); seated = undefined;
-    await move({ position: [-1160, -3, 1420], rotation: rotation(.35, -2.4, 1.6), health: { defeated: true, last_damage_kind: "water" } });
-    await t.test("a rolling sinking wreck keeps its driver camera attached to the cabin", () => {
-      close(localEye(), ae86Eye, "driver eye follows wreck rotation while chase may retain an upright view");
+    await act(async () => world.setState({ map: {
+      layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },
+      authored_layout: { repeat: false, base: "replace", ground: false, objects: [
+        { id: "water", piece: "coastal-water-visual", position: [-1160, -.2, 1420], size: [100, .2, 100], yaw: 0 },
+        { id: "bed", piece: "harbor-seabed", position: [-1160, -10, 1420], size: [100, 1, 100], yaw: 0 },
+      ] },
+    } }));
+    await move({ position: [-1160, 3, 1420], rotation: rotation(.35, -2.4, 1.6), health: { defeated: true, last_damage_kind: "impact" } });
+    await t.test("a rolling sinking wreck retains its level exterior orbit through incomplete packets", async () => {
+      assert.equal(game.getState().camera, "DEFAULT");
+      const session = recovery.useRecoveryCameraStore.getState().session;
+      const controls = store.getState().controls;
+      const relative = store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position));
+      assert(relative.length() > 4);
+      await move({ position: [-1160, -4, 1420], rotation: rotation(.6, -2.4, 2), health: { defeated: true, last_damage_kind: "water" } });
+      assert.equal(recovery.useRecoveryCameraStore.getState().session, session, "water updates the existing recovery instead of starting a new orbit");
+      assert.equal(store.getState().controls, controls);
+      close(store.getState().camera.position.clone().sub(new THREE.Vector3().fromArray(entity.position)), relative.toArray(),
+        "orbit follows the sinking body without inheriting its roll");
+      const camera = store.getState().camera, position = camera.position.clone(), quaternion = camera.quaternion.clone();
+      assert(position.y < 0, "the displayed camera is below the water surface, above the seabed");
+      for (const entities of [[{ ...entity, health: { defeated: true } }], [{ ...entity, health: undefined }], []]) {
+        await act(async () => network.setState({ snapshot: { tick: ++snapshotTick, entities } }));
+        await frames(30);
+        assert.equal(recovery.useRecoveryCameraStore.getState().session, session);
+        assert.equal(store.getState().controls, controls);
+        assert.equal(store.getState().camera, camera);
+        close(camera.position, position.toArray(), "an incomplete sinking packet cannot lift the camera to the water surface");
+        assert(camera.quaternion.angleTo(quaternion) < 1e-5);
+        await move({});
+        close(camera.position, position.toArray(), "the returning wreck keeps the chosen underwater view");
+      }
     });
 
     // Remembered FIRST_PERSON does not imply that the driver owns this camera:
     // inspection and scope are earlier branches in the production owner tree.
-    await move({ position: [-1160, 2, 1420], rotation: rotation(0, 0), health: undefined });
+    await move({ position: [-1160, 2, 1420], rotation: rotation(0, 0), health: { defeated: false } });
     await act(async () => {
       world.setState({ map: {
         layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },

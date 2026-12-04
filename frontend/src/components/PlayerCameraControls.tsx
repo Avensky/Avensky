@@ -82,7 +82,9 @@ export function PlayerCameraControls({
     const unbind=bindCameraDrag(gl.domElement,{
       canDrag:()=> {
         const ui = useUIStore.getState(), scope = useCombatStore.getState().scope;
-        return enabled && (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&
+        const network = useNetworkStore.getState();
+        return enabled && network.connected && network.playerId === playerId && Boolean(network.getMe()) &&
+          (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&
           ui.screen === "sandbox" && !ui.isModeLoading && ui.overlay === "cockpit" && ui.cockpitTab === "camera"));
       },
       onActiveChange:active=>{looking.current=active;},

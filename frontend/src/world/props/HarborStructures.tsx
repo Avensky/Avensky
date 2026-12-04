@@ -177,12 +177,14 @@ export function HarborBuildings({
   items,
   onSelect,
   fallback,
+  keepEmptyFallback = false,
 }: {
   items: LayoutObject[];
   onSelect?: (id: string) => void;
   fallback: ReactNode;
+  keepEmptyFallback?: boolean;
 }) {
-  if (!items.length) return null;
+  if (!items.length) return keepEmptyFallback && !assetAvailable(HARBOR_FACADES) ? fallback : null;
   if (!assetAvailable(HARBOR_FACADES)) return fallback;
   return (
     <AssetBoundary fallback={fallback}>
@@ -193,8 +195,8 @@ export function HarborBuildings({
   );
 }
 
-// The far tier shares the authored silhouettes in one instanced draw. A small
-// hysteresis band avoids rebuilding material batches at the range boundary.
+// Both proxy tiers retain the full authored slots. The hysteresis band changes
+// only their visibility; the close model tier keeps its existing loading rules.
 export function HarborBuildingLods({
   items,
   onSelect,
@@ -202,7 +204,7 @@ export function HarborBuildingLods({
 }: {
   items: LayoutObject[];
   onSelect?: (id: string) => void;
-  renderProxy: (items: LayoutObject[]) => ReactNode;
+  renderProxy: (hiddenIds: ReadonlySet<string>) => ReactNode;
 }) {
   const [near, setNear] = useState<Set<string>>(() => new Set());
   const previous = useRef(near),
@@ -234,17 +236,18 @@ export function HarborBuildingLods({
     () => items.filter((i) => near.has(i.id)),
     [items, near],
   );
-  const far = useMemo(
-    () => items.filter((i) => !near.has(i.id)),
+  const farIds = useMemo(
+    () => new Set(items.filter((i) => !near.has(i.id)).map(item => item.id)),
     [items, near],
   );
   return (
     <>
-      {renderProxy(far)}
+      {renderProxy(near)}
       <HarborBuildings
         items={close}
         onSelect={onSelect}
-        fallback={renderProxy(close)}
+        fallback={renderProxy(farIds)}
+        keepEmptyFallback
       />
     </>
   );

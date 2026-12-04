@@ -19,6 +19,17 @@ component is available in World Builder's Vehicle Camera tab. See the
 [camera placement and impact audit](CAMERA_PLACEMENT_AUDIT.md), including the
 remaining portrait and crash-reproduction limits.
 
+If a collision disables your vehicle, the world stays in place while a temporary
+exterior camera lets you inspect the wreck. Drag to orbit and pinch/scroll to
+zoom; controller RS rotates and LB/RB zoom. Camera, C/F6 or View recenters it.
+The compact recovery message remains available with optional HUD widgets hidden.
+Zero on the countdown means waiting for a safe return, not permission to drive.
+The same vehicle's confirmed alive packet restores the prior view, including a
+saved first-person placement. Menus own camera input while open. A real lost
+connection still follows the separate reconnect flow. See the
+[world recovery audit](WORLD_RECOVERY_AUDIT.md) for measured impact rendering
+work and the remaining physical-device freeze investigation.
+
 ## Driving and getting out
 
 **Space is the normal brake; hold B for the e-brake.** On a standard controller,

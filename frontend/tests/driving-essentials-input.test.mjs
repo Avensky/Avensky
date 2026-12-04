@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 test("live driving essentials use the actual keyboard and controller routes", async t => {
   const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
   const old = new Map(), frames = new Map(), sent = [];
-  let serial = 0, vite, root, transport;
+  let serial = 0, vite, root, transport, stopRecovery;
   class TestSocket {
     static OPEN = 1; static CONNECTING = 0; static CLOSED = 3;
     readyState = 1;
@@ -59,11 +59,14 @@ test("live driving essentials use the actual keyboard and controller routes", as
     const { usePerformanceOverlayStore: recorder } = await load("performance/performanceOverlayStore.ts");
     const { activeMenuDevice, reportMenuDevice } = await load("controls/activeMenuDevice.ts");
     const camera = await load("controls/drivingCamera.ts");
+    const recovery = await load("components/camera/recoveryCamera.ts");
+    stopRecovery = recovery.watchRecoveryCamera();
     transport = await load("net/rustSocket.ts");
     const socket = transport.connectRustServer();
     const reset = async () => {
       await act(async () => {
         window.dispatchEvent(new window.Event("blur"));
+        network.setState({ connected: false });
         document.activeElement?.blur();
         pad.axes.fill(0); pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
         resetHub(); hubControls.resetHubControls();
@@ -73,7 +76,7 @@ test("live driving essentials use the actual keyboard and controller routes", as
         preferences.getState().update({ inputDevice: "browser", bindings: { ...DEFAULT_BINDINGS }, controllerDeadzone: .12, steeringSensitivity: 1, invertSteering: false });
         network.setState({ connected: true, playerId: "me", room_id: 4,
           snapshot: { received_at_ms: performance.now(), entities: [{ id: "me", kind: "vehicle", room_id: 4,
-            vehicle_id: "brz", position: [0, 1, 0], rotation: [0, 0, 0, 1], speed: 0 }] } });
+            vehicle_id: "brz", position: [0, 1, 0], rotation: [0, 0, 0, 1], speed: 0, health: { defeated: false, hp: 100 } }] } });
         world.setState({ map: { map_id: "harbor_gate" } });
         ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
         input.getState().releaseControls();
@@ -116,6 +119,67 @@ test("live driving essentials use the actual keyboard and controller routes", as
       await poll(); assert.equal(input.getState().input.steer, steer);
       await act(async () => game.getState().setRotatingCamera(1)); await poll();
       assert.equal(input.getState().input.throttle, throttle, "presentation changes do not disarm pedals");
+    });
+    await check("death keeps keyboard/View recenter and independent controller orbit while pedals remain neutral until rearmed", async () => {
+      await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+      const health = async value => act(async () => network.setState(state => ({ snapshot: { ...state.snapshot,
+        entities: state.snapshot.entities.map(entity => ({ ...entity, health: value })), received_at_ms: performance.now() } })));
+      await button(7, true); assert.equal(input.getState().input.throttle, 1);
+      pad.axes[2] = .7; pad.buttons[5] = { pressed: true, value: 1 };
+      await health({ defeated: true, hp: 0, respawn_remaining_s: 12 }); await poll();
+      assert.equal(game.getState().camera, "DEFAULT"); assert.equal(input.getState().input.throttle, 0);
+      assert.deepEqual(recovery.recoveryOrbitIntent, { yaw: 0, pitch: 0, zoom: 0 }, "held aim/fire must return neutral before becoming orbit/zoom");
+      pad.axes[2] = 0; pad.buttons[5] = { pressed: false, value: 0 }; await poll();
+      pad.axes[2] = .8; pad.axes[3] = -.3; await button(5, true);
+      assert.deepEqual(recovery.recoveryOrbitIntent, { yaw: .8, pitch: -.3, zoom: 1 });
+      assert.equal(input.getState().input.throttle, 0, "held RT cannot drive a recovering car");
+      await button(5, false);
+      const revision = recovery.useRecoveryCameraStore.getState().centerRevision;
+      await stroke("KeyC"); await stroke("F6"); await tap(8);
+      assert.equal(recovery.useRecoveryCameraStore.getState().centerRevision, revision + 3);
+      assert.equal(game.getState().camera, "DEFAULT", "recenter does not cycle the temporary recovery view");
+      await health({ defeated: true, hp: 0, respawn_remaining_s: 0 }); await poll();
+      assert(recovery.useRecoveryCameraStore.getState().session, "timer zero is still recovery");
+      await act(async () => ui.setState({ overlay: "pause" })); await poll();
+      assert.deepEqual(recovery.recoveryOrbitIntent, { yaw: 0, pitch: 0, zoom: 0 });
+      await act(async () => ui.setState({ overlay: null })); await poll();
+      assert.deepEqual(recovery.recoveryOrbitIntent, { yaw: 0, pitch: 0, zoom: 0 }, "closing a menu requires fresh camera-stick intent");
+      pad.axes[2] = pad.axes[3] = 0; await poll();
+      await health({ defeated: false, hp: 100 }); await poll();
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      assert.equal(input.getState().input.throttle, 0, "RT held through recovery stays disarmed");
+      await button(7, false); await button(7, true); assert.equal(input.getState().input.throttle, 1);
+    });
+    await check("missing recovery health or entity packets cannot cycle the view or rearm driving input", async () => {
+      await act(async () => game.setState({ camera: "FIRST_PERSON" }));
+      const wreck = { ...network.getState().getMe(), health: { defeated: true, hp: 0, respawn_remaining_s: 8 } };
+      const publish = async entities => {
+        await act(async () => network.setState(state => ({ snapshot: { ...state.snapshot, entities, received_at_ms: performance.now() } })));
+        await poll();
+      };
+      await button(7, true);
+      await publish([wreck]);
+      const session = recovery.useRecoveryCameraStore.getState().session;
+      const revision = recovery.useRecoveryCameraStore.getState().centerRevision;
+      for (const entities of [[{ ...wreck, health: undefined }], []]) {
+        await publish(entities);
+        assert.equal(camera.canCycleDrivingCamera(), false);
+        await stroke("KeyC"); await stroke("F6"); await tap(8);
+        await key("keydown", "KeyW"); await key("keydown", "KeyA");
+        await button(7, false); await button(7, true);
+        assert.equal(game.getState().camera, "DEFAULT", "incomplete recovery data cannot fall through to ordinary camera cycling");
+        assert.equal(recovery.useRecoveryCameraStore.getState().session, session);
+        assert.equal(recovery.useRecoveryCameraStore.getState().centerRevision, revision);
+        assert.equal(input.getState().input.throttle, 0, "even a fresh pedal press stays neutral during the gap");
+        assert.equal(input.getState().input.steer, 0, "keyboard driving remains neutral during the gap");
+        await key("keyup", "KeyW"); await key("keyup", "KeyA");
+      }
+      await publish([wreck]);
+      assert.equal(recovery.useRecoveryCameraStore.getState().session, session);
+      await publish([{ ...wreck, health: { defeated: false, hp: 100 } }]);
+      assert.equal(game.getState().camera, "FIRST_PERSON", "the saved driver view survives rejected camera actions");
+      assert.equal(input.getState().input.throttle, 0, "held pedals stay neutral after confirmed recovery");
+      await button(7, false); await button(7, true); assert.equal(input.getState().input.throttle, 1);
     });
     await check("physical keyup reaches its owner before a focused HUD swallows bubbling releases", async () => {
       const target = document.getElementById("hud-button");
@@ -240,6 +304,7 @@ test("live driving essentials use the actual keyboard and controller routes", as
       }
     });
   } finally {
+    await act(async () => stopRecovery?.());
     if (root) await act(async () => root.unmount());
     transport?.disconnectRustServer(); await vite?.close(); dom.window.close();
     for (const [key, value] of old) if (value) Object.defineProperty(globalThis, key, value); else delete globalThis[key];

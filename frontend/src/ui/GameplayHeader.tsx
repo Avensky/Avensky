@@ -9,6 +9,7 @@ import { useUIStore } from "../store/menus/uiStore";
 import { useGameStore } from "../store/presentation/gameStore";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { useTextKeyboardStore } from "../store/text/keyboardStore";
+import { hasRecoveryCamera, useRecoveryCameraStore } from "../components/camera/recoveryCamera";
 import "../game/welcome/welcomeScreen.css";
 import "./gameplayHeader.css";
 
@@ -19,7 +20,10 @@ export function GameplayHeader({ walking }: { walking: boolean }) {
   const camera = useGameStore(state => state.camera);
   const editor = useGameStore(state => state.editor);
   const connected = useConnectionView(state => state.connected);
-  const available = useMotionView(state => Boolean(state.getMe()) && !state.getMe()?.health?.defeated && state.snapshot?.match_state?.phase !== "ended");
+  const recovery = useRecoveryCameraStore(state => state.session);
+  const cameraAttached = useRecoveryCameraStore(state => state.attached);
+  const recovering = cameraAttached && Boolean(recovery) && hasRecoveryCamera();
+  const available = useMotionView(state => Boolean(state.getMe()) && state.snapshot?.match_state?.phase !== "ended");
   const active = useUIStore(state => state.screen === "sandbox" && state.overlay === null && !state.isModeLoading);
   const inspector = usePerformanceOverlayStore(state => state.focused);
   const scoped = useCombatStore(state => state.scope);
@@ -36,8 +40,9 @@ export function GameplayHeader({ walking }: { walking: boolean }) {
     <nav className="garage-entry-actions" aria-label={walking ? "World settings" : "Camera and settings"}>
       {!walking && <button type="button" className="garage-entry-action joined-header-action driving-camera-action"
         disabled={!ready || editor || !connected || !available || scoped || !canCycleDrivingCamera()} onClick={cycleDrivingCamera}
-        aria-label={`Change camera. Current view: ${drivingCameraLabel(camera)}`} title={`Camera · ${drivingCameraLabel(camera)}`} aria-keyshortcuts="C F6">
-        <MenuIcon name="display" /><span className="gameplay-camera-label">{drivingCameraLabel(camera)}</span>
+        aria-label={recovering ? "Center recovery camera. Drag to orbit" : `Change camera. Current view: ${drivingCameraLabel(camera)}`}
+        title={recovering ? "Center recovery camera" : `Camera · ${drivingCameraLabel(camera)}`} aria-keyshortcuts="C F6">
+        <MenuIcon name="display" /><span className="gameplay-camera-label">{recovering ? "Orbit" : drivingCameraLabel(camera)}</span>
         {device !== "touch" && <span className="gameplay-camera-key"><ControlGlyph controller="VIEW" keyboard="C" /></span>}
       </button>}
       <button type="button" className="garage-entry-action joined-header-action touch-pause-button" disabled={!ready}

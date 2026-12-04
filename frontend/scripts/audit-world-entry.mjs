@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,6 +10,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // production GameUI and the installed authored world with controlled transport.
 // Private GLBs/captures remain at caller-selected paths outside the checkout.
 const args = process.argv.slice(2);
+const deathDiagnostics = args.includes('--death-audit');
+const observeDeath = args.includes('--observe-death-orbit');
+const reviewCaptures = args.includes('--review-captures');
+const coldRecovery = args.includes('--cold-recovery-only');
+if (reviewCaptures && !deathDiagnostics) throw Error('--review-captures requires --death-audit.');
+if (coldRecovery && !deathDiagnostics) throw Error('--cold-recovery-only requires --death-audit.');
+if (coldRecovery && args.includes('--camera-adjustment')) throw Error('Camera adjustment would warm other views; run it separately from --cold-recovery-only.');
+if (args.includes('--pinned-build') && !args.includes('--reuse-build')) throw Error('--pinned-build requires --reuse-build.');
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const brz = option('--brz'), hero = option('--hero');
@@ -37,6 +45,14 @@ for (const tier of ['near', 'medium', 'far']) {
 }
 process.env.RAYON_NUM_THREADS ??= '2';
 const dist = join(output, 'web');
+const bundleHashes = async (directory = dist, entries = {}) => {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) await bundleHashes(path, entries);
+    else if (entry.isFile()) entries[path.slice(dist.length + 1)] = createHash('sha256').update(await readFile(path)).digest('hex');
+  }
+  return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
+};
 const release = { id: 'local-world-entry-audit', paths: {
   '/models/vehicles/land/sports-cars/brz/model.glb': true,
   ...Object.fromEntries([...installedLods.keys()].map(tier => ['/models/vehicles/land/sports-cars/brz/lod-' + tier + '.glb', true])),
@@ -65,13 +81,23 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
   build: { lib: { entry: join(frontend, 'previews/world-entry-audit.tsx'), formats: ['es'],
     fileName: () => 'runtime.js', cssFileName: 'runtime' }, outDir: dist, emptyOutDir: true,
     copyPublicDir: false, minify: false, target: 'esnext' } });
+await writeFile(join(output, 'build-output.json'), JSON.stringify(await bundleHashes(), null, 2));
 }
 if (args.includes('--build-only')) process.exit(0);
 if (args.includes('--reuse-build')) {
   const inputs = JSON.parse(await readFile(join(output, 'build-sources.json'), 'utf8'));
-  for (const [path, hash] of Object.entries(inputs))
-    assert.equal(createHash('sha256').update(await readFile(join(checkout, path))).digest('hex'), hash,
-      'Rebuild the audit after changing ' + path);
+  if (args.includes('--pinned-build')) {
+    assert.deepEqual(await bundleHashes(), JSON.parse(await readFile(join(output, 'build-output.json'), 'utf8')),
+      'The pinned audit bundle must still match its build receipt');
+    source.build = { kind: 'pinned-bundle', inputs: Object.keys(inputs).length,
+      receiptSha256: createHash('sha256').update(JSON.stringify(inputs)).digest('hex') };
+  } else {
+    for (const [path, hash] of Object.entries(inputs))
+      assert.equal(createHash('sha256').update(await readFile(join(checkout, path))).digest('hex'), hash,
+        'Rebuild the audit after changing ' + path);
+    source.build = { kind: 'current-checkout', inputs: Object.keys(inputs).length,
+      receiptSha256: createHash('sha256').update(JSON.stringify(inputs)).digest('hex') };
+  }
 }
 const shell = (await readFile(join(frontend, 'previews/world-entry-audit.html'), 'utf8'))
   .replace('./world-entry-audit.tsx', '/runtime.js').replace('</head>', '<link rel="stylesheet" href="/runtime.css"></head>');
@@ -108,35 +134,105 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const playwrightModule = process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES
   ? pathToFileURL(join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright/index.mjs')).href : 'playwright';
 const { chromium } = await import(playwrightModule);
-const browser = await chromium.launch({ executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
+const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--single-process', '--no-zygote', '--use-gl=angle',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
+// BrowserServer exposes the actual child process without private Playwright
+// properties, so native process loss is distinguishable from an app exception.
+const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptions) : null;
+const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint()) : await chromium.launch(launchOptions);
 // Single-process Chromium must retain one context between fixture pages.
 const context = await browser.newContext({ deviceScaleFactor: 1 });
 const report = { source, release, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
+if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviations: [], gestures: [],
+  settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
+    assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
+    cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
+    coldFirstRecoveryOnly: coldRecovery },
+  environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
+let activePage;
+let closingBrowser = false;
+let memoryTimer;
+let diagnosticsFrozen = false;
+if (browserServer) {
+  const process = browserServer.process();
+  report.browserProcess = { pid: process.pid, peakRssKiB: 0, samples: [] };
+  process.once('exit', (code, signal) => { report.browserProcess.exit = { code, signal, intentional: closingBrowser, at: Date.now() }; });
+  memoryTimer = setInterval(async () => {
+    const status = await readFile(`/proc/${process.pid}/status`, 'utf8').catch(() => null);
+    const rss = status && /VmRSS:\s+(\d+)\s+kB/.exec(status);
+    if (!rss) return;
+    const value = Number(rss[1]); report.browserProcess.peakRssKiB = Math.max(report.browserProcess.peakRssKiB, value);
+    if (report.browserProcess.samples.length === 600) report.browserProcess.samples.shift();
+    report.browserProcess.samples.push({ at: Date.now(), rssKiB: value });
+  }, 1000);
+}
+browser.on('disconnected', () => { if (!closingBrowser) report.browserDisconnected = {
+  at: Date.now(), operation: report.deathAudit?.operation ?? report.cases.at(-1)?.name ?? 'startup' }; });
+const summarizeDiagnostics = trace => {
+  const statistics = values => {
+    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+    const percentile = fraction => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)] : null;
+    return { samples: sorted.length, p50: percentile(.5), p95: percentile(.95), p99: percentile(.99), max: sorted.at(-1) ?? null };
+  };
+  const authored = new Set(report.cases.flatMap(item => item.state.layoutInstances?.map(mesh => mesh.id) ?? []));
+  return trace.marks.map((mark, index) => {
+    const end = trace.marks[index + 1]?.at ?? Infinity;
+    const frames = trace.frames.filter(frame => frame.at >= mark.at && frame.at < end);
+    const beats = trace.heartbeats.filter(at => at >= mark.at && at < end);
+    const writes = Object.entries(trace.instanceWrites[mark.phase] ?? {}).filter(([id]) => authored.has(id));
+    return { phase: mark.phase, frames: frames.length,
+      firstRenderDelayMs: frames.length ? frames[0].at - mark.at : null,
+      firstCompleteFrameDelayMs: frames.length ? frames[0].finishedAt - mark.at : null,
+      frameGapMs: statistics(frames.slice(1).map((frame, i) => frame.at - frames[i].at)),
+      renderDurationMs: statistics(frames.map(frame => frame.finishedAt - frame.at)),
+      heartbeatGapMs: statistics(beats.slice(1).map((at, i) => at - beats[i])),
+      longTasks: trace.longTasks.filter(task => task.at >= mark.at && task.at < end),
+      sceneIds: [...new Set(frames.map(frame => frame.scene))],
+      cameraIds: [...new Set(frames.map(frame => frame.cameraId))],
+      rosterIds: [...new Set(frames.map(frame => frame.roster))],
+      avatarIds: [...new Set(frames.map(frame => frame.avatar))],
+      coveredFrames: frames.filter(frame => frame.covered).length,
+      disconnectedFrames: frames.filter(frame => !frame.connected).length,
+      authoredInstanceWrites: writes.reduce((sum, [, value]) => ({ matrices: sum.matrices + value.matrices,
+        colors: sum.colors + value.colors }), { matrices: 0, colors: 0 }),
+      resources: trace.resources.filter(resource => resource.at >= mark.at && resource.at < end) };
+  });
+};
+const checkpointDiagnostics = async () => {
+  if (!deathDiagnostics || diagnosticsFrozen || !activePage || activePage.isClosed()) return;
+  try {
+    const trace = await activePage.evaluate(() => window.audit.diagnostics());
+    if (trace) { report.deathAudit.trace = trace; report.deathAudit.summary = summarizeDiagnostics(trace); }
+  } catch (error) { report.deathAudit.traceError = String(error); }
+};
 try {
   const query = new URLSearchParams({ dpr: option('--dpr', '1') });
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
+  if (deathDiagnostics) query.set('death_audit', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
-  const failedEntry = await context.newPage();
-  await failedEntry.setViewportSize({ width: 844, height: 390 });
-  failedEntry.on('pageerror', error => report.injectedFailureErrors.push(error.message));
-  await failedEntry.route('**/WorldContents-*.js', route => route.abort('failed'));
-  await failedEntry.goto(address, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await failedEntry.waitForFunction(() => window.ready && window.audit.state().screen === 'main', null, { timeout: 60000 });
-  const recovered = await failedEntry.evaluate(() => window.audit.state());
-  assert(!recovered.fatal, 'a rejected world chunk does not tear down the application');
-  assert.deepEqual(recovered.body, [-57.2, .43, -270], 'the confirmed server vehicle survives the failed scene load');
-  assert(await failedEntry.getByRole('button', { name: 'Reload game', exact: true }).isVisible(),
-    'a missing code chunk exposes the existing explicit reload action');
-  assert(report.injectedFailureErrors.every(message => /dynamically imported module/i.test(message)),
-    'the intentionally rejected world chunk is the only reported failure');
-  report.cases.push({ name: 'world-chunk-failure', state: recovered });
-  await failedEntry.screenshot({ path: join(output, 'world-chunk-failure.png') });
-  await failedEntry.close();
-  console.log('world-chunk-failure: returned to Reload game with the admitted body intact');
+  if (!coldRecovery) {
+    const failedEntry = await context.newPage();
+    await failedEntry.setViewportSize({ width: 844, height: 390 });
+    failedEntry.on('pageerror', error => report.injectedFailureErrors.push(error.message));
+    await failedEntry.route('**/WorldContents-*.js', route => route.abort('failed'));
+    await failedEntry.goto(address, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await failedEntry.waitForFunction(() => window.ready && window.audit.state().screen === 'main', null, { timeout: 60000 });
+    const recovered = await failedEntry.evaluate(() => window.audit.state());
+    assert(!recovered.fatal, 'a rejected world chunk does not tear down the application');
+    assert.deepEqual(recovered.body, [-57.2, .43, -270], 'the confirmed server vehicle survives the failed scene load');
+    assert(await failedEntry.getByRole('button', { name: 'Reload game', exact: true }).isVisible(),
+      'a missing code chunk exposes the existing explicit reload action');
+    assert(report.injectedFailureErrors.every(message => /dynamically imported module/i.test(message)),
+      'the intentionally rejected world chunk is the only reported failure');
+    report.cases.push({ name: 'world-chunk-failure', state: recovered });
+    if (!args.includes('--no-screenshots')) await failedEntry.screenshot({ path: join(output, 'world-chunk-failure.png') });
+    await failedEntry.close();
+    console.log('world-chunk-failure: returned to Reload game with the admitted body intact');
+  }
   const page = await context.newPage();
-  await page.setViewportSize({ width: 1024, height: 576 });
+  activePage = page;
+  await page.setViewportSize(coldRecovery ? { width: 844, height: 390 } : { width: 1024, height: 576 });
   page.on('pageerror', error => {
     // R3F reports errors caught by a local AssetBoundary through window.reportError
     // too. Omitted private scenery is explicit in this fixture's release; retain
@@ -160,13 +256,15 @@ try {
   await page.waitForFunction(() => window.ready, null, { timeout: 120000 });
   console.log('Fixture transport initialized');
   const capture = async name => {
+    if (deathDiagnostics) report.deathAudit.operation = 'capture:' + name;
     const state = await page.evaluate(() => window.audit.state());
     report.cases.push({ name, state });
+    await checkpointDiagnostics();
     await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
     console.log(name, JSON.stringify({ renders: state.renders, cameraMode: state.cameraMode,
       camera: state.camera, body: state.body, eye: state.eye, loading: state.loading,
       cockpit: state.cockpit.active, fatal: state.fatal, renderer: state.renderer }));
-    await page.screenshot({ path: join(output, name + '.png'), timeout: 60000 });
+    if (!args.includes('--no-screenshots')) await page.screenshot({ path: join(output, name + '.png'), timeout: 60000 });
     return state;
   };
   await page.waitForFunction(() => window.audit.state().renders >= 3 || window.audit.state().fatal, null, { timeout: 180000 });
@@ -189,22 +287,27 @@ try {
         'no visible frame starts at the canal origin');
     }
   }
-  const settle = async () => {
+  const settle = async (frames = 4) => {
     const rendered = (await page.evaluate(() => window.audit.state())).renders;
-    await page.waitForFunction(count => window.audit.state().renders >= count + 4, rendered, { timeout: 120000 });
+    await page.waitForFunction(({ count, frames }) => window.audit.state().renders >= count + frames,
+      { count: rendered, frames }, { timeout: 120000 });
   };
-  await page.evaluate(() => { window.audit.move(); window.audit.steer(.65); });
-  await settle(); await capture('drive-turn');
-  await page.evaluate(() => window.audit.rain());
-  await settle(); const wet = await capture('rain-first-person');
-  assert(wet.weather.rain > .5 && wet.weather.visible, 'the full production world is actually drawing rain');
-  assert(wet.windshieldWater > 0, 'the production windshield is wet during the rain case');
-  await page.evaluate(() => window.audit.view('DEFAULT'));
-  await settle(); await capture('chase-diagnostic');
-  await page.evaluate(() => window.audit.view('FIRST_PERSON'));
-  await page.setViewportSize({ width: 844, height: 390 });
-  await settle(); await capture('phone-first-person');
+  if (!coldRecovery) {
+    if (deathDiagnostics) await page.evaluate(() => window.audit.mark('steady-world'));
+    await page.evaluate(() => { window.audit.move(); window.audit.steer(.65); });
+    await settle(); await capture('drive-turn');
+    await page.evaluate(() => window.audit.rain());
+    await settle(); const wet = await capture('rain-first-person');
+    assert(wet.weather.rain > .5 && wet.weather.visible, 'the full production world is actually drawing rain');
+    assert(wet.windshieldWater > 0, 'the production windshield is wet during the rain case');
+    await page.evaluate(() => window.audit.view('DEFAULT'));
+    await settle(); await capture('chase-diagnostic');
+    await page.evaluate(() => window.audit.view('FIRST_PERSON'));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await settle(); await capture('phone-first-person');
+  }
   if (args.includes('--camera-adjustment')) {
+    if (deathDiagnostics) await page.evaluate(() => window.audit.mark('camera-adjustment'));
     const original = await page.evaluate(() => window.audit.state());
     await page.evaluate(() => window.audit.openCamera());
     await page.waitForFunction(() => window.audit.state().cameraDraft);
@@ -292,11 +395,20 @@ try {
     await page.evaluate(() => window.audit.view('FIRST_PERSON'));
     await page.setViewportSize({ width: 844, height: 390 }); await settle();
   }
+  if (deathDiagnostics) await page.evaluate(() => window.audit.mark('alive-before-impact'));
   await page.evaluate(() => window.audit.fullSpeed());
-  await settle(); const fast = await capture('full-speed-first-person');
+  await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
   const assertLiveCockpit = (state, label) => {
     assert(!state.fatal && state.screen === 'sandbox' && !state.loading, label + ': the production world remains mounted');
+    if (state.health?.defeated && state.cameraMode === 'DEFAULT') {
+      assert(state.camera.every(Number.isFinite) && state.cameraDistance > 3 && state.cameraDistance < 35,
+        label + ': recovery orbit remains attached to the actual wreck');
+      assert(state.eye && state.avatar?.visible, label + ': recovery retains the actual driver');
+      assert.equal(state.windshieldCount, 1, label + ': recovery keeps one windshield owner');
+      assert.equal(state.legacyWheels, 0, label + ': recovery cannot expose legacy driving controls');
+      return;
+    }
     assert.equal(state.cameraMode, 'FIRST_PERSON', label + ': first-person mode is preserved');
     assert(state.camera.every(Number.isFinite) && state.cameraDistance < 3, label + ': camera stays at the actual body');
     assert(state.eye && state.avatar?.visible && state.cockpit.active && state.cockpit.instruments,
@@ -304,21 +416,98 @@ try {
     assert.equal(state.windshieldCount, 1, label + ': no duplicate windshield');
     assert.equal(state.legacyWheels, 0, label + ': no old wheel reappears');
   };
-  for (let cycle = 1; cycle <= 3; cycle++) {
-    await page.evaluate(() => window.audit.impact());
-    await settle();
+  const expectation = (condition, message) => {
+    if (!condition) report.deathAudit.deviations.push(message);
+  };
+  const orbitState = (state, label) => {
+    assert(state.connected, label + ': defeat is not a transport disconnect');
+    expectation(state.cameraMode === 'DEFAULT' && state.cameraDistance > 3,
+      label + ': temporary exterior orbit is available');
+    expectation(state.cameraActionDisabled === false, label + ': recovery camera action remains usable');
+    assert.equal(state.identities.scene, fast.identities.scene, label + ': scene stays mounted');
+    assert.equal(state.identities.roster, fast.identities.roster, label + ': vehicle roster stays mounted');
+    assert.equal(state.identities.avatar, fast.identities.avatar, label + ': driver stays mounted');
+  };
+  const dragDuringRecovery = async kind => {
+    report.deathAudit.operation = kind + '-recovery-drag';
+    await page.evaluate(phase => { window.audit.mark(phase); window.audit.drift(1); }, 'defeat-' + kind + '-orbit');
+    const point = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      for (const y of [60, 100, 140, 180]) for (const x of [160, 280, 400, 520])
+        if ([0, 55, 110].every(dx => document.elementFromPoint(x + dx, y + dx / 5.5) === canvas)) return { x, y };
+      return null;
+    });
+    assert(point, kind + ': recovery leaves a real bare-canvas drag region');
+    const before = await page.evaluate(() => window.audit.state());
+    await checkpointDiagnostics();
+    await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
+    let touch;
+    if (kind === 'mouse') {
+      await page.mouse.move(point.x, point.y); await page.mouse.down();
+      await page.mouse.move(point.x + 110, point.y + 20, { steps: 6 });
+    } else {
+      touch = await context.newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      const contact = (x, y) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contact(point.x, point.y) });
+      for (let step = 1; step <= 6; step++) await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: contact(point.x + 110 * step / 6, point.y + 20 * step / 6) });
+    }
+    await settle(8);
+    const held = await page.evaluate(() => window.audit.state());
+    if (kind === 'mouse') await page.mouse.up();
+    else {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await touch.detach();
+    }
+    const relative = state => state.camera.map((value, index) => value - state.body[index]);
+    const beforeOffset = relative(before), afterOffset = relative(held);
+    const orbitDistance = Math.hypot(...afterOffset.map((value, index) => value - beforeOffset[index]));
+    const lookDistance = Math.hypot(...held.look.map((value, index) => value - before.look[index]));
+    const motion = Math.hypot(...held.body.map((value, index) => value - before.body[index]));
+    report.deathAudit.gestures.push({ kind, point, orbitDistance, lookDistance, motion,
+      before: { tick: before.tick, camera: before.camera, body: before.body, mode: before.cameraMode },
+      held: { tick: held.tick, camera: held.camera, body: held.body, mode: held.cameraMode } });
+    orbitState(held, kind + ' drag');
+    expectation(held.cameraMode === 'DEFAULT' && orbitDistance > .1 && lookDistance > .01,
+      kind + ': a real browser drag orbits the wreck');
+    assert(held.tick > before.tick && held.renders > before.renders && motion > .05,
+      kind + ': confirmed moving world and rendered frames continue while defeated');
+    assert.equal(held.input.throttle, 0, kind + ': recovery gestures cannot drive');
+    assert.equal(held.input.steer, 0, kind + ': recovery gestures cannot steer');
+    await capture('defeat-' + kind + '-orbit');
+    await page.evaluate(() => window.audit.drift(0));
+  };
+  const cycles = coldRecovery ? 1 : 3;
+  let restored;
+  for (let cycle = 1; cycle <= cycles; cycle++) {
+    if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), cycle === 1 ? 'fatal-impact-destruction' : 'repeat-defeat-' + cycle);
+    await page.evaluate(destroy => window.audit.impact(destroy), deathDiagnostics && cycle === 1);
+    await settle(deathDiagnostics ? 12 : 4);
     const defeated = cycle === 1 ? await capture('fatal-impact-first-person') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(defeated, 'defeat ' + cycle);
     assert(defeated.health.defeated && defeated.health.hp === 0 && !defeated.canDrive);
     assert.equal(defeated.health.deaths, cycle, 'one confirmed defeat per replay');
     assert.equal(defeated.health.last_damage_kind, 'impact');
     assert.equal(defeated.recoveryLabel, 'Mechanic recovery window 12 seconds');
+    if (deathDiagnostics && cycle === 1) {
+      orbitState(defeated, 'fatal impact');
+      assert.equal(defeated.assetHealth['harbor-38'], 0, 'the lethal snapshot also destroys the actual authored rail');
+      report.deathAudit.destruction = { before: fast.layoutInstances, after: defeated.layoutInstances };
+      expectation(fast.layoutInstances.length === defeated.layoutInstances.length && fast.layoutInstances.every(before =>
+        defeated.layoutInstances.some(after => after.id === before.id && after.count === before.count && after.geometry === before.geometry)),
+      'one destroyed rail preserves unrelated authored mesh identities, geometry and slots');
+      await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
+    }
+    if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'waiting-for-safe-spawn-' + cycle);
     await page.evaluate(() => window.audit.recovery(0));
     await settle();
     const waiting = cycle === 1 ? await capture('impact-waiting-for-safe-spawn') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(waiting, 'waiting ' + cycle);
     assert(waiting.health.defeated && !waiting.canDrive, 'a zero timer cannot locally heal the vehicle');
     assert.equal(waiting.recoveryLabel, 'Waiting for safe spawn');
+    if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
+    if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     await page.evaluate(() => window.audit.respawn());
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
@@ -327,13 +516,31 @@ try {
     assert.equal(revived.health.stats.respawns, cycle);
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
-    if (cycle < 3) { await page.evaluate(() => window.audit.fullSpeed()); await settle(); }
+    restored = revived;
+    if (cycle < cycles) { await page.evaluate(() => window.audit.fullSpeed()); await settle(); }
   }
-  await page.evaluate(() => window.audit.reconnect());
-  await settle(); await capture('same-tab-recovery');
-  await page.evaluate(() => window.audit.remount());
-  await page.waitForFunction(() => { const state = window.audit.state(); return state.screen === 'sandbox' && state.eye && state.cockpit.console; }, null, { timeout: 180000 });
-  await settle(); const restored = await capture('fresh-world-remount');
+  if (deathDiagnostics && !coldRecovery) {
+    await page.evaluate(() => { window.audit.mark('defeat-before-transport-loss'); window.audit.impact(); });
+    await settle();
+    const beforeLoss = await capture('defeat-before-transport-loss');
+    assert(beforeLoss.connected && beforeLoss.health.defeated && !beforeLoss.loading,
+      'normal recovery is a connected live world before explicit transport loss');
+    await page.evaluate(() => { window.audit.mark('true-transport-disconnect'); window.audit.disconnect(); });
+    await page.waitForFunction(() => !window.audit.state().connected, null, { timeout: 10000 });
+    const disconnected = await capture('true-transport-disconnect');
+    assert.equal(disconnected.connected, false);
+    assert.equal(disconnected.socketState, 3);
+    assert.equal(disconnected.input.throttle, 0, 'actual transport loss releases throttle');
+    assert.equal(disconnected.input.steer, 0, 'actual transport loss releases steering');
+    await page.evaluate(() => { window.audit.mark('transport-recovery'); window.audit.respawn(); });
+  }
+  if (!coldRecovery) {
+    await page.evaluate(() => window.audit.reconnect());
+    await settle(); await capture('same-tab-recovery');
+    await page.evaluate(() => window.audit.remount());
+    await page.waitForFunction(() => { const state = window.audit.state(); return state.screen === 'sandbox' && state.eye && state.cockpit.console; }, null, { timeout: 180000 });
+    await settle(); restored = await capture('fresh-world-remount');
+  }
   assert.equal(restored.cameraMode, 'FIRST_PERSON');
   assert(restored.cameraDistance < 3);
   assert.equal(restored.windshieldCount, 1);
@@ -344,11 +551,89 @@ try {
   assert.equal(report.errors.length, 0, 'no uncaught browser errors');
   assert.equal(report.crashed, false);
   assert.equal(restored.events.filter(event => event.type === 'webglcontextlost').length, 0, 'no graphics context loss');
+  if (deathDiagnostics && !observeDeath) assert.deepEqual(report.deathAudit.deviations, [], 'recovery orbit contract');
+  if (coldRecovery) {
+    await checkpointDiagnostics();
+    const trace = report.deathAudit.trace;
+    const impact = trace.marks.find(mark => mark.phase === 'fatal-impact-destruction');
+    const priorFrames = trace.frames.filter(frame => frame.at < impact.at);
+    const recoveryFrames = trace.frames.filter(frame => frame.at >= impact.at);
+    assert(priorFrames.length && priorFrames.every(frame => frame.mode === 'FIRST_PERSON'),
+      'the first fatal impact precedes every rendered exterior, overhead or inspection view');
+    assert(recoveryFrames.length && recoveryFrames.every(frame => frame.connected && !frame.covered && !frame.loading),
+      'cold first recovery keeps the connected world visible on every observed frame');
+    for (const field of ['scene', 'roster', 'drivers', 'avatar'])
+      assert(recoveryFrames.every(frame => frame[field] === fast.identities[field]),
+        'cold first recovery preserves every observed ' + field + ' identity');
+    report.deathAudit.coldFirstRecovery = { verified: true,
+      priorRenderedModes: [...new Set(priorFrames.map(frame => frame.mode))],
+      priorFrames: priorFrames.length, recoveryFrames: recoveryFrames.length,
+      returnedMode: restored.cameraMode, resourceRequestsAfterImpact: trace.resources.filter(resource => resource.at >= impact.at).length,
+      skippedWarmups: ['injected chunk-failure page', 'turn/rain diagnostics', 'chase/overhead views', 'camera adjustment'],
+      environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
+  }
+  report.auditComplete = true;
+  if (reviewCaptures) {
+    // Keep readback and optional review images outside the comparable audit
+    // phases. The same browser/decoded assets avoid another cold world load.
+    await checkpointDiagnostics();
+    diagnosticsFrozen = true;
+    report.browserProcess.auditPeakRssKiB = report.browserProcess.peakRssKiB;
+    report.visualReview = { excludedFromTiming: true, cases: [] };
+    await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
+    await page.evaluate(() => window.audit.mark('visual-review'));
+    await page.setViewportSize({ width: 844, height: 390 });
+    const reviewCapture = async name => {
+      report.deathAudit.operation = 'review:' + name;
+      const state = await page.evaluate(() => window.audit.state());
+      assertLiveCockpit(state, name);
+      const review = { name, state, captured: false };
+      report.visualReview.cases.push(review);
+      await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
+      await page.screenshot({ path: join(output, name + '.png'), timeout: 60000 });
+      review.captured = true;
+      console.log('review:' + name, JSON.stringify({ cameraMode: state.cameraMode,
+        connected: state.connected, defeated: state.health?.defeated, renders: state.renders }));
+    };
+    // This fixture mounts GameUI, not App's GameController input-device tracker.
+    // Emulate a mobile browser before mounting the banner so its existing
+    // Browser/Mobile fallback is exercised, then send an actual trusted tap.
+    const reviewTouch = await context.newCDPSession(page);
+    const userAgent = await page.evaluate(() => navigator.userAgent);
+    await reviewTouch.send('Emulation.setUserAgentOverride', { userAgent: userAgent + ' Mobile' });
+    await reviewTouch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    report.visualReview.mobileBrowserEmulated = true;
+    await page.evaluate(() => window.audit.impact());
+    await settle(8);
+    const cameraAction = await page.locator('.driving-camera-action').boundingBox();
+    assert(cameraAction, 'phone review retains a reachable recovery camera action');
+    await reviewTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{
+      x: cameraAction.x + cameraAction.width / 2, y: cameraAction.y + cameraAction.height / 2,
+      id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
+    await reviewTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await settle(2);
+    assert.match(await page.locator('.vehicle-defeated-banner small').innerText(), /Pinch to zoom/,
+      'trusted touch selects the actual phone recovery hint');
+    report.visualReview.trustedTouchRecenter = true;
+    await reviewCapture('review-phone-recovery-orbit');
+    await page.evaluate(() => window.audit.respawn());
+    await settle(4);
+    await reviewCapture('review-phone-restored-cockpit');
+    await reviewTouch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await reviewTouch.detach();
+    assert.equal(report.errors.length, 0, 'no uncaught errors during visual review');
+    assert.equal(report.crashed, false);
+  }
 } catch (error) {
   report.failure = error.stack ?? String(error);
   throw error;
 } finally {
+  clearInterval(memoryTimer);
+  await checkpointDiagnostics();
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
+  closingBrowser = true;
   await browser.close();
+  await browserServer?.close();
+  if (browserServer) await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2));
   await new Promise(resolve => server.close(resolve));
 }

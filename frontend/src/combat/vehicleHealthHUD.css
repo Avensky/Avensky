@@ -1,13 +1,14 @@
 /* Combat health is a passive readout; it must never steal driving/aim input. */
-.vehicle-defeated-banner{position:absolute;top:calc(env(safe-area-inset-top,0px) + 116px);left:50%;transform:translateX(-50%);display:grid;place-items:center;text-align:center;width:auto;padding:2px;box-sizing:border-box;background:transparent;color:var(--app-text,#e7eff8);pointer-events:none;z-index:10;box-shadow:none}
-.vehicle-defeated-banner strong{font-size:15px;color:#ff8ba0;letter-spacing:.04em}
+.vehicle-defeated-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;width:max-content;max-width:calc(100vw - 24px);padding:7px 12px;box-sizing:border-box;border:1px solid #ffffff24;border-radius:6px;background:#09121ad9;color:var(--app-text,#e7eff8);pointer-events:none;z-index:30;box-shadow:none}
+.vehicle-defeated-banner strong{font-size:13px;color:var(--app-text,#e7eff8);letter-spacing:.02em}
 .vehicle-defeated-banner small{font-size:10px;color:var(--app-muted,#bdc7d4);font-weight:400}
 .vehicle-damage-flash{position:absolute;inset:0;z-index:11;pointer-events:none;box-shadow:inset 0 0 48px #ff4566a0;animation:vehicle-confirmed-hit 180ms ease-out both}
 @keyframes vehicle-confirmed-hit{from{opacity:.75}to{opacity:0}}
 html[data-reduce-motion=true] .vehicle-damage-flash{display:none}
 @media(prefers-reduced-motion:reduce){.vehicle-damage-flash{display:none}}
-@media(max-height:400px){.vehicle-defeated-banner{top:90px}}
-.vehicle-defeated-banner{display:flex;align-items:center;justify-content:center;gap:12px}
-.vehicle-defeated-banner>div:last-child{display:grid;gap:4px;min-width:0}
-.vehicle-defeated-banner>div:last-child>span{font-size:11px}
-.vehicle-defeated-banner>div:last-child>small{font-size:9px}
+@media(max-height:400px){.vehicle-defeated-banner{top:calc(env(safe-area-inset-top,0px) + 58px);padding:4px 9px}}
+.vehicle-recovery-copy{display:grid;gap:4px;min-width:0}
+.vehicle-recovery-copy small{display:flex;align-items:center;gap:4px;font-size:10px}
+.vehicle-recovery-copy .controller-key{width:18px;height:18px;font-size:9px}
+/* Ambient radio captions share this top lane; critical recovery feedback owns it. */
+body:has(.vehicle-defeated-banner) .dialogue-subtitle-region[data-dialogue-context="radio"]{visibility:hidden}

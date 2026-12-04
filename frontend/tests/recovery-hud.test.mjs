@@ -36,7 +36,7 @@ test('recovery timers and Mechanic actions use authoritative windows and actor o
   await t.test('local recovery keeps a numeric ring while the cause flashes temporarily in the top lane',async()=>{
    stage();await act(async()=>{prefs.getState().update({healthBars:'none'});root.render(h('div',null,h(VehicleHealthHUD),h(CombatNotices)));});
    await act(async()=>{network.setState({snapshot:{tick:2,received_at_ms:performance.now(),entities:[{...me,health:hp({defeated:true,disabled_reason:'fuel',respawn_remaining_s:7})}]}});telemetry.setState(s=>({data:{...s.data,signal:'live'}}));});
-   assert.equal(document.querySelector('.vehicle-health-hud'),null);assert.equal(document.querySelector('.vehicle-defeated-banner').textContent,'7');assert.match(document.querySelector('.combat-notices').textContent,/FUEL EMPTY/);assert.match(document.querySelector('[role="timer"]').getAttribute('aria-label'),/Mechanic recovery window 7 seconds/);assert.equal(document.querySelector('.recovery-countdown').dataset.reason,'fuel');
+   assert.equal(document.querySelector('.vehicle-health-hud'),null);assert.equal(document.querySelector('.vehicle-defeated-banner .recovery-countdown').textContent,'7');assert.match(document.querySelector('.combat-notices').textContent,/FUEL EMPTY/);assert.match(document.querySelector('[role="timer"]').getAttribute('aria-label'),/Mechanic recovery window 7 seconds/);assert.equal(document.querySelector('.recovery-countdown').dataset.reason,'fuel');
    await act(async()=>root.render(null));stage();
   });
   const sent=[];client.setSocialConnection({readyState:WebSocket.OPEN,send:body=>sent.push(JSON.parse(body))});stage();const reply=(request,ok=true,message)=>client.receiveSocialResult({request_id:request.request_id,ok,data:{},message});
