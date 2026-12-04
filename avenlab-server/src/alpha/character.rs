@@ -380,7 +380,7 @@ impl CharacterChoice {
         }))
     }
 
-    fn personality(&self) -> Option<&str> {
+    pub(crate) fn personality(&self) -> Option<&str> {
         self.appearance.as_ref().and_then(|look| look.personality.as_deref())
     }
 

@@ -37,7 +37,11 @@ function StationShow({ station, career }: { station: DjStation; career: string }
   const inez = useHubQuestStore(s => s.view?.npc.owned);
   const uri = useUriStore(s => Boolean(s.view?.npc.owned || s.line));
   const [hidden, setHidden] = useState(() => document.hidden);
-  const [program] = useState(() => djProgram(station, career));
+  const [program] = useState(() => djProgram(station, career, () => {
+    const view = useSocialStore.getState().view;
+    return view?.relationships && view.relationships.career === view.profile.active_character_id
+      ? view.relationships.news : [];
+  }));
   const [line, setLine] = useState<DjCue | null>(null);
   const [reaction, setReaction] = useState<DjCue | null>(null);
   const listening = tuned && enabled && !hidden;

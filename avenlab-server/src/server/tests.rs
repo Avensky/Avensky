@@ -2,6 +2,7 @@ use super::*;
 
 mod garage;
 mod character_deletion;
+mod relationships;
 mod quests;
 mod hub_characters;
 

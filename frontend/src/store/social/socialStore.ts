@@ -63,6 +63,7 @@ export type PlayerProfile = {
 };
 
 export type SocialView = {
+  relationships?: import("../../game/social/harborRelationships").HarborBook | null;
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];
@@ -338,7 +339,12 @@ export const useSocialStore = create<{
             progression: { ...incoming, ...cosmeticsFrom(current) } };
         }
       }
-      return { view: { ...view, profile }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
+      const old = state.view?.relationships;
+      const next = view.relationships;
+      const career = profile.active_character_id;
+      const relationships = old && old.career === career && (next?.career !== career || next.revision < old.revision)
+        ? old : next?.career === career ? next : null;
+      return { view: { ...view, profile, relationships }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
         cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
     });
   },

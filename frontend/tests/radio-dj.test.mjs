@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import shows from "../src/store/radio/harborShows.json" with { type: "json" };
 import pack from "../src/store/radio/djPack.json" with { type: "json" };
 
-test("Spanish radio serials and confirmed results", async t => {
+test("Harbor contacts, radio serials and confirmed results", async t => {
   const dom = new JSDOM("<main></main>", { url: "http://localhost/", pretendToBeVisual: true });
   const old = new Map();
   for (const [key, value] of Object.entries({
@@ -31,6 +31,65 @@ test("Spanish radio serials and confirmed results", async t => {
     const { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { RadioDjCaptions } = await load("game/dialogue/RadioDjCaptions.tsx");
+
+    await t.test("public gossip is bilingual and never uses private player details", () => {
+      for (const station of ["perreo", "la-desvelada", "open-line", "velvet", "midnight-pass", "neon-seoul"]) {
+        const rumor = { resident: "inez", kind: "split", retold: false, at: 1, name: "Private Driver" };
+        const program = djProgram(station, "", () => [rumor]);
+        program.next();
+        program.next();
+        const item = program.next().value;
+        assert.equal(item.segment, "Harbor gossip");
+        assert.match(item.text, /Inez/);
+        assert.doesNotMatch(item.text, /Private Driver/);
+        const next = Array.from({ length: 20 }, () => program.next().value);
+        assert.ok(!next.some(v => v.segment === "Harbor gossip"));
+      }
+      localStorage.clear();
+    });
+
+    await t.test("Contacts archives device dates, waits for acceptance and respects career scope", async () => {
+      const { ContactsPage } = await load("game/social/ContactsPage.tsx");
+      const { useSocialStore: social } = await load("store/social/socialStore.ts");
+      const blank = { rapport: 0, rivalry: 0, romance: "none", reciprocated: false, taken: false, mood: "none", left: null, lastAction: null };
+      const book = { career: "a", revision: 8, preference: "exclusive", news: [],
+        contacts: { inez: { ...blank, rapport: 75, reciprocated: true }, dev: blank, sol: blank, ren: blank } };
+      const key = 'avensky-relationships-v1:["owner","a"]';
+      localStorage.setItem(key, JSON.stringify({ ...book, version: 1, contacts: { inez: { ...blank, romance: "dating" } } }));
+      social.setState({ view: { profile: { id: "owner", active_character_id: "a" }, relationships: book } });
+      let result = null;
+      const calls = [];
+      const command = async (name, fields) => { calls.push([name, fields]); return result; };
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const panel = createRoot(container);
+      const click = label => act(async () => {
+        const button = [...container.querySelectorAll('[role="button"]')].find(el => el.textContent === label);
+        assert.ok(button, label);
+        button.click();
+      });
+      try {
+        await act(async () => panel.render(createElement(ContactsPage, { slot: "a", owner: "owner", speaker: "Driver", command, busy: false })));
+        assert.match(container.textContent, /Earlier device journal/);
+        await click("Ask out");
+        assert.deepEqual(calls[0], ["harbor_contact", { career: "a", revision: 8, resident: "inez", intent: "date" }]);
+        assert.doesNotMatch(container.textContent, /Stop dating/);
+        const dating = { ...book.contacts.inez, romance: "dating", until: 2000000000, mood: "reconsidering" };
+        result = { outcome: "ok", relationships: { ...book, revision: 9, contacts: { ...book.contacts, inez: dating } } };
+        await click("Ask out");
+        assert.match(container.textContent, /I’ve met someone/);
+        assert.match(container.textContent, /Stop dating/);
+        result = { relationships: { ...book, revision: 10, career: "b" } };
+        await click("I’ll be away");
+        assert.equal(social.getState().view.relationships.revision, 9);
+        assert.equal(JSON.parse(localStorage.getItem(key)).contacts.inez.romance, "dating");
+      } finally {
+        await act(async () => panel.unmount());
+        container.remove();
+        social.setState({ view: null });
+        localStorage.clear();
+      }
+    });
 
     await t.test("a station remembers only fully aired episodes and wraps in story order", () => {
       for (const [station, script] of Object.entries(pack)) {

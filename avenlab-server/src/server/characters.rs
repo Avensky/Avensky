@@ -179,6 +179,7 @@ impl Server {
         }
         profile.progression.cosmetics_revision = revision;
         let response = json!({ "profile": profile.player_view(true) });
+        if action == "character_delete" { data.relationships.remove(requested); }
         drop(data);
         self.commit(previous).await?;
         Ok(response)
