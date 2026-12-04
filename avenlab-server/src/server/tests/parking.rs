@@ -365,10 +365,8 @@ async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
     check_all_brz_bays(map).await;
 }
 
-#[tokio::test]
-#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
-async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_returns() {
-    let mut fixture = frontend_fixture(
+pub(super) fn alpine_fixture() -> Value {
+    frontend_fixture(
         r#"
         import {alpineCircuit} from './src/worldBuilder/generation/alpineCircuit.ts';
         import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
@@ -397,7 +395,13 @@ async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_retur
         const routes = [lap.points,viaRamp(roof.map(i=>[junction,i])),viaRamp(roof.map(i=>[i,lap.lanes[0]]))];
         process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
     "#,
-    );
+    )
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
+async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_returns() {
+    let mut fixture = alpine_fixture();
     let routes: [Vec<[f32; 3]>; 3] = serde_json::from_value(fixture["routes"].take()).unwrap();
     let points = &routes[0];
     assert!(points.len() > 100);

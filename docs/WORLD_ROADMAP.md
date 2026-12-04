@@ -26,7 +26,7 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 [Driving routes and reserved parking](WORLD_DESIGN.md#driving-routes-and-reserved-parking) connect the HUD and cockpit GPS to authored decks and live bridge closures. Free Drive now saves one bay per profile per world. The server test returned a BRZ to all 64 generated Summit Crossing bays. Next, check both GPS displays during a lift cycle, then have two drivers contest a bay, reconnect and return on the correct deck. Phone and controller checks remain open.
 
-[Alpine Circuit and scenic roads](WORLD_DESIGN.md#alpine-circuit-and-scenic-roads) join a measured crossing to a winding mountain return and a two-level garage. Preview the complete lap and carve graded bends into the shared terrain. The next checks are high-speed handling at the portals, rail impacts, and mobile frame time in the forest.
+[Alpine Circuit and scenic roads](WORLD_DESIGN.md#alpine-circuit-and-scenic-roads) join a measured crossing to a winding mountain return and a two-level garage. Preview the complete lap and carve graded bends into the shared terrain. **Fast lap** previews braking zones for the current lane geometry. The server tests now exercise the BRZ at the portals, around the complete lap and against a single graded rail panel. Full throttle still launches the car briefly at the descent. Next, review the portal transition against the measured art, check the gap with two drivers and measure forest frame time on a phone.
 
 Baseline inspected: `Avensky/Avensky` main at `f69272f79491e07dbc1e5a1006819ee79676b474`. The observations below come from code and repository documentation, not a fresh physical-device or deployment test.
 

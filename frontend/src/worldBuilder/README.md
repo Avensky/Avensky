@@ -65,6 +65,10 @@ Choose **Generate → Alpine Circuit**. Start with seed 41, **Forested peaks** a
 
 From the start stripe, cross the viaduct, drive through the mountain, climb the winding ridge and descend to the junction. Stay on the main road for another lap or turn into the garage. Under **Test → Detailed Tools → Lanes**, choose **Run test lap** to check the directed route after edits. Use **Apply & Test Drive** for a vehicle check. The structural preview works without local art. Install your private structures ZIP on each device for detailed close views.
 
+For a faster check, choose **Test pace → Fast lap** and **Run test lap**. The mint line follows the circuit. Red marks expected braking zones before bends, dips and crests. Watch speed and distance below the map, then compare lap time and peak speed after an edit. Changing the pace or the layout stops the driver. A broken circuit disables the lap until its connections are repaired.
+
+The preview uses a dry bicycle model. It does not apply brakes to your car or change the exported lanes. For a BRZ suspension check, run the [server driving tests](../../../docs/WORLD_DESIGN.md#alpine-circuit-and-scenic-roads).
+
 Use **Connect → Scenic Roads** to add a **Sweep**, **Hillside S** or **Hairpin**. Turn the bend negative to reverse direction or use a negative average grade for a descent. The sketch runs from white to gold. Both ends level out. **Preview** reports terrain changes and clearance warnings. Inspect the cut, then select **Apply route**. The exit position and heading become the entry for the next segment. **Undo** restores the previous terrain, plants and road in one edit.
 
 The same presets are available for roads, tunnels and underpasses in the excavation tools. Open cuts lower unlocked terrain triangles, remove trees and rocks in the corridor and move nearby plants onto the reshaped slope. A covered route needs enough headroom below the surface. Cut an open approach first if the bore would break through a hillside. Imported model clearances still need a vehicle test. If the project hits its object limit, try a shorter cut or start with Rolling hills.

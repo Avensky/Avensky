@@ -150,9 +150,16 @@ Run the focused checks from the repository root with Node 24 and frontend depend
 ```sh
 (cd frontend && node --test --test-concurrency=1 tests/alpine-circuit.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/driving-lanes.test.mjs tests/live-driving-map.test.mjs)
 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_generated_alpine_circuit -- --ignored
+CARGO_PROFILE_TEST_OPT_LEVEL=2 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::alpine -- --ignored --nocapture
 ```
 
-The Rust fixture imports an actual editor export and checks the driving corridor, tire support, both spawns, ramp access and all 64 BRZ returns. It samples static geometry. Check suspension at speed, impact behavior, frame pacing and multiplayer on devices separately.
+The parking fixture imports an editor export and checks the driving corridor, static tire support, both spawns, ramp access and all 64 BRZ returns. The second command runs three driving checks. The optimized test profile speeds up the full simulation.
+
+- The reference run holds full throttle from the red spawn and counts ticks with all four tires airborne on the descent. It allows future geometry changes to bring that count down to zero.
+- The paced run sends the BRZ’s pose to the same Fast lap controller used by the inspector. Only steering, throttle and braking control the car. Each 60 Hz sample must have all four tires grounded. After crossing the start stripe the car must stay within 1.2 m of the lane, reach the crest, finish the lap and leave the scenery intact.
+- A separate BRZ hits the middle panel of a graded ridge rail at a launch speed of 10 m/s. The test checks the damage key, the gap and both adjacent colliders.
+
+The inspector samples the directed lane by distance, estimates corner and vertical curvature, then works backward around the closed lap to account for braking distance and grade. The red zones estimate sustained braking from a standing start. The browser preview and server BRZ have different acceleration and steering models. Neither result certifies a speed for a human driver, another car or wet conditions.
 
 ## Breakaway lights
 
