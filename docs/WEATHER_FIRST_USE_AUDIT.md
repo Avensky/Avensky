@@ -122,3 +122,31 @@ that each reuses a prepared program. Compare repeated cold phone loads before
 and after the change, including time to reveal the world, the longest covered
 task, memory and first-weather frame times. This audit provides the baseline
 for that experiment.
+
+## Covered entry and the cockpit rain mask
+
+The runtime experiment adds canvas rain and lightning and the installed local
+vehicle's rear-camera rain program to the existing covered-entry preparation.
+The entry cover uses the same queue for driver and weather shaders. Three.js
+creates the programs for the actual materials and targets and the queue checks
+readiness, finishing at most one pending program per frame. The compiler uses material and camera state directly. The storm scheduler and
+both motion preferences govern visible flashes. A car without a rear
+camera only prepares the main-view variants.
+
+The rear camera is parented to the vehicle. Its local translation previously
+centered the rain shelter mask near the world origin, while the cockpit used
+the car's location. With the car away from the origin, the two views alternated
+between distant mask centers. Sampling the actual rendering camera's world
+matrix keeps both views centered on the car while preserving the mask's usual
+movement threshold and roof-edge clipping.
+
+The controlled audit now verifies both possible orders for the first rain and
+matches the first real draw on each target to a program created and initialized
+under the loading cover. The exterior-first scenario also requires a scheduled
+bolt. Add `--verify-prepared-weather` to the two controlled runs. In the JSON
+summary, `entry` measures the interval up to the first uncovered canvas
+callback, the longest observed browser long-task overlap with that interval,
+and renderer resource counts at the ready checkpoint. Each phase's
+`roofHeightTransfers` counts captured texture updates attributed to the live
+rain material's roof-height uniform. Its byte total measures source views, and
+counts apply to the retained passes.

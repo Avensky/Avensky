@@ -140,10 +140,10 @@ function snapshot() {
       entities: [entity], ...(assetHealth ? { asset_health: assetHealth } : {}) } });
 }
 
-async function weatherFirstUse(stage: "rain" | "lightning", phase: "defeat-mouse-orbit" | "weather-strike") {
+async function weatherFirstUse(stage: "rain" | "lightning", phase: "defeat-mouse-orbit" | "rain-preparation" | "weather-strike") {
   if (!weatherFirstUseReplay || !latest || seekingWeather || drift !== 0)
     throw Error("Weather sampling requires a stationary vehicle in an active weather replay");
-  if (phase !== (stage === "rain" ? "defeat-mouse-orbit" : "weather-strike"))
+  if (stage === "rain" ? phase === "weather-strike" : phase !== "weather-strike")
     throw Error("Unexpected weather sampling phase");
   const { camera } = latest;
   const { x, z } = camera.position;

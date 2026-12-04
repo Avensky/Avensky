@@ -12,6 +12,11 @@ on:
       - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
       - 'frontend/src/game/modes/tools/prepareDriverShaders.ts'
       - 'frontend/src/game/modes/tools/useDriverShaderPreparation.ts'
+      - 'frontend/src/world/WorldRain.tsx'
+      - 'frontend/src/world/rainCover.ts'
+      - 'frontend/tests/weather-shelter.test.mjs'
+      - 'frontend/src/world/StormLightning.tsx'
+      - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
       - 'frontend/src/game/preview/GarageWorldReveal.tsx'
       - 'frontend/tests/driver-head-preparation.test.mjs'
       - 'frontend/src/vehicles/drivers/driverEye.ts'
@@ -116,6 +121,7 @@ jobs:
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
           tests/weather-first-use-audit.test.mjs
+          tests/weather-shelter.test.mjs
           tests/driver-head-preparation.test.mjs
           tests/world-entry-driver-shaders.test.mjs
           tests/local-hero-seat.test.mjs
@@ -184,7 +190,7 @@ jobs:
               --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
               --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
               --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
-              --death-audit --cold-recovery-only --gl-attribution "$scenario" \
+              --death-audit --cold-recovery-only --gl-attribution "$scenario" --verify-prepared-weather \
               --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
           done
 

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { useUIStore } from "../../../store/menus/uiStore";
+import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { useNetworkStore } from "../../../store/session/networkStore";
 import { useGameStore } from "../../../store/presentation/gameStore";
 import { useCombatStore } from "../../../combat/combatStore";
@@ -28,12 +29,16 @@ export function useDriverShaderPreparation() {
       !game.editor && target.mode !== "editor" && !walking && !(combat.enabled && combat.scope) &&
       useNetworkStore.getState().getMe()?.driver);
     const { gl: renderer, scene, camera, clock } = get();
+    const weather = target && covered && !game.editor && target.mode !== "editor"
+      ? { playerId: target.playerId, lightning: !usePreferencesStore.getState().reducedMotion &&
+          !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches }
+      : undefined;
     try {
       return preparation.update({ renderer, scene, camera, owner: target, frame: clock.elapsedTime,
-        head: enabled && target ? readDriverHeadView(target.playerId) : undefined, enabled });
+        head: enabled && target ? readDriverHeadView(target.playerId) : undefined, enabled, weather });
     } catch (error) {
       preparation.reset();
-      console.warn("Driver shader preparation failed", error);
+      console.warn("World entry shader preparation failed", error);
       return "failed";
     }
   }, [get, preparation]);

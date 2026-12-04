@@ -22,6 +22,7 @@ const maxWeatherDrawsPerPass = 8;
 const glIds = new WeakMap();
 const glDraws = new Map();
 const glPrograms = new Map();
+const worldCovered = () => Boolean(window.document?.querySelector("[data-world-cover]"));
 const glDataOwners = new Map();
 const glRestores = [];
 const profiledRenderers = new WeakSet();
@@ -129,9 +130,19 @@ function installGLAttribution(renderer) {
 			if (name === "bindBuffer") boundBuffers.set(args[0], args[1]);
 			const pass = glStack.at(-1);
 			if (!pass) {
+				// Program initialization normally runs between render passes during
+				// covered entry. Follow the native handle through to its first draw.
+				const logAt = name === "getProgramInfoLog" ? performance.now() : null;
 				const result = original.apply(gl, args);
+				if (logAt !== null) {
+					const program = glPrograms.get(glId(args[0]));
+					if (program) program.firstInfoLog ??= {
+						at: logAt, ms: performance.now() - logAt, covered: worldCovered(), phase: phase()
+					};
+				}
 				if (name === "createProgram") glPrograms.set(glId(result), {
 					at: performance.now(),
+					covered: worldCovered(),
 					phase: phase(),
 					draw: glDraw,
 					target: glId(renderer.getRenderTarget())
@@ -154,6 +165,11 @@ function installGLAttribution(renderer) {
 			metric.calls++;
 			metric.ms += ms;
 			metric.maxMs = Math.max(metric.maxMs, ms);
+			if (weatherCallOwner?.pass === pass && name.startsWith("draw")) weatherCallOwner.nativeDraws++;
+			if (name === "getProgramInfoLog") {
+				const program = glPrograms.get(glId(args[0]));
+				if (program) program.firstInfoLog ??= { at, ms, covered: worldCovered(), phase: phase() };
+			}
 			if (weatherCallOwner?.pass === pass && (name === "getProgramInfoLog" || name === "getShaderInfoLog")) {
 				const logs = weatherCallOwner.calls[name] ??= { calls: 0, ms: 0 };
 				logs.calls++;
@@ -173,7 +189,7 @@ function installGLAttribution(renderer) {
 			if (name === "createProgram") {
 				call.resource = glId(result);
 				glPrograms.set(call.resource, {
-					at,
+					at, covered: worldCovered(),
 					phase: phase(),
 					draw: glDraw,
 					target: call.target,
@@ -271,7 +287,7 @@ function installGLAttribution(renderer) {
 		// The slowest-call sample may omit fast or zero-duration native calls.
 		// Count every log query for these named submissions in captured passes.
 		if (pass && (object.name === "world-rain" || object.name === "storm-lightning")) {
-			if (pass.weatherDraws.length < maxWeatherDrawsPerPass) weatherCallOwner = { pass, calls: {} };
+			if (pass.weatherDraws.length < maxWeatherDrawsPerPass) weatherCallOwner = { pass, calls: {}, nativeDraws: 0 };
 			else pass.weatherDrawsDropped++;
 		}
 		const at = pass ? performance.now() : 0;
@@ -310,7 +326,7 @@ function installGLAttribution(renderer) {
 					camera: camera.uuid
 				};
 				retainSlow(pass.slowDraws, submission);
-				if (weatherCallOwner) pass.weatherDraws.push({ ...submission, calls: weatherCallOwner.calls });
+				if (weatherCallOwner) pass.weatherDraws.push({ ...submission, calls: weatherCallOwner.calls, nativeDraws: weatherCallOwner.nativeDraws });
 				pass.probeBookkeepingMs += performance.now() - done;
 			}
 			glDraw = previousDraw;

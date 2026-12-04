@@ -12,6 +12,45 @@ const within = (time, start, end) => Number.isFinite(time) && time >= start && t
 const output = (target) => target === null ? 'canvas' : typeof target === 'string' ? 'offscreen' : 'unknown';
 const list = value => Array.isArray(value) ? value : [];
 
+// The first uncovered canvas callback bounds entry. It is earlier than display
+// presentation and can be later than the UI decision to remove the cover.
+function entryCost(report, trace, frames) {
+  const start = list(trace.marks).find(mark => mark.phase === 'world-loading')?.at;
+  const reveal = frames.find(frame => frame.covered === false && frame.loading === false &&
+    Number.isFinite(start) && frame.at >= start)?.at;
+  const bounded = Number.isFinite(start) && Number.isFinite(reveal);
+  const times = bounded ? list(trace.longTasks).map(task =>
+    Math.min(task.at + task.duration, reveal) - Math.max(task.at, start)).filter(ms => ms > 0) : [];
+  const renderer = list(report.cases).find(checkpoint => checkpoint.name === 'entry-ready')?.state?.renderer;
+  return {
+    firstUncoveredRenderMs: wall(start, reveal),
+    longestLongTaskOverlapMs: bounded && Array.isArray(trace.longTasks) ? rounded(Math.max(0, ...times)) : null,
+    entryReadyPrograms: renderer?.programs ?? null,
+    entryReadyGeometries: renderer?.memory?.geometries ?? null,
+    entryReadyTextures: renderer?.memory?.textures ?? null,
+  };
+}
+
+// A parent pass includes its mirror's time, but the probe records each native
+// upload only on the currently executing pass. Match the exact sampler source.
+function roofTransfers(gl, passes) {
+  const byTarget = {};
+  for (const pass of passes) {
+    const target = output(pass.target);
+    const row = byTarget[target] ??= { rainDraws: 0, uploads: 0, sourceViewBytes: 0, fullUploadTables: 0 };
+    row.rainDraws += list(pass.weatherDraws).filter(draw => gl.draws?.[draw.draw]?.name === 'world-rain').length;
+    const uploads = list(pass.uploads);
+    if (uploads.length === 256) row.fullUploadTables++;
+    for (const call of uploads) {
+      if (call.name !== 'texSubImage2D' || gl.draws?.[call.draw]?.name !== 'world-rain' ||
+          !list(gl.dataOwners?.[call.data]).includes(call.draw + ':uniform:roofHeight')) continue;
+      row.uploads++;
+      row.sourceViewBytes += call.sourceViewBytes ?? 0;
+    }
+  }
+  return byTarget;
+}
+
 function logTotals(calls, coverage) {
   const metrics = Object.fromEntries(logMethods.map(method => [method, {
     calls: calls?.[method]?.calls ?? 0, ms: rounded(calls?.[method]?.ms ?? 0),
@@ -125,6 +164,7 @@ export function summarizeWeather(report, reportSha256 = null) {
     return {
       phase: id(phase), frameLimit: gl.captureWindows?.[phase] ?? null, completedFrames: selected.length,
       capturedMainPasses: roots.length, capturedNestedPasses: passes.filter(p => p.phase === phase && p.parent != null).length,
+      roofHeightTransfers: roofTransfers(gl, passes.filter(p => p.phase === phase)),
       weatherDrawsDropped: passes.filter(p => p.phase === phase).reduce((sum, p) => sum + (p.weatherDrawsDropped ?? 0), 0),
       longestSceneCallback: longest ? {
         render: longest.render, ms: wall(longest.at, longest.finishedAt),
@@ -146,7 +186,7 @@ export function summarizeWeather(report, reportSha256 = null) {
     checkoutHead: id(report.source?.checkoutHead), sourceRef: id(report.source?.build?.productionParity?.commit),
     bundleReceiptSha256: id(report.source?.build?.bundleReceiptSha256), observerSha256: id(report.source?.glObserver?.sha256),
     scenario: settings?.weatherFirstUse ? 'targeted-rain-onset-and-strike' : settings?.rainBeforeImpact ? 'rain-before-impact' : 'natural-weather-clock',
-    conditions, windows, firstUses: uses,
+    entry: entryCost(report, trace, frames), conditions, windows, firstUses: uses,
     unseenTargets: effects.flatMap(effect => ['canvas', 'offscreen'].filter(target =>
       !uses.some(u => u.effect === effect && u.target === target)).map(target => ({ effect, target }))),
     interpretation: [

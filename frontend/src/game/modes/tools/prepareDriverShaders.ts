@@ -1,18 +1,26 @@
 import {
   BackSide, DoubleSide, FrontSide, Object3D,
-  type Camera, type Material, type Mesh, type Scene, type WebGLRenderer,
+  type Camera, type LineSegments, type Material, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
+import type { RearCameraDisplay } from "../../../vehicles/cockpit/rearViewMirror";
+import { vehiclePresentationName } from "../../../vehicles/vehiclePresentation";
 import type { DriverHeadView } from "../../../vehicles/drivers/driverEye";
 
 /** Three owns these programs. Retain exact objects, not currentProgram, which
  * a rear-mirror render can replace while the main-canvas variant is pending. */
-type DriverProgram = {
+type EntryProgram = {
   isReady(): boolean;
   getUniforms(): unknown;
   getAttributes(): unknown;
   diagnostics?: { runnable?: boolean };
 };
-type Draw = { mesh: Mesh; geometry: Mesh["geometry"]; material: Material };
+type Draw = {
+  mesh: Mesh | LineSegments;
+  geometry: Mesh["geometry"];
+  material: Material;
+  camera: Camera;
+  target: WebGLRenderTarget | null;
+};
 export type DriverShaderPreparationInput = {
   renderer: WebGLRenderer;
   scene: Scene;
@@ -20,14 +28,17 @@ export type DriverShaderPreparationInput = {
   head: DriverHeadView | undefined;
   owner: unknown;
   frame: number;
+  /** Whether the selected driver's head needs a canvas variant. */
   enabled: boolean;
+  /** Set only during covered gameplay entry, independent of the selected camera or seat. */
+  weather?: { playerId: string; lightning: boolean };
 };
 type Job = {
   input: DriverShaderPreparationInput;
   draws: Draw[];
   configuration: unknown[];
-  initialized: Set<DriverProgram>;
-  pending: Set<DriverProgram>;
+  initialized: Set<EntryProgram>;
+  pending: Set<EntryProgram>;
   lastFrame: number | undefined;
   ready: boolean;
 };
@@ -43,10 +54,30 @@ function selectedDraws(head: DriverHeadView, scene: Scene, camera: Camera): Draw
       ? mesh.geometry.groups.map(group => source[group.materialIndex ?? 0])
       : [source];
     for (const material of new Set(materials)) {
-      if (material?.visible) draws.push({ mesh, geometry: mesh.geometry, material });
+      if (material?.visible) draws.push({ mesh, geometry: mesh.geometry, material, camera, target: null });
     }
   }
   return draws;
+}
+
+/** Both effects remain mounted while clear. Compilation must not force them
+ * visible, run rain's per-camera roof update, or simulate a lightning event. */
+function addWeatherDraws(draws: Draw[], { scene, camera, weather }: DriverShaderPreparationInput) {
+  if (!weather) return;
+  const rain = scene.getObjectByName("world-rain") as LineSegments | undefined;
+  const bolt = weather.lightning ? scene.getObjectByName("storm-lightning") as Mesh | undefined : undefined;
+  function add(mesh: Mesh | LineSegments, view: Camera, target: WebGLRenderTarget | null) {
+    if (!Array.isArray(mesh.material) && mesh.material.visible && mesh.layers.test(view.layers))
+      draws.push({ mesh, geometry: mesh.geometry, material: mesh.material, camera: view, target });
+  }
+  if (rain?.isLineSegments) add(rain, camera, null);
+  if (bolt?.isMesh) add(bolt, camera, null);
+  if (rain?.isLineSegments) {
+    const vehicle = scene.getObjectByName(vehiclePresentationName(weather.playerId));
+    const mirror = vehicle?.getObjectByName("driver-rear-view-mirror") as RearCameraDisplay | undefined;
+    if (mirror?.camera?.isCamera && typeof mirror.getRenderTarget === "function")
+      add(rain, mirror.camera, mirror.getRenderTarget());
+  }
 }
 
 function shaderConfiguration({ renderer, scene, camera }: DriverShaderPreparationInput) {
@@ -69,7 +100,8 @@ function sameValues(a: readonly unknown[], b: readonly unknown[]) {
 }
 function sameDraws(a: readonly Draw[], b: readonly Draw[]) {
   return a.length === b.length && a.every((draw, index) =>
-    draw.mesh === b[index].mesh && draw.geometry === b[index].geometry && draw.material === b[index].material);
+    draw.mesh === b[index].mesh && draw.geometry === b[index].geometry && draw.material === b[index].material &&
+    draw.camera === b[index].camera && draw.target === b[index].target);
 }
 
 /** A compiler-only view inherits the actual skin/morph/instancing parameters.
@@ -77,8 +109,8 @@ function sameDraws(a: readonly Draw[], b: readonly Draw[]) {
  * Native compile traverses hidden descendants, so give it exactly one selected
  * draw/material instead of the complete actor and its unequipped wardrobe. */
 function compileDraw(job: Job, draw: Draw) {
-  const { renderer, scene, camera } = job.input;
-  const view = Object.create(draw.mesh) as Mesh;
+  const { renderer, scene } = job.input;
+  const view = Object.create(draw.mesh) as Draw["mesh"];
   Object.defineProperty(view, "material", { value: draw.material });
   const scope = new Object3D();
   scope.traverse = callback => { callback(view); };
@@ -91,26 +123,28 @@ function compileDraw(job: Job, draw: Draw) {
       // Match Three's transparent two-pass preparation, taking each program
       // immediately so neither the second side nor a mirror can replace it.
       if (material.side !== side) { material.side = side; material.needsUpdate = true; }
-      renderer.compile(scope, camera, scene);
-      const cached = renderer.properties.get(material) as { currentProgram?: DriverProgram } | undefined;
+      renderer.compile(scope, draw.camera, scene);
+      const cached = renderer.properties.get(material) as { currentProgram?: EntryProgram } | undefined;
       const program = cached?.currentProgram;
       if (!program || typeof program.isReady !== "function" ||
           typeof program.getUniforms !== "function" || typeof program.getAttributes !== "function")
-        throw Error("The driver shader program could not be prepared.");
+        throw Error("The world entry shader program could not be prepared.");
       if (!job.initialized.has(program)) job.pending.add(program);
     }
   } finally { material.side = originalSide; }
 }
 
-function acquireMainPrograms(job: Job) {
+function acquirePrograms(job: Job) {
   const { renderer } = job.input;
   const target = renderer.getRenderTarget();
   const face = renderer.getActiveCubeFace();
   const mip = renderer.getActiveMipmapLevel();
   try {
     // Offscreen targets use a different output/tone-mapping shader variant.
-    renderer.setRenderTarget(null);
-    for (const draw of job.draws) compileDraw(job, draw);
+    for (const draw of job.draws) {
+      if (renderer.getRenderTarget() !== draw.target) renderer.setRenderTarget(draw.target);
+      compileDraw(job, draw);
+    }
   } finally { renderer.setRenderTarget(target, face, mip); }
 }
 
@@ -124,16 +158,17 @@ export function createDriverShaderPreparation() {
     update(input: DriverShaderPreparationInput): "pending" | "ready" {
       try {
         const { renderer, scene, camera, head, owner, frame, enabled } = input;
-        if (!enabled || !head || scene.overrideMaterial ||
+        if ((!input.weather && (!enabled || !head)) || scene.overrideMaterial ||
             typeof renderer.compile !== "function" || !renderer.properties?.get) {
           reset();
           return "ready";
         }
         if (renderer.getContext().isContextLost()) {
           reset();
-          throw Error("The graphics context was lost while preparing the driver.");
+          throw Error("The graphics context was lost while preparing world entry.");
         }
-        const draws = selectedDraws(head, scene, camera);
+        const draws = enabled && head ? selectedDraws(head, scene, camera) : [];
+        addWeatherDraws(draws, input);
         if (!draws.length) { reset(); return "ready"; }
         const configuration = shaderConfiguration(input);
         // Check owners and selections BEFORE touching a possibly disposed old
@@ -143,7 +178,7 @@ export function createDriverShaderPreparation() {
             !sameDraws(job.draws, draws) || !sameValues(job.configuration, configuration)) {
           job = { input, draws, configuration, initialized: new Set(), pending: new Set(),
             lastFrame: undefined, ready: false };
-          acquireMainPrograms(job);
+          acquirePrograms(job);
         }
         if (job.lastFrame === frame) return job.ready ? "ready" : "pending";
         job.lastFrame = frame;
@@ -157,7 +192,7 @@ export function createDriverShaderPreparation() {
           program.getAttributes();
           if (program.diagnostics?.runnable === false) {
             reset();
-            throw Error("A driver shader failed to link.");
+            throw Error("A world entry shader failed to link.");
           }
           job.pending.delete(program);
           job.initialized.add(program);
@@ -167,7 +202,7 @@ export function createDriverShaderPreparation() {
           // Reacquire the actual current native cache keys before reveal. This
           // catches in-place shader-setting changes without duplicating Three's
           // key logic or mistaking mirror version increments for invalidation.
-          acquireMainPrograms(job);
+          acquirePrograms(job);
           job.ready = job.pending.size === 0;
         }
         return job.ready ? "ready" : "pending";

@@ -36,23 +36,23 @@ function rendererDouble(options = {}) {
     },
     compile(selection, camera, scene) {
       calls.push({ kind: "compile", selection, camera, scene, frame, target: state.target });
-      assert.equal(state.target, null, "preparation compiles the actual main-canvas output variant");
+      if (!options.weather) assert.equal(state.target, null, "driver preparation compiles the actual main-canvas output variant");
       if (throwCompile) throw throwCompile;
       const materials = new Set();
       selection.traverse(object => {
-        if (!object.isMesh) return;
+        if (!object.isMesh && !object.isLineSegments) return;
         calls.push({ kind: "mesh", object, frame });
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           materials.add(material);
           const stored = renderer.properties.get(material);
-          const key = [object.uuid, material.side, material.transparent, material.forceSinglePass,
+          const key = [object.uuid, state.target ? "offscreen" : "canvas", material.side, material.transparent, material.forceSinglePass,
             renderer.outputColorSpace, renderer.toneMapping, material.alphaTest > 0, scene.fog?.constructor.name,
             scene.environment?.uuid ?? ""].join("/");
           let program = stored.programs.get(key);
           if (!program) {
             let initialized = false;
             program = {
-              id: ++sequence, cacheKey: key, ready: Boolean(options.immediatelyReady), material, object, side: material.side,
+              id: ++sequence, cacheKey: key, target: state.target, camera, ready: Boolean(options.immediatelyReady), material, object, side: material.side,
               polls: 0, diagnostics: undefined,
               isReady() { this.polls++; calls.push({ kind: "poll", program: this, frame }); return this.ready; },
               getUniforms() {
@@ -153,6 +153,53 @@ test("driver shader preparation waits for exact main-view programs", async t => 
         assert.equal(Object.getPrototypeOf(compiledView), f.mesh);
         assert.equal(compiledView.geometry, f.geometry); assert.equal(compiledView.material, f.material);
       } finally { f.dispose(); }
+    });
+
+    await t.test("clear weather prepares only the installed views without drawing rain or scheduling a strike", () => {
+      const f = fixture(createDriverShaderPreparation, { weather: true });
+      const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+      const bolt = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.ShaderMaterial());
+      const mirror = new THREE.Group(), vehicle = new THREE.Group(), target = new THREE.WebGLRenderTarget(16, 8);
+      const otherVehicle = new THREE.Group(), otherMirror = new THREE.Group();
+      const sensor = new THREE.PerspectiveCamera();
+      try {
+        rain.name = "world-rain"; bolt.name = "storm-lightning";
+        for (const effect of [rain, bolt]) {
+          effect.visible = false;
+          effect.onBeforeRender = () => assert.fail("compilation must not invoke a weather render callback");
+        }
+        otherVehicle.name = "vehicle-presentation-other"; vehicle.name = "vehicle-presentation-local";
+        otherMirror.name = mirror.name = "driver-rear-view-mirror";
+        otherMirror.camera = sensor; otherMirror.getRenderTarget = () => assert.fail("another vehicle owns this target");
+        mirror.camera = sensor; mirror.getRenderTarget = () => target;
+        f.scene.add(otherVehicle, vehicle, rain, bolt); otherVehicle.add(otherMirror);
+        const weather = f.input.weather = { playerId: "local", lightning: false };
+        f.input.enabled = false;
+        assert.equal(f.update(), "pending");
+        assert.equal(f.programs.length, 1, "a seat without a mirror and with reduced motion only needs main rain");
+        const canvasRain = f.programs[0];
+        assert.equal(canvasRain.material, rain.material); assert.equal(canvasRain.target, null);
+        vehicle.add(mirror, sensor);
+        weather.lightning = true; f.input.enabled = true;
+        complete(f);
+        const mainBolt = f.programs.find(program => program.material === bolt.material);
+        const rearRain = f.programs.find(program => program.target === target);
+        assert.equal(f.programs.length, 4, "head, canvas rain, canvas bolt, rear rain");
+        assert.equal(mainBolt.camera, f.camera); assert.equal(mainBolt.target, null);
+        assert.equal(rearRain.camera, sensor); assert.equal(rearRain.material, rain.material);
+        const initializations = f.calls.filter(call => call.kind === "initialize");
+        assert.equal(initializations.length, 4);
+        assert.equal(new Set(initializations.map(call => call.frame)).size, 4, "head and weather share a single frame budget");
+        assert.equal(f.state.target, f.initialTarget); assert.equal(f.state.face, 2); assert.equal(f.state.mip, 3);
+        assert(!rain.visible && !bolt.visible);
+        f.input.enabled = false; f.input.weather = undefined;
+        const calls = f.calls.length;
+        assert.equal(f.update(), "ready");
+        assert.equal(f.calls.length, calls, "recovery with no cover makes no program or target calls");
+      } finally {
+        rain.geometry.dispose(); rain.material.dispose(); bolt.geometry.dispose(); bolt.material.dispose();
+        target.dispose(); f.dispose();
+      }
     });
 
     await t.test("both transparent sides finish deferred first use, at most once per frame", () => {

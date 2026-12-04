@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type RefObject } from "react";
 import { DataTexture, FloatType, RedFormat, Vector2, type BufferGeometry, type LineSegments, type ShaderMaterial } from "three";
-import { coverSize, coverSpan, rainHeightField } from "./rainCover";
+import { coverSize, coverSpan, rainHeightField, rainRoofUpdate } from "./rainCover";
 import { useWorldStore } from "../store/world/worldStore";
 import { weatherPeriod } from "./weather";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
@@ -63,6 +63,7 @@ export function WorldRain({ rainRef }: { rainRef: RefObject<RainMesh | null> }) 
   const seeds = useMemo(() => rainSeeds(fast ? 3200 : 6400), [fast]);
   const map = useWorldStore(s => s.map);
   const field = useMemo(() => rainHeightField(map), [map]);
+  const updateRoof = useMemo(() => rainRoofUpdate(field), [field]);
   const uniforms = useMemo(() => ({
     seconds: { value: 0 }, wind: { value: new Vector2() }, rain: { value: 0 },
     roofOrigin: { value: new Vector2() },
@@ -70,12 +71,7 @@ export function WorldRain({ rainRef }: { rainRef: RefObject<RainMesh | null> }) 
   }), [field]);
   useEffect(() => () => uniforms.roofHeight.value.dispose(), [uniforms]);
   return <lineSegments ref={rainRef} name="world-rain" frustumCulled={false} raycast={() => {}}
-    onBeforeRender={(_renderer, _scene, camera, _geometry, material) => {
-      if (!field.update(camera.position.x, camera.position.z)) return;
-      const u = (material as ShaderMaterial).uniforms as typeof uniforms;
-      u.roofOrigin.value.set(field.left, field.top);
-      u.roofHeight.value.needsUpdate = true;
-    }}>
+    onBeforeRender={updateRoof}>
     <bufferGeometry key={seeds.length}>
       <bufferAttribute attach="attributes-position" args={[seeds, 3]} />
     </bufferGeometry>

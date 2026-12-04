@@ -3,6 +3,27 @@ import test from 'node:test';
 import { summarizeWeather } from '../scripts/summarize-weather-first-use.mjs';
 
 const phase = 'confirmed-recovery-1';
+test('entry cost clips tasks to the measured cover window and counts only owned roof uploads', () => {
+  const roof = { name: 'texSubImage2D', draw: 'rain', data: 'height', sourceViewBytes: 262144 };
+  const report = { deathAudit: { trace: {
+    marks: [{ phase: 'world-loading', at: 10 }],
+    frames: [{ at: 45, loading: false, covered: true }, { at: 50, loading: false, covered: false }],
+    longTasks: [{ at: 0, duration: 20 }, { at: 35, duration: 100 }],
+    glAttribution: {
+      draws: { rain: { name: 'world-rain' } }, dataOwners: { height: ['rain:uniform:roofHeight'] },
+      passes: [{ phase: 'world-loading', target: null, uploads: [roof, { ...roof, data: 'unrelated' }] },
+        { phase: 'world-loading', target: 'r2', uploads: [roof], weatherDraws: [{ draw: 'rain' }] }],
+    },
+  } }, cases: [{ name: 'entry-ready', state: { renderer: { programs: 8, memory: { textures: 2, geometries: 4 } } } }] };
+  const summary = summarizeWeather(report);
+  assert.deepEqual(summary.entry, { firstUncoveredRenderMs: 40, longestLongTaskOverlapMs: 15,
+    entryReadyPrograms: 8, entryReadyGeometries: 4, entryReadyTextures: 2 });
+  const byTarget = summary.windows[0].roofHeightTransfers;
+  assert.equal(byTarget.canvas.uploads, 1);
+  assert.deepEqual(byTarget.offscreen, { uploads: 1, sourceViewBytes: 262144, rainDraws: 1, fullUploadTables: 0 });
+  assert.equal(summarizeWeather({}).entry.longestLongTaskOverlapMs, null);
+});
+
 function fixture() {
   const main = { id: 1, at: 0, endedAt: 1000, main: true, parent: null, camera: 'eye', target: null,
     phase, render: 1, calls: {}, slowDraws: [], slowCalls: [], weatherDraws: [], weatherDrawsDropped: 0 };

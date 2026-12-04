@@ -270,3 +270,33 @@ test("weather receipts preserve each submission up to the bound and count omitte
   assert.equal(pass.calls.getProgramInfoLog.calls, 21, "pass totals include even the omitted weather and ordinary calls");
   mesh.geometry.dispose(); mesh.material.dispose();
 });
+
+test("covered program initialization follows its native handle to an uncovered weather draw", t => {
+  const f = fixture(t), native = {}, mirror = {}, mesh = new Mesh(new BufferGeometry(), new ShaderMaterial());
+  let covered = true;
+  f.window.document = { querySelector(selector) {
+    assert.equal(selector, "[data-world-cover]");
+    return covered ? {} : null;
+  } };
+  f.observe(f.renderer);
+  f.returns.set("createProgram", native);
+  f.setTarget(mirror); f.gl.createProgram();
+  // Readiness polling can finish later with a different target bound.
+  f.setTarget(null); f.gl.getProgramInfoLog(native);
+  covered = false; mesh.name = "world-rain";
+  f.renderer.properties.get(mesh.material).currentProgram = { program: native };
+  f.behavior.direct = () => f.gl.drawArrays(1, 0, 2);
+  const rear = new PerspectiveCamera();
+  f.behavior.render = (scene, camera) => {
+    if (camera === rear) return f.renderer.renderBufferDirect(camera, scene, mesh.geometry, mesh.material, mesh, null);
+    f.setTarget(mirror);
+    try { f.renderer.render(scene, rear); } finally { f.setTarget(null); }
+  };
+  f.renderer.render(f.scene, f.camera);
+  const profile = f.snapshot(), draw = profile.passes[1].weatherDraws[0], receipt = profile.programs[draw.program];
+  assert(draw.program && receipt.covered && receipt.firstInfoLog.covered && receipt.firstInfoLog.ms >= 0);
+  assert.equal(receipt.target, draw.target); assert(receipt.firstInfoLog.at < draw.at);
+  assert.equal(receipt.draw, undefined); assert.equal(draw.nativeDraws, 1); assert.deepEqual(draw.calls, {});
+  assert.deepEqual(f.calls.map(call => call.name), ["createProgram", "getProgramInfoLog", "drawArrays"]);
+  mesh.geometry.dispose(); mesh.material.dispose();
+});
