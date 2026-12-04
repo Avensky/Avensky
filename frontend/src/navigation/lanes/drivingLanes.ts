@@ -1,3 +1,4 @@
+import { modelAsset, modelSolid } from "../../worldBuilder/models/modelCatalog.ts";
 import { laneObstacles } from "./laneObstacles.ts";
 import measured from "./highwayCenterlines.json" with { type: "json" };
 import { excavationRun } from "../../worldBuilder/generation/excavationProfile.ts";
@@ -55,6 +56,18 @@ function corridors(item: LayoutObject): Corridor[] {
   const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
   const local = (u: number, height: number, v: number) => ({ x: x + u * c + v * s, y: y + height, z: z - u * s + v * c });
   const line = (ux: number, vz: number, height: number, width: number, flow: Flow = "both"): Corridor => ({ road: item.id, a: local(-ux, height, -vz), b: local(ux, height, vz), width, flow });
+  if (item.model && modelSolid("floor",item.model)) {
+    const asset=modelAsset(item.model.asset);
+    if (asset?.paths) return asset.paths.flatMap(path=>{
+      const sx=w/asset.size[0], sz=d/asset.size[2];
+      const points=path.points.map(([x,y,z])=>local(x*sx,y*h/asset.size[1],z*sz));
+      return points.slice(1).map((b,i)=>{
+        const a=points[i], dx=(b.x-a.x)/sx, dz=(b.z-a.z)/sz;
+        const width=path.width*sx*sz*Math.hypot(dx,dz)/Math.hypot(dx*sx,dz*sz);
+        return {road:item.id,a,b,width,flow:"both" as const};
+      });
+    });
+  }
   if (item.road) {
     const asset = roadAsset(item.road.asset);
     if (!asset || !item.road.collision.surface)
@@ -69,6 +82,16 @@ function corridors(item: LayoutObject): Corridor[] {
       flow === "one-way-forward" || (flow === "source" && asset.id === "road_narrow") ? "forward" : "both";
     // The road kit's normalized forward axis is local -Z.
     return [line(0, -length / 2, height, width, direction)];
+  }
+  if (item.piece === "garage-turn" || item.piece === "garage-ramp-turn") {
+    // Preserve the 24 ft aisle as a fraction of the 60 or 84 ft module when resized.
+    const wraps = item.piece === "garage-ramp-turn";
+    const aisle = w * 2 / (wraps ? 7 : 5);
+    const lines = [line(w / 2, 0, h, d)];
+    for (const offset of wraps ? [-aisle / 2, w / 2 - aisle / 2] : [0]) {
+      lines.push({road: item.id, a: local(offset, h, -d / 2), b: local(offset, h, d / 2), width: aisle, flow: "both"});
+    }
+    return lines;
   }
   if (item.piece === "intersection")
     return [line(w / 2, 0, h, d), line(0, d / 2, h, w)];

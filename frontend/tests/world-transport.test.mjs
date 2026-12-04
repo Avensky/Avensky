@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { transportAssets } from "../src/worldBuilder/models/modelCatalog.ts";
+import { appendTransport, fitPiece, measuredPiece, roadSocket } from "../src/worldBuilder/generation/transport.ts";
+import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
+import { parkingReturns, stall, aisle, depth } from "../src/worldBuilder/generation/passParking.ts";
+import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
+import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
+import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
+import { emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+
+const recipe = {seed:41, biome:"forest", levels:2, flicker:false};
+const layout = mountainPass(recipe);
+const get = id => layout.objects.find(o => o.id === id);
+const near = (a,b) => assert.ok(Math.abs(a-b)<.0001, a+" differs from "+b);
+function joined(a,b) {
+  near(a.width,b.width);
+  a.point.forEach((v,i) => near(v,b.point[i]));
+  near(Math.sin((a.yaw-b.yaw)*Math.PI/180),0);
+}
+
+test("all measured pieces are placeable with versioned structural proxies", () => {
+  assert.equal(new Set(transportAssets.map(a => a.id)).size,145);
+  assert.equal(transportAssets.filter(a=>a.paths?.length).length,57);
+  assert.equal(transportAssets.filter(a=>a.paths?.length===2).length,4);
+  for (const asset of transportAssets) {
+    const item = measuredPiece("inspect",asset.id,[17,5,-26]);
+    assert.equal(item.solid,asset.solid,asset.id);
+    assert.deepEqual(item.size,asset.size);
+    assert.match(item.model.source_sha256,/^[a-f0-9]{64}$/);
+    assert.ok(asset.colliders.length);
+    for(const c of asset.colliders) {
+      assert.ok(c.indices.length);
+      for (const triangle of c.indices) assert.ok(triangle.every(i=>c.vertices[i]?.every(Number.isFinite)));
+    }
+    for (const [deck,path] of (asset.paths??[]).entries()) {
+      for (const end of [true,false]) {
+        const socket=roadSocket(item,end,deck);
+        near(socket.width,path.width);
+        const fit=fitPiece({...item,yaw:34},socket,end,deck);
+        joined(socket,roadSocket(fit,end,deck));
+      }
+    }
+  }
+});
+
+test("rotated and reversed pieces meet at the deck, incompatible widths and hidden floors fail", () => {
+  const bend={...measuredPiece("bend","wb-highway-leftc",[22,1,-5]),yaw:142};
+  const doc=parseLayout({...emptyLayout("coastal_district"),objects:[bend]});
+  for(const start of [true,false]) for(const reverse of [true,false]) {
+    const result=appendTransport(doc,bend,"wb-tunnelsystem-rightc",0,start,reverse);
+    joined(roadSocket(bend,!start),roadSocket(result.objects.at(-1),reverse));
+  }
+  assert.equal(doc.objects.length,1);
+  assert.throws(()=>appendTransport(doc,bend,"wb-bridgeset-bridge03"),/width/);
+  bend.model.visible.floor=false;
+  assert.throws(()=>roadSocket(bend,true),/drivable/);
+});
+
+test("the garage ramp leads to the freeway without a junction with the upper street", () => {
+  const {lanes}=buildDrivingMap(layout.objects);
+  const visited=new Set(lanes.flatMap((l,i)=>l.road==="garage-1-aisle"?[i]:[]));
+  for(const i of visited) for(const n of lanes[i].next) visited.add(n);
+  const reached=new Set([...visited].map(i=>lanes[i].road));
+  for(const road of ["garage-ramp","garage-0-aisle","viaduct","descent","bore","evacuation","ascent","city-crossing"])
+    assert.ok(reached.has(road),road);
+  assert.equal(reached.has("cross-street-0"),false);
+  assert.ok(lanes.some(l=>l.road==="cross-street-0"&&l.next.some(i=>lanes[i].road==="city-crossing")));
+  joined(roadSocket(get("evacuation"),true),roadSocket(get("ascent"),true));
+  joined(roadSocket(get("ascent"),false),roadSocket(get("city-crossing"),false));
+});
+
+test("parking has stable deck-specific return positions, an end ramp and individually damaged rails", () => {
+  near(stall,2.7432); near(depth,5.4864); near(aisle,7.3152);
+  const returns=parkingReturns(layout.objects);
+  assert.equal(new Set(returns.map(r=>r.id)).size,64);
+  assert.deepEqual(returns.map(r=>r.position[1]).filter(y=>y===4).length,32);
+  const single=mountainPass({...recipe,levels:1,seed:5});
+  assert.deepEqual(parkingReturns(single.objects),returns.slice(0,32));
+  assert.ok(!single.objects.some(o=>o.id==="garage-ramp"));
+  const rails=layout.objects.filter(o=>o.id.startsWith("river-rail-"));
+  assert.ok(rails.length>=134 && rails.every(o=>o.solid && o.destruction && o.size[0]<=3.601));
+});
+
+test("seeded landscape is reproducible, editable and survives a map round trip", () => {
+  assert.deepEqual(mountainPass(recipe),layout);
+  assert.equal(layout.ground,false);
+  assert.ok(layout.objects.filter(o=>o.piece==="scenic-pine").length>1000);
+  assert.ok(!layout.objects.some(o=>o.piece==="pass-flicker"));
+  for(const biome of ["desert","hills"]) {
+    const alt=mountainPass({...recipe,biome,flicker:true});
+    assert.ok(alt.objects.some(o=>o.piece==="pass-flicker"));
+    assert.equal(alt.objects.some(o=>o.piece==="scenic-pine"),biome==="hills");
+    assert.ok(alt.objects.filter(o=>o.terrain).every(o=>o.solid));
+    assert.notDeepEqual(alt.objects.find(o=>o.id==="slope-0-2"),get("slope-0-2"));
+  }
+  const recovered=parseMapText(mapExport({...lakeMap(layout),authored_layout:layout})).authored_layout;
+  assert.deepEqual(recovered,layout);
+});
+
+test("dense projects leave live-edit headroom and lights sit below the measured roof", () => {
+  for (const seed of [0,41,12345,0xffffffff]) {
+    const draft=mountainPass({...recipe,seed});
+    const file=JSON.parse(mapExport({...lakeMap(draft),authored_layout:draft}));
+    assert.ok(file.authored_layout.objects.length<=1900);
+    assert.ok(Buffer.byteLength(JSON.stringify(file))<2*1024*1024);
+    assert.ok(file.roads.length+file.buildings.length<=512);
+  }
+  const bore=get("bore"), asset=transportAssets.find(a=>a.id===bore.model.asset);
+  const roof=asset.colliders.find(c=>c.role==="roof").vertices[0][1]+bore.position[1];
+  const strips=layout.objects.filter(o=>o.id.startsWith("bore-light-"));
+  assert.equal(strips.length,22);
+  assert.ok(strips.every(o=>o.position[1]+o.size[1]<roof && Math.abs(o.position[0])>o.size[0]/2+.57));
+  const walls=asset.colliders.find(c=>c.role==="walls");
+  assert.ok(walls.vertices.some(v=>Math.abs(v[0])<.6));
+});

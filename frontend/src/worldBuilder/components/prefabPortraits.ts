@@ -18,7 +18,7 @@ export function portraitSource(piece: Piece): PortraitSource | null {
   }
   if (piece.model) {
     const model = modelAsset(piece.model.asset);
-    return model ? { url: model.lods[0].url } : null;
+    return model && !model.lods[0].url.startsWith("local:") ? { url: model.lods[0].url } : null;
   }
   if (piece.vehicle) {
     const vehicle = vehicleAsset(piece.vehicle.asset);

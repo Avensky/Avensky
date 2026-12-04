@@ -1,3 +1,4 @@
+import transport from "../../../../avenlab-server/src/assets/models/transport.json" with { type: "json" };
 import data from "../../../../avenlab-server/src/assets/models/placement-colliders.json" with { type: "json" };
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
 import type { Bounds, Vec3 } from "../roadKit/roadKitCore.ts";
@@ -17,6 +18,8 @@ export type ModelPlacement = {
 export type ModelAsset = {
   id: string;
   label: string;
+  solid?: boolean;
+  paths?: {width:number; points:Vec3[]}[];
   category?: "structures" | "buildings" | "garages" | "roads" | "road-rails" | "tunnels" | "props" | "city-props" | "greenery" | "prefabs";
   collection?: string;
   source?: string;
@@ -32,9 +35,11 @@ export type ModelAsset = {
     indices: [number, number, number][];
   }[];
 };
+export const transportAssets = transport.assets as unknown as ModelAsset[];
 export const MODEL_ASSETS = [
   ...(data.assets as unknown as ModelAsset[]),
   ...(commercialBuildings.assets as unknown as ModelAsset[]),
+  ...transportAssets,
 ];
 export const modelAsset = (id: string) => MODEL_ASSETS.find((a) => a.id === id);
 export const newModel = (asset: ModelAsset): ModelPlacement => ({
