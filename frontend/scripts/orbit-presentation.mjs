@@ -1,0 +1,88 @@
+// Chromium reports animation-frame presentation in its monotonic trace clock.
+// A match identifies a browser frame. Physical panel scanout and touch hardware
+// need an external camera. Headless Chromium may omit feedback or coalesce frames.
+import { once } from 'node:events';
+
+function group(rows, key) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const id = key(row);
+    if (!buckets.has(id)) buckets.set(id, []);
+    buckets.get(id).push(row);
+  }
+  return buckets;
+}
+
+const thread = row => `${row.pid}/${row.tid}`;
+function unique(bucket) { return bucket?.length === 1 ? bucket[0] : undefined; }
+function duration(from, to) { return Math.round(to - from) / 1000; }
+
+export function summarizeOrbitPresentation(events, trials) {
+  const byName = group(events, e => e.name);
+  const intervals = [];
+  const groups = group(byName.get('AnimationFrame') ?? [], e => JSON.stringify([thread(e), e.id2 ?? e.id, e.scope]));
+  for (const entries of groups.values()) {
+    const stack = [];
+    for (const e of entries.sort((a, b) => a.ts - b.ts)) {
+      if (e.ph === 'b') stack.push(e);
+      if (e.ph === 'e' && stack.length) {
+        const start = stack.pop();
+        if (typeof start.args?.id === 'string') intervals.push({ start, end: e.ts, id: start.args.id });
+      }
+    }
+  }
+  const feedback = group(byName.get('AnimationFrame::Presentation') ?? [], e => `${thread(e)}/${e.args?.id}`);
+  const cases = trials.map(trial => {
+    const entry = { label: trial.label, firstMoveMark: trial.firstMoveMark, firstChangedFrameMark: trial.firstChangedFrameMark };
+    if (!trial.firstMoveMark || !trial.firstChangedFrameMark) return { ...entry, status: 'no-input-linked-render' };
+    const move = unique(byName.get(trial.firstMoveMark));
+    const render = unique(byName.get(trial.firstChangedFrameMark));
+    if (!move || !render || thread(move) !== thread(render) || move.ts > render.ts) return { ...entry, status: 'missing-or-ambiguous-marker' };
+    const window = unique(intervals.filter(frame => thread(frame.start) === thread(render) && frame.start.ts <= render.ts && render.ts <= frame.end));
+    if (!window) return { ...entry, status: 'no-unique-animation-frame' };
+    const presented = unique(feedback.get(`${thread(render)}/${window.id}`));
+    if (!presented || presented.ts < window.end) return { ...entry, status: 'no-matching-presentation-feedback' };
+    return { ...entry, status: 'matched-browser-frame', frameId: window.id,
+      moveToRenderMarkMs: duration(move.ts, render.ts), renderMarkToPresentationMs: duration(render.ts, presented.ts),
+      moveToBrowserPresentationMs: duration(move.ts, presented.ts) };
+  });
+  return { clock: 'Chromium tracing monotonic microseconds, differences reported in milliseconds',
+    measurement: 'Browser feedback for the animation frame containing the first input-linked main render. Physical display scanout is outside this measurement.',
+    animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
+}
+
+export async function startOrbitPresentation(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const events = [];
+  let ended = false;
+  const collect = ({ value }) => {
+    for (const e of value) {
+      if (e.name === 'AnimationFrame' && (e.ph === 'b' || e.ph === 'e') ||
+          e.name === 'AnimationFrame::Presentation' || e.cat?.split(',').includes('blink.user_timing') && e.name.startsWith('orbit:') && (e.ph === 'I' || e.ph === 'R')) {
+        events.push({ name: e.name, pid: e.pid, tid: e.tid, ts: e.ts, ph: e.ph, id: e.id, id2: e.id2,
+          scope: e.scope, args: { id: e.args?.id } });
+      }
+    }
+  };
+  cdp.on('Tracing.dataCollected', collect);
+  const close = async () => {
+    if (ended) return;
+    ended = true;
+    try {
+      const completion = once(cdp, 'Tracing.tracingComplete', { signal: AbortSignal.timeout(60000) });
+      const [[result]] = await Promise.all([completion, cdp.send('Tracing.end')]);
+      if (result?.dataLossOccurred) throw Error('Chromium dropped orbit trace events');
+    } finally {
+      cdp.off('Tracing.dataCollected', collect);
+      await cdp.detach();
+    }
+  };
+  try {
+    await cdp.send('Tracing.start', { categories: 'blink.user_timing,devtools.timeline', transferMode: 'ReportEvents' });
+  } catch (error) {
+    cdp.off('Tracing.dataCollected', collect);
+    await cdp.detach();
+    throw error;
+  }
+  return { close, async finish(trials) { await close(); return summarizeOrbitPresentation(events, trials); } };
+}

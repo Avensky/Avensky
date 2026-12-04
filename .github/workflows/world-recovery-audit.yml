@@ -9,6 +9,11 @@ on:
       - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/previews/world-entry-gl-probe.js'
       - 'frontend/previews/world-entry-cadence-probe.js'
+      - 'frontend/previews/world-entry-touch-probe.js'
+      - 'frontend/scripts/touch-orbit.mjs'
+      - 'frontend/scripts/orbit-presentation.mjs'
+      - 'frontend/src/components/camera/RecoveryCameraControls.tsx'
+      - 'frontend/src/components/camera/recoveryCamera.ts'
       - 'frontend/scripts/recovery-frame-cadence.mjs'
       - 'frontend/scripts/recovery-draw-control.mjs'
       - 'frontend/scripts/recovery-native-trace.mjs'
@@ -49,7 +54,7 @@ concurrency:
 jobs:
   cold-recovery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 105
     env:
       # Each capture uses its exact requested head. Historical comparisons may
       # supply an immutable production reference; both are recorded in the report.
@@ -85,7 +90,7 @@ jobs:
           lfs: true
           persist-credentials: false
 
-      - name: Select the dedicated cadence comparison
+      - name: Select the dedicated browser comparisons
         id: cadence
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -93,6 +98,7 @@ jobs:
         run: |
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
+            echo 'touch=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! git cat-file -e "$PR_BASE^{commit}"; then
@@ -112,6 +118,19 @@ jobs:
             result=$?
             if [[ "$result" != 1 ]]; then exit "$result"; fi
             echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml \
+            frontend/previews/world-entry-touch-probe.js frontend/scripts/touch-orbit.mjs \
+            frontend/scripts/orbit-presentation.mjs 'frontend/tests/world-entry-*orbit*.test.mjs' \
+            'frontend/tests/world-entry-touch*.test.mjs' frontend/src/components/camera/RecoveryCameraControls.tsx \
+            frontend/src/components/camera/recoveryCamera.ts; then
+            echo 'touch=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'touch=true' >> "$GITHUB_OUTPUT"
           fi
 
       - name: Verify source revision and materialize the selected fixtures
@@ -161,6 +180,8 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/world-entry-gl-probe.test.mjs
+          tests/world-entry-orbit-presentation.test.mjs
+          tests/world-entry-touch*.test.mjs
           tests/road-streaming-fallback.test.mjs
           tests/world-entry-*cadence*.test.mjs
           tests/world-entry-native-trace.test.mjs
@@ -238,6 +259,28 @@ jobs:
               --sync-gpu --dpr 0.5 --asset-delay 1800 --no-screenshots
           done
 
+      - name: Measure trusted touch during the first recovery view and at rest
+        if: steps.cadence.outputs.touch == 'true'
+        timeout-minutes: 45
+        env:
+          NODE_OPTIONS: --max-old-space-size=1024
+        run: |
+          for arm in impact-1 exterior-1 exterior-2 impact-2; do
+            flags=()
+            if [[ "$arm" == exterior-* ]]; then flags+=(--touch-on-first-exterior); fi
+            output="$RUNNER_TEMP/world-recovery-touch-$arm"
+            mkdir -p "$output"
+            cp -a "$AUDIT_OUTPUT/web" "$output/web"
+            cp "$AUDIT_OUTPUT/build-sources.json" "$AUDIT_OUTPUT/build-output.json" \
+              "$AUDIT_OUTPUT/build-provenance.json" "$output/"
+            node frontend/scripts/audit-world-entry.mjs --road-models \
+              --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+              --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+              --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" \
+              --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
+              --death-audit --cold-recovery-only --touch-orbit --dpr 0.5 --asset-delay 1800 --no-screenshots "${flags[@]}"
+          done
+
       - name: Compare frame cadence in four fresh browser processes
         if: steps.cadence.outputs.run == 'true'
         timeout-minutes: 40
@@ -312,3 +355,6 @@ jobs:
             ${{ runner.temp }}/world-recovery-cadence-*/cadence.json
             ${{ runner.temp }}/world-recovery-cadence-*/report.json
             ${{ runner.temp }}/world-recovery-cadence-comparison.json
+            ${{ runner.temp }}/world-recovery-touch-*/touch-orbit.json
+            ${{ runner.temp }}/world-recovery-touch-*/touch-orbit-partial.json
+            ${{ runner.temp }}/world-recovery-touch-*/report.json
