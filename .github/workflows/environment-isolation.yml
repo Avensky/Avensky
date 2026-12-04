@@ -157,6 +157,9 @@ on:
       - "frontend/src/world/props/linerGeometry.ts"
       - "frontend/src/audio/weather*.ts"
       - "avenlab-server/src/rail_impact_tests.rs"
+      - "avenlab-server/src/fixture_impact_tests.rs"
+      - "avenlab-server/src/world/highway_lamps.rs"
+      - "avenlab-server/src/assets/models/highway-lamps.json"
       - "avenlab-server/src/vehicle_life.rs"
       - "avenlab-server/src/vehicle_life_tests.rs"
       - "avenlab-server/src/world_sessions.rs"
@@ -266,7 +269,7 @@ jobs:
           cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_tuning::tests
       - name: Verify starter car impacts and protected structural barriers
         run: |
-          cargo test --locked --manifest-path avenlab-server/Cargo.toml rail_impact_tests
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml -- impact_tests world::highway_lamps world::rails
           cargo test --locked --manifest-path avenlab-server/Cargo.toml combat_structure_tests
       - name: Switch devices with the sign-in portal and live game
         run: |

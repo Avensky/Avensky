@@ -1,4 +1,5 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { guidePost } from "./fixturePieces.ts";
 import { colliderBox } from "./excavation.ts";
 import { guardrailRun } from "./harborPieces.ts";
 import { measuredPiece } from "./transport.ts";
@@ -58,8 +59,12 @@ export function passParking(front:number,levels:1|2) {
       const x=rampX+side*aisle/2;
       objects.push(...guardrailRun("garage-slope-"+(side+1),x,z-run/2,x,z+run/2,2,4));
     }
-    for (let i=0;i<8;i++) objects.push(colliderBox("garage-strip-"+i,"pass-light",
-      [0,3.56,z-run/2+(i+.5)*run/8],[3.2,.08,.18],"#ffefd0",0,false));
+    for (let i=0;i<8;i++) {
+      const id="garage-strip-"+i, station=z-run/2+(i+.5)*run/8;
+      objects.push(colliderBox(id,"pass-light",[0,3.56,station],[3.2,.08,.18],"#ffefd0",0,false));
+      // Alternate between rows at the outer ends of bay dividers, clear of the columns.
+      if (i%2===0) objects.push(guidePost(id,[(i%4===0?-1:1)*(half-.39),0,station]));
+    }
   }
   return objects;
 }

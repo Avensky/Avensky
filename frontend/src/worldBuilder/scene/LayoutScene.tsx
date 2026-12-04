@@ -1,3 +1,4 @@
+import {withHighwayLamps} from "../generation/highwayLamps";
 import {railObjects,railParent} from "../fences/railRuns";
 import { useThree } from "@react-three/fiber";
 import {
@@ -365,7 +366,7 @@ export default function LayoutScene() {
     [],
   );
   const sources=preview?.doc.objects ?? doc?.objects;
-  const fitted=useMemo(()=>railObjects(sources??[]),[sources]);
+  const fitted=useMemo(()=>withHighwayLamps(railObjects(sources??[])),[sources]);
   const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
     ? fitted.filter(o=>railParent(o.id)!==selectedObject.id) : fitted,[fitted,placing,preview,selectedObject]);
   const floor = source?.surface.road_y ?? 0;

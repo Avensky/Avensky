@@ -1,3 +1,4 @@
+import {FallenFixture} from "./FallenFixture";
 import {isFence} from "../../worldBuilder/fences/catalog";
 import {useEffect,useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -10,6 +11,10 @@ import {vehiclePresentationSeconds} from '../../hooks/usePhysicsInterpolator';
 import {bridgeAngle} from './bridgeMotion';
 
 type Fall={item:LayoutObject;key:number;start:number;angle:number};
+function canTip(o: LayoutObject) {
+  return ["pass-marker", "lamp", "harbor-lamp", "highway-lamp"].includes(o.piece);
+}
+
 const canFall=(o:LayoutObject)=>isFence(o.piece)||['canal-lift','downtown-metal-barrier'].includes(o.piece);
 function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
   const root=useRef<Group>(null),ring=useRef<Mesh>(null);
@@ -77,7 +82,8 @@ export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:st
     // Joining a damaged world starts with its confirmed gap.
     if(!old||old.layout!==layout||old.id!==id){setFalls([]);return;}
     const start=performance.now();
-    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&canFall(o)).map(item=>({
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const added=layout.objects.filter(o=>ids.has(o.id)&&!old.ids.has(o.id)&&(canFall(o)||(!reduced && canTip(o)))).map(item=>({
       item,key:++serial.current,start,angle:bridgeAngle(snap.tick,snap.drawbridge),
     }));
     setFalls(current=>[...current.filter(f=>ids.has(f.item.id)),...added].slice(-16));
@@ -88,5 +94,5 @@ export function HarborDebris({layout,destroyed}:{layout:WorldLayout;destroyed:st
     const timer=setTimeout(()=>setFalls(current=>current.filter(f=>performance.now()-f.start<3400)),Math.max(5,remaining));
     return ()=>clearTimeout(timer);
   },[falls]);
-  return <>{falls.map(f=><DebrisPiece key={f.key} fall={f} layout={layout}/>)}</>;
+  return <>{falls.map(f=>canTip(f.item) ? <FallenFixture key={f.key} item={f.item} start={f.start}/> : <DebrisPiece key={f.key} fall={f} layout={layout}/>)}</>;
 }

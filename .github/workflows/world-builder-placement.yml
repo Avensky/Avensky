@@ -5,6 +5,10 @@ on:
       - 'frontend/src/worldBuilder/**'
       - 'avenlab-server/src/assets/models/*rail*.json'
       - 'scripts/build-highway-lanes.mjs'
+      - 'scripts/build-highway-lamps.mjs'
+      - 'avenlab-server/src/assets/models/highway-lamps.json'
+      - 'frontend/src/world/props/HarborDebris.tsx'
+      - 'frontend/src/world/props/FallenFixture.tsx'
       - 'frontend/src/world/AuthoredWorld.tsx'
       - 'frontend/src/world/props/HarborStructures.tsx'
       - 'frontend/src/world/destroyedAssets.ts'
@@ -36,5 +40,6 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
+          tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
           tests/lake-aster.test.mjs tests/river-valley.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs

@@ -197,6 +197,7 @@ pub fn expand(layout: &mut AuthoredLayout) {
         }
     }
     layout.objects.extend(panels);
+    super::highway_lamps::expand(layout);
 }
 
 pub fn needs_expansion(layout: &AuthoredLayout) -> bool {
@@ -290,7 +291,10 @@ mod tests {
         assert_eq!(layout.objects.len(), 50);
         assert_eq!(count(&layout), 3455);
         expand(&mut layout);
-        let panels = &layout.objects[50..];
+        let (panels, lamps) = layout.objects[50..].split_at(3455);
+        assert_eq!(lamps.len(), 129);
+        assert!(lamps.iter().all(|o| o.piece == "highway-lamp" && o.solid));
+        assert!(panels.iter().all(|o| o.piece == "highway-guardrail"));
         assert_eq!(
             panels.iter().filter(|p| p.id.starts_with("@kit-")).count(),
             1188

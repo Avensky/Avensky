@@ -13,7 +13,7 @@ function usePropMesh(piece:string) {
   return mesh;
 }
 
-function PropBatch({items,onSelect}:{items:LayoutObject[];onSelect?:(id:string)=>void}) {
+function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onSelect?:(id:string)=>void}) {
   const source=usePropMesh(items[0].piece), ref=useRef<InstancedMesh>(null);
   useLayoutEffect(()=>{
     const mesh=ref.current!;
@@ -30,7 +30,7 @@ function PropBatch({items,onSelect}:{items:LayoutObject[];onSelect?:(id:string)=
   },[items]);
   const tip=streetProp(items[0].piece)?.tip;
   return <><instancedMesh ref={ref} args={[source.geometry,source.material,items.length]}
-    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{tip && <LampFaces items={items} tip={tip}/>}</>;
+    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}</>;
 }
 
 function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
@@ -50,7 +50,7 @@ function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
   </instancedMesh>;
 }
 
-export function StreetPropInstances({objects,onSelect,fallback}:{objects:LayoutObject[];onSelect?:(id:string)=>void;fallback:ReactNode}) {
+export function StreetPropInstances({objects,onSelect,fallback,live}:{live?:boolean;objects:LayoutObject[];onSelect?:(id:string)=>void;fallback:ReactNode}) {
   const groups=useMemo(()=>{
     const byPiece=new Map<string,LayoutObject[]>();
     for(const item of objects){
@@ -61,7 +61,7 @@ export function StreetPropInstances({objects,onSelect,fallback}:{objects:LayoutO
   },[objects]);
   if(!groups.length)return null;
   return <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-    {groups.map(items=><PropBatch key={items[0].piece} items={items} onSelect={onSelect}/>)}
+    {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
   </Suspense></AssetBoundary>;
 }
 function Single({piece}:{piece:string}) {
