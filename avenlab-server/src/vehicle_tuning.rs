@@ -125,3 +125,61 @@ mod tests {
         assert_ne!(AE86.mass,1500.0);
     }
 }
+
+/// A garage setup consists of bounded detents, never arbitrary physics fields.
+#[derive(serde::Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct Ride {
+    height: i8,
+    spring: i8,
+    compression: i8,
+    rebound: i8,
+    front: i8,
+    rear: i8,
+}
+
+pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+    let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid suspension settings")?;
+    if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
+        .iter().any(|v| !(-2..=2).contains(v)) {
+        return Err("Unsupported suspension setting".into());
+    }
+    let scale = |step: i8| 1. + 0.1 * f32::from(step);
+    let height = 0.01 * f32::from(r.height);
+    let sag = c.suspension_sag / scale(r.spring);
+    // k = static load / sag. Compensate the resulting ride-height change
+    // so spring rate and perch height remain independently adjustable.
+    c.suspension_rest_length += height + (sag - c.suspension_sag);
+    c.suspension_sag = sag;
+    c.center_of_mass_height += height;
+    c.arb_front *= scale(r.front);
+    c.arb_rear *= scale(r.rear);
+    c.damper_scale = [scale(r.compression), scale(r.rebound)];
+    if c.suspension_rest_length < 0.01 || c.center_of_mass_height < 0.05 {
+        return Err("Insufficient ride height for this setup".into());
+    }
+    validated_config(c, &Map::new())
+}
+
+#[test]
+fn ride_adjustments_are_bounded_and_independent() {
+    use crate::vehicle_setup::{BRZ, TANK, HAWAII_RESCUE};
+    use serde_json::json;
+    for id in crate::hub::WALKING_VEHICLES {
+        let base = crate::vehicle_setup::config_for_vehicle(id).unwrap();
+        for step in [-2, 2] {
+            let tuned = garage_ride(base, &json!({"spring":step,"height":step,"front":step,"rear":-step,
+                "compression":-step,"rebound":step})).unwrap();
+            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - step as f32 * 0.01).abs() < 1e-5);
+            assert_eq!(tuned.engine_force, base.engine_force);
+            assert_eq!(tuned.mu_base, base.mu_base);
+            assert_eq!(tuned.arb_front > base.arb_front, step > 0);
+            assert_eq!(tuned.arb_rear > base.arb_rear, step < 0);
+            assert_eq!(tuned.suspension_sag < base.suspension_sag, step > 0);
+        }
+    }
+    for bad in [json!({"height":3}),json!({"spring":-3}),json!({"rebound":1.1}),json!({"engine_force":20000})] {
+        assert!(garage_ride(BRZ, &bad).is_err());
+    }
+    for c in [TANK, HAWAII_RESCUE] { assert!(garage_ride(c, &json!({})).is_err()); }
+}

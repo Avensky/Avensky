@@ -109,3 +109,12 @@ test("the project is reproducible, fits live editor admission and keeps stable r
     assert(other.objects.some(o=>o.piece==="pass-flicker"));
   }
 });
+
+test("race terrain carries the biome grip across export without tagging the road", () => {
+  for (const [biome, surface] of [["forest", "grass"], ["desert", "dirt"]]) {
+    const circuit = alpineCircuit({...recipe, biome});
+    const grids = circuit.objects.filter(o => o.piece === "terrain-grid");
+    assert(grids.length > 0 && grids.every(o => o.terrain.surface === surface));
+    assert.equal(circuit.objects.find(o => o.id === "alpine-road-0").terrain, undefined);
+  }
+});

@@ -266,6 +266,18 @@ impl PhysicsWorld {
                     continue;
                 };
 
+                let scale = vehicle.config.damper_scale[usize::from(contact.suspension_vel > 0.)];
+                if scale != 1. {
+                    // Keep the shared solver's road-normal velocity, bump stop
+                    // and impact cap. Change only the damper part of support.
+                    let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal).max(0.35);
+                    let support = |factor| crate::suspension_contact::compute_suspension_force(
+                        contact.compression, contact.suspension_vel, wheel.stiffness, wheel.damping * factor,
+                    ) / alignment;
+                    let stop = (contact.normal_force - support(1.)).max(0.);
+                    contact.normal_force = (support(scale) + stop).min(2.2 * fz_ref);
+                }
+
                 // Use the existing suspension hit to follow the moving deck at the wheel.
                 if let Some(deck) = self.colliders[support].parent().filter(|h| decks.contains(h)) {
                     let ship = &self.bodies[deck];
@@ -377,6 +389,8 @@ impl PhysicsWorld {
                         Surface::Firm => 0.10,
                         Surface::Sand => 0.04,
                         Surface::Mud => 0.14,
+                        Surface::Grass => 0.22,
+                        Surface::Dirt => 0.12,
                     };
                     let depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
                         self.runoff, contact.hit_point, slope, rain));
@@ -410,7 +424,7 @@ impl PhysicsWorld {
             let mut differential = vehicle.config.differential;
             if matches!(differential, Differential::AllWheel { .. }) {
                 let trail = contacts.iter().any(|p| p.grounded && p.normal_force >= 100.
-                    && matches!(surfaces[p.wheel.index()], Surface::Sand | Surface::Mud));
+                    && !matches!(surfaces[p.wheel.index()], Surface::Firm));
                 for wheel in wheels.iter_mut() {
                     wheel.drive = trail || !WheelId::from_debug(&wheel.debug_id).is_front();
                 }

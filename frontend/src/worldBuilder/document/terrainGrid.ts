@@ -1,7 +1,7 @@
 import type { LayoutObject, V3 } from "./layoutDocument.ts";
 
 /** Cross sections in normalized object space. Rapier uses the same diagonal. */
-export type TerrainGrid = { columns: number; points: V3[] };
+export type TerrainGrid = { surface?: "grass" | "dirt" | "firm"; columns: number; points: V3[] };
 
 export function terrainIndices({ columns, points }: TerrainGrid) {
   const indices: number[] = [];
@@ -15,7 +15,7 @@ export function terrainIndices({ columns, points }: TerrainGrid) {
 
 export function validateTerrain(value: unknown) {
   const grid = value as TerrainGrid;
-  if (!grid || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
+  if (!grid || (grid.surface !== undefined && !["firm", "grass", "dirt"].includes(grid.surface)) || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
       !Array.isArray(grid.points) || grid.points.length < 2 * grid.columns ||
       grid.points.length > 4096 || grid.points.length % grid.columns ||
       grid.points.some(p => !Array.isArray(p) || p.length !== 3 ||
@@ -31,13 +31,13 @@ export function validateTerrain(value: unknown) {
 }
 
 export function terrainPatch(id: string, name: string, rows: V3[][], color: string,
-    piece: "terrain-grid" | "tunnel-lining" = "terrain-grid"): LayoutObject {
+    piece: "terrain-grid" | "tunnel-lining" = "terrain-grid", surface?: TerrainGrid["surface"]): LayoutObject {
   const points = rows.flat(), columns = rows[0]?.length;
   if (!columns || rows.some(row => row.length !== columns)) throw Error("Uneven terrain sections");
   const min = [0,1,2].map(i => Math.min(...points.map(p => p[i])));
   const size = min.map((v,i) => Math.max(.02, Math.max(...points.map(p => p[i])) - v)) as V3;
   const position: V3 = [min[0]+size[0]/2, min[1], min[2]+size[2]/2];
-  const terrain = { columns, points: points.map(p =>
+  const terrain = { ...(surface && { surface }), columns, points: points.map(p =>
     p.map((v,i) => Number(((v-position[i])/size[i]).toFixed(7))) as V3) };
   return { id, name, piece, position, size, color, terrain, parts: [], yaw: 0, solid: true, locked: false };
 }

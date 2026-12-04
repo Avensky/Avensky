@@ -112,7 +112,7 @@ function cutHills(objects:LayoutObject[],path:V3[],incoming:Set<string>) {
     if (!cut.size) return o;
     for(const [j,y] of cut) world[j][1]=y;
     const rows=Array.from({length:world.length/columns},(_,i)=>world.slice(i*columns,(i+1)*columns));
-    return terrainPatch(o.id,o.name,rows,o.color);
+    return terrainPatch(o.id,o.name,rows,o.color,"terrain-grid",o.terrain?.surface);
   });
   return {objects:result.filter(o=>!removed.has(o.id)),removed};
 }

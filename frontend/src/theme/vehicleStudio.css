@@ -405,3 +405,16 @@
   .vehicle-studio .hero-preview-zoom--vertical { inset: 6px 6px auto auto; }
   .hero-workshop-body:has(.vehicle-studio) > .hero-garage-controls { top: 6px; bottom: auto; left: 6px; transform: none; }
 }
+
+.vehicle-performance-page .ride-setup {
+  margin: 10px 0 0; min-width: 0; padding: 7px;
+  border: 1px solid var(--vehicle-studio-line); color: var(--vehicle-studio-ink);
+}
+.ride-setup legend { padding: 0 5px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.ride-presets { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; margin-bottom: 5px; }
+.ride-adjust { display: grid; grid-template-columns: minmax(0,1fr) 34px 46px 34px; gap: 2px; align-items: center; padding: 2px 0; font-size: 10px; font-weight: 700; }
+.ride-adjust output { text-align: center; font-variant-numeric: tabular-nums; color: var(--vehicle-studio-accent); }
+.ride-setup small { display: block; font-size: 10px; color: var(--vehicle-studio-muted); margin-top: 6px; }
+@media (max-width: 900px), (max-height: 600px) {
+  .vehicle-performance-page[data-upgrade-group="power"] .ride-setup { display: none; }
+}

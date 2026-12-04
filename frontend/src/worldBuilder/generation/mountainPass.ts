@@ -92,9 +92,9 @@ export function mountainPass({seed,biome,levels,flicker}:PassRecipe) {
           const strip:V3[]=[[side*6,y,z],[side*11,y,z]];
           return side<0?strip.reverse():strip;
         });
-        terrain.push(terrainPatch("shoulder-"+(side+1)+"-"+k,"Retaining bank",shoulder,green));
+        terrain.push(terrainPatch("shoulder-"+(side+1)+"-"+k,"Retaining bank",shoulder,green,"terrain-grid",sand ? "dirt" : "grass"));
       }
-      terrain.push(terrainPatch("slope-"+(side+1)+"-"+k,"Valley slope",grid,green));
+      terrain.push(terrainPatch("slope-"+(side+1)+"-"+k,"Valley slope",grid,green,"terrain-grid",sand ? "dirt" : "grass"));
       for(let i=0;i<grid.length-1;i++) {
         const density=biome==="forest"?12:biome==="hills"?4:2;
         for(let n=0;n<density;n++) {

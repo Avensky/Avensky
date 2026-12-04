@@ -26,7 +26,7 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
   const phase = random()*Math.PI*2;
 
   function patch(id: string, name: string, rows: V3[][], plant = false) {
-    ground.push(terrainPatch(id,name,rows,green));
+    ground.push(terrainPatch(id,name,rows,green,"terrain-grid",rockOnly ? "dirt" : "grass"));
     if (!plant) return;
     // Interpolate on the rendered triangle, using the physics diagonal.
     for (let i=1; i<rows.length; i++) for (let j=1; j<rows[i].length; j++) {

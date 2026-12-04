@@ -2889,8 +2889,16 @@ mod tests {
             distance
         };
         let mut pavement = [0.; 3];
-        for surface in [Surface::Firm, Surface::Sand, Surface::Mud] {
+        let mut frs_road = 0.;
+        let mut frs_grass = 0.;
+        for surface in [Surface::Firm, Surface::Sand, Surface::Mud, Surface::Grass, Surface::Dirt] {
             let frs = launch("frs", surface, false);
+            match surface {
+                Surface::Firm => frs_road = frs,
+                Surface::Grass => frs_grass = frs,
+                Surface::Dirt => assert!(frs_grass > 1. && frs_grass < frs && frs < frs_road * 0.9),
+                _ => {}
+            }
             for (i, id) in ["landcruiser", "fortuner", "sierra"].into_iter().enumerate() {
                 let awd = launch(id, surface, false);
                 let rear = launch(id, surface, true);
@@ -2901,6 +2909,7 @@ mod tests {
                         assert_eq!(awd, rear);
                         pavement[i] = awd;
                     }
+                    Surface::Grass | Surface::Dirt => assert!(awd < pavement[i] && awd > rear && awd > frs),
                     _ => assert!(awd < pavement[i] && awd > rear * 1.15 && awd > frs * 1.5),
                 }
             }
@@ -3180,6 +3189,64 @@ mod tests {
         println!("FR-S braking: clear {clear:.2}, rain {rain:.2}, storm {storm:.2}, sheltered {tunnel:.2} m");
         assert!(clear > 1. && rain > clear && storm > rain && storm < 1.25 * clear);
         assert!((tunnel - clear).abs() < 0.02);
+    }
+
+    #[test]
+    fn garage_dampers_act_only_in_the_selected_direction() {
+        let load = |speed, compression, rebound| {
+            let mut world = flat_world();
+            let body = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red").unwrap();
+            let config = crate::vehicle_tuning::garage_ride(world.vehicles["driver"].config,
+                &serde_json::json!({"compression":compression, "rebound":rebound})).unwrap();
+            world.configure_vehicle_for_player("driver", config).unwrap();
+            world.bodies[body].set_linvel(Vector::y() * speed, true);
+            world.apply_vehicle_forces(SIMULATION_DT);
+            world.wheels[&body].iter().map(|w| w.normal_force).sum::<f32>()
+        };
+        let down = load(-0.1, 0, 0);
+        let up = load(0.1, 0, 0);
+        assert!(down > up && up > 0.);
+        assert!(load(-0.1, 2, 0) > down);
+        assert_eq!(load(-0.1, 0, 2), down);
+        assert!(load(0.1, 0, 2) < up);
+        assert_eq!(load(0.1, 2, 0), up);
+    }
+
+    #[test]
+    fn frs_grade_cost_is_progressive_and_downhill_recovers_speed() {
+        let run = |grade: f32| {
+            let mut world = flat_world();
+            let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red").unwrap();
+            // The ramp and chassis share a frame. Compare speed along the road,
+            // not horizontal speed, which falls even at constant climbing speed.
+            let rot = Rotation::from_axis_angle(&Vector::x_axis(), -grade.atan());
+            let origin = vector![0., 25., -20.];
+            let up = rot * Vector::y();
+            let forward = rot * Vector::z();
+            world.colliders.insert(ColliderBuilder::cuboid(12., 0.5, 90.)
+                .position(Isometry::from_parts((origin - up * 0.5).into(), rot))
+                .collision_groups(vehicle_collision_groups(false)).build());
+            world.synchronize_queries();
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.powertrain.engine_requested = true;
+            car.brake = 1.;
+            let y = car.config.nominal_chassis_y(0.);
+            world.bodies[handle].set_position(Isometry::from_parts((origin + up * y).into(), rot), true);
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.brake = 0.;
+            car.throttle = 0.45;
+            world.bodies[handle].set_linvel(forward * 12., true);
+            for _ in 0..120 {
+                world.step(SIMULATION_DT);
+                assert!(world.wheels[&handle].iter().all(|w| w.grounded));
+            }
+            let speed = world.bodies[handle].linvel().dot(&forward);
+            println!("FR-S grade {grade} speed {speed:.3} m/s");
+            speed
+        };
+        let [down, flat, moderate, steep] = [-0.10, 0., 0.10, 0.20].map(run);
+        assert!(down > flat + 0.5 && flat > moderate + 0.5 && moderate > steep + 0.5 && steep > 0.);
     }
 
     #[test]

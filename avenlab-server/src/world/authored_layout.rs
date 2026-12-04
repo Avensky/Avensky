@@ -96,9 +96,15 @@ pub struct LayoutObject {
 /// Row-major cross sections never accept arbitrary triangle indices.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TerrainGrid {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    surface: Option<GridSurface>,
     columns: usize,
     pub(crate) points: Vec<[f32; 3]>,
 }
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum GridSurface { Grass, Dirt, Firm }
+
 impl TerrainGrid {
     pub(crate) fn triangles(&self) -> Vec<[u32; 3]> {
         let cols = self.columns as u32;
@@ -295,6 +301,12 @@ impl AuthoredLayout {
             let handle = bodies.insert(root);
             let surface = crate::loose_surface::Surface::for_piece(&object.piece);
             if let Some(grid) = &object.terrain {
+                use crate::loose_surface::Surface;
+                let surface = match (object.piece.as_str(), grid.surface) {
+                    ("terrain-grid", Some(GridSurface::Grass)) => Surface::Grass,
+                    ("terrain-grid", Some(GridSurface::Dirt)) => Surface::Dirt,
+                    _ => Surface::Firm,
+                };
                 let [w,h,d] = object.size;
                 let vertices = grid.points.iter().map(|&[x,y,z]| point![x*w,y*h,z*d]).collect();
                 let mesh = SharedShape::trimesh_with_flags(vertices, grid.triangles(), TriMeshFlags::FIX_INTERNAL_EDGES);
@@ -432,7 +444,7 @@ mod tests {
         let o = &mut value["objects"][0];
         o["piece"] = serde_json::json!("terrain-grid");
         o["parts"] = serde_json::json!([]);
-        o["terrain"] = serde_json::json!({"columns":2,"points":[
+        o["terrain"] = serde_json::json!({"surface":"grass","columns":2,"points":[
             [-0.5,0,-0.5],[0.5,1,-0.5],[-0.5,0,0.5],[0.5,1,0.5]
         ]});
         let mut doc: AuthoredLayout = serde_json::from_value(value).unwrap();
@@ -442,6 +454,7 @@ mod tests {
         doc.spawn(&mut bodies,&mut colliders,[0.0;3],InteractionGroups::all());
         let collider = colliders.iter().next().unwrap().1;
         assert!(collider.shape().as_trimesh().is_some());
+        assert_eq!(collider.user_data, crate::loose_surface::Surface::Grass as u128);
         let ray = Ray::new(point![11.0,12.0,18.0],vector![0.0,-1.0,0.0]);
         let hit = collider.shape().cast_ray(collider.position(), &ray, 20.0, true).unwrap();
         assert!((hit-7.0).abs() < 0.001);

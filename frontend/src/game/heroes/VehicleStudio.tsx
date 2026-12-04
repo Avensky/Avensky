@@ -1,6 +1,7 @@
+import { rideFor, subscribeRide } from "../../net/rideSetup";
 import { VEHICLE_APPEARANCE_TABS, STOCK_VEHICLE_SUMMARY, vehicleStudioSection } from "./vehicleStudioTabs";
 import { observeWorkshopViewport } from "../preview/workshopViewport";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import { SecondaryTabRow } from "../../components/menus/SecondaryTabRow";
 import { MenuPanelHeading } from "../../components/menus/CollapsibleMenuPanel";
@@ -10,7 +11,8 @@ import { getPerformanceReadouts, getVehicleStockPerformance, getVehicleTuningLim
 import { VehicleGarageIcon } from "./VehicleGarageIcon";
 import { VehicleDrivetrainSummary } from "./VehicleDrivetrainSummary";
 import { VehicleUpgradeProgress } from "./VehicleMods";
-import { drivetrainProfileFor } from "./vehicleDrivetrainOptions";
+import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs";
+import catalog from "../../../../avenlab-server/src/assets/vehicle-mods.json";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { PreviewZoom } from "../preview/PreviewZoom";
 
@@ -72,13 +74,25 @@ export function VehicleStudio({
   const contentId = useId();
   const zoom = preview ? null : <PreviewZoom vertical />;
 
-  const rows = getPerformanceReadouts(summary, speedUnit, vehicleId);
+
   const section = vehicleStudioSection(tab);
   const limits = getVehicleTuningLimits(vehicleId);
   const systems = vehicleSystems(vehicleId);
   const marine = systems === "marine";
   const drivetrainTitle = marine ? "Propulsion" : "Drivetrain";
   const stage = (id: string) => Math.max(0, Math.min(limits.maxStage, stages[id] ?? 0));
+  const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicleId));
+  const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicleId));
+  const layout = marine ? "PROP & RUDDER" : systems === "tracked" ? "TRACK DRIVE"
+    : spec?.diff === "auto4" ? "RWD → 4WD" : spec?.drive ?? "—";
+  // Reapply the same stage effects as the server even outside the Mods tab.
+  const resolved = spec ? {
+    ...summary,
+    mu_base: spec.mu * (1 + stage("tires") * catalog.tires.effects.mu_base),
+    suspension_damping_ratio: spec.damping * (1 + stage("suspension") * catalog.suspension.effects.suspension_damping_ratio),
+  } : summary;
+  const rows = getPerformanceReadouts(resolved, speedUnit, vehicleId)
+    .filter(row => systems !== "road" || spec || row.key !== "mu_base");
   const keys = marine ? [["engine_force", "max_speed"], ["hull_hp", "mass"], ["length", "beam"]]
     : [["engine_force", "max_speed"], ["acceleration", "quarter_mile"], ["mu_base", "brake_force"]];
   const pairs: GarageStat[][] = keys.map(pair =>
@@ -134,11 +148,12 @@ export function VehicleStudio({
               <section className="vehicle-studio-drivetrain menu-panel-frame" data-collapsed={Boolean(collapsedPanels.drivetrain)} aria-label={drivetrainTitle}>
                 <MenuPanelHeading title={drivetrainTitle} contentId={contentId + "-drivetrain"}
                   collapsed={Boolean(collapsedPanels.drivetrain)} toggle={() => toggle("drivetrain")}>
-                  <small>{drivetrainProfileFor(vehicleId).driveLayout}</small>
+                  <small>{layout}</small>
                 </MenuPanelHeading>
                 <div id={contentId + "-drivetrain"} className="vehicle-studio-panel-content" hidden={collapsedPanels.drivetrain}>
                   <VehicleDrivetrainSummary vehicle={vehicleId} weight={rows.find(row => row.key === "mass")?.valueText ?? "—"} economy={rows.find(row => row.key === "fuel_economy")?.valueText}
-                    suspension={stage("suspension")} damping={summary.suspension_damping_ratio} yawDamping={summary.angular_damping} />
+                    spec={spec && { ...spec, sag: Math.round(spec.sag / (1 + ride.spring / 10)),
+                      clearance: spec.clearance + ride.height * 10 }} layout={layout} damping={resolved.suspension_damping_ratio} yawDamping={summary.angular_damping} />
                 </div>
               </section>
             </aside>}

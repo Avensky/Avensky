@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { RideControls } from "./RideControls";
+import { saveRide, stockRide } from "../../net/rideSetup";
+import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import catalog from "../../../../avenlab-server/src/assets/vehicle-mods.json";
 import type { VehiclePerformanceSummary } from "./vehiclePerformance";
 import { useVehicleStudioStore } from "./vehicleStudioStore";
@@ -54,7 +57,8 @@ export function VehicleMods({
   const [upgradeGroup, setUpgradeGroup] = useState("power");
   const systems = vehicleSystems(vehicle);
   const parts = PARTS_BY_SYSTEM[systems];
-  const stock = useMemo(() => getVehicleStockPerformance(vehicle), [vehicle]);
+  const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
+  const stock = useMemo(() => getVehicleStockPerformance(vehicle, spec), [vehicle, spec]);
   const limits = useMemo(() => getVehicleTuningLimits(vehicle), [vehicle]);
   const effects = useMemo(() => {
     const next: Record<string, number> = {};
@@ -68,7 +72,7 @@ export function VehicleMods({
     const capped = {
       engine_force: Math.min(limits.engine, effects.engine_force ?? 1),
       max_speed: Math.min(limits.speed, effects.max_speed ?? 1),
-      mu_base: Math.min(limits.grip, effects.mu_base ?? 1),
+      mu_base: spec ? effects.mu_base ?? 1 : Math.min(limits.grip, effects.mu_base ?? 1),
       brake_force: Math.min(limits.brakes, effects.brake_force ?? 1),
       suspension_damping_ratio: Math.min(limits.suspension, effects.suspension_damping_ratio ?? 1),
       mass: Math.max(limits.weight, effects.mass ?? 1),
@@ -83,9 +87,9 @@ export function VehicleMods({
       cooling_multiplier: (stock.cooling_multiplier ?? 1) * Math.min(1 + limits.maxStage * 0.1, effects.cooling_multiplier ?? 1),
       angular_damping: stock.angular_damping === undefined ? undefined : stock.angular_damping * (effects.angular_damping ?? 1),
     };
-  }, [effects, limits, stock]);
+  }, [effects, limits, stock, spec]);
 
-  const restore = useCallback(() => onStagesChange({}), [onStagesChange]);
+  const restore = useCallback(() => { onStagesChange({}); saveRide(vehicle, stockRide); }, [onStagesChange, vehicle]);
   const exportBuild = useCallback(() => {
     const blob = new Blob([JSON.stringify({ vehicle, tuning: { mod_stages: stages } }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -142,6 +146,7 @@ export function VehicleMods({
           </div>
         </div>;
       })}
+      {systems === "road" && <RideControls vehicle={vehicle} />}
       {profile.transmissions.length > 0 && <div className="vehicle-gearbox-controls" role="group" aria-label="Gearbox configuration">
         <span><VehicleGarageIcon name="gearing" /> GEARBOX</span>
         <div className="vehicle-drivetrain-modes">
