@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {
-  BufferGeometry, Float32BufferAttribute, Group, InterleavedBuffer, InterleavedBufferAttribute,
+  BufferGeometry, Float32BufferAttribute, Frustum, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4,
   Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Ray,
   Raycaster, Scene, Vector3, Vector4,
 } from 'three';
@@ -51,7 +51,7 @@ test('the native housing fits selected seated eyes while keeping both physical j
   assert(oldHit.distanceTo(v(measured.center)) > .18, 'the old authored orientation misses the 23 cm face');
 });
 
-function surfaceFixture() {
+function surfaceFixture(withOwner = false) {
   const geometry = new PlaneGeometry(.23, .065, 3, 2);
   const normal = new Vector3(.2, -.14, -.969).normalize();
   geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal));
@@ -69,7 +69,7 @@ function surfaceFixture() {
   root.add(source); scene.add(root); scene.updateMatrixWorld(true);
   const rearCamera = new PerspectiveCamera(27, 512 / 160, .025, 200);
   rearCamera.position.set(0, .767, -2.067); root.add(rearCamera); scene.updateMatrixWorld(true);
-  const controller = api.createRearCameraSurface(source, rearCamera);
+  const controller = api.createRearCameraSurface(source, rearCamera, undefined, withOwner ? root : undefined);
   assert(controller);
   scene.updateMatrixWorld(true);
   const center = controller.mirror.getWorldPosition(new Vector3());
@@ -185,6 +185,61 @@ test('rear-camera capture keeps the last image and restores every renderer/head 
     assert.equal(source.visible, true); assert.equal(mirror.parent, null);
     assert(!readSecondaryVehicleViews().some(view => view.camera === rearCamera));
     geometry.dispose(); source.material.dispose();
+  }
+});
+
+test('only proven offscreen owner batches are hidden during rear capture, including after late attachment', () => {
+  const { source, geometry, scene, root, controller, camera, rearCamera } = surfaceFixture(true);
+  // The low edge protrudes past the lens, but lies below the image. The upper
+  // vertex is behind the lens. Their combined bounding box intersects the view.
+  const positions = new Float32BufferAttribute([-.15, -.6, -.25, .15, -.6, -.25, 0, .1, .5], 3);
+  const body = new Mesh(new BufferGeometry().setAttribute('position', positions), source.material);
+  body.geometry.computeBoundingBox(); body.geometry.computeBoundingSphere();
+  body.userData.staticVehicleParts = [{ name: 'trim' }, { name: 'paint' }];
+  body.position.copy(rearCamera.position);
+  const hidden = body.clone(), traffic = body.clone(), assembly = body.clone(), unbatched = body.clone();
+  hidden.visible = false; assembly.add(new Group()); delete unbatched.userData.staticVehicleParts;
+  let captures = 0;
+  function capture(check, shadowEnabled = false) {
+    controller.update({ active: true, elapsedSeconds: captures + 1, compact: false, eye: measured.eye });
+    scene.updateMatrixWorld(true);
+    const renderer = fakeRenderer(() => { captures++; check(); });
+    Object.assign(renderer.shadowMap, { enabled: shadowEnabled, needsUpdate: true });
+    const before = captures;
+    try { controller.mirror.onBeforeRender(renderer, scene, camera); }
+    finally {
+      assert.equal(captures, before + 1);
+      assert.equal(body.visible, true); assert.equal(hidden.visible, false);
+      assertRendererRestored(renderer);
+    }
+  }
+  try {
+    capture(() => {});
+    const carrier = new Group(); root.add(carrier);
+    carrier.add(body, hidden, assembly, unbatched);
+    traffic.applyMatrix4(root.matrixWorld); scene.add(traffic);
+    assert.throws(() => capture(() => {
+      assert.equal(body.visible, false); assert.equal(hidden.visible, false);
+      assert.equal(traffic.visible, true, 'a different car sharing the same geometry is untouched');
+      assert.equal(assembly.visible, true, 'a hidden parent could mask its visible children');
+      assert.equal(unbatched.visible, true);
+      throw Error('interrupted batch capture');
+    }), /interrupted batch capture/);
+    capture(() => assert.equal(body.visible, false));
+    capture(() => assert.equal(body.visible, true, 'an explicit shadow refresh retains casters'), true);
+    carrier.position.z = -2;
+    capture(() => assert.equal(body.visible, true, 'parent movement brings the batch into view'));
+    carrier.position.z = 0; rearCamera.rotation.y = Math.PI;
+    capture(() => assert.equal(body.visible, true, 'sensor rotation exposes the upper vertex'));
+    rearCamera.rotation.y = 0;
+    capture(() => assert.equal(body.visible, false));
+    body.geometry.morphAttributes.position = [positions.clone().setZ(2, -.5)];
+    capture(() => assert.equal(body.visible, true, 'the base positions cannot prove morph targets are offscreen'));
+    delete body.geometry.morphAttributes.position;
+    positions.setZ(2, -.5); positions.needsUpdate = true;
+    capture(() => assert.equal(body.visible, true, 'one changed vertex invalidates the previous exclusion'));
+  } finally {
+    controller.dispose(); body.geometry.dispose(); geometry.dispose(); source.material.dispose();
   }
 });
 
@@ -317,5 +372,48 @@ test('installed BRZ: rear sensor sees the actual following car, frame fits lands
         owned.add(object.geometry); for (const material of Array.isArray(object.material) ? object.material : [object.material]) owned.add(material);
       } });
       for (const resource of owned) resource.dispose();
+    }
+  });
+
+test('installed BRZ: reject the offscreen body even where the standard sphere test accepts it',
+  { skip: !actualModel && 'Set AVENSKY_BRZ_GLB to inspect the installed static batches.' }, async () => {
+    const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+    const { prepareVehicleVisual } = await import('../src/vehicles/tools/vehicleMaterials.ts');
+    const { batchStaticVehicleMeshes } = await import('../src/vehicles/tools/staticVehicleBatches.ts');
+    const { GARAGE_STATIONS } = await import('../src/game/preview/garageStations.ts');
+    const { prepareBrzHardware } = await vite.ssrLoadModule('/src/game/preview/brzHardware.ts');
+    const { scene, animations } = await loadVehicleGeometry(new Uint8Array(await fs.readFile(actualModel)));
+    const visual = prepareVehicleVisual(scene, 'brz'), root = visual.root.getObjectByName('VEHICLE_ROOT');
+    const hardware = prepareBrzHardware(root), controller = api.prepareBrzRearViewMirror(root);
+    const batches = batchStaticVehicleMeshes(visual.root, { protectedNames: GARAGE_STATIONS.brz.steeringParts, animations });
+    try {
+      const world = new Scene(); world.add(visual.root);
+      controller.update({ active: true, elapsedSeconds: 1, compact: true, eye: measured.preparedEye });
+      world.updateMatrixWorld(true);
+      const camera = controller.camera, point = new Vector3(), toCamera = new Matrix4();
+      const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const submitted = [];
+      root.traverseVisible(mesh => {
+        if (mesh.userData.staticVehicleParts && frustum.intersectsObject(mesh)) submitted.push(mesh);
+      });
+      let saved = 0;
+      const renderer = fakeRenderer(() => {
+        for (const mesh of submitted) {
+          if (mesh.visible) continue;
+          toCamera.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+          const position = mesh.geometry.attributes.position;
+          // Independent 45-degree separator in sensor space, wider than the actual lens.
+          for (let i = 0; i < position.count; i++) {
+            point.fromBufferAttribute(position, i).applyMatrix4(toCamera);
+            assert.ok(point.z > point.y, 'every omitted triangle must lie behind or below the sensor');
+          }
+          saved += (mesh.geometry.index?.count ?? position.count) / 3;
+        }
+      });
+      controller.mirror.onBeforeRender(renderer, world, new PerspectiveCamera());
+      assert.ok(saved >= 77_966, `expected at least the two large rigid body batches, saved ${saved} triangles`);
+      assert.ok(submitted.every(mesh => mesh.visible), 'the forward view retains its original meshes');
+    } finally {
+      batches.dispose(); controller.dispose(); hardware.dispose(); visual.dispose();
     }
   });

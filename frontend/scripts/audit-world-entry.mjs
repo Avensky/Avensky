@@ -610,9 +610,15 @@ try {
   }
   if (rainBeforeImpact) {
     if (verifyPreparedWeather) {
-      assert(!ready.weather.visible, 'the controlled cockpit starts clear before its first rain');
+      // The reveal can flush consecutive queued frames inside the 50 ms
+      // mirror interval. Let the clear cockpit settle before seeking rain.
+      // Keep the real capture gate and verify both first submissions below.
+      await settle();
+      const clear = await page.evaluate(() => window.audit.state());
+      assert(clear.cameraMode === 'FIRST_PERSON' && clear.mirror && !clear.weather.visible && !ready.weather.visible,
+        'the controlled cockpit stays clear through the first settled mirror frames');
       const rainSeek = await page.evaluate(() => window.audit.weatherFirstUse('rain', 'rain-preparation'));
-      report.deathAudit.weatherReplay = { rainSeek };
+      report.deathAudit.weatherReplay = { clearRender: clear.renders, rainSeek };
     } else await page.evaluate(() => { window.audit.mark('rain-preparation'); window.audit.rain(); });
     await settle();
     const wet = await page.evaluate(() => window.audit.state());

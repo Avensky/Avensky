@@ -4,6 +4,7 @@ import {
   Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
+import { createRearCameraBatchMask } from "./rearCameraBatches";
 import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
 import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
 import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews";
@@ -106,7 +107,7 @@ export type RearCameraDisplay = Mesh<BufferGeometry, ShaderMaterial> & {
 };
 
 /** The exterior sensor fills the authored mirror face without an overlay. */
-export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera, reflectiveNormal?: Vector3) {
+export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera, reflectiveNormal?: Vector3, owner?: Object3D) {
   if (!source.parent) return;
   const plane = facePlane(source.geometry);
   if (!plane) return;
@@ -153,6 +154,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   mirror.userData.dynamic = true;
   mirror.matrixAutoUpdate = false; mirror.matrix.multiplyMatrices(source.matrix, localPlane);
   mirror.visible = false; source.parent.add(mirror);
+  const maskBatches = owner && createRearCameraBatchMask(owner, camera);
   const view = bindSecondaryVehicleView("rear-camera:" + source.uuid);
   const originalVisible = source.visible;
   let frame: RearViewFrame = { active: false, elapsedSeconds: 0, compact: false, eye: [0, 0, 0] };
@@ -178,7 +180,11 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       renderer.setScissorTest(false); renderer.state.buffers.depth.setMask(true);
       if (!renderer.autoClear) renderer.clear(true, true, true);
       camera.updateWorldMatrix(true, false);
-      renderer.render(scene, camera);
+      // R3F can leave needsUpdate set indefinitely when shadows are disabled.
+      const shadowPass = renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
+      if (maskBatches && !shadowPass && !scene.overrideMaterial) {
+        maskBatches(() => renderer.render(scene, camera));
+      } else renderer.render(scene, camera);
       mirror.forceUpdate = false;
     };
     try {
@@ -287,7 +293,7 @@ export function prepareBrzRearViewMirror(root: Object3D) {
     position: source.position.clone(), quaternion: source.quaternion.clone(), scale: source.scale.clone(),
     matrix: source.matrix.clone(), matrixAutoUpdate: source.matrixAutoUpdate };
   housing.root.attach(source);
-  const surface = createRearCameraSurface(source, sensor.camera, plane.normal);
+  const surface = createRearCameraSurface(source, sensor.camera, plane.normal, root);
   const restoreSource = () => {
     original.parent.add(source);
     source.position.copy(original.position); source.quaternion.copy(original.quaternion); source.scale.copy(original.scale);
