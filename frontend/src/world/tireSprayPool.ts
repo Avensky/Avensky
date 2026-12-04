@@ -1,6 +1,6 @@
 import { runoffDepth, type Runoff } from "./roadWater.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Quaternion, Vector3 } from "three";
-import type { PhysicsEntitySnapshot } from "../store/session/networkStore.ts";
+import type { PhysicsEntitySnapshot, WheelSnapshot } from "../store/session/networkStore.ts";
 import { vehicleSystems } from "../vehicles/vehicleSystems.ts";
 
 const lifetime = .46;
@@ -8,11 +8,23 @@ const rate = 30;
 const makeAttribute = (size: number, count: number) =>
   new BufferAttribute(new Float32Array(count * size), size).setUsage(DynamicDrawUsage);
 
+// A skid contact has already passed the server confirmation window.
+// Require excess tread speed too, so a lateral slide or brake lock is insufficient.
+function spinSpeed(wheel: WheelSnapshot, speed: number) {
+  if (!wheel.grounded || !wheel.tire_contact || !(wheel.tire_contact[6] > 0)) return 0;
+  const excess = Math.abs(wheel.wheel_speed ?? 0) * (wheel.radius ?? 0) - Math.abs(speed);
+  return Number.isFinite(excess) && excess > 5 ? excess : 0;
+}
+
+export function spinning(pose: PhysicsEntitySnapshot) {
+  return pose.wheels?.some(w => spinSpeed(w, pose.speed) > 0) ?? false;
+}
+
 export function sprayCandidates(entities: PhysicsEntitySnapshot[], eye: Vector3, limit: number) {
   const nearby: { id: string; distance: number }[] = [];
   for (const entity of entities) {
     if (!entity.vehicle_id || vehicleSystems(entity.vehicle_id) !== "road" ||
-        entity.health?.defeated || entity.speed <= 2 || !entity.wheels?.length) continue;
+        entity.health?.defeated || !entity.wheels?.length || (entity.speed <= 2 && !spinning(entity))) continue;
     const [x, y, z] = entity.position;
     const distance = (eye.x - x) ** 2 + (eye.y - y) ** 2 + (eye.z - z) ** 2;
     if (distance > 55 ** 2 || (nearby.length === limit && distance >= nearby[limit - 1].distance)) continue;
@@ -39,6 +51,7 @@ export class TireSprayPool extends BufferGeometry {
   private cursor = 0;
   private sampleTime = -Infinity;
   private interval = 0;
+  private readonly burn = new Map<string, { start: number; last: number }>();
   private room: number | null = null;
   private lastBirth = -Infinity;
 
@@ -60,12 +73,16 @@ export class TireSprayPool extends BufferGeometry {
 
   beginSample(room: number | null, now: number) {
     if (room !== this.room || now < this.sampleTime || now - this.sampleTime > lifetime) {
+      this.burn.clear();
       this.room = room;
       this.lastBirth = this.sampleTime = -Infinity;
       this.cursor = 0;
       this.setDrawRange(0, 0);
     }
     if (now - this.sampleTime < 1 / rate - 1e-6) return false;
+    for (const [key, sample] of this.burn) {
+      if (sample.last !== this.sampleTime || now - sample.last > .1) this.burn.delete(key);
+    }
     this.interval = Math.min(1 / 15, now - this.sampleTime);
     this.sampleTime = now;
     return true;
@@ -77,7 +94,7 @@ export class TireSprayPool extends BufferGeometry {
 
   emit(pose: PhysicsEntitySnapshot, wetness: number, windX: number, windZ: number, fall: Runoff = null) {
     const speed = Math.min(1, (pose.speed - 2) / 19);
-    if (speed <= 0 || (!fall && wetness <= .01) || !pose.wheels || pose.health?.defeated) return;
+    if (!pose.wheels || pose.health?.defeated) return;
     const { rotation, up, forward, right, point, chassis } = this;
     rotation.fromArray(pose.rotation);
     chassis.fromArray(pose.position);
@@ -94,15 +111,30 @@ export class TireSprayPool extends BufferGeometry {
       else if (wheel.radius && wheel.radius > 0) point.fromArray(wheel.position).addScaledVector(up, -wheel.radius);
       else continue;
       const water = Math.max(wetness, runoffDepth(fall, point.x, point.y, point.z));
-      if (water <= .01) continue;
+      const smoke = water <= .01;
+      let strength = water * speed;
+      if (smoke) {
+        const spin = spinSpeed(wheel, pose.speed);
+        if (!spin) continue;
+        const key = JSON.stringify([pose.id,pose.vehicle_id,pose.health?.stats?.respawns,wheel.id]);
+        const sample = this.burn.get(key);
+        if (!sample) {
+          this.burn.set(key,{ start: this.sampleTime, last: this.sampleTime });
+          continue;
+        }
+        sample.last = this.sampleTime;
+        if (sample.last - sample.start < .18) continue;
+        // Negative strength distinguishes smoke in the shared particle draw.
+        strength = -Math.min(1,(spin-4)/12);
+      } else if (speed <= 0) continue;
       const side = point.dot(right) < chassis.dot(right) ? -1 : 1;
       const trailing = point.dot(forward) < chassis.dot(forward);
-      const strength = water * speed * (trailing ? 1 : .5);
+      if (!smoke && !trailing) strength *= .5;
       for (let i = 0; i < this.perWheel; i++) {
         const slot = this.cursor++ % position.count;
-        const spread = side * (.35 + this.random() * 2.2) * speed;
-        const kick = (.4 + this.random() * 2.5) * speed;
-        const lift = 1.2 + this.random() * 2.9 * speed;
+        const spread = side * (smoke ? .2 + this.random() * .7 : (.35 + this.random() * 2.2) * speed);
+        const kick = (.4 + this.random() * 2.5) * (smoke ? .55 : speed);
+        const lift = smoke ? .85 + this.random() * 1.4 : 1.2 + this.random() * 2.9 * speed;
         const drift = .12 + this.random() * .24;
         // Spread births over the last fraction of a wheel path. A single
         // cluster per frame looks like round, disconnected puffs at speed.

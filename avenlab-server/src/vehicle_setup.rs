@@ -1,6 +1,6 @@
 use rapier3d::prelude::*;
 
-use crate::aven_tire::WheelId;
+use crate::aven_tire::{WheelId, differential::Differential};
 use avenlab_physics::suspension::{WheelConfig, suspension_from_sag};
 use crate::physics::PhysicsWorld;
 use crate::vehicle_state::{VehicleConfig, Wheel};
@@ -41,6 +41,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
             front_axle_z: 1.6319, rear_axle_z: -1.2921, front_track_width: 1.5409, rear_track_width: 1.5351,
             wheel_radius: 0.3460, wheel_y: -0.1296,
             chassis_half_extents: [0.9915, 0.6208, 2.6327], chassis_com_offset: [0., 0.09, 0.],
+            differential: Differential::Open,
             ..CAMARO
         }),
         "skyline34" => Some(VehicleConfig {
@@ -167,6 +168,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    differential: Differential::Open,
     all_terrain_tires: false,
     hull_hp: 500.0,
     front_wheel_drive: false,
@@ -243,6 +245,7 @@ pub const GT86: VehicleConfig = VehicleConfig {
 };
 
 pub const BRZ: VehicleConfig = VehicleConfig {
+    differential: Differential::LimitedSlip { preload_nm: 28., power_lock: 0.18 },
     tracked: false,
     // Performance and identity
     mass: 1_280.0,
@@ -272,6 +275,7 @@ pub const BRZ: VehicleConfig = VehicleConfig {
 // CX-30 asset measurements are in metres. The collider follows the bodywork
 // and roof, excluding accessories and mirrors. Handling values are alpha tuning.
 pub const CX30: VehicleConfig = VehicleConfig {
+    differential: Differential::Open,
     mass: 1510.0, engine_force: 10_080.0, brake_force: 8600.0, max_speed: 48.0,
     chassis_half_extents: [0.935,0.695,2.165], chassis_com_offset: [0.0,0.0,0.0],
     front_axle_z: 1.2449, rear_axle_z: -1.3740, front_track_width: 1.6249, rear_track_width: 1.6249,
@@ -318,6 +322,7 @@ pub const SIERRA: VehicleConfig = VehicleConfig {
 };
 
 pub const CAMARO: VehicleConfig = VehicleConfig {
+    differential: Differential::LimitedSlip { preload_nm: 40., power_lock: 0.22 },
     tracked: false,
     resources: MUSCLE_RESOURCES,
     // Performance and identity
@@ -353,6 +358,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    differential: Differential::LimitedSlip { preload_nm: 34., power_lock: 0.20 },
     all_terrain_tires: false,
     hull_hp: 500.0,
     front_wheel_drive: false,
@@ -412,6 +418,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    differential: Differential::Independent,
     all_terrain_tires: false,
     hull_hp: 1200.0,
     front_wheel_drive: false,

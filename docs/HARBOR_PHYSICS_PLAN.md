@@ -72,7 +72,7 @@ Write conversion tests for basis vectors, angular velocity, torque, offsets from
 
 ## 4. Buoyancy increment
 
-The game pins `avenlab-physics` 0.1.4 at revision `c473550e429f6e0794fa7a9761539d8ead7dcdbf`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
+The game pins `avenlab-physics` 0.1.5 at revision `90c541d2ec9bfd1dd4677adf9cffdd8f8b10176d`. Both ships displace their configured mass at design draft. The server derives draft from the collider keel and existing two-metre origin offset. Hull dimensions determine inertia and the center of mass sits at the design waterline. Six wet columns produce restoring moments and water-relative drag. The two stern columns supply thrust and helm. Rapier resolves seabed and quay contact.
 
 Replay the watercraft suite and the [Harbor Loop handling run](HARBOR_LOOP.md#existing-watercraft-on-this-map) when changing hull coefficients. Record heading, speed, equilibrium height, powered range and dock contact. Next, collect controller docking and phone frame time from a moving deck with a second connected player. Repeat partial immersion and grounding tests on the moving surface before expanding the cruise route.
 
@@ -177,8 +177,25 @@ Add model tests in the physics repository and meaningful server integration test
 
 The game server keeps traction intervention (cluster bit 10) independent of tire marks and the SLIP lamp (bit 13). A loaded wheel must sustain road-relative lateral scrub, braking lock or driven-wheel overspeed for 75 ms. Losing that evidence resets the wheel immediately. The dashboard and tire effects consume that same decision. Light marks keep their measured strength.
 
-Recheck a full-throttle straight launch with TCS on and off, a sustained slide, a rear handbrake turn and recovery. Normal acceleration must leave the pavement clean even when the controller trims torque. The [0.1.4 tire solver](https://github.com/Avensky/avenlab-physics/pull/6) stores each driven wheel's excess angular velocity in the rolling frame. It passes stored impulse through the friction ellipse once. The server adds slip speed to rolling speed for the existing wheel animation and debug channels. The mark threshold rises with vehicle speed. TCS mode, braking, respawn and loss of contact clear the affected rotor. No differential coupling, RPM feedback to the gearbox or wheel-lock inertia is modeled yet.
+Recheck a full-throttle straight launch with TCS on and off, a sustained slide, a rear handbrake turn and recovery. Normal acceleration must leave the pavement clean even when the controller trims torque. The [0.1.4 tire solver](https://github.com/Avensky/avenlab-physics/pull/6) stores each driven wheel's excess angular velocity in the rolling frame. It passes stored impulse through the friction ellipse once. The server adds slip speed to rolling speed for the existing wheel animation and debug channels. The mark threshold rises with vehicle speed. TCS mode, braking, respawn and loss of contact clear the affected rotor. The axle now couples driven wheels. Gearbox RPM feedback and wheel-lock inertia remain open.
 
-December 4 regression checks with the FR-S, Camaro and Supra kept straight dry launches clean with TCS on and off. A low-grip FR-S marked only its driven wheels and cleared the lamp on lift. Powered corner peak sideslip in degrees (off / on) was 38.02 / 0.47, 20.17 / 0.42 and 23.31 / 0.58 respectively. On the rising Harbor turn the FR-S gained 9.29 m clear and 9.28 m in weather with zero unloaded front-axle ticks. These are simulation results. Check downhill braking, handbrake release, reverse, crest exits and the runoff crossing on controller and phone before handling signoff.
+Before axle coupling, December 4 regression checks with the FR-S, Camaro and Supra kept straight dry launches clean with TCS on and off. A low-grip FR-S marked only its driven wheels and cleared the lamp on lift. Powered corner peak sideslip in degrees (off / on) was 38.02 / 0.47, 20.17 / 0.42 and 23.31 / 0.58 respectively. On the rising Harbor turn the FR-S gained 9.29 m clear and 9.28 m in weather with zero unloaded front-axle ticks. These are simulation results. Check downhill braking, handbrake release, reverse, crest exits and the runoff crossing on controller and phone before handling signoff.
 
 See [weather and road water](WEATHER.md) for the Harbor Loop crossing. Water modifies each exposed contact before the traction and braking solvers run. Water spray can appear without a skid.
+
+## Powered axle comparison (0.1.5)
+
+The [shared axle solver](https://github.com/Avensky/avenlab-physics/pull/7) uses mean excess wheel speed to reduce drive as the axle spins. An open differential requests equal drive on both sides. Limited slip shifts unused drive toward the wheel with spare capacity after lateral load and TCS. The friction ellipse still limits the final impulse. Ordinary rolling speed differences do not bind the axle.
+
+The FR-S/BRZ uses 28 Nm preload and 18% power locking, the Camaro 40 Nm and 22%, and the Supra 34 Nm and 20%. These are game settings. Other road configurations use open differentials. The tracked drive path is unchanged. No player tuning control, coast lock, center differential or airborne torque transfer is included.
+
+To reproduce, run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- frs_differential powered_corner_exit straight_launch frs_steers_up --nocapture`. The Harbor Loop FR-S starts with one side on sand, settles for two seconds, then applies 65% throttle for one second. Compare forward speed, peak excess tread speed and side displacement.
+
+| TCS | Open speed | Limited-slip speed | Open / limited peak excess speed | Open / limited sideways travel |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 2.37 m/s | 3.08 m/s | 6.97 / 1.65 m/s | 1.7 / 5.0 cm |
+| On | 2.62 m/s | 2.81 m/s | 0 / 0 m/s | 3.8 / 4.7 cm |
+
+The separate bend test starts at 18 m/s with 23% steer and full throttle. After two seconds the FR-S reached 21.02 m/s open and 21.59 m/s limited with TCS off. With TCS on it reached 20.01 and 19.80 m/s respectively. Check pull toward the shoulder, turn-in and throttle release on phone and controller. The measured split-surface gain does not predict a lap-time improvement.
+
+Dry burnout smoke uses the existing tire spray buffer. Require a grounded, server-confirmed skid and more than 5 m/s of tread overspeed beyond chassis speed for another 180 ms. Wet contacts use spray. Loss of evidence, room changes and replay seeks break the sequence. This is a visual estimate using existing wheel telemetry. Dry loose surfaces do not yet supply separate dust or dirt particle tags.

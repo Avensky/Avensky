@@ -2770,13 +2770,15 @@ mod tests {
     #[test]
     fn powered_corner_exit_keeps_rear_grip_with_traction_control() {
         for id in ["frs", "camaro", "supra"] {
-            let run = |enabled| {
+            use crate::aven_tire::differential::Differential;
+            let run = |enabled, differential: Option<Differential>| {
                 let mut world = flat_world();
                 let handle = world.spawn_vehicle_for_player("driver".into(), [0.0; 3], id, "red").unwrap();
                 world.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
                 for _ in 0..120 { world.step(SIMULATION_DT); }
                 let car = world.vehicles.get_mut("driver").unwrap();
                 car.vehicle_flags.set(VehicleStateFlags::TCS, enabled);
+                if let Some(diff) = differential { car.config.differential = diff; }
                 car.steer = 0.23;
                 car.throttle = 1.0;
                 world.bodies[handle].set_linvel(Vector::z() * 18.0, true);
@@ -2789,13 +2791,24 @@ mod tests {
                     peak_slip = peak_slip.max(velocity.x.atan2(velocity.z).abs().to_degrees());
                     intervention |= world.vehicles["driver"].cockpit.traction_active;
                 }
-                (peak_slip, intervention)
+                let body = &world.bodies[handle];
+                let heading = body.rotation() * Vector::z();
+                (peak_slip, intervention, body.linvel().norm(), heading.x.atan2(heading.z).abs().to_degrees())
             };
-            let (off, off_active) = run(false);
-            let (on, on_active) = run(true);
-            println!("{id} powered corner: peak sideslip off={off:.2}° on={on:.2}°");
+            // Retain the pre-coupling regression: TCS must still rescue a
+            // sliding car. The new axle can already hold the bend unassisted.
+            let (off, off_active, ..) = run(false,Some(Differential::Independent));
+            let (on, on_active, ..) = run(true,Some(Differential::Independent));
             assert!(!off_active && on_active);
             assert!(on < off * 0.70 && on < 20.0, "{id}: off={off}, on={on}");
+            for enabled in [false,true] {
+                let open = run(enabled,Some(Differential::Open));
+                let sport = run(enabled,None);
+                println!("{id} corner TCS={enabled} (peak slip, intervention, speed, heading) open={open:?} sport={sport:?}");
+                assert_eq!(sport.1,enabled);
+                assert!(sport.2 > 18. && sport.3 > 10., "{id} must accelerate and turn");
+                assert!(sport.0 < 2., "{id} peak slip {}",sport.0);
+            }
         }
     }
 
@@ -2875,6 +2888,46 @@ mod tests {
         let dry = slide(false);
         let wet = slide(true);
         assert!(wet > dry, "lateral speed after slide: wet={wet}, dry={dry}");
+    }
+
+    #[test]
+    fn frs_differential_on_the_harbor_sand_boundary() {
+        use crate::aven_tire::differential::Differential;
+        let run = |open: bool, tcs: bool| {
+            let mut world = PhysicsWorld::new();
+            world.select_map("harbor_loop").unwrap();
+            let handle = world.spawn_vehicle_for_player("trail".into(), [0.; 3], "frs", "red").unwrap();
+            let strip = world.active_map.as_ref().unwrap().authored_layout.as_ref().unwrap().objects.iter()
+                .find(|o| o.piece == "terrain-sand").unwrap();
+            let edge_z = strip.position[2] - strip.size[2] * 0.5;
+            let x = strip.position[0] + strip.size[0] * 0.5 - 14.;
+            let rotation = Rotation::from_axis_angle(&Vector::y_axis(), std::f32::consts::FRAC_PI_2);
+            world.bodies[handle].set_position(Isometry::from_parts(vector![x, 0.9, edge_z].into(), rotation), true);
+            let car = world.vehicles.get_mut("trail").unwrap();
+            if open { car.config.differential = Differential::Open; }
+            car.powertrain.engine_requested = true;
+            for _ in 0..120 { world.step(SIMULATION_DT); }
+            let car = world.vehicles.get_mut("trail").unwrap();
+            car.vehicle_flags.set(VehicleStateFlags::TCS, tcs);
+            car.throttle = 0.65;
+            let mut peak = 0_f32;
+            for _ in 0..60 {
+                world.step(SIMULATION_DT);
+                let car = &world.vehicles["trail"];
+                for rotor in &car.rotors[2..] {
+                    peak = peak.max(rotor.slip_speed(car.config.wheel_radius).abs());
+                }
+            }
+            (world.bodies[handle].linvel().x, peak, (world.bodies[handle].translation().z-edge_z).abs())
+        };
+        for tcs in [false,true] {
+            let open = run(true,tcs);
+            let sport = run(false,tcs);
+            println!("Harbor split TCS={tcs} speed, peak slip, drift: open={open:?} sport={sport:?}");
+            assert!(sport.0 > open.0 * 1.03);
+            assert!(sport.2 < 0.5);
+            if !tcs { assert!(sport.1 < open.1); }
+        }
     }
 
     #[test]
