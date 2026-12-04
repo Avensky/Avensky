@@ -216,10 +216,15 @@ pub(super) fn strip_highway_edges(asset: &mut super::road_colliders::RoadAsset) 
     let Some(profile) = profiles().get(&asset.id) else {
         return;
     };
-    // H26 has rail chords cutting across the inside of the flat bend.
-    let level_bend = asset.id == "kit-highway_26_wide_bend44_level";
+    // A lamp mast can share the rail material and start below the road.
+    // Classify complete triangles by their highest point above the local grade.
+    let mast = if matches!(asset.id.get(12..14), Some("25" | "26" | "27")) {
+        3.1
+    } else {
+        2.2
+    };
     for mesh in &mut asset.colliders {
-        let edge: Vec<bool> = mesh
+        let heights: Vec<f64> = mesh
             .vertices
             .iter()
             .map(|v| {
@@ -237,11 +242,16 @@ pub(super) fn strip_highway_edges(asset: &mut super::road_colliders::RoadAsset) 
                         elevation = y - h - (p[1][1] - h) * t;
                     }
                 }
-                (level_bend || best < 1.0) && (0.18..3.2).contains(&elevation)
+                elevation
             })
             .collect();
-        mesh.indices
-            .retain(|face| !face.iter().any(|&i| edge[i as usize]));
+        mesh.indices.retain(|face| {
+            let top = face
+                .iter()
+                .map(|&i| heights[i as usize])
+                .fold(f64::NEG_INFINITY, f64::max);
+            !(0.18..mast).contains(&top)
+        });
     }
 }
 

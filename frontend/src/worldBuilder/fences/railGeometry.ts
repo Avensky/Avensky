@@ -48,33 +48,34 @@ export function stripFixedRails(id:string,{scene,parser}:Pick<GLTF,"scene"|"pars
 export function stripHighwayEdges(piece:string,root:Object3D){
   const owned:BufferGeometry[]=[];
   if(!Object.hasOwn(highways,piece))return owned;
-  // H26 has long diagonal rail triangles extending inside the shoulder.
-  // Its entire level deck is at Y=0 and all raised vertices belong to the rails.
-  const levelBend=piece==="kit-highway_26_wide_bend44_level";
+  // Match strip_highway_edges on the server. Lamp masts share steel with
+  // the rails, and some bend triangles span well beyond the shoulder.
+  const mast=/^kit-highway_2[567]_/.test(piece)?3.1:2.2;
   const {runs}=highways[piece as keyof typeof highways];
   root.updateMatrixWorld(true);
   const v=new Vector3();
   root.traverse(node=>{
     if(!(node instanceof Mesh))return;
     const g:BufferGeometry=node.geometry,p=g.getAttribute("position"),idx=g.index;
-    const raised=new Uint8Array(p.count);
+    const heights=new Float64Array(p.count);
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);
-      const edge=nearestEdge(runs,v.x,v.z),h=v.y-edge.y;
-      if((levelBend || edge.distanceSquared<1) && h>=.18 && h<3.2)raised[i]=1;
+      heights[i]=v.y-nearestEdge(runs,v.x,v.z).y;
     }
-    if(!raised.includes(1))return;
-    const geometry=g.clone(),keep:number[]=[];
-    geometry.clearGroups();
+    const keep:number[]=[],filtered:BufferGeometry["groups"]=[];
     const groups=g.groups.length?g.groups:[{start:0,count:idx?.count??p.count,materialIndex:0}];
     for(const group of groups){
       const start=keep.length;
       for(let i=group.start;i<group.start+group.count;i+=3){
         const a=idx?idx.getX(i):i,b=idx?idx.getX(i+1):i+1,c=idx?idx.getX(i+2):i+2;
-        if(!raised[a]&&!raised[b]&&!raised[c])keep.push(a,b,c);
+        const top=Math.max(heights[a],heights[b],heights[c]);
+        if(top<.18||top>=mast)keep.push(a,b,c);
       }
-      if(g.groups.length)geometry.addGroup(start,keep.length-start,group.materialIndex);
+      if(g.groups.length)filtered.push({start,count:keep.length-start,materialIndex:group.materialIndex});
     }
+    if(keep.length===(idx?.count??p.count))return;
+    const geometry=g.clone();
+    geometry.groups=filtered;
     geometry.setIndex(keep);
     node.geometry=geometry;
     owned.push(geometry);

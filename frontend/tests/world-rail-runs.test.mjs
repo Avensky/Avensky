@@ -98,3 +98,22 @@ test("all highway colliders lose raised rails and retain the drivable surface",(
     }
   }
 });
+
+test("steel masts stay intact while rail ends and diagonal bend chords disappear",()=>{
+  for(const [id,top] of [["kit-highway_29_wide_straight_level",2.99],["kit-highway_27_wide_bend87_level",3.22]]){
+    const g=new BufferGeometry();
+    g.setAttribute("position",new Float32BufferAttribute([
+      10,-.35,6,10,top,6,10.2,0,6,
+      -1.2,1,6,-1.3,1.1,6,-1.4,1,6,
+      0,0,0,1,0,0,1,id.includes("_27_")?2.2:1,1
+    ],3));
+    g.addGroup(0,6,0);
+    g.addGroup(6,3,1);
+    const mesh=new Mesh(g);
+    stripHighwayEdges(id,mesh);
+    assert.deepEqual([...mesh.geometry.index.array],[0,1,2],id);
+    assert.deepEqual(mesh.geometry.groups.map(group=>group.count),[3,0]);
+    assert.equal(g.index,null);
+    assert.equal(g.groups[0].count,6);
+  }
+});
