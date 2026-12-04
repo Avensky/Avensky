@@ -84,7 +84,7 @@ checks contact, continuity, fixed eye position and cleanup. Actual Vesper
 shop-crew views cover partial turns and both full locks; this is not approval
 for every wardrobe combination.
 
-The authored mirror face is now an explicitly labeled **REAR CAMERA** instrument.
+The live rear camera image fills the authored mirror face without a text overlay.
 The installed car's cage bars, parcel shelf and wing obstruct a useful physical
 reflection. In the measured 36 arm/aim trials, the best trial exposed only 44 of
 258 sampled front/upper-body points on a following BRZ, in disconnected bands.
@@ -97,7 +97,7 @@ trunk bounds, approximately `[.00267, .76718, -2.06686]` in the BRZ model-root
 frame: behind the trunk surface, above the bumper and below the wing. It renders
 the same live world and other vehicles with ordinary occlusion. The display
 reverses the sensor's horizontal image to preserve mirror-style left/right
-orientation. The **REAR CAMERA** label is drawn on the physical screen itself.
+orientation.
 
 The original glass outline, housing, adjustable arm and windshield bracket are
 retained. The arm and ball joint fit the selected seated eye, including the

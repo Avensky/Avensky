@@ -125,7 +125,7 @@ function assertRendererRestored(renderer) {
   assert.equal(renderer.getCurrentScissorTest(), target?.scissorTest ?? true);
 }
 
-test('labeled rear-camera capture keeps the last image and restores every renderer/head state after success or failure', async () => {
+test('rear-camera capture keeps the last image and restores every renderer/head state after success or failure', async () => {
   const { source, geometry, scene, controller, camera, rearCamera } = surfaceFixture();
   const { readSecondaryVehicleViews } = await vite.ssrLoadModule('/src/vehicles/drivers/secondaryVehicleViews.ts');
   const { mirror } = controller;
@@ -152,8 +152,9 @@ test('labeled rear-camera capture keeps the last image and restores every render
   });
   try {
     controller.update(frame);
-    assert.equal(mirror.userData.instrument, 'REAR CAMERA');
-    assert.equal(mirror.material.uniforms.tLabel.value.name, 'REAR CAMERA');
+    const textures = Object.values(mirror.material.uniforms).filter(uniform => uniform.value?.isTexture);
+    assert.equal(textures.length, 1, 'the rear image fills the display without a label texture');
+    assert.equal(textures[0].value, mirror.getRenderTarget().texture);
     assert(readSecondaryVehicleViews().some(view => view.camera === rearCamera && view.width === 512 && view.height === 160));
     mirror.onBeforeRender(renderer, scene, camera);
     assert.equal(captures, 1); assert.equal(headRestores, 1); assert.equal(headVisible, false);

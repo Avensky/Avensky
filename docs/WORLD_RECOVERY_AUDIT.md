@@ -71,6 +71,26 @@ already in the ordinary HUD can remain visible. A native-cockpit recovery does
 not create the floating minimap, radio or climate widgets at impact; existing
 Mission Log access stays mounted.
 
+### Delayed vehicle updates
+
+The recovery camera can still orbit when the last vehicle update ages past
+500 ms. Previously the HUD removed the entire banner at that boundary. During
+a confirmed local defeat, the banner now keeps the orbit and zoom hints and
+shows “Waiting for an update”. Only fresh packets can display seconds, revival
+progress or the safe-spawn state. A packet with nine seconds left resumes at
+nine. The client never advances the timer or grants a respawn on its own.
+
+The existing shared freshness deadline tracks the player, room, vehicle, match
+and defeat count. The delayed hint requires the attached recovery camera.
+A stale first packet cannot establish a defeat for the hint. Disconnecting,
+leaving the room, hiding the HUD or receiving a healthy vehicle clears it.
+The recovery HUD regression covers both sides of the deadline and a 2.5 s gap.
+
+The browser audit now records WebGL lines alongside triangles. Watch both
+counts when the replay omits road models and uses wireframe surfaces. Compare
+like-for-like asset sets and camera positions before attributing a slow frame
+to the vehicle.
+
 ## Incremental scenery destruction
 
 `AuthoredWorld` now supplies the stable installed object list and destroyed IDs

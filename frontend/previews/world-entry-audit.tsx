@@ -349,7 +349,8 @@ function readAuditState() {
       fatal: document.body.textContent?.includes("Staging could not load"),
       exit: document.querySelector(".driving-exit-action")?.textContent,
       renderer: latest && { memory: latest.renderer.info.memory, calls: latest.renderer.info.render.calls,
-        triangles: latest.renderer.info.render.triangles, programs: latest.renderer.info.programs?.length,
+        triangles: latest.renderer.info.render.triangles, lines: latest.renderer.info.render.lines,
+        programs: latest.renderer.info.programs?.length,
         pixelRatio: latest.renderer.getPixelRatio(), synchronousGpu: options.has("sync_gpu") } };
 }
 Object.assign(window, { audit: {

@@ -39,6 +39,69 @@ test('recovery timers and Mechanic actions use authoritative windows and actor o
    assert.equal(document.querySelector('.vehicle-health-hud'),null);assert.equal(document.querySelector('.vehicle-defeated-banner .recovery-countdown').textContent,'7');assert.match(document.querySelector('.combat-notices').textContent,/FUEL EMPTY/);assert.match(document.querySelector('[role="timer"]').getAttribute('aria-label'),/Mechanic recovery window 7 seconds/);assert.equal(document.querySelector('.recovery-countdown').dataset.reason,'fuel');
    await act(async()=>root.render(null));stage();
   });
+  await t.test('the active recovery camera keeps its hints through a gap without stale time or revival progress',async t=>{
+   const {watchRecoveryCamera,canControlRecoveryCamera}=await load('components/camera/recoveryCamera.ts');
+   const {canDrive}=await load('controls/inputRouting.ts');
+   const {HUD_STALE_MS}=await load('store/telemetry/vehicleTelemetryStore.ts');
+   const clock=t.mock.method(performance,'now',()=>10000);
+   stage();
+   const stop=watchRecoveryCamera();
+   let tick=1;
+   const banner=()=>document.querySelector('.vehicle-defeated-banner');
+   const timer=()=>banner()?.querySelector('[role="timer"]')?.getAttribute('aria-label');
+   const packet=async(age,seconds=12,changes={})=>{
+    const health=hp({hp:0,deaths:1,defeated:true,last_damage_kind:'impact',respawn_remaining_s:seconds,disabled_reason:'combat'});
+    await act(async()=>network.setState({snapshot:{tick:++tick,received_at_ms:performance.now()-age,entities:[{...me,health,...changes}]}}));
+   };
+   try{
+    await act(async()=>root.render(h(VehicleHealthHUD)));
+    await packet(2500);
+    assert.equal(banner(),null,'a stale initial packet cannot start the message');
+    await packet(0);
+    const original=banner();
+    await packet(HUD_STALE_MS);
+    assert.equal(timer(),'Mechanic recovery window 12 seconds');
+    for(const age of [HUD_STALE_MS+1,2500]){
+     await packet(age);
+     assert.equal(banner(),original,'keep the same banner mounted');
+     assert.equal(banner().querySelector('[role="status"]').textContent,'Waiting for an update');
+     assert.match(banner().querySelector('small').textContent,/orbit.*zoom/i);
+     assert.equal(banner().querySelector('[role="timer"],[data-revivable],.action-progress-orbit'),null);
+     assert.equal(canControlRecoveryCamera(),true);
+     assert.equal(canDrive(),false);
+    }
+    await packet(0,9);
+    assert.equal(timer(),'Mechanic recovery window 9 seconds');
+    await packet(2500,0);
+    assert.equal(banner().dataset.waiting,'false','an expired packet cannot confirm a safe-spawn wait');
+    await packet(0,0);
+    assert.equal(timer(),'Waiting for safe spawn');
+    await packet(2500);
+    await act(async()=>ui.setState({overlay:'pause'}));
+    assert.equal(banner(),null);
+    await act(async()=>ui.setState({overlay:null}));
+    assert.equal(banner(),null);
+    await packet(0);
+    await packet(2500,12,{vehicle_id:'brz'});
+    assert.equal(banner(),null,'a replacement vehicle needs a fresh defeat');
+    await packet(0);
+    await packet(2500);
+    await act(async()=>network.setState({room_id:2}));
+    assert.equal(banner(),null);
+    await act(async()=>stage());
+    await packet(0);
+    await packet(2500);
+    await packet(0,0,{health:hp()});
+    assert.equal(banner(),null,'a confirmed return clears the message');
+    await packet(0);
+    await packet(2500);
+    await act(async()=>network.setState({connected:false}));
+    assert.equal(banner(),null);
+   }finally{
+    await act(async()=>root.render(null));
+    stop();clock.mock.restore();stage();
+   }
+  });
   const sent=[];client.setSocialConnection({readyState:WebSocket.OPEN,send:body=>sent.push(JSON.parse(body))});stage();const reply=(request,ok=true,message)=>client.receiveSocialResult({request_id:request.request_id,ok,data:{},message});
   await t.test('button requests only the nearest ally and waits for server state rather than changing HP',async()=>{
    await act(async()=>root.render(h('div',null,h(ReviveAction),h(CombatNotices))));const button=document.querySelector('[aria-label="Revive nearby teammate"]');assert.equal(button.disabled,false);let pending;await act(async()=>{pending=actions.requestNearestRevive();});assert.equal(sent.at(-1).action,'vehicle_revive');assert.equal(sent.at(-1).target,'ally');assert.equal(button.disabled,true);assert.equal(await actions.requestNearestRevive(),false,'one request per current actor');
