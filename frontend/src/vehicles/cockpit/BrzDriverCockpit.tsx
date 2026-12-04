@@ -105,7 +105,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     camera.getWorldPosition(current.mirrorEye);
     model.worldToLocal(current.mirrorEye).toArray(current.eye);
     current.mirror?.update({ active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
-      eye: current.eye, withDriverVisible: render => withDriverHeadVisible(player, render) });
+      eye: current.eye, withDriverVisible: (render, rear) => withDriverHeadVisible(player, render, rear) });
     current.mirror?.mirror.updateWorldMatrix(true, false);
     current.keepout.update(driverView && current.mirror
       ? projectCockpitKeepout(current.mirror.mirror, camera, current.mirror.frameCorners, size) : undefined);

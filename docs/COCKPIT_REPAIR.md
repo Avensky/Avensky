@@ -184,6 +184,81 @@ those batches masked during that capture, clear depth and repeat the same
 render before advancing simulation time. Compare all channels, then restore
 the mask before returning. Keep these synchronous reads outside gameplay.
 
+### Seated driver in the rear camera
+
+The local driver belongs to a separate scene group. Even with the rigid body
+optimization, the BRZ sensor submitted the head, hair, body and clothing behind
+its lens. The shop-crew Vesper fixture submitted 16 draws for 15 meshes because
+the transparent cornea draws twice.
+
+On each permitted capture, the seat restores the authored head selection and
+checks the currently visible outfit. Each mesh contributes its position bounds
+in the shared skeleton's bind space. The check transforms the combined box by
+every live joint and its inverse bind matrix. With normalized, nonnegative
+skin weights, each skinned vertex lies within the convex hull of those
+transformed boxes. The driver can be skipped only when all boxes and rigid
+accessories are behind the lens with 50 cm to spare in vehicle coordinates.
+This includes the seated sleeve shader's 38 cm reach. The check follows the
+trunk transform and repeats for every permitted capture. Position bounds are
+cached by buffer attribute and version, including fitted bonnet replacements.
+
+This optimization covers the bundled Vesper rig. Fitted hair, extra garments,
+unrecognized attachments, replaced shaders, active morphs, detached skins and
+multiple skeletons retain normal rendering. So do forced shadow updates and
+scene material overrides. The mask never selects other players or changes a
+vehicle's level of detail. The existing driver view registration owns cleanup
+on dismount or replacement. Both visibility masks unwind on capture failure.
+The mirror's 20 Hz limit, resolution, text-free surface and forward driver
+presentation stay unchanged.
+
+The first successful eligible capture for each seat and WebGL resource cache
+draws the entire driver as usual. This preserves uploads under the entry cover.
+An experiment that skipped the first capture deferred 3,950,102 additional
+bytes of buffer data and ten texture storage allocations to the first chase
+frame. Shader compilation alone did not upload them. Restoring the first
+capture returned that switch to the baseline of 646 buffer allocations
+(1,082,368 bytes) and two texture storage allocations. Neither build allocated
+buffers or texture storage on the second switch. The test replaces the cache
+to model context restoration and checks that a failed upload can be retried.
+
+The baseline was `79b6ea6`. Repeat the Harbor setup above with the shop-crew
+look. For the control, restore only the local driver's root inside the nested
+render after the ordinary head mask has been lifted. For the paired readback,
+keep the same pose, rig, projection and street assets. The two sets of 20
+steady captures each had one live rear image per frame.
+
+| Per capture | Driver submitted | Driver skipped |
+| --- | ---: | ---: |
+| Rear draws | 39 | 23 |
+| Rear triangles | 183,863 | 143,426 |
+| Main draws | 292 | 292 |
+| Main triangles | 518,233 | 518,233 |
+| Main / rear street draws | 118 / 4 | 118 / 4 |
+
+All ten 384 × 120 Harbor pairs matched across 1,843,200 float channels.
+The forward view kept eight driver draws and 22,174 driver triangles. The
+cockpit fixture also matched at 512 × 160 with neutral and partial left
+steering, and at 384 × 120 with full right lock in clear weather and rain.
+The following BRZ retained all three draws and 28,400 triangles. None of
+the 1,024,000 compared channels in these four pairs differed or were nonfinite.
+
+Counts describe GPU submissions. Timings come from synchronous readback on
+shared SwiftShader and do not establish a frame-rate gain on a phone. For the
+cold-switch comparison start fresh browser sessions for each build, enter
+Harbor in first person, and alternate chase and first person twice before
+running any image controls. Count WebGL `createBuffer`, `bufferData` byte
+lengths and `texStorage2D` during the first main render after each switch.
+
+Run the installed regression from `frontend/` with the same pinned models as
+the world recovery workflow. It checks independently posed vertices at seven
+steering positions, reverses the sensor, interrupts a capture and releases the
+seat. The synthetic test also moves individual parts into view.
+
+```sh
+AVENSKY_BRZ_GLB="$BRZ_GLB" AVENSKY_HERO_GLB="$VESPER_GLB" \
+  node --test tests/rear-camera-driver.test.mjs tests/rear-view-mirror.test.mjs
+```
+
 ## Open-world policy
 
 Mode-less open-world and Free Drive rooms admit unarmed vehicles on the server.

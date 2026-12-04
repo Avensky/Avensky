@@ -6,6 +6,7 @@ import { aimDriverJoint, driverArm } from "./garageEmotes";
 import { ROOK_ID, VILLAGER_ID, type CharacterLook } from "./characterCatalog";
 import { addVillagerFaceShapes, driverEyeFit, prepareVillagerFaceColors, prepareVillagerFaceLook } from "./villagerFace";
 import { prepareVillagerFaceAccessories } from "./villagerFaceAccessories";
+import { registerBundledDriverSurfaces } from "./seatedDriverBounds";
 import { cockpitWardrobe } from "./cockpitWardrobe";
 import { clothingColors, clothingPieceFor, type ClothingPiece } from "./clothingPieces";
 import { corsetModelUrl, corsetRenderChoice, prepareWardrobe, wardrobeModelUrl } from "./wardrobe";
@@ -283,6 +284,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   if (grounded) root.position.y = -new Box3().setFromObject(grounded, true).min.y;
   const applyTattoo = prepareBodyTattoo(getWardrobeActorBody(root) ?? actorBody);
   shareCharacterSkeletons(detachedCorset ? [root, detachedCorset.group] : [root], skeletons, actorBody?.skeleton);
+  if (female && !rookDorian && !fittedHair && !garments.length && !detachedCorset && !bag) registerBundledDriverSurfaces(root);
   return {
     root, materials, pieceMaterials, crop, scalpCap, hairDyes, fittedHairline, applyFaceColors, applyFaceLook, faceAccessories, wardrobe, trialGarments, detachedCorset,
     hat, bonnet, bundledWaist, applyTattoo, fittedHair, ponySway, rookDorian,

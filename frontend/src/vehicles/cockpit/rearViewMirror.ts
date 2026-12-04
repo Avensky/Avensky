@@ -7,6 +7,7 @@ import {
 import { createRearCameraBatchMask } from "./rearCameraBatches";
 import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
 import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
+import type { RearDriverView } from "../drivers/driverEye";
 import { bindSecondaryVehicleView } from "../drivers/secondaryVehicleViews";
 
 /** The installed car already has a mirror face. Preserve its exact outline,
@@ -38,7 +39,7 @@ export type RearViewFrame = {
   compact: boolean;
   /** Actual camera eye in the prepared vehicle root's local coordinates. */
   eye: readonly [number, number, number];
-  withDriverVisible?: (render: () => void) => void;
+  withDriverVisible?: (render: () => void, rear?: RearDriverView) => void;
 };
 
 function facePlane(geometry: BufferGeometry) {
@@ -168,6 +169,10 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     const xr = renderer.xr.enabled, shadows = renderer.shadowMap.autoUpdate;
     const scissorTest = renderer.getScissorTest();
     renderer.getViewport(viewport); renderer.getScissor(scissor);
+    // The outer render has updated the scene, including the seated skeleton.
+    // A requested shadow refresh must still see all of its casters.
+    camera.updateWorldMatrix(true, false);
+    const canCull = !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) && !scene.overrideMaterial;
     const capture = () => {
       // Defer resize until a permitted capture so a budgeted frame never shows
       // a newly cleared target in place of the last complete rear image.
@@ -179,16 +184,13 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       renderer.setRenderTarget(target);
       renderer.setScissorTest(false); renderer.state.buffers.depth.setMask(true);
       if (!renderer.autoClear) renderer.clear(true, true, true);
-      camera.updateWorldMatrix(true, false);
-      // R3F can leave needsUpdate set indefinitely when shadows are disabled.
-      const shadowPass = renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
-      if (maskBatches && !shadowPass && !scene.overrideMaterial) {
+      if (maskBatches && canCull) {
         maskBatches(() => renderer.render(scene, camera));
       } else renderer.render(scene, camera);
       mirror.forceUpdate = false;
     };
     try {
-      if (frame.withDriverVisible) frame.withDriverVisible(capture);
+      if (frame.withDriverVisible) frame.withDriverVisible(capture, canCull ? { camera, resources: renderer.properties } : undefined);
       else capture();
     } finally {
       mirror.visible = frame.active && !disposed;
