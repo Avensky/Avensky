@@ -1,0 +1,163 @@
+.camera-adjustment-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+
+.camera-adjustment-panel {
+  --menu-text: var(--app-text, #f5ede1);
+  --menu-border: var(--app-line, #89735d);
+  --menu-accent: var(--app-accent, #efb265);
+  --menu-accent-soft: var(--app-raised, #3b3027);
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  width: min(300px, calc(100vw - 16px));
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--app-text, #f5ede1);
+  background: var(--app-panel, #2c241e);
+  border: 1px solid var(--app-line, #89735d);
+  border-radius: var(--app-radius-sm, 10px);
+  box-shadow: 0 6px 24px #0006;
+  font: calc(12px * var(--menu-text-scale, 1))/1.4 system-ui, sans-serif;
+}
+
+.camera-adjustment-panel button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--app-panel, #2c241e);
+  border: 1px solid var(--app-line, #89735d);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.camera-adjustment-panel button:is(:hover, [aria-pressed="true"]):not(:disabled) {
+  background: var(--app-raised, #3b3027);
+  border-color: var(--app-accent, #efb265);
+}
+
+.camera-adjustment-panel button:focus-visible,
+.camera-adjustment-panel input:focus-visible {
+  outline: 2px solid var(--app-accent, #efb265);
+  outline-offset: 2px;
+}
+
+.camera-adjustment-panel button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.camera-adjustment-header.menu-frame-header {
+  --angled-tabs-height: 44px;
+  --menu-action-height: 44px;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 4px 6px;
+  gap: 4px;
+  border-bottom: 1px solid var(--app-line, #89735d);
+}
+
+.camera-adjustment-header .menu-frame-title {
+  min-width: 0;
+  gap: 6px;
+}
+
+.camera-adjustment-header h1 {
+  margin: 0;
+  font-size: 1em;
+  letter-spacing: .08em;
+}
+
+.camera-adjustment-header .menu-header-actions {
+  margin-left: auto;
+  gap: 0;
+}
+
+.camera-adjustment-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  scrollbar-gutter: stable;
+}
+
+.camera-adjustment-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: .85em;
+}
+
+.camera-adjustment-context span {
+  overflow-wrap: anywhere;
+  color: var(--app-muted, #c9b8a5);
+}
+
+.camera-adjustment-context button {
+  flex-shrink: 0;
+}
+
+.camera-adjustment-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.camera-adjustment-modes [aria-pressed="true"] {
+  color: var(--app-accent, #efb265);
+}
+
+.camera-adjustment-help,
+.camera-adjustment-preset p {
+  margin: 8px 0;
+  font-size: .9em;
+  line-height: 1.4;
+  color: var(--app-muted, #c9b8a5);
+}
+
+.camera-adjustment-preset {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-line, #89735d);
+}
+
+.camera-adjustment-preset button {
+  width: 100%;
+}
+
+.camera-adjustment-actions.menu-footer {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 5px;
+  padding: 6px;
+  border-top: 1px solid var(--app-line, #89735d);
+}
+
+.camera-adjustment-actions .camera-adjustment-save {
+  border-color: var(--app-accent, #efb265);
+  color: var(--app-accent, #efb265);
+  font-weight: 700;
+}
+
+@media (orientation: portrait) {
+  .camera-adjustment-panel {
+    left: max(8px, env(safe-area-inset-left));
+    width: auto;
+    max-height: 42vh;
+    max-height: 42dvh;
+  }
+}

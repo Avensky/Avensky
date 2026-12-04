@@ -2,15 +2,8 @@ import { useGameStore } from "../../store/presentation/gameStore";
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Tuning } from './tuningFields';
-export type CameraProfile = {
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    pitch: number;
-    fov: number;
-    duration: number;
-};
+import type { CameraPlacement } from '../../components/camera/cameraPlacement';
+export type CameraProfile = CameraPlacement;
 export const DEFAULT_DRIVER: CameraProfile = { x: -.32, y: .4, z: .25, yaw: 0, pitch: 0, fov: 70, duration: 4 };
 export type CameraView = 'chase' | 'driver' | 'bird' | 'approach';
 type Preset = {

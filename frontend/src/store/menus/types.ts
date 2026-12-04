@@ -34,6 +34,7 @@ export type UIOverlay =
   | "social";
 export type CockpitTab =
   | "turret"
+  | "camera"
   | "brightness"
   | "climate"
   | "drive"

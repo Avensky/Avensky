@@ -13,6 +13,11 @@ repairs a skinned-crown measurement that previously displaced the eye with world
 elevation. The isolated origin-centered cockpit fixture did not establish those
 entry behaviors.
 
+The later [camera placement and impact audit](CAMERA_PLACEMENT_AUDIT.md) adds a
+live per-vehicle camera tool, an optional landscape touch layout and measured
+wiper-contact/reach corrections. It records the full-speed death investigation
+separately from confirmed fixes.
+
 ## Presentation and input ownership
 
 The native wheel, cluster, column controls and head unit declare their

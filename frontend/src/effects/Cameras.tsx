@@ -24,6 +24,9 @@ import { useGameStore } from "../store/presentation/gameStore";
 import { useUIStore } from "../store/menus/uiStore";
 import {snapshotEntity} from "../store/session/networkStore";
 import { PlayerCameraControls } from "../components/PlayerCameraControls";
+import { DRIVER_EYE_SOCKETS } from "../components/camera/driverCameraProfile";
+import { adjustCameraLook, matchesCameraAdjustment, useCameraAdjustmentStore } from "../components/camera/cameraAdjustment";
+import { normalizeCameraPlacement } from "../components/camera/cameraPlacement";
 import {
   beginVehicleRenderFrame,
   releaseVehicleRenderFrameClock,
@@ -123,11 +126,6 @@ function cameraPresetForVehicle(
   return VEHICLE_CAMERA_PRESETS[id] ?? DEFAULT_CAMERA_PRESET;
 }
 
-const driverEyeSockets: Record<string, [number, number, number]> = {
-  cx30: [.385,.375,.19], mini: [.34,.26,.21],
-  sierra: [.38,.59,.64], fortuner: [-.38,.47,.15], landcruiser: [.4,.51,.10],
-};
-
 export default function Cameras() {
   const scope=useCombatStore(s=>s.scope&&s.enabled);
   const fov = usePreferencesStore((s) => s.fov);
@@ -154,7 +152,12 @@ export default function Cameras() {
       : { ...cameraPresetForVehicle(playerVehicleId), worldAligned: false };
   const workspace = useBuilderStore(s => s.workspace);
   const cameraView = useVehicleEditorStore(s => s.view);
-  const profile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
+  const savedProfile = useVehicleEditorStore(s => s.cameras[playerVehicleId ?? ""]);
+  const adjustmentSession = useCameraAdjustmentStore(s => s.session);
+  const adjustment = matchesCameraAdjustment(adjustmentSession) ? adjustmentSession : null;
+  const rawProfile = adjustment?.draft ?? savedProfile;
+  const profile = rawProfile ? normalizeCameraPlacement(rawProfile) : undefined;
+  const cameraInspect = adjustment?.mode === "orbit";
   const starter = starterDriverCameraPreset(camMode, playerVehicleId, Boolean(profile));
   if (starter) {
     playerCameraPreset.offset = starter.offset;
@@ -165,9 +168,9 @@ export default function Cameras() {
   const expectedMode = cameraView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON";
   // Menus own input, not the moving camera attachment. Retain the editor rig's
   // exact profile beneath them instead of handing off to a different default.
-  const rigActive = editorSession && overlay !== "vehicle_select" &&
+  const rigActive = !adjustment && editorSession && overlay !== "vehicle_select" &&
     (overlay !== "world_builder" || cameraEditing) && cameraView !== "chase" && camMode === expectedMode;
-  const socket = driverEyeSockets[playerVehicleId ?? ""];
+  const socket = DRIVER_EYE_SOCKETS[playerVehicleId ?? ""];
   if (!profile && socket && camMode === "FIRST_PERSON") {
     playerCameraPreset.offset = [...socket];
     playerCameraPreset.targetOffset = [socket[0], socket[1], socket[2] + 20];
@@ -181,7 +184,7 @@ export default function Cameras() {
   const controlsRef = useRef<ThreeOrbitControls | null>(null);
   const walkingActive = walking && Boolean(playerId) && screen === "sandbox" && !editor;
   const scopeActive = scope && screen === "sandbox" && overlay === null && Boolean(playerVehicleId);
-  const inspectionActive = editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select";
+  const inspectionActive = cameraInspect || (editor && screen === "sandbox" && !cameraEditing && overlay !== "vehicle_select");
   const inDriverSeat = camMode === "FIRST_PERSON" && !walkingActive && !scopeActive && !inspectionActive &&
     overlay !== "vehicle_select" && (!editor || rigActive);
   // Run before body (-20), seated pose (-10) and camera (-1). Keep the clock alive in
@@ -210,8 +213,10 @@ export default function Cameras() {
         <PerspectiveCamera makeDefault fov={profile && (camMode === "FIRST_PERSON" || rigActive) ? profile.fov : fov} near={0.05} />
         <InspectionCameraControls
           playerId={playerId}
-          enabled={overlay === null}
+          enabled={overlay === null || cameraInspect}
         />
+        {cameraInspect && <VehicleCameraRig playerId={playerId} vehicleId={playerVehicleId ?? ""}
+          enabled={false} reducedMotion={reducedMotion} showMarker profileOverride={profile} />}
       </>
     );
   }
@@ -251,6 +256,10 @@ export default function Cameras() {
         sourceModelOffset={Boolean(starter) && !isChanging}
         positionSpeed={playerCameraPreset.positionSpeed}
         targetSpeed={playerCameraPreset.targetSpeed}
+        roll={profile?.roll}
+        frameX={profile?.frameX}
+        frameY={profile?.frameY}
+        onAdjustLook={adjustment?.mode === "seat" ? adjustCameraLook : undefined}
       />
       {isDriving && playerId && playerVehicleId &&
         vehicleSystems(playerVehicleId) === "road" &&

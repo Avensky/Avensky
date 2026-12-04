@@ -25,7 +25,7 @@ test("production driving camera follows a translated and rotated vehicle across 
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   }
-  let vite, renderer, seated;
+  let vite, renderer, seated, releaseAdjustmentWatch;
   try {
     vite = await createServer({ mode: "staging", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
     const { default: Cameras } = await vite.ssrLoadModule("/src/effects/Cameras.tsx");
@@ -42,6 +42,10 @@ test("production driving camera follows a translated and rotated vehicle across 
     const { starterDriverCameraPreset } = await vite.ssrLoadModule("/src/utils/starterDriverCamera.ts");
     const { prepareLocalHeroSeat } = await vite.ssrLoadModule("/src/vehicles/drivers/localHeroSeat.ts");
     const { readDriverEye } = await vite.ssrLoadModule("/src/vehicles/drivers/driverEye.ts");
+    const { usePreferencesStore: preferences } = await vite.ssrLoadModule("/src/store/preferences/preferencesStore.ts");
+    const { useCameraAdjustmentStore: cameraAdjustment, beginCameraAdjustment, changeCameraPlacement,
+      setCameraAdjustmentMode, cancelCameraAdjustment, saveCameraAdjustment, watchCameraAdjustment } =
+      await vite.ssrLoadModule("/src/components/camera/cameraAdjustment.ts");
     const rotation = (pitch, yaw, roll = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, "YXZ")).toArray();
     const collider = { chassis_half_extents: [.89, .35, 2.12], chassis_offset: [0, 0, 0], wheel_radius: .34, wheel_count: 4, nominal_wheel_center_y: .34 };
     let entity = { id: "driver", kind: "vehicle", room_id: 7, vehicle_id: "brz", collider,
@@ -61,6 +65,16 @@ test("production driving camera follows a translated and rotated vehicle across 
     await renderer.configure({ frameloop: "never", size: { width: 844, height: 390, top: 0, left: 0 },
       gl: { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
     let store, now = 1;
+    // Drei's real touch orbit uses the canvas dimensions and pointer capture.
+    // JSDOM has neither layout nor capture, so supply their browser contracts.
+    const capturedPointers = new Set();
+    Object.defineProperties(canvas, {
+      clientWidth: { configurable: true, get: () => store?.getState().size.width ?? 844 },
+      clientHeight: { configurable: true, get: () => store?.getState().size.height ?? 390 },
+    });
+    canvas.setPointerCapture = id => capturedPointers.add(id);
+    canvas.releasePointerCapture = id => capturedPointers.delete(id);
+    canvas.hasPointerCapture = id => capturedPointers.has(id);
     await act(async () => { store = renderer.render(createElement(StrictMode, null, createElement(Cameras))); });
     const frames = async (count = 1) => act(async () => {
       for (let i = 0; i < count; i++) {
@@ -156,6 +170,136 @@ test("production driving camera follows a translated and rotated vehicle across 
     await act(async () => pointer("pointerup", 360, 200));
     await frames(180);
 
+    const ordinaryFov = preferences.getState().fov;
+    const draftEye = [eye[0] + .04, eye[1] + .08, eye[2] - .05];
+    const draftDirection = profile => new THREE.Vector3(
+      Math.sin(THREE.MathUtils.degToRad(profile.yaw)) * Math.cos(THREE.MathUtils.degToRad(profile.pitch)),
+      Math.sin(THREE.MathUtils.degToRad(profile.pitch)),
+      Math.cos(THREE.MathUtils.degToRad(profile.yaw)) * Math.cos(THREE.MathUtils.degToRad(profile.pitch)));
+    const assertDraftCamera = label => {
+      const draft = cameraAdjustment.getState().session.draft, camera = store.getState().camera;
+      close(localEye(), [draft.x, draft.y, draft.z], `${label}: body-local eye is translated exactly once`);
+      close(localLook(), draftDirection(draft).toArray(), `${label}: draft yaw and pitch are the actual view`);
+      const expected = new THREE.PerspectiveCamera();
+      expected.position.copy(camera.position);
+      expected.lookAt(camera.position.clone().add(draftDirection(draft).applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation))));
+      expected.rotateZ(THREE.MathUtils.degToRad(draft.roll));
+      assert(camera.quaternion.angleTo(expected.quaternion) < 1e-6, `${label}: roll is applied once after aiming`);
+      assert.equal(camera.fov, draft.fov, `${label}: the real PerspectiveCamera uses the draft FOV`);
+      assert.equal(camera.near, .05);
+      assert.equal(camera.view?.enabled, true, `${label}: the real lens has the requested off-axis framing`);
+      const ahead = camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 4).project(camera);
+      assert(Math.abs(ahead.x + 2 * draft.frameX / 100) < 1e-8);
+      assert(Math.abs(ahead.y - 2 * draft.frameY / 100) < 1e-8);
+      assert(camera.projectionMatrix.elements.every(Number.isFinite));
+    };
+    await t.test("camera adjustment uses the measured body-local eye and applies real roll, FOV and framing across resize", async () => {
+      await act(async () => {
+        game.setState({ camera: "DEFAULT" });
+        ui.setState({ overlay: "cockpit", cockpitTab: "camera" });
+        assert(beginCameraAdjustment());
+        releaseAdjustmentWatch = watchCameraAdjustment();
+        const factory = cameraAdjustment.getState().session.factory;
+        close(new THREE.Vector3(factory.x, factory.y, factory.z), eye, "factory snapshots the selected rig and source alignment once");
+        changeCameraPlacement({ x: draftEye[0], y: draftEye[1], z: draftEye[2], yaw: -6, pitch: -8,
+          roll: 12, fov: 88, frameX: 23.5, frameY: 7.8 });
+      });
+      await frames();
+      assertDraftCamera("first draft frame");
+      assert.deepEqual(vehicleEditor.getState().cameras, {}, "preview does not write a saved vehicle profile");
+      for (const [width, height] of [[390, 844], [1024, 576], [844, 390]]) {
+        await act(async () => store.getState().setSize(width, height, 0, 0));
+        await frames();
+        const camera = store.getState().camera;
+        assert(Math.abs(camera.aspect - width / height) < 1e-12, "Drei resize uses the new viewport aspect");
+        assert.equal(camera.view.fullWidth, camera.aspect, "framing does not reinstate the old viewport after rotation");
+        assertDraftCamera(`resized ${width}x${height}`);
+      }
+    });
+    await t.test("bare-canvas dragging edits persistent aim while the camera panel owns the overlay", async () => {
+      const before = { ...cameraAdjustment.getState().session.draft };
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 300, 200); pointer("pointerup", 300, 200); });
+      await frames();
+      const edited = { ...cameraAdjustment.getState().session.draft };
+      assert.notEqual(edited.yaw, before.yaw, "the real canvas gesture reaches draft yaw");
+      assert.notEqual(edited.pitch, before.pitch, "the real canvas gesture reaches draft pitch");
+      close(localEye(), draftEye, "aim edits stay at the selected seat");
+      assertDraftCamera("after drag");
+      await frames(180);
+      assert.deepEqual(cameraAdjustment.getState().session.draft, edited, "draft aim remains after release instead of springing back");
+      assertDraftCamera("settled draft aim");
+      assert.deepEqual(vehicleEditor.getState().cameras, {});
+    });
+    await t.test("orbit clears the seated projection, restores exterior head mode and shows the exact draft eye marker", async () => {
+      await act(async () => setCameraAdjustmentMode("orbit"));
+      await frames();
+      assert.equal(game.getState().camera, "DEFAULT", "the production head mask receives exterior mode");
+      const camera = store.getState().camera;
+      assert(!camera.view?.enabled, "the inspector does not inherit the off-axis cockpit lens");
+      assert.equal(camera.fov, ordinaryFov, "the inspector uses the ordinary PerspectiveCamera FOV");
+      assert(camera.position.distanceTo(new THREE.Vector3().fromArray(entity.position)) > 3);
+      const marker = store.getState().scene.getObjectByName("driver-eye-marker");
+      assert(marker?.visible, "the real vehicle camera rig draws its eye marker");
+      close(marker.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3().fromArray(entity.position))
+        .applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation).invert()), draftEye, "orbit marker uses the same body-local draft eye");
+      const before = camera.getWorldDirection(new THREE.Vector3());
+      await act(async () => { pointer("pointerdown", 240, 180); pointer("pointermove", 300, 200); pointer("pointerup", 300, 200); });
+      await frames(30);
+      assert(before.angleTo(camera.getWorldDirection(new THREE.Vector3())) > .1, "the real Drei orbit responds to a bare-canvas touch drag");
+      assert(camera.position.toArray().every(Number.isFinite));
+      await act(async () => setCameraAdjustmentMode("seat"));
+      await frames();
+      assert.equal(game.getState().camera, "FIRST_PERSON", "returning to Seat restores first-person head masking");
+      assert.equal(store.getState().scene.getObjectByName("driver-eye-marker"), undefined);
+      assertDraftCamera("first frame back in Seat");
+    });
+    await t.test("Cancel restores chase and its ordinary lens without persisting the draft", async () => {
+      await act(async () => cancelCameraAdjustment());
+      await frames();
+      assert.equal(cameraAdjustment.getState().session, null);
+      assert.equal(game.getState().camera, "DEFAULT");
+      assert.deepEqual(vehicleEditor.getState().cameras, {});
+      close(localEye(), [0, 2.25, -5.6], "Cancel returns to the previous chase owner on its first frame");
+      assert(!store.getState().camera.view?.enabled, "Cancel clears the same real lens before chase renders");
+      assert.equal(store.getState().camera.fov, ordinaryFov);
+    });
+    await t.test("Save retains the framed first-person profile but chase never inherits its framing, roll or FOV", async () => {
+      let saved;
+      await act(async () => {
+        assert(beginCameraAdjustment());
+        changeCameraPlacement({ x: draftEye[0], y: draftEye[1], z: draftEye[2], yaw: -9, pitch: -7,
+          roll: -6, fov: 85, frameX: 18, frameY: 9 });
+        saved = { ...cameraAdjustment.getState().session.draft };
+      });
+      await frames(); assertDraftCamera("before Save");
+      await act(async () => assert(saveCameraAdjustment()));
+      await frames();
+      assert.equal(cameraAdjustment.getState().session, null);
+      assert.deepEqual(vehicleEditor.getState().cameras.brz, saved);
+      assert.equal(game.getState().camera, "FIRST_PERSON");
+      close(localEye(), draftEye, "saved body-local eye survives the draft-owner handoff");
+      assert.equal(store.getState().camera.fov, 85);
+      assert.equal(store.getState().camera.view?.enabled, true);
+      await act(async () => game.setState({ camera: "DEFAULT" }));
+      await frames();
+      const camera = store.getState().camera;
+      close(localEye(), [0, 2.25, -5.6], "chase owns its original vehicle-local offset");
+      assert(!camera.view?.enabled, "the saved first-person frame shift is removed in chase");
+      assert.equal(camera.fov, ordinaryFov, "chase restores the preferred FOV");
+      const expected = new THREE.PerspectiveCamera(); expected.position.copy(camera.position);
+      expected.lookAt(new THREE.Vector3(0, 1.05, 5.8).applyQuaternion(new THREE.Quaternion().fromArray(entity.rotation))
+        .add(new THREE.Vector3().fromArray(entity.position)));
+      assert(camera.quaternion.angleTo(expected.quaternion) < 1e-6, "chase has no residual saved roll");
+    });
+    releaseAdjustmentWatch(); releaseAdjustmentWatch = undefined;
+    await act(async () => {
+      vehicleEditor.setState({ cameras: {} });
+      ui.setState({ overlay: null });
+      game.setState({ camera: "FIRST_PERSON" });
+    });
+    await frames();
+    close(localEye(), eye, "ordinary first person resumes the live measured eye after the tool closes");
+
     await move({ position: [760, 2, -819], rotation: rotation(0, 2.45), speed: 20 });
     await act(async () => world.setState({ map: {
       layout: { kind: "fixed_grid", origin: [0, 0] }, cell: [512, 512], surface: { road_y: 0 },
@@ -242,6 +386,7 @@ test("production driving camera follows a translated and rotated vehicle across 
       close(localEye(), editorEye, "pause must not hand an editor preview to a different authored driver-eye default");
     });
   } finally {
+    releaseAdjustmentWatch?.();
     seated?.stop();
     if (renderer) await act(async () => renderer.unmount());
     await vite?.close(); dom.window.close();

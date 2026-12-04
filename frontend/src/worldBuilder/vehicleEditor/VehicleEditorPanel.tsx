@@ -10,7 +10,8 @@ import { useSocialStore } from '../../store/social/socialStore';
 import { useInputStore } from '../../store/input/inputStore';
 import { useBuilderStore } from '../state/builderStore';
 import { TUNING_FIELDS, tuningOnly, type Tuning } from './tuningFields';
-import { DEFAULT_DRIVER, useVehicleEditorStore, type CameraProfile, type CameraView } from './vehicleEditorStore';
+import { DEFAULT_DRIVER, useVehicleEditorStore, type CameraView } from './vehicleEditorStore';
+import { CameraPlacementControls } from '../../components/camera/CameraPlacementControls';
 import './vehicleEditor.css';
 function NumberInput({ value, min, max, step, disabled, onValue }: {
     value: number | '';
@@ -83,10 +84,6 @@ export function VehicleEditorPanel() {
         history.current = [...history.current, draft].slice(-32);
         setDraft({ ...draft, [key]: value });
     };
-    const cameraChange = (key: keyof CameraProfile, value: number) => {
-        if (Number.isFinite(value))
-            editor.setCamera(vehicle, { ...camera, [key]: value });
-    };
     const apply = () => run(async () => {
         receive(await requestSocial('editor_vehicle_apply', { tuning: draft }));
         notify('Applied. Vehicle stopped and suspension rebuilt at its current location.');
@@ -97,6 +94,10 @@ export function VehicleEditorPanel() {
     });
     const test = () => { useInputStore.getState().releaseControls(); useUIStore.getState().closeOverlay(); };
     useEffect(() => {
+        const stepSlider = (control: HTMLInputElement, key: string) => {
+            for (const type of ['keydown', 'keyup'])
+                control.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }));
+        };
         const navigate = (event: Event) => {
             const action = (event as CustomEvent<MenuAction>).detail;
             if (action === 'back') {
@@ -108,10 +109,16 @@ export function VehicleEditorPanel() {
             const current = document.activeElement as HTMLElement;
             const index = nodes.indexOf(current);
             if (action === 'activate') {
-                (nodes[index] ?? nodes[0])?.click();
+                if (index >= 0 && current instanceof HTMLInputElement && current.type === 'range')
+                    stepSlider(current, 'ArrowRight');
+                else (nodes[index] ?? nodes[0])?.click();
                 return;
             }
             const direction = action === 'left' || action === 'up' ? -1 : 1;
+            if (index >= 0 && (action === 'left' || action === 'right') && current instanceof HTMLInputElement && current.type === 'range') {
+                stepSlider(current, action === 'left' ? 'ArrowLeft' : 'ArrowRight');
+                return;
+            }
             if ((action === 'left' || action === 'right') && current instanceof HTMLInputElement && current.type === 'number') {
                 const v = Number(current.value) + direction * Number(current.step || 1);
                 if (v >= Number(current.min) && v <= Number(current.max)) {
@@ -161,13 +168,15 @@ export function VehicleEditorPanel() {
         <p>Requested naming: Paint_Body, Fabric_Seat, Thread_Seat, Paint_Caliper, Decal_Stripe, Leather_Wheel, Thread_Wheel.</p>
       </> : tab === 'Camera' ? <>
         <p>Driver-eye coordinates are relative to the chassis: +Y up, +Z forward. Fine-tune each vehicle while previewing the driver view.</p>
-        {([['x', 'Eye left / right (m)', -4, 4, .01], ['y', 'Eye height (m)', -2, 5, .01], ['z', 'Eye forward / back (m)', -6, 6, .01], ['yaw', 'Look yaw (degrees)', -180, 180, 1], ['pitch', 'Look pitch (degrees)', -80, 80, 1], ['fov', 'Field of view', 30, 110, 1], ['duration', 'Approach duration (s)', 1, 12, .25]] as const).map(([key, label, min, max, step]) => <label key={key}>{label}<NumberInput min={min} max={max} step={step} value={camera[key]} onValue={v => { if (v >= min && v <= max)
-                cameraChange(key, v); }}/></label>)}
+        <div className="ve-camera-controls" style={{ gridColumn: '1 / -1' }}>
+          <CameraPlacementControls profile={camera} approach disabled={!reply || busy}
+            onChange={next => { if (vehicle && !busy) editor.setCamera(vehicle, next); }} />
+        </div>
         <div className="ve-actions">{([['chase', 'EXTERIOR'], ['bird', 'BIRD’S EYE'], ['driver', 'FIRST PERSON'], ['approach', 'REPLAY APPROACH']] as [
                 CameraView,
                 string
             ][]).map(([view, label]) => <button key={view} onClick={() => editor.setView(view)} aria-pressed={editor.view === view}>{label}</button>)}</div>
-        <button onClick={() => editor.setCamera(vehicle, { ...DEFAULT_DRIVER })}>RESET CAMERA</button>
+        <button disabled={!reply || busy} onClick={() => editor.setCamera(vehicle, { ...DEFAULT_DRIVER })}>RESET CAMERA</button>
         <p>Camera edits preview immediately and save locally per vehicle. Interior quality depends on the installed model.</p>
       </> : <>
         {TUNING_FIELDS.filter(f => f[6] === tab && !(vehicle==='tank' && ['max_steer_angle','ackermann'].includes(f[0]))).map(([key, label, unit, min, max, step]) => {

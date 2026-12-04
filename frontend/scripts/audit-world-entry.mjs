@@ -204,6 +204,131 @@ try {
   await page.evaluate(() => window.audit.view('FIRST_PERSON'));
   await page.setViewportSize({ width: 844, height: 390 });
   await settle(); await capture('phone-first-person');
+  if (args.includes('--camera-adjustment')) {
+    const original = await page.evaluate(() => window.audit.state());
+    await page.evaluate(() => window.audit.openCamera());
+    await page.waitForFunction(() => window.audit.state().cameraDraft);
+    const firstDraft = (await page.evaluate(() => window.audit.state())).cameraDraft;
+    const preset = page.getByRole('button', { name: 'Touch layout · landscape', exact: true });
+    await preset.click(); await settle();
+    let adjusted = await page.evaluate(() => window.audit.state());
+    for (const axis of ['x', 'y', 'z']) assert.equal(adjusted.cameraDraft.draft[axis], firstDraft.draft[axis], 'framing preserves the seated eye');
+    assert.equal(adjusted.projection.fov, 88);
+    assert.equal(adjusted.savedCamera, null, 'preview does not persist');
+    await page.getByRole('button', { name: 'Hide camera adjustment controls for preview', exact: true }).click();
+    await settle(); await capture('camera-touch-preview');
+    await page.getByRole('button', { name: 'Show camera adjustment controls', exact: true }).click();
+    await page.getByRole('button', { name: 'Orbit view', exact: true }).click();
+    await settle(); const orbit = await capture('camera-orbit-inspection');
+    assert.equal(orbit.cameraMode, 'DEFAULT', 'inspection releases first-person head masking');
+    assert(orbit.cameraDistance > 3 && orbit.eyeMarker, 'orbit exposes the actual seat marker');
+    assert(!orbit.projection.view?.enabled, 'driver framing cannot leak into inspection');
+    await page.getByRole('button', { name: 'Seat view', exact: true }).click();
+    await settle();
+    const aim = (await page.evaluate(() => window.audit.state())).cameraDraft.draft.yaw;
+    // Bare canvas to the left of the dock. UI gestures stay with the panel.
+    const canvasPoint = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      for (const [x, y] of [[420, 40], [420, 120], [330, 40], [80, 80]])
+        if (document.elementFromPoint(x, y) === canvas && document.elementFromPoint(x + 45, y + 10) === canvas) return { x, y };
+      return null;
+    });
+    assert(canvasPoint, 'camera dock leaves a bare-canvas look region');
+    await page.mouse.move(canvasPoint.x, canvasPoint.y); await page.mouse.down();
+    await page.mouse.move(canvasPoint.x + 45, canvasPoint.y + 10, { steps: 3 }); await page.mouse.up();
+    await settle(); adjusted = await page.evaluate(() => window.audit.state());
+    assert.notEqual(adjusted.cameraDraft.draft.yaw, aim, 'real canvas drag updates the live aim draft');
+    assert.equal(adjusted.input.steer, 0, 'camera adjustment cannot issue steering input');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await settle(); const cancelled = await page.evaluate(() => window.audit.state());
+    assert.equal(cancelled.cameraDraft, null); assert.equal(cancelled.savedCamera, null);
+    assert.equal(cancelled.cameraMode, original.cameraMode);
+    assert(!cancelled.projection.view?.enabled, 'Cancel restores the unshifted default');
+    assert(Math.hypot(...cancelled.camera.map((value, i) => value - original.camera[i])) < 1e-4);
+    await page.evaluate(() => window.audit.openCamera());
+    await preset.click(); await page.getByRole('button', { name: 'Save view', exact: true }).click();
+    await settle(); const saved = await capture('camera-touch-saved-phone');
+    assert.equal(saved.savedCamera.fov, 88); assert.equal(saved.cameraDraft, null);
+    const wheel = await page.locator('.world-cockpit-wheel .steering-control').boundingBox();
+    assert(wheel && (wheel.x + wheel.width / 2) / 844 < .36 && wheel.y > 390 * .35,
+      'the real steering target occupies the lower-left phone area');
+    const rim = await page.evaluate(() => {
+      const wheel = document.querySelector('.world-cockpit-wheel'), rect = wheel?.getBoundingClientRect();
+      if (!wheel || !rect) return null;
+      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 12) {
+        const x = rect.x + rect.width * (.5 + Math.cos(angle) * .36);
+        const y = rect.y + rect.height * (.5 + Math.sin(angle) * .36);
+        const hit = document.elementFromPoint(x, y);
+        if (hit?.closest('.world-cockpit-wheel') === wheel && !hit.closest('.world-cockpit-horn'))
+          return { x, y, centerX: rect.x + rect.width / 2, width: rect.width };
+      }
+      return null;
+    });
+    assert(rim, 'CSS hit testing reaches a visible real-wheel segment');
+    await page.mouse.move(rim.x, rim.y); await page.mouse.down();
+    await page.mouse.move(rim.centerX + rim.width * .25, rim.y - 20, { steps: 3 });
+    assert(Math.abs((await page.evaluate(() => window.audit.state())).input.steer) > .05);
+    await page.mouse.up(); assert.equal((await page.evaluate(() => window.audit.state())).input.steer, 0);
+    report.cases.at(-1).wheelPointerPassed = true;
+    report.cases.at(-1).wheelBounds = wheel;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.audit.openCamera()); await settle();
+    const panel = await page.getByRole('dialog', { name: 'CAMERA', exact: true }).boundingBox();
+    assert(panel && panel.x >= 0 && panel.x + panel.width <= 390 && panel.height <= 844 * .43,
+      'portrait dock leaves most of the world visible');
+    await page.getByRole('button', { name: 'Framing', exact: true }).click();
+    const slider = page.getByRole('slider', { name: 'Frame left / right', exact: true });
+    await slider.focus(); await page.keyboard.press('ArrowRight'); await settle();
+    assert.equal((await page.evaluate(() => window.audit.state())).cameraDraft.draft.frameX, saved.savedCamera.frameX + 1);
+    await capture('camera-adjustment-portrait');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.setViewportSize({ width: 1024, height: 576 }); await settle();
+    const desktop = await capture('camera-touch-saved-desktop');
+    assert.deepEqual(desktop.savedCamera, saved.savedCamera, 'portrait trial cancellation retains the saved landscape profile');
+    assert(Math.abs(desktop.projection.view.offsetX / desktop.projection.view.fullWidth - .235) < 1e-6,
+      'resize retains the same proportional framing');
+    await page.evaluate(() => window.audit.view('DEFAULT')); await settle();
+    assert(!(await page.evaluate(() => window.audit.state())).projection.view?.enabled, 'chase view clears the driver projection');
+    await page.evaluate(() => window.audit.view('FIRST_PERSON'));
+    await page.setViewportSize({ width: 844, height: 390 }); await settle();
+  }
+  await page.evaluate(() => window.audit.fullSpeed());
+  await settle(); const fast = await capture('full-speed-first-person');
+  assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
+  const assertLiveCockpit = (state, label) => {
+    assert(!state.fatal && state.screen === 'sandbox' && !state.loading, label + ': the production world remains mounted');
+    assert.equal(state.cameraMode, 'FIRST_PERSON', label + ': first-person mode is preserved');
+    assert(state.camera.every(Number.isFinite) && state.cameraDistance < 3, label + ': camera stays at the actual body');
+    assert(state.eye && state.avatar?.visible && state.cockpit.active && state.cockpit.instruments,
+      label + ': the real hero and integrated instruments retain ownership');
+    assert.equal(state.windshieldCount, 1, label + ': no duplicate windshield');
+    assert.equal(state.legacyWheels, 0, label + ': no old wheel reappears');
+  };
+  for (let cycle = 1; cycle <= 3; cycle++) {
+    await page.evaluate(() => window.audit.impact());
+    await settle();
+    const defeated = cycle === 1 ? await capture('fatal-impact-first-person') : await page.evaluate(() => window.audit.state());
+    assertLiveCockpit(defeated, 'defeat ' + cycle);
+    assert(defeated.health.defeated && defeated.health.hp === 0 && !defeated.canDrive);
+    assert.equal(defeated.health.deaths, cycle, 'one confirmed defeat per replay');
+    assert.equal(defeated.health.last_damage_kind, 'impact');
+    assert.equal(defeated.recoveryLabel, 'Mechanic recovery window 12 seconds');
+    await page.evaluate(() => window.audit.recovery(0));
+    await settle();
+    const waiting = cycle === 1 ? await capture('impact-waiting-for-safe-spawn') : await page.evaluate(() => window.audit.state());
+    assertLiveCockpit(waiting, 'waiting ' + cycle);
+    assert(waiting.health.defeated && !waiting.canDrive, 'a zero timer cannot locally heal the vehicle');
+    assert.equal(waiting.recoveryLabel, 'Waiting for safe spawn');
+    await page.evaluate(() => window.audit.respawn());
+    await settle();
+    const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
+    assertLiveCockpit(revived, 'recovery ' + cycle);
+    assert(!revived.health.defeated && revived.canDrive && revived.recovery === null);
+    assert.equal(revived.health.stats.respawns, cycle);
+    assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
+    assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
+    if (cycle < 3) { await page.evaluate(() => window.audit.fullSpeed()); await settle(); }
+  }
   await page.evaluate(() => window.audit.reconnect());
   await settle(); await capture('same-tab-recovery');
   await page.evaluate(() => window.audit.remount());

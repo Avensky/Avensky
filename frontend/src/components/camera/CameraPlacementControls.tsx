@@ -1,0 +1,64 @@
+import { useId, useState } from "react";
+import { CAMERA_FIELDS, boundedCameraValue, cameraValue, type CameraField, type CameraPlacement } from "./cameraPlacement";
+import "./cameraPlacement.css";
+
+type Section = "aim" | "position" | "framing";
+const sections: { id: Section; label: string; fields: CameraField[] }[] = [
+  { id: "aim", label: "Aim", fields: ["yaw", "pitch", "roll", "fov"] },
+  { id: "position", label: "Position", fields: ["x", "y", "z"] },
+  { id: "framing", label: "Framing", fields: ["frameX", "frameY"] },
+];
+
+function PlacementField({ field, profile, disabled, onChange }: {
+  field: CameraField; profile: CameraPlacement; disabled: boolean;
+  onChange: (profile: CameraPlacement) => void;
+}) {
+  const id = useId(), spec = CAMERA_FIELDS[field], value = cameraValue(profile, field);
+  const change = (next: number) => {
+    if (!disabled && Number.isFinite(next)) onChange({ ...profile,
+      [field]: Math.round(boundedCameraValue(field, next, value) * 1000) / 1000 });
+  };
+  const formatted = value.toFixed(spec.unit === "m" ? 2 : spec.step < 1 ? 1 : 0);
+  return <div className="camera-placement-field">
+    <label htmlFor={id}>{spec.label}</label>
+    <output htmlFor={id}>{formatted}<small>{spec.unit}</small></output>
+    <div className="camera-placement-stepper">
+      <button type="button" disabled={disabled || value <= spec.min} aria-label={`Decrease ${spec.label.toLowerCase()}`}
+        onClick={() => change(value - spec.step)}>−</button>
+      <input id={id} type="range" role="slider" aria-disabled={disabled} aria-label={spec.label}
+        aria-valuemin={spec.min} aria-valuemax={spec.max} aria-valuenow={value}
+        aria-valuetext={`${formatted} ${spec.unit}`} disabled={disabled}
+        min={spec.min} max={spec.max} step={spec.step} value={value}
+        onChange={event => change(Number(event.currentTarget.value))}
+        onKeyDown={event => {
+          const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+          if (direction === undefined && event.key !== "Home" && event.key !== "End") return;
+          event.preventDefault(); event.stopPropagation();
+          change(event.key === "Home" ? spec.min : event.key === "End" ? spec.max : value + direction! * spec.step);
+        }} />
+      <button type="button" disabled={disabled || value >= spec.max} aria-label={`Increase ${spec.label.toLowerCase()}`}
+        onClick={() => change(value + spec.step)}>+</button>
+    </div>
+  </div>;
+}
+
+/** Reused by the driving inspector and World Builder. It owns no vehicle,
+ * persistence, input packet, camera or scene; its caller owns the live draft. */
+export function CameraPlacementControls({ profile, onChange, disabled = false, approach = false }: {
+  profile: CameraPlacement; onChange: (profile: CameraPlacement) => void;
+  disabled?: boolean; approach?: boolean;
+}) {
+  const [section, setSection] = useState<Section>("aim");
+  const active = sections.find(item => item.id === section)!;
+  return <div className="camera-placement-controls">
+    <nav className="camera-placement-sections" aria-label="Camera adjustments">
+      {sections.map(item => <button key={item.id} type="button" aria-pressed={item.id === section}
+        onClick={() => setSection(item.id)}>{item.label}</button>)}
+    </nav>
+    <div className="camera-placement-fields" aria-label={`${active.label} adjustments`}>
+      {active.fields.map(field => <PlacementField key={field} field={field} profile={profile} disabled={disabled} onChange={onChange} />)}
+      {approach && section === "position" && <PlacementField field="duration" profile={profile} disabled={disabled} onChange={onChange} />}
+    </div>
+    {section === "framing" && <p className="camera-placement-help">Move the wheel within the screen while keeping the eye in its seat.</p>}
+  </div>;
+}

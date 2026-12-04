@@ -9,6 +9,16 @@ chosen view. A retained walking session uses its walking presentation. See the
 [world-entry audit](WORLD_ENTRY_AUDIT.md) for the canal-camera and seat-height
 fixes, their tests, and the remaining limits of crash reproduction.
 
+Use **Controls → Camera**, or **Dashboard → Adjust camera**, to trial eye
+position, angles, field of view and screen framing with the world visible.
+For the BRZ/FR-S, **Touch layout · landscape** moves the physical wheel toward
+the lower-left phone area without moving the eye. **Save view** keeps the
+setting for that vehicle in this browser; **Cancel** restores the previous
+view. **Orbit view** inspects the vehicle and eye marker. The same adjustment
+component is available in World Builder's Vehicle Camera tab. See the
+[camera placement and impact audit](CAMERA_PLACEMENT_AUDIT.md), including the
+remaining portrait and crash-reproduction limits.
+
 ## Driving and getting out
 
 **Space is the normal brake; hold B for the e-brake.** On a standard controller,

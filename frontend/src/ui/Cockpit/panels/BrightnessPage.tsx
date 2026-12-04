@@ -6,6 +6,8 @@ import { useMotionView } from "../../../store/session/networkViews";
 import { useVehicleEditorStore } from "../../../worldBuilder/vehicleEditor/vehicleEditorStore";
 import { useGameStore } from "../../../store/presentation/gameStore";
 import { useSocialStore } from "../../../store/social/socialStore";
+import { useUIStore } from "../../../store/menus/uiStore";
+import { vehicleSystems } from "../../../vehicles/vehicleSystems";
 import "../worldCockpit.css";
 
 /** Display settings use the same saved preferences as the driving HUD. The
@@ -21,6 +23,7 @@ export function BrightnessPage() {
   const editorView = useVehicleEditorStore(s => s.view);
   const cameraMode = useGameStore(s => s.camera);
   const editing = editorSession && editorView !== "chase" && cameraMode === (editorView === "bird" ? "BIRDS_EYE" : "FIRST_PERSON");
+  const roadVehicle = vehicle !== null && vehicleSystems(vehicle) === "road";
   const percent = Math.round(level * 100);
   const change = (value: number) =>
     usePreferencesStore.getState().update({
@@ -77,14 +80,21 @@ export function BrightnessPage() {
         </div>
       </fieldset>
       <fieldset className="dashboard-preferences">
+        <legend>CAMERA PLACEMENT</legend>
+        <button type="button" disabled={!roadVehicle || editorSession}
+          onClick={() => useUIStore.getState().setCockpitTab("camera")}>Adjust camera</button>
+        <p>Preview your seat position, view angle and framing. Camera settings save separately for each vehicle in this browser.</p>
+        {vehicle && <button type="button" className="cockpit-reset-view" disabled={!savedView || editing}
+          onClick={() => useVehicleEditorStore.getState().resetCamera(vehicle)}>Reset driver view</button>}
+        {editorSession ? <p>Use the Camera tab in World Editor while editing a vehicle.</p>
+          : savedView && <p>Your saved view is active. Reset restores this vehicle’s default driver view.</p>}
+      </fieldset>
+      <fieldset className="dashboard-preferences">
         <legend>DRIVER VIEW · FR-S / BRZ</legend>
         <button type="button" aria-pressed={integrated} onClick={() => useCockpitView.setState({ integrated: !integrated })}>
           Integrated dashboard instruments
         </button>
         <p>Touch the wheel to steer, hold its hub for the horn, or select a stalk for its controls.</p>
-        {vehicle && <button type="button" className="cockpit-reset-view" disabled={!savedView || editing}
-          onClick={() => useVehicleEditorStore.getState().resetCamera(vehicle)}>Reset driver view</button>}
-        {editing ? <p>Exit vehicle camera editing to reset the driving view.</p> : savedView && <p>Your saved view is active. Reset restores this vehicle’s default driver view.</p>}
         <button type="button" aria-pressed={centerConsole} onClick={() => useCockpitView.setState({ centerConsole: !centerConsole })}>
           CENTER CONSOLE DISPLAY
         </button>

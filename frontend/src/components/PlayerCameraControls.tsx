@@ -7,7 +7,8 @@ import {useNetworkStore} from "../store/session/networkStore";
 import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
 import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
@@ -29,6 +30,10 @@ type PlayerCameraControlsProps = {
   returnSpeed?: number;
   maxYaw?: number;
   maxPitch?: number;
+  roll?: number;
+  frameX?: number;
+  frameY?: number;
+  onAdjustLook?: (yawDelta: number, pitchDelta: number) => void;
 };
 
 export function PlayerCameraControls({
@@ -45,6 +50,10 @@ export function PlayerCameraControls({
   returnSpeed = 3.5,
   maxYaw = Math.PI * 0.65,
   maxPitch = 0.45,
+  roll = 0,
+  frameX = 0,
+  frameY = 0,
+  onAdjustLook,
 }: PlayerCameraControlsProps) {
   const reducedMotion=usePreferencesStore(s=>s.reducedMotion);
   const recoil=useRef({shot:-1,kick:0});
@@ -65,15 +74,27 @@ export function PlayerCameraControls({
     follower.current!.reset();
     lastUprightRotation.current = null;
   }, [playerId, enabled, camera]);
+  useEffect(() => () => {
+    if (camera instanceof PerspectiveCamera) applyCameraFraming(camera);
+  }, [camera, enabled, firstPerson]);
   useEffect(() => {
     if (!enabled) return;
     const unbind=bindCameraDrag(gl.domElement,{
-      canDrag:()=>enabled&&canUseDrivingCamera(useUIStore.getState(),useCombatStore.getState().scope),
+      canDrag:()=> {
+        const ui = useUIStore.getState(), scope = useCombatStore.getState().scope;
+        return enabled && (canUseDrivingCamera(ui, scope) || Boolean(onAdjustLook && !scope &&
+          ui.screen === "sandbox" && !ui.isModeLoading && ui.overlay === "cockpit" && ui.cockpitTab === "camera"));
+      },
       onActiveChange:active=>{looking.current=active;},
       onDelta:(dx,dy)=>{
         // Preserve precise short drags and the existing faster long-drag curve.
         const yawCurve = MathUtils.clamp(Math.abs(dx) / 30, 0, 1) ** 2;
         const pitchCurve = MathUtils.clamp(Math.abs(dy) / 30, 0, 1) ** 2;
+        if (onAdjustLook) {
+          onAdjustLook(MathUtils.radToDeg(-dx * sensitivity * MathUtils.lerp(lookSensitivity * .2, lookSensitivity * 1.75, yawCurve)),
+            MathUtils.radToDeg(dy * sensitivity * MathUtils.lerp(lookSensitivity * .2, lookSensitivity * 1.35, pitchCurve)));
+          return;
+        }
         orbitYaw.current = MathUtils.clamp(
           orbitYaw.current -
             dx *
@@ -104,7 +125,7 @@ export function PlayerCameraControls({
       unbind();
       orbitYaw.current = orbitPitch.current = 0;
     };
-  }, [enabled, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch]);
+  }, [enabled, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch, onAdjustLook]);
 
   useFrame(({ clock }, delta) => {
     if (!enabled) return;
@@ -161,6 +182,8 @@ export function PlayerCameraControls({
       camera.position.y=Math.max(camera.position.y,ground);
     }
     camera.lookAt(target);
+    if (firstPerson && Number.isFinite(roll)) camera.rotateZ(MathUtils.degToRad(roll));
+    if (camera instanceof PerspectiveCamera) applyCameraFraming(camera, firstPerson ? frameX : 0, firstPerson ? frameY : 0);
     const shell=useNetworkStore.getState().getMe()?.combat?.cannon_shot;
     if(shell!==undefined){if(recoil.current.shot>=0&&shell!==recoil.current.shot)recoil.current.kick=1;recoil.current.shot=shell;}
     recoil.current.kick=Math.max(0,recoil.current.kick-delta*4);
