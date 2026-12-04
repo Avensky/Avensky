@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { liveDrivingMap, roadClosures } from "../src/navigation/lanes/liveDrivingMap.ts";
+import { drivingDirections } from "../src/navigation/lanes/drivingDirections.ts";
+import { locateLane } from "../src/navigation/lanes/laneRoute.ts";
+import { createNativeConsoleNavigation } from "../src/vehicles/cockpit/nativeConsoleNavigation.ts";
+import { harborRoads } from "../src/ui/Minimap/harborChartGeometry.ts";
+import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
+
+test("Harbor Gate GPS detours immediately and only reopens after the lift seats", () => {
+  const world = JSON.parse(fs.readFileSync(new URL("../../avenlab-server/src/assets/blocks/harbor_gate_colliders.json", import.meta.url)));
+  const layout = world.authored_layout;
+  const nav = createNativeConsoleNavigation(), pose = { x: -100, z: 2.5, y: .5, yaw: 90 }, goal = { x: 100, z: 2.5, y: 0 };
+  const key = (start_angle, target_angle, tick = 0, broken = null) =>
+    roadClosures(layout, { tick, drawbridge: { start_angle, target_angle, start_tick: 0, broken } });
+  const sample = closed => nav.sample(world, pose, goal, null, closed);
+  const down = sample(key(0, 0));
+  assert.equal(down.metres, 200);
+  const liftIds = layout.objects.filter(o => o.piece === "canal-lift").map(o => o.id);
+  assert.deepEqual(harborRoads(layout).filter(b => liftIds.includes(b.id)).map(b => Math.round(b.center[0])).sort((a,b)=>a-b), [-16,16]);
+  const raising = sample(key(0, 1));
+  assert.ok(raising.metres > 500);
+  assert.equal(raising.lanes.length, down.lanes.length - 4);
+  for (const closed of [key(1,1), key(1,0,20), key(0,0,0,liftIds[0]), roadClosures(layout, null)]) {
+    assert.equal(sample(closed), raising);
+    assert.equal(harborRoads(layout,closed).some(b => liftIds.includes(b.id)), false);
+  }
+  assert.equal(sample(key(1,0,240)).metres, 200);
+});
+
+test("loaded repeated roads connect at seams, close per tile and respect fixed grid origins", () => {
+  const road = colliderBox("via", "road", [0,-.2,0], [10,.2,80]);
+  const layout = { base: "replace", objects: [road], repeat: true };
+  const world = { cell: [80,80], authored_layout: layout, chunks: [0,1,3].map(z => ({x:0,z,origin:[0,0,z*80]})) };
+  const map = liveDrivingMap(world, "", 0, 0);
+  assert.equal(map.lanes.length, 4);
+  assert.equal(map, liveDrivingMap(world, "", 10, 12));
+  assert.ok(drivingDirections(map, {x:-2.4,z:-25}, 0, {x:-2.4,z:105}).length > 2);
+  const closure = roadClosures(layout, {asset_health: {"0,1/via":0,"0,0/via":1}});
+  assert.deepEqual(liveDrivingMap(world, closure, 0, 0).lanes.map(l=>l.road), ["0,0/via","0,0/via"]);
+  const fixed = { ...world, authored_layout: {...layout,repeat:false}, layout:{kind:"fixed_grid",origin:[-1,1]} };
+  assert.equal(liveDrivingMap(fixed, "", 0, 0).junctions[0].x,-80);
+});
+
+test("only legacy streets can fall back to collider routing", () => {
+  const road = colliderBox("via","road",[0,-.2,0],[10,.2,80]);
+  const world = { authored_layout: { base:"replace", repeat:false, objects:[road] },
+    collider_chunks:[{boxes:[{kind:"road",id:"via",center:[0,0,0],half_extents:[5,.1,40]}]}] };
+  const sample = w => createNativeConsoleNavigation().sample(w,{x:0,z:-20,y:.5,yaw:0},{x:0,z:20},null,"via");
+  assert.equal(sample(world).route, null);
+  assert.ok(sample({...world,authored_layout:{base:"overlay",objects:[{...road,piece:"coastal-ramp"}]}}).route);
+  assert.ok(sample({...world,authored_layout:undefined}).route);
+  const ground = { ...world.collider_chunks[0].boxes[0], id:"authored_ground" };
+  assert.equal(sample({collider_chunks:[{boxes:[ground]}]}).route, null);
+});
+
+test("heading cannot pull a driver onto an opposite one-way deck above them", () => {
+  const lane = (y,z) => ({mode:"road",start:{x:0,y,z},end:{x:0,y,z:-z}});
+  const map = {lanes:[lane(4,-25),lane(0,25)]};
+  assert.equal(locateLane(map,{x:0,y:.65,z:0},0).lane,1);
+});
+
+test("each of the 64 Summit Crossing bays has a legal arrival and exit on its own level", () => {
+  const layout = mountainPass({ seed:41, levels:2, biome:"forest", flicker:false });
+  const world = { authored_layout:layout, map_id:"coastal_district" }, nav = createNativeConsoleNavigation();
+  const map = liveDrivingMap(world,"",0,0);
+  const src = map.lanes.find(l=>l.road==="ascent" && l.start.z>l.end.z);
+  const pose = {...src.start,yaw:180}, exit = {...src.start,x:-src.start.x};
+  const bays = layout.objects.filter(o=>o.piece==="parking-bay");
+  assert.equal(bays.length,64);
+  for (const bay of bays) {
+    const [x,y,z] = bay.position;
+    const dest = {x,y:y-.003,z,parkingBayId:bay.id};
+    const arrival = nav.sample(world,pose,dest,null);
+    assert.ok(arrival.metres > 450, bay.id);
+    assert.ok(Math.abs(arrival.route.at(-1).y - y) < .01, bay.id);
+    const depart = nav.sample(world,{...dest,yaw:bay.yaw},exit,null);
+    assert.ok(depart.metres > 450, bay.id);
+    assert.ok(Math.abs(depart.route[0].y - y) < .01, bay.id);
+    assert.equal(nav.sample(world,pose,{...dest,y:y+4},null).route,null);
+    assert.equal(Boolean(nav.sample(world,pose,dest,null,"garage-ramp").route),y < 1,bay.id);
+  }
+});

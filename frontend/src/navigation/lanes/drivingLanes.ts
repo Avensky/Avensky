@@ -5,7 +5,6 @@ import { excavationRun } from "../../worldBuilder/generation/excavationProfile.t
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
 import { kitAsset } from "../../worldBuilder/mapKit/catalog.ts";
-import { worldSocket } from "../../worldBuilder/mapKit/sockets.ts";
 
 export type LanePoint = {
   x: number;
@@ -20,6 +19,8 @@ type Corridor = {
   width: number;
   flow: Flow;
   mode?: Transport;
+  ramp?: boolean;
+  slabWidth?: number;
 };
 
 export type Transport = "road" | "trolley";
@@ -56,17 +57,22 @@ function corridors(item: LayoutObject): Corridor[] {
   const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
   const local = (u: number, height: number, v: number) => ({ x: x + u * c + v * s, y: y + height, z: z - u * s + v * c });
   const line = (ux: number, vz: number, height: number, width: number, flow: Flow = "both"): Corridor => ({ road: item.id, a: local(-ux, height, -vz), b: local(ux, height, vz), width, flow });
-  if (item.model && modelSolid("floor",item.model)) {
-    const asset=modelAsset(item.model.asset);
-    if (asset?.paths) return asset.paths.flatMap(path=>{
-      const sx=w/asset.size[0], sz=d/asset.size[2];
-      const points=path.points.map(([x,y,z])=>local(x*sx,y*h/asset.size[1],z*sz));
-      return points.slice(1).map((b,i)=>{
-        const a=points[i], dx=(b.x-a.x)/sx, dz=(b.z-a.z)/sz;
-        const width=path.width*sx*sz*Math.hypot(dx,dz)/Math.hypot(dx*sx,dz*sz);
-        return {road:item.id,a,b,width,flow:"both" as const};
-      });
+  function ribbon(samples: number[][], size: V3, width: number): Corridor[] {
+    const sx = w / size[0], sy = h / size[1], sz = d / size[2];
+    const points = samples.map(([u, v, t]) => local(u * sx, v * sy, t * sz));
+    return points.slice(1).map((b, i) => {
+      // Scale the local ribbon's area and divide by the scaled segment length.
+      // World yaw must not change clearance, even on a stretched bend.
+      const dx = samples[i + 1][0] - samples[i][0], dz = samples[i + 1][2] - samples[i][2];
+      const length = Math.hypot(dx * sx, dz * sz);
+      const clearance = length ? width * sx * sz * Math.hypot(dx, dz) / length : 0;
+      return { road: item.id, a: points[i], b, width: clearance, flow: "both" };
     });
+  }
+  if (item.model) {
+    const asset = modelAsset(item.model.asset);
+    if (!asset?.paths || !modelSolid("floor", item.model)) return [];
+    return asset.paths.flatMap(path => ribbon(path.points, asset.size, path.width));
   }
   if (item.road) {
     const asset = roadAsset(item.road.asset);
@@ -95,29 +101,77 @@ function corridors(item: LayoutObject): Corridor[] {
   }
   if (item.piece === "intersection")
     return [line(w / 2, 0, h, d), line(0, d / 2, h, w)];
-  if (item.piece === "road")
-    return [line(0, d / 2, h, w)];
-  if (item.piece === "coastal-road" || item.piece === "canal-breakable")
-    return w > d ? [line(w / 2, 0, h, d)] : [line(0, d / 2, h, w)];
+  if (["ramp", "ramp-low", "ramp-roof", "coastal-ramp", "launch-gallery"].includes(item.piece)) {
+    const slope = item.parts.find(p => p.solid !== false && (p.shape === "wedge" || p.shape === "deck"));
+    if (!slope) return [];
+    // Wedges and suspended decks both rise from local +Z to -Z.
+    const [u, v, t] = slope.position, [width, rise, run] = slope.size;
+    const end = (sign: number) => local(u * w, (v + sign * rise / 2) * h, (t - sign * run / 2) * d);
+    return [{ road: item.id, a: end(-1), b: end(1), width: width * w, flow: "both" }];
+  }
+  if (["road", "bridge-span", "landing-deck", "coastal-landing", "coastal-road", "coastal-bridge",
+    "coastal-land-bridge", "coastal-broken-bridge", "canal-breakable", "canal-lift"].includes(item.piece)) {
+    const slab = item.parts[0];
+    if (slab?.shape !== "box" || slab.solid === false) return [];
+    // The drawbridge pivots at its bank. Its deck center is half a leaf
+    // beyond the origin. Short broken approaches still follow local Z.
+    const [u, v, t] = slab.position, [width, height, depth] = slab.size;
+    const alongX = ["canal-lift", "canal-breakable", "coastal-land-bridge"].includes(item.piece) ||
+      ((item.piece === "coastal-road" || item.piece === "coastal-bridge") && w > d);
+    const end = (sign: number) => local((u + (alongX ? sign * width / 2 : 0)) * w,
+      (v + height / 2) * h, (t + (alongX ? 0 : sign * depth / 2)) * d);
+    return [{ road: item.id, a: end(-1), b: end(1), width: alongX ? depth * d : width * w, flow: "both" }];
+  }
   if (item.piece === "excavated-road" || item.piece === "trolley-track" || item.piece === "exchange-ramp") {
     const run = excavationRun(item);
     if (!run)
       return [];
     const { a, b, width } = run;
-    return [{ road: item.id, a: point(a), b: point(b), width, flow: "both", mode: item.piece === "trolley-track" ? "trolley" : "road" }];
+    return [{ road: item.id, a: point(a), b: point(b), width, flow: "both", mode: item.piece === "trolley-track" ? "trolley" : "road",
+      ramp: item.piece === "exchange-ramp" && a[1] !== b[1],
+      slabWidth: item.piece === "excavated-road" && a[1] === b[1] ? w : undefined }];
   }
   const asset = kitAsset(item.piece);
   if (asset?.sockets.length !== 2)
     return [];
-  const [a, b] = asset.sockets.map(socket => worldSocket(item, asset, socket));
-  const samples = (measured as Record<string, number[][]>)[item.piece];
-  if (samples) {
-    const deck = samples.map(([px, py, pz]) => local(px * w / asset.size[0], py * h / asset.size[1], pz * d / asset.size[2]));
-    return deck.slice(1).map((end, i) => ({ road: item.id, a: deck[i], b: end, width: Math.min(a.width, b.width), flow: "both" }));
-  }
-  return [{ road: item.id, a: point(a.position), b: point(b.position), width: Math.min(a.width, b.width), flow: "both" }];
+  const [a, b] = asset.sockets;
+  const samples = (measured as Record<string, number[][]>)[item.piece] ?? [a.position, b.position];
+  return ribbon(samples, asset.size, Math.min(a.widthM, b.widthM));
 }
+export const hasDrivingSurface = (item: LayoutObject) => corridors(item).length > 0;
 const seam = .14, grade = .25;
+
+// Harbor Exchange ramps end at the side of the elevated slab, perpendicular
+// to its axis. Only the inside half of a corner mouth is backed by the slab.
+// Move the approach into that half and continue level to the bridge axis.
+function connectCornerRamps(roads: Corridor[]) {
+  const decks = roads.filter(r => r.slabWidth);
+  for (const ramp of roads.filter(r => r.ramp)) {
+    const top = ramp.a.y > ramp.b.y ? "a" : "b";
+    const high = ramp[top], low = ramp[top === "a" ? "b" : "a"];
+    const run = Math.hypot(high.x - low.x, high.z - low.z);
+    const rx = (high.x - low.x) / run, rz = (high.z - low.z) / run;
+    const width = ramp.width / 2;
+    if (width < 2.2) continue;
+    for (const deck of decks) {
+      if (Math.abs(high.y - deck.a.y) > grade) continue;
+      const side = distance(high, deck.a) < distance(high, deck.b) ? "a" : "b";
+      const corner = deck[side], far = deck[side === "a" ? "b" : "a"];
+      const span = distance(corner, far);
+      const ux = (far.x - corner.x) / span, uz = (far.z - corner.z) / span;
+      const reach = deck.slabWidth! / 2;
+      if (span < width || Math.abs(rx * ux + rz * uz) > .001 ||
+        Math.hypot(high.x + rx * reach - corner.x, high.z + rz * reach - corner.z) > seam) continue;
+      const inset = (p: LanePoint) => ({ x: p.x + ux * width / 2, y: p.y, z: p.z + uz * width / 2 });
+      ramp[top] = inset(high);
+      ramp.width = width;
+      deck[side] = inset(corner);
+      roads.push({ road: deck.road, a: ramp[top], b: deck[side], width, flow: "both" });
+      break;
+    }
+  }
+}
+
 type Cut = {
   t: number;
   node: number;
@@ -125,6 +179,7 @@ type Cut = {
 
 export function buildDrivingMap(objects: readonly LayoutObject[], closed: ReadonlySet<string> = new Set()): DrivingMap {
   const roads = objects.filter(item => !closed.has(item.id)).flatMap(corridors).filter(r => distance(r.a, r.b) > .24 && r.width >= 2.2);
+  connectCornerRamps(roads);
   const roadBlocked = laneObstacles(objects, closed, .85, 1.5);
   const railBlocked = roads.some(r => r.mode === "trolley") ? laneObstacles(objects, closed, 1.25, 3.7) : roadBlocked;
   const junctions: LanePoint[] = [], cuts: Cut[][] = roads.map(() => []);

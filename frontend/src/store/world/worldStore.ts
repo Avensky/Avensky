@@ -1,5 +1,6 @@
 //  worldStore.ts     ← map/render/block state
 import { create } from "zustand";
+import { useNavigationStore } from "./navigationStore";
 import type { WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import type { Quaternion, Vec3 } from "../session/types";
 import { DebugFlags, toggleDebugFlag } from "./debugMasks";
@@ -145,7 +146,7 @@ interface WorldState {
   setMap: (map: MapSnapshot | null) => void;
 }
 
-export const useWorldStore = create<WorldState>((set) => ({
+export const useWorldStore = create<WorldState>((set, get) => ({
   debugEnabled: false,
   setDebugEnabled: (v: boolean) => set({ debugEnabled: v }),
 
@@ -177,5 +178,13 @@ export const useWorldStore = create<WorldState>((set) => ({
 
   map: null,
   sectorChart:"0000000000000000",
-  setMap: (map) => set(s=>({ map, sectorChart:map && map.map_id===s.map?.map_id?s.sectorChart:"0000000000000000" })),
+  setMap: (map) => {
+    const previous = get().map;
+    const gps = useNavigationStore.getState();
+    if (gps.destination?.parkingBayId && (!map || map.map_revision !== previous?.map_revision ||
+      map.combat_world_id !== previous?.combat_world_id || map.map_id !== previous?.map_id)) {
+      gps.setDestination(null);
+    }
+    set({ map, sectorChart: map && map.map_id === previous?.map_id ? get().sectorChart : "0000000000000000" });
+  },
 }));

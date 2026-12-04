@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Point } from "../../navigation/roadNavigation";
+export type NavigationDestination = Point & { y?: number; parkingBayId?: string };
 export type NavigationMission = {
   title: string;
   objective: string;
@@ -8,8 +9,8 @@ export type NavigationMission = {
 // Mission adapters can publish an objective without replacing the user's GPS route.
 // Today's sandbox supplies none; no match state is invented by the HUD.
 export const useNavigationStore = create<{
-  destination: (Point & {y?:number}) | null;
-  setDestination: (p: (Point & {y?:number}) | null) => void;
+  destination: NavigationDestination | null;
+  setDestination: (p: NavigationDestination | null) => void;
   mission: NavigationMission | null;
   setMission: (mission: NavigationMission | null) => void;
 }>((set) => ({

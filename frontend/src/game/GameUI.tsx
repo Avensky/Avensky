@@ -29,6 +29,7 @@ import { FullCanvas } from "../FullCanvas";
 import { useUIStore } from "../store";
 import { VehiclePreview } from "./preview";
 import { MainMenu } from "./menus/MainMenu";
+import { ParkingMenu } from "./menus/ParkingMenu";
 import { PauseMenu } from "./menus/PauseMenu";
 import { ModeLoadingScreen } from "./ModeLoadingScreen";
 import { SandboxSetup } from "./modes/sandbox/SandboxSetup";
@@ -195,6 +196,7 @@ export function GameUI() {
       {/* Menus */}
       {screen === "main" && <MainMenu />}
       {screen === "sandbox" && overlay === "pause" && <PauseMenu />}
+      {screen === "sandbox" && overlay === "parking" && <ParkingMenu />}
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
       )}

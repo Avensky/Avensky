@@ -44,7 +44,7 @@ test("live driving essentials use the actual keyboard and controller routes", as
   };
   const stroke = async (code, extra = {}) => { await key("keydown", code, window, extra); await key("keyup", code); };
   try {
-    vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
+    vite = await createServer({ mode: "staging", publicDir: "public", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
       server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
@@ -302,6 +302,99 @@ test("live driving essentials use the actual keyboard and controller routes", as
         await poll(); assert.equal(input.getState().input.throttle, 0);
         await button(7, false);
       }
+    });
+    await check("Free Drive parking uses the server bay for reservation, deck-aware GPS, return and release", async () => {
+      const { PauseMenu } = await load("game/menus/PauseMenu.tsx");
+      const { ParkingMenu } = await load("game/menus/ParkingMenu.tsx");
+      const { useNavigationStore: gps } = await load("store/world/navigationStore.ts");
+      const { useSocialStore: social } = await load("store/social/socialStore.ts");
+      function Panels() {
+        const overlay = ui(s => s.overlay);
+        return overlay === "pause" ? h(PauseMenu) : overlay === "parking" ? h(ParkingMenu) : null;
+      }
+      const row = id => document.querySelector(`[data-menu-row="${id}"]`);
+      const pauseAction = id => document.querySelector(`[data-pause-action="${id}"]`);
+      const click = elem => act(async () => elem.click());
+      const receive = payload => act(async () => socket.onmessage({ data: JSON.stringify(payload) }));
+      const map = { map_id: "pass", map_revision: "v1", visuals: [], chunks: [],
+        authored_layout: { repeat: false, objects: [{ piece: "parking-bay", solid: false, size: [2.74, .02, 5.48] }] } };
+      const bay = { id: "garage-1-E-3", name: "Level 2 · E3", position: [6, 4, -30], yaw: 90 };
+      const reply = async (action, saved, message, revision = "v1") => {
+        const { request_id, ...request } = sent.shift();
+        assert.deepEqual(request, { type: "social_request", action, world_id: 4,
+          ...(action === "parking_get" ? {} : { revision: "v1" }) });
+        await receive({ type: "social_result", request_id, ok: !message, message,
+          data: { parking: { world_id: 4, revision, available: true, bay: saved } } });
+      };
+      sent.length = 0;
+      await act(async () => {
+        socket.onopen();
+        social.setState({ view: { profile: { id: "driver" }, current_world_id: 4,
+          worlds: [{ id: 4, mode: null, map: "pass" }] } });
+        root.render(h(Fragment, null, h(Keyboard), h(GameController), h(Panels)));
+      });
+      await tap(9);
+      await receive({ type: "map_snapshot", world_id: 4, data: {
+        ...map, authored_layout: { ...map.authored_layout, repeat: true } } });
+      assert.equal(pauseAction("parking"), null);
+      await receive({ type: "map_snapshot", world_id: 4, data: map });
+      const setMode = mode => act(async () => social.setState(({ view }) => ({
+        view: { ...view, worlds: [{ ...view.worlds[0], mode }] },
+      })));
+      await setMode("ctf");
+      assert.equal(pauseAction("parking"), null);
+      await setMode(null);
+      await stroke("KeyQ");
+      await stroke("ArrowDown");
+      await stroke("ArrowDown");
+      assert.equal(document.activeElement, pauseAction("parking"));
+      await stroke("Enter");
+      await reply("parking_get", bay, null, "stale");
+      assert.equal(row("route"), null);
+      assert.match(document.querySelector('[role="alert"]').textContent, /layout changed/);
+      await click(row("refresh"));
+      await reply("parking_get", null);
+      assert.equal(document.activeElement, row("reserve"));
+      await tap(0);
+      assert.equal(row("reserve").disabled, true);
+      await reply("parking_reserve", bay);
+      assert.match(row("route").textContent, /Level 2 · E3/);
+      await click(row("route"));
+      assert.deepEqual(gps.getState().destination, { x: 6, y: 4, z: -30, parkingBayId: bay.id });
+      assert.equal(ui.getState().overlay, null);
+
+      await tap(9);
+      await click(pauseAction("parking"));
+      await reply("parking_get", bay);
+      await click(row("return"));
+      await reply("parking_return", null, "The parking space is blocked.");
+      assert.match(document.querySelector('[role="alert"]').textContent, /blocked/);
+      await click(row("return"));
+      await reply("parking_return", bay);
+      assert.equal(ui.getState().overlay, null);
+
+      await tap(9);
+      await click(pauseAction("parking"));
+      await reply("parking_get", bay);
+      await click(row("release"));
+      assert.equal(document.activeElement, row("keep"));
+      await stroke("Escape");
+      assert.equal(sent.length, 0);
+      await click(row("release"));
+      await click(row("confirm-release"));
+      await reply("parking_release", null);
+      assert.equal(row("route"), null);
+      assert.equal(gps.getState().destination, null);
+      await tap(1);
+      assert.equal(ui.getState().overlay, "pause");
+      gps.getState().setDestination({ x: 6, y: 4, z: -30, parkingBayId: bay.id });
+      await receive({ type: "map_snapshot", world_id: 4, data: map });
+      assert.equal(gps.getState().destination.parkingBayId, bay.id);
+      await receive({ type: "map_snapshot", world_id: 4, data: { ...map, map_revision: "v2" } });
+      assert.equal(gps.getState().destination, null);
+      await act(async () => network.setState({ room_id: 8 }));
+      assert.equal(pauseAction("parking"), null);
+      assert.equal(document.activeElement, pauseAction("resume"));
     });
   } finally {
     await act(async () => stopRecovery?.());

@@ -1,6 +1,7 @@
 use super::*;
 
 mod garage;
+mod parking;
 mod character_deletion;
 mod relationships;
 mod quests;

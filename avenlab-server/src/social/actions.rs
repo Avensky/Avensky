@@ -323,6 +323,7 @@ impl SocialData {
                     return Err("Everyone must leave before deleting this world.".into());
                 }
                 self.worlds.remove(&world_id);
+                self.parking.remove(&world_id);
                 self.authored.documents.remove(&world_id);
                 self.authored.approved.remove(&world_id);
                 self.authored.match_sources.retain(|_, (source, _)| *source != world_id);

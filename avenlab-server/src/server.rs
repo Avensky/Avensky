@@ -590,6 +590,9 @@ impl Server {
         if matches!(action, "quest_get" | "quest_talk" | "quest_accept" | "quest_collect" | "quest_deliver" | "quest_cancel") {
             return self.handle_quest(player, action, &value).await;
         }
+        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
+            return self.handle_parking(player, action, &value).await;
+        }
         if matches!(action, "uri_get" | "uri_talk" | "uri_accept" | "uri_cancel") {
             return self.handle_uri(player, action, &value).await;
         }
@@ -831,6 +834,7 @@ mod support;
 mod chat;
 mod quests;
 mod uri;
+mod parking;
 #[cfg(test)]
 mod tests;
 mod views;

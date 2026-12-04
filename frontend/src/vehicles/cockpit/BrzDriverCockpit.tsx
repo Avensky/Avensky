@@ -14,7 +14,7 @@ import { useMapTelemetryStore } from "../../store/telemetry/mapTelemetry";
 import { useWorldStore } from "../../store/world/worldStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
 import { useRadioStore } from "../../store/radio/radioStore";
-import { destroyedAssetKey } from "../../world/destroyedAssets";
+import { roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { prepareBrzHardware } from "../../game/preview/brzHardware";
 import { bindWindshieldSurface, getDriverWiperSweep } from "../../effects/windshieldSurface";
 import { useCockpitView } from "../../ui/Cockpit/cockpitView";
@@ -90,12 +90,13 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       visible: active && preferences.hudGroups.gauges });
     if (driverView && current.console) {
       const navigation = useNavigationStore.getState();
+      const map = useWorldStore.getState().map;
       current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
         radio: useRadioStore.getState(), navigation: presentation.consoleTab === "nav"
-          ? current.navigation.sample(useWorldStore.getState().map,
+          ? current.navigation.sample(map,
           useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
-          destroyedAssetKey(network.snapshot?.asset_health)) : undefined });
+          roadClosures(map?.authored_layout,network.snapshot)) : undefined });
     }
     model.updateWorldMatrix(true, false);
     // lookAt/rotateX change the camera quaternion after their internal matrix

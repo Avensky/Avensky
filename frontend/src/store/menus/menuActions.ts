@@ -4,6 +4,7 @@ import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import type { StateCreator } from "zustand";
 import { MAIN_MENU_ITEMS, PAUSE_MENU_ITEMS, PAUSE_RESUME_INDEX, pauseMenuRails } from "../../game/menus/menuItems";
+import { canOpenParking } from "../world/parkingMap";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
 import { useSelectionStore } from "../selection/selectionStore";
 import { useNetworkStore } from "../session/networkStore";
@@ -34,7 +35,7 @@ function getActiveMenu(screen: MenuScreen, overlay: UIOverlay): MenuId | null {
 }
 
 function nextPauseIndex(index: number, step: 1 | -1, axis: "horizontal" | "vertical") {
-  const rails = pauseMenuRails(canOpenVehicleSelection());
+  const rails = pauseMenuRails(canOpenVehicleSelection(), canOpenParking());
   if (index === PAUSE_RESUME_INDEX) {
     if (axis === "horizontal") return rails[step === -1 ? 0 : 1].indices[0];
     return step === -1 ? rails[0].indices[0] : index;
@@ -135,6 +136,7 @@ export const createMenuActions: StateCreator<
 
     if (activeMenu === "pause") {
       const item = PAUSE_MENU_ITEMS[index];
+      if (item?.id === "parking" && !canOpenParking()) return;
       if (item) get().setOverlay(item.id === "resume" ? null : item.id);
       return;
     }

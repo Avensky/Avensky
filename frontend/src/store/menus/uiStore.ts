@@ -100,6 +100,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
         "pause",
         "debug_menu",
         "vehicle_select",
+        "parking",
         "leave_game",
         "team_lineup",
         "cockpit",

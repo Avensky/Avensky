@@ -1,4 +1,4 @@
-import { distance, interpolate, laneTurn, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
+import { distance, interpolate, laneTurn, type DrivingLane, type DrivingMap, type LanePoint, type Transport } from "./drivingLanes.ts";
 
 export type LanePosition = {
   lane: number;
@@ -6,6 +6,14 @@ export type LanePosition = {
   point: LanePoint;
   distance: number;
 };
+
+export function projectLane(l: DrivingLane, lane: number, p: { x: number; z: number; y?: number }): LanePosition {
+  const dx = l.end.x - l.start.x, dz = l.end.z - l.start.z, squared = dx * dx + dz * dz;
+  const t = Math.max(0, Math.min(1, ((p.x - l.start.x) * dx + (p.z - l.start.z) * dz) / (squared || 1)));
+  const point = interpolate(l.start, l.end, t);
+  const gap = Math.hypot(p.x - point.x, p.z - point.z, p.y === undefined ? 0 : p.y - point.y);
+  return { lane, t, point, distance: gap };
+}
 
 export function locateLane(map: DrivingMap, p: {
   x: number;
@@ -16,14 +24,14 @@ export function locateLane(map: DrivingMap, p: {
   for (const [lane, l] of map.lanes.entries()) {
     if (l.mode !== mode || (road !== undefined && l.road !== road))
       continue;
+    const candidate = projectLane(l, lane, p);
     const dx = l.end.x - l.start.x, dz = l.end.z - l.start.z, length = Math.hypot(dx, dz);
-    const t = Math.max(0, Math.min(1, ((p.x - l.start.x) * dx + (p.z - l.start.z) * dz) / (length * length)));
-    const point = interpolate(l.start, l.end, t);
-    const gap = Math.hypot(p.x - point.x, p.z - point.z, p.y === undefined ? 0 : p.y - point.y);
     const alignment = heading === undefined ? 0 : 1 - (Math.sin(heading) * dx + Math.cos(heading) * dz) / length;
-    const cost = gap + alignment * 5;
+    // Never let a favorable heading on the overpass beat the driver's deck.
+    const height = heading === undefined || p.y === undefined ? 0 : Math.abs(p.y - candidate.point.y);
+    const cost = candidate.distance + alignment * 5 + 4 * Math.max(0, height - 1.25);
     if (cost < score) {
-      best = { lane, t, point, distance: gap };
+      best = candidate;
       score = cost;
     }
   }
