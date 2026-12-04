@@ -6,6 +6,7 @@ import { useNetworkStore } from "../store/session/networkStore";
 import { cloudNoise } from "./cloudNoise";
 import type { StormFlash } from "./stormFlash";
 import { weatherSchedule } from "./weather";
+import { afterRain } from "./landscapeWeather";
 import { skyFragment } from "./skyShader";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { daylight } from "./worldSkyLighting";
@@ -28,11 +29,11 @@ export function WeatherSky({ flash, night, visibility }: {
   const uniforms = useMemo(() => ({
     horizon: { value: new Color() }, zenith: { value: new Color() },
     night: { value: 0 }, localCloud: { value: 0 }, sceneHorizon: { value: new Color() },
-    seconds: { value: 0 }, haze: { value: 0 }, horizonBand: { value: .065 }, clearing: { value: 0 },
+    seconds: { value: 0 }, haze: { value: 0 }, horizonBand: { value: .065 }, clearing: { value: 0 }, afterShower: { value: 0 },
     clouds: { value: cloudNoise() }, strike: { value: new Vector3() },
   }), []);
   useEffect(() => () => uniforms.clouds.value.dispose(), [uniforms]);
-  useFrame(({ scene }) => {
+  useFrame(({ scene, camera }) => {
     if (!mesh.current || !visibility.current) return;
     // A clear night uses just stars and the aurora. Transition from the
     // existing background without adding a permanent draw to night worlds.
@@ -45,6 +46,7 @@ export function WeatherSky({ flash, night, visibility }: {
     u.night.value = night.current;
     u.localCloud.value = cloud;
     if (scene.background instanceof Color) u.sceneHorizon.value.copy(scene.background);
+    u.afterShower.value = afterRain(time, camera.position.x, camera.position.z, night.current);
     u.seconds.value = time % weatherSchedule;
     u.haze.value = visibility.current.haze;
     u.horizonBand.value = visibility.current.horizonBand;

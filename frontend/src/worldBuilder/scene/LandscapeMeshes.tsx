@@ -2,6 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, IcosahedronGeometry,
   InstancedMesh, Object3D, Vector3 } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
+import { useFrame } from "@react-three/fiber";
+import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { useWorldStore } from "../../store/world/worldStore";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { surfaceWeatherAt, tornadoSite } from "../../world/tornadoTrack";
+import { gust } from "../../world/landscapeWeather";
 import { terrainIndices } from "../document/terrainGrid";
 
 export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wireframe: boolean }) {
@@ -32,7 +39,7 @@ export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wirefr
   </mesh>;
 }
 
-function pineGeometry() {
+function pineGeometry(live: boolean) {
   const positions: number[] = [], colors: number[] = [], indices: number[] = [];
   // Tapered trunk and overlapping branch layers. All pines share one mesh.
   for (let layer=0; layer<=6; layer++) {
@@ -49,6 +56,15 @@ function pineGeometry() {
       const k = base+j*2, next = base+((j+1)%sides)*2;
       indices.push(k,k+1,next,next,k+1,next+1);
     }
+  }
+  // Low blades share the pine draw and wind shear. Sink their roots to
+  // accommodate the planting depth on sloped World Builder patches.
+  if (live) for (let i=0; i<45; i++) {
+    const a=i*2.4, r=.14+.25*Math.sin(i*17)**2;
+    const x=r*Math.cos(a), z=r*Math.sin(a), k=positions.length/3;
+    positions.push(x-.008,-.04,z-.006,x+.008,-.04,z+.006,x+.032*Math.sin(i),.054+.023*Math.cos(i*8),z+.028);
+    colors.push(.38,.55,.32,.48,.7,.34,2.1,1.85,.8);
+    indices.push(k,k+1,k+2);
   }
   const mesh = new BufferGeometry();
   mesh.setAttribute("position",new Float32BufferAttribute(positions,3));
@@ -69,11 +85,32 @@ function rockGeometry() {
   return mesh;
 }
 
-export function ScenicProps({ items, pine, onSelect, local = false }: {
-  items: LayoutObject[]; pine: boolean; onSelect?: (id:string) => void; local?: boolean;
+export function ScenicProps({ items, pine, onSelect, live = false, local = false }: {
+  items: LayoutObject[]; pine: boolean; live?: boolean; onSelect?: (id:string) => void; local?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null);
-  const geometry = useMemo(() => pine ? pineGeometry() : rockGeometry(), [pine]);
+  const geometry = useMemo(() => pine ? pineGeometry(live) : rockGeometry(), [pine, live]);
+  const last = useRef(-Infinity);
+  const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
+  useFrame(() => {
+    if (!live || !pine || !ref.current) return;
+    const still = reduced?.matches || usePreferencesStore.getState().reducedMotion;
+    const t = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+    const tick = still ? -1 : Math.floor(t*15);
+    if (tick === last.current) return;
+    last.current = tick;
+    const map = useWorldStore.getState().map, site = tornadoSite(map);
+    const attr = ref.current.instanceMatrix;
+    // Local Y becomes a leaning axis in world space. Root translation,
+    // picking and shadow geometry all use the same matrix.
+    items.forEach(({position:[x,y,z],size:[,h]},i) => {
+      const wind = surfaceWeatherAt(site,t,x,z,y+1,map);
+      const flex = still ? 0 : h * .0055 * gust(t,x,z);
+      attr.array[i*16+4] = flex * wind.windX;
+      attr.array[i*16+6] = flex * wind.windZ;
+    });
+    attr.needsUpdate = true;
+  });
   useEffect(() => () => geometry.dispose(),[geometry]);
   useLayoutEffect(() => {
     const mesh = ref.current!, transform = new Object3D(), color = new Color();
@@ -90,6 +127,7 @@ export function ScenicProps({ items, pine, onSelect, local = false }: {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    last.current = -Infinity;
   }, [items,local]);
   return <instancedMesh ref={ref} args={[geometry,undefined,items.length]} castShadow receiveShadow
     onClick={onSelect ? e => {

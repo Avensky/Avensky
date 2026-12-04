@@ -46,7 +46,7 @@ test('sky, sea and pavement shader samples agree with the weather at the vehicle
   });
 });
 
-test('a single strike lights the bank above the liner without flashing the whole sky', webGL, async () => {
+test('lightning stays local and the clearing sky shows a bow opposite the sun', webGL, async () => {
   const tile = cloudNoise();
   const input = { sky: skyFragment.replace('#include <colorspace_fragment>', ''),
     noise: Buffer.from(tile.image.data).toString('base64'), size: tile.image.width };
@@ -65,11 +65,12 @@ test('a single strike lights the bank above the liner without flashing the whole
         uniform vec3 cameraPosition;
         out vec4 pixel;
         ${sky}`, `
+        uniform bool lookEast;
         out vec3 direction;
         void main() {
           vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
           gl_Position = vec4(p, 0., 1.);
-          direction = vec3(-1., p.y * .7 + .4, p.x * 1.5);
+          direction = vec3(lookEast ? 1. : -1., p.y * .7 + .4, p.x * 1.5);
         }`);
       const u = name => gl.getUniformLocation(shader, name);
       gl.uniform3f(u('cameraPosition'), -631, 23, -8);
@@ -89,13 +90,32 @@ test('a single strike lights the bank above the liner without flashing the whole
         const column = (i >> 2) % 240;
         if (column < 24 || column >= 216) outside++;
       }
-      return { lit, outside, horizon: [...peak.slice(0, 3)] };
+      gl.uniform3f(u('strike'), 0, 0, 0);
+      gl.uniform1f(u('seconds'), 215);
+      gl.uniform1i(u('lookEast'), 1);
+      const clear = render();
+      gl.uniform1f(u('afterShower'), 1);
+      const bow = render();
+      // The band covers a small part of the sky. Red lies above blue at the apex.
+      const top = [0,0,0];
+      let colored = 0;
+      for (let i=0; i<bow.length; i+=4) {
+        for (let c=0; c<3; c++) {
+          if (bow[i+c] - clear[i+c] > 22) {
+            top[c] = Math.floor(i/960);
+            colored++;
+          }
+        }
+      }
+      return { lit, outside, colored, top, horizon: [...peak.slice(0, 3)] };
     });
   });
   console.log('Lit sky pixels on detailed and fast graphics', results);
-  for (const { lit, outside, horizon } of results) {
+  for (const { lit, outside, colored, top, horizon } of results) {
     assert.ok(lit > 400 && lit < 240 * 160 / 2);
     assert.equal(outside, 0);
+    assert.ok(colored > 500 && colored < 9000);
+    assert.ok(top[0] > top[1] && top[1] > top[2]);
     assert.deepEqual(horizon, [66, 82, 97], 'horizon matches the lit sea fog');
   }
 });

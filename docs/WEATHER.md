@@ -131,6 +131,21 @@ World Builder supplies the land. Each newly installed, non-repeating layout gets
 
 For a repeatable Harbor comparison, apply a 10 m/s eastward wind at (−455, 2, 0). The hill reduces it to 4.8 m/s. Reverse the wind at the same point to get 10 m/s, then raise the probe to 32 m to get 11.6 m/s. Check the west shore at x = −625 across z = 0, and compare with open water at x = −660. Run the browser probes in [weather-terrain.test.mjs](../frontend/tests/weather-terrain.test.mjs) and the corresponding [server probes](../avenlab-server/src/weather/terrain.rs).
 
+## Living landscapes
+
+All four effects use the existing simulation clock and can be sampled after a late join. They are presentation effects. Road grip, terrain collisions, wave height and buoyancy continue to use the server calculations above.
+
+- **Trees and grass.** On live detailed World Builder layouts, each scenic pine and its understory share one instance. Update the leaning axis at most 15 times per second using wind at the trunk, with a spatially staggered gust. Roots stay fixed. Check the planted roads in Lake Aster and River Valley. The editor keeps its static preview.
+- **Rain on pavement.** Exposed road boxes use the existing three rain samples spanning 20 seconds. Shallow puddles collect on flatter pavement. On ramps the transformed grade directs narrow streaks downhill. This is a material effect without standing-water depth, displacement or added tire forces.
+- **Shore spray.** Wave crests above 18 cm can throw droplets near the mapped shoreline or scenic rocks intersecting coastal water. The highest crests reach full strength at 68 cm. One shared buffer holds up to 864 droplets within 100 m of the camera. The source list samples at most 2,048 positions. Fields above 65,536 terrain points use rock sources alone. Reduced motion stops plant sway and runoff animation and hides spray.
+- **Clearing skies.** The sky samples rain up to 83 seconds ago. As daylight returns, rays appear under a gap in the clouds. Look opposite the low sun for the colored arc. The low sun is a sky effect and does not rotate shadow maps. Darkness, heavy cloud and thick fog suppress the display.
+
+### Harbor replay
+
+Use the first cycle of world time. At **3:25** look east from offshore at (−970, 7, −100) toward the cruise liner to see the bow. At **3:35** face west from the headland toward the bright cloud opening. At **4:14** watch waves strike the west bank near (−622, −8, 0). The camera must be above water. These are separate views of a moving front.
+
+Run the [landscape probes](../frontend/tests/weather-landscape.test.mjs) and [WebGL sky checks](../frontend/tests/weather-field-gl.test.mjs) with Chrome enabled. Compare frame time on a physical phone before increasing detail. Future work includes independent grass patches away from pines, tracking water depth through connected low points, and reviewing the same shore from a moving deck.
+
 ## Wind and driving effects
 
 - The server applies lateral wind loads above the center of mass at each substep. Force depends on exposed area, relative airspeed and wind across the vehicle. Acceleration is capped at 0.65 m/s² for road cars and 0.06 m/s² for floating hulls. Cars ramp in from 1 to 6 m/s, stay sheltered under cover and receive less wind within 35 m downwind of a fixed obstacle. Ships can drift at rest. The existing solver accepts these impulses without a package or network change.

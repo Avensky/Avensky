@@ -5,7 +5,7 @@ export const skyFragment = `
   uniform vec3 horizon, zenith, strike;
   uniform sampler2D clouds;
   ${weatherField}
-  uniform float seconds, haze, horizonBand, clearing, night, localCloud;
+  uniform float seconds, haze, horizonBand, clearing, night, localCloud, afterShower;
   uniform vec3 sceneHorizon;
   varying vec3 direction;
   // The frame travels with the weather. Integer texture repeats make every
@@ -70,7 +70,8 @@ export const skyFragment = `
     float density = depth + front.y * .39 - .56;
     float cover = smoothstep(-.035, .115, density);
     vec3 sky = mix(horizon, zenith, smoothstep(0., .62, e));
-    vec3 sun = normalize(vec3(-120., 180., -80.));
+    // Low-angle sunlight through the departing shower.
+    vec3 sun = normalize(vec3(-120., mix(180., 46., smoothstep(.0,.5,afterShower)), -80.));
     float light = max(0., dot(ray, sun));
     float gapLight = (1. - front.y) * light * light;
     vec3 breakthrough = vec3(1., .56, .19) * clearing * gapLight;
@@ -125,6 +126,22 @@ export const skyFragment = `
     float nearCurtain = shower * smoothstep(.11, .80, streaks) *
       (1. - smoothstep(.12, .3 + .12 * roll, e));
     sky = mix(sky, vec3(.046, .071, .098), max(curtain, nearCurtain) * .76);
+
+    if (afterShower > .001) {
+      // Rays fan down from gaps in the bank. The bow faces away from the light.
+      vec3 offset = ray - sun * dot(ray,sun);
+      float side = dot(offset, normalize(vec3(-sun.z,0.,sun.x)));
+      float fan = side / max(.08,sun.y-e);
+      float shaft = billows(vec2(fan*.24 + clockPhase*3.,clockPhase*2.)) * .74
+        + .26*billows(vec2(fan*.66,clockPhase*3.));
+      float glow = smoothstep(.41,.69,shaft) * smoothstep(.82,.995,light)
+        * smoothstep(.0,.12,sun.y-e) * (1.-shelf);
+      sky += vec3(.25,.155,.063) * glow * afterShower;
+      float arc = dot(ray,-sun);
+      vec3 band = (vec3(arc) - vec3(.741,.752,.763)) / .011;
+      vec3 spectrum = exp(-band*band);
+      sky += afterShower * spectrum * (.24+.28*detail) * (1.-.6*cover);
+    }
 
     vec3 track = cycloneTrack(seconds);
     if (track.z > 0.) sky = eyewall(sky, ray, e, light, track);
