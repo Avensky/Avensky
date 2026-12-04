@@ -119,6 +119,71 @@ of the main canvas resolution scale. Regression cases cover DPR 0.75, 1.5 and 2
 with both canvas and offscreen parent targets. These are resource bounds and
 code checks, not a measured physical-phone frame-rate claim.
 
+### BRZ rear-camera submission audit
+
+The roof and bumper share large rigid batches. Their bounding spheres reach
+the rear frustum even though the vertices are behind the lens or below its
+image. The camera now checks only the local car's static batch leaves, using
+the current trunk, vehicle and projection matrices. Any visible point satisfies
+`w >= |y|` in clip space. A batch can be skipped when a conservative upper
+bound on `w + y/4` is strictly negative for every vertex. The same inequality
+then holds throughout every triangle.
+
+The first check scans each position buffer once. A changed buffer version
+invalidates the result. Later captures bound changes in the plane direction
+using the maximum absolute vertex coordinate and recompute the translation.
+Uncertain bounds, deformation, custom shaders, explicit shadow refreshes and
+scene material overrides keep the ordinary render path. A `finally` block
+restores the original visibility before the main camera resumes. The driver,
+glass, moving hardware and following cars retain their ordinary visibility.
+
+The local Harbor comparison used Chromium 158 with SwiftShader, the installed
+BRZ and Vesper, six verified street LODs, clear weather and a stationary
+first-person view at `[-57.2, 0.43, -270]` (844 × 390, DPR 0.5). The original
+build was `7f999d8`. For the same-build control, a diagnostic wrapper restored
+the excluded batches only inside the rear render. Counting actual submissions
+via Three's `info.update` separated the nested pass from the forward pass.
+
+| Per capture | All batches | Visibility check |
+| --- | ---: | ---: |
+| Rear draws | 46 | 39 |
+| Rear triangles | 263,152 | 183,863 |
+| Main draws | 292 | 292 |
+| Main triangles | 518,233 | 518,233 |
+| Main / rear street draws | 118 / 4 | 118 / 4 |
+
+All 20 control and 20 optimized frames retained the same street submissions
+and one live rear capture, with no fallback road draws. Ten additional pairs
+rendered both versions at the same pose into the 384 × 120 target. All
+1,843,200 RGBA channel comparisons matched exactly. Of 18 eligible batches,
+ordinary frustum culling already rejected 11. The additional seven removed
+79,289 triangles per capture (30.1% of rear triangles).
+
+For a timing cross-check, the four five-frame blocks per mode ran in
+`ABBA BAAB` order with the control first. After discarding each block's
+first frame, median render-to-readback time was 1,065 ms for the control and
+930 ms with culling. Block medians ranged from 853 to 1,854 ms for the control
+and 841 to 1,010 ms with culling. The ranges overlap, and synchronous readback
+on a shared software renderer includes queue stalls. The repeatable result
+is fewer submitted triangles. Device frame-time improvement remains unverified.
+
+The cockpit fixture also compared the same rear frame with a real following
+BRZ centered and offset left at 512 × 160, then centered and offset right at
+384 × 120. All four full-target float readbacks matched, with zero nonfinite
+channels. The follower kept its three draws and 28,400 triangles in both
+versions, and every local batch was visible again after the nested render.
+
+To reproduce the geometry check, run the installed-asset
+`AVENSKY_BRZ_GLB` test below. It counts previously accepted triangles against
+Three's frustum and independently checks the omitted vertices in sensor space.
+The recovery workflow runs it against the pinned BRZ. For visual inspection
+use the cockpit browser command below with `--mirror-only`. For a paired
+comparison, record the local car's visible batches at main-render entry.
+Inside the rear render, read the complete RGBA float target, restore just
+those batches masked during that capture, clear depth and repeat the same
+render before advancing simulation time. Compare all channels, then restore
+the mask before returning. Keep these synchronous reads outside gameplay.
+
 ## Open-world policy
 
 Mode-less open-world and Free Drive rooms admit unarmed vehicles on the server.
