@@ -155,15 +155,22 @@ export async function openTouchOrbit(context, page, firstExterior, measureRoundT
       await swipe('touch-healthy-exterior');
     },
     snapshot,
-    report() {
+    report(wreckOnly = false) {
+      assert(roads.wreck, 'The settled wreck must have a road inventory');
       for (const boundary of Object.values(roads)) assert(boundary.visual > 0 && boundary.fallback === 0,
         'Stationary comparison requires authored visual road meshes, with all fallback road meshes absent');
-      for (const key of ['map', 'world', 'scene', 'visual']) assert.equal(roads.healthy[key], roads.wreck[key],
-        'The two road controls must match on ' + key);
-      const healthy = controls.healthy.frames.at(-1), wreck = controls.wreck.frames.at(-1);
-      assert.equal(healthy.scene, wreck.scene, 'Living and wrecked views share a world');
-      assert.equal(healthy.camera, wreck.camera, 'Living and wrecked views share a camera');
-      assert(sameBody(healthy.body, wreck.body), 'Living and wrecked car share their pose');
+      if (wreckOnly) {
+        assert.deepEqual(captures.map(trial => trial.label), [
+          firstExterior ? 'touch-first-ready-exterior' : 'touch-first-impact', 'touch-settled-wreck',
+        ], 'The alternate route challenge measures both wreck gestures');
+      } else {
+        for (const key of ['map', 'world', 'scene', 'visual']) assert.equal(roads.healthy[key], roads.wreck[key],
+          'The two road controls must match on ' + key);
+        const healthy = controls.healthy.frames.at(-1), wreck = controls.wreck.frames.at(-1);
+        assert.equal(healthy.scene, wreck.scene, 'Living and wrecked views share a world');
+        assert.equal(healthy.camera, wreck.camera, 'Living and wrecked views share a camera');
+        assert(sameBody(healthy.body, wreck.body), 'Living and wrecked car share their pose');
+      }
       const trials = captures.map(trial => {
         const wreck = trial.label !== 'touch-healthy-exterior';
         return summarizeOrbitTrial(trial, wreck ? controls.wreck : controls.healthy, point, wreck);

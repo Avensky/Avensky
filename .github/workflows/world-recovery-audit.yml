@@ -301,7 +301,10 @@ jobs:
             if [[ "$arm" == exterior-* ]]; then flags+=(--touch-on-first-exterior); fi
             if [[ "$arm" == input-* ]]; then flags+=(--input-latency); fi
             if [[ "$arm" == input-multi-* || "$arm" == input-synthetic-* ]]; then flags+=(--touch-multiprocess); fi
-            if [[ "$arm" == input-synthetic-* ]]; then binary="$GITHUB_WORKSPACE/frontend/scripts/chromium-input-route.sh"; fi
+            if [[ "$arm" == input-synthetic-* ]]; then
+              binary="$GITHUB_WORKSPACE/frontend/scripts/chromium-input-route.sh"
+              flags+=(--input-route-challenge)
+            fi
             output="$RUNNER_TEMP/world-recovery-touch-$arm"
             mkdir -p "$output"
             cp -a "$AUDIT_OUTPUT/web" "$output/web"

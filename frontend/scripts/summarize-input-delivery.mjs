@@ -15,8 +15,8 @@ export function inputDeliveryTable(entries) {
   ];
   for (const { run, data } of entries) {
     const reference = data.inputControls.reference;
-    const trials = [...data.trials, reference.trial];
-    const captures = [...data.captures, reference.capture];
+    const trials = reference ? [...data.trials, reference.trial] : data.trials;
+    const captures = reference ? [...data.captures, reference.capture] : data.captures;
     const native = data.presentation.inputLatency.cases;
     for (const trial of trials) {
       const capture = captures.find(row => row.label === trial.label);
