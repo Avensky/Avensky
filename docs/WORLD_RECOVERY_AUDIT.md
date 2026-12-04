@@ -385,6 +385,10 @@ material or shader work may still be worth measuring on hardware. The server's
 safe-return placement repeats candidate construction on blocked-pad retries;
 its cost has not been established as the reported freeze. Neither observation
 justifies a speculative rewrite or a claim that the physical-device crash is fixed.
-The cold exterior frame remains slow in the software-rendered comparison even
-after the batch changes; reproduce and profile that first view on the target
-phone with the full installed scene before choosing a GPU warm-up or loading change.
+The cold exterior frame remained slow in this software-rendered comparison
+after the batch changes. The follow-up [first exterior-frame audit](WORLD_RECOVERY_FIRST_FRAME_AUDIT.md)
+attributes the blocking work to six first-use main-canvas programs for the
+existing driver's head materials and documents their selected preparation
+under the entry cover. Its source receipts and browser measurements are
+separate from the historical runs above. Physical-phone and authenticated
+wall-impact validation with the full installed scene remain outstanding.

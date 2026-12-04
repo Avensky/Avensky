@@ -7,6 +7,7 @@ import { useSocialStore } from "../../../store/social/socialStore";
 import { isMatchMode } from "../../../store/alpha/alphaStore";
 import { useGarageParking } from "../../preview/garageParkingStore";
 import { worldEntryPresentation, worldEntrySession, type WorldEntryTarget } from "./worldEntryReadiness";
+import { useDriverShaderPreparation } from "./useDriverShaderPreparation";
 
 export function failWorldEntry(target: WorldEntryTarget | null, message: string, reloadRequired = false) {
   const ui = useUIStore.getState();
@@ -48,11 +49,15 @@ export function WorldEntryReadinessDeadline({ target }: { target: WorldEntryTarg
  * Global asset counters and arbitrary delays cannot establish camera readiness. */
 export function FirstFrameReady({ target }: { target: WorldEntryTarget | null }) {
   const get = useThree(state => state.get);
+  const shaders = useDriverShaderPreparation();
   const frame = useRef(0);
   const cancel = useCallback(() => { cancelAnimationFrame(frame.current); frame.current = 0; }, []);
   const presentation = () => {
     const { scene, camera, clock } = get();
-    return worldEntryPresentation(scene, camera, clock.elapsedTime, target);
+    const state = worldEntryPresentation(scene, camera, clock.elapsedTime, target);
+    if (state !== "ready") { shaders.reset(); return state; }
+    const prepared = shaders.check(target);
+    return prepared === "pending" ? "loading" : prepared;
   };
   useLayoutEffect(() => cancel, [cancel, target]);
   useFrame(() => {
