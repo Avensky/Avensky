@@ -35,6 +35,8 @@ mod trail_drive;
 mod vehicle_forces;
 mod loose_surface;
 mod soft_ground;
+mod rescue;
+mod rescue_routes;
 use avenlab_physics::tracked_drive;
 mod vehicle_setup;
 mod vehicle_state;
@@ -77,6 +79,7 @@ async fn main() -> anyhow::Result<()> {
             admission.maintain_matches().await;
             admission.maintain_alpha().await;
             admission.maintain_quests().await;
+            admission.maintain_rescue_rewards().await;
         }
     });
     let mut ticker = interval(Duration::from_secs_f64(1.0 / SIMULATION_HZ));

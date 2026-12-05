@@ -11,7 +11,7 @@ pub(crate) struct Works {
 
 #[derive(serde::Serialize, Debug)]
 pub(crate) struct Site {
-    center: [f32; 3],
+    pub(crate) center: [f32; 3],
     yaw: f32,
     // None during advance warning or while waiting for traffic to clear.
     started: Option<f64>,

@@ -1,11 +1,22 @@
 type Mark = [number, number, number, number, number];
-type Ground = { world_id: number; tracks: Mark[]; patrol: number | null; stopped: boolean; time: number; hailed: boolean };
+type Vec = [number, number, number];
+export type Patrol = { id: number; pose: Vec; next: Vec; stopped: boolean; since: number | null; target: Vec | null; pulling: boolean };
+export type Cable = { from: Vec; to: Vec; pulling: boolean };
+export type Ground = { world_id: number; tracks: Mark[]; patrols: Patrol[]; cables: Cable[]; time: number };
 let latest: Ground | undefined;
+
+const vector = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
 export function receiveGround(value: Ground | undefined, world: number | null) {
   if (!value) { latest = undefined; return; }
   if (value.world_id !== world || !Number.isFinite(value.time) ||
-      (value.patrol !== null && !Number.isFinite(value.patrol)) ||
+      !Array.isArray(value.patrols) || value.patrols.length > 5 ||
+      !value.patrols.every(p => p && Number.isInteger(p.id) && p.id >= 0 && p.id < 5 &&
+        vector(p.pose) && vector(p.next) && (p.target === null || vector(p.target)) &&
+        typeof p.stopped === "boolean" && typeof p.pulling === "boolean" &&
+        (p.since === null || Number.isFinite(p.since))) ||
+      !Array.isArray(value.cables) || value.cables.length > 8 ||
+      !value.cables.every(c => c && vector(c.from) && vector(c.to) && typeof c.pulling === "boolean") ||
       !Array.isArray(value.tracks) || value.tracks.length > 96 ||
       !value.tracks.every(row => Array.isArray(row) && row.length === 5 && row.every(Number.isFinite))) return;
   latest = value;
@@ -13,17 +24,4 @@ export function receiveGround(value: Ground | undefined, world: number | null) {
 
 export function groundAt(world: number | null, time: number) {
   if (latest && latest.world_id === world && time >= latest.time - 0.6 && time < latest.time + 1.6) return latest;
-}
-
-// Same rounded South Avenue loop as the server's 42 m hail check.
-export function towPose(time: number) {
-  const arc = Math.PI * 5, d = time * 7 % (360 + 2 * arc);
-  if (d < 180) return [-334 + d, -265, Math.PI / 2];
-  if (d < 180 + arc) {
-    const t = (d - 180) / 5;
-    return [-154 + 5 * Math.sin(t), -270 + 5 * Math.cos(t), Math.PI / 2 + t];
-  }
-  if (d < 360 + arc) return [-154 - (d - 180 - arc), -275, -Math.PI / 2];
-  const t = (d - 360 - arc) / 5;
-  return [-334 - 5 * Math.sin(t), -270 - 5 * Math.cos(t), -Math.PI / 2 + t];
 }
