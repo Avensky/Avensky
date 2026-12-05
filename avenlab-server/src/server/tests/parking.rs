@@ -362,7 +362,7 @@ async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
         process.stdout.write(mapExport({...lakeMap(layout), authored_layout:layout}));
     "#,
     );
-    check_all_brz_bays(map).await;
+    check_all_brz_bays(map, 64).await;
 }
 
 pub(super) fn alpine_fixture(reverse: bool) -> Value {
@@ -446,7 +446,52 @@ async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_retur
         check_routes(&room.physics, &routes);
     }
     cleanup(s).await;
-    check_all_brz_bays(map).await;
+    check_all_brz_bays(map, 64).await;
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
+async fn parking_spiral_checks_both_directions_and_every_reserved_deck() {
+    let mut fixture = frontend_fixture(
+        r#"
+        import { parkingStructure } from './src/worldBuilder/generation/parkingStructure.ts';
+        import { lakeMap } from './src/worldBuilder/generation/lakeAster.ts';
+        import { mapExport } from './src/worldBuilder/document/mapDocument.ts';
+        import { liveDrivingMap } from './src/navigation/lanes/liveDrivingMap.ts';
+        import { drivingDirections } from './src/navigation/lanes/drivingDirections.ts';
+        const layout = parkingStructure({above:5,below:2});
+        const map = JSON.parse(mapExport(lakeMap(layout)));
+        const graph = liveDrivingMap(map,"",0,0);
+        const entry = {x:-1.8,y:0,z:-90}, exit = {x:1.8,y:0,z:-90};
+        const routes = [];
+        for (const level of [-2,-1,1,2,3,4]) {
+            const bay=layout.objects.find(o=>o.piece==="parking-bay" && Math.abs(o.position[1]-4*level)<.01 && o.id.endsWith("-W-8"));
+            const [x,y,z]=bay.position, dest={x,y:y-.003,z,parkingBayId:bay.id};
+            routes.push(drivingDirections(graph,entry,0,dest),drivingDirections(graph,dest,bay.yaw,exit));
+        }
+        process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
+    "#,
+    );
+    let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
+    assert_eq!(routes.len(), 12);
+    assert!(routes.iter().all(|r| r.len() > 30));
+    let map = fixture["map"].take();
+    let s = alpha_server();
+    let (editor, _, _) = client(&s, "Editor").await;
+    mode(&s, &editor, "editor", "brz").await;
+    s.handle(&editor, json!({"action":"editor_apply","document":map}))
+        .await
+        .unwrap();
+    {
+        let runtime = s.runtime(&editor).await.unwrap();
+        let mut room = runtime.lock().await;
+        for _ in 0..24 {
+            room.physics.step(SIMULATION_DT);
+        }
+        check_routes(&room.physics, &routes);
+    }
+    cleanup(s).await;
+    check_all_brz_bays(map, 224).await;
 }
 
 fn check_routes(physics: &crate::physics::PhysicsWorld, routes: &[Vec<[f32; 3]>]) {
@@ -534,7 +579,7 @@ fn check_routes(physics: &crate::physics::PhysicsWorld, routes: &[Vec<[f32; 3]>]
     }
 }
 
-async fn check_all_brz_bays(map: Value) {
+async fn check_all_brz_bays(map: Value, expected: usize) {
     let bays: Vec<_> = map["authored_layout"]["objects"]
         .as_array()
         .unwrap()
@@ -542,7 +587,7 @@ async fn check_all_brz_bays(map: Value) {
         .filter(|o| o["piece"] == "parking-bay")
         .cloned()
         .collect();
-    assert_eq!(bays.len(), 64);
+    assert_eq!(bays.len(), expected);
     let s = server(2, 4);
     let (p, identity, _) = client(&s, "Climb").await;
     let id = s

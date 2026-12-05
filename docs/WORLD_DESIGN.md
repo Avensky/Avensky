@@ -189,10 +189,27 @@ The planner tries a direct alignment, lateral curves and mirrored pairs of hairp
 
 For a repeatable check, create **Alpine Circuit** with seed 41, two decks, forest, Switchback pass, outer ridges and open forest. Survey from X 110, Z −20 to X 110, Z 70. Apply the contour road, then preview a dense 24 m meadow at X 128, Z −10. Check the shoulder from the ground before saving. Undo twice to restore the original circuit.
 
-Both tools preview the proposed document, preserve the active geographic group and commit one undo step. The full-scale [circuit and garage studies](TRACK_AND_PARKING_REFERENCES.md) are design proposals. Test the tools with the following command.
+Both tools preview the proposed document, preserve the active geographic group and commit one undo step. See the [circuit and garage studies](TRACK_AND_PARKING_REFERENCES.md) for the real-world references. Test the tools with the following command.
 
 ```sh
 (cd frontend && node --test --test-concurrency=1 tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/world-workspace.test.mjs)
+```
+
+### Spiral parking structures
+
+Open **Generate → Parking Structure**. **Airport** has five above-ground floors. **Downtown** has three above ground and two underground. Both fit 160 cars. Choose two to five above-ground levels including street and roof, then add up to two basements. Each level adds 32 bays and a 4 m height interval. The section view shows the colors of each floor, total capacity, roof height and number of turns.
+
+- **Create separate project** opens Spiral Plaza with its own street, two approach spawns, planted edges and a central light well. The project uses local ground patches so there is no global plane across the basement ramps.
+- **Preview at road end** finds clear, level, two-way ends on a standalone non-repeating layout. Leave a clear strip 68 m wide and 151 m long with Support ground on. With Support ground off, allow 140 m by 186 m for the landscaped site. Basements require the latter. The tool rejects occupied sites, disconnected lanes and placements exceeding 2,048 objects.
+- Cycle through available ends and inspect the driveway in 3D. **Add garage** retains the map's spawns and groups the new site by floor. Undo removes the entire addition. Cancel leaves the document alone.
+
+At the back of each aisle a level landing splits the two directions of a single spiral. Follow the colored bands to the roof or descend to B1 and B2. Closing a turn cuts access to the levels beyond it. [Reservation and return](#driving-routes-and-reserved-parking) use the existing Free Drive rules on the installed map. Building a draft does not grant a reservation or change Harbor.
+
+Run the following checks with Node 24. The server fixture sweeps a car in both directions between the approach and each other floor, checks tire support and tries all 224 BRZ returns. Also drive the turns manually, check the cockpit camera at the crest and test two drivers meeting on a ramp on physical devices.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-transport.test.mjs tests/live-driving-map.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
 ```
 
 ### Switchback pass

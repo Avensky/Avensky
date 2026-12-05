@@ -14,6 +14,8 @@ on:
       - "frontend/tests/world-project*.test.mjs"
       - "frontend/tests/helpers/projectIndexedDB.mjs"
       - "frontend/tests/world-workspace.test.mjs"
+      - "frontend/src/worldBuilder/generation/parking*.ts"
+      - "frontend/src/worldBuilder/generation/passParking.ts"
       - "frontend/tests/world-editor-*.test.mjs"
       - "frontend/tests/route-mobile.test.mjs"
       - "frontend/tests/excavation*.test.mjs"
@@ -257,6 +259,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml staging_
       - name: Verify terrain grid validation and Rapier contact
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
+      - name: Check spiral ramp clearance and reserved bays on seven levels
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
       - name: Verify gear selection, downshift protection and assisted clutch engagement

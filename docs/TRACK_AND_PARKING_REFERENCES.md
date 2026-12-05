@@ -40,4 +40,4 @@ These are design references. The proposals use original dimensions, routes, art 
 3. Check that the lower deck stays dry under a roof, daylight reaches open wells and a street-level car never hits an underground ceiling.
 4. Compare frame time and visible geometry at the street, inside a spiral and on the roof on a phone. Use repeated structural bays and hide floors only when they are genuinely occluded.
 
-The airfield circuit, spiral ramps and below-building garage are proposed work. The current tools provide [land surveying and grass cover](WORLD_DESIGN.md#auto-road-and-grass-creator) alongside the existing Alpine and Summit Crossing generators.
+[Spiral Plaza](WORLD_DESIGN.md#spiral-parking-structures) uses an open light well, floor colors and one two-way spiral. Try Airport for the roof view or Downtown to trace both basement levels. The airfield circuit, separate up and down spirals and a building over the garage remain proposals. Use [land surveying and grass cover](WORLD_DESIGN.md#auto-road-and-grass-creator) for approach roads and verges.

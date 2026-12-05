@@ -8,8 +8,28 @@ import { measuredPiece } from "./transport.ts";
 // https://www.utah.gov/pmn/files/1214761.pdf#page=189
 const foot=.3048;
 export const stall=9*foot, depth=18*foot, aisle=24*foot, half=depth+aisle/2;
-const count=16, run=stall*count, landing=10, rampX=half+aisle/2, floorHeight=4;
+export const count=16, run=stall*count, floorHeight=4;
+const landing=10, rampX=half+aisle/2;
 export const garageLength=run+2*landing;
+
+// Keep stable divider IDs, stall pivots and the server's 3 mm return offset
+// identical across the original two-level garage and generated structures.
+export function markBay(objects:LayoutObject[],id:string,label:string,side:number,y:number,z:number,k:number) {
+  const x=side*(depth+aisle)/2, row=side<0?"W":"E";
+  const edge=z-run/2+k*stall;
+  objects.push(colliderBox(id+"-"+row+"-line-"+k,"bay-stripe",[x,y+.002,edge],
+    [depth,.02,.095],k===2?"#e3b353":"#e3e6db",0,false));
+  if (k<count) {
+    const bay=colliderBox(id+"-"+row+"-"+(k+1),"parking-bay",[x,y+.003,edge+stall/2],
+      [stall,.02,depth],k===1?"#deb455":"#eee7d4",side*90,false);
+    // Mark the back of the space. The object pivot is the return pose.
+    bay.parts[0].position=[0,.5,.435];
+    bay.parts[0].size=[.63,1,.022];
+    bay.name=label+" · "+row+(k+1);
+    objects.push(bay);
+  }
+  return edge;
+}
 
 export function passParking(front:number,levels:1|2) {
   const objects:LayoutObject[]=[], z=front-garageLength/2;
@@ -22,18 +42,7 @@ export function passParking(front:number,levels:1|2) {
       const x=side*(depth+aisle)/2, row=side<0?"W":"E";
       slab("row-"+row,x,z,depth,run);
       for (let k=0;k<=count;k++) {
-        const edge=z-run/2+k*stall;
-        objects.push(colliderBox(id+"-"+row+"-line-"+k,"bay-stripe",[x,y+.002,edge],
-          [depth,.02,.095],k===2?"#e3b353":"#e3e6db",0,false));
-        if (k<count) {
-          const bay=colliderBox(id+"-"+row+"-"+(k+1),"parking-bay",[x,y+.003,edge+stall/2],
-            [stall,.02,depth],k===1?"#deb455":"#eee7d4",side*90,false);
-          // Mark the back of the space. The object pivot is the return pose.
-          bay.parts[0].position=[0,.5,.435];
-          bay.parts[0].size=[.63,1,.022];
-          bay.name="Level "+(level+1)+" · "+row+(k+1);
-          objects.push(bay);
-        }
+        const edge=markBay(objects,id,"Level "+(level+1),side,y,z,k);
         if (level===0 && levels===2 && k%4===0) {
           objects.push(measuredPiece(id+"-"+row+"-pier-"+k,"wb-parking-pillar-pt01",[side*(half-.65),0,edge]));
         }
