@@ -7,7 +7,10 @@ export type BrzAction = {
   label: string;
   point: Vector3;
   radius: number;
+  /** Full hit width in CSS pixels before clipping against adjacent controls. */
+  minimum?: number;
   activate: () => void;
+  activateHeld?: () => void;
   enabled?: () => boolean;
   pressed?: () => boolean;
   turn?: (steps: number) => void;
@@ -16,6 +19,7 @@ export type BrzAction = {
 type Control = {
   action: BrzAction;
   bind: (element: HTMLDivElement | null) => void;
+  available: () => boolean;
 };
 export const useBrzActions = create<{ controls: readonly Control[] }>(() => ({ controls: [] }));
 
@@ -45,12 +49,16 @@ export function bindBrzActions(actions: readonly BrzAction[]) {
     action, x: 0, y: 0, radius: 0, visible: false, element: null as HTMLDivElement | null,
     pressed: undefined as boolean | undefined,
   }));
-  const controls = cells.map(cell => ({ action: cell.action, bind(element: HTMLDivElement | null) {
-    cell.element = element;
-    cell.pressed = undefined;
-    if (element) element.hidden = true;
-    dirty = true;
-  } }));
+  const controls: Control[] = cells.map(cell => ({
+    action: cell.action,
+    available: () => cell.visible && useBrzActions.getState().controls === controls && cell.action.enabled?.() !== false,
+    bind(element) {
+      cell.element = element;
+      cell.pressed = undefined;
+      if (element) element.hidden = true;
+      dirty = true;
+    },
+  }));
   useBrzActions.setState({ controls });
   return {
     update(root: Object3D, camera: Camera, size: { width: number; height: number }, active: boolean) {
@@ -59,7 +67,7 @@ export function bindBrzActions(actions: readonly BrzAction[]) {
         const { action, element } = cell;
         if (!element) continue;
         const rect = active && action.enabled?.() !== false
-          ? projectCockpitTarget(root, camera, action.point, action.radius, size, 10) : undefined;
+          ? projectCockpitTarget(root, camera, action.point, action.radius, size, action.minimum ?? 10) : undefined;
         const x = rect ? Math.round(rect.x + rect.width / 2) : 0;
         const y = rect ? Math.round(rect.y + rect.height / 2) : 0;
         const visible = !!rect?.visible && x >= 0 && y >= 0 && x < size.width && y < size.height;
