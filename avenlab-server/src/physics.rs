@@ -1348,6 +1348,7 @@ impl PhysicsWorld {
         self.vehicles.insert(
             id.clone(),
             Vehicle {
+                delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:team.into(),
                 body: handle,
                 config,
@@ -1471,7 +1472,7 @@ impl PhysicsWorld {
         body.set_position(pose, true);
         body.set_linear_damping(config.linear_damping);
         body.set_angular_damping(config.angular_damping);
-        body.set_additional_mass_properties(config.mass_properties(), true);
+        body.set_additional_mass_properties(config.delivery_mass(current.delivery_pallet), true);
         body.recompute_mass_properties_from_colliders(&self.colliders);
         body.set_linvel(Vector::zeros(), true);
         body.set_angvel(Vector::zeros(), true);

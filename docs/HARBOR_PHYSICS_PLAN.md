@@ -253,12 +253,20 @@ The empty truck targets 54% front and 46% rear. The garage estimates this from t
 
 On firm climbs, three or more loaded contacts and a mean forward slope component of 0.08 (about 8% uphill) engage both axles. Engagement holds down to 0.05 to avoid toggling on uneven roads. With three loaded tires, a forward launch at 80% throttle or more below 8 m/s also engages both axles. Launch assistance releases below 60% throttle, at 10 m/s, or under braking. Loose surfaces still engage independently. The existing transfer loss applies and engine output and tire grip settings are unchanged.
 
-Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ trail_drive garage_matches harbor_trail --nocapture`. The controlled course uses a 60 mm one-sided bump at 8 m/s and a 12% uphill launch followed by steering. Compare the Land Cruiser and FR-S and verify recovery on all four tires. The 600 kg bed mass is a test fixture only. Validate curb strikes, ramp transitions, countersteering and parking on a phone and controller.
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ trail_drive garage_matches harbor_trail --nocapture`. The controlled course uses a 60 mm one-sided bump at 8 m/s and a 12% uphill launch followed by steering. Compare the Land Cruiser and FR-S and verify recovery on all four tires. The bed test uses the same 600 kg pallet as the Sierra delivery. Validate curb strikes, ramp transitions, countersteering and parking on a phone and controller.
+
+### Inez delivery and diagonal obstacles
+
+Take Uri’s Sierra loan in Harbor Gate. Collect the quay shipment on foot and check for 600 kg in the delivery objective. The parts pallet is a fixed gameplay load, not a real truck rating. The server applies it only after the pickup transaction commits, using the saved career, loan, world and route revision. Spawn restores the load. Switching away leaves other cars at their own mass. Returning to the pickup restores one load. Delivery removes it after successful handoff. The original save format and reward stay unchanged.
+
+At a crawl, opposite front and rear axle tilt progressively softens rear anti-roll load transfer by up to 80% at 60 mm of opposing wheel travel. The existing solver conserves combined axle support. Full roll control returns by 9 m/s. This approximates articulation with four suspension contacts. A rigid live axle, tire enveloping and visible cargo remain future work.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ server::tests::quests` and `node --test tests/harbor-quest.test.mjs` from frontend for the objective. Verify diagonal 50 mm steps, launches on a 12% grade, braking from 14 m/s, repeated pickup, failed saves and restart. Follow up on a physical phone and controller.
 
 ### Next truck milestones in priority order
 
-1. Connect delivery pickup and drop-off to server-owned cargo mass, position and inertia. Test braking, axle loads, steering and climbs empty and loaded. Prevent duplicate loads across reconnect, vehicle swaps and respawn.
-2. Model rear axle articulation and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Add soft-ground sinkage alongside the existing sand and mud grip.
+1. Expand the Sierra loan to repeatable freight jobs with different positions and masses, visible secured cargo and loading zones.
+2. Extend the low-speed articulation model to linked live axles and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Add soft-ground sinkage alongside the existing sand and mud grip.
 3. Add selectable 2H, Auto, 4H and 4L with safe shift conditions and optional differential locks. Use the existing low-range reduction and verify tight turns on pavement.
 4. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
 5. Add trailers with hitch forces, tongue load, trailer braking, sway and reverse maneuvers. Test detachment and multiplayer recovery.

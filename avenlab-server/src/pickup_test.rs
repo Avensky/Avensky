@@ -30,14 +30,8 @@ fn course(id: &str, grade: f32, ballast: f32, helpers: bool) -> (PhysicsWorld, R
         true,
     );
     if ballast > 0. {
-        // Test-only mass located in the bed. Do not retune unloaded springs.
-        let load = MassProperties::new(
-            point![0., 0.28, -1.45],
-            ballast,
-            Vector::repeat(ballast * 0.12),
-        );
-        w.bodies[h].set_additional_mass_properties(c.mass_properties() + load, true);
-        w.bodies[h].recompute_mass_properties_from_colliders(&w.colliders);
+        assert_eq!(ballast, crate::harbor_delivery::PALLET_KG);
+        w.set_delivery_pallet("driver", true);
     }
     for _ in 0..150 {
         w.step(SIMULATION_DT);
@@ -168,4 +162,67 @@ fn pickup_parking_lock_tapers_at_speed() {
     let parking = lock(2.);
     let highway = lock(25.);
     assert!(parking > 0. && (highway / parking - 0.7).abs() < 0.01);
+}
+
+#[test]
+fn pickup_articulation_preserves_load_on_the_low_rear_tire() {
+    let diagonal = [Some(0.14), Some(0.08), Some(0.08), Some(0.14)];
+    let roll = [Some(0.14), Some(0.08), Some(0.14), Some(0.08)];
+    assert_eq!(articulation_scale(roll, 2.), 1.);
+    assert_eq!(articulation_scale(diagonal, 10.), 1.);
+    assert_eq!(articulation_scale([None, Some(0.08), Some(0.08), Some(0.14)], 2.), 1.);
+    let c = config_for_vehicle("sierra").unwrap();
+    let transfer = |speed| {
+        let mut loads = [7500., 4500., 4500., 7500.];
+        apply_arb_load_transfer(
+            WheelId::RL, WheelId::RR, &mut loads, &diagonal,
+            c.arb_rear * articulation_scale(diagonal, speed), c.mass * 9.81 / 4.,
+        );
+        assert!((loads[2] + loads[3] - 12000.).abs() < 0.1);
+        loads[2]
+    };
+    assert!(transfer(2.) > transfer(10.) + 400.);
+    for kg in [0., 600.] {
+        let (mut w, h) = course("sierra", 0., kg, true);
+        let start = *w.bodies[h].translation();
+        for (x, z) in [(-c.front_track_width / 2., c.front_axle_z), (c.rear_track_width / 2., c.rear_axle_z)] {
+            w.colliders.insert(
+                ColliderBuilder::cuboid(0.55, 0.025, 0.8)
+                    .translation(vector![start.x + x, 25.025, start.z + z])
+                    .collision_groups(vehicle_collision_groups(false))
+                    .build(),
+            );
+        }
+        for _ in 0..150 { w.step(SIMULATION_DT); }
+        let wheels = &w.wheels[&h];
+        assert!(wheels.iter().all(|wheel| wheel.grounded && wheel.normal_force > 100.));
+        let twist = std::array::from_fn(|i| Some(wheels[i].compression));
+        assert!(articulation_scale(twist, 0.) < 0.9, "{twist:?}");
+    }
+}
+
+#[test]
+fn pickup_delivery_affects_climb_and_braking() {
+    let run = |kg| {
+        let (mut w, h) = course("sierra", 0.12, kg, true);
+        let z = w.bodies[h].translation().z;
+        let car = w.vehicles.get_mut("driver").unwrap();
+        car.brake = 0.;
+        car.throttle = 1.;
+        for _ in 0..150 { w.step(SIMULATION_DT); }
+        let climb = w.bodies[h].translation().z - z;
+        let (mut w, h) = course("sierra", 0., kg, true);
+        let z = w.bodies[h].translation().z;
+        w.bodies[h].set_linvel(Vector::z() * 14., true);
+        for _ in 0..360 {
+            w.step(SIMULATION_DT);
+            if w.bodies[h].linvel().z < 0.3 { break; }
+        }
+        assert!(w.bodies[h].linvel().z.abs() < 0.4);
+        (climb, w.bodies[h].translation().z - z)
+    };
+    let empty = run(0.);
+    let loaded = run(600.);
+    assert!(loaded.0 > 2. && loaded.0 < empty.0 && loaded.1 > empty.1,
+        "empty={empty:?} loaded={loaded:?}");
 }

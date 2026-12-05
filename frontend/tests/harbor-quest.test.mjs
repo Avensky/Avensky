@@ -155,3 +155,11 @@ test("native and English social readings keep the exact voice, and accepted room
     await vite.close();
   }
 });
+
+test("delivery objective uses confirmed pallet weight and clears after handoff", () => {
+  const loaded = view({ stage: "deliver", pallet_kg: 600 });
+  assert.match(questObjective(decodeHubQuest(loaded, 4, "career-a")), /Sierra.*600 kg/);
+  assert.equal(decodeHubQuest({ ...loaded, pallet_kg: -1 }, 4, "career-a"), null);
+  assert.doesNotMatch(questObjective(view({ stage: "complete" })), /kg/);
+  assert.doesNotMatch(questObjective(view({ stage: "deliver" })), /kg/);
+});

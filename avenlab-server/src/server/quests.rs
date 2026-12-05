@@ -3,6 +3,15 @@
 use super::*;
 use crate::harbor_delivery::{self as delivery, Cargo, Definition, Receipt, SharedShipment, Turn};
 
+pub(super) fn pallet_revision(profile: &Profile, world: usize) -> Option<&str> {
+    let progress = &profile.progression;
+    let career = &progress.harbor_delivery;
+    let cargo = career.cargo.as_ref()?;
+    (career.receipt.is_none() && cargo.world_id == world
+        && progress.uri_loan.as_ref()?.vehicle_id == "sierra")
+        .then_some(cargo.revision.as_str())
+}
+
 pub(super) fn view(data: &SocialData, profile: &Profile, player: &str, world: usize, definition: &Definition, now: u64) -> Value {
     // Display only committed availability. An elapsed timestamp is not proof
     // that the respawn transaction succeeded (including on a read request).
@@ -15,6 +24,8 @@ pub(super) fn view(data: &SocialData, profile: &Profile, player: &str, world: us
         "revision":definition.revision, "sequence":shared.sequence, "server_now":now,
         "stage":career.stage(world, &definition.revision), "cash":profile.progression.cash,
         "reward":delivery::REWARD,
+        "pallet_kg":(pallet_revision(profile, world) == Some(definition.revision.as_str()))
+            .then_some(delivery::PALLET_KG),
         "route_changed":career.receipt.is_none() && career.cargo.as_ref()
             .is_some_and(|cargo| cargo.world_id != world || cargo.revision != definition.revision),
         "npc":{
@@ -196,8 +207,15 @@ impl Server {
         }
         data.profiles.get_mut(actor).expect("validated profile").progression = progression;
         data.harbor_shipments.insert(world, shared);
+        let loaded = pallet_revision(data.profile(actor)?, world) == Some(definition.revision.as_str());
         drop(data);
         self.commit(previous).await?;
+        // Apply only durable changes. Failed commits leave the body untouched.
+        {
+            let mut room = runtime.lock().await;
+            let active = loaded && room.physics.map_revision() == Some(definition.revision.as_str());
+            room.physics.set_delivery_pallet(player, active);
+        }
         self.publish().await;
         Ok(json!({"quest":self.quest_view_for(player).await?}))
     }

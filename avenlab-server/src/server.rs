@@ -529,11 +529,14 @@ impl Server {
         let [dive_cooldown,guard_cooldown,heal_cooldown]=if let Some(profile)=profile.as_deref() {
             self.revivals.lock().await.ability_cooldowns(profile,["dive_shield",guard_ability,"heal_pack"])
         } else {[0.0;3]};
-        let (server_default, allow_ride) = {
+        let (server_default, allow_ride, pallet_revision) = {
             let data = self.data.lock().await;
             let practice = joined_world.and_then(|id| data.worlds.get(&id))
                 .is_some_and(|w| matches!(w.mode, None | Some(crate::alpha::Mode::Sandbox)));
-            (data.vehicle_defaults.get(vehicle).cloned(), practice)
+            let pallet = joined_world.filter(|id| data.worlds.get(id).is_some_and(World::is_garage_hub))
+                .and_then(|id| quests::pallet_revision(data.profiles.get(profile.as_deref()?)?, id))
+                .map(str::to_owned);
+            (data.vehicle_defaults.get(vehicle).cloned(), practice, pallet)
         };
         let mut room = runtime.lock().await;
         if room.round.as_ref().is_some_and(|r| r.phase == crate::ctf::CtfPhase::Ended) {
@@ -554,6 +557,8 @@ impl Server {
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
             }));
         }
+        let loaded = pallet_revision.as_deref().is_some_and(|r| room.physics.map_revision() == Some(r));
+        room.physics.set_delivery_pallet(player, loaded);
         room.physics.set_assigned_hero(player,&assigned);
         let retained_guard_cooldown=room.physics.guard_view(player).cooldown_s.max(guard_cooldown);
         let guard=room.physics.guard_boosts.entry(player.into()).or_default();
