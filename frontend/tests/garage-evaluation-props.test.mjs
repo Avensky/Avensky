@@ -205,3 +205,34 @@ test("moving the shelf updates four tires and its detailed model without replaci
     assert.ok(Math.abs(position.elements[14] - 4.925) < 1e-5);
   });
 });
+
+test("the full release has every shop model and the live room only requests placed models", async () => {
+  const { assets } = stagingRelease();
+  await withGarageRenderer(assets, async ({ load, render, setLoader }) => {
+    const { shopModels, SHOP_LIBRARY } = await load("garageShop.ts");
+    const { shopAvailable } = await load("useShopObject.ts");
+    const { GarageShopObjects } = await load("GarageShopObjects.tsx");
+    assert.equal(shopModels.size, 91);
+    for (const model of shopModels.values()) assert.ok(shopAvailable(model), model.url);
+    const requests = new Set();
+    const source = new THREE.Mesh(new THREE.BoxGeometry());
+    const library = { scene: new THREE.Group().add(source), parser: { associations: new Map([[source, { nodes: 217 }]]) } };
+    setLoader(url => { requests.add(url); return library; });
+    await render(createElement(GarageShopObjects));
+    assert.equal(requests.size, 0);
+    const extras = {
+      "shop-217-1": { x: 2, z: 3, yaw: 0 },
+      "shop-217-2": { x: 6, z: 3, yaw: 1.2 },
+    };
+    const scene = await render(createElement(GarageShopObjects, { extras }));
+    assert.deepEqual(requests, new Set([SHOP_LIBRARY]));
+    const first = scene.getObjectByName("shop-217-1"), second = scene.getObjectByName("shop-217-2");
+    assert.equal(second.rotation.y, 1.2);
+    assert.equal(first.children[0].name, "Workbench");
+    assert.equal(first.children[0].children[0].geometry, source.geometry);
+    await render(createElement(GarageShopObjects, { extras: { "shop-217-1": { x: 4, z: 3, yaw: 0 } } }));
+    assert.equal(scene.getObjectByName("shop-217-1"), first);
+    assert.equal(first.position.x, 4);
+    assert.equal(scene.getObjectByName("shop-217-2"), undefined);
+  });
+});

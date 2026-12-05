@@ -61,6 +61,13 @@ test("garage entry is unselected and an edit keeps its displayed lens through a 
     shot.orbit(camera, 0, 0);
     assert.ok(camera.position.equals(heldPosition));
     assert.ok(camera.quaternion.equals(heldRotation), "drag updates leave the selected item's lens frozen");
+    const extra = "shop-1001-1";
+    personal.setState({ layout: { ...DEFAULT_GARAGE_LAYOUT, extras: { [extra]: { x: 7, z: 3.5, yaw: 0 } } } });
+    garageRoomEditorCamera(extra).frame(camera, width, height);
+    camera.updateMatrixWorld();
+    const tire = new Vector3(7, .34, 3.5).project(camera);
+    assert.ok(tire.x > -1 && tire.x < 0 && Math.abs(tire.z) < 1);
+    if (width < height) assert.ok(tire.y > .25 && tire.y < .8, "tire stays above the inspector, left of the plan");
     personal.setState({ layout: DEFAULT_GARAGE_LAYOUT });
   }
 });

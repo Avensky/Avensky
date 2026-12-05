@@ -1,9 +1,13 @@
+import { isShopId, MAX_GARAGE_EXTRAS, shopModel, shopModels, type GarageShopId } from "./garageShop.ts";
 import { GARAGE_BAY_DOORS } from "./garageDoorLayout.ts";
 
 export const GARAGE_PROP_IDS = ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] as const;
 export type GaragePropId = typeof GARAGE_PROP_IDS[number];
 export type GaragePropPose = { x: number; z: number; yaw: number };
-export type GarageRoomLayout = Record<GaragePropId, GaragePropPose>;
+export type GarageObjectId = GaragePropId | GarageShopId;
+export type GarageRoomLayout = Record<GaragePropId, GaragePropPose> & {
+  extras?: Partial<Record<GarageShopId, GaragePropPose>>;
+};
 export const GARAGE_PROP_LABELS: Record<GaragePropId, string> = {
   lockers: "Lockers", desk: "Map desk", shelf: "Tire shelf", toolbox: "Tool chest", jack: "Floor jack", crane: "Engine hoist",
 };
@@ -38,7 +42,29 @@ const localFootprints: Record<GaragePropId, GarageParkingObstacle> = {
   jack: box(0, 0, .26, .84),
   crane: box(0, 0, 1.372 * CRANE_SCALE, 2.383 * CRANE_SCALE),
 };
-export function garagePropFootprint(id: GaragePropId, pose: GaragePropPose): GarageParkingObstacle {
+export function garageObjectIds(layout: GarageRoomLayout): GarageObjectId[] {
+  return [...GARAGE_PROP_IDS, ...Object.keys(layout.extras ?? {}).filter(isShopId).sort()];
+}
+export function garageLabel(id: GarageObjectId) {
+  return isShopId(id) ? shopModel(id).label + " · " + id.split("-")[2] : GARAGE_PROP_LABELS[id];
+}
+export function garagePose(layout: GarageRoomLayout, id: GarageObjectId) {
+  return isShopId(id) ? layout.extras?.[id] : layout[id];
+}
+export function placeGarageObject(layout: GarageRoomLayout, id: GarageObjectId, pose: GaragePropPose): GarageRoomLayout {
+  return isShopId(id) ? { ...layout, extras: { ...layout.extras, [id]: pose } } : { ...layout, [id]: pose };
+}
+export function removeGarageObject(layout: GarageRoomLayout, id: GarageShopId): GarageRoomLayout {
+  const { extras, ...stations } = layout;
+  const remaining = { ...extras };
+  delete remaining[id];
+  return Object.keys(remaining).length ? { ...stations, extras: remaining } : stations;
+}
+export function garagePropFootprint(id: GarageObjectId, pose: GaragePropPose): GarageParkingObstacle {
+  if (isShopId(id)) {
+    const [width, , depth] = shopModel(id).size;
+    return box(pose.x, pose.z, Math.max(width, .18), Math.max(depth, .18), pose.yaw);
+  }
   const local = localFootprints[id], c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
   return { ...local, x: pose.x + c * local.x + s * local.z, z: pose.z - s * local.x + c * local.z, yaw: pose.yaw };
 }
@@ -48,7 +74,7 @@ export const GARAGE_FIXED_OBSTACLES = [
   box(-6.33, -6.12, 1.54, 1.54), box(6.46, -6.12, 1.54, 1.54), box(-6.33, 6.39, 1.54, 1.54),
 ];
 export function garageParkingObstacles(layout: GarageRoomLayout): readonly GarageParkingObstacle[] {
-  return [...GARAGE_FIXED_OBSTACLES, ...GARAGE_PROP_IDS.map(id => garagePropFootprint(id, layout[id]))];
+  return [...GARAGE_FIXED_OBSTACLES, ...garageObjectIds(layout).map(id => garagePropFootprint(id, garagePose(layout, id)!))];
 }
 export const GARAGE_PARKING_OBSTACLES = garageParkingObstacles(DEFAULT_GARAGE_LAYOUT);
 
@@ -75,25 +101,60 @@ export const GARAGE_RESERVED_AREAS = [
 function overlaps(a: GarageParkingObstacle, b: GarageParkingObstacle) {
   return garageFootprintsOverlap(a.x, a.z, a.yaw, a.halfWidth, a.halfLength, b);
 }
+function obstruction(prop: GarageParkingObstacle, placed: GarageParkingObstacle[], name: string) {
+  const c = Math.abs(Math.cos(prop.yaw)), s = Math.abs(Math.sin(prop.yaw));
+  const dx = c * prop.halfWidth + s * prop.halfLength, dz = s * prop.halfWidth + c * prop.halfLength;
+  const { minX, maxX, minZ, maxZ } = GARAGE_FLOOR_BOUNDS;
+  if (prop.x - dx < minX || prop.x + dx > maxX || prop.z - dz < minZ || prop.z + dz > maxZ)
+    return `Keep ${name.toLowerCase()} inside the room.`;
+  if (GARAGE_FIXED_OBSTACLES.some(b => overlaps(prop, b))) return "A wall fixture occupies that space.";
+  if (GARAGE_RESERVED_AREAS.some(b => overlaps(prop, b))) return "Keep the doors and departure path clear.";
+  if (placed.some(b => overlaps(prop, b))) return "Leave space between furnishings.";
+}
 export function garagePlacementError(layout: GarageRoomLayout): string | undefined {
+  if ("extras" in layout && (!layout.extras || typeof layout.extras !== "object" || Array.isArray(layout.extras) ||
+      Object.keys(layout.extras).length > MAX_GARAGE_EXTRAS || !Object.keys(layout.extras).every(isShopId)))
+    return "Invalid garage object list.";
   const placed: GarageParkingObstacle[] = [];
-  for (const id of GARAGE_PROP_IDS) {
-    const pose = layout[id], name = GARAGE_PROP_LABELS[id];
-    if (!pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z) || !Number.isFinite(pose.yaw) ||
-        Math.abs(pose.yaw) > 2 * Math.PI) return "Choose a valid floor position.";
-    const prop = garagePropFootprint(id, pose), c = Math.abs(Math.cos(prop.yaw)), s = Math.abs(Math.sin(prop.yaw));
-    const dx = c * prop.halfWidth + s * prop.halfLength, dz = s * prop.halfWidth + c * prop.halfLength;
-    const { minX, maxX, minZ, maxZ } = GARAGE_FLOOR_BOUNDS;
-    if (prop.x - dx < minX || prop.x + dx > maxX || prop.z - dz < minZ || prop.z + dz > maxZ)
-      return `Keep ${name.toLowerCase()} inside the room.`;
-    if (GARAGE_FIXED_OBSTACLES.some(b => overlaps(prop, b))) return "A wall fixture occupies that space.";
-    if (GARAGE_RESERVED_AREAS.some(b => overlaps(prop, b))) return "Keep the doors and departure path clear.";
-    if (placed.some(b => overlaps(prop, b))) return "Leave space between furnishings.";
+  for (const id of garageObjectIds(layout)) {
+    const pose = garagePose(layout, id);
+    if (!pose || Object.keys(pose).length !== 3 || !Number.isFinite(pose.x) || !Number.isFinite(pose.z) ||
+        !Number.isFinite(pose.yaw) || Math.abs(pose.yaw) > 2 * Math.PI) return "Choose a valid floor position.";
+    const prop = garagePropFootprint(id, pose);
+    const problem = obstruction(prop, placed, garageLabel(id));
+    if (problem) return problem;
     placed.push(prop);
   }
 }
+
+// Sweep the usable floor from the free workshop wall, staying near its open end first.
+const scanColumns = Array.from({ length: 60 }, (_, i) => 8.25 - i * .25)
+  .sort((a, b) => Math.abs(a - 7) - Math.abs(b - 7));
+const scanRows = Array.from({ length: 54 }, (_, i) => i * .25 - 6)
+  .sort((a, b) => Math.abs(a - 3.5) - Math.abs(b - 3.5));
+
+export function findGarageSpace(layout: GarageRoomLayout, code: number,
+  parked: (id: GarageObjectId, pose: GaragePropPose) => boolean) {
+  const model = shopModels.get(code);
+  if (!model || Object.keys(layout.extras ?? {}).length >= MAX_GARAGE_EXTRAS) return;
+  let copy = 1;
+  while (layout.extras?.[`shop-${code}-${copy}`]) copy++;
+  const id: GarageShopId = `shop-${code}-${copy}`;
+  const placed = garageObjectIds(layout).map(key => garagePropFootprint(key, garagePose(layout, key)!));
+  // Try the free workshop wall first. Leave room to nudge or rotate the initial placement.
+  for (const yaw of [0, -Math.PI / 2]) {
+    for (const x of scanColumns) {
+      for (const z of scanRows) {
+        const pose = point(x, z, yaw);
+        if (!obstruction(garagePropFootprint(id, pose), placed, model.label) && !parked(id, pose))
+          return { id, layout: placeGarageObject(layout, id, pose) };
+      }
+    }
+  }
+}
 export function validateGarageRoomLayout(value: unknown): value is GarageRoomLayout {
-  if (!value || typeof value !== "object" || Object.keys(value).length !== GARAGE_PROP_IDS.length ||
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).length !== GARAGE_PROP_IDS.length + Number(Object.hasOwn(value, "extras")) ||
       !GARAGE_PROP_IDS.every(id => Object.hasOwn(value, id))) return false;
   return !garagePlacementError(value as GarageRoomLayout);
 }

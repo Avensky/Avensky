@@ -136,6 +136,11 @@
   overscroll-behavior: contain; touch-action: pan-y;
   scrollbar-width: thin; scrollbar-color: var(--garage-menu-muted, var(--app-muted)) transparent;
 }
+.garage-edit-note {
+  margin: 3px 2px 9px; color: var(--garage-menu-muted, var(--app-muted));
+  font-size: calc(.78rem * var(--menu-text-scale, 1)); line-height: 1.35;
+}
+.garage-edit-grid + .garage-edit-note { margin-top: 14px; }
 .garage-edit-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start; gap: max(6px, var(--edit-gap));
