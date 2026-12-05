@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Vector3, Vector4, type Camera, type Object3D } from "three";
+import { Vector3, Vector4, type Camera, type Matrix4, type Object3D } from "three";
 
 export type CockpitTarget = "wheel" | "lights" | "wipers" | "cruise" | "instruments" | "console" | "tuneDial" | "volumeDial" | "racingGauges";
 export type CockpitRect = { x: number; y: number; width: number; height: number; visible: boolean;
@@ -141,23 +141,52 @@ function panelTransform(points: readonly { x: number; y: number }[], width: numb
  * deliberate screen-tap; its existing expanded page provides full controls. */
 export function projectCockpitPanel(root: Object3D, camera: Camera, corners: readonly Vector3[],
   viewport: { width: number; height: number }, blocked: readonly CockpitRect[] = []): CockpitRect {
-  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, inFront = corners.length === 4;
-  const points = corners.map(point => {
-    projected.copy(point).applyMatrix4(root.matrixWorld).project(camera);
-    inFront &&= projected.z > -1 && projected.z < 1;
-    const x = (projected.x + 1) * viewport.width / 2, y = (1 - projected.y) * viewport.height / 2;
+  return projectPanel(root.matrixWorld, camera, corners, viewport, blocked, false);
+}
+
+/** Decorative glass shares a single model-to-clip matrix for a whole pose.
+ * Only the cluster needs a valid scale measurement while hidden. */
+export function projectInstrumentGlass(clipFromModel: Matrix4, corners: readonly Vector3[],
+  viewport: { width: number; height: number }, face: "cluster" | "pod") {
+  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face === "pod");
+}
+
+const noBlockers: readonly CockpitRect[] = [];
+const hiddenPanel: CockpitRect = { x: 0, y: 0, width: 0, height: 0, visible: false };
+// Scratch only. The returned rectangle and CSS transform retain no points.
+// Check the outboard top corner first when turning away from the center stack.
+const panelPoints = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+const cornerOrder = [1, 0, 3, 2];
+
+function projectPanel(matrix: Matrix4, camera: Camera | null, corners: readonly Vector3[],
+  viewport: { width: number; height: number }, blocked: readonly CockpitRect[], visibleOnly: boolean): CockpitRect {
+  if (corners.length !== 4) return { ...hiddenPanel };
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, inFront = true;
+  for (const i of cornerOrder) {
+    const point = panelPoints[i].copy(corners[i]).applyMatrix4(matrix);
+    if (camera) point.project(camera);
+    inFront &&= point.z > -1 && point.z < 1;
+    point.x = (point.x + 1) * viewport.width / 2;
+    point.y = (1 - point.y) * viewport.height / 2;
+    const { x, y } = point;
+    if (visibleOnly && (!inFront || x < 0 || x > viewport.width || y < 0 || y > viewport.height)) return hiddenPanel;
     left = Math.min(left, x); right = Math.max(right, x);
     top = Math.min(top, y); bottom = Math.max(bottom, y);
-    return { x, y };
-  });
+  }
   const width = right - left, height = bottom - top;
-  const transform = inFront && width >= 8 && height >= 8 ? panelTransform(points, width, height) : undefined;
-  const rect: CockpitRect = { x: left, y: top, width, height, transform,
-    visible: Boolean(transform) && Number.isFinite(width) && Number.isFinite(height) &&
+  const rect: CockpitRect = { x: left, y: top, width, height,
+    visible: inFront && width >= 8 && height >= 8 && Number.isFinite(width) && Number.isFinite(height) &&
       width <= viewport.width && height <= viewport.height &&
       left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height };
-  if ([...blocked, ...[...obstacles.values()].flatMap(value => value.rects)].some(blocker => intersects(rect, blocker)))
-    rect.visible = false;
+  if (rect.visible && blocked.some(blocker => intersects(rect, blocker))) rect.visible = false;
+  if (rect.visible) {
+    for (const group of obstacles.values()) {
+      if (group.rects.some(blocker => intersects(rect, blocker))) { rect.visible = false; break; }
+    }
+  }
+  if (visibleOnly && !rect.visible) return hiddenPanel;
+  if (inFront && width >= 8 && height >= 8) rect.transform = panelTransform(panelPoints, width, height);
+  rect.visible &&= Boolean(rect.transform);
   return rect;
 }
 

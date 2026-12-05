@@ -46,11 +46,22 @@ function face(left, right, top, bottom) {
   };
 }
 
-function setup(t) {
+function near(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`);
+}
+
+function matrix(value) {
+  assert.match(value, /^matrix3d\(.+\)$/);
+  const entries = value.slice(9, -1).split(",").map(Number);
+  assert.equal(entries.length, 16);
+  return entries;
+}
+
+function setup(t, extraPods = []) {
   const size = { width: 844, height: 390 }, eye = [.36, .988, -.105];
   const root = new Group(), camera = new PerspectiveCamera(75, size.width / size.height, .05, 100);
   const parent = host(), dial = face(.49, .23, .82, .70), pod = face(.15, .06, .94, .85);
-  const detail = prepareBrzInstrumentDetail(dial, [pod]);
+  const detail = prepareBrzInstrumentDetail(dial, [pod, ...extraPods]);
   t.after(() => detail.dispose());
   const pose = (x, z, yaw) => {
     root.position.set(x, .43, z); root.rotation.y = yaw;
@@ -70,9 +81,13 @@ function setup(t) {
     const panel = projected(item), style = item.canvas.style;
     assert.ok(panel.visible);
     assert.equal(style.display, "block");
-    assert.equal(style.transform, panel.transform);
-    assert.equal(style.width, panel.width + "px");
-    assert.equal(style.height, panel.height + "px");
+    // Combining model, view and lens matrices changes floating-point rounding.
+    const expected = matrix(panel.transform);
+    matrix(style.transform).forEach((entry, i) => near(entry, expected[i]));
+    for (const dimension of ["width", "height"]) {
+      assert.match(style[dimension], /px$/);
+      near(Number(style[dimension].slice(0, -2)), panel[dimension]);
+    }
   };
   return { camera, frame, size, parent, dial, pod, pose, check, projected };
 }
@@ -130,7 +145,34 @@ test("occlusion, owner replacement and hidden pods stay current through changes 
   assert.equal(next.children.size, 2);
 });
 
-test("a stationary dashboard follows blocker mount, resize and removal without frame-time DOM measurement", t => {
+test("a moving head turn clips individual pods early and restores each face on its first visible frame", t => {
+  const extra = [face(.046, -.044, .94, .85), face(-.058, -.148, .94, .85)];
+  const { camera, frame, dial, pod, pose, projected, check } = setup(t, extra);
+  camera.setViewOffset(844, 390, 228, 0, 844, 390);
+  const items = [dial, pod, ...extra];
+  frame();
+  items.forEach(check);
+  for (const [i, yaw] of [.5, .7, .9, .65, .4, -.6, -.72, -.3, 0].entries()) {
+    pose(-57 + i * .18, -270 + i * .34, i * .03);
+    camera.rotateY(yaw); camera.updateMatrixWorld(true);
+    const before = pod.reads;
+    frame();
+    if (yaw === .7) {
+      // Only the upper right corner is outside the view at this angle.
+      assert.equal(pod.reads - before, 1);
+      const reads = pod.reads;
+      frame();
+      assert.equal(pod.reads, reads, "a clipped result is cached while the camera is still");
+    }
+    for (const item of items) {
+      if (projected(item).visible) check(item);
+      else assert.equal(item.canvas.style.display, "none");
+    }
+  }
+  items.forEach(check);
+});
+
+function mockWindow(t) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   const events = new EventTarget();
   let scheduled;
@@ -142,6 +184,45 @@ test("a stationary dashboard follows blocker mount, resize and removal without f
     if (previous) Object.defineProperty(globalThis, "window", previous);
     else delete globalThis.window;
   });
+  return () => {
+    events.dispatchEvent(new Event("resize"));
+    scheduled();
+  };
+}
+
+test("a valid cluster keeps its scale hysteresis through clipping and HUD occlusion", t => {
+  mockWindow(t);
+  const { camera, frame, size, dial, projected, check } = setup(t);
+  function fit(width, visible, compact) {
+    size.width *= width / projected(dial).width;
+    const panel = projected(dial);
+    near(panel.width, width);
+    assert.ok(panel.transform);
+    assert.equal(panel.visible, visible);
+    assert.equal(frame(), compact);
+    if (visible) check(dial);
+    else assert.equal(dial.canvas.style.display, "none");
+  }
+  fit(305, true, true);
+  camera.setViewOffset(844, 390, 400, 0, 844, 390);
+  fit(330, false, false);
+  fit(305, false, false);
+  camera.clearViewOffset();
+  fit(305, true, false);
+
+  const release = bindCockpitBlocker("cluster-scale", {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: size.width, height: size.height }),
+  });
+  try {
+    fit(280, false, true);
+    fit(305, false, true);
+  } finally { release(); }
+  fit(305, true, true);
+});
+
+test("a stationary dashboard follows blocker mount, resize and removal without frame-time DOM measurement", t => {
+  const resize = mockWindow(t);
   const { frame, dial, pod, projected } = setup(t);
   frame();
   const first = projected(dial), second = projected(pod);
@@ -156,8 +237,7 @@ test("a stationary dashboard follows blocker mount, resize and removal without f
     assert.equal(dial.canvas.style.display, "none");
     assert.equal(pod.canvas.style.display, "block");
     bounds = second;
-    events.dispatchEvent(new Event("resize"));
-    scheduled();
+    resize();
     frame();
     assert.equal(reads, 2);
     assert.equal(dial.canvas.style.display, "block");
