@@ -31,9 +31,12 @@ the right hand leaves the wheel, follows the existing knob across neutral
 and returns. The boot flexes without moving the rest of the console. The
 left foot presses the clutch and the right foot eases off the gas or moves
 to the brake. In manual, hard braking and crawling also animate the clutch.
-Automatic hides the clutch. In either mode, the right hand rests briefly on
-the shifter after four seconds of steady driving at 15 km/h or faster. It
-returns for a turn or a stop and can reach the handbrake for a pull. Looking
+Automatic hides the clutch. Both modes allow the right hand to rest on the
+lever after four seconds of straight driving at 15 km/h or faster. With the
+driver window fully down, the left forearm rests on the sill first and the
+right hand stays on the wheel. The shifter rest follows separately. Requesting
+the window up brings the arm inside before raising the glass. Turning, slowing,
+braking, shifting and pulling the handbrake interrupt the rest. Looking
 down toward the switches when nearly stopped moves the near hand lower on
 the rim. Normal grip returns as the driver looks up, steers or accelerates. These
 poses follow driving inputs and confirmed ratios. They do not change torque,

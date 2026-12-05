@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 import { createDriverShift } from '../src/vehicles/drivers/driverShift.ts';
@@ -74,6 +74,42 @@ test('cruising alternates between the knob and a two-handed grip and yields to t
   }
 });
 
+test('open-window cruising leaves one hand steering at every transition and yields to driver input', () => {
+  for (const hz of [30, 60, 120]) for (const automatic of [false, true]) {
+    const drive = { ...input, speedKph: 40, delta: 1 / hz, automatic };
+    for (const event of ['steer', 'brake', 'handbrake', 'slow', 'close', 'shift', 'stale', 'reduced']) {
+      if (automatic && event === 'shift') continue;
+      const shift = createDriverShift();
+      for (let i = 0; i < 3 * hz; i++) {
+        const pose = shift(drive, 0, true);
+        if (i < hz) assert.equal(pose.windowRest, 0);
+        assert.equal(pose.reach, 0);
+      }
+      assert.equal(shift(drive, 0, true).windowRest, 1);
+      let pull = 0, reach = 0;
+      for (let i = 0; i < hz; i++) {
+        const pose = shift(event === 'stale' ? undefined : {
+          ...drive, brake: event === 'brake' ? .9 : 0, handbrake: event === 'handbrake' && !i ? 1 : 0,
+          gear: event === 'shift' ? 3 : 2, speedKph: event === 'slow' ? 3 : 40, reducedMotion: event === 'reduced',
+        }, event === 'steer' ? .63 : 0, event !== 'close');
+        assert.equal(pose.windowRest * pose.reach, 0, 'both hands released during ' + event);
+        if (i >= hz / 2 || ['stale', 'reduced'].includes(event)) assert.equal(pose.windowRest, 0, event);
+        pull = Math.max(pull, pose.pull);
+        reach = Math.max(reach, pose.reach);
+      }
+      if (event === 'handbrake') assert.equal(pull, 1);
+      if (event === 'shift') assert.equal(reach, 1);
+    }
+    const shift = createDriverShift();
+    for (let i = 0; i < hz * 16; i++) {
+      const pose = shift(drive, 0, true);
+      assert.equal(pose.windowRest * pose.reach, 0);
+      if (i === 9 * hz) assert.equal(pose.reach, 1);
+      if (i === 12 * hz) assert.equal(pose.windowRest + pose.reach, 0);
+    }
+  }
+});
+
 test('hard stops, low-speed release and throttle take-up move only the assisted manual clutch', () => {
   for (const gear of [1, 2, -1]) {
     const shift = createDriverShift();
@@ -117,6 +153,66 @@ test('a short e-brake pulse survives the reach and manual shifts take priority o
     assert.deepEqual([limited.pull, limited.reach, limited.brakeGrip], [1, 0, 0]);
     const stale = shift();
     assert.deepEqual([stale.pull, stale.reach, stale.clutch, stale.throttle, stale.brake], [0, 0, 0, 0, 0]);
+  }
+});
+
+test('the left forearm clears the driver ledge and retracts before the window rises', async t => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
+  t.after(() => vite.close());
+  const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+  const { prepareBrzDoors, driverWindow } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzDoors.ts');
+  const { bindBrzWheelLift } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzWheelPosition.ts');
+  for (const sex of ['female', 'male']) {
+    const { scene } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${sex}-rig.json`, 'utf8'), '');
+    const frame = new Group(), car = new Group();
+    frame.add(scene); scene.name = 'garage-villager-' + sex;
+    frame.position.set(-22, 2, 10); frame.rotation.set(.11, 1.9, -.13);
+    for (const name of ['WINDOW_LEFT', 'WINDOW_LEFT_TINT', 'WINDOW_RIGHT', 'WINDOW_RIGHT_TINT']) {
+      const pane = new Mesh(new BoxGeometry(.01, .32, .7));
+      pane.name = name; car.add(pane);
+    }
+    const doors = prepareBrzDoors(car, sex);
+    const toggle = id => doors.actions.find(a => a.id === id).activate();
+    const seat = prepareLocalHeroSeat(scene, 'brz', undefined, sex);
+    const lift = bindBrzWheelLift(sex);
+    lift.update(sex === 'female' ? .051 : .072);
+    const point = name => frame.worldToLocal(scene.getObjectByName(name).getWorldPosition(new Vector3()));
+    const step = () => {
+      seat.update(true, 0, { ...input, speedKph: 44, delta: 1 / 60 });
+      doors.update({ signal: 'live', speedKph: 44 }, 1 / 60, true, false);
+    };
+    step();
+    const steering = point('middle_01_r'), home = point('middle_01_l'), eye = point('head');
+    const glass = car.getObjectByName('WINDOW_LEFT');
+    toggle('window-right');
+    for (let i = 0; i < 180; i++) step();
+    assert.ok(home.distanceTo(point('middle_01_l')) < .001, 'passenger window never invites a reach');
+    toggle('window-left');
+    for (let i = 0; i < 200; i++) {
+      step();
+      const elbow = point('lowerarm_l'), wrist = point('hand_l');
+      if (glass.visible) assert.equal(driverWindow(sex).available, false);
+      if (elbow.x > .704) assert.ok(elbow.y > .845, 'lift over the trim before moving outside');
+      if (wrist.x > .710) assert.ok(wrist.y > .850);
+      assert.ok(steering.distanceTo(point('middle_01_r')) < .001);
+      assert.ok(eye.distanceTo(point('head')) < .001);
+    }
+    assert.ok(driverWindow(sex).occupied);
+    const elbow = point('lowerarm_l'), wrist = point('hand_l'), finger = point('middle_03_l');
+    assert.ok(elbow.x > .70 && Math.abs(elbow.y - .883) < .002);
+    assert.ok(Math.abs(wrist.x - .803) < .002 && Math.abs(wrist.y - .874) < .002);
+    assert.ok(finger.x > .82 && finger.y > .822 && finger.z < .18);
+    toggle('window-left');
+    step();
+    assert.ok(!glass.visible && !driverWindow(sex).available);
+    for (let i = 0; i < 90; i++) {
+      step();
+      if (glass.visible) assert.ok(home.distanceTo(point('middle_01_l')) < .001, 'glass rose through the hand');
+    }
+    assert.ok(glass.visible && !driverWindow(sex).occupied);
+    lift.dispose(); seat.stop(); doors.dispose();
+    assert.equal(driverWindow(sex), undefined);
   }
 });
 

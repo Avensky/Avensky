@@ -54,7 +54,7 @@ function prepareCockpit(model: Object3D, player: string) {
   const mirror = prepareBrzRearViewMirror(model);
   const sides = prepareBrzSideMirrors(model);
   const lift = bindBrzWheelLift(player);
-  const doors = prepareBrzDoors(model);
+  const doors = prepareBrzDoors(model, player);
   const stack = prepareBrzCenterStack(model);
   const clusterButtons = prepareBrzClusterButtons(model);
   const radio = stack && prepareBrzRadioControls(stack, BRZ_RADIO_KNOBS);
