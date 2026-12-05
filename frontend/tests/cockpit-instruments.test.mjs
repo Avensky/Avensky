@@ -1049,7 +1049,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
     );
     await t.test(
       "playlist skip/replay/restart and volume reuse one audio owner",
-      async () => {
+      async (playlist) => {
         const radio = await load("store/radio/radioStore.ts"),
           descriptor = Object.getOwnPropertyDescriptor(globalThis, "Audio"),
           create = URL.createObjectURL,
@@ -1090,7 +1090,30 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => radio.loadRadioFiles(files));
           assert.equal(radio.useRadioStore.getState().title, "One");
           assert.equal(radio.useRadioStore.getState().trackCount, 3);
-          await act(async () => radio.nextRadioTrack());
+          await playlist.test("expanded radio puts both dials and transport before the catalog", async () => {
+            const { RadioPage } = await load("ui/Cockpit/panels/HudControlPages.tsx");
+            await render(h(RadioPage));
+            const player = document.querySelector(".cockpit-radio-page").firstElementChild;
+            assert.ok(player.matches(".cockpit-radio"));
+            assert.ok(player.nextElementSibling.matches(".radio-catalog"));
+            const display = by("Now playing");
+            assert.equal(display.querySelector(".radio-station").textContent, "LOCAL AUDIO");
+            assert.equal(display.querySelector("strong").textContent, "One");
+            assert.ok(display.previousElementSibling.contains(by("Radio track dial")));
+            assert.ok(display.nextElementSibling.contains(by("Radio volume")));
+            const transport = display.nextElementSibling.nextElementSibling;
+            assert.ok(transport.matches(".radio-transport"));
+            assert.deepEqual(
+              [...transport.querySelectorAll("button")].map(button => button.getAttribute("aria-label")),
+              ["Radio previous track", "Radio play or pause", "Radio next track",
+                "Radio mute", "Radio source", "Radio restart track"],
+            );
+            await click("Radio next track");
+            assert.equal(display.querySelector("strong").textContent, "Two");
+            assert.equal(by("Radio track dial").getAttribute("aria-valuenow"), "2");
+            await click("Radio source");
+            assert.ok(player.contains(by("Radio stations")));
+          });
           assert.equal(radio.useRadioStore.getState().title, "Two");
           const { RadioPanel } = await load("ui/Cockpit/RadioPanel.tsx");
           await render(h(RadioPanel, { compact: true }));

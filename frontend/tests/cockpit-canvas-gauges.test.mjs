@@ -758,6 +758,29 @@ test("native NAV ignores unrelated car and radio changes while illumination and 
   assert.equal(texture.version,version+2);
 });
 
+test("compact RADIO dedicates the screen to the track, station and playback state", t => {
+  const fixture = nativeScreen(), canvases = canvasDocument(t), rig = prepareNativeConsole(fixture.root);
+  const texture = rig.face.material.map;
+  t.after(() => { rig.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const radio = {powered:true,playing:true,title:"After Hours",artist:"Artist",station:"Moonlight",track:"",muted:false,volume:.65};
+  const options = {...consoleOptions,tab:"radio",compactRadio:true,radio};
+  rig.update(live(),options);
+  assert.deepEqual(words(canvases[0]),["Moonlight","65","After Hours"]);
+  assert.match(canvases[0].context.text.at(-1).font,/148px/);
+  const version = texture.version;
+  rig.update(live(),{...options,rating:1,radio:{...radio,artist:"Other"}});
+  assert.equal(texture.version,version,"invisible ratings and artist changes need no upload");
+  rig.update(live(),{...options,radio:{...radio,playing:false}});
+  assert.equal(texture.version,version+1,"the pause symbol changes even when volume stays the same");
+  rig.update(live(),{...options,radio:{...radio,muted:true,title:"An especially long song title for the narrow screen"}});
+  assert.ok(words(canvases[0]).includes("MUTE"));
+  assert.match(words(canvases[0]).at(-1),/…$/);
+  rig.update(live(),{...options,radio:{...radio,powered:false}});
+  assert.deepEqual(words(canvases[0]),["RADIO OFF"]);
+  rig.update(live(),{...options,compactRadio:false});
+  assert.ok(words(canvases[0]).includes("Artist") && words(canvases[0]).includes("CAR"));
+});
+
 test("native RADIO keys only its displayed state and never serializes unrelated store metadata", (t) => {
   const canvases=canvasDocument(t),fixture=nativeScreen(),rig=prepareNativeConsole(fixture.root),texture=fixture.mesh.material[1].map;
   t.after(()=>{rig.dispose();fixture.geometry.dispose();fixture.material.dispose();});

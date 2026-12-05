@@ -76,6 +76,12 @@ export function bindCockpitTarget(target: CockpitTarget, element: HTMLDivElement
   else elements.delete(target);
 }
 
+// All three bottom tabs must offer at least a 44px target. Compact screens
+// use one large tap target and reserve the entire radio face for the readout.
+export function detailedConsole(rect?: CockpitRect) {
+  return Boolean(rect?.visible && rect.width >= 132 && rect.height >= 44 / .24);
+}
+
 /** Replacement ownership belongs to the prepared local rig, never its projected
  * screen bounds. Looking away, bumps and resize can hide a hit target without
  * remounting a legacy wheel, cluster or map on the next frame. */
@@ -101,8 +107,7 @@ export function bindDriverCockpit(player: string, capabilities: CockpitCapabilit
       const next: Readiness = { player, active, wheel: active && owned.wheel,
         instruments: active && owned.instruments, stalks: active && owned.stalks,
         console: active && owned.console,
-        consoleReadout: active && owned.console && Boolean(projections.console?.visible &&
-          projections.console.width >= 132 && projections.console.height >= 44 / .24), targets };
+        consoleReadout: active && owned.console && detailedConsole(projections.console), targets };
       if (Object.keys(next).some(key => next[key as keyof Readiness] !== previous[key as keyof Readiness]))
         useDriverCockpit.setState(next);
     },
@@ -147,14 +152,15 @@ export function projectCockpitPanel(root: Object3D, camera: Camera, corners: rea
 /** Decorative glass shares a single model-to-clip matrix for a whole pose.
  * Only the cluster needs a valid scale measurement while hidden. */
 export function projectInstrumentGlass(clipFromModel: Matrix4, corners: readonly Vector3[],
-  viewport: { width: number; height: number }, face: "cluster" | "pod") {
-  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face === "pod", instrumentGlassSize[face]);
+  viewport: { width: number; height: number }, face: keyof typeof instrumentGlassSize) {
+  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face !== "cluster", instrumentGlassSize[face]);
 }
 
 // Only decorative layers use a stable local box. Input regions, blockers and
 // compact artwork thresholds always use the actual projected dimensions.
 export const instrumentGlassSize = {
   cluster: { width: 512, height: 256 },
+  radio: { width: 512, height: 240 },
   pod: { width: 96, height: 96 },
 } as const;
 

@@ -32,17 +32,15 @@ moving the rest of the console. The left foot presses the clutch and the
 right foot eases off the gas or moves to the brake. In manual, hard braking
 and crawling also animate the clutch. Automatic hides the clutch.
 
-In both modes the left hand steers and the right hand settles on the knob
-within about a second of steady forward gear selection, even at an unbraked
-stop. A 24-second sequence rolls the wrist to either side, relaxes different
-fingers and briefly returns to two-handed steering. With the driver window
-down at 15 km/h or faster the left forearm rests on the sill first. The right
-hand takes the wheel before that reach and stays there until the left returns.
-Requesting the window up brings the arm inside before raising the glass.
-Steering, braking and handbrake actions interrupt the rest. Looking down to
-reach switches near a stop lowers the near hand on the rim. These
-poses follow driving inputs and confirmed ratios. They do not change torque,
-brake force or transmission authority.
+In both modes the right hand starts on the knob as soon as the local
+driver receives live controls. It stays on the knob through steering,
+braking and looking down, including stopped and reverse positions.
+Steady cruising rolls the wrist to either side and relaxes different
+fingers. The hand transfers directly between the knob and handbrake.
+With the driver window down at 15 km/h or faster, the right hand takes
+the wheel before the left forearm rests on the sill. It stays there until
+the left hand returns. Requesting the window up brings the arm inside
+before raising the glass. These poses leave physics and gearing unchanged.
 Stale input, changing car and leaving the driver view release the pose.
 Reduced motion skips the interpolated stroke. Other vehicles retain their
 existing cabin geometry. In the installed model check the top of the knob
@@ -78,7 +76,11 @@ The [driving controls](DRIVING_CONTROLS.md) list the physical controls.
 Taps and drags on the right knob share the radio power and volume store with
 the larger panel. A drag cannot end in a power press. The radio and instrument
 canvases use a fractional mip bias with anisotropic filtering for oblique
-angles. Knobs, keycaps and the clock only redraw their legends on state changes.
+angles. The two knobs and six keys share the existing legend texture with
+the clock and climate controls. The keys travel 0.8 mm independently.
+The left column selects previous, play or pause, and next. The right column
+controls mute, catalog access and navigation. Playback keys leave power off
+until the user presses the volume knob.
 
 The passenger shortcut bank is unmounted for alpha. The original wiper
 stalk, door handles and armrest switches retain their actions.
@@ -363,7 +365,14 @@ is available on the car's screen and in Controls.
 
 NAV, RADIO and CAR render on the authored head-unit screen. Its input regions
 use the same UV bounds as its visible tabs. When those tabs are too small for
-touch, the screen opens the full control panel. Hover and keyboard focus do not
+touch, tapping the screen opens the full control panel. The compact radio uses
+the entire screen for station, playback state, volume and track title. At
+844 × 390 the standard screen projects to about 71 × 33 CSS pixels. When the
+3D buffer runs below display resolution, the instrument layer presents the
+same radio canvas on the measured glass. It has no pointer events and hides
+on page changes, overlays, clipping or departure from the driver view.
+The expanded radio puts both knobs and six 44-pixel buttons before the
+catalog. Hover and keyboard focus do not
 open a menu; activation requires a click, tap or explicit keyboard/controller
 action. Dragging or cancelling a pointer does not activate a screen control.
 
@@ -389,7 +398,14 @@ the final arm pose, and each cuff keeps its original arm ownership when hands
 approach one another. The shader cannot switch a sleeve to whichever wrist
 happens to be nearer.
 
-After the first 30 degrees of wheel travel, the rising hand opens and lifts
+With the right hand on the knob, the left palm follows the first 22.5 degrees
+of wheel rotation. As the arm approaches its reach limit, the wrist rolls
+and the rim slides under the palm. Reversing the turn retraces that path.
+The installed driver test sweeps from lock to lock and back, checking the
+left hand against the rim and the right hand against the shift cap.
+
+The fallback two-handed pose uses a different grip. After the first 30
+degrees of wheel travel, the rising hand opens and lifts
 slightly from the rim before regripping on its own side. The other hand maintains
 contact with the rotating wheel. A second regrip covers the remainder of the
 135-degree visual turn. Continuous paths and matched endpoint tangents avoid a

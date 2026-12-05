@@ -16,7 +16,7 @@ function podGlass({ width, height }: CockpitRect) {
 
 // Present the very same texture canvas at display resolution when the 3D
 // buffer is undersampled. No extra scene pass, texture copy or hit target.
-function glass(face: Face, kind: "cluster" | "pod") {
+function glass(face: Face, kind: keyof typeof instrumentGlassSize) {
   const { canvas } = face;
   const style = canvas.style;
   canvas.setAttribute("aria-hidden", "true");
@@ -65,7 +65,8 @@ function samePose(current: Matrix4, projected: Matrix4) {
   return true;
 }
 
-export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Face[]) {
+export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Face[], radio?: Face) {
+  const stereo = radio && glass(radio, "radio");
   const dial = cluster && glass(cluster, "cluster");
   const pods = gauges.map(face => glass(face, "pod"));
   const relative = new Matrix4(), previous = new Matrix4(), lens = new Matrix4();
@@ -94,11 +95,12 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
     // visible physical face at the edge of the frame or under a HUD control.
     podInView(index: number) { return pods[index]?.panel?.visible || inView(bounds[index]); },
     project(model: Object3D, camera: Camera, size: { width: number; height: number },
-      driverView = true, showPods = true) {
+      driverView = true, showPods = true, showRadio = false) {
       if (!driverView) {
         if (projectedCamera) poseRevision++;
         projectedCamera = undefined;
         clusterInView = true;
+        if (stereo) stereo.panel = undefined;
         if (dial) dial.panel = undefined;
         for (const pod of pods) pod.panel = undefined;
         return compact;
@@ -123,6 +125,10 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
         // Hysteresis keeps road movement from switching the scale artwork.
         if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
       }
+      if (stereo) {
+        if (!showRadio) stereo.panel = undefined;
+        else if (changed || !stereo.panel) stereo.panel = projectInstrumentGlass(clipFromModel, stereo.corners, size, "radio");
+      }
       for (const pod of pods) {
         if (!showPods) pod.panel = undefined;
         else if (changed || !pod.panel) pod.panel = projectInstrumentGlass(clipFromModel, pod.corners, size, "pod");
@@ -140,6 +146,7 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
       dial?.show(clear ? parent : null);
       for (const pod of pods) pod.show(parent);
     },
-    dispose() { dial?.dispose(); pods.forEach(pod => pod.dispose()); },
+    showRadio(parent: HTMLElement | null) { stereo?.show(parent); },
+    dispose() { stereo?.dispose(); dial?.dispose(); pods.forEach(pod => pod.dispose()); },
   };
 }

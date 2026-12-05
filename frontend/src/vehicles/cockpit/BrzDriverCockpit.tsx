@@ -18,7 +18,7 @@ import { roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { prepareBrzHardware } from "../../game/preview/brzHardware";
 import { bindWindshieldSurface, getDriverWiperSweep } from "../../effects/windshieldSurface";
 import { useCockpitView } from "../../ui/Cockpit/cockpitView";
-import { bindDriverCockpit, projectCockpitPanel, projectCockpitTarget, projectCockpitWheel, projectCockpitKeepout } from "./cockpitProjection";
+import { bindDriverCockpit, detailedConsole, projectCockpitPanel, projectCockpitTarget, projectCockpitWheel, projectCockpitKeepout } from "./cockpitProjection";
 import { bindCockpitKeepout } from "./cockpitKeepouts";
 import { prepareBrzSteering } from "./brzCockpitRig";
 import { prepareBrzInstrumentDetail } from "./brzInstrumentDetail";
@@ -50,8 +50,8 @@ function prepareCockpit(model: Object3D, player: string) {
   const column = prepareBrzColumnTargets(model);
   const hardware = prepareBrzHardware(model as Group);
   const gauges = prepareRacingGauges(model);
-  const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces);
   const console = prepareNativeConsole(model);
+  const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces, console?.face);
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
   const sides = prepareBrzSideMirrors(model);
@@ -112,22 +112,11 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
     current.doors?.update(data, delta, driverView, preferences.reducedMotion);
-    current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion);
+    const radio = useRadioStore.getState();
+    current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion, radio);
     current.clusterButtons?.update(data, clock.elapsedTime, driverView, preferences.reducedMotion);
     const armed = combatAllowed();
     const health = combatHealth(network.connected ? network.getMe() : null);
-    if (driverView && current.console) {
-      const navigation = useNavigationStore.getState();
-      const map = useWorldStore.getState().map;
-      const radio = useRadioStore.getState();
-      current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
-        highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
-        radio, rating: presentation.consoleTab === "radio" && radio.powered && radio.credits
-          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: presentation.consoleTab === "nav"
-          ? current.navigation.sample(map,
-          useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
-          roadClosures(map?.authored_layout,network.snapshot)) : undefined });
-    }
     model.updateWorldMatrix(true, false);
     // lookAt/rotateX change the camera quaternion after their internal matrix
     // read. Projection runs before WebGLRenderer refreshes the camera itself.
@@ -136,7 +125,9 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     model.worldToLocal(current.mirrorEye).toArray(current.eye);
     const refine = active && ui.overlay === null && preferences.hudGroups.gauges &&
       gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
-    const compact = current.detail.project(model, camera, size, driverView, refine);
+    const refineRadio = active && presentation.centerConsole && presentation.consoleTab === "radio" &&
+      ui.overlay === null && !gl.xr.isPresenting && gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
+    const compact = current.detail.project(model, camera, size, driverView, refine, refineRadio);
     current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
       visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
@@ -167,6 +158,19 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const blocked = Object.values(controls).filter(rect => rect != null);
     const console = active && presentation.centerConsole && current.console
       ? projectCockpitPanel(model, camera, current.console.screenCorners, size, blocked) : undefined;
+    if (driverView && current.console) {
+      const navigation = useNavigationStore.getState();
+      const map = useWorldStore.getState().map;
+      const compactRadio = !detailedConsole(console);
+      current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
+        highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
+        radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
+          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: presentation.consoleTab === "nav"
+          ? current.navigation.sample(map,
+          useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
+          roadClosures(map?.authored_layout,network.snapshot)) : undefined });
+    }
+    current.detail.showRadio(refineRadio && console?.visible ? gl.domElement.parentElement : null);
     const racingGauges = active && preferences.hudGroups.gauges
       ? projectCockpitPanel(model, camera, current.gauges.gaugeCorners, size, [...blocked, ...(console ? [console] : [])]) : undefined;
     current.actions.update(model, camera, size, active && ui.overlay === null);

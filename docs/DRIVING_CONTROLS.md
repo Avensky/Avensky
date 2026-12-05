@@ -19,10 +19,11 @@ room, **Special**. Condition is mechanical condition, not combat HP. Coolant
 temperature remains a separate engine reading. Tap the gauges or **CAR** for
 larger readable values; unavailable or stale values show a dash.
 
-The center head unit has **NAV**, **RADIO** and **CAR**. On phones these open
-the full GPS, radio and vehicle pages. Larger projected screens can also show
-the current readout. Map/radio and
-steering fallbacks remain available if their physical targets leave the view.
+The center head unit has **NAV**, **RADIO** and **CAR**. On a phone, tap
+the screen to open the selected page. The small radio screen shows the
+station, track title and playback state. Tap it for the full title, artist,
+both knobs and the row of buttons above the catalog. When the screen is
+large enough, the three tabs also work directly on the dash.
 Instrument settings retain the integrated-view and center-console switches.
 An explicitly saved camera profile takes priority. To try the current fit,
 open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
@@ -32,6 +33,8 @@ and **Field of view**, then choose **Save view**.
 | --- | --- |
 | Right radio knob | Press for power. Turn or drag for volume. Switching off keeps your previous volume. |
 | Left radio knob | Press to play or pause. Turn for previous or next track. |
+| Below the left knob, top to bottom | Previous, play or pause, next. |
+| Below the right knob, top to bottom | Mute, open the catalog, show navigation on the dash. |
 | Cluster buttons, top to bottom | Change mph/km/h, start/stop/clear the current trip, cycle brightness. |
 | Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
 | Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
@@ -49,9 +52,10 @@ The green **VSC SPORT** lamp lights when the car confirms Sport mode.
 Tap the cluster to check the exact readings and the full analog instruments.
 Tap the three pods above the center vents for the expanded vehicle page.
 
-In either transmission mode the right hand normally rests on the shift knob
-in a forward gear. The driver changes grip and sometimes uses both hands.
-Turning, braking and using the handbrake take priority.
+In both transmission modes the right hand starts on the shift knob and
+stays there through turns, braking and changes of view. The left palm rolls
+on the rim as the wheel turns. The driver varies the grip while cruising and
+reaches directly from the knob to the handbrake when pulling it.
 
 Lower the driver window and cruise straight at 15 km/h or faster. After
 about two seconds, the driver rests the left forearm on the sill while the

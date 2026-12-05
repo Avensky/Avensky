@@ -2,7 +2,7 @@ import { Bone, MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../game/characters/garageEmotes";
 import type { GarageStation } from "../../game/preview/garageStations";
 import { applyBrzWheelCenter, brzWheelScale } from "../cockpit/brzWheelPosition";
-import { driverSteeringAngle } from "./driverSteering";
+import { driverPalmGrip, driverSteeringAngle } from "./driverSteering";
 
 type HandPose = { reach: number; brakeGrip: number; knobStyle: number; windowRest: number };
 const RELEASE = [.10, .25, .30];
@@ -84,12 +84,15 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
   const lastKnob = new Vector3(), offset = new Vector3();
   const upper = new Vector3(), lower = new Vector3(), origin = new Vector3(), goal = new Vector3();
   let lastSteer = NaN, lastReach = 0, lastLift = 0, lastPeek = 0, lastWindow = 0, lastStyle = 0, lastBrakeGrip = 0;
+  let lastSingle = false;
   return {
     update(steer: number, hands?: HandPose, knob?: Vector3, lift = 0, peek = 0) {
       const reach = knob && hands ? hands.reach : 0, windowRest = hands?.windowRest ?? 0;
+      const single = Boolean((hands && knob) || windowRest);
       const knobStyle = reach && hands ? hands.knobStyle : 0, brakeGrip = reach && hands ? hands.brakeGrip : 0;
       if (knobStyle === lastStyle && brakeGrip === lastBrakeGrip && windowRest === lastWindow && steer === lastSteer &&
-        peek === lastPeek && lift === lastLift && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
+        single === lastSingle && peek === lastPeek && lift === lastLift && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
+      lastSingle = single;
       lastStyle = knobStyle; lastBrakeGrip = brakeGrip;
       lastWindow = windowRest; lastSteer = steer; lastReach = reach; lastLift = lift; lastPeek = peek;
       applyBrzWheelCenter(center, lift);
@@ -97,10 +100,11 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
       if (knob && reach) lastKnob.copy(knob);
       source.updateWorldMatrix(true, false);
       source.getWorldQuaternion(sourceRotation);
+      const palm = single ? driverPalmGrip(steer) : undefined;
       for (const { shoulder, elbow, hand, rig, side, handSide, rest, palmReach, fingers } of arms) {
         shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
         fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));
-        const pose = driverWheelGrip(steer, handSide);
+        const pose = palm ?? driverWheelGrip(steer, handSide);
         const lowered = side * peek > 0 ? peek * (side < 0 ? 1 - reach : 1) : 0;
         turn.setFromAxisAngle(axis, pose.angle + lowered);
         // Nine-and-three keeps both forearms below the central instruments at
@@ -116,6 +120,16 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         grip.copy(radial).multiplyScalar(gripRadius).add(center).addScaledVector(axis, .025 * release);
         direction.set(-side * .11, -.04, .99).applyQuaternion(turn).projectOnPlane(radial).normalize();
         normal.copy(radial).negate();
+        // Roll around the rim, keeping a constant knuckle stand-off. Push
+        // with the palm on the upstroke and hook just under the lip on the
+        // downstroke so the wrist stays in line with the lower arm.
+        const roll = (palm?.roll ?? 0) * (1 - shift) * (1 - lean) * (side * pose.angle > 0 ? -.20 : 1);
+        if (roll) {
+          turn.setFromAxisAngle(offset.crossVectors(radial, axis), roll);
+          direction.applyQuaternion(turn);
+          normal.applyQuaternion(turn);
+          grip.addScaledVector(radial, -.036).addScaledVector(normal, -.036);
+        }
         if (shift && knob) {
           grip.lerp(knob, shift);
           // Pivot the entire palm around the center of the 62 mm cap.
@@ -173,7 +187,7 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
             : name === "pinky" || name === "ring" ? Math.max(0, -knobStyle) : 0;
           const bend = name === "thumb" ? .10 : RELEASE[segment];
           const open = shift * (1 - brakeGrip) * (KNOB_FINGERS[name][segment] + relax * .23);
-          joint.rotateOnAxis(axis, -(Math.max(release, 1.9 * lean) * bend + open));
+          joint.rotateOnAxis(axis, -(Math.max(release, 1.9 * lean, 1.5 * Math.abs(roll)) * bend + open));
         }
       }
       root.updateWorldMatrix(true, true);

@@ -18,6 +18,7 @@ import { CockpitPanel } from "../src/ui/Cockpit/CockpitPanel";
 import { useNetworkStore as network, type VehicleColliderShape, type WheelId, type WheelSnapshot } from "../src/store/session/networkStore";
 import { useGameStore as game } from "../src/store/presentation/gameStore";
 import { useUIStore as ui } from "../src/store/menus/uiStore";
+import { unpackCockpit } from "../src/store/input/protocol/cockpitMasks";
 import { useInputStore as input } from "../src/store/input/inputStore";
 import { useDebugViewStore as debug } from "../src/store/presentation/debugViewStore";
 import { usePreferencesStore as prefs } from "../src/store/preferences/preferencesStore";
@@ -132,8 +133,16 @@ function Actor() {
     source.position.add(offset.applyQuaternion(source.quaternion));
     source.updateMatrixWorld(true);
   }, -20);
-  useFrame(state => seat?.update(game.getState().camera === "FIRST_PERSON",
-    sampleDriverSteering(entity.id, "brz", input.getState().input.steer, state.clock.elapsedTime)), -10);
+  useFrame((state, delta) => {
+    const { steer, throttle, brake, handbrake } = input.getState().input;
+    const controls = unpackCockpit(entity.cockpit_mask);
+    seat?.update(game.getState().camera === "FIRST_PERSON",
+      sampleDriverSteering(entity.id, "brz", steer, state.clock.elapsedTime), {
+        automatic: controls.automatic, gear: entity.gear, speedKph: entity.speed * 3.6,
+        throttle, brake, handbrake, parking: controls.parkingStrength / 3, delta,
+        reducedMotion: prefs.getState().reducedMotion,
+      });
+  }, -10);
   return <primitive object={source} />;
 }
 function Scene() {

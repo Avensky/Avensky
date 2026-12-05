@@ -101,6 +101,34 @@ function setup(t, { extraPods = [], withBounds = true } = {}) {
   return { root, camera, frame, size, parent, dial, pod, pose, check, projected, detail };
 }
 
+test("radio glass follows the screen independently of gauge settings and disappears on tab or view changes", t => {
+  const { root, camera, parent, size, projected } = setup(t);
+  const screen = face(.07, -.08, .74, .67);
+  const detail = prepareBrzInstrumentDetail(undefined, [], screen);
+  t.after(() => detail.dispose());
+  const draw = (radio, driver = true) => {
+    detail.project(root, camera, size, driver, false, radio);
+    detail.showRadio(parent);
+  };
+  draw(true);
+  const panel = projected(screen), style = screen.canvas.style;
+  assert.equal(style.display, "block");
+  const expected = unitSquareMatrix(panel.transform, panel.width, panel.height);
+  unitSquareMatrix(style.transform, parseFloat(style.width), parseFloat(style.height))
+    .forEach((entry, i) => near(entry, expected[i]));
+  screen.writes.length = 0;
+  draw(true);
+  assert.deepEqual(screen.writes, []);
+  draw(false);
+  assert.equal(style.display, "none");
+  draw(true);
+  assert.equal(style.display, "block");
+  draw(true, false);
+  assert.equal(style.display, "none");
+  detail.dispose();
+  assert.equal(parent.children.size, 0);
+});
+
 test("unchanged instrument glass and a camera moving with the chassis cause no further style writes", t => {
   const { camera, frame, size, dial, pod, pose, check } = setup(t);
   assert.equal(frame(), true);

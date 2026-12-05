@@ -109,7 +109,7 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
     if (sill) sill.occupied = Boolean(pose?.windowRest);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive), drive?.automatic === false);
-    if (steering?.update(steer, pose, grip, lift, peek) && rim && station.kind === "wheel") {
+    if (steering?.update(steer, drive ? pose : undefined, grip, lift, peek) && rim && station.kind === "wheel") {
       applyBrzWheelCenter(rim, lift);
       wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1, pose?.windowRest);
     }
