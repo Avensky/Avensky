@@ -173,3 +173,21 @@ export function summarizeDrawScheduler(rows, { rendererPid, callback }) {
     explicitThrottledDeadlines: otherTracks ? null : throttled.length
   };
 }
+
+// The reporter timestamp can fall just inside the native submission. The shared
+// draw scope and originating source frame identify it across clock rounding.
+export function findPresentedSubmission(rows, frame) {
+  const anchor = frame.displayAnchor, origin = frame.originatingMainFrame;
+  if (frame.status !== 'matched-pipeline' || origin?.status !== 'matched-originating-main-frame' ||
+      !safe(origin.sourceFrameNumber) || !Number.isFinite(anchor?.submissionUs) || !Number.isFinite(anchor.feedbackUs))
+    return { status: 'no-identified-originating-camera-frame' };
+  const onThread = rows.filter(e => e.pid === anchor.rendererPid && e.tid === anchor.rendererTid);
+  const draw = only(onThread.filter(e => e.name === mainName && contains(e, anchor.submissionUs)));
+  if (!draw) return { status: 'no-unique-submitting-renderer-draw' };
+  const prepare = only(onThread.filter(e => e.name === 'LayerTreeHostImpl::PrepareToDraw' && fits(draw, e)));
+  const submit = only(onThread.filter(e => e.name === submitStep && fits(draw, e)));
+  if (!submit || !prepare || prepare.sourceFrameNumber !== origin.sourceFrameNumber || prepare.ts > submit.ts)
+    return { status: 'no-unique-submission-for-originating-source-frame' };
+  return { status: 'matched-renderer-submission', pid: draw.pid, tid: draw.tid, submitUs: submit.ts,
+    feedbackUs: anchor.feedbackUs };
+}

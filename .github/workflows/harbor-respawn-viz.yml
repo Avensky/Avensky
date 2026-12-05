@@ -1,0 +1,106 @@
+name: Harbor respawn and impact display audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/harbor-respawn-viz.yml'
+      - 'frontend/previews/world-entry-audit.tsx'
+      - 'frontend/scripts/harbor-respawn.mjs'
+      - 'frontend/scripts/*viz*.mjs'
+      - 'frontend/scripts/harbor-draw-*.mjs'
+      - 'frontend/scripts/audit-world-entry.mjs'
+      - 'frontend/scripts/touch-orbit.mjs'
+      - 'frontend/scripts/orbit-presentation.mjs'
+      - 'frontend/scripts/changed-frame-pipeline.mjs'
+      - 'frontend/tests/world-entry-harbor-respawn.test.mjs'
+      - 'frontend/tests/*respawn*viz*.test.mjs'
+      - 'frontend/tests/*viz*display*.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-respawn-viz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the real Harbor fixture assets
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.AUDIT_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the fixture and pinned browser
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          git lfs checkout "${files[@]}"
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          node "$RUNNER_TEMP/visual-tools/node_modules/playwright/cli.js" install --with-deps chromium
+
+      - name: Verify respawn, draw and display measurements
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/world-entry-draw-scheduler-comparison.test.mjs tests/world-entry-harbor-*.test.mjs tests/world-entry-visual-comparison.test.mjs tests/world-entry-respawn-viz-comparison.test.mjs
+
+      - name: Trace impact, settled wreck and confirmed respawn in two fresh browsers
+        run: |
+          root="$RUNNER_TEMP/harbor-respawn-viz"
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          runner=(
+            node frontend/scripts/audit-world-entry.mjs --road-models --verify-production-ref "$AUDIT_HEAD"
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          )
+          "${runner[@]}" --build-only --output "$root/build"
+          reports=()
+          for arm in paired-1 paired-2; do
+            output="$root/$arm"
+            mkdir -p "$output"
+            cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+            "${runner[@]}" --reuse-build --output "$output" --playwright-module "$playwright/index.mjs" --chromium "$binary" \
+              --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --visual-state-audit --draw-scheduler-audit --respawn-viz-audit \
+              --dpr 0.5 --asset-delay 1800 --no-screenshots
+            reports+=("$output/touch-orbit.json")
+          done
+          node frontend/scripts/compare-respawn-viz.mjs --json-output "$root/comparison.json" "${reports[@]}" \
+            | tee "$root/comparison.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve comparison and sanitized browser measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-respawn-viz-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-respawn-viz/comparison.md
+            ${{ runner.temp }}/harbor-respawn-viz/comparison.json
+            ${{ runner.temp }}/harbor-respawn-viz/*/touch-orbit.json
+            ${{ runner.temp }}/harbor-respawn-viz/*/touch-orbit-partial.json
+            ${{ runner.temp }}/harbor-respawn-viz/build/build-provenance.json
+          if-no-files-found: warn

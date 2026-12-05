@@ -45,7 +45,7 @@ export function summarizeDrawAck(rows, mojoFlows, window) {
   const draw = only(rows.filter(e => e.name === 'Display::DrawAndSwap' && sameThread(e, sender) && encloses(e, sender.ts)));
   const aggregate = only(rows.filter(e => e.name === 'surface aggregation' && sameThread(e, sender) && encloses(e, sender.ts)));
   const vizReceive = previous.vizReceiveUs;
-  return { ...evidence, status: 'matched-ack-message-flow', sendUs: sender.ts,
+  return { ...evidence, status: 'matched-ack-message-flow', sendUs: sender.ts, senderTid: sender.tid,
     sendToReceiveMs: deltaMs(sender.ts, receiver.ts), activationToSendMs: deltaMs(window.activationUs, sender.ts),
     senderIsVizCompositor: viz, sentDuringDisplayDraw: Boolean(draw), sentDuringSurfaceAggregation: Boolean(aggregate),
     displayDrawStartUs: draw?.ts ?? null, displayDrawToSendMs: draw ? deltaMs(draw.ts, sender.ts) : null,
