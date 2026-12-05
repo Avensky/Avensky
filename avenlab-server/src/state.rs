@@ -124,6 +124,8 @@ pub struct ServerTiming {
 #[derive(Debug, Clone, Serialize)]
 pub struct PhysicsSnapshot<'a> {
     pub match_state: Option<&'a crate::ctf::CtfView>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub storm_works: Option<&'a crate::physics::storm_works::Site>,
     pub asset_health: &'a HashMap<String,f32>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub drawbridge: Option<&'a crate::harbor::BridgeMotion>,
@@ -723,6 +725,7 @@ impl SharedGameState {
             tick_dt_s: SIMULATION_DT,
             entities: entities_out,
             asset_health: &physics.asset_health,
+            storm_works: physics.works.site.as_ref(),
             drawbridge: physics.bridge_motion.as_ref(),
         }
     }

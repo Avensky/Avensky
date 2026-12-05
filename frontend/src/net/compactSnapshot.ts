@@ -33,8 +33,11 @@ export function decodeCompactSnapshot(message: unknown) {
     const version = wire.version;
     if (wire?.type !== 'snapshot_compact' || !isSnapshotVersion(version) || !Number.isSafeInteger(wire.world_id)) return null;
     const data = unpack(['tick','simulation_time_s','tick_dt_s','entities','match_state','asset_health','server_timing'], wire.data);
-    if(isWireObject(data.server_timing) && data.server_timing.drawbridge) {
-      const {drawbridge,...timing}=data.server_timing;data.drawbridge=drawbridge;data.server_timing=timing;
+    if(isWireObject(data.server_timing) && (data.server_timing.drawbridge || data.server_timing.storm_works)) {
+      const {drawbridge,storm_works,...timing}=data.server_timing;
+      if (drawbridge) data.drawbridge=drawbridge;
+      if (storm_works) data.storm_works=storm_works;
+      data.server_timing=timing;
     }
     if (!Array.isArray(data.entities) || data.entities.length > 96) return null;
     const entities = data.entities.map((value: unknown) => {

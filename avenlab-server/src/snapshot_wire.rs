@@ -112,11 +112,12 @@ impl Compact for PhysicsEntitySnapshot<'_> {
 struct FrameMetadata<'a>{
     #[serde(flatten)] timing:&'a crate::state::ServerTiming,
     #[serde(skip_serializing_if="Option::is_none")] drawbridge:Option<&'a crate::harbor::BridgeMotion>,
+    #[serde(skip_serializing_if="Option::is_none")] storm_works:Option<&'a crate::physics::storm_works::Site>,
 }
 impl Compact for PhysicsSnapshot<'_> {
     fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{timing:self.server_timing,drawbridge:self.drawbridge})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

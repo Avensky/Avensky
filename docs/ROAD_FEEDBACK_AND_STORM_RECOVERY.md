@@ -55,7 +55,35 @@ mass and vertical speed. It affects road cars on admitted routes. A single
 instanced mesh carries 36 visual fragments close to the funnel. Reduced
 motion disables them. They have no colliders or independent damage.
 
-## Next milestone for service crews
+## Temporary storm closures
+
+On Harbor Loop drive along South Shoreline Avenue near X −244, Z −262.6.
+Use the inland lanes to pass. The tornado lifts at 17:22 on the repeating
+20-minute simulation clock. A warning and scattered debris appear at that
+point. The server waits seven seconds, then requires three uninterrupted
+seconds without a vehicle in or approaching the closure. A vehicle projected
+to enter in the next 1.5 seconds delays dispatch. The crew skips the job if
+traffic prevents placement within one minute. World Builder crossings use
+one side of the admitted strip at its actual elevation. No new map data is
+required. Reversing the crossing also reverses the work zone.
+
+The physical closure is 26 by 6.4 metres. On a clear road the first crew
+starts at 17:32. Two animated workers clear rubble for 32 seconds, repair
+the surface for 45 seconds, then inspect for 13 seconds. The asphalt patch
+only appears on pavement. Barriers, service truck and crew clear together
+when the server retires the temporary collider. The other side stays open.
+Nearby road drivers get an advance warning. Late arrivals use the current
+snapshot and start time. Reduced motion keeps the lights steady and freezes
+tool movement. Test both approaches and observe the reopening at 19:02
+when the site was clear on arrival.
+
+This first pass stages debris and surface damage on a schedule. It does
+not overwrite saved layouts, reset unrelated rail damage, persist orders
+across restarts, simulate crew travel, or redirect navigation and races.
+The truck and workers share the work-zone collider. The crew uses simple
+instanced figures. Detailed worker models and physical device review remain open.
+
+## Next milestone for persistent infrastructure repairs
 
 1. Record a damaged rail as a server work order keyed by world, map revision,
    road level, lane and panel ID. Merge repeated hits. Never mutate the

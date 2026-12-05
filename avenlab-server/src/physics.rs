@@ -60,7 +60,11 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     Some(RoadsideTarget { hp, fixture: default_hp.is_some() })
 }
 
+#[path = "storm_works.rs"]
+pub(crate) mod storm_works;
+
 pub struct PhysicsWorld {
+    pub(crate) works: storm_works::Works,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
     pub tire_thermals: bool,
@@ -152,6 +156,7 @@ impl PhysicsWorld {
             crate::world::rails::expand(Arc::make_mut(&mut map).authored_layout.as_mut().unwrap());
         }
         self.map_revision.take();
+        self.clear_storm_works();
         self.land_tornado = false;
         self.drawbridges.clear();
         self.bridge_tick=0;
@@ -738,6 +743,7 @@ impl PhysicsWorld {
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
             land_tornado: false,
+            works: Default::default(),
             map_json: Default::default(),
             map_revision: Default::default(),
             source_map: None,
@@ -1586,6 +1592,7 @@ impl PhysicsWorld {
             return;
         }
 
+        self.service_storm_works();
         // Sample after respawn/service refills, before Ram and engine costs.
         // Manual service and chassis changes happen outside step and cannot be
         // mistaken for gameplay fuel gained or consumed.

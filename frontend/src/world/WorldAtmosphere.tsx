@@ -1,3 +1,4 @@
+import { StormWorks } from "./StormWorksScene";
 import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Color, Fog, type Points, type BufferGeometry, type PointsMaterial, type Group, type DirectionalLight, type HemisphereLight } from "three";
@@ -172,6 +173,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       <LandTornado />
       <Waterspout />
     </group>
+    <StormWorks />
     <WorldRain rainRef={precipitation} />
     <WeatherAmbience submerged={submergedRef} thunderGain={thunderGain} />
     <StormLightning submerged={submergedRef} flash={flash} thunderGain={thunderGain} />
