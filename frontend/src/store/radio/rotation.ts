@@ -11,6 +11,7 @@ export function songRotation<T extends { id: string; artist: string }>(
   const favorites = pool.filter(t => ratings[t.id]?.mine === 1);
   const remaining = [...pool];
   if (pool.length > 2 && favorites.length < pool.length) remaining.push(...favorites);
+  const bonus = new Set(remaining.length > pool.length ? favorites : []);
   const result: T[] = [];
   while (remaining.length) {
     const last = result.at(-1) ?? previous;
@@ -20,10 +21,11 @@ export function songRotation<T extends { id: string; artist: string }>(
     const fresh = choices.filter(t => t.artist !== last?.artist);
     const candidates = fresh.length ? fresh : choices;
     // Place bonus copies early enough that one cannot get stranded at the end.
-    const doubles = candidates.filter(t => remaining.indexOf(t) !== remaining.lastIndexOf(t));
+    const doubles = candidates.filter(t => bonus.has(t));
     const draw = doubles.length ? doubles : candidates;
     const next = draw[Math.floor(Math.random() * draw.length)];
     if (next.id !== last?.id || pool.length === 1) result.push(next);
+    bonus.delete(next);
     remaining.splice(remaining.indexOf(next), 1);
   }
   return result;
