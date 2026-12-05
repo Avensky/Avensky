@@ -370,5 +370,125 @@
     "url": "radio-originals/ferry-interval.mp3",
     "bytes": 699497,
     "sha256": "cc39a5599e5f8bf060fa2c4292d2ca5f4f9ad7e3e65866fd2c60c1a6f6f5c9b5"
+  },
+  {
+    "file": "maou-46-yoake-no-highway-7052b2ecb46d.mp3",
+    "url": "https://maou.audio/dl/46_yoake_no_highway/maou_46_yoake_no_highway.mp3",
+    "sha256": "7052b2ecb46db6bcb0faf5613e0c1325335b18edc7d09a41a1b7acef8be4ec0c",
+    "bytes": 4379294
+  },
+  {
+    "file": "maou-44-hikari-trigger-e0d36aa09aa4.mp3",
+    "url": "https://maou.audio/dl/44_hikari_trigger/maou_44_hikari_trigger.mp3",
+    "sha256": "e0d36aa09aa41f5ffa7d105a2fe959ab6ffd8765b11f330ee4669ec660d7179e",
+    "bytes": 5462901
+  },
+  {
+    "file": "maou-19-12345-06d142cdbf5d.mp3",
+    "url": "https://maou.audio/dl/19_12345/maou_19_12345.mp3",
+    "sha256": "06d142cdbf5db067b434b2cc4bad1449eb4cbd776bb55245bb27feab973558ce",
+    "bytes": 5740420
+  },
+  {
+    "file": "maou-28-karenai-hana-1e000c2dddda.mp3",
+    "url": "https://maou.audio/dl/28_karenai_hana/maou_28_karenai_hana.mp3",
+    "sha256": "1e000c2ddddae8f46a0a5ba8fe07be7e28b1bc0f9c544048794aeec8e68c23a9",
+    "bytes": 4263174
+  },
+  {
+    "file": "maou-15-still-0fbe9a468de2.mp3",
+    "url": "https://maou.audio/dl/15_still/maou_15_still.mp3",
+    "sha256": "0fbe9a468de24ce0e4ead9272747d6fc2f8f5ce275be3ce89a9e15a3149e1c34",
+    "bytes": 7467732
+  },
+  {
+    "file": "maou-23-rengoku-serenade-81f28f769508.mp3",
+    "url": "https://maou.audio/dl/23_rengoku_serenade/maou_23_rengoku_serenade.mp3",
+    "sha256": "81f28f769508c51753312e2afa953dfa6b4545159fa616ec62a0e0169ec862d0",
+    "bytes": 7201353
+  },
+  {
+    "file": "maou-32-tokimeki-labyrinth-4d2052d504d8.mp3",
+    "url": "https://maou.audio/dl/32_tokimeki_labyrinth/maou_32_tokimeki_labyrinth.mp3",
+    "sha256": "4d2052d504d8f9852f92ec4e08003cdfa7f388e30edaecea6d3ab6597362bf63",
+    "bytes": 5660046
+  },
+  {
+    "file": "maou-47-gaia-ff811fb1b079.mp3",
+    "url": "https://maou.audio/dl/47_gaia/maou_47_gaia.mp3",
+    "sha256": "ff811fb1b0795bd6d3c4684965a010712e34702dfb462fda2bb86f4c9d12f2f1",
+    "bytes": 4430630
+  },
+  {
+    "file": "maou-14-shining-star-d4564f1044ea.mp3",
+    "url": "https://maou.audio/dl/14_shining_star/maou_14_shining_star.mp3",
+    "sha256": "d4564f1044ea6cb76c53a001817551edb598473940e2a8e156e82220f85b4b42",
+    "bytes": 5531112
+  },
+  {
+    "file": "maou-08-burning-heart-c570096e82d7.mp3",
+    "url": "https://maou.audio/dl/08_burning_heart/maou_08_burning_heart.mp3",
+    "sha256": "c570096e82d7238c060353c80aa3db7be391a218b19aede9fd0ae4384cf5a1b3",
+    "bytes": 6249384
+  },
+  {
+    "file": "maou-05-halzion-ee51767e4384.mp3",
+    "url": "https://maou.audio/dl/05_halzion/maou_05_halzion.mp3",
+    "sha256": "ee51767e438483f98376cd6ceeedea94ef4a77b47094d4d2c4f9cdfd981ea402",
+    "bytes": 6000912
+  },
+  {
+    "file": "maou-04-tsuki-to-okami-796659ca368c.mp3",
+    "url": "https://maou.audio/dl/04_tsuki_to_okami/maou_04_tsuki_to_okami.mp3",
+    "sha256": "796659ca368c2348ec38c0f098001a1a6bf6785ec48387adb142d0aef9b5425b",
+    "bytes": 5299866
+  },
+  {
+    "file": "maou-43-sunshine-smile-1005106fecfd.mp3",
+    "url": "https://maou.audio/dl/43_sunshine_smile/maou_43_sunshine_smile.mp3",
+    "sha256": "1005106fecfd91b8957e846888d20e7081f8054902deed04e1d3e4a6cfb08f28",
+    "bytes": 3828902
+  },
+  {
+    "file": "adeline-xintiaodeshengyin-98bd92027fa5.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/sf9OrqWM3hfmb3h1eXNA1xmJ7jhWXNf0UGb67I0g.mp3",
+    "sha256": "98bd92027fa5960ae9c6b8a7eff1959cfcbeb188753ee88ebf6843cf98b572d3",
+    "bytes": 5592496
+  },
+  {
+    "file": "adeline-jijingdeyekong-c17ddaa27f78.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/alqXUua9YAS4WYGFI6fAbmbjRgHQpU2UxaAe2oK6.mp3",
+    "sha256": "c17ddaa27f78df0c633a4f9e53cff78bf1935b9270922943728f74b14079d534",
+    "bytes": 3624241
+  },
+  {
+    "file": "adeline-nishiwodexingchen-837a339e3a2a.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/JQMwRRMVhbykcolA9CjNJf9v3FmQtkw4V3t6N4R5.mp3",
+    "sha256": "837a339e3a2a541d721e14998b0ab1afff0b6bfd11000848d5281dce7d209516",
+    "bytes": 6121212
+  },
+  {
+    "file": "adeline-zainilikaihou-69a1521f2086.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/yojNDCA25qveaICWv934A6lSbqR9AeAutPiOaNXc.mp3",
+    "sha256": "69a1521f20861379ec1b69eda07c8ce8aeafd93c91c1c9bced54536ada0b3b9c",
+    "bytes": 6337277
+  },
+  {
+    "file": "love-frequency-1aa2f6330a9e.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/Lb8EL6OSkLZCPhh521dZ9hnuO54B7wXpGAj2lT9n.mp3",
+    "sha256": "1aa2f6330a9e5f6fa16479367c24fe6786dfb0480fd3fbf842900c926243b433",
+    "bytes": 5376356
+  },
+  {
+    "file": "avantist-veneno-5a7c0c3630f5.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/fnP2kWX8lqKVmXnZaxAThBdGybqy5mRdNRcrEooI.mp3",
+    "sha256": "5a7c0c3630f5c05eb73296db3f54d83253bc760e0fd903b318619550a95418c4",
+    "bytes": 1735614
+  },
+  {
+    "file": "avantist-solita-soledad-f37a4d90699c.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/udurNkXST34LyZ5LUj4gKYZ94dVKn6CTyehf2f2x.mp3",
+    "sha256": "f37a4d90699c622bccc9fea93d696ce9791dbc9d77ed78226e04a398eed9d3f7",
+    "bytes": 6726054
   }
 ]

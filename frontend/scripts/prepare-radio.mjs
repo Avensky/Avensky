@@ -27,12 +27,13 @@ export async function prepareRadio() {
     throw new Error("Radio catalog and audio sources must reference the same unique tracks");
   }
 
+  const maou = /^https:\/\/maou\.audio\/dl\/([a-z0-9_]+)\/maou_\1\.mp3$/;
   for (const entry of media) {
     if (!/^[a-z0-9-]+-[a-f0-9]{12}\.(mp3|m4a)$/.test(entry.file) ||
         !/^[a-f0-9]{64}$/.test(entry.sha256) ||
         !entry.file.includes("-" + entry.sha256.slice(0, 12) + ".") ||
         !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 ||
-        (!/^radio-originals\/[a-z0-9-]+\.mp3$/.test(entry.url) &&
+        (!maou.test(entry.url) && !/^radio-originals\/[a-z0-9-]+\.mp3$/.test(entry.url) &&
          !/^https:\/\/(?:wsos\.app\/media\/music\/[a-z0-9-]+\.m4a|files\.freemusicarchive\.org\/storage-freemusicarchive-org\/tracks\/[A-Za-z0-9_./-]+\.mp3)$/.test(entry.url))) {
       throw new Error(`Invalid radio source: ${entry.file}`);
     }
@@ -49,7 +50,9 @@ export async function prepareRadio() {
         if (entry.url.startsWith("radio-originals/")) {
           await copyFile(new URL(entry.url, manifest), temporary);
         } else {
-          await curl("curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+          // Maou Audio links each original download to its public song page.
+          const song = maou.exec(entry.url)?.[1];
+          await curl("curl", [...(song ? ["--referer", `https://maou.audio/${song}/`] : []), "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
             "--proto-redir", "=https", "--retry", "2", "--connect-timeout", "10", "--max-time", "90",
             "--max-filesize", String(entry.bytes), "--output", fileURLToPath(temporary), entry.url]);
         }

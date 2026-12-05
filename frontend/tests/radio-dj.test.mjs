@@ -184,7 +184,8 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.equal(new Set(ads.map(a => a.speaker)).size, 50);
       assert.deepEqual(commercial(500), ads[0]);
       for (const [station, { series }] of Object.entries(shows)) {
-        assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length, 2);
+        assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length,
+          ({ "midnight-pass": 15, "neon-seoul": 3 })[station] ?? 2);
         const program = djProgram(station, "test-" + station);
         const next = () => program.next().value;
         assert.ok(next().text);

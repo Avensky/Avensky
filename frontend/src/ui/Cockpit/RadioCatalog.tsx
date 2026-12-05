@@ -2,6 +2,19 @@ import { useMemo, useState } from "react";
 import { playRadioStation, radioStations, tuneRadioStation, useRadioStore } from "../../store/radio/radioStore";
 import { REVIEW_ID, isPreview, previewNumber } from "../../store/radio/review";
 
+import { useCabinTime } from "../../store/telemetry/cabinClock";
+import { scheduleAt } from "../../store/radio/schedule";
+
+function StationSchedule({ id }: { id: string | null }) {
+  useCabinTime();
+  if (!id || id === REVIEW_ID) return null;
+  const block = scheduleAt(new Date().getHours(), id);
+  return <div className="catalog-schedule">
+    <strong>On air · {block.name}</strong>
+    <span>{String(block.nextHour).padStart(2, "0")}:00 · {block.next}</span>
+  </div>;
+}
+
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const pageSize = 24;
 
@@ -26,6 +39,7 @@ export function RadioCatalog() {
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const tuned = useRadioStore(s => s.stationId);
   const current = useRadioStore(s => s.credits?.id);
   const previews = rows.filter(row => row.preview).length;
   const terms = normalize(query.trim()).split(/\s+/);
@@ -43,6 +57,7 @@ export function RadioCatalog() {
       </select>
       <button type="button" disabled={!stationId} onClick={() => void playRadioStation(stationId)}>Tune in</button>
     </div>
+    <StationSchedule id={stationId || tuned} />
     <div className="catalog-filters">
       {["All", "Full tracks", "Previews"].slice(0, previews ? 3 : 2).map((name, i) =>
         <button type="button" key={name} aria-pressed={filter === name}

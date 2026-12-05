@@ -293,3 +293,12 @@
   color: var(--app-text,#dbf6ff); background: var(--app-raised,#142d36);
   border: 1px solid var(--app-border,#525b65);
 }
+.radio-catalog .catalog-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: #8cecff;
+}
+.radio-catalog .catalog-schedule span { color: #d3e3ee; }

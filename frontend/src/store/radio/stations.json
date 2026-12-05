@@ -659,6 +659,17 @@
         "production": "Code-composed and synthesized for Avensky",
         "content": "Instrumental",
         "file": "glowstick-weather-3a636f3e8e16.mp3"
+      },
+      {
+        "id": "love-frequency",
+        "title": "사랑의 빈도",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/index.php/music/adeline-yeo-hp/single/-13/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "love-frequency-1aa2f6330a9e.mp3"
       }
     ]
   },
@@ -688,6 +699,162 @@
         "production": "Code-composed and synthesized for Avensky",
         "content": "Instrumental",
         "file": "bay-route-express-3500cce9e2d5.mp3"
+      },
+      {
+        "id": "maou-46-yoake-no-highway",
+        "title": "夜明けのHighway",
+        "artist": "キクチマリコ",
+        "source": "https://maou.audio/46_yoake_no_highway/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-46-yoake-no-highway-7052b2ecb46d.mp3",
+        "credit": "キクチマリコ · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-44-hikari-trigger",
+        "title": "ヒカリトリガー",
+        "artist": "火ノ岡レイ",
+        "source": "https://maou.audio/44_hikari_trigger/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-44-hikari-trigger-e0d36aa09aa4.mp3",
+        "credit": "火ノ岡レイ · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-19-12345",
+        "title": "12345",
+        "artist": "Mary",
+        "source": "https://maou.audio/19_12345/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-19-12345-06d142cdbf5d.mp3",
+        "credit": "Mary · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-28-karenai-hana",
+        "title": "枯れない花",
+        "artist": "芹澤ミナミ",
+        "source": "https://maou.audio/28_karenai_hana/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-28-karenai-hana-1e000c2dddda.mp3",
+        "credit": "芹澤ミナミ · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-15-still",
+        "title": "still",
+        "artist": "KEI",
+        "source": "https://maou.audio/15_still/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-15-still-0fbe9a468de2.mp3",
+        "credit": "KEI · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-23-rengoku-serenade",
+        "title": "煉獄セレナーデ",
+        "artist": "Rosukey",
+        "source": "https://maou.audio/23_rengoku_serenade/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-23-rengoku-serenade-81f28f769508.mp3",
+        "credit": "Rosukey · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-32-tokimeki-labyrinth",
+        "title": "ときめき☆ラビリンス",
+        "artist": "うづほ",
+        "source": "https://maou.audio/32_tokimeki_labyrinth/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-32-tokimeki-labyrinth-4d2052d504d8.mp3",
+        "credit": "うづほ · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-47-gaia",
+        "title": "GAIA",
+        "artist": "KEI",
+        "source": "https://maou.audio/47_gaia/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-47-gaia-ff811fb1b079.mp3",
+        "credit": "KEI · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-14-shining-star",
+        "title": "シャイニングスター",
+        "artist": "詩歩",
+        "source": "https://maou.audio/14_shining_star/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-14-shining-star-d4564f1044ea.mp3",
+        "credit": "詩歩 · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-08-burning-heart",
+        "title": "Burning Heart",
+        "artist": "KEI",
+        "source": "https://maou.audio/08_burning_heart/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-08-burning-heart-c570096e82d7.mp3",
+        "credit": "KEI · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-05-halzion",
+        "title": "ハルジオン",
+        "artist": "KEI",
+        "source": "https://maou.audio/05_halzion/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-05-halzion-ee51767e4384.mp3",
+        "credit": "KEI · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-04-tsuki-to-okami",
+        "title": "月と狼",
+        "artist": "KEI",
+        "source": "https://maou.audio/04_tsuki_to_okami/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-04-tsuki-to-okami-796659ca368c.mp3",
+        "credit": "KEI · 音楽：魔王魂"
+      },
+      {
+        "id": "maou-43-sunshine-smile",
+        "title": "サンシャインスマイル",
+        "artist": "宇佐木そら",
+        "source": "https://maou.audio/43_sunshine_smile/",
+        "license": "Maou Audio",
+        "licenseUrl": "https://maou.audio/rule/",
+        "production": "Maou Audio vocal single",
+        "content": "Lyrics review pending",
+        "file": "maou-43-sunshine-smile-1005106fecfd.mp3",
+        "credit": "宇佐木そら · 音楽：魔王魂"
       }
     ]
   },
@@ -746,6 +913,86 @@
         "production": "Code-composed and synthesized for Avensky",
         "content": "Instrumental",
         "file": "ferry-interval-cc39a5599e5f.mp3"
+      }
+    ]
+  },
+  {
+    "id": "moonlight",
+    "label": "Mandopop",
+    "name": "月光 FM 98.6",
+    "tracks": [
+      {
+        "id": "adeline-xintiaodeshengyin",
+        "title": "心跳的声音",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "adeline-xintiaodeshengyin-98bd92027fa5.mp3"
+      },
+      {
+        "id": "adeline-jijingdeyekong",
+        "title": "寂静的夜空",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/music/adeline-yeo-hp/single/jijingdeyekong/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "adeline-jijingdeyekong-c17ddaa27f78.mp3"
+      },
+      {
+        "id": "adeline-nishiwodexingchen",
+        "title": "你是我的星辰",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/index.php/music/adeline-yeo-hp/single/nishiwodexingchen/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "adeline-nishiwodexingchen-837a339e3a2a.mp3"
+      },
+      {
+        "id": "adeline-zainilikaihou",
+        "title": "在你离开后",
+        "artist": "Adeline Yeo (HP)",
+        "source": "https://freemusicarchive.org/music/adeline-yeo-hp/single/zainilikaihou/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "AI-generated in whole or part, per uploader",
+        "content": "Lyrics review pending",
+        "file": "adeline-zainilikaihou-69a1521f2086.mp3"
+      }
+    ]
+  },
+  {
+    "id": "ruido",
+    "label": "Rock latino",
+    "name": "Ruido 107.3",
+    "tracks": [
+      {
+        "id": "avantist-veneno",
+        "title": "Veneno",
+        "artist": "Avantist",
+        "source": "https://freemusicarchive.org/music/avantist/avantist/veneno/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Band recording",
+        "content": "Lyrics review pending",
+        "file": "avantist-veneno-5a7c0c3630f5.mp3"
+      },
+      {
+        "id": "avantist-solita-soledad",
+        "title": "Solita Soledad",
+        "artist": "Avantist",
+        "source": "https://freemusicarchive.org/index.php/music/avantist/avantist/solita-soledad/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Band recording",
+        "content": "Lyrics review pending",
+        "file": "avantist-solita-soledad-f37a4d90699c.mp3"
       }
     ]
   }
