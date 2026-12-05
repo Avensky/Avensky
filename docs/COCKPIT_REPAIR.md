@@ -203,6 +203,54 @@ close-up also matched their baseline images and placements. Use matching
 canvas acceleration settings within each comparison. Browser operation
 counts do not establish a frame-rate change on a physical phone.
 
+### Upper dashboard gauges and camera turns
+
+Compare the eight instrument replays above with `8ca2a47` using the same
+script in both trees. The two extra cases render only the real gauge
+assembly through Three.js. `pods-road` holds steady readings with two
+needles. `pods-turn` changes three readings at 20 Hz including the boost
+badge, rotates through both mirrors and returns. Each run used 180 frames
+at 844 × 390 in Chromium 158.0.8127.0, SwiftShader, low-end mode, one
+raster thread and software Canvas 2D.
+
+| Upper gauges only | Draws | Triangles | Canvas paints | Texture uploads |
+| --- | ---: | ---: | ---: | ---: |
+| Straight road | 3,060 → 1,260 | 704,520 → 704,520 | 3 → 3 | 3 → 3 |
+| Wide turn | 1,780 → 844 | 401,358 → 401,514 | 180 → 105 | 104 → 104 |
+
+The fixed housings and feet share one material batch and the rims share
+another. Trim the index ranges at both ends as the camera turns. An earlier
+three-batch experiment submitted 493,018 triangles during the turn. Retaining
+interior parts between visible ends now adds 156 triangles over baseline.
+The faces and needles remain independent. A padded box conservatively
+keeps partial faces active. Fully hidden paints fell from 80 to 2 and
+the latest reading appeared on return. Three.js already defers uploads.
+XR bypasses single-camera trimming and paint suppression.
+
+| Four instrument layers | Size writes | Placement + clip writes | Chromium layouts |
+| --- | ---: | ---: | ---: |
+| Head turn | 1,108 → 8 | 1,678 → 1,002 | 181 → 10 |
+| Mirror sweep | 618 → 8 | 951 → 585 | 118 → 18 |
+
+Each canvas keeps fixed local dimensions. A perspective matrix places it
+on the measured face. Ellipse radii preserve the old circular clip under
+the new transform. The totals include 428 clip assignments in the head
+turn and 248 in the sweep. The replay reads layout every frame and samples
+Chromium's LayoutCount before and after. Gameplay does no such reads.
+All eight checks matched on visible canvas artwork and submitted corners
+rounded to 0.01 CSS pixel. Browser bounds stayed within 0.06 CSS pixel
+of direct projection in the updated runs. A separate WebGL comparison
+sampled every fourth frame and the final frame of the wide turn. Across
+46 captures, three pixels differed by one channel level at most.
+These isolated counts leave full-scene compositing and phone FPS unmeasured.
+
+Run `npm --prefix frontend run typecheck` and, from `frontend`,
+`node --test --test-concurrency=1 tests/{brz-instrument-detail,cockpit-canvas-gauges,driver-cockpit,side-mirrors,cockpit-instruments,world-cockpit-controls}.test.mjs`.
+TypeScript and targeted ESLint passed. The local run passed 95 tests with
+four installed-model checks skipped. Coverage includes every batched vertex
+and index, camera-edge clipping, restored ranges, fresh readings, HUD
+blockers, mask boundaries, steering and touch ownership.
+
 ### Mirror refresh and visibility
 
 Each original side glass uses its own rear-facing lane camera. A projected

@@ -148,8 +148,15 @@ export function projectCockpitPanel(root: Object3D, camera: Camera, corners: rea
  * Only the cluster needs a valid scale measurement while hidden. */
 export function projectInstrumentGlass(clipFromModel: Matrix4, corners: readonly Vector3[],
   viewport: { width: number; height: number }, face: "cluster" | "pod") {
-  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face === "pod");
+  return projectPanel(clipFromModel, null, corners, viewport, noBlockers, face === "pod", instrumentGlassSize[face]);
 }
+
+// Only decorative layers use a stable local box. Input regions, blockers and
+// compact artwork thresholds always use the actual projected dimensions.
+export const instrumentGlassSize = {
+  cluster: { width: 512, height: 256 },
+  pod: { width: 96, height: 96 },
+} as const;
 
 const noBlockers: readonly CockpitRect[] = [];
 const hiddenPanel: CockpitRect = { x: 0, y: 0, width: 0, height: 0, visible: false };
@@ -159,7 +166,8 @@ const panelPoints = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
 const cornerOrder = [1, 0, 3, 2];
 
 function projectPanel(matrix: Matrix4, camera: Camera | null, corners: readonly Vector3[],
-  viewport: { width: number; height: number }, blocked: readonly CockpitRect[], visibleOnly: boolean): CockpitRect {
+  viewport: { width: number; height: number }, blocked: readonly CockpitRect[], visibleOnly: boolean,
+  local?: { width: number; height: number }): CockpitRect {
   if (corners.length !== 4) return { ...hiddenPanel };
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, inFront = true;
   for (const i of cornerOrder) {
@@ -185,7 +193,7 @@ function projectPanel(matrix: Matrix4, camera: Camera | null, corners: readonly 
     }
   }
   if (visibleOnly && !rect.visible) return hiddenPanel;
-  if (inFront && width >= 8 && height >= 8) rect.transform = panelTransform(panelPoints, width, height);
+  if (inFront && width >= 8 && height >= 8) rect.transform = panelTransform(panelPoints, local?.width ?? width, local?.height ?? height);
   rect.visible &&= Boolean(rect.transform);
   return rect;
 }

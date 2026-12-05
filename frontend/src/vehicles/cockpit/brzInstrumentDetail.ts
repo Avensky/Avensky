@@ -1,5 +1,5 @@
-import { Frustum, Matrix4, type Box3, type Camera, type Object3D, type Vector3 } from "three";
-import { cockpitBlockerRevision, projectInstrumentGlass, type CockpitRect } from "./cockpitProjection";
+import { Box3, Frustum, Matrix4, type Camera, type Object3D, type Vector3 } from "three";
+import { cockpitBlockerRevision, instrumentGlassSize, projectInstrumentGlass, type CockpitRect } from "./cockpitProjection";
 import { brzWheelLift } from "./brzWheelFit";
 
 type Face = { bounds?: Box3; canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
@@ -7,16 +7,24 @@ type Face = { bounds?: Box3; canvas: HTMLCanvasElement; corners: Vector3[]; mate
 // Only the flat glass inside the bezels. Leave the physical pointer sweep,
 // wheel, dash trim and pod housings in the depth-tested scene.
 const clusterGlass = "polygon(2% 54%, 6% 33%, 14% 23%, 30% 17%, 40% 6%, 50% 3%, 60% 6%, 70% 17%, 86% 23%, 94% 33%, 98% 54%, 96% 78%, 90% 91%, 70% 89%, 50% 88%, 30% 89%, 10% 91%, 4% 78%)";
-const podGlass = "circle(36% at 50% 50%)";
+// CSS circle percentages use the normalized diagonal of the old moving
+// box. Map that same circle to the fixed box before the perspective transform.
+function podGlass({ width, height }: CockpitRect) {
+  const radius = 36 * Math.hypot(width, height) / Math.SQRT2;
+  return `ellipse(${radius / width}% ${radius / height}% at 50% 50%)`;
+}
 
 // Present the very same texture canvas at display resolution when the 3D
 // buffer is undersampled. No extra scene pass, texture copy or hit target.
-function glass(face: Face, clip: string) {
+function glass(face: Face, kind: "cluster" | "pod") {
   const { canvas } = face;
   const style = canvas.style;
   canvas.setAttribute("aria-hidden", "true");
   style.cssText = "position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;display:none";
-  style.clipPath = clip;
+  const size = instrumentGlassSize[kind];
+  style.width = `${size.width}px`;
+  style.height = `${size.height}px`;
+  if (kind === "cluster") style.clipPath = clusterGlass;
   let lastGain = -1, shown = false;
   let applied: CockpitRect | undefined;
   return {
@@ -36,8 +44,8 @@ function glass(face: Face, clip: string) {
         lastGain = gain;
       }
       if (panel !== applied) {
-        if (panel.width !== applied?.width) style.width = `${panel.width}px`;
-        if (panel.height !== applied?.height) style.height = `${panel.height}px`;
+        if (kind === "pod" && (panel.width !== applied?.width || panel.height !== applied?.height))
+          style.clipPath = podGlass(panel);
         if (panel.transform !== applied?.transform) style.transform = panel.transform;
         applied = panel;
       }
@@ -58,17 +66,38 @@ function samePose(current: Matrix4, projected: Matrix4) {
 }
 
 export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Face[]) {
-  const dial = cluster && glass(cluster, clusterGlass);
-  const pods = gauges.map(face => glass(face, podGlass));
+  const dial = cluster && glass(cluster, "cluster");
+  const pods = gauges.map(face => glass(face, "pod"));
   const relative = new Matrix4(), previous = new Matrix4(), lens = new Matrix4();
   const clipFromModel = new Matrix4(), frustum = new Frustum();
-  let clusterInView = true;
+  const bounds = gauges.map(face => face.corners.length === 4
+    ? new Box3().setFromPoints(face.corners).expandByScalar(.001) : undefined);
+  let clusterInView = true, projectedCamera: Camera | undefined, frustumReady = false;
+  let poseRevision = 0;
+  function currentFrustum() {
+    if (!projectedCamera) return undefined;
+    if (!frustumReady) {
+      frustum.setFromProjectionMatrix(clipFromModel, projectedCamera.coordinateSystem, projectedCamera.reversedDepth);
+      frustumReady = true;
+    }
+    return frustum;
+  }
+  function inView(box: Box3 | undefined) {
+    return !box || (currentFrustum()?.intersectsBox(box) ?? true);
+  }
   let width = 0, height = 0, blockers = -1, compact = true;
   return {
+    get revision() { return poseRevision; },
+    get frustum() { return currentFrustum(); },
     get clusterInView() { return clusterInView; },
+    // Only queried on a changed reading. A hidden overlay can still have a
+    // visible physical face at the edge of the frame or under a HUD control.
+    podInView(index: number) { return pods[index]?.panel?.visible || inView(bounds[index]); },
     project(model: Object3D, camera: Camera, size: { width: number; height: number },
       driverView = true, showPods = true) {
       if (!driverView) {
+        if (projectedCamera) poseRevision++;
+        projectedCamera = undefined;
         clusterInView = true;
         if (dial) dial.panel = undefined;
         for (const pod of pods) pod.panel = undefined;
@@ -78,7 +107,10 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
       const revision = cockpitBlockerRevision();
       const changed = width !== size.width || height !== size.height || blockers !== revision ||
         !lens.equals(camera.projectionMatrix) || !samePose(relative, previous);
+      if (changed || !projectedCamera) poseRevision++;
+      projectedCamera = camera;
       if (changed) {
+        frustumReady = false;
         width = size.width; height = size.height; blockers = revision;
         previous.copy(relative); lens.copy(camera.projectionMatrix);
         clipFromModel.multiplyMatrices(lens, relative);
@@ -87,9 +119,7 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
         dial.panel = projectInstrumentGlass(clipFromModel, dial.corners, size, "cluster");
         // A clipped or HUD-covered glass overlay can still leave the real
         // mesh visible. Defer paint only when its full bounds miss the view.
-        clusterInView = dial.panel.visible || !cluster?.bounds ||
-          frustum.setFromProjectionMatrix(clipFromModel, camera.coordinateSystem, camera.reversedDepth)
-            .intersectsBox(cluster.bounds);
+        clusterInView = dial.panel.visible || inView(cluster?.bounds);
         // Hysteresis keeps road movement from switching the scale artwork.
         if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
       }

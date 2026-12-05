@@ -50,11 +50,12 @@ function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`);
 }
 
-function matrix(value) {
+function unitSquareMatrix(value, width, height) {
   assert.match(value, /^matrix3d\(.+\)$/);
   const entries = value.slice(9, -1).split(",").map(Number);
   assert.equal(entries.length, 16);
-  return entries;
+  // CSS uses column-major order. Include both perspective coefficients.
+  return entries.map((entry, i) => entry * (i < 4 ? width : i < 8 ? height : 1));
 }
 
 function setup(t, { extraPods = [], withBounds = true } = {}) {
@@ -82,12 +83,19 @@ function setup(t, { extraPods = [], withBounds = true } = {}) {
     const panel = projected(item), style = item.canvas.style;
     assert.ok(panel.visible);
     assert.equal(style.display, "block");
-    // Combining model, view and lens matrices changes floating-point rounding.
-    const expected = matrix(panel.transform);
-    matrix(style.transform).forEach((entry, i) => near(entry, expected[i]));
-    for (const dimension of ["width", "height"]) {
-      assert.match(style[dimension], /px$/);
-      near(Number(style[dimension].slice(0, -2)), panel[dimension]);
+    // The fixed box must map the same normalized artwork to the moving face.
+    assert.match(style.width, /^[1-9]\d*px$/);
+    assert.match(style.height, /^[1-9]\d*px$/);
+    const expected = unitSquareMatrix(panel.transform, panel.width, panel.height);
+    const actual = unitSquareMatrix(style.transform, parseFloat(style.width), parseFloat(style.height));
+    actual.forEach((entry, i) => near(entry, expected[i]));
+    if (item !== dial) {
+      const radii = /^ellipse\(([\d.]+)% ([\d.]+)% at 50% 50%\)$/.exec(style.clipPath);
+      assert.ok(radii, style.clipPath);
+      // Recover the old 36% CSS circle in the original pre-transform box.
+      const radius = .36 * Math.sqrt((panel.width ** 2 + panel.height ** 2) / 2);
+      near(Number(radii[1]) * panel.width / 100, radius);
+      near(Number(radii[2]) * panel.height / 100, radius);
     }
   };
   return { root, camera, frame, size, parent, dial, pod, pose, check, projected, detail };
@@ -121,6 +129,9 @@ test("unchanged instrument glass and a camera moving with the chassis cause no f
   size.width *= 3; size.height *= 3;
   assert.equal(frame(), false);
   check(dial); check(pod);
+  for (const item of [dial, pod]) {
+    assert.ok(!item.writes.includes("width") && !item.writes.includes("height"));
+  }
 });
 
 test("occlusion, owner replacement and hidden pods stay current through changes of view", t => {
@@ -229,6 +240,40 @@ test("a moving head turn clips individual pods early and restores each face on i
     }
   }
   items.forEach(check);
+  for (const item of items) {
+    assert.deepEqual(item.writes.filter(key => key === "width" || key === "height").sort(), ["height", "width"],
+      "set each dimension once through turns, clipping and return");
+  }
+});
+
+test("each pod defers only fully offscreen readings and resumes with the first visible edge", t => {
+  const far = face(-.12, -.21, .94, .85);
+  const { camera, frame, pod, detail, check, projected } = setup(t, { extraPods: [far] });
+  frame();
+  check(pod); check(far);
+  const center = projected(pod);
+  const right = center.x + center.width;
+  camera.setViewOffset(844, 390, right + 5, 0, 844, 390);
+  frame();
+  assert.ok(projected(pod).x + projected(pod).width < 0);
+  assert.equal(detail.podInView(0), false);
+  assert.equal(detail.podInView(1), true);
+  check(far);
+  frame({ driver: false });
+  assert.equal(detail.podInView(0), true, "other views cannot reuse driver culling");
+  frame({ owner: null });
+  assert.equal(detail.podInView(0), false);
+  assert.equal(detail.podInView(1), true);
+
+  camera.setViewOffset(844, 390, right - .5, 0, 844, 390);
+  frame();
+  const edge = projected(pod);
+  assert.ok(edge.x < 0 && edge.x + edge.width > 0);
+  assert.equal(pod.canvas.style.display, "none");
+  assert.equal(detail.podInView(0), true, "partial mesh needs fresh artwork before the overlay returns");
+  camera.clearViewOffset();
+  frame();
+  check(pod); check(far);
 });
 
 function mockWindow(t) {
@@ -284,7 +329,7 @@ test("a valid cluster keeps its scale hysteresis through clipping and HUD occlus
 
 test("a stationary dashboard follows blocker mount, resize and removal without frame-time DOM measurement", t => {
   const resize = mockWindow(t);
-  const { frame, dial, pod, projected } = setup(t);
+  const { frame, dial, pod, projected, detail } = setup(t);
   frame();
   const first = projected(dial), second = projected(pod);
   let bounds = first, reads = 0;
@@ -303,6 +348,7 @@ test("a stationary dashboard follows blocker mount, resize and removal without f
     assert.equal(reads, 2);
     assert.equal(dial.canvas.style.display, "block");
     assert.equal(pod.canvas.style.display, "none");
+    assert.equal(detail.podInView(0), true, "a HUD blocker hides the overlay but leaves the physical pod in view");
   } finally { release(); }
   frame();
   assert.equal(pod.canvas.style.display, "block");

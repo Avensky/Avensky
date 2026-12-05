@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, TorusGeometry, Vector3 } from "three";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
@@ -164,6 +164,107 @@ test("racing gauges blank stale or unavailable readings without losing display p
   assert.equal(racingGaugeReadings(live(), true, { hp: 150, max: 100 }).hp, 1);
   rig.update(live({ engineOn: false, cabinMask: (1 << 14) | (2 << 10) }), gaugeOptions);
   assert.equal(needle(rig, "hp").visible, true, "confirmed ignition ON powers instruments before the engine runs");
+});
+
+test("two hardware draws retain the original tilted bodies, rings and independent mounting feet", t => {
+  canvasDocument(t);
+  const root = new Group();
+  root.position.set(15, 2, -6);
+  root.rotation.set(.1, .7, -.05);
+  root.scale.setScalar(1.2);
+  const rig = prepareRacingGauges(root);
+  t.after(() => rig.dispose());
+  const batches = rig.group.children.filter(item => item.isMesh);
+  assert.equal(batches.length, 2);
+  const [shells, rings] = batches;
+  assert.equal(shells.material.roughness, .72);
+  assert.equal(rings.material.roughness, .32);
+  const compare = (mesh, parts) => {
+    const { index, attributes } = mesh.geometry;
+    let vertex = 0, offset = 0;
+    for (const part of parts) {
+      for (const key of ["position", "normal", "uv"]) {
+        const actual = attributes[key], expected = part.attributes[key];
+        for (let i = 0; i < expected.array.length; i++) {
+          assert.ok(Math.abs(actual.array[vertex * actual.itemSize + i] - expected.array[i]) < 1e-6, key);
+        }
+      }
+      for (const i of part.index.array) assert.equal(index.array[offset++], i + vertex);
+      vertex += part.attributes.position.count;
+      part.dispose();
+    }
+    assert.equal(vertex, attributes.position.count);
+    assert.equal(offset, index.count);
+  };
+  const { deckY, footZ } = RACING_GAUGE_LAYOUT;
+  compare(shells, rig.faces.flatMap(({ face }, i) => {
+    const pod = face.parent, x = pod.position.x, base = deckY[i] + .003;
+    return [
+      new BoxGeometry().scale(.042, .006, .04).translate(x, deckY[i] + .002, footZ),
+      new BoxGeometry().scale(.013, .865 - base, .017).translate(x, (.865 + base) / 2, footZ),
+      new CylinderGeometry(.048, .043, .034, 48).rotateX(Math.PI / 2).translate(0, 0, -.017).applyMatrix4(pod.matrix),
+    ];
+  }));
+  compare(rings, rig.faces.map(({ face }) => new TorusGeometry(.0468, .002, 8, 64).applyMatrix4(face.parent.matrix)));
+  const visibleMeshes = () => {
+    let count = 0;
+    rig.group.traverseVisible(part => { if (part.isMesh) count++; });
+    return count;
+  };
+  rig.update(live(), gaugeOptions);
+  assert.equal(visibleMeshes(), 8);
+  rig.update(live(), { ...gaugeOptions, combatAllowed: false });
+  assert.equal(visibleMeshes(), 7);
+  rig.update(live(), { ...gaugeOptions, visible: false });
+  assert.equal(visibleMeshes(), 0);
+});
+
+test("a camera sweep skips only fully clipped hardware and repaints the latest reading on return", t => {
+  const canvases = canvasDocument(t), root = new Group(), rig = prepareRacingGauges(root);
+  for (const canvas of canvases) Object.assign(canvas, { style: {}, setAttribute() {}, remove() {} });
+  const detail = prepareBrzInstrumentDetail(undefined, rig.faces);
+  t.after(() => { detail.dispose(); rig.dispose(); });
+  const camera = new PerspectiveCamera(75, 844 / 390, .05, 100);
+  camera.setViewOffset(844, 390, 228, 0, 844, 390);
+  camera.position.set(.36, .988, -.105);
+  const hardware = rig.group.children.filter(part => part.isMesh);
+  const versions = hardware.map(part => part.geometry.attributes.position.version);
+  let trimmed = false, away = false, firstReturn = false;
+  const point = new Vector3();
+  for (let i = 0; i <= 60; i++) {
+    camera.lookAt(.36, .842, .44);
+    camera.rotateY(1.4 * Math.sin(i * Math.PI / 60));
+    camera.updateMatrixWorld(true);
+    detail.project(root, camera, { width: 844, height: 390 }, true, false);
+    const oldPaint = canvases[0].context.clears;
+    rig.update(live({ boostFraction: i / 100 }), gaugeOptions, detail);
+    if (!detail.podInView(0)) {
+      away = true;
+      assert.equal(canvases[0].context.clears, oldPaint);
+    } else if (away && !firstReturn) {
+      firstReturn = true;
+      assert.ok(words(canvases[0]).includes(`${i}%`));
+    }
+    for (const mesh of hardware) {
+      const { index, attributes, drawRange } = mesh.geometry;
+      if (mesh.visible && drawRange.count < index.count) trimmed = true;
+      // Independent vertex check for every triangle removed by the draw range.
+      for (let j = 0; j < index.count; j++) {
+        if (mesh.visible && j >= drawRange.start && j < drawRange.start + drawRange.count) continue;
+        point.fromBufferAttribute(attributes.position, index.getX(j)).project(camera);
+        assert.ok(Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1);
+      }
+    }
+    if (i === 30) {
+      assert.ok(hardware.every(mesh => !mesh.visible));
+      rig.update(live(), gaugeOptions); // XR bypass and subsequent return to the cached driver pose
+      assert.ok(hardware.every(mesh => mesh.visible && mesh.geometry.drawRange.count === mesh.geometry.index.count));
+      rig.update(live(), gaugeOptions, detail);
+      assert.ok(hardware.every(mesh => !mesh.visible));
+    }
+  }
+  assert.ok(trimmed && firstReturn);
+  assert.deepEqual(hardware.map(mesh => mesh.geometry.attributes.position.version), versions);
 });
 
 test("separate pods remain above original vents with stable count and positions and release only owned resources", (t) => {
