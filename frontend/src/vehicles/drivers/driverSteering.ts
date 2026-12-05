@@ -47,3 +47,16 @@ export function releaseDriverSteering(actorId: string, vehicleId: string) {
 export function driverSteeringAngle(steer: number) {
   return -clamp(steer) * MAX_WHEEL_ANGLE * Math.PI / 180;
 }
+
+/** Hold the same point for the first 22.5°. Then let the rim run under
+ * the palm as the arm approaches its comfortable limit on its own side.
+ * Both curves reverse along the same path, even partway through a turn. */
+export function driverPalmGrip(steer: number) {
+  const wheel = driverSteeringAngle(steer), travel = Math.abs(wheel);
+  const held = Math.PI / 8, remaining = travel - held;
+  if (remaining <= 0) return { angle: wheel, roll: 0, release: 0 };
+  const t = remaining / (Math.abs(driverSteeringAngle(1)) - held);
+  // About 49° of arm travel and 60° of wrist roll at full lock.
+  return { angle: Math.sign(wheel) * (held + remaining / (1 + remaining / .61)),
+    roll: Math.PI / 3 * t * t * (3 - 2 * t), release: 0 };
+}

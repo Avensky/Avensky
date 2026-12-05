@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Group, Matrix4, Vector3 } from "three";
 import { createServer } from "vite";
-import { bindStackLegends, BRZ_RADIO_KNOBS } from "../src/vehicles/cockpit/brzStackHardware.ts";
+import { bindStackLegends, BRZ_RADIO_KEYS, BRZ_RADIO_KNOBS } from "../src/vehicles/cockpit/brzStackHardware.ts";
 
 async function setup(t) {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
@@ -66,9 +66,11 @@ test("physical hazard, assist dials and flip keys reuse the existing packed cont
   active = false; press("hazards"); assert.equal(presses,2);
 });
 
-test("one shared atlas carries the local clock, panel indicators and radio pointers", t => {
-  const old = Object.getOwnPropertyDescriptor(globalThis, "document"), labels = [];
-  const ctx = { clearRect(){ labels.length = 0; },fillRect(){},beginPath(){},arc(){},fill(){},
+test("one shared atlas carries the clock, panel indicators, knob markers and six radio switches", t => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, "document"), labels = [], symbols = [], arcs = [];
+  const ctx = { clearRect(){ labels.length = symbols.length = arcs.length = 0; },
+    fillRect(){}, beginPath(){}, arc(...args){ arcs.push(args); }, fill(){}, stroke(){},
+    save(){}, restore(){}, scale(){}, moveTo(){}, lineTo(){}, translate(x,y){ symbols.push([x,y]); },
     fillText(s){ labels.push(s); } };
   globalThis.document = {createElement: () => ({ getContext: () => ctx })};
   t.after(() => {if (old) Object.defineProperty(globalThis,"document",old); else delete globalThis.document;});
@@ -77,7 +79,21 @@ test("one shared atlas carries the local clock, panel indicators and radio point
   const map = panel.mesh.material.map;
   panel.update(7,[0,.25],true,1);
   assert.match(labels[0],/^\d\d:\d\d$/);
-  for(const name of ["ABS","TRAC","SPORT","FAN","REAR","VOL","SKIP"]) assert.ok(labels.includes(name));
+  for(const name of ["ABS","TRAC","SPORT","FAN","REAR"]) assert.ok(labels.includes(name));
+  assert.deepEqual(symbols, [[270,246],[366,246], ...BRZ_RADIO_KEYS.map((_,i)=>[46+i*84,318])]);
+  assert.ok(arcs.some(([x,y,r]) => x===270 && y===217 && r===7));
+  assert.ok(arcs.some(([x,y,r]) => x===395 && y===246 && r===7));
+  const positions = panel.mesh.geometry.attributes.position;
+  for (const [index, {point}] of BRZ_RADIO_KEYS.entries()) {
+    const start = positions.count - 4 * BRZ_RADIO_KEYS.length + index * 4;
+    const corner = new Vector3().fromBufferAttribute(positions,start);
+    const center = corner.clone().lerp(new Vector3().fromBufferAttribute(positions,start+2),.5);
+    assert.ok(center.distanceTo(point) < .00046 && center.z < point.z);
+    panel.press(index+2,.0008);
+    assert.ok(Math.abs(corner.distanceTo(new Vector3().fromBufferAttribute(positions,start))-.0008)<1e-6);
+    panel.press(index+2,0);
+    assert.ok(corner.equals(new Vector3().fromBufferAttribute(positions,start)));
+  }
   const before = map.version;
   panel.press(0,.002); panel.update(7,[0,.25],true,.8);
   assert.equal(map.version,before,"brightness and depression do not repaint the canvas");
@@ -85,6 +101,17 @@ test("one shared atlas carries the local clock, panel indicators and radio point
   assert.equal(map.version,before+1);
   panel.update(7,[.1,.25],false,.8);
   assert.ok(!labels.some(s => s.includes(":")));
+  const off = map.version;
+  const state = { powered:true, playing:false, muted:false };
+  panel.update(7,[.1,.25],false,.8,state);
+  panel.update(7,[.1,.25],false,.5,{ ...state });
+  assert.equal(map.version,off+1);
+  panel.update(7,[.1,.25],false,.5,{ ...state, playing:true });
+  panel.update(7,[.1,.25],false,.5,{ ...state, playing:true, muted:true });
+  assert.equal(map.version,off+3);
+  panel.update(7,[.1,.25],false,.5,{ ...state, powered:false });
+  panel.update(7,[.1,.25],false,.5,{ ...state, powered:false, muted:true });
+  assert.equal(map.version,off+4,"inactive transport changes must not dirty the atlas");
   panel.dispose(); assert.equal(root.children.length,0);
 });
 
@@ -119,14 +146,34 @@ test("installed BRZ stack moves only the fitted hazard, selected knobs and flip 
     assert.ok(xyz(panel,14).equals(right));
     stack.update(true,.5,false);
     assert.ok(xyz(panel,0).distanceTo(left)>.001);
-    press("ac"); stack.update(true,.56,false);
+    assert.deepEqual(BRZ_RADIO_KEYS.map(key=>key.id), ["previous","play","next","mute","catalog","nav"]);
+    const keyVertices = [4471,4585,4591,4567,4573,4579], shellVertices = [4268,4365,4359,4329,4305,4274];
+    const fronts = keyVertices.map(i=>xyz(panel,i)), shells = shellVertices.map(i=>xyz(panel,i));
+    for (const [index, {point}] of BRZ_RADIO_KEYS.entries()) {
+      assert.ok(fronts[index].distanceTo(point)<.012);
+      const time = .51 + index * .02;
+      stack.pressRadioKey(index); stack.update(true,time,false);
+      for (let i=0;i<6;i++) {
+        const expected = i===index ? .0008 : 0;
+        assert.ok(Math.abs(fronts[i].distanceTo(xyz(panel,keyVertices[i]))-expected)<1e-6);
+        assert.ok(Math.abs(shells[i].distanceTo(xyz(panel,shellVertices[i]))-expected)<1e-6);
+      }
+      assert.ok(xyz(icon,0).distanceTo(origin)<1e-6);
+      assert.ok(xyz(panel,14).equals(right));
+      stack.update(true,time+.01,true);
+      assert.ok(fronts[index].distanceTo(xyz(panel,keyVertices[index]))<1e-6);
+    }
+    stack.pressRadioKey(4); stack.update(true,.63,false);
+    stack.update(true,.86,false);
+    assert.ok(fronts[4].distanceTo(xyz(panel,keyVertices[4]))<1e-6);
+    press("ac"); stack.update(true,.88,false);
     assert.ok(xyz(panel,5515).equals(ac),"command is pending until confirmed");
-    post({ cabinMask:4100|64 }); stack.update(true,.85,false);
+    post({ cabinMask:4100|64 }); stack.update(true,1.08,false);
     assert.ok(xyz(panel,5515).distanceTo(ac)>.001);
     assert.ok(xyz(panel,334).equals(clock));
-    press("hazards"); stack.update(true,.9,true);
+    press("hazards"); stack.update(true,1.1,true);
     assert.ok(xyz(icon,0).distanceTo(origin)<1e-6);
-    stack.update(false,1,false);
+    stack.update(false,1.2,false);
     assert.ok(xyz(panel,0).distanceTo(left)<1e-6);
     stack.dispose();
     meshes.forEach((m,i)=>assert.equal(m.geometry,originals[i]));

@@ -68,17 +68,6 @@
   border-radius: 50%;
   font: 11px/1 monospace;
 }
-.cockpit-panel .cockpit-radio[data-compact="false"] .radio-transport {
-  --radio-key-size: 32px;
-  gap: 4px;
-  margin-top: 8px;
-}
-.cockpit-panel .cockpit-radio[data-compact="false"] .radio-transport svg {
-  display: block;
-  margin: auto;
-  width: 16px;
-  height: 16px;
-}
 .radio-volume-dial {
   flex: 0 0 27px;
   width: 27px;
@@ -112,18 +101,6 @@
   min-width: 0;
   font-size: 8px;
   border-radius: 50%;
-}
-.cockpit-panel .cockpit-radio[data-compact="false"] .radio-volume-dial {
-  flex: 0 0 58px;
-  width: 58px;
-  height: 49px;
-}
-.cockpit-panel
-  .cockpit-radio[data-compact="false"]
-  .radio-volume-dial
-  .climate-knob {
-  width: 42px;
-  height: 42px;
 }
 .radio-volume-dial output {
   font-size: 5px;
@@ -263,6 +240,99 @@
 .radio-volume-dial .knob-pointer, .radio-volume-dial output { pointer-events: none; z-index: 1; }
 .radio-volume-dial [aria-checked="true"] { color: #a9edff; }
 .radio-volume-dial [aria-checked="false"] { color: #e9a470; }
+
+/* The full radio uses the same transport and dial handlers as the driving HUD. */
+.cockpit-radio-page .cockpit-radio {
+  --dial-size: clamp(50px, 14vw, 68px);
+  display: grid;
+  grid-template-columns: var(--dial-size) minmax(0, 1fr) var(--dial-size);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+.cockpit-radio-page .radio-display {
+  min-height: 100px;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  border-width: 1px;
+  padding: 8px;
+  font-family: system-ui, sans-serif;
+}
+.cockpit-radio-page .radio-display strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: calc(clamp(17px, 4.7vw, 22px) * var(--menu-text-scale, 1));
+  line-height: 1.12;
+}
+.cockpit-radio-page .radio-display :is(small,span) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(13px * var(--menu-text-scale, 1));
+}
+.cockpit-radio-page .radio-station {
+  color: var(--app-accent, #9de9ff);
+  font-weight: 700;
+}
+.cockpit-radio-page .radio-volume-dial {
+  width: var(--dial-size);
+  height: calc(var(--dial-size) + 20px);
+  margin: 0;
+  padding: 0;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob {
+  width: 100%;
+  height: var(--dial-size);
+  color: #dceaf1;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob > button {
+  --contact-surface: transparent;
+  --contact-border: transparent;
+  --contact-ink: #a9edff;
+}
+.cockpit-radio-page .radio-volume-dial .climate-knob > button[aria-checked=false] { --contact-ink: #ffb76a; }
+.cockpit-radio-page .radio-dial-label { font-size: 24px; }
+.cockpit-radio-page .radio-volume-dial .climate-knob output {
+  bottom: -20px;
+  left: -5px;
+  right: -5px;
+  background: transparent;
+  color: var(--app-text, #effaff);
+  font: 700 11px/1.2 ui-monospace, monospace;
+}
+.cockpit-radio-page .radio-volume-dial output::before { content: "VOL "; }
+.cockpit-radio-page .radio-track-dial output::before { content: "TRK "; }
+.cockpit-radio-page .cockpit-radio > :is(.radio-transport,.song-votes,.radio-stations) {
+  grid-column: 1 / -1;
+}
+.cockpit-radio-page .cockpit-radio .radio-transport {
+  --radio-key-size: 44px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+}
+.cockpit-radio-page .cockpit-radio .radio-transport > button {
+  width: 100%;
+  aspect-ratio: auto;
+  border-radius: 3px;
+}
+.cockpit-radio-page .radio-transport svg { display: block; margin: auto; width: 21px; height: 21px; }
+.cockpit-radio-page .radio-transport :is([aria-label="Radio play or pause"],[aria-pressed=true],[aria-expanded=true]) {
+  --contact-border: var(--app-accent, #9de9ff);
+  --contact-ink: var(--app-accent, #9de9ff);
+}
+.cockpit-radio-page .cockpit-radio > .song-votes { justify-content: center; }
+.cockpit-radio-page .cockpit-radio .song-votes button { min-width: 64px; min-height: 44px; }
+.cockpit-radio-page .cockpit-radio :is(button,[role=slider]):focus-visible {
+  outline: 2px solid var(--app-accent, #9de9ff) !important;
+  outline-offset: -2px;
+}
 
 .radio-catalog, .catalog-rows { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
 .radio-catalog .catalog-filters, .radio-catalog .catalog-pager {

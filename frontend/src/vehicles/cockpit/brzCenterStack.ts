@@ -8,8 +8,8 @@ import { useVehicleTelemetryStore, type VehicleTelemetry } from "../../store/tel
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { starterDriverModel } from "../../utils/starterDriverCamera";
 import type { BrzAction } from "./brzActions";
-import { bindStackHardware, bindStackLegends, dials, hazard, switches } from "./brzStackHardware";
-export { BRZ_RADIO_KNOBS } from "./brzStackHardware";
+import { bindStackHardware, bindStackLegends, BRZ_RADIO_KEYS, dials, hazard, switches, type RadioLights } from "./brzStackHardware";
+export { BRZ_RADIO_KNOBS, BRZ_RADIO_KEYS } from "./brzStackHardware";
 
 const telemetry = () => useVehicleTelemetryStore.getState().data;
 const inputs = () => useInputStore.getState();
@@ -92,10 +92,13 @@ export function prepareBrzCenterStack(root: Object3D) {
   if (!controls) return;
   const face = bindStackLegends(root);
   let active = false, disposed = false, bits = 0, last = 0;
-  const turns = [0,0], offsets = [0,0];
-  const pulses = [-Infinity,-Infinity,-Infinity];
+  const turns = [0,0];
+  // The atlas indexes both knobs first, followed by the six keycaps.
+  const hazardIndex = turns.length + BRZ_RADIO_KEYS.length;
+  const offsets = Array<number>(hazardIndex).fill(0);
+  const pulses = Array<number>(hazardIndex + 1).fill(-Infinity);
   const positions = Array<number>(8).fill(0);
-  const actions = createStackActions({ active: () => active && !disposed, confirmed: () => bits, pressHazard: () => { pulses[2] = Infinity; } });
+  const actions = createStackActions({ active: () => active && !disposed, confirmed: () => bits, pressHazard: () => { pulses[hazardIndex] = Infinity; } });
   let previous: VehicleTelemetry | undefined;
   function spring(index: number, now: number, reduced: boolean) {
     if (pulses[index] === Infinity) pulses[index] = now;
@@ -110,7 +113,11 @@ export function prepareBrzCenterStack(root: Object3D) {
       turns[index] = rotations % 1;
       if (push && active) pulses[index] = Infinity;
     },
-    update(visible: boolean, now: number, reduced: boolean) {
+    pressRadioKey(index: number) {
+      if (active && !disposed && Number.isInteger(index) && index >= 0 && index < BRZ_RADIO_KEYS.length)
+        pulses[turns.length + index] = Infinity;
+    },
+    update(visible: boolean, now: number, reduced: boolean, radio?: RadioLights) {
       if (disposed || (!visible && !active)) return;
       const dt = now - last;
       const snap = !active || !visible || reduced || dt < 0;
@@ -124,14 +131,23 @@ export function prepareBrzCenterStack(root: Object3D) {
         const on = powered === "running" || powered === "on" || powered === "cranking";
         face.mesh.visible = active;
         const prefs = usePreferencesStore.getState();
-        if (active) face.update(bits, turns, on, instrumentBrightness(prefs.dashboardBrightness, on, prefs.highContrast));
+        if (active) face.update(bits, turns, on, instrumentBrightness(prefs.dashboardBrightness, on, prefs.highContrast), radio);
       }
       for (let i = 0; i < turns.length; i++) {
         const press = .002 * spring(i, now, reduced);
         controls.move(i, active ? -turns[i] * Math.PI * 2 : 0, press);
         if (press !== offsets[i]) { offsets[i] = press; face?.press(i, press); }
       }
-      controls.hazard(.003 * spring(2, now, reduced), active && hasFlag(inputs().input.vehicleMask, VehicleFlags.HAZARDS));
+      for (let i = turns.length; i < hazardIndex; i++) {
+        if (pulses[i] === -Infinity && offsets[i] === 0) continue;
+        const press = .0008 * spring(i, now, reduced);
+        if (press === 0) pulses[i] = -Infinity;
+        if (press === offsets[i]) continue;
+        controls.pressRadioKey(i - turns.length, press);
+        face?.press(i, press);
+        offsets[i] = press;
+      }
+      controls.hazard(.003 * spring(hazardIndex, now, reduced), active && hasFlag(inputs().input.vehicleMask, VehicleFlags.HAZARDS));
       for (let i = 0; i < positions.length; i++) {
         const target = active && (bits & (1 << i)) ? 1 : 0;
         const step = Math.max(0, dt) / .15;

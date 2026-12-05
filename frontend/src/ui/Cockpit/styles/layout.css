@@ -303,3 +303,20 @@
 /* Standalone levers use the full column footprint; only an actual wheel may
    drop below the viewport according to the wheel-crop preference. */
 .wheel-hud:has(.wheel-assembly[data-wheel-visible=false]) .wheel-stage{height:var(--wheel-size)}
+
+/* Keep transport accessible beside the catalog on wide phones and desktop. */
+@media (min-width: 760px) {
+  .cockpit-radio-page {
+    width: min(100%, 1080px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 14px 20px;
+  }
+  .cockpit-radio-page .radio-catalog { grid-area: 1 / 2 / 3 / 3; }
+}
+@media (max-height: 420px) {
+  .cockpit-radio-page .cockpit-radio { --dial-size: 52px; gap: 6px; }
+  .cockpit-radio-page .radio-display { min-height: 76px; padding: 5px; gap: 2px; }
+  .cockpit-radio-page .radio-display strong { font-size: calc(17px * var(--menu-text-scale, 1)); }
+}

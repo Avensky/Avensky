@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Ray, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 import { createDriverShift } from '../src/vehicles/drivers/driverShift.ts';
@@ -12,7 +12,7 @@ test('a manual stroke unloads the gas, passes through neutral and feeds gas back
   for (const hz of [30, 60, 120]) {
     const shift = createDriverShift();
     const second = shift(input);
-    assert.deepEqual([second.left, second.forward, second.reach, second.throttle], [1, -1, 0, 1]);
+    assert.deepEqual([second.left, second.forward, second.reach, second.throttle], [1, -1, 1, 1]);
     const sample = () => shift({ ...input, gear: 3, delta: 1 / hz });
     const step = () => { for (let i = 0; i < hz / 10; ++i) sample(); };
     step();
@@ -28,7 +28,7 @@ test('a manual stroke unloads the gas, passes through neutral and feeds gas back
     assert.equal(second.forward, 1);
     assert(second.clutch > 0 && second.clutch < 1 && second.throttle > 0 && second.throttle < 1);
     step(); step();
-    assert.deepEqual([second.clutch, second.reach, second.throttle], [0, 0, 1]);
+    assert.deepEqual([second.clutch, second.reach, second.throttle], [0, 1, 1]);
   }
 });
 
@@ -37,23 +37,24 @@ test('automatic, stale and reduced motion states cancel the stroke, and braking 
   const sample = (override = {}) => shift({ ...input, ...override });
   sample();
   assert(sample({gear: 3}).reach > 0);
-  assert.equal(sample({gear: 4, automatic: true}).reach, 0);
+  const auto = sample({gear: 4, automatic: true});
+  assert.deepEqual([auto.left, auto.forward, auto.reach], [0, 0, 1]);
   assert.equal(sample({gear: 5, automatic: true}).clutch, 0);
   const reverse = sample({gear: -1, reducedMotion: true});
-  assert(reverse.left > 1 && reverse.forward === 1 && reverse.reach === 0);
+  assert(reverse.left > 1 && reverse.forward === 1 && reverse.reach === 1);
   const neutral = sample({gear: 0, reducedMotion: true});
   assert.equal(neutral.left + neutral.forward, 0);
   const transfer = sample({brake: .7});
   assert.equal(transfer.throttle + transfer.brake, 0);
   assert.equal(sample({brake: .7}).brake, .7);
   assert.equal(shift().reach, 0);
-  assert.equal(sample({gear: 1}).reach, 0);
+  assert.equal(sample({gear: 1}).reach, 1);
   assert.equal(sample({gear: null}).clutch, 0);
   assert.equal(sample({gear: 1, automatic: true, throttle: -1, delta: .1}).brake, 1);
   assert.equal(sample({gear: -1, automatic: true, throttle: -1, delta: .1}).throttle, 1);
 });
 
-test('the right hand defaults to the knob, changes its grip and yields to turns and braking', () => {
+test('the right hand starts on the knob and stays there through turns, braking and console looks', () => {
   for (const automatic of [false, true]) for (const hz of [30, 60, 120]) {
     const shift = createDriverShift();
     const drive = (seconds, extra = {}, steer = 0) => {
@@ -61,8 +62,7 @@ test('the right hand defaults to the knob, changes its grip and yields to turns 
       for (let i = 0; i < seconds * hz; i++) pose = shift({ ...input, delta: 1 / hz, automatic, speedKph: 52, ...extra }, steer);
       return pose;
     };
-    assert.equal(drive(.5).reach, 0);
-    const rest = drive(.5);
+    const rest = drive(1 / hz);
     assert.deepEqual([rest.reach, rest.brakeGrip, rest.pull, rest.clutch, rest.knobStyle], [1, 0, 0, 0, 0]);
     const styles = new Set();
     for (let i = 0; i < 21 * hz; ++i) {
@@ -73,19 +73,22 @@ test('the right hand defaults to the knob, changes its grip and yields to turns 
       if (Number.isInteger(rest.knobStyle)) styles.add(rest.knobStyle);
     }
     assert.deepEqual([...styles], [0, 1, -1]);
-    assert.equal(drive(1).reach, 0, 'briefly return to the wheel');
-    assert.equal(drive(2).reach, 1);
-    assert.equal(drive(.3, {}, .8).reach, 0);
+    for (let i = 0; i < hz * 5; i++) assert.equal(drive(1 / hz).reach, 1, 'no timed return to the wheel');
+    for (const turn of [.1, .8, 1, -.7, -1]) assert.equal(drive(.3, {}, turn).reach, 1);
     assert.equal(drive(5).reach, 1);
-    assert.equal(drive(.3, { brake: .6 }).reach, 0);
+    assert.equal(drive(.3, { brake: 1 }).reach, 1);
     for (const speedKph of [0, 3, 13]) assert.equal(drive(1, { speedKph, throttle: 0 }).reach, 1);
     for (let i = 0; i < hz / 3; i++) shift({ ...input, automatic, speedKph: 0, delta: 1 / hz }, 0, false, -.6);
-    assert.equal(rest.reach, 0, 'lower the near hand for switch access');
+    assert.equal(rest.reach, 1, 'looking down at the console keeps the arm clear');
     assert.equal(drive(1).reach, 1);
-    assert.equal(drive(.4, { speedKph: null }).reach, 0);
-    assert.equal(drive(5, { reducedMotion: true }).reach, 0);
-    assert.equal(drive(5, { gear: -1 }).reach, 0);
-    assert.equal(drive(5, { gear: 0 }).reach, 0);
+    assert.equal(drive(.4, { speedKph: null }).reach, 1, 'a missing reading does not replace the live pose');
+    assert.equal(drive(5, { reducedMotion: true }).reach, 1);
+    assert.equal(rest.knobStyle, 0);
+    assert.equal(drive(5, { gear: -1 }).reach, 1);
+    assert.equal(drive(5, { gear: 0 }).reach, 1);
+    assert.equal(shift().reach, 0, 'leaving the live driver view restores both hands');
+    const parked = shift({ ...input, automatic, gear: 0, speedKph: 0, delta: 0, parking: 1 });
+    assert.deepEqual([parked.reach, parked.pull, parked.brakeGrip], [1, 1, 0]);
   }
 });
 
@@ -118,7 +121,9 @@ test('open-window cruising leaves one hand steering at every transition and yiel
       for (let i = 0; i < 3 * hz; i++) {
         const pose = shift(drive, 0, true);
         if (i < hz) assert.equal(pose.windowRest, 0);
-        assert.equal(pose.reach, 0);
+        if (i < hz) assert.equal(pose.reach, 1);
+        if (i >= 2 * hz) assert.equal(pose.reach, 0);
+        assert.equal(pose.reach * pose.windowRest, 0);
       }
       assert.equal(shift(drive, 0, true).windowRest, 1);
       let pull = 0, reach = 0;
@@ -141,7 +146,7 @@ test('open-window cruising leaves one hand steering at every transition and yiel
       assert.equal(pose.windowRest * pose.reach, 0);
       if (i === 9 * hz || i === 19 * hz) assert.equal(pose.reach, 1);
       if (i === 27 * hz) assert.equal(pose.windowRest, 1, 'repeat the window pose after holding the knob');
-      if (i === 12 * hz) assert.equal(pose.windowRest + pose.reach, 0);
+      if (i === 12 * hz) assert.deepEqual([pose.windowRest, pose.reach], [0, 1]);
     }
   }
 });
@@ -182,13 +187,13 @@ test('a short e-brake pulse survives the reach and manual shifts take priority o
     assert.equal(peak, 1);
     for (let i = 0; i < hz; i++) frame({ gear: 3, parking: .4 });
     const parked = frame({ gear: 3, parking: .4 });
-    assert.deepEqual([parked.pull, parked.reach], [.4, 0], 'leave the lever set and return the hand');
+    assert.deepEqual([parked.pull, parked.reach, parked.brakeGrip], [.4, 1, 0], 'leave the lever set and return to the knob');
     for (let i = 0; i < hz * .6; i++) frame({ gear: 3 });
-    assert.equal(parked.pull + parked.reach, 0);
+    assert.deepEqual([parked.reach, parked.pull, parked.brakeGrip], [1, 0, 0]);
     for (let i = 0; i < hz; i++) frame({ gear: 3 });
     assert.deepEqual([parked.reach, parked.pull, parked.brakeGrip], [1, 0, 0], 'rest on the gear knob after releasing the brake');
     const limited = frame({ gear: 3, handbrake: 1, reducedMotion: true });
-    assert.deepEqual([limited.pull, limited.reach, limited.brakeGrip], [1, 0, 0]);
+    assert.deepEqual([limited.pull, limited.reach, limited.brakeGrip], [1, 1, 0]);
     const stale = shift();
     assert.deepEqual([stale.pull, stale.reach, stale.clutch, stale.throttle, stale.brake], [0, 0, 0, 0, 0]);
   }
@@ -272,7 +277,77 @@ async function leverFixture() {
   return car;
 }
 
-test('seated drivers follow the moving BRZ lever and all three pedals while steering', async () => {
+// Probe the skinned arm and sleeve geometry before any GPU cuff adjustments.
+// The separate gauge-clearance test covers the shader-displaced skirt.
+async function radioClearance(vite, car) {
+  const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+  const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
+  const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+  const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+  const { prepareBrzGearLever } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
+  const { bindBrzWheelLift } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzWheelPosition.ts');
+  const { brzWheelLift } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzWheelFit.ts');
+  const { BRZ_RADIO_KNOBS, BRZ_RADIO_KEYS } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzStackHardware.ts');
+  const controls = [...Object.values(BRZ_RADIO_KNOBS), ...BRZ_RADIO_KEYS.map(key => key.point)];
+  assert.equal(controls.length, 8);
+  const face = car.getObjectByName('Mesh116__Color_B05_1_0'), positions = face.geometry.attributes.position;
+  const box = new Box3();
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) >= .741) continue;
+    box.expandByPoint(car.worldToLocal(face.localToWorld(new Vector3().fromBufferAttribute(positions, i))));
+  }
+  assert.ok(!box.isEmpty());
+  const display = [];
+  for (let x = 0; x < 9; x++) for (let y = 0; y < 5; y++) {
+    const row = (y + .5) / 5;
+    display.push(box.min.clone().lerp(box.max, row).setX(box.min.x + (box.max.x - box.min.x) * (x + .5) / 9));
+  }
+  const gltf = await loadVehicleGeometry(new Uint8Array(await readFile(process.env.AVENSKY_HERO_GLB)));
+  const hero = prepareVillager(gltf.scene, { female: true, animateFace: true });
+  const parent = new Group(), player = 'brz-radio-sightlines';
+  let seat, lift, lever;
+  try {
+    applyVillagerLook(hero, characterLook({ id: 'mara-vega', outfit: 'shop-crew' }));
+    parent.add(hero.root);
+    seat = prepareLocalHeroSeat(hero.root, 'brz', undefined, player);
+    const eye = new Vector3(...seat.eye), close = eye.clone().add(new Vector3(0, -.01, .035));
+    lift = bindBrzWheelLift(player);
+    lift.update(brzWheelLift(eye.y));
+    lever = prepareBrzGearLever(car, player);
+    const meshes = ['BODY_OUTFIT_CUT', 'CLOTH_ARMS_SLEEVES', 'CLOTH_TOP_CORSET'].map(name => hero.root.getObjectByName(name));
+    const ray = new Ray(), hit = new Vector3();
+    for (const [label, steer] of [['two hands', 0], ['park', 0], ['left', -1], ['right', 1], ['center', 0]]) {
+      const parked = label === 'park';
+      seat.update(true, steer, label === 'two hands' ? undefined : {
+        ...input, automatic: true, gear: parked ? 0 : 2, speedKph: parked ? 0 : 35, parking: parked ? 1 : 0,
+      });
+      parent.updateMatrixWorld(true);
+      const surfaces = meshes.map(mesh => ({
+        index: mesh.geometry.index,
+        points: Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) =>
+          mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld)),
+      }));
+      for (const origin of [eye, close]) {
+        const blocked = target => {
+          ray.origin.copy(origin); ray.lookAt(target);
+          for (const { points, index } of surfaces) for (let i = 0; i < index.count; i += 3) {
+            if (ray.intersectTriangle(points[index.getX(i)], points[index.getX(i + 1)], points[index.getX(i + 2)], false, hit)
+              && origin.distanceToSquared(hit) < origin.distanceToSquared(target)) return true;
+          }
+          return false;
+        };
+        if (label === 'two hands') {
+          assert.ok(display.some(blocked) && controls.some(blocked), 'the two-handed control must reproduce obstruction');
+        } else {
+          assert.equal(display.filter(blocked).length, 0, label + ' screen');
+          assert.equal(controls.filter(blocked).length, 0, label + ' knobs and buttons');
+        }
+      }
+    }
+  } finally { seat?.stop(); lever?.dispose(); lift?.dispose(); hero.dispose(); }
+}
+
+test('seated drivers follow the moving BRZ lever and all three pedals while steering', async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
   try {
@@ -284,8 +359,16 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
     const { GARAGE_STATIONS: {brz} } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
     const car = await leverFixture(), mesh = car.getObjectByName('Mesh117_black1_0');
     car.updateWorldMatrix(true, true);
+    await t.test('installed Vesper clears the radio at the seated and closer eyes', {
+      skip: !(process.env.AVENSKY_BRZ_GLB && process.env.AVENSKY_HERO_GLB) && 'Set AVENSKY_BRZ_GLB and AVENSKY_HERO_GLB.',
+    }, () => radioClearance(vite, car));
     const source = mesh.geometry, original = source.attributes.position.array.slice();
     const rim = new Vector3(...brz.rim);
+    const axis = new Vector3(0, 1, brz.tilt).normalize().cross(new Vector3(1, 0, 0));
+    const standOff = (joint, center, radius) => {
+      const offset = joint.clone().sub(center), depth = offset.dot(axis);
+      return Math.hypot(depth, offset.projectOnPlane(axis).length() - radius);
+    };
     const toCar = new Matrix4().copy(car.matrixWorld).invert().multiply(mesh.matrixWorld);
     const vertex = (geometry, i) => new Vector3().fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(toCar);
     const cap = [], fixed = [], button = [];
@@ -307,6 +390,8 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const head = point('head');
       const update = (override = {}, steer = .45) => seat.update(true, steer, { ...input, ...override });
       update({automatic: true});
+      const autoKnob = moveBrzGearLever(sex, 0, 0).clone().add(new Vector3(0, .040, -.016));
+      assert(point('middle_01_r').distanceTo(autoKnob) < .015, 'the very first live frame clears the radio');
       // The actor can arrive before the detailed car. Repeating an identical
       // frame must still exchange the fallback plates for the installed set.
       const fallback = frame.getObjectByName('garage-drive-pedals');
@@ -340,7 +425,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         if (steer < .45) continue;
         const error = point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016)));
         assert(error < .015, sex + ' lever ' + error);
-        assert(Math.abs(point('middle_01_l').distanceTo(rim) - (brz.radius + .036)) < .002);
+        assert(Math.abs(standOff(point('middle_01_l'), rim, brz.radius) - .036) < .002);
         assert(distance('l', 'clutch') < .048, sex + ' clutch ' + distance('l', 'clutch'));
         assert(point('head').distanceTo(head) < .0001);
       }
@@ -362,19 +447,19 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert(palmError < .015, sex + ' cable grip ' + palmError);
       assert(button.every(i => vertex(mesh.geometry, i).y - vertex(source, i).y > .093), 'lever button moves up');
       assert(cap.every((i, j) => vertex(mesh.geometry, i).equals(gearBefore[j])), 'cable leaves gear knob alone');
-      assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
+      assert(Math.abs(standOff(point('middle_01_l'), raised, radius - .036) - .036) < .002);
       assert(distance('l', 'clutch') < .048);
       assert.equal(pedal('clutch').rotation.x, -.4);
       for (let i = 0; i < 12; i++) update({gear: 3, brake: 1, speedKph: 45}, 0);
       assert(button.every(i => vertex(mesh.geometry, i).equals(vertex(source, i))), 'handbrake returns');
       assert.equal(pedal('clutch').rotation.x, -.4);
       assert.equal(pedal('brake').rotation.x, -.37);
-      for (const hand of ['l', 'r']) {
-        assert(Math.abs(point('middle_01_' + hand).distanceTo(raised) - radius) < .002, 'wheel lift keeps both grips aligned');
-      }
+      const capGrip = knob.clone().add(new Vector3(0, .040, -.016));
+      assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
+      assert(point('middle_01_r').distanceTo(capGrip) < .015, 'right hand returns directly to the knob');
       assert(distance('l', 'clutch') < .048 && distance('r', 'brake') < .048);
-      // Door and center-stack looks ease down one side of the rim at rest.
-      // Keep the opposite hand at nine/three and restore both for driving.
+      // The left hand can ease down for the door. A console look no longer
+      // brings the right arm up from the shift knob.
       for (const [side, x] of [['l', .76], ['r', -.54]]) {
         const near = 'middle_01_' + side, far = 'middle_01_' + (side === 'l' ? 'r' : 'l');
         const start = point(near), opposite = point(far);
@@ -389,10 +474,12 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
           assert(Math.abs(next - angle) < .067);
           angle = next;
           seat.update(true, 0, parked, angle);
-          assert(Math.abs(point(near).distanceTo(raised) - radius) < .002);
+          if (side === 'l') assert(Math.abs(point(near).distanceTo(raised) - radius) < .002);
+          else assert(point(near).distanceTo(capGrip) < .015);
           assert(point(far).distanceTo(opposite) < .002);
         }
-        assert(start.y - point(near).y > (side === 'l' ? .095 : .136), 'arm clears the switch row');
+        if (side === 'l') assert(start.y - point(near).y > .095, 'left arm clears the switch row');
+        else assert(point(near).distanceTo(start) < .002);
         assert.equal(advanceSwitchGrip(0, down, 0, 0, .01, true), angle);
         seat.update(true, 0, parked);
         assert(point(near).distanceTo(start) < .002);
@@ -400,6 +487,30 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       for (let i = 0; i < 50; i++) update({gear: 3, speedKph: 55, delta: .1}, 0);
       assert(point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016))) < .015);
       assert(point('head').distanceTo(head) < .0001);
+      // Follow a complete lock-to-lock reversal with the actual bone chains.
+      // The grip rolls around the wheel tube, so center distance alone would
+      // incorrectly mark the palm as detached near full lock.
+      const hand = root.getObjectByName('hand_l'), finger = root.getObjectByName('middle_02_l');
+      const closed = finger.quaternion.clone(), straight = hand.quaternion.clone();
+      const previous = straight.clone();
+      for (let i = 0; i <= 480; i++) {
+        const steer = i < 120 ? i / 120 : i < 360 ? (240 - i) / 120 : (i - 480) / 120;
+        update({ gear: 3, speedKph: 55, delta: 1 / 60 }, steer);
+        const knuckle = point('middle_01_l'), wrist = point('hand_l'), elbow = point('lowerarm_l');
+        assert(Math.abs(standOff(knuckle, raised, radius - .036) - .036) < .002, sex + ' palm contact at ' + steer);
+        assert(knuckle.x > raised.x + .10, 'the steering arm stays on the door side of the hub');
+        assert(point('middle_01_r').distanceTo(capGrip) < .015, 'the right hand stays clear at both locks');
+        assert(elbow.y < seat.eye[1] - .25);
+        assert(wrist.clone().sub(elbow).angleTo(knuckle.clone().sub(wrist)) < 1.13, 'avoid a folded wrist');
+        assert(previous.angleTo(hand.quaternion) < .05, 'no wrist pop through the roll or reversal');
+        previous.copy(hand.quaternion);
+        assert(point('head').distanceTo(head) < .0001);
+        if (steer === 1) {
+          assert(knuckle.sub(raised).dot(axis) > .029, 'the palm rolls onto the near side of the rim');
+          assert(finger.quaternion.angleTo(closed) > .3, 'fingers relax for the palm stroke');
+        }
+      }
+      assert(hand.quaternion.angleTo(straight) < .001, 'return to the same steering grip');
       // Exercise all six manual gates and the stationary automatic lever.
       // Verify actual skeleton contact during all three holds, including the
       // far forward position where the shorter driver's reach is limited.

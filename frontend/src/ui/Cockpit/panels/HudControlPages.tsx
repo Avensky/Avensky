@@ -10,8 +10,8 @@ export function RadioPage() {
   const style = usePreferencesStore((s) => s.radioHudStyle);
   return (
     <div className="cockpit-radio-page">
-      <RadioCatalog />
       <RadioPanel />
+      <RadioCatalog />
       <div className="cockpit-hud-options">
         <HudVisibilityToggle id="display" label="Radio on driving HUD" />
         <HudVisibilityToggle id="missions" label="Missions on driving HUD" />

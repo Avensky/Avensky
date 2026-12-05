@@ -129,6 +129,7 @@ export function RadioPanel({
     setStationsOpen(false);
     sourceButton.current?.focus();
   }
+  const expanded = !compact && !singleRow && transportVisible;
   const stationMenu = stationsOpen && (
     <div id={stationMenuId} className="radio-stations" aria-label="Radio stations"
       onKeyDown={event => {
@@ -147,7 +148,7 @@ export function RadioPanel({
       <button type="button" onClick={() => { file.current?.click(); closeStations(); }}>
         Local files
       </button>
-      <SongVotes summary />
+      {!expanded && <SongVotes summary />}
       <ListenerTotals />
       {radio.credits && (
         <small className="radio-credits">
@@ -161,6 +162,7 @@ export function RadioPanel({
     </div>
   );
   const title = radio.powered ? radio.title || radio.station : "RADIO OFF";
+  const volumeDial = <div className="radio-volume-dial"><RadioDial kind="volume" /></div>;
   const feedback = useMomentaryFeedback();
   const feedbackNotice = <>
     <ScreenNotice message={radio.message} eventId={radio.messageId} />
@@ -174,13 +176,20 @@ export function RadioPanel({
     <button type="button" className="radio-track-name" ref={sourceButton} aria-label="Radio source" aria-expanded={stationsOpen} aria-controls={stationsOpen ? stationMenuId : undefined} title={radio.station} onClick={() => setStationsOpen(open => !open)}>{radio.powered ? <RadioStatus fallback={radio.title || radio.station} /> : 'RADIO OFF'}</button>
     <button type="button" aria-label="Radio play or pause" aria-pressed={radio.playing} disabled={!radio.powered} onClick={() => void toggleRadio()}><RadioIcon name={radio.playing ? 'pause' : 'play'} /></button>
     <button type="button" aria-label="Radio next track" disabled={!radio.powered || radio.trackCount < 2} onClick={() => void nextRadioTrack()}><RadioIcon name="next" /></button>
-    <div className="radio-volume-dial"><RadioDial kind="volume" /></div>
+    {volumeDial}
     {onMissionsToggle && <button type="button" aria-label="Toggle missions" aria-expanded={missionsOpen} title="Missions" onClick={onMissionsToggle}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M6 21V3m0 1h12l-3 5 3 5H6" /></svg></button>}
     {onMinimize && <button type="button" aria-label="Minimize radio" aria-expanded="true" onClick={onMinimize}>−</button>}
     {stationMenu}
     {feedbackNotice}
     <input ref={file} type="file" accept="audio/*" multiple hidden aria-label="Choose local audio" onChange={event => {const files = Array.from(event.target.files ?? []);if (files.length) void loadRadioFiles(files);event.target.value = '';}} />
   </div>;
+  const playback = radio.playing ? "Playing" : radio.title ? "Paused" : "Choose a track";
+  const subtitle = radio.artist || (expanded ? playback : radio.station);
+  const trackDial = <div className="radio-volume-dial radio-track-dial"><RadioDial kind="track" /></div>;
+  const restart = <button type="button" aria-label="Radio restart track" title="Start from beginning"
+    disabled={!radio.powered || !radio.trackCount} onClick={restartRadio}>
+    <RadioIcon name="restart" />
+  </button>;
   return (
     <div
       {...feedback}
@@ -188,17 +197,22 @@ export function RadioPanel({
       data-compact={compact}
       data-powered={radio.powered}
     >
-      <div className="radio-display">
-        <strong>
+      {expanded && trackDial}
+      <div className="radio-display" role={expanded ? "group" : undefined} aria-label={expanded ? "Now playing" : undefined}>
+        {expanded && radio.powered && radio.title && (
+          <span className="radio-station" title={radio.station}>{radio.station}</span>
+        )}
+        <strong title={expanded ? title : undefined}>
           {transportVisible ? title : (
             <button type="button" className="radio-source-title" aria-label="Radio source" ref={sourceButton}
               title={radio.station} aria-expanded={stationsOpen} aria-controls={stationsOpen ? stationMenuId : undefined}
               onClick={() => setStationsOpen(open => !open)}>{title} ▾</button>
           )}
         </strong>
-        <SongVotes summary={!compact} />
-        {radio.powered && <RadioStatus fallback={radio.artist || radio.station} />}
-        {transportVisible ? mute :
+        {!expanded && <SongVotes summary={!compact} />}
+        {radio.powered && <RadioStatus fallback={subtitle} />}
+        {!expanded && transportVisible && mute}
+        {!transportVisible &&
           <button type="button" className="radio-power" aria-label="Radio power" role="switch"
             aria-checked={radio.powered} title={radio.powered ? "Turn radio off" : "Turn radio on"}
             onClick={() => void setRadioPower(!radio.powered)}><RadioIcon name="power" /></button>}
@@ -242,9 +256,10 @@ export function RadioPanel({
           </button>
         )}
       </div>
+      {expanded && volumeDial}
       {transportVisible && (
         <div className="radio-transport">
-          <div className="radio-volume-dial radio-track-dial"><RadioDial kind="track" /></div>
+          {!expanded && trackDial}
           <button
             type="button"
             aria-label="Radio previous track"
@@ -272,15 +287,7 @@ export function RadioPanel({
           >
             <RadioIcon name="next" />
           </button>
-          <button
-            type="button"
-            aria-label="Radio restart track"
-            title="Start from beginning"
-            disabled={!radio.powered || !radio.trackCount}
-            onClick={restartRadio}
-          >
-            <RadioIcon name="restart" />
-          </button>
+          {expanded ? mute : restart}
           <button
             type="button"
             aria-label="Radio source"
@@ -292,11 +299,10 @@ export function RadioPanel({
           >
             <RadioIcon name="source" />
           </button>
-          <div className="radio-volume-dial">
-            <RadioDial kind="volume" />
-          </div>
+          {expanded ? restart : volumeDial}
         </div>
       )}
+      {expanded && <SongVotes summary />}
       {stationMenu}
       {feedbackNotice}
       <input

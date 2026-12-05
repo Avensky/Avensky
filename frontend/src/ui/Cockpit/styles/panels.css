@@ -321,9 +321,20 @@ button.physical-hazard[data-hud-held="true"] {
 }
 
 .cockpit-radio-page {
-  width: min(100%, 420px);
-  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: min(100%, 540px);
+  margin: 6px auto;
 }
+.cockpit-radio-page .cockpit-hud-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-self: start;
+}
+.cockpit-radio-page .radio-style-buttons { grid-column: 1 / -1; }
+.cockpit-radio-page .radio-style-buttons button { min-width: 0; min-height: 44px; }
 .cockpit-hud-options {
   display: flex;
   justify-content: flex-end;

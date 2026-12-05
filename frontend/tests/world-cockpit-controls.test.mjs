@@ -408,7 +408,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const size = { width: 800, height: 400 };
       radio.setState({ powered: true, volume: .6, muted: false });
       const pulses = [];
-      const knobs = prepareBrzRadioControls({setRadioKnob:(...args)=>pulses.push(args)},
+      const knobs = prepareBrzRadioControls({setRadioKnob:(...args)=>pulses.push(args),pressRadioKey:()=>assert.fail("knob pressed a button")},
         {left:new Vector3(-.03,0,-1), right:new Vector3(.03,0,-1)});
       let binding;
       try {
@@ -449,6 +449,53 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         await act(async()=>{binding?.dispose();knobs.dispose();radio.setState({powered:true,volume:.6});});
       }
     });
+    await t.test('both banks of radio keys work independently of knob power and driving input', async () => {
+      const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
+      const { prepareBrzRadioControls } = await load('vehicles/cockpit/brzRadioControls.ts');
+      const { BRZ_RADIO_KNOBS } = await load('vehicles/cockpit/brzStackHardware.ts');
+      const { useRadioStore: radio } = await load('store/radio/radioStore.ts');
+      const { Group, PerspectiveCamera } = await import('three');
+      const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
+      camera.position.set(0,.70,1); camera.updateMatrixWorld(true);
+      const presses = [], panel = prepareBrzRadioControls({
+        setRadioKnob: () => {}, pressRadioKey: index => presses.push(index),
+      }, BRZ_RADIO_KNOBS);
+      let binding;
+      const project = () => binding.update(model,camera,{width:800,height:400},true);
+      try {
+        await render();
+        await act(async () => {
+          radio.setState({powered:true,muted:false,playing:false});
+          binding = bindBrzActions(panel.actions);
+        });
+        project();
+        const mute = by('Mute radio');
+        await pointer(mute,'pointerdown'); await pointer(mute,'pointercancel'); await pointerClick(mute);
+        assert.deepEqual(presses,[]);
+        await tap(mute); project();
+        assert.equal(radio.getState().muted,true);
+        assert.equal(mute.getAttribute('aria-pressed'),'true');
+        assert.equal(cockpitView.getState().consoleTab,'radio');
+        await tap(by('Show navigation on center console'));
+        assert.equal(cockpitView.getState().consoleTab,'nav');
+        assert.equal(ui.getState().overlay,null);
+        await act(async () => radio.setState({powered:false}));
+        for (const label of ['Previous radio track','Play or pause radio','Next radio track','Mute radio']) await tap(by(label));
+        assert.equal(radio.getState().powered,false);
+        assert.equal(radio.getState().playing,false);
+        assert.equal(radio.getState().muted,true);
+        assert.deepEqual(presses,[3,5,0,1,2,3]);
+        await tap(by('Open radio catalog'));
+        assert.equal(ui.getState().overlay,'cockpit');
+        assert.equal(ui.getState().cockpitTab,'radio');
+        assert.equal(presses.at(-1),4);
+        assert.equal(input.getState().input.steer,0);
+        assert.equal(cameraEvents,0);
+      } finally {
+        await act(async () => { binding?.dispose(); panel.dispose(); radio.setState({powered:true,muted:false}); });
+      }
+    });
+
     await t.test('dashboard tap and hold share one contact and recheck the projected switch on release', async () => {
       const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
       const { Group, PerspectiveCamera, Vector3 } = await import('three');

@@ -17,6 +17,7 @@ export type NativeConsoleOptions = {
   units?: "mph" | "kmh";
   navigation?: NativeConsoleNavigationView;
   rating?: number;
+  compactRadio?: boolean;
   radio?: {
     powered: boolean; playing: boolean; title: string; artist: string; station: string;
     track: string; muted: boolean; volume: number;
@@ -100,7 +101,7 @@ export function prepareNativeConsole(root: Object3D) {
   }
   // Avoid squeezing long titles into a single unreadable row. The radio
   // always has a touch target for opening the full track information.
-  function radioText(value: string, y: number, size: number, color: string, maxWidth = WIDTH - 48) {
+  function radioText(value: string, y: number, size: number, color: string, maxWidth = WIDTH - 48, x = WIDTH / 2) {
     context!.font = `700 ${size}px system-ui, sans-serif`;
     const width = (line: string) => context!.measureText?.(line).width ?? line.length * size * .59;
     if (width(value) > maxWidth) {
@@ -113,7 +114,29 @@ export function prepareNativeConsole(root: Object3D) {
       }
       value = chars.slice(0, lo).join("").trimEnd() + "…";
     }
-    text(value, WIDTH / 2, y, size, color, maxWidth);
+    text(value, x, y, size, color, maxWidth);
+  }
+  function compactRadioFace([station, title, , status]: readonly string[], playing: boolean) {
+    if (!status) {
+      text("RADIO OFF", 512, 240, 168);
+      return;
+    }
+    context!.fillStyle = "#123244";
+    context!.fillRect(0, 0, WIDTH, 175);
+    radioText(station, 85, 114, "#a9f2ff", 675, 360);
+    if (status === "MUTE") text(status, 860, 85, 108, "#ffd18f", 284);
+    else {
+      // A canvas triangle stays monochrome even on phones that render ▶ as emoji.
+      context!.fillStyle = "#ffffff";
+      if (playing) {
+        context!.beginPath(); context!.moveTo(734, 40); context!.lineTo(808, 85);
+        context!.lineTo(734, 130); context!.fill();
+      } else {
+        context!.fillRect(734, 40, 25, 90); context!.fillRect(779, 40, 25, 90);
+      }
+      text(status, 908, 85, 113, "#ffffff", 164);
+    }
+    radioText(title, 320, 148, "#ffffff");
   }
   function radioFace([station, title, artist, status]: readonly string[], rating?: number) {
     context!.fillStyle = "#03090e"; context!.fillRect(0, 0, WIDTH, CONTENT_HEIGHT);
@@ -195,6 +218,7 @@ export function prepareNativeConsole(root: Object3D) {
   }
   return {
     screenCorners,
+    face: { canvas, material, corners: screenCorners },
     // Centers of the two round 16.6 mm controls on Mesh116_black1_0.
     tuneDial: root.worldToLocal(mesh.localToWorld(new Vector3(-.1001, .7271, -.4178))),
     volumeDial: root.worldToLocal(mesh.localToWorld(new Vector3(.0856, .7275, -.418))),
@@ -212,11 +236,16 @@ export function prepareNativeConsole(root: Object3D) {
       if (options.tab === "nav") key = ["nav", options.navigation?.revision, options.units ?? "mph"];
       else if (options.tab === "radio") {
         const radio = options.radio;
-        radioLines = radio?.powered ? [radio.station || "RADIO", radio.title || radio.track || "NO SOURCE",
-          radio.artist || "SELECT A SOURCE",
-          `${radio.playing ? "PLAYING" : "PAUSED"}  ·  ${radio.muted ? "MUTED" : `VOL ${Math.round(Math.max(0, Math.min(1, radio.volume)) * 100)}`}`]
-          : ["RADIO OFF", "RADIO OFF", "TAP TO OPEN RADIO", ""];
-        key = ["radio", ...radioLines, options.rating];
+        const volume = Math.round(Math.max(0, Math.min(1, radio?.volume ?? 0)) * 100);
+        const compact = !!options.compactRadio;
+        radioLines = !radio?.powered ? ["RADIO OFF", "RADIO OFF", "", ""] : [
+          radio.station || "RADIO", radio.title || radio.track || "NO SOURCE",
+          compact ? "" : radio.artist || "SELECT A SOURCE",
+          compact ? radio.muted ? "MUTE" : String(volume)
+            : `${radio.playing ? "PLAYING" : "PAUSED"}  ·  ${radio.muted ? "MUTED" : `VOL ${volume}`}`,
+        ];
+        const showPlay = radio?.powered && !radio.muted && radio.playing;
+        key = ["radio", compact, ...radioLines, compact ? !!showPlay : options.rating];
       } else {
         car = {
           resources: [
@@ -233,7 +262,11 @@ export function prepareNativeConsole(root: Object3D) {
       previous = key;
       context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
       if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph");
-      else if (radioLines) radioFace(radioLines, options.rating);
+      else if (radioLines && options.compactRadio) {
+        compactRadioFace(radioLines, !!options.radio?.playing);
+        texture.needsUpdate = true;
+        return;
+      } else if (radioLines) radioFace(radioLines, options.rating);
       else if (car) {
         car.resources.forEach(({ label, value, color, caption }, i) => {
           const x = WIDTH * (i + .5) / 3;

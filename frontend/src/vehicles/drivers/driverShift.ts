@@ -66,7 +66,10 @@ export function createDriverShift() {
     // reaching gesture, without suppressing the real brake input.
     if (!active || still) {
       pose.pull = parking;
-      reaching = swapping = pressure = hold = 0;
+      // Start the first live frame on the cap, including neutral, park and
+      // automatic D. Reduced motion uses that same uninterrupted static grip.
+      pose.reach = reaching = input ? 1 : 0;
+      pose.brakeGrip = swapping = pressure = hold = 0;
     }
     active = Boolean(input);
     if (still) pose.pull = Math.max(parking, momentary);
@@ -83,9 +86,8 @@ export function createDriverShift() {
       }
     }
     const pulling = !still && (hold > 0 || momentary > 0 || pressure > 0 || pose.pull !== parking);
-    // Hold the knob in a forward gear, even at a stop. Give switch looks,
-    // turns and braking priority. Let the right hand take the rim before
-    // the left arm moves onto the sill, and reverse that order on return.
+    // Steady cruising permits a change of grip or an open-window rest.
+    // Turning, braking and looking down do not bring the arm over the radio.
     const steady = !still && !pulling && !parking && gear != null && gear > 0 &&
       Number.isFinite(speed) && !peek && Math.abs(steer) < .10 && brake < .02;
     const canLean = windowOpen && speed >= 15;
@@ -93,22 +95,20 @@ export function createDriverShift() {
     cruising = steady ? (cruising + dt) % 24 : 0;
     if (steady && shifting) cruising = Math.max(cruising, open ? 6 : .55);
     const lean = open && cruising >= 1.5 && cruising < 6;
-    const rest = open ? cruising >= 6 && (cruising < 11.5 || cruising >= 13) : cruising >= .55 && cruising < 22.7;
+    const rest = Boolean(input) && !lean;
     sill = still ? 0 : approach(sill, lean && !pose.reach ? 1 : 0, dt / (lean ? .62 : steady && !shifting ? .48 : .20));
     pose.windowRest = ease(sill, 0, 1);
     if (shifting) {
       pose.reach = MathUtils.lerp(startReach, 1, ease(elapsed, 0, .135));
       pose.brakeGrip = startGrip * (1 - ease(elapsed, 0, .13));
-      // A straight upshift can finish with the hand already resting on
-      // the new gear. Do not start a second reach from the wheel.
-      reaching = rest ? 1 : 0;
+      reaching = pose.reach;
       swapping = 0;
     } else {
-      // A brake request that interrupts a resting hand transfers directly
-      // between the two grips instead of snapping the wrist to the rim.
+      // Transfer between the two levers directly. The window pose is the
+      // sole exception: take the wheel before giving up the left hand.
       if (pulling && !pose.reach) swapping = 1;
       reaching = approach(reaching, !sill && (pulling || rest) ? 1 : 0, dt / (pulling ? .14 : rest ? .38 : .21));
-      swapping = pulling ? Math.min(1, swapping + dt / .14) : reaching ? swapping : 0;
+      swapping = approach(swapping, pulling ? 1 : 0, dt / .14);
       pose.reach = Math.max(ease(reaching, 0, 1), 1 - ease(elapsed, .30, .49));
       pose.brakeGrip = ease(swapping, 0, 1);
     }

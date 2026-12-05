@@ -1,6 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceDriverSteering, sampleDriverSteering, releaseDriverSteering, driverSteeringAngle } from '../src/vehicles/drivers/driverSteering.ts';
+import { advanceDriverSteering, driverPalmGrip, sampleDriverSteering, releaseDriverSteering, driverSteeringAngle } from '../src/vehicles/drivers/driverSteering.ts';
+
+test('one-handed steering follows the wheel then rolls the palm continuously through either lock', () => {
+  for (const sign of [-1, 1]) {
+    let previous = driverPalmGrip(0);
+    for (let i = 1; i <= 360; i++) {
+      const steer = sign * i / 360, pose = driverPalmGrip(steer);
+      assert.equal(pose.release, 0);
+      assert.ok(Math.abs(pose.angle) > Math.abs(previous.angle));
+      assert.ok(Math.abs(previous.angle - pose.angle) < .007 && pose.roll - previous.roll < .006);
+      if (i <= 60) {
+        assert.equal(pose.angle, driverSteeringAngle(steer));
+        assert.equal(pose.roll, 0);
+      } else assert.ok(pose.roll > previous.roll && Math.abs(pose.angle) < Math.abs(driverSteeringAngle(steer)));
+      previous = pose;
+    }
+    assert.ok(Math.abs(previous.angle) < Math.PI / 3);
+    assert.equal(previous.roll, Math.PI / 3);
+    assert.deepEqual(driverPalmGrip(sign * 10), previous);
+  }
+  assert.deepEqual(driverPalmGrip(NaN), driverPalmGrip(0));
+});
 
 test('visual steering eases both directions without changing authoritative input or depending on frame rate', () => {
   const values = [30, 60, 120].map(hz => {
