@@ -56,6 +56,7 @@ struct Tornado {
     start_seconds: f64,
     lead_seconds: f64,
     crossing_seconds: f64,
+    lift_seconds: f64,
     from_x: f32,
     to_x: f32,
     z: f32,
@@ -499,4 +500,18 @@ mod tests {
         let wall = wind(615., -631., 242.);
         assert!(side_force(&body, wall, 300., true).norm() <= body.mass() * 0.06);
     }
+}
+
+// Dispatch only once the visible funnel has lifted. The Harbor strip borders
+// the avenue. Editor routes only guarantee clear space on the strip itself.
+pub(crate) fn recovery_site(seconds: f64, route: Option<TornadoRoute>) -> Option<(f64, [f32; 3], f32)> {
+    let t = &CYCLE.tornado;
+    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * CYCLE.cyclone.cycles as f64;
+    let age = seconds.rem_euclid(period) - t.start_seconds - t.lead_seconds
+        - t.crossing_seconds - t.lift_seconds;
+    if !(0.0..150.).contains(&age) { return None; }
+    let Some(r) = route else { return Some((age, [-244., 0., -262.6], 0.)); };
+    let angle = (r.from[1] - r.to[1]).atan2(r.to[0] - r.from[0]);
+    Some((age, [(r.from[0]+r.to[0])*0.5 + 5.*angle.sin(), r.y,
+        (r.from[1]+r.to[1])*0.5 + 5.*angle.cos()], angle))
 }
