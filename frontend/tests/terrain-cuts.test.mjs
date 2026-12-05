@@ -123,3 +123,16 @@ test("a scenic hairpin with rails fits on the Alpine Circuit while the main loop
     if (o.id==="mountain-cover" || !(o.terrain || o.piece.startsWith("scenic-")))
       assert.deepEqual(byId.get(o.id),o);
 });
+
+test("an open forest leaves live test space for outer ridges and a railed hairpin", () => {
+  const recipe = {seed:41,biome:"forest",levels:2,flicker:true,outerRidges:true};
+  const full = alpineCircuit(recipe), open = alpineCircuit({...recipe,openForest:true});
+  assert.equal(full.objects.length-open.objects.length,320);
+  const kept = new Set(open.objects.map(o=>o.id));
+  assert.deepEqual(open.objects,full.objects.filter(o=>kept.has(o.id)));
+  assert(full.objects.filter(o=>!kept.has(o.id)).every(o=>o.piece.startsWith("scenic-")));
+  const points = scenicPath("hairpin",180,180,[45,3,10],0,4);
+  const result = carveScenicRoad(open,{...options(points),rails:true});
+  assert.deepEqual(result.obstructions,[]);
+  assert(result.changed>0 && result.doc.objects.length<=2048);
+});

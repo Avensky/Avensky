@@ -216,6 +216,26 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(original)).document.authored_layout, before);
     });
 
+    await t.test("Alpine outer ridges and open forest are optional controls on a separate project", async () => {
+      await createAPI();
+      await click(named("Generate"));
+      await click(tile("Alpine Circuit"));
+      const ridge = "Outer ridges · +180 m";
+      assert.equal(named(ridge).getAttribute("aria-pressed"),"false");
+      await act(async () => named(ridge).focus());
+      await route("activate");
+      assert.equal(named(ridge).getAttribute("aria-pressed"),"true");
+      await click(named("Open forest"));
+      assert.equal(named("Open forest").getAttribute("aria-pressed"),"true");
+      await click(named("Create separate project"));
+      const saved = await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(saved.project.template,"alpine-forest-41-2-0-outer-open");
+      const {groups} = saved.document.authored_layout;
+      assert.equal(groups.find(g=>g.id==="grove").objectIds.length,560);
+      assert.equal(groups.find(g=>g.id==="outer-ridges").objectIds.length,8);
+      await enter("outer-ridges");
+    });
+
     await t.test("landscape preview, direction, undo and rail placement stay in the open Harbor project", async () => {
       const id = await createAPI();
       const before = layout.getState().doc;

@@ -488,7 +488,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             const layout=circuit ? alpineCircuit(recipe) : mountainPass(recipe);
             const description=circuit ? "Mountain loop with a viaduct, tunnel and garage" : "Parking decks, viaduct and a mountain underpass";
             await createWorldProject({name:layout.title,source:lakeMap(layout,description),layout,
-              template:[circuit?"alpine":"summit",recipe.biome,recipe.seed,recipe.levels,Number(recipe.flicker)].join("-")});
+              template:[circuit?"alpine":"summit",recipe.biome,recipe.seed,recipe.levels,Number(recipe.flicker)].join("-")
+                +(recipe.outerRidges?"-outer":"")+(recipe.openForest?"-open":"")});
             return true;
           });
         }}/>}

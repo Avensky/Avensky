@@ -166,3 +166,46 @@ test("race terrain carries the biome grip across export without tagging the road
     assert.equal(circuit.objects.find(o => o.id === "alpine-road-0").terrain, undefined);
   }
 });
+
+test("outer ridges attach to every existing bank and bend without moving the forest or roads", () => {
+  const expanded=alpineCircuit({...recipe,outerRidges:true});
+  const map=parseMapText(mapExport(lakeMap(expanded)));
+  const layout=map.authored_layout;
+  assert.deepEqual(layout.objects.slice(0,doc.objects.length),JSON.parse(JSON.stringify(doc.objects)));
+  assert.deepEqual(layout.spawns,doc.spawns);
+  const outer=layout.objects.slice(doc.objects.length);
+  assert.equal(outer.length,8);
+  assert.deepEqual(layout.groups.at(-1).objectIds,outer.map(o=>o.id));
+  assert(layout.objects.length<=2048 && Buffer.byteLength(JSON.stringify(map))<2*1024*1024);
+  function rows(o) {
+    const {points,columns}=o.terrain;
+    const vertices=points.map(p=>p.map((v,i)=>v*o.size[i]+o.position[i]));
+    return Array.from({length:points.length/columns},(_,i)=>vertices.slice(i*columns,(i+1)*columns));
+  }
+  const ends=[];
+  for (const tile of outer) {
+    assert(tile.solid && tile.terrain.surface==="grass");
+    const [,side,half]=tile.id.split("-");
+    const bank=Number(half) ? "north" : "south";
+    const inner=get({west:"ridge-bank-"+bank,east:"river-bank-"+bank,
+      north:"bend-1-"+half,south:"bend--1-"+half}[side]);
+    const border=rows(inner), strip=rows(tile);
+    assert.equal(strip.length,border.length);
+    for (const [i,row] of strip.entries()) {
+      const a=row[0], b=row.at(-1);
+      same(side==="west" ? b : a,border[i].at(side==="west" ? 0 : -1));
+      assert(Math.abs(Math.hypot(b[0]-a[0],b[2]-a[2])-180)<.001);
+    }
+    ends.push(strip[0],strip.at(-1));
+    const indices=terrainIndices(tile.terrain), vertices=strip.flat();
+    for (let i=0;i<indices.length;i+=3) {
+      const [a,b,c]=indices.slice(i,i+3).map(k=>vertices[k]);
+      assert((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]),tile.id);
+    }
+  }
+  // Each complete transverse edge pairs with exactly one neighboring patch.
+  for (const row of ends) {
+    const matches=other=>row.every((p,i)=>p.every((v,k)=>Math.abs(v-other[i][k])<.0001));
+    assert.equal(ends.filter(r=>r!==row && (matches(r)||matches([...r].reverse()))).length,1);
+  }
+});
