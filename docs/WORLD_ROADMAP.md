@@ -30,7 +30,7 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 [Regional Drive](WORLD_DESIGN.md#regional-drive) connects Downtown, Airfield and Alpine in one editable Free Drive project. Check the uninterrupted tour and local detail on a phone.
 
-[City Parcels](WORLD_DESIGN.md#city-parcels) separates Exchange into five measured building groups and adds two blocks of editable shops. Next, inspect the adjoining façades from the street, identify safe boundaries within each group and measure texture streaming on a phone before expanding the district.
+[City Parcels](WORLD_DESIGN.md#city-parcels) splits Crown and Flatiron, adds furnished sidewalks and draws shop names and merchandise from a shared texture. Next, inspect the remaining joined sections of Foundry, Mercantile and Arcade, and measure detail switching during a physical phone drive through Exchange.
 
 [Downtown Circuit](WORLD_DESIGN.md#downtown-circuit) connects a Civic Center basement garage to a street loop, a lit tunnel and two surface crossings. Change the neighborhood mix while keeping the road network fixed. The next useful check is a two-driver garage merge with a phone recording through the tunnel and back into daylight.
 

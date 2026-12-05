@@ -143,11 +143,16 @@ For acceptance, run the placement workflow and `cargo test --locked --manifest-p
 
 Open **Generate → City Parcels** to create a new project beside your current one. Choose 8, 12 or 16 storefronts and a mix. Select **Exchange** for a street start or **Basement** for the lowest garage level. B1 gives 64 spaces including the street deck. Adding B2 gives 96. Follow the gold connector south to Civic Center. The original Downtown Circuit remains a separate timed lap.
 
-The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, a single shop or one of five named building groups. Each shop has a closed shell, a door, glass, an awning and trim. The shops are procedural exteriors. Changing the mix preserves the street plan. The narrow Flatiron block spans two rows, so the middle cross street stops on each side of it.
+The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, individual fixtures, shop or building. **Furnished** plants 44–52 trees and adds stone beds, benches, lamps, bins, newspaper boxes and café seating. **Clear** leaves the sidewalks open. Both layouts keep eight marked crosswalks and the same streets. Shops have striped awnings, cornices, door hardware, names and four kinds of window display. These are procedural exteriors. The earlier commercial shop assets are separate.
 
-**Load parcel ZIP** accepts the original private `Exchange-Parcels.zip` with Foundry, Crown, Mercantile, Arcade and Flatiron. Choose the ZIP directly without extracting or recompressing it. The editor verifies the five embedded models locally. Choose **Inset walls** to compare the repairs. **Remove pack** restores the simplified buildings. After a refresh, reopen the generator to reattach the pack to an existing project. Creating another project is unnecessary.
+The default layout gives Crown West, Crown East, Flatiron North and Flatiron South their own pivots and collision shapes. Walk between the towers or through the new passage across Flatiron. The Crown split divides shared paving. Flatiron has masonry backing behind its exposed ends. Foundry, Mercantile and Arcade still contain adjoining buildings. Check their individual roof edges, shop entrances and walls before separating them further.
 
-The detailed meshes follow their units when moved, rotated or scaled. At most two nearby groups display full textures at once. Distant buildings, low detail and clients without the archive use simplified geometry. Identical stepped collision boxes and lanes remain active for all clients. Neither the exported map nor the server receives the pack. The split follows clear gaps in the source mesh. Attached buildings inside a group still move together. Inspect shared walls and openings individually before further separation.
+**Load parcel ZIP** verifies a private pack locally. Select the original file without extracting or recompressing it.
+
+- Use `Exchange-Streets.zip` for the seven-unit layout.
+- Use `Exchange-Parcels.zip` for the earlier five-unit layout with joined Crown and Flatiron. Loading it before creation also selects the older building arrangement.
+
+The detailed meshes follow their units when moved, rotated or scaled. At most two nearby groups display full textures at once. Distant buildings, unmatched pieces, low detail and clients without the archive use simplified geometry. **Inset walls** toggles the earlier repairs. The new Flatiron end walls stay in place. **Remove pack** restores simplified buildings. Reopen the panel to reattach the matching ZIP to an existing project after a refresh. This leaves the saved layout intact. Every client uses the same collision shapes and lanes. The exported map and the server receive no model data.
 
 ## Regional Drive
 

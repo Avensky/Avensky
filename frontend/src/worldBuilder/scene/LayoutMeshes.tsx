@@ -1,3 +1,4 @@
+import { ShopFronts } from "./ShopFronts";
 import { parcelIndex } from "../generation/cityParcels";
 import { useParcelPack } from "./parcelPack";
 import { ExchangeBlock, ParcelBuildings, RegionalDetail } from "./RegionalDetail";
@@ -190,11 +191,14 @@ export const LayoutInstances = memo(function LayoutInstances({
     ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece))
     : [], [objects, exclude, detailed]), hiddenIds);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
-  const hasParcels=useParcelPack(s=>!!s.files);
-  const showParcels=detailed && !lowDetail && hasParcels;
+  const fronts=useMemo(()=>detailed && !lowDetail
+    ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="parcel-shop") : [],
+    [detailed,lowDetail,visibleObjects,exclude]);
+  const parcelFiles=useParcelPack(s=>s.files);
+  const showParcels=detailed && !lowDetail && !!parcelFiles;
   const parcels=useVisibleObjects(useMemo(()=>showParcels
-    ? objects.filter(o=>o.id!==exclude && parcelIndex(o.piece)!==undefined)
-    : [],[showParcels,objects,exclude]),hiddenIds);
+    ? objects.filter(o=>o.id!==exclude && parcelFiles?.[parcelIndex(o.piece)!])
+    : [],[showParcels,objects,exclude,parcelFiles]),hiddenIds);
   const regional=useMemo(()=>objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge"),[objects]);
   const block=useMemo(()=>detailed && !lowDetail ? objects.find(o=>o.id==="regional-block" && o.piece==="district-block" && o.id!==exclude) : undefined,
     [objects,detailed,lowDetail,exclude]);
@@ -231,7 +235,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            o !== block && !(showParcels && parcelIndex(o.piece)!==undefined) && !(detailed && o.piece==="highway-lamp") &&
+            o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
@@ -248,7 +252,7 @@ export const LayoutInstances = memo(function LayoutInstances({
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part })),
         ),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block, showParcels],
+    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block, showParcels, parcelFiles],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement] = useMemo(() => {
@@ -284,6 +288,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   [buildings, buildingParts, onSelect, live, detailed]);
   return (
     <>
+      {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
       {!!parcels.length && <ParcelBuildings items={parcels} onSelect={onSelect}>{item=>
         <ShapeInstances items={item.parts.map(part=>({item,part}))} shape="box" wireframe={false}
           onSelect={onSelect} rearBoxes={live}/>}</ParcelBuildings>}

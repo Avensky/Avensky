@@ -15,7 +15,7 @@ test("Seven walkable blocks hold independent units with setbacks on every street
     assert.notDeepEqual(blocks,parcelBlocks({...recipe,seed:42}));
     const units=blocks.flatMap(b=>b.buildings);
     assert.equal(units.filter(o=>o.piece==="parcel-shop").length,shops*4);
-    assert.equal(new Set(units.map(o=>o.id)).size,shops*4+5);
+    assert.equal(new Set(units.map(o=>o.id)).size,shops*4+7);
     for(const {pad,buildings} of blocks) for(const o of buildings){
       const shop=o.piece==="parcel-shop";
       assert.equal(o.position[1],.04);
@@ -73,11 +73,68 @@ test("Local detail checks the archive and streams two nearby rotated footprints 
   await assert.rejects(parcelFiles(new Blob(["bad"])),/original/);
   await assert.rejects(parcelFiles({size:75735022,slice:()=>new Blob(["bad"])}),/Foundry/);
   const items=parcelBlocks(parcelDefault).flatMap(b=>b.buildings).filter(o=>parcelIndex(o.piece)!==undefined);
-  assert.equal(items.length,5);
-  assert.deepEqual(nearbyParcels(items,2.5,-278,[]),["parcel-arcade","parcel-flatiron"]);
+  assert.equal(items.length,7);
+  assert.deepEqual(nearbyParcels(items,2.5,-278,[]),["parcel-arcade","parcel-flatironsouth"]);
   assert.deepEqual(nearbyParcels(items,-600,-600,[]),[]);
-  const long={...items.at(-1),position:[0,0,0],yaw:90};
+  assert.deepEqual(nearbyParcels(items,-49,-373,[]),["parcel-crowneast","parcel-crownwest"]);
+  assert.deepEqual(nearbyParcels(items,21,-326,[]),["parcel-flatironnorth","parcel-flatironsouth"]);
+  const joined=parcelBlocks({...parcelDefault,split:false}).flatMap(b=>b.buildings).filter(o=>parcelIndex(o.piece)!==undefined);
+  assert.equal(joined.length,5);
+  assert.deepEqual(nearbyParcels(joined,2.5,-278,[]),["parcel-arcade","parcel-flatiron"]);
+  await assert.rejects(parcelFiles({size:77214826,slice:()=>new Blob(["bad"])}),/Foundry/);
+  const long={...joined.at(-1),position:[0,0,0],yaw:90};
   assert.deepEqual(nearbyParcels([long],130,0,[]),[long.id]);
   assert.deepEqual(nearbyParcels([long],0,100,[]),[]);
   assert.deepEqual(nearbyParcels([long],0,100,[long.id]),[long.id]);
+});
+
+
+test("Split landmarks leave two open passages and have independent transforms and scopes",()=>{
+  const layout=cityParcels(),find=id=>layout.objects.find(o=>o.id==="parcel-"+id);
+  for(const [a,b,axis] of [["crownwest","crowneast",0],["flatironnorth","flatironsouth",2]]){
+    const left=find(a),right=find(b);
+    const gap=right.position[axis]-right.size[axis]/2-left.position[axis]-left.size[axis]/2;
+    assert.ok(gap>1.99 && gap<6);
+    const units=[left,right].map(o=>layout.groups.find(g=>g.id==="unit-"+o.id));
+    assert.equal(units[0].parentId,units[1].parentId);
+    assert.notEqual(units[0].id,units[1].id);
+    assert.notEqual(left.parts,right.parts);
+    for(const o of [left,right])for(const part of o.parts.filter(p=>p.solid))
+      for(const i of [0,2])assert.ok(Math.abs(part.position[i])+part.size[i]/2<=.501,o.id);
+  }
+});
+
+test("Furnishing stays on the walk, leaves doors clear and preserves roads, shops and spawns",()=>{
+  for(const shops of [2,3,4]){
+    const recipe={...parcelDefault,shops,below:2};
+    const full=cityParcels(recipe),bare=cityParcels({...recipe,furnished:false});
+    const byId=new Map(full.objects.map(o=>[o.id,o]));
+    assert.deepEqual(full.spawns,bare.spawns);
+    for(const o of bare.objects.filter(o=>o.id.startsWith("parcel-") || o.piece==="parcel-shop"))
+      assert.deepEqual(byId.get(o.id),o);
+    assert.equal(bare.objects.filter(o=>o.piece==="street-planter").length,0);
+    assert.equal(full.objects.filter(o=>o.piece==="street-planter").length,36+4*shops);
+    assert.equal(full.objects.filter(o=>o.piece==="street-bench").length,14);
+    assert.equal(full.objects.filter(o=>o.id.startsWith("exchange-zebra-")&&!o.solid).length,8);
+    for(const block of full.groups.filter(g=>g.parentId==="exchange-district")){
+      const [pad,...items]=block.objectIds.map(id=>byId.get(id));
+      assert.equal(pad.piece,"sidewalk");
+      const solids=items.filter(o=>o.solid);
+      const bounds=solids.flatMap(o=>o.parts.filter(p=>p.solid!==false).map(p=>{
+        const a=o.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+        const [x,,z]=p.position.map((v,i)=>v*o.size[i]);
+        const [w,,d]=p.size.map((v,i)=>v*o.size[i]);
+        return {id:o.id,x:o.position[0]+c*x+s*z,z:o.position[2]-s*x+c*z,
+          dx:(Math.abs(c*w)+Math.abs(s*d))/2,dz:(Math.abs(s*w)+Math.abs(c*d))/2};
+      }));
+      for(const b of bounds){
+        assert.ok(Math.abs(b.x-pad.position[0])+b.dx<pad.size[0]/2,b.id);
+        assert.ok(Math.abs(b.z-pad.position[2])+b.dz<pad.size[2]/2,b.id);
+        for(const door of full.objects.filter(o=>o.piece==="parcel-shop"))
+          assert.ok(Math.abs(door.position[2]-b.z)>b.dz+1.25 || Math.abs(door.position[0]-b.x)>16+b.dx,b.id);
+        for(const other of bounds)if(other.id!==b.id)
+          assert.ok(Math.abs(other.x-b.x)>other.dx+b.dx || Math.abs(other.z-b.z)>other.dz+b.dz,b.id+" vs "+other.id);
+      }
+    }
+  }
 });
