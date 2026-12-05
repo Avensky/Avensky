@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeOrbitTrial } from '../scripts/touch-orbit.mjs';
+import { summarizeFrameGpu, summarizeOrbitTrial } from '../scripts/touch-orbit.mjs';
 
 const point = { x: 100, y: 75 };
 const homeBearing = -Math.PI + .001;
@@ -106,4 +106,40 @@ test('retains an off-canvas native contact as a delivery result if targeting cha
   assert.equal(result.status, 'incomplete-delivery');
   assert.equal(result.delivery, 'down-outside-canvas');
   assert.equal(result.firstChangedFrameMark, null);
+});
+
+test('joins GPU probes only to the independently scored first changed scene submission', () => {
+  const { rest, trial } = setup();
+  const result = summarizeOrbitTrial(trial, rest, point, true);
+  trial.frameGpu = { frameMark: 'frame-18', status: 'bracketed', pre: { status: 'signaled' }, elapsed: { status: 'unavailable' } };
+  const match = summarizeFrameGpu(result, trial, false);
+  assert.equal(match.status, 'matched-render');
+  assert.equal(match.render, 18);
+  assert.deepEqual(match.pre, { status: 'signaled' });
+  assert.deepEqual(match.elapsed, { status: 'unavailable' });
+  assert.equal(match.drainMs, null);
+  trial.frameGpu.status = 'context-lost';
+  assert.equal(summarizeFrameGpu(result, trial, false).status, 'no-complete-gpu-bracket');
+  trial.frameGpu.frameMark = 'frame-17';
+  const mismatch = summarizeFrameGpu(result, trial, false);
+  assert.equal(mismatch.status, 'different-render-observed');
+  assert.equal(mismatch.pre, undefined);
+  assert.equal(summarizeFrameGpu({ ...result, firstChangedFrameMark: null }, trial, false).status, 'no-input-linked-render');
+});
+
+test('retains the one-shot wait in total submission time and rejects an out-of-frame or missing drain', () => {
+  const { rest, trial } = setup();
+  const result = summarizeOrbitTrial(trial, rest, point, true);
+  trial.frameGpu = { frameMark: 'frame-18', status: 'bracketed',
+    drain: { status: 'completed', startedAt: 160.5, finishedAt: 162.5 } };
+  const match = summarizeFrameGpu(result, trial, true);
+  assert.equal(match.status, 'matched-render');
+  assert.equal(match.drainMs, 2);
+  assert.equal(match.renderStartToEndMs, 4);
+  assert.equal(match.drainEndToRenderEndMs, 1.5);
+  assert.equal(summarizeFrameGpu(result, trial, false).status, 'unexpected-control-drain');
+  trial.frameGpu.drain.finishedAt = 165;
+  assert.equal(summarizeFrameGpu(result, trial, true).status, 'no-confirmed-target-drain');
+  delete trial.frameGpu.drain;
+  assert.equal(summarizeFrameGpu(result, trial, true).status, 'no-confirmed-target-drain');
 });

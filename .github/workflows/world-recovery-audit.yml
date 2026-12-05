@@ -14,6 +14,10 @@ on:
       - 'frontend/scripts/orbit-presentation.mjs'
       - 'frontend/scripts/input-latency-*.mjs'
       - 'frontend/scripts/input-workload.mjs'
+      - 'frontend/scripts/changed-frame-pipeline.mjs'
+      - 'frontend/scripts/changed-frame-webgl-queue.mjs'
+      - 'frontend/scripts/compare-changed-frames.mjs'
+      - 'frontend/previews/world-entry-frame-gpu.js'
       - 'frontend/scripts/chromium-input-route.sh'
       - 'frontend/scripts/summarize-input-delivery.mjs'
       - 'frontend/src/components/camera/RecoveryCameraControls.tsx'
@@ -109,6 +113,7 @@ jobs:
             echo 'run=true' >> "$GITHUB_OUTPUT"
             echo 'touch=true' >> "$GITHUB_OUTPUT"
             echo 'input=true' >> "$GITHUB_OUTPUT"
+            echo 'frame=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! git cat-file -e "$PR_BASE^{commit}"; then
@@ -154,6 +159,20 @@ jobs:
             result=$?
             if [[ "$result" != 1 ]]; then exit "$result"; fi
             echo 'input=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          if git diff --quiet "$PR_BASE" "$AUDIT_HEAD_SHA" -- \
+            .github/workflows/world-recovery-audit.yml frontend/scripts/audit-world-entry.mjs \
+            frontend/previews/world-entry-frame-gpu.js frontend/previews/world-entry-touch-probe.js \
+            frontend/scripts/orbit-presentation.mjs frontend/scripts/touch-orbit.mjs \
+            frontend/scripts/changed-frame-pipeline.mjs frontend/scripts/compare-changed-frames.mjs \
+            frontend/scripts/changed-frame-webgl-queue.mjs \
+            'frontend/tests/world-entry-*frame*test.mjs' frontend/tests/world-entry-touch-orbit.test.mjs; then
+            echo 'frame=false' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo 'frame=true' >> "$GITHUB_OUTPUT"
           fi
 
       - name: Verify source revision and materialize the selected fixtures
@@ -214,6 +233,8 @@ jobs:
           tests/road-streaming-fallback.test.mjs
           tests/world-entry-*cadence*.test.mjs
           tests/world-entry-native-trace.test.mjs
+          tests/world-entry-changed-frame*.test.mjs
+          tests/world-entry-frame-gpu.test.mjs
           tests/weather-first-use-audit.test.mjs
           tests/weather-shelter.test.mjs
           tests/driver-head-preparation.test.mjs
@@ -289,16 +310,23 @@ jobs:
           done
 
       - name: Measure trusted touch and trace Chromium input delivery
-        if: steps.cadence.outputs.touch == 'true' || steps.cadence.outputs.input == 'true'
-        timeout-minutes: 80
+        if: steps.cadence.outputs.touch == 'true' || steps.cadence.outputs.input == 'true' || steps.cadence.outputs.frame == 'true'
+        timeout-minutes: 90
         env:
           NODE_OPTIONS: --max-old-space-size=1536
           BASIC_TOUCH: ${{ steps.cadence.outputs.touch }}
           INPUT_TRACE: ${{ steps.cadence.outputs.input }}
+          FRAME_TRACE: ${{ steps.cadence.outputs.frame }}
         run: |
           arms=()
           if [[ "$BASIC_TOUCH" == true ]]; then arms+=(impact-1 exterior-1 exterior-2 impact-2); fi
-          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-single-1 input-multi-1 input-synthetic-1 input-synthetic-2 input-multi-2 input-single-2); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-single-1); fi
+          if [[ "$INPUT_TRACE" == true || "$FRAME_TRACE" == true ]]; then arms+=(input-multi-1); fi
+          if [[ "$FRAME_TRACE" == true ]]; then arms+=(frame-observed-1 frame-drain-1); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-synthetic-1 input-synthetic-2); fi
+          if [[ "$FRAME_TRACE" == true ]]; then arms+=(frame-drain-2 frame-observed-2); fi
+          if [[ "$INPUT_TRACE" == true || "$FRAME_TRACE" == true ]]; then arms+=(input-multi-2); fi
+          if [[ "$INPUT_TRACE" == true ]]; then arms+=(input-single-2); fi
           export AUDIT_CHROMIUM_REAL="$AUDIT_CHROMIUM"
           for arm in "${arms[@]}"; do
             binary="$AUDIT_CHROMIUM"
@@ -306,6 +334,9 @@ jobs:
             if [[ "$arm" == exterior-* ]]; then flags+=(--touch-on-first-exterior); fi
             if [[ "$arm" == input-* ]]; then flags+=(--input-latency); fi
             if [[ "$arm" == input-multi-* || "$arm" == input-synthetic-* ]]; then flags+=(--touch-multiprocess); fi
+            if [[ "$arm" == input-multi-* && "$FRAME_TRACE" == true ]]; then flags+=(--frame-pipeline-only); fi
+            if [[ "$arm" == frame-* ]]; then flags+=(--input-latency --touch-multiprocess --frame-delivery); fi
+            if [[ "$arm" == frame-drain-* ]]; then flags+=(--frame-backlog-drain); fi
             if [[ "$arm" == input-synthetic-* ]]; then
               binary="$GITHUB_WORKSPACE/frontend/scripts/chromium-input-route.sh"
               flags+=(--input-route-challenge)
@@ -322,6 +353,12 @@ jobs:
               --output "$output" --reuse-build --verify-production-ref "$AUDIT_BASELINE_SHA" \
               --death-audit --cold-recovery-only --touch-orbit --dpr 0.5 --asset-delay 1800 --no-screenshots "${flags[@]}"
           done
+
+      - name: Compare changed-frame delivery, WebGL observation and the pre-render drain
+        if: steps.cadence.outputs.frame == 'true'
+        run: |
+          node frontend/scripts/compare-changed-frames.mjs \
+            "$RUNNER_TEMP"/world-recovery-touch-{input-multi-1,frame-observed-1,frame-drain-1,frame-drain-2,frame-observed-2,input-multi-2}/touch-orbit.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize native touch delivery
         if: steps.cadence.outputs.input == 'true'

@@ -70,9 +70,11 @@
     const at = mark(name), context = readContext();
     lastPointer = { event, mark: name };
     observe(context);
-    retain('events', { ...sample(context), type: event.type, pointerType: event.pointerType, pointerId: event.pointerId,
+    const reading = { ...sample(context), type: event.type, pointerType: event.pointerType, pointerId: event.pointerId,
       isPrimary: event.isPrimary, trusted: event.isTrusted, canvas: event.composedPath().includes(context?.canvas),
-      x: event.clientX, y: event.clientY, stamp: event.timeStamp, at, mark: name });
+      x: event.clientX, y: event.clientY, stamp: event.timeStamp, at, mark: name };
+    retain('events', reading);
+    window.auditFrameGpu?.pointer(reading);
   }
   function isInteractiveExterior(frame) {
     return frame.visible && !frame.covered && !frame.loading && !frame.overlay && frame.connected &&
@@ -94,6 +96,7 @@
       const context = readContext?.();
       if (!context) throw Error('Touch audit requires a mounted world');
       labels.add(label);
+      window.auditFrameGpu?.begin(context.canvas);
       trial = { label, start: mark(`orbit:${label}:begin`), before: sample(context), events: [], changes: [], frames: [],
         dropped: { events: 0, changes: 0, frames: 0 } };
       observe(context);
@@ -118,11 +121,16 @@
       observe(context);
       const frame = { ...sample(context), covered, at, mark: name, finishedAt: null };
       retain('frames', frame);
+      window.auditFrameGpu?.before(frame);
       if (exteriorWaiter && isInteractiveExterior(frame)) settleExterior(frame);
     },
     finish(render) {
       const frame = trial?.frames.at(-1);
-      if (frame?.render === render) frame.finishedAt = now();
+      if (frame?.render === render) {
+        frame.finishedAt = now();
+        if (window.auditFramePipeline) performance.mark(frame.mark + ':return');
+        window.auditFrameGpu?.after(frame);
+      }
     },
     end() {
       if (!trial) throw Error('No touch trial is active');
@@ -130,6 +138,7 @@
       for (const type of eventTypes) window.removeEventListener(type, pointer, true);
       unbind();
       lastPointer = undefined;
+      if (window.auditFrameGpu) trial.frameGpu = window.auditFrameGpu.end();
       trial.end = mark(`orbit:${trial.label}:end`);
       const result = trial;
       trial = undefined;

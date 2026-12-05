@@ -68,6 +68,40 @@ export function summarizeOrbitTrial(trial, rest, point, defeated) {
     firstResponseRadians: frame ? angleFrom(frame.bearing, home.bearing) : null };
 }
 
+// The live observer must decide before the later stationary control is
+// available. Match its selected submission to the independently scored turn.
+export function summarizeFrameGpu(trial, capture, drainRequested) {
+  const observation = capture.frameGpu, target = trial.firstChangedFrameMark;
+  const entry = { label: trial.label, firstChangedFrameMark: target, observedFrameMark: observation?.frameMark ?? null,
+    observationStatus: observation?.status ?? null };
+  if (trial.label !== capture.label) throw Error('Mismatched touch trial and GPU capture');
+  if (!target) return { ...entry, status: 'no-input-linked-render' };
+  if (!observation?.frameMark) return { ...entry, status: 'no-gpu-observation' };
+  if (observation.frameMark !== target) return { ...entry, status: 'different-render-observed' };
+  if (observation.status !== 'bracketed') return { ...entry, status: 'no-complete-gpu-bracket' };
+  const frames = capture.frames.filter(frame => frame.mark === target);
+  if (frames.length !== 1) return { ...entry, status: 'no-unique-render' };
+  const frame = frames[0], drain = observation.drain;
+  const started = Number.isFinite(drain?.startedAt);
+  const ended = Number.isFinite(drain?.finishedAt);
+  // All four timestamps come from the same document's performance clock.
+  // Keep the observation in the original capture even if its clocks disagree.
+  if (!Number.isFinite(frame.finishedAt) || frame.finishedAt < frame.at)
+    return { ...entry, status: 'incomplete-render' };
+  if (drainRequested && !(drain?.status === 'completed' && started && ended &&
+      frame.at <= drain.startedAt && drain.startedAt <= drain.finishedAt && drain.finishedAt <= frame.finishedAt))
+    return { ...entry, status: 'no-confirmed-target-drain' };
+  if (!drainRequested && (started || ended || drain?.status === 'completed'))
+    return { ...entry, status: 'unexpected-control-drain' };
+  return { ...entry, status: 'matched-render', render: frame.render, scene: frame.scene, camera: frame.camera,
+    body: frame.body, bearing: frame.bearing, radius: frame.radius,
+    renderStartToEndMs: frame.finishedAt - frame.at,
+    drain: drain ?? null,
+    drainMs: drainRequested ? drain.finishedAt - drain.startedAt : null,
+    drainEndToRenderEndMs: drainRequested ? frame.finishedAt - drain.finishedAt : null,
+    pre: observation.pre, post: observation.post, elapsed: observation.elapsed };
+}
+
 // Share the exact serial CDP stimulus and held/released observation windows
 // between the game and the unloaded-canvas reference.
 export async function sendOrbitSwipe(cdp, point, width, wait, measureRoundTrips = false) {
