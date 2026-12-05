@@ -51,17 +51,30 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page, { inputLatency = false } = {}) {
+export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false } = {}) {
   const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
   const workload = inputLatency ? await import('./input-workload.mjs') : null;
+  const pipeline = frameDelivery ? await import('./changed-frame-pipeline.mjs') : null;
+  const queue = frameDelivery ? await import('./changed-frame-webgl-queue.mjs') : null;
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   const inputs = [], work = [];
+  const frameEvents = [];
+  const queueEvents = [];
   const categories = ['blink.user_timing', 'devtools.timeline'];
   if (inputLatency) categories.push(input.INPUT_TRACE_CATEGORIES, workload.WORKLOAD_TRACE_CATEGORIES);
+  if (pipeline) categories.push(pipeline.CHANGED_FRAME_TRACE_CATEGORIES);
   let ended = false;
   const collect = ({ value }) => {
     for (const e of value) {
+      if (pipeline) {
+        const frameEvent = pipeline.retainChangedFrameEvent(e);
+        if (frameEvent) frameEvents.push(frameEvent);
+        if (!frameGpuObserved) {
+          const batch = queue.retainChangedFrameQueueEvent(e);
+          if (batch) queueEvents.push(batch);
+        }
+      }
       if (inputLatency) {
         const native = input.retainInputEvent(e), span = workload.retainWorkloadEvent(e);
         if (native) inputs.push(native);
@@ -97,6 +110,11 @@ export async function startOrbitPresentation(page, { inputLatency = false } = {}
   return { close, async finish(trials, captures = []) {
     await close();
     const result = summarizeOrbitPresentation(events, trials);
+    if (pipeline) {
+      result.changedFramePipeline = pipeline.summarizeChangedFramePipeline(frameEvents, result.cases);
+      result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(
+        queueEvents, events.filter(row => row.name.startsWith('orbit:')), trials, { instrumented: frameGpuObserved });
+    }
     if (inputLatency) {
       const marks = events.filter(row => row.name.startsWith('orbit:'));
       result.inputLatency = input.summarizeInputTrace(inputs, trials, captures);
