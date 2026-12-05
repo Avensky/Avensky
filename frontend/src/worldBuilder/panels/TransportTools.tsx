@@ -2,6 +2,7 @@ import { useMemo,useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
 import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
+import { alpineLandscape } from "../generation/alpineCircuit";
 import type { AlpineRecipe } from "../generation/alpineTerrain";
 import { appendTransport,roadSocket } from "../generation/transport";
 import { modelAsset,modelSolid,transportAssets } from "../models/modelCatalog";
@@ -53,8 +54,14 @@ export function SnapTransport({doc,item,focus}:{doc:WorldLayout;item:LayoutObjec
   </>;
 }
 
-function AlpinePlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
-  const path=useMemo(()=>alpineAlignment(seed),[seed]);
+function AlpinePlan({seed,biome,switchbacks}:Pick<AlpineRecipe,"seed"|"biome"|"switchbacks">) {
+  const path=useMemo(()=>switchbacks
+    ? alpineLandscape({seed,biome,switchbacks,levels:2,flicker:false},true).terrain.alignment
+    : alpineAlignment(seed),[seed,biome,switchbacks]);
+  const steepest = path.slice(1).reduce((max,[x,y,z],i)=>{
+    const [a,b,c]=path[i];
+    return Math.max(max,100*Math.abs(y-b)/Math.hypot(x-a,z-c));
+  },0);
   const length=path.reduce((sum,[x,y,z],i)=>{
     const next=path[(i+1)%path.length];
     return sum+Math.hypot(next[0]-x,next[1]-y,next[2]-z);
@@ -64,7 +71,7 @@ function AlpinePlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
   const padding=24, left=south-radius-padding, top=Math.min(...path.map(p=>p[0]))-padding;
   const garage=south+6, bridge=south+12, tunnel=bridge+240;
   return <div className="ww-road-plan">
-    <svg role="img" aria-label="Alpine Circuit with a hillside return, viaduct, tunnel and parking"
+    <svg role="img" aria-label={switchbacks ? "Alpine Circuit with two mountain switchbacks, viaduct, tunnel and parking" : "Alpine Circuit with a hillside return, viaduct, tunnel and parking"}
       viewBox={[left,top,north+radius+padding-left,100-top].join(" ")}>
       <polygon points={path.map(([x,,z])=>z+","+x).join(" ")} fill={biome==="desert"?"#81513a":biome==="hills"?"#516237":"#234039"} stroke="#edf2e8" strokeWidth="10" strokeLinejoin="round"/>
       <path d={"M"+bridge+" 0H"+tunnel} stroke="#62d5ff" strokeWidth="14"/>
@@ -76,6 +83,7 @@ function AlpinePlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
       </g>
     </svg>
     <strong>{(length/1000).toFixed(2)} km loop · {crest} m crest</strong>
+    {switchbacks && <p className="ww-note">2 hairpins · {steepest.toFixed(1)}% max grade</p>}
     <p className="ww-note">Blue viaduct · Gold tunnel · P garage</p>
   </div>;
 }
@@ -83,13 +91,14 @@ function AlpinePlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
 export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:AlpineRecipe)=>void}) {
   const [biome,setBiome]=useState<AlpineRecipe["biome"]>("forest"),[levels,setLevels]=useState<1|2>(2);
   const [outerRidges,setOuterRidges]=useState(false);
+  const [switchbacks,setSwitchbacks]=useState(false);
   const [openForest,setOpenForest]=useState(false);
   const forest=circuit && biome==="forest";
   const [flicker,setFlicker]=useState(false),[value,setSeed]=useState("41");
   const seed=Number(value), valid=/^\d{1,10}$/.test(value) && seed<=0xffffffff;
   return <>
     {circuit ? <>
-      {valid ? <AlpinePlan seed={seed} biome={biome}/> : <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
+      {valid ? <AlpinePlan seed={seed} biome={biome} switchbacks={switchbacks}/> : <p role="alert">Enter a whole number from 0 to 4294967295.</p>}
       <label className="ww-field"><span>Map seed</span><input type="number" inputMode="numeric" min={0} max={0xffffffff} step={1} aria-invalid={!valid}
         value={value} onChange={e=>setSeed(e.target.value)}/></label>
     </> : <p className="ww-note">Garage → 240 m bridge → 255 m tunnel → city crossing</p>}
@@ -99,17 +108,19 @@ export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:A
         onPress={()=>setBiome(b)}>{["Forested peaks","Rolling hills","Desert ridges"][i]}</WorldButton>)}
     </div>
     {circuit && <div className="ww-card-grid">
+      <WorldButton selected={switchbacks} onPress={()=>setSwitchbacks(!switchbacks)}>Switchback pass</WorldButton>
       <WorldButton selected={outerRidges} onPress={()=>setOuterRidges(!outerRidges)}>Outer ridges · +180 m</WorldButton>
-      {forest && <WorldButton selected={openForest} onPress={()=>setOpenForest(!openForest)}>Open forest</WorldButton>}
+      {forest && <WorldButton selected={openForest || switchbacks} disabled={switchbacks} onPress={()=>setOpenForest(!openForest)}>Open forest</WorldButton>}
     </div>}
-    {forest && openForest && <p className="ww-note">320 more pieces available for edits.</p>}
+    {forest && (switchbacks || openForest) && <p className="ww-note">{switchbacks
+      ? "Open forest leaves room for the longer road and rails." : "320 more pieces available for edits."}</p>}
     <h3>Parking</h3>
     <div className="ww-card-grid">
       <WorldButton selected={levels===1} onPress={()=>setLevels(1)}>32 spaces</WorldButton>
       <WorldButton selected={levels===2} onPress={()=>setLevels(2)}>64 · Two decks</WorldButton>
     </div>
     <WorldButton selected={flicker} onPress={()=>setFlicker(!flicker)}>{flicker?"Gentle flicker":"Steady lights"}</WorldButton>
-    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker,outerRidges:circuit && outerRidges,openForest:forest && openForest})}>Create separate project</WorldButton>
+    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker,outerRidges:circuit && outerRidges,openForest:forest && (openForest || switchbacks),switchbacks:circuit && switchbacks})}>Create separate project</WorldButton>
     <TransportInstaller/>
   </>;
 }

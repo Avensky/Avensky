@@ -365,9 +365,9 @@ async fn parking_generated_summit_crossing_supports_all_64_brz_returns() {
     check_all_brz_bays(map).await;
 }
 
-pub(super) fn alpine_fixture() -> Value {
+pub(super) fn alpine_fixture(reverse: bool) -> Value {
     frontend_fixture(
-        r#"
+        &r#"
         import {roadSocket} from './src/worldBuilder/generation/transport.ts';
         import {alpineCircuit} from './src/worldBuilder/generation/alpineCircuit.ts';
         import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
@@ -378,7 +378,9 @@ pub(super) fn alpine_fixture() -> Value {
         const seed = Number(process.env.ALPINE_TEST_SEED ?? 41);
         const outerRidges = process.env.ALPINE_OUTER_RIDGES === "1";
         const hairpin = process.env.ALPINE_TEST_HAIRPIN === "1";
-        let layout = alpineCircuit({seed,biome:'forest',levels:2,flicker:true,outerRidges,openForest:hairpin});
+        const reverse = REVERSE_LAP;
+        const switchbacks = reverse || process.env.ALPINE_SWITCHBACKS === "1";
+        let layout = alpineCircuit({seed,switchbacks,biome:'forest',levels:2,flicker:true,outerRidges,openForest:hairpin});
         if (hairpin) {
             const {scenicPath,carveScenicRoad} = await import('./src/worldBuilder/generation/scenicRoad.ts');
             const points = scenicPath("hairpin",180,180,[45,3,10],0,4);
@@ -387,6 +389,8 @@ pub(super) fn alpine_fixture() -> Value {
             if (!cut.changed || cut.obstructions.length) throw Error("Hairpin cannot be applied");
             layout = cut.doc;
         }
+        if (switchbacks && !layout.objects.some(o=>o.name.startsWith("Switchback")))
+            throw Error("Missing mountain switchbacks");
         const map = JSON.parse(mapExport(lakeMap(layout)));
         const doc = map.authored_layout;
         const graph = buildDrivingMap(doc.objects), {lanes} = graph;
@@ -404,16 +408,23 @@ pub(super) fn alpine_fixture() -> Value {
             throw Error("Missing garage route");
         }
         const routes = [lap.points,viaRamp(roof.map(i=>[junction,i])),viaRamp(roof.map(i=>[i,lap.lanes[0]]))];
+        if (reverse) {
+            const course = layoutCircuit(doc);
+            const objects = doc.objects.map(o=>o.id===course.start ? {...o,yaw:o.yaw+180} : o);
+            const back = bindCircuit(graph,objects,{...course,roads:course.roads.toReversed()});
+            if (!back) throw Error("No directed reverse Alpine lap after export");
+            routes[0] = back.points;
+        }
         const exit = roadSocket(doc.objects.find(o=>o.id==="ascent"),false).point[2];
         process.stdout.write(JSON.stringify({map,exit,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
-    "#,
+    "#.replace("REVERSE_LAP", if reverse { "true" } else { "false" }),
     )
 }
 
 #[tokio::test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 async fn parking_generated_alpine_circuit_has_clearance_support_and_64_brz_returns() {
-    let mut fixture = alpine_fixture();
+    let mut fixture = alpine_fixture(false);
     let routes: [Vec<[f32; 3]>; 3] = serde_json::from_value(fixture["routes"].take()).unwrap();
     let points = &routes[0];
     assert!(points.len() > 100);

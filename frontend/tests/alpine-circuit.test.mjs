@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alpineAlignment, north, south, portalScale } from "../src/worldBuilder/generation/alpineAlignment.ts";
-import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
+import { alpineAlignment, capSteps, north, south, portalScale } from "../src/worldBuilder/generation/alpineAlignment.ts";
+import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
+import { layoutCircuit, bindCircuit } from "../src/navigation/lanes/quayCircuit.ts";
+import { alpineCircuit, alpineLandscape } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
+import { cutRoadTerrain } from "../src/worldBuilder/generation/terrainCuts.ts";
 import { terrainIndices } from "../src/worldBuilder/document/terrainGrid.ts";
 import { parkingReturns } from "../src/worldBuilder/generation/passParking.ts";
 import { partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -207,5 +210,68 @@ test("outer ridges attach to every existing bank and bend without moving the for
   for (const row of ends) {
     const matches=other=>row.every((p,i)=>p.every((v,k)=>Math.abs(v-other[i][k])<.0001));
     assert.equal(ends.filter(r=>r!==row && (matches(r)||matches([...r].reverse()))).length,1);
+  }
+});
+
+test("switchbacks survey the seeded slope and preserve both original bend sockets", () => {
+  const plans = new Set();
+  for (const seed of [...Array(24).keys(),41,0xffffffff]) {
+    const {alignment:path} = alpineLandscape({...recipe,seed,switchbacks:true},true).terrain;
+    const original = alpineAlignment(seed,true);
+    assert.deepEqual(path.slice(0,capSteps+1),original.slice(0,capSteps+1));
+    assert.deepEqual(path.slice(-capSteps-1),original.slice(-capSteps-1));
+    const turns=[];
+    let grade=0, heading=0;
+    for (let i=1;i<path.length;i++) {
+      const [dx,dy,dz]=path[i].map((v,k)=>v-path[i-1][k]);
+      const run=Math.hypot(dx,dz), yaw=Math.atan2(dx,dz);
+      assert(run>4 && run<14);
+      assert(Math.abs(dy/run)<.0961 && Math.abs(dy/run-grade)<.02);
+      assert(Math.acos(Math.cos(yaw-heading))<.15);
+      grade=dy/run;
+      heading=yaw;
+      if (dy===0 && path[i-2]?.[1]!==path[i-1][1]) turns.push(i-1);
+    }
+    assert.equal(turns.length,2);
+    for (const i of turns) {
+      const [x,y,z]=path[i];
+      assert(path.slice(i,i+25).every(p=>p[1]===y));
+      assert(Math.abs(path[i+24][2]-z)<.001 && x-path[i+24][0]>=68-.001);
+    }
+    plans.add(turns.map(i=>path[i][0]+","+path[i][2]).join("/"));
+  }
+  assert(plans.size>1);
+});
+
+test("switchback roads export the preview in both directions and a closed bend breaks the lap", () => {
+  for (const biome of ["forest","desert","hills"]) {
+    const options = {...recipe,biome,switchbacks:true,outerRidges:true};
+    const {alignment:path} = alpineLandscape(options,true).terrain;
+    const layout = alpineCircuit(options);
+    const map = parseMapText(mapExport(lakeMap(layout)));
+    const {objects,spawns} = map.authored_layout;
+    assert(objects.length<=2048 && Buffer.byteLength(JSON.stringify(map))<2*1024*1024);
+    assert.deepEqual(spawns,doc.spawns);
+    assert.deepEqual(parkingReturns(objects),parkingReturns(doc.objects));
+    const roads=objects.filter(o=>/^alpine-road-\d+$/.test(o.id));
+    assert.equal(roads.length,path.length-1);
+    for (const [i,o] of roads.entries()) {
+      const run=excavationRun(o);
+      same(run.a,path[i]);
+      same(run.b,path[i+1]);
+    }
+    const banks=objects.filter(o=>o.id.startsWith("switchback-bank-"));
+    assert(banks.length>1 && banks.every(o=>o.solid && o.terrain.surface==="dirt"));
+    // A second clearance pass across both full shoulders should be a no-op.
+    const cut=cutRoadTerrain(objects,path.slice(capSteps,-capSteps),7,1,8,false);
+    assert.equal(cut.changed,0);
+    assert.equal(cut.removed.size,0);
+    const graph=buildDrivingMap(objects), course=layoutCircuit(layout);
+    const forward=bindCircuit(graph,objects,course);
+    const reverse=bindCircuit(graph,objects.map(o=>o.id===course.start ? {...o,yaw:180} : o),
+      {...course,roads:course.roads.toReversed()});
+    assert(forward.metres>2700 && reverse.metres>2700);
+    const closed=roads[Math.floor(roads.length/2)].id;
+    assert.equal(bindCircuit(buildDrivingMap(objects,new Set([closed])),objects,course),null);
   }
 });

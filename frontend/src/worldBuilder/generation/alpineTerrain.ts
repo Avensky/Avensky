@@ -1,6 +1,7 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { capSteps, north, portalScale, radius, ridgeSteps, south } from "./alpineAlignment.ts";
+import { shapeWestBank, switchbackAlignment } from "./alpineSwitchbacks.ts";
 import { colliderBox } from "./excavation.ts";
 import type { PassRecipe } from "./mountainPass.ts";
 
@@ -11,13 +12,15 @@ function ease(t: number) {
 
 // The same cross sections wrap the turns and continue along the ridge.
 // Leave a wide, level bench under each road, including its outer rail.
-const inside = [-100,-80,-60,-44,-32,-24,-14,-11];
 const outside = [11,14,24,36,56,84,125,170];
 const base = -.36;
 
-export type AlpineRecipe = PassRecipe & { outerRidges?: boolean; openForest?: boolean };
+export type AlpineRecipe = PassRecipe & { outerRidges?: boolean; openForest?: boolean; switchbacks?: boolean };
 
-export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, bank: number, exit: number) {
+export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, bank: number, exit: number, planOnly=false) {
+  // Reuse the inner slope triangle budget for the switchback shoulders.
+  // The arc and straight banks must use the same columns at both seams.
+  const inside = recipe.switchbacks ? [-100,-80,-60,-32,-14,-11] : [-100,-80,-60,-44,-32,-24,-14,-11];
   const {seed,biome} = recipe;
   const rockOnly = biome === "desert", hills = biome === "hills";
   const green = rockOnly ? "#b1835b" : hills ? "#789455" : "#597348";
@@ -49,6 +52,7 @@ export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, b
   }
 
   function patch(id: string, name: string, rows: V3[][], plant = false) {
+    if (planOnly) return;
     ground.push(terrainPatch(id,name,rows,green,"terrain-grid",rockOnly ? "dirt" : "grass"));
     if (!plant) return;
     // Interpolate on the rendered triangle, using the physics diagonal.
@@ -60,7 +64,7 @@ export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, b
       const [x,y,z] = p;
       if (y < -3 || (Math.abs(x)<19 && z>south-14 && z<north+14) ||
           (x>-14 && x<85 && z>south-18 && z<start+23)) continue;
-      if (path.some(q=>Math.hypot(q[0]-x,q[2]-z) < 16)) continue;
+      if (alignment.some(q=>Math.hypot(q[0]-x,q[2]-z) < 16)) continue;
       sites.push(p);
     }
   }
@@ -111,6 +115,9 @@ export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, b
       eastBank.push(outside.map(x=>east(x,z)));
     }
   }
+  const alignment = recipe.switchbacks ? switchbackAlignment(path,west) : path;
+  if (planOnly) return {alignment,ground,outer,scenery};
+  if (recipe.switchbacks) shapeWestBank(west,alignment);
   // Split the long banks at a shared station to stay within the 512 m
   // piece limit. Plant each cell once, including both sides of the seam.
   for (const [id,name,rows] of [["ridge-bank","Skyline slope",west],["river-bank","River slope",eastBank]] as const) {
@@ -163,7 +170,7 @@ export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, b
   // Select after planting, keeping the exact ID, transform and tint of
   // each retained prop. This leaves space for a graded road and its rails.
   const thin = recipe.openForest && biome==="forest" && scenery.length>560;
-  return { ground,outer,scenery:thin
+  return { alignment,ground,outer,scenery:thin
     ? Array.from({length:560},(_,i)=>scenery[Math.floor(i*scenery.length/560)])
     : scenery };
 }

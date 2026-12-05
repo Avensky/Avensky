@@ -5,8 +5,8 @@ use rapier3d::prelude::*;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
-fn alpine_car() -> (PhysicsWorld, RigidBodyHandle, serde_json::Value, f32) {
-    let mut fixture = alpine_fixture();
+fn alpine_car(reverse: bool) -> (PhysicsWorld, RigidBodyHandle, serde_json::Value, f32) {
+    let mut fixture = alpine_fixture(reverse);
     let mut w =
         PhysicsWorld::from_editor_document(serde_json::from_value(fixture["map"].take()).unwrap())
             .unwrap();
@@ -21,7 +21,28 @@ fn alpine_car() -> (PhysicsWorld, RigidBodyHandle, serde_json::Value, f32) {
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 fn paced_lap_keeps_brz_on_the_exported_driving_line() {
-    let (mut w, h, points, end) = alpine_car();
+    drive_lap(false);
+}
+
+#[test]
+#[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
+fn paced_reverse_lap_drives_the_opposite_switchback_lanes() {
+    drive_lap(true);
+}
+
+fn drive_lap(reverse: bool) {
+    let (mut w, h, points, end) = alpine_car(reverse);
+    if reverse {
+        // Start on the opposite side of the bridge, facing the pit junction.
+        let height = w.vehicles["driver"].config.spawn_height(0.);
+        w.bodies[h].set_position(
+            Isometry::new(
+                vector![2.5, height, -191.],
+                Vector::y() * std::f32::consts::PI,
+            ),
+            true,
+        );
+    }
     let mut pilot = Command::new("node")
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../frontend"))
         .arg("tests/fixtures/alpine-driver.mjs")
@@ -93,7 +114,11 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
         finish_tick.is_some() && crest > 30.,
         "driver did not finish the ridge lap"
     );
-    assert!(peak > 36. && entrance.unwrap() > 35. && exit.unwrap() > 14.);
+    if reverse {
+        assert!(peak > 30. && crest > 40.);
+    } else {
+        assert!(peak > 36. && entrance.unwrap() > 35. && exit.unwrap() > 14.);
+    }
     assert!(worst < 1.2, "maximum lane error {worst:.2} m");
     assert_eq!(lost, 0, "wheel lift on the paced circuit");
     assert!(w.asset_health.is_empty(), "{:?}", w.asset_health);
@@ -102,7 +127,7 @@ fn paced_lap_keeps_brz_on_the_exported_driving_line() {
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 fn ridge_impact_opens_only_the_struck_panel() {
-    let (mut w, h, _, _) = alpine_car();
+    let (mut w, h, _, _) = alpine_car(false);
     // Match the installation indices without changing the compact source.
     let mut layout = w
         .active_map_definition()
@@ -151,7 +176,7 @@ fn ridge_impact_opens_only_the_struck_panel() {
 #[test]
 #[ignore = "cross-stack fixture requires Node 24 and installed frontend dependencies"]
 fn full_throttle_portals_keep_brz_on_the_road() {
-    let (mut w, h, _, end) = alpine_car();
+    let (mut w, h, _, end) = alpine_car(false);
     for _ in 0..60 {
         w.step(SIMULATION_DT);
     }

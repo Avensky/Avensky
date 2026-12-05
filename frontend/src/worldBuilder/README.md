@@ -63,14 +63,16 @@ World catalogs are generated from installed Rust assets by scripts/sync-world-bu
 
 Choose **Generate → Alpine Circuit**. Start with seed 41, **Forested peaks** and **64 · Two decks**. The small plan shows the viaduct in blue, the tunnel in gold and the parking entrance at P. Try **Next seed** to change the ridge bends and crest, or type the same seed to reproduce a route. **Create separate project** leaves the current draft intact.
 
-Two optional controls leave the driving line and all parking bays in place.
+Turn on **Switchback pass** to route the timed lap up the west slope through two hairpins. The plan updates the distance, crest and maximum grade before creation. Seed 41 shows 2.82 km, a 45 m crest and a 9.6% maximum grade. The switchback route uses Open forest on wooded maps to leave room for rails and embankments. Turn it off to restore your previous forest choice. The original road stays available with the switch off, and saved projects keep their existing layout.
+
+Two other controls affect the scenery.
 
 - **Outer ridges · +180 m** adds eight editable terrain patches around the valley. Open the **Outer ridges** district to edit them.
-- **Open forest** keeps 560 of the 880 trees and rocks at their original locations. Choose it before creating the project if you plan to carve extra roads. With both options enabled, the two-deck project starts at 1,618 pieces out of the 2,048 allowed for a live test.
+- **Open forest** keeps 560 of the 880 trees and rocks at their original locations. Choose it before creating the project if you plan to carve extra roads. With both scenery options enabled on the original road, the two-deck project starts at 1,618 pieces out of the 2,048 allowed for a live test.
 
 During a drive, nearby pines retain their grass and branch layers. Distant pines use simpler crowns. The editor keeps full tree geometry for selection. Existing projects get the rendering change automatically.
 
-Create a new project to try the longer tunnel approaches and fitted bend markings. Existing projects keep their saved road geometry. Seed 41 shows a 2.20 km loop. From the start stripe, cross the viaduct, drive through the mountain, climb the winding ridge and descend to the junction. Stay on the main road for another lap or turn into the garage. Under **Test → Detailed Tools → Lanes**, choose **Run test lap** to check the directed route after edits. Use **Apply & Test Drive** for a vehicle check. The structural preview works without local art. Install your private structures ZIP on each device for detailed close views.
+Create a new project to try the longer tunnel approaches and fitted bend markings. Existing projects keep their saved road geometry. With Switchback pass off, seed 41 shows a 2.20 km loop. From the start stripe, cross the viaduct, drive through the mountain, climb the winding ridge and descend to the junction. Stay on the main road for another lap or turn into the garage. Under **Test → Detailed Tools → Lanes**, choose **Run test lap** to check the directed route after edits. Use **Apply & Test Drive** for a vehicle check. The structural preview works without local art. Install your private structures ZIP on each device for detailed close views.
 
 For a faster check, choose **Test pace → Fast lap** and **Run test lap**. The mint line follows the circuit. Red marks expected braking zones before bends, dips and crests. Watch speed and distance below the map, then compare lap time and peak speed after an edit. Changing the pace or the layout stops the driver. A broken circuit disables the lap until its connections are repaired.
 
