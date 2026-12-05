@@ -270,6 +270,30 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
     root = createRoot(document.getElementById("root"));
     await act(async () => root.render(h(Dashboard)));
     const displays = () => document.querySelector(".gauge-displays");
+    await t.test("the speed needle moves between LCD digits and units switch at the current speed", async () => {
+      const originalUnit = prefs.getState().speedUnit;
+      const lcd = () => document.querySelector('[data-readout="speed"]').textContent;
+      const pointer = () => document.querySelector(".speedometer-wrapper .gauge-needle").style.transform;
+      try {
+        await act(async () => prefs.setState({ speedUnit: "mph" }));
+        await publish({ speed: 26.70, rpm: 4400 });
+        const before = pointer();
+        assert.equal(lcd(), "60MPH");
+        await publish({ speed: 26.74, rpm: 4400 });
+        assert.notEqual(pointer(), before);
+        assert.equal(lcd(), "60MPH");
+        const needle = pointer();
+        await act(async () => prefs.setState({ speedUnit: "kmh" }));
+        assert.equal(lcd(), "96KM/H");
+        assert.equal(pointer(), needle);
+        await publish({ speed: 27.1, rpm: 4400 });
+        assert.equal(lcd(), "98KM/H");
+      } finally {
+        await act(async () => prefs.setState({ speedUnit: originalUnit }));
+        await publish({});
+      }
+    });
+
     await t.test(
       "FR-S launch icon, latched TRAC OFF and Sport are separate fuel/temp telltales",
       async () => {

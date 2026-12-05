@@ -45,7 +45,6 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
   ]));
   mocks.CenterCombatDock = 'export function CenterCombatDock({children}){return children;}';
   mocks.DrivingIgnition = 'import {createElement as h} from "react"; import {usePreferencesStore} from "/src/store/preferences/preferencesStore.ts"; export function DrivingIgnition(){return usePreferencesStore(s=>s.hudGroups.ignition) ? h("button",{"data-driving-ignition":true}) : null;}';
-  mocks.Dashboard = 'import {createElement as h} from "react"; export default function Dashboard(){return h("div",{"data-dashboard-fallback":true});}';
   mocks.FuturisticHUD = 'import {createElement as h} from "react"; export function FuturisticHUD({cockpit=false}){return cockpit ? null : h("div",{"data-futuristic-fallback":true});}';
   mocks.Minimap = 'import {createElement as h} from "react"; export function Minimap(){return h("div",{"data-floating-map":true});} export function ConsoleNavigationGlance(){return h("div",{"data-console-map":true});}';
   mocks.ConsoleDisplay = 'import {createElement as h} from "react"; export function ConsoleDisplay({showRadio,showMissions,compactMissions}){return h("div",{"data-floating-radio":showRadio,"data-mission-access":showMissions,"data-compact-missions":compactMissions});}';
@@ -148,7 +147,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       input.getState().setInput({ vehicleMask: entity.vehicle_mask });
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
       network.setState({room_id:0});
-      cockpitView.setState({ integrated: true, centerConsole: true, consoleTab: 'nav', gaugePlacement: 'console' });
+      cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', centerConsole: true, consoleTab: 'nav', gaugePlacement: 'console' });
       game.setState({ editor: false, camera: 'FIRST_PERSON' });
       prefs.getState().update({ ...DEFAULT_PREFERENCES, steeringTravel: 1, researchHud: true,
         hudGroups: { ...Object.fromEntries(Object.keys(DEFAULT_HUD_GROUPS).map(key => [key, false])),
@@ -157,16 +156,101 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       fresh(); owner.update(true, targets()); cameraEvents = 0;
     }));
 
+    await t.test('Dashboard settings save the original needle HUD independently of the wheel, console and gauges visibility', async () => {
+      await act(async () => root.render(h(BrightnessPage)));
+      const modes = document.querySelector('[role="group"][aria-labelledby="gauge-display-label"]');
+      const [auto, needles] = modes.querySelectorAll('button');
+      const key = cockpitView.persist.getOptions().name;
+      const rehydrate = async state => {
+        localStorage.setItem(key, JSON.stringify({ state, version: 0 }));
+        await act(async () => { await cockpitView.persist.rehydrate(); });
+      };
+      for (const saved of [{ consoleTab: 'radio' }, { gaugeDisplay: 'unknown', consoleTab: 'radio' }]) {
+        await rehydrate(saved);
+        assert.equal(auto.getAttribute('aria-pressed'), 'true');
+        assert.equal(cockpitView.getState().consoleTab, 'radio');
+      }
+      assert.equal(needles.textContent, 'On-screen needle gauges');
+      await click(needles);
+      const saved = JSON.parse(localStorage.getItem(key)).state;
+      assert.equal(saved.gaugeDisplay, 'on-screen');
+      assert.equal(saved.integrated, true);
+      assert.equal(saved.centerConsole, true);
+      assert.equal(saved.consoleTab, 'radio');
+      await click(auto);
+      await rehydrate(saved);
+      assert.equal(needles.getAttribute('aria-pressed'), 'true');
+
+      await render();
+      const hud = () => document.querySelector('.instrument-hud .driving-dashboard');
+      assert.equal(document.querySelectorAll('.driving-dashboard').length, 1);
+      assert.equal(hud().querySelectorAll('.gauge-needle').length, 4);
+      for (const label of ['Speed', 'Engine RPM', 'Fuel', 'Coolant temperature']) assert.ok(hud().querySelector(`[role="meter"][aria-label="${label}"]`));
+      assert.ok(document.querySelector('.world-cockpit-wheel'));
+      assert.ok(by('Open instrument and center console settings'));
+      assert.equal(document.querySelector('.wheel-rotor, [data-floating-map], [data-floating-radio="true"]'), null);
+      await act(async () => prefs.getState().setHudGroup('gauges', false));
+      assert.equal(hud(), null);
+      await act(async () => prefs.getState().setHudGroup('gauges', true));
+      assert.ok(hud());
+      await act(async () => root.render(h(DrivingHUD, { controlsOnly: true })));
+      assert.equal(hud(), null);
+      await render();
+      await act(async () => owner.update(false, {}));
+      const exterior = hud();
+      assert.ok(exterior);
+      await act(async () => cockpitView.setState({ gaugeDisplay: 'auto' }));
+      assert.equal(hud(), exterior, 'an exterior view keeps its single existing gauge group in either mode');
+      await act(async () => owner.update(true, targets()));
+      assert.equal(hud(), null);
+    });
+
+    await t.test('on-screen needles keep one owner across the wreck and counted respawn, and defer a first mount when joining a wreck', async () => {
+      await act(async () => cockpitView.setState({ gaugeDisplay: 'on-screen' }));
+      await render();
+      const dashboard = document.querySelector('.instrument-hud .driving-dashboard');
+      assert.ok(dashboard);
+      let stop;
+      try {
+        await act(async () => { stop = watchRecoveryCamera(); });
+        entity.health = { hp: 0, max_hp: 100, defeated: true, respawn_remaining_s: 4, stats: { respawns: 3 } };
+        await act(async () => { fresh(); owner.update(false, {}); });
+        assert.equal(document.querySelector('.driving-hud').dataset.recovering, 'true');
+        assert.equal(document.querySelector('.instrument-hud .driving-dashboard'), dashboard);
+        const wreck = entity.health;
+        entity.health = { ...wreck, hp: 100, defeated: false, stats: { respawns: 4 } };
+        await act(async () => fresh());
+        assert.equal(document.querySelector('.driving-hud').dataset.recovering, 'false');
+        assert.equal(document.querySelector('.instrument-hud .driving-dashboard'), dashboard);
+        await act(async () => owner.update(true, targets()));
+        assert.equal(document.querySelector('.instrument-hud .driving-dashboard'), dashboard);
+        assert.equal(document.querySelectorAll('.driving-dashboard').length, 1);
+        assert.ok(document.querySelector('.world-cockpit-wheel'));
+        assert.equal(cockpitView.getState().gaugeDisplay, 'on-screen');
+
+        await act(async () => root.render(null));
+        entity.health = wreck;
+        await act(async () => { fresh(); owner.update(false, {}); });
+        await render();
+        assert.equal(document.querySelector('.driving-dashboard'), null);
+        entity.health = { ...wreck, hp: 100, defeated: false, stats: { respawns: 4 } };
+        await act(async () => fresh());
+        assert.equal(document.querySelectorAll('.driving-dashboard').length, 1);
+      } finally {
+        await act(async () => { stop?.(); recoveryCamera.setState({ session: null }); });
+      }
+    });
+
     await t.test('temporary recovery keeps HUD owners and never mounts a fallback cockpit during exterior orbit', async () => {
       await render();
       const hud = document.querySelector('.driving-hud'), dock = document.querySelector('.drive-dock');
-      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor'), null);
+      assert.equal(document.querySelector('.driving-dashboard, .wheel-rotor'), null);
       entity.health = {hp:0,max_hp:100,defeated:true,respawn_remaining_s:12};
       await act(async () => { fresh(); owner.update(false, {}); });
       assert.equal(document.querySelector('.driving-hud'), hud, 'recovery retains the existing HUD owner');
       assert.equal(document.querySelector('.drive-dock'), dock, 'the physical input owner is retained while hidden');
       assert.equal(hud.dataset.recovering, 'true');
-      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null,
+      assert.equal(document.querySelector('.driving-dashboard, .wheel-rotor, [data-futuristic-fallback]'), null,
         'leaving the native camera cannot mount the retired controls at impact');
       assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null,
         'recovery does not build the floating map or load cabin widgets');
@@ -176,7 +260,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(hud.dataset.recovering, 'true', 'zero timer remains a temporary recovery state');
       entity.health = {...entity.health,hp:100,defeated:false};
       await act(async () => fresh());
-      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null,
+      assert.equal(document.querySelector('.driving-dashboard, .wheel-rotor, [data-futuristic-fallback]'), null,
         'the recovered health packet cannot flash a legacy cockpit before its first projected frame');
       assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null);
       await act(async () => owner.update(true, targets()));
@@ -185,13 +269,13 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(hud.dataset.recovering, 'false');
       assert.ok(document.querySelector('.world-cockpit-wheel'));
       await act(async () => owner.update(false, {}));
-      assert.ok(document.querySelector('[data-dashboard-fallback]'), 'an ordinary live camera change can still use its normal dashboard');
+      assert.ok(document.querySelector('.driving-dashboard'), 'an ordinary live camera change can still use its normal dashboard');
     });
 
     await t.test('incomplete same-session recovery snapshots keep the native HUD family until confirmed alive', async () => {
       await render();
       const hud = document.querySelector('.driving-hud'), utilities = document.querySelector('.hud-utilities');
-      const legacy = '[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback], [data-floating-map], [data-floating-radio="true"], .hud-climate';
+      const legacy = '.driving-dashboard, .wheel-rotor, [data-futuristic-fallback], [data-floating-map], [data-floating-radio="true"], .hud-climate';
       let stop;
       try {
         await act(async () => { stop = watchRecoveryCamera(); });
@@ -232,7 +316,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await act(async () => owner.update(false, {}));
       await render();
       assert.equal(document.querySelector('.driving-hud').dataset.recovering, 'true');
-      assert.equal(document.querySelector('[data-dashboard-fallback], .wheel-rotor, [data-futuristic-fallback]'), null);
+      assert.equal(document.querySelector('.driving-dashboard, .wheel-rotor, [data-futuristic-fallback]'), null);
       assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"], .hud-climate'), null);
     });
 
@@ -791,7 +875,9 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       }finally{mirror.dispose();gauges.dispose();leftPart.dispose();HTMLElement.prototype.getBoundingClientRect=getBounds;}
     });
 
-    await t.test('the dashboard preview shows confirmed cluster readings above its controls', async () => {
+    await t.test('the dashboard preview shows confirmed cluster readings above its controls', async preview => {
+      // The readings below provide their own immutable samples after the live sampler mounts.
+      preview.mock.method(window, 'setInterval', () => 0);
       const original = telemetry.getState().data, speedUnit = prefs.getState().speedUnit;
       const data = { ...original, signal: 'live', engineOn: true, speedKph: 96.56, gear: 4, rpm: 3250,
         fuelLiters: 21.5, tempC: 95, cockpitMask: 64 | (6 << 7) | (1 << 4) };
@@ -800,9 +886,9 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       try {
         await act(async () => {
           prefs.setState({ speedUnit: 'mph' });
-          telemetry.setState({ data });
           root.render(h(BrightnessPage));
         });
+        await update({});
         const summary = by('Current instrument readings');
         assert.ok(document.querySelector('.cockpit-brightness-page').firstElementChild.contains(summary));
         assert.equal(summary.querySelector('dt').textContent, 'MPH');
@@ -860,7 +946,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
 
     await t.test('leaving view releases the captured wheel source while physical cockpit ownership remains stable', async () => {
       await render();
-      assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+      assert.equal(document.querySelector('.driving-dashboard'),null);
       assert.equal(document.querySelector('.wheel-hud'),null);
       await pointer(wheel(),'pointerdown');
       const offscreen = targets();
@@ -870,7 +956,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(document.querySelector('.world-cockpit-wheel'),null);
       assert.equal(document.querySelector('[aria-label^="Open wiper stalk controls"]'),null);
       assert.equal(document.querySelector('.wheel-hud'),null);
-      assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+      assert.equal(document.querySelector('.driving-dashboard'),null);
       assert.equal(document.querySelector('[data-futuristic-fallback]'),null);
       await act(async () => owner.update(true,targets()));
       assert.ok(document.querySelector('.world-cockpit-wheel'));
@@ -878,7 +964,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await act(async () => owner.update(false,{}));
       assert.ok(document.querySelector('.wheel-hud .steering-control'),'leaving the native cockpit session restores ordinary controls');
       assert.ok(document.querySelector('.wheel-hud [aria-label="Steering column controls"]'));
-      assert.ok(document.querySelector('[data-dashboard-fallback]'));
+      assert.ok(document.querySelector('.driving-dashboard'));
       assert.ok(document.querySelector('[data-floating-map]'));
     });
 
@@ -895,7 +981,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         const state = useDriverCockpit.getState();
         for (const key of ['active','wheel','instruments','stalks','console']) assert.equal(state[key],true,`${key} at frame ${frame}`);
         assert.equal(document.querySelector('.wheel-hud'),null);
-        assert.equal(document.querySelector('[data-dashboard-fallback]'),null);
+        assert.equal(document.querySelector('.driving-dashboard'),null);
         assert.equal(document.querySelector('[data-floating-map]'),null);
         assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
         assert.equal(ui.getState().overlay,null);

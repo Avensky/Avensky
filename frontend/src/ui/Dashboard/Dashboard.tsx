@@ -43,36 +43,34 @@ const SpeedInstrument = memo(function SpeedInstrument() {
   );
 });
 const RpmInstrument = memo(function RpmInstrument() {
+  const units = usePreferencesStore((s) => s.speedUnit);
   const d = useVehicleTelemetryStore(
-      useShallow((s) => ({
-        rpm: s.data.rpm,
-        gear: s.data.gear,
-        speedKph: s.data.speedKph,
-        engineOn: s.data.engineOn,
-        signal: s.data.signal,
-        instrumentPower: s.data.instrumentPower,
-        resourceMask: s.data.resourceMask,
-        cabinMask: s.data.cabinMask,
-        cockpitMask: s.data.cockpitMask,
-        vehicleMask: s.data.vehicleMask,
-        clusterMask: s.data.clusterMask,
-        config: s.data.config,
-        boost: s.data.boostFraction,
-        boostActive: s.data.boostActive,
-      })),
-    ),
-    units = usePreferencesStore((s) => s.speedUnit);
-  const unit = units === "mph" ? "MPH" : "KM/H",
-    speed =
-      d.speedKph === null
-        ? null
-        : units === "mph"
-          ? d.speedKph / MPH_TO_KPH
-          : d.speedKph,
-    park =
-      d.cockpitMask !== null &&
-      Boolean(d.cockpitMask & 64) &&
-      ((d.cockpitMask >>> 7) & 15) === 8;
+    useShallow((s) => ({
+      rpm: s.data.rpm,
+      gear: s.data.gear,
+      // The speed needle reads full precision in SpeedInstrument. This LCD
+      // only changes when the displayed integer or selected unit changes.
+      speed: s.data.speedKph === null ? null : Math.round(
+        units === "mph" ? s.data.speedKph / MPH_TO_KPH : s.data.speedKph,
+      ),
+      engineOn: s.data.engineOn,
+      signal: s.data.signal,
+      instrumentPower: s.data.instrumentPower,
+      resourceMask: s.data.resourceMask,
+      cabinMask: s.data.cabinMask,
+      cockpitMask: s.data.cockpitMask,
+      vehicleMask: s.data.vehicleMask,
+      clusterMask: s.data.clusterMask,
+      config: s.data.config,
+      boost: s.data.boostFraction,
+      boostActive: s.data.boostActive,
+    })),
+  );
+  const unit = units === "mph" ? "MPH" : "KM/H";
+  const park =
+    d.cockpitMask !== null &&
+    Boolean(d.cockpitMask & 64) &&
+    ((d.cockpitMask >>> 7) & 15) === 8;
   return (
     <div className="dashboard-rpm">
       <Revolutions
@@ -80,7 +78,7 @@ const RpmInstrument = memo(function RpmInstrument() {
         gear={d.gear}
         maxRpm={d.config.maxRpm}
         redlineRpm={d.config.redlineRpm}
-        speed={speed}
+        speed={d.speed}
         unit={unit}
         power={displayPower(d)}
         vehicleMask={d.vehicleMask}
