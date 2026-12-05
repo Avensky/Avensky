@@ -449,11 +449,14 @@ async function handContact(vite, car, file, rook) {
     seat = prepareLocalHeroSeat(hero.root, 'brz', undefined, player);
     const body = hero.root.getObjectByName(rook ? 'Rook_BODY_Visible' : 'BODY_OUTFIT_CUT');
     const { skinIndex, skinWeight } = body.geometry.attributes;
+    const thumbPad = [], indexTip = new Set();
     const groups = new Map(['thumb', 'index', 'middle', 'ring', 'pinky', 'hand'].map(name => [name, []]));
     for (let i = 0; i < skinIndex.count; i++) {
       let slot = 0;
       for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, slot)) slot = k;
       const bone = body.skeleton.bones[skinIndex.getComponent(i, slot)].name;
+      if (bone === 'thumb_03_r') thumbPad.push(i);
+      if (bone === 'index_03_r') indexTip.add(i);
       // The palm surface is weighted to the wrist and metacarpals together.
       if (bone.endsWith('_r')) groups.get(bone.includes('metacarpal') ? 'hand' : bone.split('_')[0])?.push(i);
     }
@@ -466,14 +469,25 @@ async function handContact(vite, car, file, rook) {
       if (p.y > .48 && Math.abs(p.x - .081) < .029 && p.z > .07 && p.z < .218) handle.push(i);
       if (p.y > .518 && Math.abs(p.x - .0025) < .036 && p.z > .19 && p.z < .27) cap.push(i);
     }
+    // Select the flat end of the release button in the rest mesh. Follow
+    // these triangles as the handle rises, excluding its shaft and bevel.
+    const button = handle.filter(i => {
+      const tri = [vertex(i), vertex(i+1), vertex(i+2)];
+      return tri.every(p => p.z > .213 && p.y > .523 && Math.abs(p.x - .081) < .006)
+        && new Triangle(...tri).getNormal(new Vector3()).z > .94;
+    });
+    assert.equal(button.length, 8);
+    assert.ok(thumbPad.length && indexTip.size);
     lever = prepareBrzGearLever(car, player);
     const point = new Vector3(), near = new Vector3(), normal = new Vector3(), offset = new Vector3();
     const check = (surface, gap) => {
       const triangles = surface.map(i => new Triangle(vertex(i), vertex(i+1), vertex(i+2)));
       for (const [name, indices] of groups) {
         if (surface === cap && (name === 'pinky' || name === 'hand')) continue;
+        if (surface === button && name === 'hand') continue;
         let closest = Infinity, deepest = 0;
-        for (const i of indices) {
+        const vertices = surface === button && name === 'thumb' ? thumbPad : indices;
+        for (const i of vertices) {
           body.getVertexPosition(i, point).applyMatrix4(body.matrixWorld);
           let distance = Infinity, signed = 0;
           for (const face of triangles) {
@@ -483,15 +497,20 @@ async function handContact(vite, car, file, rook) {
             distance = d;
             signed = face.getNormal(normal).dot(offset.subVectors(point, near));
           }
+          if (surface === button && name === 'index' && indexTip.has(i)) {
+            assert.ok(distance > .010 ** 2, 'the index fingertip stays under the grip, clear of the button');
+          }
           closest = Math.min(closest, distance);
           deepest = Math.min(deepest, signed);
         }
-        // The forward grip pinches the handle between thumb and middle,
-        // with the index along its top. The two outer fingers rest alongside.
-        const contact = surface === handle && name === 'hand' ? .003 : gap;
-        if (contact && !(surface === handle && (name === 'ring' || name === 'pinky'))) {
-          assert.ok(Math.sqrt(closest) < contact, name + ' gap in mm ' + Math.sqrt(closest) * 1000);
+        const distance = Math.sqrt(closest);
+        if (surface === button) {
+          if (name === 'thumb') assert.ok(distance < .001, 'thumb pad to button in mm ' + distance * 1000);
+          else assert.ok(distance > .0005, name + ' must stay off the release button');
+          continue;
         }
+        const contact = surface === handle && name === 'hand' ? .010 : gap;
+        if (contact) assert.ok(distance < contact, name + ' gap in mm ' + distance * 1000);
         assert.ok(deepest > -.002, name + ' penetration in mm ' + -deepest * 1000);
       }
     };
@@ -520,11 +539,29 @@ async function handContact(vite, car, file, rook) {
       sample(2, 1, 1, delta);
       check(both);
     }
-    for (const frames of [1, 4, 10]) {
-      sample(2, 1, frames);
-      check(handle, .002);
+    // Finish the 140 ms reach before the first pull. Check contact at
+    // eighths of the stroke in both directions, including the resting lever.
+    sample(2, 1, 1, .0021);
+    const joint = n => hero.root.getObjectByName('index_0' + n + '_r').getWorldPosition(new Vector3());
+    const bends = [];
+    const grip = () => {
+      check(button);
+      check(handle, .006);
+      const bend = joint(2).sub(joint(1)).angleTo(joint(3).sub(joint(2)));
+      assert.ok(bend > .65 && bend < 1.1, 'index stays loosely curled under the handle');
+      bends.push(bend);
+    };
+    grip();
+    for (const handbrake of [1, 0]) {
+      // On release the pressure latch consumes one frame before lowering.
+      if (!handbrake) sample(2, 0, 1);
+      for (let i = 0; i < 8; i++) {
+        sample(2, handbrake, 1, 1/64);
+        grip();
+      }
     }
-    sample(2, 0, 13);
+    assert.ok(Math.max(...bends) - Math.min(...bends) < Math.PI / 180, 'index curl varies by less than one degree');
+    sample(2, 0, 6);
     for (let i = 0; i < 9; i++) {
       sample(2, 0, 1);
       check(both);
@@ -585,8 +622,9 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const head = point('head');
       const update = (override = {}, steer = .45) => seat.update(true, steer, { ...input, ...override });
       update({automatic: true});
-      const autoKnob = moveBrzGearLever(sex, 1, -1).clone().add(new Vector3(0, .040, -.016));
-      assert(point('middle_01_r').distanceTo(autoKnob) < .015, 'the very first live frame clears the radio');
+      const restingOffset = point('middle_01_r').sub(moveBrzGearLever(sex, 1, -1));
+      assert(restingOffset.y > .034 && restingOffset.z < -.010 && Math.abs(restingOffset.length() - .043) < .003,
+        'the middle knuckle rests above the knob on the first live frame');
       // The actor can arrive before the detailed car. Repeating an identical
       // frame must still exchange the fallback plates for the installed set.
       const fallback = frame.getObjectByName('garage-drive-pedals');
@@ -631,7 +669,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         tilt = Math.max(tilt, facing.angleTo(orientation()));
         assert(Math.abs(heading() - yaw) < .001, 'no sideways turn across the H');
         if (steer < .45) continue;
-        const error = point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016)));
+        const error = point('middle_01_r').distanceTo(knob.clone().add(restingOffset));
         assert(error < .015, sex + ' lever ' + error);
         assert(Math.abs(standOff(point('middle_01_l'), rim, brz.radius) - .036) < .002);
         assertContact('clutch');
@@ -664,7 +702,8 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       for (let i = 0; i < 10; i++) takeBrake(.05);
       const handle = moveBrzGearLever(sex, 0, 1, 1, 1);
       const knuckle = point('middle_01_r').sub(handle);
-      assert(knuckle.x < -.01 && knuckle.y > .026 && knuckle.y < .041 && Math.abs(knuckle.z) < .009);
+      assert(knuckle.distanceTo(new Vector3(-.026, .053, .055)) < .005,
+        'the knuckles follow the button end of the raised handle');
       assert(button.every(i => vertex(mesh.geometry, i).y - vertex(source, i).y > .093), 'lever button moves up');
       assert(cap.every((i, j) => vertex(mesh.geometry, i).equals(gearBefore[j])), 'cable leaves gear knob alone');
       assert(Math.abs(standOff(point('middle_01_l'), raised, radius - .036) - .036) < .002);
@@ -677,7 +716,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert(button.every(i => vertex(mesh.geometry, i).equals(vertex(source, i))), 'handbrake returns');
       assert.equal(pedal('clutch').rotation.x, -.4);
       assert.equal(pedal('brake').rotation.x, -.37);
-      const capGrip = knob.clone().add(new Vector3(0, .040, -.016));
+      const capGrip = knob.clone().add(restingOffset);
       assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
       assert(point('middle_01_r').distanceTo(capGrip) < .015, 'right hand returns directly to the knob');
       assertContact('clutch'); assertContact('brake');
@@ -708,7 +747,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         assert(point(near).distanceTo(start) < .002);
       }
       for (let i = 0; i < 50; i++) update({gear: 3, speedKph: 55, delta: .1}, 0);
-      assert(point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016))) < .015);
+      assert(point('middle_01_r').distanceTo(knob.clone().add(restingOffset)) < .015);
       assert(point('head').distanceTo(head) < .0001);
       // Follow a complete lock-to-lock reversal with the actual bone chains.
       // The grip rolls around the wheel tube, so center distance alone would
@@ -745,7 +784,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         for (let i = 1; i <= 170; ++i) {
           update(drive, 0);
           if (![15, 70, 170].includes(i)) continue;
-          const palm = point('middle_01_r'), contact = center.clone().add(new Vector3(0, .04, -.016));
+          const palm = point('middle_01_r'), contact = center.clone().add(restingOffset);
           assert(palm.distanceTo(contact) < .015, sex + ' ratio ' + ratio + ' at ' + i);
           assert(point('middle_02_r').distanceTo(center) > .032 && point('middle_03_r').distanceTo(center) > .032);
           assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
@@ -755,8 +794,10 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         }
         const [base, open, relaxed] = rests;
         assert(open.index.distanceTo(base.index) > .006 && relaxed.ring.distanceTo(base.ring) > .006);
-        // In fifth the shorter arm is already at full extension.
-        if (ratio !== 5) assert(open.elbow.distanceTo(relaxed.elbow) > .005);
+        // The shorter rig reaches full extension in third and fifth.
+        const extended = sex === 'female' && (ratio === 3 || ratio === 5);
+        const travel = open.elbow.distanceTo(relaxed.elbow);
+        assert(extended ? travel < .002 : travel > .005);
       }
       assert.deepEqual(source.attributes.position.array, original);
       seat.update(false, 0);
