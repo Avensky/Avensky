@@ -51,26 +51,32 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false } = {}) {
+export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false } = {}) {
   const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
   const workload = inputLatency ? await import('./input-workload.mjs') : null;
-  const pipeline = frameDelivery ? await import('./changed-frame-pipeline.mjs') : null;
+  const visual = visualStateAudit ? await import('./harbor-visual-state.mjs') : null;
+  const pipeline = frameDelivery || visualStateAudit ? await import('./changed-frame-pipeline.mjs') : null;
   const queue = frameDelivery ? await import('./changed-frame-webgl-queue.mjs') : null;
   const cdp = await page.context().newCDPSession(page);
   const events = [];
-  const inputs = [], work = [];
+  const inputs = [], work = [], visualEvents = [];
   const frameEvents = [];
   const queueEvents = [];
   const categories = ['blink.user_timing', 'devtools.timeline'];
   if (inputLatency) categories.push(input.INPUT_TRACE_CATEGORIES, workload.WORKLOAD_TRACE_CATEGORIES);
+  if (visual) categories.push(visual.VISUAL_STATE_TRACE_CATEGORIES);
   if (pipeline) categories.push(pipeline.CHANGED_FRAME_TRACE_CATEGORIES);
   let ended = false;
   const collect = ({ value }) => {
     for (const e of value) {
+      if (visual) {
+        const row = visual.retainVisualStateEvent(e);
+        if (row) visualEvents.push(row);
+      }
       if (pipeline) {
         const frameEvent = pipeline.retainChangedFrameEvent(e);
         if (frameEvent) frameEvents.push(frameEvent);
-        if (!frameGpuObserved) {
+        if (queue && !frameGpuObserved) {
           const batch = queue.retainChangedFrameQueueEvent(e);
           if (batch) queueEvents.push(batch);
         }
@@ -116,13 +122,28 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     }
     if (pipeline) {
       result.changedFramePipeline = pipeline.summarizeChangedFramePipeline(frameEvents, result.cases);
-      result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(
+      if (queue) result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(
         queueEvents, events.filter(row => row.name.startsWith('orbit:')), trials, { instrumented: frameGpuObserved });
     }
     if (inputLatency) {
       const marks = events.filter(row => row.name.startsWith('orbit:'));
       result.inputLatency = input.summarizeInputTrace(inputs, trials, captures);
       result.inputWorkload = workload.summarizeInputWorkload(work.concat(marks), trials, captures);
+    }
+    if (visual) {
+      const cases = result.inputLatency.cases.map(inputCase => {
+        const { label, stages, firstMoveMark, visualState } = inputCase;
+        if (visualState?.status !== 'matched-visual-state-handoff')
+          return { label, status: visualState?.status ?? inputCase.status, callback: { status: 'unattributed' } };
+        const nativeStartUs = stages[0].startUs;
+        const native = unique(inputs.filter(e => e.name === 'InputLatency::TouchMove' && e.originalUs === nativeStartUs && e.ts === nativeStartUs));
+        const mark = unique(events.filter(e => e.name === firstMoveMark));
+        if (!native || !mark) return { label, status: 'missing-endpoint', callback: { status: 'unattributed' } };
+        const attribution = visual.summarizeVisualState(visualEvents, { rendererPid: mark.pid, browserPid: native.pid,
+          nativeStartUs, browserMainUs: stages[0].endUs, domUs: mark.ts });
+        return { label, ...attribution };
+      });
+      result.visualStateAudit = { cases };
     }
     return result;
   } };
