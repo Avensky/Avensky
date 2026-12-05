@@ -27,6 +27,8 @@ const multiprocess = args.includes('--touch-multiprocess');
 const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
+const visualStateAudit = args.includes('--visual-state-audit');
+const wreckTouchOnly = routeChallenge || visualStateAudit;
 const frameLimit = option('--frame-limit', null);
 if (args.includes('--frame-limit') && (!['plain', 'observe', 'limit'].includes(frameLimit) || !framePipelineOnly))
   throw Error('--frame-limit requires plain, observe, or limit and --frame-pipeline-only.');
@@ -34,6 +36,8 @@ const drainFrameBacklog = args.includes('--frame-backlog-drain');
 const firstExterior = args.includes('--touch-on-first-exterior');
 if (drainFrameBacklog && !frameDelivery) throw Error('--frame-backlog-drain requires --frame-delivery.');
 if (frameDelivery && framePipelineOnly) throw Error('Choose one of --frame-delivery and --frame-pipeline-only.');
+if (visualStateAudit && (!inputLatency || !multiprocess || frameDelivery || framePipelineOnly))
+  throw Error('--visual-state-audit requires --input-latency and --touch-multiprocess in a dedicated replay.');
 const traceFramePipeline = frameDelivery || framePipelineOnly;
 if (traceFramePipeline && (!inputLatency || !multiprocess || routeChallenge || firstExterior))
   throw Error('Frame delivery tracing requires the fatal-snapshot --input-latency --touch-multiprocess replay with its standard input route.');
@@ -94,11 +98,19 @@ if (frameLimit) {
 const frameGpuPath = 'frontend/previews/world-entry-frame-gpu.js';
 const frameGpuScript = frameDelivery ? await readFile(join(checkout, frameGpuPath), 'utf8') : null;
 if (frameDelivery) source.frameGpuObserver = { path: frameGpuPath, sha256: sha256(frameGpuScript) };
-if (traceFramePipeline) {
+if (traceFramePipeline || visualStateAudit) {
   const path = 'frontend/scripts/changed-frame-pipeline.mjs';
   source.framePipelineAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+if (traceFramePipeline) {
   const queuePath = 'frontend/scripts/changed-frame-webgl-queue.mjs';
   source.frameQueueAnalysis = { path: queuePath, sha256: sha256(await readFile(join(checkout, queuePath))) };
+}
+if (visualStateAudit) {
+  for (const name of ['harbor-host-clock', 'harbor-visual-state']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
 }
 if (touchOrbit) {
   for (const [key, path] of Object.entries({ touchObserver: touchPath, touchAnalysis: 'frontend/scripts/touch-orbit.mjs',
@@ -312,11 +324,12 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   settings: { dpr: Number(option('--dpr', '1')), synchronousGpu: args.includes('--sync-gpu'),
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
-    coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge,
+    coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge, visualStateAudit,
     ...(frameLimit ? { frameLimit } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
-let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment;
+let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment, preSwipeClock;
+const hostClock = visualStateAudit ? await import('./harbor-host-clock.mjs') : null;
 const motionCaptures = [];
 const limitCheckpoints = [];
 let closingBrowser = false;
@@ -776,8 +789,9 @@ try {
   if (touchOrbit) {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
-    touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency);
-    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery });
+    touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit });
+    if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);
   }
   async function captureMotion(view) {
     if (!frameLimit) return;
@@ -790,7 +804,8 @@ try {
     motionCaptures.push(await captureFrameLimitMotion(context, page, touchAudit.snapshot().point, view));
   }
   const finishTouchAudit = async () => {
-    const data = touchAudit.report(routeChallenge);
+    const data = touchAudit.report(wreckTouchOnly);
+    const postSwipeClock = hostClock ? await hostClock.sampleHarborHostClock(page) : null;
     if (frameLimit) {
       data.frameLimit = await page.evaluate(() => window.auditFrameLimit.snapshot());
       data.frameLimitCheckpoints = limitCheckpoints;
@@ -804,7 +819,7 @@ try {
     let reference;
     // The trace-only baselines also measure the empty canvas. End the WebGL
     // trials in their original document while its compositor still exists.
-    if (inputLatency && !routeChallenge && !frameDelivery && !frameLimit) {
+    if (inputLatency && !wreckTouchOnly && !frameDelivery && !frameLimit) {
       // The game, connection, road and render checks have finished. Preserve
       // the final world diagnostics before replacing its document.
       diagnosticsFrozen = true;
@@ -814,6 +829,8 @@ try {
     const trials = reference ? [...data.trials, reference.trial] : data.trials;
     const captures = reference ? [...data.captures, reference.capture] : data.captures;
     const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null);
+    if (hostClock) presentation.hostClock = hostClock.summarizeHarborHostClock(
+      preSwipeClock, postSwipeClock, data.trials, data.captures, presentation.cases);
     const routes = presentation.inputLatency?.routes;
     const routeVerified = inputEnvironment?.syntheticPointerActionsEnabled === true &&
       routes?.syntheticGestureRuns > 0 && routes?.syntheticPlatformDispatches > 0;
@@ -860,9 +877,8 @@ try {
         const { readInputEnvironment } = await import('./input-latency-controls.mjs');
         inputEnvironment = await readInputEnvironment(page, multiprocess);
       }
-      if (routeChallenge) {
-        // Only the equivalent cold and recentered wreck swipes test the alternate
-        // route. Finish their native trace while the trusted inputs are available.
+      if (wreckTouchOnly) {
+        // Both input routes finish on the same recentered wreck.
         await finishTouchAudit();
       } else {
         await dragDuringRecovery('mouse'); await dragDuringRecovery('touch');
@@ -886,7 +902,7 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
-    if (touchAudit && !routeChallenge) {
+    if (touchAudit && !wreckTouchOnly) {
       await touchAudit.healthy();
       await captureMotion('healthy');
       await page.evaluate(() => window.audit.view('FIRST_PERSON'));
@@ -1000,7 +1016,7 @@ try {
       }
       if (weatherFirstUse || verifyPreparedWeather) report.deathAudit.weatherReplay.verifiedFirstDraws = verifyWeatherReplay(profile);
     }
-    if (touchAudit && !routeChallenge) await finishTouchAudit();
+    if (touchAudit && !wreckTouchOnly) await finishTouchAudit();
   }
   report.auditComplete = true;
   if (reviewCaptures) {

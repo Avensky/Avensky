@@ -104,11 +104,12 @@ export function summarizeFrameGpu(trial, capture, drainRequested) {
 
 // Share the exact serial CDP stimulus and held/released observation windows
 // between the game and the unloaded-canvas reference.
-export async function sendOrbitSwipe(cdp, point, width, wait, measureRoundTrips = false) {
+export async function sendOrbitSwipe(cdp, point, width, wait, measureRoundTrips = false, hostSentAtMs) {
   const contact = (x, y) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
   const durations = measureRoundTrips ? {} : undefined;
   async function send(type, touchPoints) {
     const start = durations && performance.now();
+    if (hostSentAtMs) hostSentAtMs[type] = start;
     await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     if (durations) durations[type] = performance.now() - start;
   }
@@ -126,7 +127,7 @@ export async function sendOrbitSwipe(cdp, point, width, wait, measureRoundTrips 
   return durations;
 }
 
-export async function openTouchOrbit(context, page, firstExterior, measureRoundTrips = false) {
+export async function openTouchOrbit(context, page, firstExterior, measureRoundTrips = false, recordHostSends = false) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const readBarePath = () => page.evaluate(width => {
@@ -161,8 +162,9 @@ export async function openTouchOrbit(context, page, firstExterior, measureRoundT
       await begin(label);
     }
     // Touch is the next command after the selected anchor.
-    const commandRoundTripMs = await sendOrbitSwipe(cdp, point, dx, wait, measureRoundTrips);
-    captures.push({ ...await end(), ...impact, commandRoundTripMs });
+    const hostSentAtMs = recordHostSends ? {} : undefined;
+    const commandRoundTripMs = await sendOrbitSwipe(cdp, point, dx, wait, measureRoundTrips, hostSentAtMs);
+    captures.push({ ...await end(), ...impact, commandRoundTripMs, hostSentAtMs });
   }
   async function rest(label) {
     await begin(label + '-no-input');
