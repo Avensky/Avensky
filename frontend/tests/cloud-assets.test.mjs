@@ -12,7 +12,7 @@ import { assetGateway } from "../../deploy/staging-assets/gateway.mjs";
 import { checkDependencies, reusableVerifiedObject, verifyObject, verifyStoredObject } from "../../deploy/staging-assets/verify-release.mjs";
 import { signedObjectReader, storageKey } from "../../deploy/staging-assets/object-store.mjs";
 
-import { addPiece, emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+import { addPiece, emptyLayout, parseLayout, pieceById } from "../src/worldBuilder/document/layoutDocument.ts";
 
 import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";
 import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
@@ -21,17 +21,37 @@ const path = "/models/city/a, b.glb";
 
 test("staging scenery prefabs round-trip through an editor draft and all driving assets resolve", () => {
   const release = stagingRelease();
+  const scenery = stagingScenery.filter(piece => !piece.urls[0].startsWith("/models/staging-air-water/"));
   assert.deepEqual(Object.fromEntries(["prop", "tree", "industrial"].map(kind =>
-    [kind, stagingScenery.filter(piece => piece.kind === kind).length])), { prop: 246, tree: 30, industrial: 1 });
-  assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, 277);
+    [kind, scenery.filter(piece => piece.kind === kind).length])), { prop: 246, tree: 30, industrial: 1 });
   let draft = emptyLayout("harbor_loop");
   for (const piece of stagingScenery) {
     for (const url of piece.urls) assert.ok(release.assets[url], url);
     draft = addPiece(draft, piece.id, [0, 0, 0], 0);
   }
-  assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, 277);
+  assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
+  assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
   assert.equal(stagingTestVehicles.length, 9);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
+});
+
+test("aircraft and marine models use the private asset gateway and place as scenery", () => {
+  const release = stagingRelease();
+  const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-air-water-models.json", import.meta.url), "utf8"));
+  const runtime = { id: release.id, paths: release.assets };
+  assert.deepEqual(Object.fromEntries(["aircraft", "boat", "cargo"].map(kind =>
+    [kind, catalog.filter(model => model.placement.kind === kind).length])), { aircraft: 5, boat: 8, cargo: 1 });
+  assert.equal(new Set(catalog.map(model => model.url)).size, 14);
+  for (const { url, sha256, size, placement } of catalog) {
+    assert.ok(url.startsWith("/models/staging-air-water/"), url);
+    assert.deepEqual(release.assets[url], { sha256, size });
+    assert.equal(resolveAssetUrl(url, runtime), "/__staging-assets/" + release.id + url);
+    const piece = pieceById(placement.id);
+    assert.equal(piece?.category, placement.kind === "boat" ? "boats" : "props", placement.id);
+    assert.equal(piece.source, url);
+    assert.equal(piece.solid, false);
+    assert.ok(piece.parts.every(part => part.solid === false));
+  }
 });
 
 test("staging automatically includes all approved private hair and fitted wardrobe assets", () => {
