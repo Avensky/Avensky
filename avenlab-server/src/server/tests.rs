@@ -6,6 +6,7 @@ mod alpine;
 mod character_deletion;
 mod relationships;
 mod radio;
+mod rescue_rewards;
 mod quests;
 mod hub_characters;
 

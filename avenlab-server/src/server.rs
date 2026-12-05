@@ -882,6 +882,7 @@ mod identity;
 mod staging_sign_in;
 mod matches;
 mod revival;
+mod rescue_rewards;
 mod guard;
 mod support;
 mod chat;
