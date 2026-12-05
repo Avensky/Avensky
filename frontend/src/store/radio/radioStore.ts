@@ -229,13 +229,16 @@ async function startRadio() {
     }
   }
 }
-export async function setRadioPower(powered: boolean) {
+function rememberPower(powered: boolean) {
   useRadioStore.setState({ powered, message: "" });
   try {
     localStorage.setItem(POWER_KEY, String(powered));
   } catch {
     // Private/blocked storage must not prevent the physical power switch.
   }
+}
+export async function setRadioPower(powered: boolean) {
+  rememberPower(powered);
   if (!powered) stopRadio();
   else if (source) await startRadio();
   else await tuneRadioStation(savedStation().id);
@@ -315,10 +318,13 @@ async function selectTrack(index: number) {
   await startRadio();
 }
 
-export async function tuneRadioStation(id: string) {
+export async function tuneRadioStation(id: string, trackId?: string) {
   const station = radioStations.find(entry => entry.id === id);
   if (!station) return;
-  if (activeStation?.id === id && source) {
+  const requested = trackId === undefined ? undefined : station.tracks.find(t => t.id === trackId);
+  if (trackId !== undefined && !requested) return;
+  if (requested && !useRadioStore.getState().powered) rememberPower(true);
+  if (!requested && activeStation?.id === id && source) {
     await startRadio();
     return;
   }
@@ -331,7 +337,15 @@ export async function tuneRadioStation(id: string) {
   const previous = rotations.get(id);
   if (id === REVIEW_ID) {
     queue = previous?.tracks ?? station.tracks.map(broadcast => ({ broadcast }));
-    await selectTrack(previous?.index ?? reviewIndex(reviewProfile(), queue.length));
+    await selectTrack(requested ? station.tracks.indexOf(requested) : previous?.index ?? reviewIndex(reviewProfile(), queue.length));
+    return;
+  }
+  if (requested) {
+    // Honor explicit plays even for a disliked track, without changing its rating.
+    priorRound.delete(id);
+    nextRound.delete(id);
+    queue = [{ broadcast: requested }, ...rotation(station.tracks.filter(t => t !== requested), requested)];
+    await selectTrack(0);
     return;
   }
   queue = previous?.tracks ?? rotation(station.tracks);

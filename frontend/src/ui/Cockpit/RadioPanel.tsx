@@ -107,6 +107,7 @@ export function RadioPanel({
   minimized = false,
   onMinimize,
   onMissionsToggle,
+  onBrowse,
   missionsOpen = false,
   transportVisible = true,
 }: {
@@ -114,6 +115,7 @@ export function RadioPanel({
   singleRow?: boolean;
   minimized?: boolean;
   onMinimize?: () => void;
+  onBrowse?: () => void;
   onMissionsToggle?: () => void;
   missionsOpen?: boolean;
   transportVisible?: boolean;
@@ -134,6 +136,8 @@ export function RadioPanel({
         event.stopPropagation();
         closeStations();
       }}>
+      {onBrowse && <button type="button" style={{ gridColumn: "1 / -1" }}
+        onClick={() => { closeStations(); onBrowse(); }}>Browse catalog</button>}
       {radioStations.map(station => (
         <button key={station.id} type="button" aria-pressed={radio.stationId === station.id}
           onClick={() => { void tuneRadioStation(station.id); closeStations(); }}>
