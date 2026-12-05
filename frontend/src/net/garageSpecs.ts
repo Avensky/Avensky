@@ -8,6 +8,10 @@ export type GarageSpec = {
   sag: number;
   front: number;
   clearance: number;
+  ratios?: number[];
+  finalDrive?: number;
+  radius?: number;
+  shift?: number;
 };
 let specs = new Map<string, GarageSpec>();
 const listeners = new Set<() => void>();
@@ -19,7 +23,12 @@ export function installGarageSpecs(value: unknown) {
       if (s && (s.drive === "FWD" || s.drive === "RWD") &&
           ["auto4", "lsd", "open"].includes(s.diff) && typeof s.at === "boolean" &&
           [s.mu, s.damping, s.sag, s.front, s.clearance].every(n => Number.isFinite(n) && n > 0) &&
-          s.front < 100) next.set(id, s);
+          s.front < 100) {
+        const { ratios, finalDrive, radius, shift } = s;
+        const valid = Array.isArray(ratios) && ratios.length === 6 &&
+          [...ratios, finalDrive, radius, shift].every(n => typeof n === "number" && Number.isFinite(n) && n > 0);
+        next.set(id, valid ? s : { ...s, ratios: undefined });
+      }
     }
   }
   specs = next;

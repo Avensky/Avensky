@@ -270,3 +270,11 @@ test('portable audio audition is deterministic stereo, unclipped and silent afte
   assert.ok(power(1,17,18)>power(0,17,18)*2,'departing source ends on the right');
   assert.ok(power(0,16,17)+power(1,16,17)>power(0,15,16)+power(1,15,16),'nearby drive-by is louder than distant');
 });
+
+test('the same RPM keeps pitch while lifting off softens the recording',()=>{
+  const sample=(rpm,load)=>recordedEngineEnvelope({rpm,load,engines:1});
+  const cruise=sample(2400,.15),pull=sample(2400,1);
+  assert.equal(cruise.rate,pull.rate);
+  assert.ok(cruise.level<pull.level*.7 && cruise.cutoff<pull.cutoff);
+  assert.ok(sample(4200,.15).rate>cruise.rate);
+});

@@ -1,4 +1,4 @@
-//! Bounded editor-only tuning. Omitted fields always come from the factory
+//! Bounded editor and garage tuning. Omitted fields always come from the factory
 //! config, so restoring a preset cannot retain hidden values from an old tune.
 use crate::vehicle_state::VehicleConfig;
 use serde_json::{Map, Value};
@@ -130,6 +130,8 @@ mod tests {
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Ride {
+    stages: Map<String, Value>,
+    gearbox: Gearbox,
     height: i8,
     spring: i8,
     compression: i8,
@@ -138,11 +140,53 @@ struct Ride {
     rear: i8,
 }
 
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+enum Gearbox { #[default] Stock, Sport, Low }
+
+fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<VehicleConfig, String> {
+    let utility = c.resources.utility;
+    let catalog: Value = serde_json::from_str(include_str!("assets/vehicle-mods.json"))
+        .map_err(|_| "Invalid mod catalog")?;
+    for (id, stage) in stages {
+        if !catalog[id]["systems"].as_array().is_some_and(|systems| systems.iter().any(|s| s == "road"))
+            || !stage.as_u64().is_some_and(|n| n <= if utility { 2 } else { 3 }) {
+            return Err("Unsupported road upgrade".into());
+        }
+    }
+    let stock = c;
+    let patch = serde_json::json!({"mod_stages": stages});
+    c = validated_config(c, patch.as_object().unwrap())?;
+    // Mirror the garage's upgrade budget, including its uncapped live tire preview.
+    let cap = |road, truck| if utility { truck } else { road };
+    c.engine_force = c.engine_force.min(stock.engine_force * cap(1.45, 1.32));
+    c.max_speed = c.max_speed.min(stock.max_speed * cap(1.2, 1.12));
+    c.brake_force = c.brake_force.min(stock.brake_force * cap(1.32, 1.24));
+    c.suspension_damping_ratio = c.suspension_damping_ratio.min(stock.suspension_damping_ratio * cap(1.24, 1.2));
+    c.resources.model.cooling_multiplier = c.resources.cooling_multiplier.min(stock.resources.cooling_multiplier * cap(1.3, 1.2));
+    let stage = stages.get("gearing").and_then(Value::as_u64).unwrap_or(0);
+    c.resources.model.final_drive /= 1. + stage as f32 * 0.04;
+    Ok(c)
+}
+
 pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
-    let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid suspension settings")?;
+    let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
     if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
+    }
+    if !r.stages.is_empty() { c = install_parts(c, &r.stages)?; }
+    match r.gearbox {
+        Gearbox::Stock => {}
+        Gearbox::Sport => {
+            c.resources.shift_seconds *= 0.55;
+            let ratios = &mut c.resources.model.gear_ratios;
+            for (i, gain) in [1.08, 1.06, 1.04, 1.02].into_iter().enumerate() {
+                ratios[i + 1] *= gain;
+            }
+        }
+        Gearbox::Low if c.all_terrain_tires => c.resources.reduction = 1.8,
+        Gearbox::Low => return Err("Low range requires an off-road transfer case".into()),
     }
     let scale = |step: i8| 1. + 0.1 * f32::from(step);
     let height = 0.01 * f32::from(r.height);
@@ -182,4 +226,65 @@ fn ride_adjustments_are_bounded_and_independent() {
         assert!(garage_ride(BRZ, &bad).is_err());
     }
     for c in [TANK, HAWAII_RESCUE] { assert!(garage_ride(c, &json!({})).is_err()); }
+}
+
+#[test]
+fn garage_builds_are_bounded_and_change_wheel_output() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let car = config_for_vehicle("frs").unwrap();
+    let truck = config_for_vehicle("sierra").unwrap();
+    let sport = garage_ride(car, &json!({"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
+    assert!((sport.engine_force / car.engine_force - 1.45).abs() < 0.001);
+    assert!(sport.resources.shift_seconds < car.resources.shift_seconds);
+    assert!(sport.resources.gear_ratios[1] > car.resources.gear_ratios[1]);
+    assert!((car.resources.final_drive / sport.resources.final_drive - 1.08).abs() < 0.001);
+    for bad in [json!({"gearbox":"low"}), json!({"stages":{"bad":1}}), json!({"stages":{"turbo":1.2}})] {
+        assert!(garage_ride(car, &bad).is_err());
+    }
+    assert!(garage_ride(truck, &json!({"stages":{"turbo":3}})).is_err());
+    let low = garage_ride(truck, &json!({"gearbox":"low"})).unwrap();
+    let launch = |c: VehicleConfig| {
+        use crate::powertrain::{Powertrain, Demand};
+        let mut p = Powertrain::new(c.resources);
+        p.engine_requested = true;
+        for _ in 0..240 {
+            p.advance_drive(c.resources, Demand { throttle: 0.45, longitudinal_speed: 2.,
+                wheel_radius: c.wheel_radius, engine_force: c.engine_force,
+                top_speed: c.max_speed / c.resources.reduction }, 1./120., true);
+        }
+        p.drive_ratio_multiplier
+    };
+    assert!(launch(low) > launch(truck) * 1.5);
+}
+
+#[test]
+fn frs_cruise_kickdown_and_taller_final_drive() {
+    use crate::powertrain::{Demand, Powertrain};
+    let stock = crate::vehicle_setup::config_for_vehicle("frs").unwrap();
+    let tall = garage_ride(stock, &serde_json::json!({"stages":{"gearing":2}})).unwrap();
+    let run = |c: VehicleConfig, throttle: f32, grade: f32| {
+        let mut p = Powertrain::new(c.resources);
+        p.engine_requested = true;
+        for tick in 0..720 {
+            p.grade = if tick < 360 { 0. } else { grade };
+            let gear = p.gear;
+            p.advance_drive(c.resources, Demand {
+                throttle: if tick < 360 { 0.20 } else { throttle },
+                longitudinal_speed: 20., wheel_radius: c.wheel_radius,
+                engine_force: c.engine_force, top_speed: c.max_speed,
+            }, 1./120., true);
+            if tick > 600 { assert_eq!(gear, p.gear, "steady demand must not hunt"); }
+        }
+        println!("FR-S 72 km/h pedal {throttle} grade {grade} gear {} rpm {:.0}", p.gear, p.rpm);
+        p
+    };
+    let cruise = run(stock, 0.20, 0.);
+    let passing = run(stock, 1., 0.);
+    let level = run(stock, 0.35, 0.);
+    let climb = run(stock, 0.35, 0.20);
+    let geared = run(tall, 0.20, 0.);
+    assert!(passing.gear < cruise.gear && passing.rpm > cruise.rpm);
+    assert!(climb.gear < level.gear);
+    assert!(geared.rpm < cruise.rpm);
 }
