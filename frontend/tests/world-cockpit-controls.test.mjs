@@ -744,6 +744,44 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       }finally{mirror.dispose();gauges.dispose();leftPart.dispose();HTMLElement.prototype.getBoundingClientRect=getBounds;}
     });
 
+    await t.test('the dashboard preview shows confirmed cluster readings above its controls', async () => {
+      const original = telemetry.getState().data, speedUnit = prefs.getState().speedUnit;
+      const data = { ...original, signal: 'live', engineOn: true, speedKph: 96.56, gear: 4, rpm: 3250,
+        fuelLiters: 21.5, tempC: 95, cockpitMask: 64 | (6 << 7) | (1 << 4) };
+      const update = async patch => act(async () => telemetry.setState({ data: { ...data, ...patch } }));
+      const values = () => [...by('Current instrument readings').querySelectorAll('dd')].map(node => node.textContent);
+      try {
+        await act(async () => {
+          prefs.setState({ speedUnit: 'mph' });
+          telemetry.setState({ data });
+          root.render(h(BrightnessPage));
+        });
+        const summary = by('Current instrument readings');
+        assert.ok(document.querySelector('.cockpit-brightness-page').firstElementChild.contains(summary));
+        assert.equal(summary.querySelector('dt').textContent, 'MPH');
+        assert.deepEqual(values(), ['60', '4', '3250', '21.5', '95', 'SPORT']);
+        assert.equal(summary.querySelector('[data-sport="true"] dd').textContent, 'SPORT');
+        await act(async () => prefs.setState({ speedUnit: 'kmh' }));
+        await update({ cockpitMask: 64 | (8 << 7), gear: 0, speedKph: 0, fuelLiters: 0 });
+        assert.equal(summary.querySelector('dt').textContent, 'KM/H');
+        assert.deepEqual(values(), ['0', 'P', '3250', '0.0', '95', 'NORMAL']);
+        assert.equal(summary.querySelector('[data-sport="true"]'), null);
+        await update({ cockpitMask: 8 << 7, gear: 0 });
+        assert.deepEqual(values(), ['97', 'N', '3250', '21.5', '95', 'NORMAL']);
+        await update({ cockpitMask: 3 << 4, gear: -1, rpm: null, fuelLiters: null, tempC: NaN });
+        assert.deepEqual(values(), ['97', 'R', '—', '—', '—', 'OFF']);
+        for (const patch of [{ signal: 'stale', instrumentPower: 'running' },
+          { engineOn: false, cabinMask: 0, resourceMask: 0 },
+          { cockpitMask: null, gear: null, speedKph: null, fuelLiters: null, tempC: null, rpm: null }]) {
+          await update(patch);
+          assert.deepEqual(values(), Array(6).fill('—'));
+          assert.equal(summary.querySelector('[data-sport="true"]'), null);
+        }
+      } finally {
+        await act(async () => { prefs.setState({ speedUnit }); telemetry.setState({ data: original }); });
+      }
+    });
+
     await t.test('reset driver view clears only the active vehicle saved camera and leaves editor sessions explicit', async () => {
       const otherCamera = { ...DEFAULT_DRIVER, x:.8 }, tuning = { camera:DEFAULT_DRIVER, tuning:{} };
       await act(async () => {

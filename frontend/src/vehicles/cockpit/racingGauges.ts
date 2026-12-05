@@ -1,11 +1,12 @@
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry,
+  BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
   Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, SRGBColorSpace, TorusGeometry, Vector3,
-  type Material, type Object3D,
+  MeshStandardMaterial, TorusGeometry, Vector3,
+  type CanvasTexture, type Material, type Object3D,
 } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
+import { brzDisplayMaterial } from "./brzDisplayMaterial";
 
 export type RacingGaugePlacement = "console";
 export type RacingGaugeHealth = { hp: number; max: number } | null;
@@ -61,43 +62,52 @@ export function racingGaugeReadings(data: VehicleTelemetry, combatAllowed: boole
   };
 }
 
-function drawFace(context: CanvasRenderingContext2D, kind: GaugeKind, value: number | null, caption: string) {
-  const size = 512, x = 256, y = 256, radius = 226;
-  context.clearRect(0, 0, size, size);
-  context.fillStyle = "#080c10";
-  context.fillRect(0, 0, size, size);
+/** At the seated eye each pod is about 44 pixels wide. Keep the two lines
+ * inside the pointer sweep. The expanded console carries the long captions. */
+function drawFace(context: CanvasRenderingContext2D, kind: GaugeKind, percent: number | null, active: boolean) {
+  const x = 256, y = 256, radius = 223;
+  const start = Math.PI * .75, sweep = Math.PI * 1.5;
+  const ink = "#05090d";
+  context.fillStyle = ink;
+  context.fillRect(0, 0, 512, 512);
   context.beginPath();
-  context.arc(x, y, radius, Math.PI * .75, Math.PI * 2.25);
-  context.strokeStyle = "#34434f";
-  context.lineWidth = 6;
+  context.arc(x, y, radius, start, start + sweep);
+  context.strokeStyle = "#3e4e5a";
+  context.lineWidth = 18;
   context.stroke();
-  if (value !== null && value > 0) {
+  if (percent !== null && percent > 0) {
     context.beginPath();
-    context.arc(x, y, radius, Math.PI * .75, Math.PI * (.75 + value * 1.5));
+    context.arc(x, y, radius, start, start + sweep * percent / 100);
     context.strokeStyle = COLORS[kind];
-    context.lineWidth = 10;
     context.stroke();
   }
-  for (let i = 0; i <= 10; i++) {
-    const angle = Math.PI * (.75 + i / 10 * 1.5), major = i % 5 === 0;
+  // Quarter marks are still distinct when the track is only 1–2 pixels thick.
+  for (let i = 0; i <= 4; i++) {
+    const angle = start + sweep * i / 4;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
     context.beginPath();
-    context.moveTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
-    context.lineTo(x + Math.cos(angle) * (radius - (major ? 25 : 14)), y + Math.sin(angle) * (radius - (major ? 25 : 14)));
-    context.strokeStyle = major ? "#f3f7fa" : "#879aa7";
-    context.lineWidth = major ? 6 : 4;
+    context.moveTo(x + cos * 238, y + sin * 238);
+    context.lineTo(x + cos * 200, y + sin * 200);
+    context.strokeStyle = "#f3f7fa";
+    context.lineWidth = 12;
     context.stroke();
+  }
+  if (active) {
+    // Invert the NOS badge during boost without adding another line of text.
+    context.fillStyle = COLORS.nos;
+    context.beginPath();
+    context.arc(184, 161, 51, Math.PI / 2, Math.PI * 1.5);
+    context.arc(328, 161, 51, -Math.PI / 2, Math.PI / 2);
+    context.fill();
   }
   context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.font = "800 78px sans-serif";
-  context.fillStyle = COLORS[kind];
-  context.fillText(TITLES[kind], x, 166);
-  context.fillStyle = value === null ? "#a5b5c0" : "#ffffff";
-  context.font = "700 116px sans-serif";
-  context.fillText(value === null ? "—" : `${Math.round(value * 100)}%`, x, 283);
-  context.fillStyle = "#bccbd5";
-  context.font = "700 29px sans-serif";
-  context.fillText(caption, x, 374);
+  context.textBaseline = "alphabetic";
+  context.font = "bold 112px Arial, sans-serif";
+  context.fillStyle = active ? ink : COLORS[kind];
+  context.fillText(TITLES[kind], x, 200, 216);
+  context.fillStyle = percent === null ? "#a5b5c0" : "#ffffff";
+  context.font = "bold 168px Arial, sans-serif";
+  context.fillText(percent === null ? "—" : `${percent}%`, x, 348, 310);
 }
 
 /** Owned physical pods for the local full-detail car. Reads shared telemetry;
@@ -147,12 +157,10 @@ export function prepareRacingGauges(root: Object3D) {
     canvas.width = canvas.height = 512;
     canvases.push(canvas);
     const context = canvas.getContext("2d");
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
+    const { texture, material: faceMaterial } = brzDisplayMaterial(canvas);
     textures.push(texture);
-    const faceMaterial = ownMaterial(new MeshBasicMaterial({ map: texture, toneMapped: false }));
-    const needleMaterial = ownMaterial(new MeshBasicMaterial({ color: COLORS[kind], toneMapped: false }));
+    materials.add(faceMaterial);
+    const needleMaterial = ownMaterial(new MeshBasicMaterial({ color: COLORS[kind], toneMapped: false, fog: false }));
     const body = new Mesh(bodyGeometry, bodyMaterial);
     const rim = new Mesh(rimGeometry, rimMaterial);
     const face = new Mesh(faceGeometry, faceMaterial);
@@ -162,13 +170,21 @@ export function prepareRacingGauges(root: Object3D) {
     needle.name = `racing-gauge-${kind}-needle`;
     needle.visible = false;
     pod.add(body, rim, face, needle);
-    return { kind, pod, context, texture, faceMaterial, needleMaterial, needle, drawing: "", fraction: null as number | null };
+    return { kind, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
   });
   root.add(group);
   group.traverse(object => { object.userData.dynamic = true; });
   root.updateWorldMatrix(true, true);
   // Projection metadata shares the physical face transforms. It cannot drift
   // when the model or vehicle chassis is scaled, turned or moved.
+  const faces = pods.map(({ kind, canvas, face, needle }) => ({
+    kind, canvas, face, needle, material: face.material,
+    // Canvas bounds in model space, TL, TR, BL, BR, excluding the metal rim.
+    corners: [
+      new Vector3(-FACE_RADIUS, FACE_RADIUS, 0), new Vector3(FACE_RADIUS, FACE_RADIUS, 0),
+      new Vector3(-FACE_RADIUS, -FACE_RADIUS, 0), new Vector3(FACE_RADIUS, -FACE_RADIUS, 0),
+    ].map(point => root.worldToLocal(face.localToWorld(point))),
+  }));
   const r = RACING_GAUGE_LAYOUT.outerRadius;
   const gaugeCorners = [
     pods[0].pod.localToWorld(new Vector3(-r, r, .002)),
@@ -178,7 +194,7 @@ export function prepareRacingGauges(root: Object3D) {
   ].map(point => root.worldToLocal(point));
   let illumination = -1, disposed = false;
   return {
-    group, gaugeCorners,
+    group, gaugeCorners, faces,
     update(data: VehicleTelemetry, options: RacingGaugeOptions) {
       if (disposed) return;
       group.visible = options.visible !== false;
@@ -199,13 +215,12 @@ export function prepareRacingGauges(root: Object3D) {
           pod.fraction = value;
           if (value !== null) pod.needle.rotation.z = Math.PI * (.75 - value * 1.5);
         }
-        const caption = pod.kind === "nos" ? readings.boostActive ? "ACTIVE" : "RESERVE"
-          : pod.kind === "hp" ? options.combatAllowed ? "HEALTH" : "CONDITION"
-          : options.combatAllowed ? "BUILDUP" : "UNAVAILABLE";
-        const drawing = `${value === null ? "?" : Math.round(value * 100)}:${caption}`;
+        const percent = value === null ? null : Math.round(value * 100);
+        const active = pod.kind === "nos" && value !== null && readings.boostActive;
+        const drawing = `${percent}:${active}`;
         if (drawing !== pod.drawing && pod.context) {
           pod.drawing = drawing;
-          drawFace(pod.context, pod.kind, value, caption);
+          drawFace(pod.context, pod.kind, percent, active);
           pod.texture.needsUpdate = true;
         }
       }

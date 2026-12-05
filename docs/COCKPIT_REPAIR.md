@@ -80,14 +80,23 @@ the larger panel. A drag cannot end in a power press. The radio and instrument
 canvases use a fractional mip bias with anisotropic filtering for oblique
 angles. Knobs, keycaps and the clock only redraw their legends on state changes.
 
-The passenger trim carries four beveled keys in one mesh with one static
-texture. The controls share the wiper page and both doors' original actions.
-The window and door keys have two indicator lights each. Their projected
-touch regions start at 44 CSS pixels and clip against adjacent switches.
-A cancelled contact never fires either action. The dashboard stays in place
-while the doors swing. The [control guide](DRIVING_CONTROLS.md) lists the
-shortcuts. Use `tests/brz-doors.test.mjs` with the detailed model to check
-that the key faces stay exposed when pressed.
+The passenger shortcut bank is unmounted for alpha. The original wiper
+stalk, door handles and armrest switches retain their actions.
+
+At the standard 844 × 390 framing the cluster spans roughly 114 CSS pixels.
+The compact face prioritizes speed, RPM and gear. At 320 pixels it switches
+to the detailed dual scales and returns below 290 pixels. The lamp uses
+confirmed, powered, live Sport mode independently of traction control.
+Tapping the cluster shows the live values above the full instrument preview.
+
+When the scene renders below display resolution, the fitted glass can show
+the original texture canvases directly at device resolution. Project the
+four measured corners each frame and clip inside the physical bezels.
+The pod pointers stay in the 3D scene. Outside the calibrated eye and wheel
+fit, during turns, or when UI blocks the face, the cluster uses its ordinary
+depth-tested material. The [control guide](DRIVING_CONTROLS.md) lists the
+readouts. Run `node --test tests/cockpit-canvas-gauges.test.mjs` from
+`frontend` to check the scale changes, lamp transitions and native projection.
 
 Each original side glass uses its own rear-facing lane camera. A projected
 face must be front-facing and cover at least 1% of the viewport width and

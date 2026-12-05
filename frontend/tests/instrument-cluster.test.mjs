@@ -289,6 +289,10 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
           tcsEnabled: false,
           live: true,
         };
+        const style = document.createElement("style");
+        style.textContent = (await load("ui/Dashboard/dashboard.css?inline")).default;
+        document.head.append(style);
+        const sport = () => document.querySelector('.resource-lights [data-lamp="VSC mode"]');
         try {
           await act(async () =>
             root.render(
@@ -304,11 +308,9 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
             document.querySelector('[data-lamp="TRAC OFF"]').dataset.active,
             "false",
           );
-          assert.equal(
-            document.querySelector('.resource-lights [data-lamp="VSC mode"]')
-              .dataset.active,
-            "true",
-          );
+          assert.equal(sport().dataset.active, "true");
+          assert.equal(window.getComputedStyle(sport()).color, "rgb(84, 245, 142)");
+          assert.equal(window.getComputedStyle(sport()).opacity, "1");
           await act(async () =>
             root.render(
               h(ResourceLights, { ...props, cockpitMask: 16 | (1 << 15) }),
@@ -329,6 +331,24 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
               .querySelectorAll("br").length,
             1,
           );
+          assert.equal(sport().dataset.active, "true");
+          for (const [cockpitMask, power, lit] of [
+            [16, "on", true],
+            [16, "cranking", true],
+            [16, "running", true],
+            [16, "off", false],
+            [16, "unavailable", false],
+            [null, "running", false],
+            [0, "running", false],
+            [32, "running", false],
+            [48, "running", false],
+          ]) {
+            await act(async () =>
+              root.render(h(ResourceLights, { ...props, tcsEnabled: true, cockpitMask, power })),
+            );
+            assert.equal(sport().getAttribute("aria-label"), `VSC SPORT: ${lit ? "on" : "off"}`);
+            assert.equal(window.getComputedStyle(sport()).opacity, lit ? "1" : "0");
+          }
           await act(async () =>
             root.render(
               h(ResourceLights, {
@@ -345,6 +365,7 @@ test("instrument scales, confirmed warning lamps and display power states", asyn
               "false",
             );
         } finally {
+          style.remove();
           await act(async () => root.render(h(Dashboard)));
         }
       },

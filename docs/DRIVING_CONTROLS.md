@@ -36,14 +36,18 @@ and **Field of view**, then choose **Save view**.
 | Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
 | Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
 | Switches below the dials | A/C, recirculation, fan, front defrost and rear defrost. |
-| Passenger dash, left to right | Wipers and washer, window, door locks, door handle. |
+| Wiper stalk | Select the windshield wiper mode or use the washer. |
 | Driver armrest | Lower or raise either window, lock or unlock both doors. |
 | Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
 
-On the passenger dash, tap the window or door key for the driver side.
-Hold for half a second and release for the passenger side, or use **Shift+Enter**.
-Each key has separate left and right status lights. Tap the padlock to lock or
-unlock both doors. Stop and unlock the doors before opening one.
+The passenger dash stays clear for alpha. Use the armrest and door handles
+for the windows and doors. Stop and unlock the doors before opening one.
+
+At driving distance, read RPM on the left, speed in the center and gear on
+the right. The two bars below the gear show fuel and coolant temperature.
+The green **VSC SPORT** lamp lights when the car confirms Sport mode.
+Tap the cluster to check the exact readings and the full analog instruments.
+Tap the three pods above the center vents for the expanded vehicle page.
 
 In either transmission mode the right hand normally rests on the shift knob
 in a forward gear. The driver changes grip and sometimes uses both hands.

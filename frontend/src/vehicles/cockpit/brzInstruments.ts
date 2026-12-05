@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Mesh, type Object3D } from "three";
+import { Float32BufferAttribute, Mesh, Vector3, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { brzDisplayMaterial } from "./brzDisplayMaterial";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
@@ -114,9 +114,94 @@ const auxiliaryLamps = [
   ["FUEL", ClusterFlags.LOW_FUEL, "#ffb956"],
 ] as const;
 
+const drivingLamps = [...speedLamps, ...auxiliaryLamps];
+const sportGreen = "#54f58e";
+
+// At the normal seat the entire face measures about 114 × 50 CSS pixels.
+// Keep the tach sweep and the three original wells. Give the numeric readings
+// the space used by the dual printed speed scales in the close-up view.
+// Stop the compact sweep above the lower message strip, even at zero RPM.
+const drivingAngle = (angle: number) => RPM_END - (RPM_END - angle) * .9;
+function drivingPlate(ctx: Context, maxRpm: number, redline: number) {
+  ctx.resetTransform();
+  ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  for (const name of ["speed", "auxiliary", "rpm"] as const) {
+    view(ctx, name);
+    disc(ctx, 100, 100, 97, "#06090d", "#788695", 3);
+  }
+  arc(ctx, 100, 100, 88, drivingAngle(RPM_START), RPM_END, 13, "#e3e7eb");
+  arc(ctx, 100, 100, 88, drivingAngle(rpmAngle(redline, maxRpm)), RPM_END, 13, "#ff433b");
+  for (const tick of rpmTicks(maxRpm)) {
+    if (tick.major) mark(ctx, 100, 100, drivingAngle(tick.angle), 84, 95, 3, "#070b12");
+  }
+}
+
+function drivingReadings(ctx: Context, data: {
+  speed: string; unit: string; gear: string; mode: string; rpm: number | null;
+  fuel: number | null; temp: number | null; heat: number; maxRpm: number;
+  redline: number; flags: number; absOff: boolean; tracOff: boolean;
+  live: boolean; on: boolean; sport: boolean; message: string; notice: boolean; alert: boolean;
+}) {
+  const white = "#ffffff", amber = "#ffca77", red = "#ff6556";
+  function read(value: string, x: number, y: number, size: number, width: number, color = white) {
+    ctx.font = `bold ${size}px Arial, sans-serif`;
+    ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(value, x, y, width);
+  }
+  view(ctx, "rpm");
+  if (data.rpm !== null) {
+    mark(ctx, 100, 100, drivingAngle(rpmAngle(data.rpm, data.maxRpm)), 73, 96, 12, "#fd3118");
+  }
+  if (data.on) {
+    read(data.speed, 100, 82, 85, 134);
+    read(data.unit, 100, 126, 31, 96, amber);
+  }
+  // Keep the lamp independent of the clock, trip and warning messages.
+  const warnings: [string, string][] = [];
+  if (data.notice) warnings.push([data.message, data.alert ? red : amber]);
+  if (!data.live && data.on) warnings.push(["SIGNAL —", amber]);
+  if (data.absOff) warnings.push(["ABS OFF", amber]);
+  if (data.tracOff) warnings.push(["TRAC OFF", amber]);
+  for (const [label, bit, color] of drivingLamps) {
+    if (data.flags & bit && bit !== ClusterFlags.DOOR_OPEN) warnings.push([label, color]);
+  }
+  if (!warnings.length && data.message) read(data.message, 100, 157, 32, 128, amber);
+  if (warnings.length === 1) read(warnings[0][0], 100, 157, 32, 129, warnings[0][1]);
+  if (warnings.length > 1) {
+    const columns = Math.ceil(warnings.length / 2);
+    const width = 126 / columns;
+    warnings.forEach(([label, color], i) => {
+      read(label, 37 + width * (i % columns + .5), 149 + Math.floor(i / columns) * 21, 22, width - 3, color);
+    });
+  }
+
+  view(ctx, "speed");
+  if (data.on) {
+    read("RPM", 100, 36, 38, 103, "#cfdae6");
+    read(data.rpm === null ? "—" : String(Math.round(data.rpm)), 100, 80, 65, 161,
+      data.rpm !== null && data.rpm >= data.redline ? red : white);
+    if (data.sport) {
+      read("VSC", 100, 122, 40, 106, sportGreen);
+      read("SPORT", 100, 156, 40, 130, sportGreen);
+    }
+  }
+  view(ctx, "auxiliary");
+  if (!data.on) return;
+  read(data.gear, 100, 57, 77, 88, amber);
+  read(data.mode, 100, 101, 34, 118);
+  function level(name: string, y: number, fraction: number | null, color: string) {
+    read(name, 48, y, 26, 24);
+    ctx.fillStyle = "#39434d"; ctx.fillRect(67, y - 7, 89, 14);
+    if (fraction === null) read("—", 110, y, 26, 60);
+    else { ctx.fillStyle = color; ctx.fillRect(67, y - 7, 89 * fraction, 14); }
+  }
+  level("F", 131, data.fuel, data.flags & ClusterFlags.LOW_FUEL ? amber : white);
+  level("T", 157, data.temp, data.temp !== null && data.temp >= data.heat ? red : "#76dcff");
+}
+
 /** Replace only the authored gauge face, retaining its real geometry and trim.
  * UVs are measured from that face, so the dials remain attached through camera,
- * chassis and alignment changes. No screen-space duplicate is required. */
+ * chassis and alignment changes. */
 export function prepareBrzInstruments(root: Object3D) {
   const mesh = root.getObjectByName("Mesh127__Color_A08_5_0");
   if (!(mesh instanceof Mesh) || mesh.geometry.getAttribute("position").count !== 144) return;
@@ -142,15 +227,22 @@ export function prepareBrzInstruments(root: Object3D) {
   }
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   const { texture, material } = brzDisplayMaterial(canvas);
+  const z = (min.z + max.z) / 2;
+  const corners = [
+    new Vector3(min.x, max.y, z), new Vector3(max.x, max.y, z),
+    new Vector3(min.x, min.y, z), new Vector3(max.x, min.y, z),
+  ].map(point => root.worldToLocal(mesh.localToWorld(point)));
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
   const plate = document.createElement("canvas");
   plate.width = WIDTH; plate.height = HEIGHT;
   const backing = plate.getContext("2d");
-  let previousScales = "", previous = "", disposed = false;
+  let previousScales = "", previous = "", disposed = false, lastMinute = -1, clock = "";
 
   return {
+    face: { canvas, corners, material },
     update(data: VehicleTelemetry, options: {
+      compact?: boolean;
       units: "mph" | "kmh"; brightness: number; highContrast: boolean;
       trip?: string; door?: "open" | "locked" | "unlocked" | "moving";
     }) {
@@ -162,7 +254,8 @@ export function prepareBrzInstruments(root: Object3D) {
       const maxSpeed = speedFaceMax(config.speedMaxKph), maxRpm = rpmFaceMax(config.maxRpm);
       const redline = config.redlineRpm ?? 7500;
       const heat = instrumentFraction(config.overheatC, config.minTempC, config.criticalC) ?? 1;
-      const scales = [maxSpeed, maxRpm, redline, heat].join("/");
+      const compact = !!options.compact;
+      const scales = [maxSpeed, maxRpm, redline, heat, compact].join("/");
       const speed = live && Number.isFinite(data.speedKph) ? data.speedKph : null;
       const rpm = live && Number.isFinite(data.rpm) ? data.rpm : null;
       const fuel = live && config.fuelCapacityLiters ? instrumentFraction(data.fuelLiters, 0, config.fuelCapacityLiters) : null;
@@ -171,6 +264,7 @@ export function prepareBrzInstruments(root: Object3D) {
       if (live && data.resourceMask & (ResourceFlags.LOW_FUEL | ResourceFlags.STARVED)) flags |= ClusterFlags.LOW_FUEL;
       const turn = live ? data.vehicleMask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) : 0;
       const selector = live && data.cockpitMask !== null ? unpackCockpit(data.cockpitMask) : null;
+      const sport = selector?.assist === 1;
       const gear = !live ? "—" : selector?.automatic && selector.gear === 8 ? "P" :
         data.gear === null || !Number.isInteger(data.gear) ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
       const mode = !selector ? "GEAR" : selector.automatic ? "AUTO" : "MAN";
@@ -178,67 +272,76 @@ export function prepareBrzInstruments(root: Object3D) {
       const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
       const trip = on ? options.trip : undefined;
       const minute = on && !door && !trip ? Math.floor(Date.now() / 60000) : 0;
-      const key = [scales, on, live, speed, rpm, gear, mode, minute, door, door ? undefined : trip, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
+      const key = [scales, on, live, speed, rpm, gear, mode, sport, minute, door, door ? undefined : trip, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
       if (key === previous) return;
       previous = key;
 
       // The printed face is static. Telemetry only repaints the moving parts
       // and readouts, using a single texture and the existing mesh draw.
       if (!backing || scales !== previousScales) {
-        paintScales(backing ?? ctx, maxSpeed, maxRpm, redline, heat);
+        if (compact) drivingPlate(backing ?? ctx, maxRpm, redline);
+        else paintScales(backing ?? ctx, maxSpeed, maxRpm, redline, heat);
         previousScales = scales;
       }
       ctx.resetTransform();
       if (backing) ctx.drawImage(plate, 0, 0);
-      view(ctx, "speed");
-      needle(ctx, 100, 100, speed === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speed)), maxSpeed), 90);
-      // Each telltale stays put when another warning switches on or off.
-      speedLamps.forEach(([label, bit, color], i) => {
-        if (flags & bit) text(ctx, label, 151, 73 + i * 18, 9, color);
-      });
-      view(ctx, "auxiliary");
-      needle(ctx, 121, 79, fuel === null ? null : -fuel * Math.PI / 2, 60);
-      needle(ctx, 121, 121, temp === null ? null : (1 - temp) * Math.PI / 2, 60);
-      auxiliaryLamps.forEach(([label, bit, color], i) => {
-        if (flags & bit) text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
-      });
-      if (live && !data.absEnabled) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
-      if (live && !data.tcsEnabled) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
-
-      view(ctx, "rpm");
-      const tachAngle = rpm === null ? null : rpmAngle(rpm, maxRpm);
-      needle(ctx, 100, 100, tachAngle, 90);
-      if (tachAngle !== null) mark(ctx, 100, 100, tachAngle, 65, 90, 3.2, "#ea3b1f");
-      // The steering rim crosses the lower half of the tach from the driver
-      // seat. Keep the readings above the hub and the moving needle behind
-      // the LCD. Its tip stays visible across the entire printed RPM band.
+      const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
+      const unit = options.units === "mph" ? "MPH" : "KM/H";
       const alert = door === "open" || door === "moving";
-      ctx.fillStyle = alert ? "#500d05" : on || door ? "#211105" : "#120c08";
-      ctx.fillRect(49, 139, 102, 26);
-      if (door) {
-        const message = { open: "DOOR OPEN", moving: "STOP FIRST", locked: "LOCKED", unlocked: "UNLOCKED" }[door];
-        text(ctx, message, 100, 152, 17, alert ? "#fff6dc" : "#ffcc70", false, 98);
-      } else if (trip) {
-        text(ctx, trip, 100, 152, 15, "#ffcf79", false, 98);
-      } else if (on) {
+      if (minute !== lastMinute) {
+        lastMinute = minute;
         const now = new Date(minute * 60000);
-        text(ctx, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, 100, 152, 19, "#ffbc56");
+        clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       }
-      ctx.fillStyle = on ? "#211105" : "#120c08";
-      ctx.save();
-      ctx.beginPath(); ctx.arc(100, 100, 65, 0, 2 * Math.PI); ctx.clip();
-      ctx.fillRect(52, 44, 96, 47);
-      ctx.fillStyle = "#080b10"; ctx.fillRect(114, 44, 2, 47);
-      ctx.restore();
-      if (on) {
-        const lcd = "#ffbc56";
-        const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
-        text(ctx, value, 84, 66, 39, "#ffe9b4", false, 55);
-        text(ctx, options.units === "mph" ? "MPH" : "KM/H", 84, 85, 12, lcd);
-        text(ctx, gear, 131, 66, 37, lcd, false, 27);
-        text(ctx, mode, 131, 85, 11, lcd);
-        if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
+      const message = door ? { open: "DOOR OPEN", moving: "STOP FIRST", locked: "LOCKED", unlocked: "UNLOCKED" }[door]
+        : trip ?? (on ? clock : "");
+      if (compact) {
+        drivingReadings(ctx, { speed: value, unit, gear, mode, rpm, fuel, temp, heat, maxRpm, redline, flags,
+          absOff: live && !data.absEnabled, tracOff: live && !data.tcsEnabled, live, on, sport, message, notice: !!(door || trip), alert });
+      } else {
+        view(ctx, "speed");
+        needle(ctx, 100, 100, speed === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speed)), maxSpeed), 90);
+        // Each telltale stays put when another warning switches on or off.
+        speedLamps.forEach(([label, bit, color], i) => {
+          if (flags & bit) text(ctx, label, 151, 73 + i * 18, 9, color);
+        });
+        view(ctx, "auxiliary");
+        needle(ctx, 121, 79, fuel === null ? null : -fuel * Math.PI / 2, 60);
+        needle(ctx, 121, 121, temp === null ? null : (1 - temp) * Math.PI / 2, 60);
+        auxiliaryLamps.forEach(([label, bit, color], i) => {
+          if (flags & bit) text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
+        });
+        if (live && !data.absEnabled) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
+        if (live && !data.tcsEnabled) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
+
+        view(ctx, "rpm");
+        const tachAngle = rpm === null ? null : rpmAngle(rpm, maxRpm);
+        needle(ctx, 100, 100, tachAngle, 90);
+        if (tachAngle !== null) mark(ctx, 100, 100, tachAngle, 65, 90, 3.2, "#ea3b1f");
+        // Keep the moving needle behind the LCD and the tip on the printed band.
+        ctx.fillStyle = alert ? "#500d05" : on || door ? "#211105" : "#120c08";
+        ctx.fillRect(49, 139, 102, 26);
+        if (message) text(ctx, message, 100, 152, door ? 17 : trip ? 15 : 19, alert ? "#fff6dc" : "#ffca77", false, 98);
+        if (sport) {
+          ctx.fillStyle = "#060e0b"; ctx.fillRect(41, 106, 118, 28);
+          text(ctx, "VSC SPORT", 100, 120, 25, sportGreen, false, 115);
+        }
+        ctx.fillStyle = on ? "#211105" : "#120c08";
+        ctx.save();
+        ctx.beginPath(); ctx.arc(100, 100, 65, 0, 2 * Math.PI); ctx.clip();
+        ctx.fillRect(52, 44, 96, 47);
+        ctx.fillStyle = "#080b10"; ctx.fillRect(114, 44, 2, 47);
+        ctx.restore();
+        if (on) {
+          const lcd = "#ffbc56";
+          text(ctx, value, 84, 66, 39, "#ffe9b4", false, 55);
+          text(ctx, unit, 84, 85, 12, lcd);
+          text(ctx, gear, 131, 66, 37, lcd, false, 27);
+          text(ctx, mode, 131, 85, 11, lcd);
+          if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
+        }
       }
+      view(ctx, "rpm");
       if (turn & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text(ctx, "◀", 6, 33, 19, "#76e892");
       if (turn & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS)) text(ctx, "▶", 194, 33, 19, "#76e892");
       texture.needsUpdate = true;
