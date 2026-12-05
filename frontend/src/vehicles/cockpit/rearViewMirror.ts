@@ -5,6 +5,7 @@ import {
   type BufferGeometry, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
 import { withRearSceneView } from "../../world/rearSceneView";
+import { createSideCameraMask } from "./sideCameraBatches";
 import { createRearCameraBatchMask } from "./rearCameraBatches";
 import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
 import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
@@ -160,6 +161,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   mirror.matrixAutoUpdate = false; mirror.matrix.multiplyMatrices(source.matrix, localPlane);
   mirror.visible = false; source.parent.add(mirror);
   const maskBatches = owner && createRearCameraBatchMask(owner, camera);
+  const side = sideBudget && owner ? createSideCameraMask(owner, camera) : undefined;
   const view = bindSecondaryVehicleView("rear-camera:" + source.uuid);
   const originalVisible = source.visible;
   let frame: RearViewFrame = { active: false, elapsedSeconds: 0, compact: false, eye: [0, 0, 0] };
@@ -177,6 +179,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     // A requested shadow refresh must still see all of its casters.
     camera.updateWorldMatrix(true, false);
     const canCull = !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) && !scene.overrideMaterial;
+    const sideMask = camera.view?.enabled ? undefined : side;
     const capture = () => {
       // Defer resize until a permitted capture so a budgeted frame never shows
       // a newly cleared target in place of the last complete rear image.
@@ -189,12 +192,12 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       renderer.setScissorTest(false); renderer.state.buffers.depth.setMask(true);
       if (!renderer.autoClear) renderer.clear(true, true, true);
       const draw = () => renderer.render(scene, camera);
-      if (canCull) withRearSceneView(scene, camera, () => maskBatches ? maskBatches(draw) : draw());
+      if (canCull) withRearSceneView(scene, camera, () => sideMask ? sideMask.draw(draw) : maskBatches ? maskBatches(draw) : draw());
       else draw();
       mirror.forceUpdate = false;
     };
     try {
-      if (frame.withDriverVisible) frame.withDriverVisible(capture, canCull ? { camera, resources: renderer.properties } : undefined);
+      if (frame.withDriverVisible) frame.withDriverVisible(capture, canCull ? { camera, resources: renderer.properties, side: Boolean(sideMask) } : undefined);
       else capture();
     } finally {
       mirror.visible = frame.active && !disposed;
@@ -209,7 +212,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   gatePlanarReflectionCapture(mirror, () => frame.elapsedSeconds, sideBudget ? 1 / 15 : 1 / 20,
     () => frame.active && !disposed, sideBudget);
   return {
-    mirror, source, camera,
+    mirror, source, camera, warmSide: side?.warm,
     update(next: RearViewFrame) {
       if (disposed) return;
       if (compact !== next.compact || next.active !== frame.active) mirror.forceUpdate = true;
@@ -223,7 +226,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     },
     dispose() {
       if (disposed) return;
-      disposed = true; view.dispose(); source.visible = originalVisible;
+      disposed = true; side?.dispose(); view.dispose(); source.visible = originalVisible;
       mirror.removeFromParent(); target.dispose(); material.dispose(); geometry.dispose();
     },
   };

@@ -1,3 +1,4 @@
+import { BrzDashboardActions } from "./BrzDashboardActions";
 import { memo, useEffect } from "react";
 import { HoldButton, TouchStick } from "../../controls/TouchControls";
 import { useInputStore } from "../../store/input/inputStore";
@@ -79,5 +80,6 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
       <CockpitAction aria-label="Open vehicle health and racing gauge readings"
         onActivate={() => useUIStore.getState().openCockpit("vehicle")} />
     </div>}
+    <BrzDashboardActions />
   </section>;
 });

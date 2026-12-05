@@ -1,12 +1,28 @@
-import { Bone, Quaternion, Vector3, type Object3D } from "three";
+import { Bone, MathUtils, Quaternion, Vector3, type Object3D } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../game/characters/garageEmotes";
 import type { GarageStation } from "../../game/preview/garageStations";
+import { applyBrzWheelCenter, brzWheelScale } from "../cockpit/brzWheelPosition";
 import { driverSteeringAngle } from "./driverSteering";
 
 const SHIFT_DIRECTION = new Vector3(-.20, -.34, .92).normalize();
 const SHIFT_NORMAL = new Vector3(.13, -.95, -.32).normalize();
 const ELBOW_HINGE = new Vector3(0, 0, -1);
 const FIRST_PASS = Math.PI / 6, SECOND_PASS = Math.PI / 2;
+
+/** At walking speed, slide only the hand between the eye and the controls
+ * down the rim. The other hand stays at nine or three. In the vehicle frame
+ * positive X points toward the door and negative X toward the center stack. */
+export function advanceSwitchGrip(previous: number, look: Vector3 | undefined, speedKph: number, steer: number,
+  dt: number, reduced: boolean) {
+  const ease = MathUtils.smoothstep;
+  const angle = look && look.z > -.12 && look.y < -.24 && Number.isFinite(speedKph)
+    ? (look.x > 0 ? .56 : -.88) * ease(Math.abs(look.x), .28, .47) * ease(-look.y, .24, .40)
+      * (1 - ease(Math.abs(speedKph), 1.5, 4)) * (1 - ease(Math.abs(steer), .03, .14))
+    : 0;
+  if (reduced || Math.abs(previous - angle) < .0001) return angle;
+  const step = Math.max(0, Math.min(.1, dt)) * 4;
+  return MathUtils.clamp(angle, previous - step, previous + step);
+}
 
 /** A held hand follows the wheel exactly. Beyond the comfortable first stroke,
  * the rising hand releases and returns along its own side of the rim while the
@@ -51,12 +67,14 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
   const radial = new Vector3(), grip = new Vector3(), direction = new Vector3();
   const wrist = new Vector3(), pole = new Vector3(), normal = new Vector3();
   const lastKnob = new Vector3();
-  let lastSteer = NaN, lastReach = 0;
+  let lastSteer = NaN, lastReach = 0, lastLift = 0, lastPeek = 0;
   return {
-    update(steer: number, reach = 0, knob?: Vector3) {
+    update(steer: number, reach = 0, knob?: Vector3, lift = 0, peek = 0) {
       if (!knob) reach = 0;
-      if (steer === lastSteer && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
-      lastSteer = steer; lastReach = reach;
+      if (steer === lastSteer && peek === lastPeek && lift === lastLift && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
+      lastSteer = steer; lastReach = reach; lastLift = lift; lastPeek = peek;
+      applyBrzWheelCenter(center, lift);
+      const gripRadius = station.radius * brzWheelScale(lift) + .036;
       if (knob && reach) lastKnob.copy(knob);
       source.updateWorldMatrix(true, false);
       source.getWorldQuaternion(sourceRotation);
@@ -64,24 +82,25 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         shoulder.quaternion.copy(rest[0]); elbow.quaternion.copy(rest[1]); hand.quaternion.copy(rest[2]);
         fingers.forEach(({ joint, rest }) => joint.quaternion.copy(rest));
         const pose = driverWheelGrip(steer, handSide);
-        turn.setFromAxisAngle(axis, pose.angle);
+        const lowered = side * peek > 0 ? peek * (side < 0 ? 1 - reach : 1) : 0;
+        turn.setFromAxisAngle(axis, pose.angle + lowered);
         // Nine-and-three keeps both forearms below the central instruments at
         // rest. Shuffling avoids stretching a wide upper sleeve across the
         // measured eye when a fixed grip would cross through 135 degrees.
         radial.set(side, 0, 0).applyQuaternion(turn);
         // Keep the left hand on the rim while the right clears it. Follow
         // the moving knob in vehicle space, even while steering changes.
-        const shift = side < 0 ? reach : 0, lift = Math.sin(Math.PI * shift);
-        const release = Math.max(pose.release * (1 - reach), lift);
-        grip.copy(radial).multiplyScalar(station.radius + .036).add(center).addScaledVector(axis, .025 * release);
+        const shift = side < 0 ? reach : 0, arc = Math.sin(Math.PI * shift);
+        const release = Math.max(pose.release * (1 - reach), arc);
+        grip.copy(radial).multiplyScalar(gripRadius).add(center).addScaledVector(axis, .025 * release);
         direction.set(-side * .11, -.04, .99).applyQuaternion(turn).projectOnPlane(radial).normalize();
         normal.copy(radial).negate();
         if (shift && knob) {
           grip.lerp(knob, shift);
           // Curl the fingers over the cap. The knuckle is above and on
           // the driver's side of the 62 mm knob.
-          grip.z -= .065 * lift + .016 * shift;
-          grip.y += .035 * lift + .040 * shift;
+          grip.z -= .065 * arc + .016 * shift;
+          grip.y += .035 * arc + .040 * shift;
           direction.lerp(SHIFT_DIRECTION, shift).normalize();
           normal.lerp(SHIFT_NORMAL, shift).normalize();
         }

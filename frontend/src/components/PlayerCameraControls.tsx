@@ -11,7 +11,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
-import { translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
+import { brzDriverFrameX, starterDriverModel, translateSourceCamera, type CameraPoint } from "../utils/starterDriverCamera";
 import { modelOffset } from "../vehicles/tools/roadLamps";
 import { readDriverEye } from "../vehicles/drivers/driverEye";
 import { recordAppliedPlayerCamera } from "../game/modes/tools/worldEntryReadiness";
@@ -51,7 +51,7 @@ export function PlayerCameraControls({
   maxYaw = Math.PI * 0.65,
   maxPitch = 0.45,
   roll = 0,
-  frameX = 0,
+  frameX,
   frameY = 0,
   onAdjustLook,
 }: PlayerCameraControlsProps) {
@@ -185,7 +185,11 @@ export function PlayerCameraControls({
     }
     camera.lookAt(target);
     if (firstPerson && Number.isFinite(roll)) camera.rotateZ(MathUtils.degToRad(roll));
-    if (camera instanceof PerspectiveCamera) applyCameraFraming(camera, firstPerson ? frameX : 0, firstPerson ? frameY : 0);
+    if (camera instanceof PerspectiveCamera) {
+      const factory = firstPerson && sourceModelOffset && starterDriverModel(cameraPose.vehicle_id) === "brz";
+      const horizontal = factory ? brzDriverFrameX(camera.aspect, camera.fov) : frameX;
+      applyCameraFraming(camera, firstPerson ? horizontal : 0, firstPerson ? frameY : 0);
+    }
     const shell=useNetworkStore.getState().getMe()?.combat?.cannon_shot;
     if(shell!==undefined){if(recoil.current.shot>=0&&shell!==recoil.current.shot)recoil.current.kick=1;recoil.current.shot=shell;}
     recoil.current.kick=Math.max(0,recoil.current.kick-delta*4);

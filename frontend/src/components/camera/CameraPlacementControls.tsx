@@ -44,9 +44,9 @@ function PlacementField({ field, profile, disabled, onChange }: {
 
 /** Reused by the driving inspector and World Builder. It owns no vehicle,
  * persistence, input packet, camera or scene; its caller owns the live draft. */
-export function CameraPlacementControls({ profile, onChange, disabled = false, approach = false }: {
+export function CameraPlacementControls({ profile, onChange, disabled = false, approach = false, steering = false }: {
   profile: CameraPlacement; onChange: (profile: CameraPlacement) => void;
-  disabled?: boolean; approach?: boolean;
+  disabled?: boolean; approach?: boolean; steering?: boolean;
 }) {
   const [section, setSection] = useState<Section>("aim");
   const active = sections.find(item => item.id === section)!;
@@ -57,9 +57,10 @@ export function CameraPlacementControls({ profile, onChange, disabled = false, a
         onClick={() => setSection(item.id)}>{item.label}</button>)}
     </nav>
     <div className="camera-placement-fields" aria-label={`${active.label} adjustments`}>
+      {steering && section === "framing" && <PlacementField field="wheelHeight" profile={profile} disabled={disabled} onChange={onChange} />}
       {active.fields.map(field => <PlacementField key={field} field={field} profile={profile} disabled={disabled} onChange={onChange} />)}
       {approach && section === "position" && <PlacementField field="duration" profile={profile} disabled={disabled} onChange={onChange} />}
     </div>
-    {section === "framing" && <p className="camera-placement-help">Move the wheel within the screen while keeping the eye in its seat.</p>}
+    {section === "framing" && <p className="camera-placement-help">{steering ? "Height raises or lowers the physical wheel. Frame controls move the whole view." : "Move the frame without changing the seat."}</p>}
   </div>;
 }

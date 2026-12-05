@@ -36,3 +36,4 @@ html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { back
 .native-radio-dial { width:100%; height:100%; touch-action:none; cursor:grab; border-radius:50%; }
 .native-radio-dial[aria-disabled=true] { pointer-events:none; }
 .native-radio-dial[data-turning=true],.native-radio-dial:focus-visible { outline:2px solid #91def4; outline-offset:-2px; }
+.world-cockpit-target[data-brz-control] > button { border-radius: 0; touch-action: none; }

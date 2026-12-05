@@ -55,6 +55,7 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   return {
     mirror, source, camera,
     update(view: Camera, frame: RearViewFrame, size: Viewport) {
+      if (frame.active) surface.warmSide?.();
       const rect = frame.active && frame.eye.every(Number.isFinite) ? inView(view, size) : undefined;
       if (!rect && !active) return;
       active = !!rect;

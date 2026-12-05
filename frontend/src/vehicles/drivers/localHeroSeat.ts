@@ -7,6 +7,7 @@ import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
 import { releaseDriverSteering } from "./driverSteering";
+import { applyBrzWheelCenter, brzWheelScale, readBrzWheelLift } from "../cockpit/brzWheelPosition";
 import { moveBrzGearLever } from "../cockpit/brzGearLever";
 import { createDriverShift, type DriveInput } from "./driverShift";
 import { prepareDriverPedals } from "./driverPedals";
@@ -97,26 +98,30 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
   let shift: ReturnType<typeof createDriverShift> | undefined;
   let pedals: ReturnType<typeof prepareDriverPedals>;
-  const updateSteering = (steer: number, drive?: DriveInput) => {
+  const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0) => {
     if (drive && steering && actorId && !shift) {
       shift = createDriverShift();
       pedals = prepareDriverPedals(root, frame);
     }
-    const pose = shift?.(drive);
-    const knob = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward) : undefined;
+    const pose = shift?.(drive, steer);
+    const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive), drive?.automatic === false);
-    if (steering?.update(steer, pose?.reach, knob) && rim && station.kind === "wheel")
-      wardrobe?.sample(frame, rim, station.radius, 1);
+    if (steering?.update(steer, pose?.reach, grip, lift, peek) && rim && station.kind === "wheel") {
+      applyBrzWheelCenter(rim, lift);
+      wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1);
+    }
   };
   updateSteering(0);
   let stopped = false;
   return {
     vehicle: cabin.model,
     eye,
-    update(firstPerson: boolean, steer?: number, drive?: DriveInput) {
+    update(firstPerson: boolean, steer?: number, drive?: DriveInput, peek = 0) {
       if (stopped) return;
+      if (firstPerson) mask?.warmSide();
       view.update(firstPerson);
-      if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson ? drive : undefined);
+      if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson ? drive : undefined,
+        firstPerson && steering ? readBrzWheelLift(actorId) : 0, peek);
     },
     stop() {
       if (stopped) return;
