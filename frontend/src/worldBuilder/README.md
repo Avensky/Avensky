@@ -66,6 +66,14 @@ If a new draft cannot be stored, creation keeps its name/form and leaves earlier
 
 World catalogs are generated from installed Rust assets by scripts/sync-world-builder-map.mjs. Do not hand-edit the generated maps.json. Add a matching schema-2 <map_id>_colliders.json, then dev auto-refreshes or build/redeploy production. metadata.name and metadata.description label the entry. Rust validates/discovers installed files on demand. A browser project does not add an installed source map. It can be tested or saved to an authorized world based on an installed environment through the existing editor workflow; publishing a new installed environment remains a separate source/build/deployment operation.
 
+## City Parcels
+
+`generation/cityParcels.ts` extends Downtown with a seven-block Exchange district. The preview and map use the same parcel footprints and shop recipe. Each block owns its pavement and each child building owns one transform. An open strip on Civic straight admits the road to the garage. The timed course retains its original road IDs.
+
+`scene/parcelPack.ts` verifies the fixed, stored GLB ranges of a local Exchange-Parcels.zip. Model order, pivots, measurements, ranges and hashes must change together for a new pack. Leave the private source and ZIP outside Git. The renderer replaces nearby proxies individually and releases retired scenes. No active model is needed for map export, collisions, parking, or GPS.
+
+Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` from frontend. The ignored Rust `parking_spiral_exchange_parcels` fixture uses Node 24 to sweep the 44 lanes, B2 approach and return, then checks every bay.
+
 ## Regional Drive
 
 **Generate → Regional Drive** joins the Downtown, Airfield and Alpine road networks in one new project. Pick any of the three starts. **Load local GLB** optionally selects a measured Exchange Avenue block for this tab. Review **Inset walls** at street level and switch back with **Remove model**. A project save contains only the shared layout and approximate building volumes. See [Regional Drive](../../../docs/WORLD_DESIGN.md#regional-drive) for the route, detail distances and acceptance checks.

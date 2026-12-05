@@ -327,6 +327,29 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("City Parcels previews a seeded shopping district and saves a separate project",async()=>{
+      const original=await createAPI(),previous=layout.getState().doc;
+      await click(named("Generate"));
+      await act(async()=>tile("City Parcels").focus());
+      await route("activate");
+      assert.equal(heading(),"City Parcels");
+      const preview=()=>document.querySelector(".ww-route svg").innerHTML;
+      await click(named("16 shops"));
+      const first=preview();
+      await click(named("Next mix"));
+      assert.notEqual(preview(),first);
+      await click(named("B1 + B2"));
+      await click(named("Basement"));
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"parcels-42-4-2-garage");
+      const doc=fresh.document.authored_layout;
+      assert.equal(doc.objects.filter(o=>o.piece==="parcel-shop").length,16);
+      assert.equal(doc.spawns[0].position[1],-8);
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
     await t.test("Regional Drive keeps local model data out of the saved project",async()=>{
       const original=await createAPI(),previous=layout.getState().doc;
       await click(named("Generate"));

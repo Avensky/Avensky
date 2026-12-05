@@ -1,6 +1,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Group } from "three";
+import { nearbyParcels, useParcelPack } from "./parcelPack";
+import { parcelIndex, sites } from "../generation/cityParcels";
 import { useExchangeBlock } from "./exchangeFile";
 import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
 import type { LayoutObject, V3 } from "../document/layoutDocument";
@@ -40,8 +42,14 @@ function release(scene:Group) {
 export function ExchangeBlock({item,children,onSelect}:{item:LayoutObject;children:ReactNode;onSelect?:(id:string)=>void}) {
   const model=useExchangeBlock(s=>s.model),walls=useExchangeBlock(s=>s.walls);
   const near=useNearby("block",item.position);
-  const [ready,setReady]=useState<{file:File;scene:Group}|null>(null);
-  const file=near?model?.file:undefined;
+  return <LocalBuilding item={item} onSelect={onSelect} walls={walls} original={[200,70,120]}
+    file={near?model?.file:undefined}>{children}</LocalBuilding>;
+}
+
+type BuildingProps={item:LayoutObject;children:ReactNode;onSelect?:(id:string)=>void;file?:Blob;walls:boolean;original:V3};
+
+function LocalBuilding({item,children,onSelect,file,walls,original}:BuildingProps) {
+  const [ready,setReady]=useState<{file:Blob;scene:Group}|null>(null);
   useEffect(()=>{
     if(!file) return;
     let cancelled=false,owned:Group|undefined;
@@ -64,8 +72,33 @@ export function ExchangeBlock({item,children,onSelect}:{item:LayoutObject;childr
   },[scene,walls]);
   if(!scene) return children;
   const [x,y,z]=item.size;
-  return <group position={item.position} rotation={[0,item.yaw*Math.PI/180,0]} scale={[x/200,y/70,z/120]}
+  return <group position={item.position} rotation={[0,item.yaw*Math.PI/180,0]} scale={[x/original[0],y/original[1],z/original[2]]}
     onClick={onSelect?e=>{if(e.button===0 && e.delta<5){e.stopPropagation();onSelect(item.id);}}:undefined}>
     <primitive object={scene} dispose={null}/>
   </group>;
+}
+
+type ParcelsProps = {
+  items:LayoutObject[];
+  onSelect?:(id:string)=>void;
+  children:(o:LayoutObject)=>ReactNode;
+};
+
+export function ParcelBuildings({items,onSelect,children}:ParcelsProps) {
+  const {files,walls}=useParcelPack();
+  const [active,set]=useState<string[]>([]);
+  const last=useRef({x:Infinity,z:Infinity,items,files});
+  useFrame(({camera})=>{
+    if(!files)return;
+    const {x,z}=camera.position,prev=last.current;
+    if(prev.items===items && prev.files===files && Math.hypot(x-prev.x,z-prev.z)<2)return;
+    last.current={x,z,items,files};
+    const next=nearbyParcels(items,x,z,active);
+    if(next.length!==active.length || next.some((id,i)=>active[i]!==id))set(next);
+  });
+  return items.map(item=>{
+    const i=parcelIndex(item.piece)!;
+    return <LocalBuilding key={item.id} item={item} onSelect={onSelect} original={sites[i].size}
+      walls={walls} file={active.includes(item.id)?files?.[i]:undefined}>{children(item)}</LocalBuilding>;
+  });
 }
