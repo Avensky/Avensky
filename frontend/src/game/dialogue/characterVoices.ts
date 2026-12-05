@@ -4,12 +4,12 @@ import type { CharacterPersonality } from "../characters/characterPersonality";
 
 export const CHARACTER_VOICES = [
   { id: "grounded", body: "male", label: "Grounded", pitchLabel: "Low", delivery: "Resonant" },
-  { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "Measured" },
-  { id: "quick", body: "male", label: "Quick", pitchLabel: "High", delivery: "Energetic" },
+  { id: "dry", body: "male", label: "Dry", pitchLabel: "Mid", delivery: "British · Measured" },
+  { id: "quick", body: "male", label: "Quick", pitchLabel: "Mid", delivery: "Energetic" },
   { id: "steady", body: "male", label: "Steady", pitchLabel: "Low", delivery: "Collected" },
   { id: "ren", body: "male", label: "Ren · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Warm" },
   { id: "sora", body: "male", label: "Sora · Japanese", locale: "ja-JP", pitchLabel: "Mid", delivery: "Easygoing" },
-  { id: "daichi", body: "male", label: "Daichi · Japanese", locale: "ja-JP", pitchLabel: "Deep", delivery: "Measured" },
+  { id: "daichi", body: "male", label: "Daichi · Japanese", locale: "ja-JP", pitchLabel: "Low", delivery: "Measured" },
   { id: "mateo", body: "male", label: "Mateo · Spanish (Mexico)", locale: "es-MX", pitchLabel: "Mid", delivery: "Warm" },
   { id: "gael", body: "male", label: "Gael · Spanish (LatAm)", locale: "es-419", pitchLabel: "Low", delivery: "Conversational" },
   { id: "pablo", body: "male", label: "Pablo · Spanish (Spain)", locale: "es-ES", pitchLabel: "Mid", delivery: "Direct" },
