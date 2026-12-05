@@ -43,10 +43,10 @@ test("Ruido and Moonlight open in their own voices and only announce a new block
   assert.equal(scheduledProgram("moonlight").next().value.speaker, "Lin");
 });
 
-test("all 82 full tracks have unique, pinned recordings", () => {
+test("all 90 full tracks have unique, pinned recordings", () => {
   const tracks = stations.flatMap(s => s.tracks);
-  assert.equal(tracks.length, 82);
-  assert.equal(new Set(media.map(m => m.sha256)).size, 82);
+  assert.equal(tracks.length, 90);
+  assert.equal(new Set(media.map(m => m.sha256)).size, 90);
   assert.deepEqual(tracks.map(t => t.file).sort(), media.map(m => m.file).sort());
   assert.equal(tracks.filter(t => t.credit?.includes("魔王魂")).length, 13);
 });

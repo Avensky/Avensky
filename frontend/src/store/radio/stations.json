@@ -670,6 +670,50 @@
         "production": "AI-generated in whole or part, per uploader",
         "content": "Lyrics review pending",
         "file": "love-frequency-1aa2f6330a9e.mp3"
+      },
+      {
+        "id": "82korea",
+        "title": "+82KOREA",
+        "artist": "Superrichmimi",
+        "source": "https://freemusicarchive.org/music/superrichmimi/single/82korea/",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "AI-generated in whole or part, per artist",
+        "content": "Lyrics review pending",
+        "file": "82korea-e67ca332ce32.mp3"
+      },
+      {
+        "id": "you-will-do-great",
+        "title": "넌 꼭 잘될 거야",
+        "artist": "Superrichmimi",
+        "source": "https://freemusicarchive.org/music/superrichmimi/single/-21/",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "AI-generated in whole or part, per artist",
+        "content": "Lyrics review pending",
+        "file": "you-will-do-great-c350627b73ba.mp3"
+      },
+      {
+        "id": "lao-ban-gapjil",
+        "title": "갑질하지마",
+        "artist": "Lao Ban",
+        "source": "https://freemusicarchive.org/music/lao-ban/single/-27/",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "production": "AI-generated in whole or part, per artist",
+        "content": "Lyrics review pending",
+        "file": "lao-ban-gapjil-fa8caa295674.mp3"
+      },
+      {
+        "id": "goodbye-starbucks-korea",
+        "title": "안녕, 스타벅스 (Goodbye Starbucks Korea)",
+        "artist": "NoKings XXX",
+        "source": "https://freemusicarchive.org/music/nokings-xxx/billion-dollar-ballroom/goodbye-starbucks-korea/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Artist reports no AI generation",
+        "content": "Lyrics review pending",
+        "file": "goodbye-starbucks-korea-852c68f84478.mp3"
       }
     ]
   },
@@ -993,6 +1037,50 @@
         "production": "Band recording",
         "content": "Lyrics review pending",
         "file": "avantist-solita-soledad-f37a4d90699c.mp3"
+      },
+      {
+        "id": "human-driver",
+        "title": "Human Driver",
+        "artist": "Avantist",
+        "source": "https://freemusicarchive.org/music/avantist/avantist/human-driver/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Artist reports no AI generation",
+        "content": "Lyrics review pending",
+        "file": "human-driver-c18150cd60ee.mp3"
+      },
+      {
+        "id": "sudden-hope",
+        "title": "Sudden Hope",
+        "artist": "Troigo",
+        "source": "https://freemusicarchive.org/music/troigo/single/sudden-hope/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Artist reports no AI generation",
+        "content": "Lyrics review pending",
+        "file": "sudden-hope-3ff2d8ae412f.mp3"
+      },
+      {
+        "id": "this-could-be-it",
+        "title": "this_could_be_it_",
+        "artist": "Avantist",
+        "source": "https://freemusicarchive.org/music/avantist/terasoma-ep/this-could-be-it/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Artist reports no AI generation",
+        "content": "Lyrics review pending",
+        "file": "this-could-be-it-78131d63a9be.mp3"
+      },
+      {
+        "id": "troigo-contraband",
+        "title": "CONTRABAND",
+        "artist": "Troigo",
+        "source": "https://freemusicarchive.org/music/troigo/the-gold-standard/contraband/",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "production": "Artist reports no AI generation",
+        "content": "Lyrics review pending",
+        "file": "troigo-contraband-a79c8821d80e.mp3"
       }
     ]
   }

@@ -185,7 +185,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.deepEqual(commercial(500), ads[0]);
       for (const [station, { series }] of Object.entries(shows)) {
         assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length,
-          ({ "midnight-pass": 15, "neon-seoul": 3 })[station] ?? 2);
+          ({ "midnight-pass": 15, "neon-seoul": 7 })[station] ?? 2);
         const program = djProgram(station, "test-" + station);
         const next = () => program.next().value;
         assert.ok(next().text);
@@ -327,6 +327,39 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       await act(async () => tune(null));
       assert.equal(text(), undefined);
       assert.equal(timers.size, 0);
+    });
+
+    await t.test("Ruido requests follow the live career and stop on skip or breakup", async () => {
+      const { useSocialStore: social } = await load("store/social/socialStore.ts");
+      const timers = new Map();
+      let key = 0;
+      window.setTimeout = (fn, ms) => { timers.set(++key, { fn, ms }); return key; };
+      window.clearTimeout = id => timers.delete(id);
+      const tick = async () => {
+        const [id, task] = [...timers].sort((a, b) => a[1].ms - b[1].ms)[0];
+        timers.delete(id);
+        await act(async () => task.fn());
+      };
+      const setBond = (career, romance) => social.setState({ view: {
+        profile: { id: "listener", active_character_id: career },
+        relationships: { career, contacts: { ren: { romance, mood: "close" } } },
+      } });
+      const [first, second] = radioStations.find(s => s.id === "ruido").tracks;
+      for (const slot of ["skip", "split"]) {
+        await act(async () => {
+          setBond(slot, "dating");
+          radio.setState({ stationId: "ruido", station: "Ruido", credits: first, playing: true });
+        });
+        await tick();
+        await tick();
+        await tick();
+        assert.match(document.querySelector("main").textContent, /Ren ♫ Veneno.*Esta va para ti/);
+        await act(async () => {
+          if (slot === "skip") radio.setState({ credits: second });
+          else setBond(slot, "ex");
+        });
+        assert.equal(document.querySelector(".dialogue-subtitle-text"), null);
+      }
     });
   } finally {
     if (root) await act(async () => root.unmount());

@@ -63,4 +63,10 @@ Station playback prepares one upcoming recording in the final ten seconds. When 
 
 The catalog shows the selected station's current and upcoming programs using the local cabin clock. With All stations selected it follows the tuned station. The five blocks start at 02:00, 06:00, 12:00, 17:00 and 22:00. Music breaks run 50% longer overnight. Announcements wait for a break in existing shows and leave calls intact. Discovery and local files stay uninterrupted. This schedule changes presenter cues and spacing, preserving each listener's music queue.
 
-The 82 full recordings include 13 new Japanese vocals credited to the singers and 音楽：魔王魂 under [Maou Audio's terms](https://maou.audio/rule/). The four 月光 FM recordings, the new Neon Seoul single and Ruido's two Avantist tracks have individual source and CC BY 4.0 credits. Ruido starts with a small Latin rock rotation. Lyrics review is pending. Staging also offers 896 distinct previews.
+The 90 full recordings include 13 new Japanese vocals credited to the singers and 音楽：魔王魂 under [Maou Audio's terms](https://maou.audio/rule/). Neon Seoul has seven full tracks and Ruido has six. Three new K-pop tracks are marked AI-generated in whole or part. Two FMA downloads have a .bin source extension and contain verified MP3 audio. The catalog preserves individual artist, license and source links. Lyrics review is pending. Staging also offers 896 distinct previews.
+
+### Song dedications
+
+During music breaks of at least 26 seconds, the radio checks the listening character's current relationships after 8.5 seconds. Friends (36+ rapport) and current partners alternate, with different lines for a partner missing the player. A heart changes the introduction. Exes, disliked songs, previews, talk and advice stations, and local files are excluded. Each character has a 15-minute session cooldown across stations, and consecutive dedications cannot use the same song.
+
+Dedications use the existing subtitle and local speech path, with Spanish on Ruido, Perreo and La Desvelada. The subtitle identifies the resident and current song. A skip, breakup, character change, interruption or leaving radio range clears the request. Nothing is sent to another listener.
