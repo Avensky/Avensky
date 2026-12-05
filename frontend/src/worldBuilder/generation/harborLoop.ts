@@ -1,4 +1,5 @@
-import { emptyLayout, parseLayout, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
+import { rebuildRails } from "../fences/rebuildRails.ts";
+import { emptyLayout, pieceById, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from '../document/layoutDocument.ts';
 import { mapExport, parseMapText, type MapDocument } from '../document/mapDocument.ts';
 import { addHarborOverlook } from './harborOverlook.ts';
 import { coastalTerrain } from './coastalTerrain.ts';
@@ -224,7 +225,7 @@ export function harborLoop(): WorldLayout {
     { id: 'harbor-workshop', name: 'Harbor workshop', kind: 'building', parentId: 'workshop-block', objectIds: [...workshop] },
     { id: 'harbor-empty-block', name: 'Empty harbor block', kind: 'block', parentId: 'harbor-district', objectIds: [], bounds: { min: [-230, 0, 285], max: [-130, 24, 340] } },
   ];
-  return parseLayout({ ...doc, groups });
+  return rebuildRails({ ...doc, groups }).doc;
 }
 
 /** Installable source and a local-project template share this exact document. */

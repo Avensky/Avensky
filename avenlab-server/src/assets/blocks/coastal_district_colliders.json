@@ -707,19 +707,19 @@
       {
         "id": "coast-18-tile-0-0",
         "name": "Bridge parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
           0,
           0.08,
-          -134.66666666666669
+          -134.13333333333335
         ],
         "size": [
           40,
-          1,
-          0.6666666666666572
+          1.05,
+          0.4
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [
@@ -741,19 +741,19 @@
       {
         "id": "coast-19-tile-0-0",
         "name": "Bridge parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
           0,
           0.08,
-          -110.66666666666666
+          -111.2
         ],
         "size": [
           40,
-          1,
-          0.6666666666666714
+          1.05,
+          0.4
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [
@@ -877,19 +877,19 @@
       {
         "id": "coast-23-tile-0-0",
         "name": "Bridge parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
           0,
           0.08,
-          110.66666666666666
+          111.2
         ],
         "size": [
           40,
-          1,
-          0.6666666666666714
+          1.05,
+          0.4
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [
@@ -911,19 +911,19 @@
       {
         "id": "coast-24-tile-0-0",
         "name": "Bridge parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
           0,
           0.08,
-          134.66666666666669
+          134.13333333333335
         ],
         "size": [
           40,
-          1,
-          0.6666666666666572
+          1.05,
+          0.4
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [
@@ -1047,19 +1047,19 @@
       {
         "id": "coast-28-tile-0-0",
         "name": "Crossing parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
-          74.66666666666666,
+          75.2,
           0.08,
           0
         ],
         "size": [
-          0.6666666666666714,
-          1,
+          0.4,
+          1.05,
           32
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [
@@ -1081,19 +1081,19 @@
       {
         "id": "coast-29-tile-0-0",
         "name": "Crossing parapet",
-        "piece": "coastal-wall",
+        "piece": "highway-guardrail",
         "position": [
-          98.66666666666669,
+          98.13333333333334,
           0.08,
           0
         ],
         "size": [
-          0.6666666666666714,
-          1,
+          0.4,
+          1.05,
           32
         ],
         "yaw": 0,
-        "color": "#7d8994",
+        "color": "#9da9aa",
         "solid": true,
         "locked": false,
         "parts": [

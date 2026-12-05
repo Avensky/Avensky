@@ -1,8 +1,8 @@
 import type { NavigationDestination } from "../../store/world/navigationStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
-import { interpolate, type DrivingMap } from "./drivingLanes.ts";
+import { distance, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
-import { parkingBays } from "./liveDrivingMap.ts";
+import { parkingBays, trailStops } from "./liveDrivingMap.ts";
 
 type Pose = { x: number; z: number; y?: number };
 const routes = new WeakMap<DrivingMap, Map<string, number[] | null>>();
@@ -56,6 +56,30 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
   const to = destination.parkingBayId ? bays.find(bay => bay.id === destination.parkingBayId) : undefined;
   if (destination.parkingBayId && (!to || !inside(to, destination))) return null;
   const starts = from ? approaches(map, from) : [locateLane(map, pose, heading)];
+  if (destination.trailId) {
+    const stop = trailStops(map).find(t=>t.trailId===destination.trailId);
+    if (!stop || stop.x!==destination.x || stop.z!==destination.z || stop.y!==destination.y) return null;
+    if (Math.hypot(pose.x-stop.x,(pose.y ?? stop.y)-stop.y,pose.z-stop.z)<8) return [stop];
+    const goals = map.lanes.flatMap((lane,i)=>{
+      if (lane.road!==stop.trailId) return [];
+      const projection=projectLane(lane,i,stop);
+      return projection.distance<3 ? [projection] : [];
+    });
+    // Both directions pass the waypoint. Pick the shorter legal approach
+    // even when the driver gets there from the opposite end of the beach.
+    let best = Infinity, result = null;
+    for (const start of starts) {
+      if (!start || start.distance>80) continue;
+      for (const goal of goals) {
+        const path = pathBetween(map,start,goal);
+        if (!path) continue;
+        const points = routePoints(map,path,start.point,goal.point);
+        const length=points.reduce((n,p,i)=>i ? n+distance(points[i-1],p) : n,0);
+        if (length<best) { result=points; best=length; }
+      }
+    }
+    return result;
+  }
   const goals = to ? approaches(map, to) : [locateLane(map, destination)];
   for (const start of starts) {
     if (!start || start.distance > 80) continue;

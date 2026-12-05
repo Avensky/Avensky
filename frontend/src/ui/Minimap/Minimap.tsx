@@ -1,4 +1,4 @@
-import { liveCircuit, liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
+import { liveCircuit, liveDrivingMap, roadClosures, trailStops } from "../../navigation/lanes/liveDrivingMap";
 import { drivingDirections } from "../../navigation/lanes/drivingDirections";
 import { locateLane } from "../../navigation/lanes/laneRoute";
 import { linePoints } from "../../navigation/lanes/lanePilot";
@@ -99,14 +99,21 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const [showCircuit,setShowCircuit]=useState(false);
   const height=useMapTelemetryStore(s=>s.y);
   const press=useRef<{id:number;x:number;y:number;maxTravel:number;time:number;session:string|null;point:{x:number;z:number};cancelled:boolean}|null>(null);
+  const trailButton=useRef<HTMLButtonElement>(null);
   const [cursor,setCursor]=useState({u:.5,v:.5});
   const ping=useTacticalStore(s=>s.ping),session=useTacticalStore(s=>s.session);
   const currentPing=activeLocalPing(ping,session,performance.now())?ping:null;
   useEffect(()=>{
     if(!tacticalMap)return;
-    function move(e:Event){const action=(e as CustomEvent<string>).detail;setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right" ? .06 : action==="left" ? -.06 : 0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down" ? .06 : action==="up" ? -.06 : 0)))}));}
+    function move(e:Event){
+      const action=(e as CustomEvent<string>).detail;
+      if (action==="down" && cursor.v>=.96 && trailButton.current) {
+        trailButton.current.focus({preventScroll:true});
+        return;
+      }
+      setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right" ? .06 : action==="left" ? -.06 : 0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down" ? .06 : action==="up" ? -.06 : 0)))}));}
     window.addEventListener("avensky:map-cursor",move);return()=>window.removeEventListener("avensky:map-cursor",move);
-  },[tacticalMap]);
+  },[tacticalMap,cursor.v]);
   useEffect(startVehicleTelemetry, []);
   const map = useWorldStore((s) => s.map),
     x = useMapTelemetryStore((s) => s.x),
@@ -125,6 +132,9 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const layout=map?.authored_layout;
   const closed=useMotionView(s=>roadClosures(layout,s.snapshot));
   const directed=liveDrivingMap(map,closed,x,z);
+  const trails=useMemo(()=>trailStops(directed),[directed]);
+  const activeTrail=trails.find(t=>t.trailId===destination?.trailId);
+  const nextTrail=trails.length ? trails[(trails.findIndex(t=>t===activeTrail)+1)%trails.length] : undefined;
   const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
   const itinerary=liveCircuit(directed), circuit=itinerary?.track;
   const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
@@ -133,13 +143,24 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     for(const l of directed?.lanes??[]) paths[l.mode].push(`M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`);
     return {road:paths.road.join(""),trolley:paths.trolley.join("")};
   },[directed]);
+  const trailLines=useMemo(()=>{
+    const ids=new Set(trails.map(t=>t.trailId)), seen=new Set<string>();
+    return (directed?.lanes??[]).flatMap(l=>{
+      if (!ids.has(l.road)) return [];
+      const key=[Math.min(l.from,l.to),Math.max(l.from,l.to)].join("/");
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const a=directed!.junctions[l.from], b=directed!.junctions[l.to];
+      return [`M${a.x} ${a.z}L${b.x} ${b.z}`];
+    }).join("");
+  },[directed,trails]);
   const boxes = useMemo(() => harbor ? harborRoads(harbor,closed) : (map?.collider_chunks ?? []).flatMap(chunk => chunk.boxes), [map,harbor,closed]);
   const graph = useMemo(() => buildRoadGraph(boxes), [boxes]);
   const lowDetail = useRenderSettingsStore(s => s.lowDetail);
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
   const hasRoads=directed ? openRoads : graph.roads.length>0;
-  const navigating = destination !== null && !directed && !destination.parkingBayId;
+  const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId;
   const directions = useMemo(() => directed && destination && x !== null && z !== null ?
     drivingDirections(directed, { x, z, y: height ?? undefined }, yaw === null ? undefined : yaw * Math.PI / 180, destination)
     : null, [directed, destination, x, z, height, yaw]);
@@ -220,7 +241,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     if(p&&p.distance<=80)set(p.point);
     else if(!key)setNotice("SELECT A ROAD");
   }
-  const idlePrompt = modern && circular && map && hasRoads && x !== null && !destination && !notice;
+  const nearby = !destination && x!==null && z!==null ? trails.find(t=>Math.hypot(t.x-x,t.z-z)<130) : undefined;
+  const idlePrompt = modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
   return (
     <>
       <div className="map-viewport" data-circular={circular}>
@@ -253,6 +275,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           {showBuildings && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={range} />}
           {networkLines.road && <path d={networkLines.road} fill="none" stroke="#7a939e" strokeWidth=".8" pointerEvents="none"/>}
           {networkLines.trolley && <path d={networkLines.trolley} fill="none" stroke="#6bd9ba" strokeWidth="1.5" pointerEvents="none"/>}
+          {trailLines && <g pointerEvents="none">
+            <path d={trailLines} fill="none" stroke="#f2b965" strokeWidth={Math.max(2,range/165)} strokeLinecap="round"/>
+            {trails.map(t=><circle key={t.trailId} cx={t.x} cy={t.z} fill="#ffdb93" stroke="#513820" strokeWidth={range/260} r={range/78}>
+              <title>{t.name}</title></circle>)}
+          </g>}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
             <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
           {route && (
@@ -309,6 +336,13 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
       {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
         {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
+        {!circular && nextTrail && <button type="button" ref={trailButton} data-map-trails
+          aria-label={"Route to "+nextTrail.name}
+          onClick={()=>{
+            if (tacticalMap && !tacticalInputAllowed()) return;
+            setNotice(""); setShowCircuit(false);
+            set(nextTrail);
+          }}>Trails</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
         <button
@@ -348,8 +382,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               : x === null
                 ? "GPS UNAVAILABLE"
                 : destination
-                  ? units
-                  : "SELECT DESTINATION")}
+                  ? activeTrail ? activeTrail.name+" · "+units : units
+                  : nearby ? nearby.name+" · "+nearby.surface.toUpperCase() : trails.length && !circular ? "TRAILS · DIRT & SAND" : "SELECT DESTINATION")}
       </output>}
     </>
   );

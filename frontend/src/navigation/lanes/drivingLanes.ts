@@ -21,6 +21,7 @@ type Corridor = {
   mode?: Transport;
   ramp?: boolean;
   slabWidth?: number;
+  trailEnd?: "a" | "b";
 };
 
 export type Transport = "road" | "trolley";
@@ -68,6 +69,20 @@ function corridors(item: LayoutObject): Corridor[] {
       const clearance = length ? width * sx * sz * Math.hypot(dx, dz) / length : 0;
       return { road: item.id, a: points[i], b, width: clearance, flow: "both" };
     });
+  }
+  if (item.piece === "terrain-grid" && item.terrain?.trail && item.terrain.columns === 3) {
+    const { points } = item.terrain;
+    const at = (i: number) => local(points[i][0]*w, points[i][1]*h, points[i][2]*d);
+    const strips: Corridor[] = [];
+    for (let i=1; i+3<points.length; i+=3) {
+      const width = Math.min(distance(at(i-1),at(i+1)), distance(at(i+2),at(i+4)));
+      strips.push({road:item.id,a:at(i),b:at(i+3),width,flow:"both"});
+    }
+    if (strips.length > 1) {
+      strips[0].trailEnd = "a";
+      strips[strips.length-1].trailEnd = "b";
+    }
+    return strips;
   }
   if (item.model) {
     const asset = modelAsset(item.model.asset);
@@ -177,8 +192,31 @@ type Cut = {
   node: number;
 };
 
+// The trail mesh stops at the asphalt edge. Extend its lane across only
+// the paved half-width, and only at a flush, perpendicular, level mouth.
+function joinTrailMouths(roads: Corridor[], objects: readonly LayoutObject[]) {
+  const ends = roads.filter(r=>r.trailEnd);
+  if (!ends.length) return;
+  const paved = new Set(objects.filter(o=>o.piece==="road").map(o=>o.id));
+  const links = roads.filter(r=>paved.has(r.road));
+  for (const trail of ends) {
+    const side = trail.trailEnd!, p = trail[side], back = trail[side==="a"?"b":"a"];
+    for (const road of links) {
+      const dx=road.b.x-road.a.x, dz=road.b.z-road.a.z;
+      const t=((p.x-road.a.x)*dx+(p.z-road.a.z)*dz)/(dx*dx+dz*dz);
+      if (t<0 || t>1) continue;
+      const q=interpolate(road.a,road.b,t), gap=Math.hypot(p.x-q.x,p.z-q.z);
+      if (Math.abs(gap-road.width/2)>.03 || Math.abs(q.y-p.y)>.05) continue;
+      if ((p.x-q.x)*(back.x-p.x)+(p.z-q.z)*(back.z-p.z) < .995*gap*Math.hypot(back.x-p.x,back.z-p.z)) continue;
+      trail[side]=q;
+      break;
+    }
+  }
+}
+
 export function buildDrivingMap(objects: readonly LayoutObject[], closed: ReadonlySet<string> = new Set()): DrivingMap {
   const roads = objects.filter(item => !closed.has(item.id)).flatMap(corridors).filter(r => distance(r.a, r.b) > .24 && r.width >= 2.2);
+  joinTrailMouths(roads, objects);
   connectCornerRamps(roads);
   const roadBlocked = laneObstacles(objects, closed, .85, 1.5);
   const railBlocked = roads.some(r => r.mode === "trolley") ? laneObstacles(objects, closed, 1.25, 3.7) : roadBlocked;

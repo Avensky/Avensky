@@ -567,7 +567,7 @@ async fn parking_spiral_downtown_checks_tunnel_surface_detour_and_basement() {
 
 #[tokio::test]
 #[ignore = "cross-stack fixture requires Node 24"]
-async fn parking_spiral_regional_tour_sweeps_both_links_and_three_circuits() {
+async fn parking_spiral_regional_tour_sweeps_three_links_and_three_districts() {
     let mut fixture = frontend_fixture(
         r#"
         import {regionalDrive,regionalMap} from './src/worldBuilder/generation/regionalDrive.ts';
@@ -591,7 +591,79 @@ async fn parking_spiral_regional_tour_sweeps_both_links_and_three_circuits() {
         assert!(route.iter().any(|p| p[0] < -850. && p[1] > 25.));
         assert!(route.iter().any(|p| p[0] > 200. && p[1] < -7.));
     }
-    check_spiral_export(fixture["map"].take(), &routes, 64).await;
+    check_spiral_export(fixture["map"].take(), &routes, 192).await;
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24"]
+async fn parking_spiral_regional_trail_wheels_hit_dirt_and_sand() {
+    use crate::loose_surface::Surface;
+    let mut fixture = frontend_fixture(
+        r#"
+        import {regionalDrive,regionalMap} from './src/worldBuilder/generation/regionalDrive.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        import {liveDrivingMap} from './src/navigation/lanes/liveDrivingMap.ts';
+        const map=JSON.parse(mapExport(regionalMap(regionalDrive())));
+        const {lanes}=liveDrivingMap(map,"",0,0);
+        const tracks={};
+        for(const {road,start,end} of lanes) if(road.startsWith("trail-"))
+            (tracks[road]??=[]).push([start,end].map(({x,y,z})=>[x,y,z]));
+        process.stdout.write(JSON.stringify({map,tracks}));
+    "#,
+    );
+    let s = alpha_server();
+    let (editor, _, _) = client(&s, "Editor").await;
+    mode(&s, &editor, "editor", "brz").await;
+    s.handle(&editor, json!({"action":"editor_apply","document":fixture["map"].take()}))
+        .await
+        .unwrap();
+    {
+        let runtime = s.runtime(&editor).await.unwrap();
+        let mut room = runtime.lock().await;
+        let physics = &mut room.physics;
+        for _ in 0..24 {
+            physics.step(SIMULATION_DT);
+        }
+        let filter = QueryFilter::only_fixed().exclude_sensors();
+        for (id, surface, segments) in [
+            ("trail-bluff", Surface::Dirt, 30),
+            ("trail-dunes", Surface::Sand, 30),
+            ("trail-shore", Surface::Sand, 24),
+        ] {
+            let tracks: Vec<[[f32; 3]; 2]> = serde_json::from_value(fixture["tracks"][id].take()).unwrap();
+            assert_eq!(tracks.len(), 2 * segments, "both directions of {id}");
+            for [start, end] in tracks {
+                let p = Point::from(start);
+                let delta = Point::from(end) - p;
+                let length = delta.x.hypot(delta.z);
+                let steps = (length / 0.5).ceil().max(1.) as usize;
+                for i in 0..=steps {
+                    let q = p + delta * (i as f32 / steps as f32);
+                    for side in [-0.78, 0.78] {
+                        let x = q.x + side * delta.z / length;
+                        // Both GPS entrances extend to the middle of Exchange Avenue.
+                        // The actual dirt and sand begin at the edge of the asphalt.
+                        if x <= 6.01 {
+                            continue;
+                        }
+                        let origin = point![x, q.y + 0.7, q.z - side * delta.x / length];
+                        let (handle, hit) = physics.query_pipeline.cast_ray_and_get_normal(
+                            &physics.bodies,
+                            &physics.colliders,
+                            &Ray::new(origin, -Vector::y()),
+                            1.15,
+                            false,
+                            filter,
+                        ).unwrap_or_else(|| panic!("unsupported wheel on {id} at {origin:?}"));
+                        assert_eq!(physics.colliders[handle].user_data, surface as u128, "{id} at {origin:?}");
+                        assert!(hit.normal.y > 0.75 && (hit.time_of_impact - 0.7).abs() < 0.25,
+                            "{id} at {origin:?}: {hit:?}");
+                    }
+                }
+            }
+        }
+    }
+    cleanup(s).await;
 }
 
 #[tokio::test]

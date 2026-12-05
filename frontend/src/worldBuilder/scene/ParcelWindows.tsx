@@ -7,7 +7,10 @@ function walls(items:readonly LayoutObject[]) {
   for(const o of items)for(const p of o.parts){
     if(p.solid===false || p.shape!=="box")continue;
     const {position:[x,y,z],size:[w,h,d],yaw}=partTransform(o,p);
-    const floors=Math.round(h/3.25);
+    // Match existing cornices. Leave the shop doors below the first band.
+    const baseY=o.piece==="city-building"?4:o.piece==="city-tower"?2:.12;
+    const step=o.piece==="city-building"?3.4:o.piece==="city-tower" || o.piece==="office"?4:3.25;
+    const floors=Math.round((h-baseY)/step);
     if(floors<1)continue;
     for(let side=0;side<4;side++){
       const span=side%2?d:w,depth=side%2?w:d;
@@ -16,7 +19,7 @@ function walls(items:readonly LayoutObject[]) {
       const base=vertices.length/3,columns=Math.max(1,Math.round(span/3.1));
       for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
         const dx=(u-.5)*span,dz=depth/2+.028;
-        vertices.push(x+c*dx+s*dz,y-h/2+.12+v*(h-.12),z-s*dx+c*dz);
+        vertices.push(x+c*dx+s*dz,y-h/2+baseY+v*(h-baseY),z-s*dx+c*dz);
         uv.push(u*columns/4,v*floors/4);
       }
       indices.push(base,base+1,base+2,base,base+2,base+3);

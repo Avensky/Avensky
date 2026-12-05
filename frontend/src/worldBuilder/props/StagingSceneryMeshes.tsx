@@ -2,13 +2,14 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { useFrame } from "@react-three/fiber";
 import { AnimationMixer, Vector3, type Group, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
-function SceneryVisual({ definition, url, live }: { definition: StagingScenery; url: string; live: boolean }) {
+export function SceneryVisual({ definition, url, live, phase=0 }: { definition: StagingScenery; url: string; live: boolean; phase?:number }) {
   const gltf = useAssetGLTF(url, false);
   const transform = useRef<Group>(null);
   const view = useMemo(() => {
@@ -25,24 +26,29 @@ function SceneryVisual({ definition, url, live }: { definition: StagingScenery; 
     return instance;
   }, [definition, gltf]);
   const mixer = useMemo(() => gltf.animations[0] ? new AnimationMixer(view) : null, [gltf, view]);
+  const reduced = useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const modelPosition = useMemo(() => new Vector3(), []);
   const scale = useMemo(() => new Vector3(1, 1, 1).divide(new Vector3().fromArray(definition.rawSize)), [definition]);
   const offset = useMemo(() => new Vector3().fromArray(definition.origin).negate().multiply(scale), [definition, scale]);
   useEffect(() => {
-    if (!mixer) return;
-    mixer.clipAction(gltf.animations[0]).play();
+    if (mixer) {
+      const clip=gltf.animations[0];
+      mixer.clipAction(clip).play().time=phase*clip.duration;
+    }
     return () => {
-      mixer.stopAllAction();
-      mixer.uncacheRoot(view);
+      mixer?.stopAllAction();
+      mixer?.uncacheRoot(view);
+      if (definition.kind!=="tree" && !mixer) return;
       view.traverse(obj => {
         if ("isSkinnedMesh" in obj && obj.isSkinnedMesh && "skeleton" in obj) {
           (obj.skeleton as { dispose(): void }).dispose();
         }
       });
     };
-  }, [gltf.animations, mixer, view]);
+  }, [gltf.animations, mixer, view, phase, definition.kind]);
   useFrame(({ camera }, delta) => {
     if (!mixer || !transform.current) return;
+    if (definition.kind==="tree" && (reduced?.matches || usePreferencesStore.getState().reducedMotion)) return;
     if (!live || transform.current.getWorldPosition(modelPosition).distanceToSquared(camera.position) < 90 ** 2) {
       mixer.update(Math.min(delta, .06));
     }

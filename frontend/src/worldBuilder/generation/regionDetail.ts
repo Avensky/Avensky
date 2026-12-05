@@ -3,10 +3,12 @@ import { airfieldScenery } from "./airfieldScenery.ts";
 import { alpineLandscape } from "./alpineCircuit.ts";
 import { building, downtownLots } from "./downtownBlocks.ts";
 import { excavationRun } from "./excavationProfile.ts";
+import { colliderBox } from "./excavation.ts";
+import { landSurvey } from "./landSurvey.ts";
 import { airportZ, ridgeX, ridgeZ } from "./regionalDrive.ts";
 
-export type Area="city"|"port"|"ridge"|"block";
-const bounds:Record<Exclude<Area,"block">,number[]>={city:[0,80,372,316],port:[0,airportZ,376,252],ridge:[ridgeX-120,ridgeZ+131,310,570]};
+export type Area="city"|"port"|"ridge"|"sound"|"coast"|"block";
+const bounds:Record<Exclude<Area,"block">,number[]>={sound:[-496,-361,256,147],coast:[274,-358,274,156],city:[0,80,372,316],port:[0,airportZ,376,252],ridge:[ridgeX-120,ridgeZ+131,310,570]};
 
 // Measure from the nearest edge so long districts do not pop out at their ends.
 // A wider exit band keeps a driver turning at the boundary from reloading art.
@@ -17,11 +19,64 @@ export function detailInRange(area:Area,x:number,z:number,active:boolean,block?:
 }
 
 export function districtDetail(area:Exclude<Area,"block">,objects:LayoutObject[]) {
+  if(area==="sound"){
+    const bank=objects.find(o=>o.id==="regional-land-sound");
+    if(!bank?.terrain)return [];
+    const ground=landSurvey([bank]), a=bank.yaw*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    const trees:LayoutObject[]=[];
+    // Sample the sloping interior only. The level viaduct strip stays open.
+    let seed=41;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<420;i++){
+      const u=((i%28+.2+.6*random())/28-.5)*bank.size[0];
+      const v=((Math.floor(i/28)+.2+.6*random())/15-.5)*bank.size[2];
+      const x=bank.position[0]+u*c+v*s, z=bank.position[2]-u*s+v*c;
+      const y=ground(x,z), h=8+10*random(), w=h*(.35+.1*random());
+      if(y===undefined || y<bank.position[1]+1 || Math.sin(u/21)+Math.cos(v/30)<-.9)continue;
+      trees.push(colliderBox("sound-pine-"+i,"scenic-pine",[x,y-.28,z],[w,h,w],
+        ["#224d39","#355934","#43673c"][i%3],i*137%360,false));
+    }
+    return trees;
+  }
+  if(area==="coast"){
+    // Anchor small stands to the actual shoulders so edits to the crest
+    // and waterline move the detail with the soil. Keep both tracks clear.
+    const banks=objects.filter(o=>o.terrain && ["coast-bluff","coast-tide","coast-spit","coast-basin"].includes(o.id));
+    const paths=landSurvey(objects.filter(o=>o.terrain?.trail));
+    const items:LayoutObject[]=[];
+    for(const o of banks) {
+      const {points,columns}=o.terrain!;
+      const a=o.yaw*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+      for(let i=1;i<points.length/columns-1;i++){
+        const bluff=o.id==="coast-bluff";
+        if(i<4 || (i*7)%11 < (bluff?3:6)) continue;
+        const col=columns===3?1:2+i%3;
+        const [u,y,v]=points[i*columns+col].map((n,k)=>n*o.size[k]);
+        const x=o.position[0]+u*c+v*s,z=o.position[2]-u*s+v*c;
+        const tree=bluff && i%3!==0;
+        const h=tree?7+i%6:1.5+1.14*(i%4),w=tree?h*.42:h*1.3;
+        if(paths(x,z)!==undefined || (bluff && Math.hypot(u-points[i*columns][0]*o.size[0],v-points[i*columns][2]*o.size[2])<w+2))continue;
+        items.push(colliderBox(o.id+"-prop-"+i,tree?"scenic-pine":"scenic-rock",
+          [x,o.position[1]+y-(tree ? .28 : h*.38),z],[w,h,w],
+          tree?["#445e32","#325035"][i%2]:["#8d785e","#736753","#625f56"][i%3],i*137%360,false));
+      }
+    }
+    return items;
+  }
   if(area==="ridge"){
     if(!objects.some(o=>o.id==="ridge-bank-north")) return [];
     const {terrain}=alpineLandscape({seed:41,biome:"forest",levels:1,flicker:false,openForest:true});
-    return terrain.scenery.filter(o=>o.position[0]<0 || Math.abs(o.position[2]+221)>28)
-      .map(o=>({...o,position:[o.position[0]+ridgeX,o.position[1],o.position[2]+ridgeZ] as V3}));
+    // The regional slopes use fewer columns than the standalone circuit.
+    // Plant against the actual collision triangles and leave the exits open.
+    const height=landSurvey(objects);
+    return terrain.scenery.flatMap(o=>{
+      const x=o.position[0]+ridgeX, z=o.position[2]+ridgeZ;
+      if((x>ridgeX-82 && Math.abs(z-62)<26) || (Math.abs(x-ridgeX-12)<15 && z<62))return [];
+      const y=height(x,z);
+      if(y===undefined || y < -3)return [];
+      const inset=o.piece==="scenic-rock"?o.size[1]*.35:.28;
+      return [{...o,position:[x,y-inset,z] as V3}];
+    });
   }
   const originals=area==="city"?downtownLots(41).map(building):airfieldScenery().flatMap(g=>g.items);
   const byId=new Map(originals.map(o=>[o.id,o]));

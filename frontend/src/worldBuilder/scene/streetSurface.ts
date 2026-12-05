@@ -1,3 +1,4 @@
+import { bridgeDeck, garagePart } from "./structureTrim.ts";
 import { createContext, useEffect, useMemo } from "react";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
@@ -13,7 +14,11 @@ export const deckMaterials:Record<string,readonly number[]>={
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
-  if(o.id==="park-drive" && o.piece==="road")return "asphalt";
+  if(bridgeDeck(o) || o.piece==="harbor-forecourt" || (o.piece==="exchange-ramp" &&
+    (o.id.startsWith("overlook-") || o.id.endsWith("garage-ramp"))))return "asphalt";
+  if(/^(?:plaza-\d+-)?park-drive$/.test(o.id) && o.piece==="road")return "asphalt";
+  if(o.piece==="garage-apron" || o.piece==="garage-turn" || o.piece==="garage-ramp-turn" ||
+    (o.piece==="road" && garagePart(o.id) && o.id.endsWith("-aisle")))return "asphalt";
   if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
   if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
     /^(parcel|downtown|avenue|airfield|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";

@@ -1,3 +1,4 @@
+import { fittedPier, garagePart } from "./structureTrim.ts";
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 import { excavationRun } from "../generation/excavationProfile.ts";
 import type { Family as Part } from "./transitPack.ts";
@@ -20,14 +21,14 @@ export function transitSlots(objects:LayoutObject[]){
       add("Airliner","Mesh",[0,.34454*sy-size[1]*1.68/3.9,0],[size[0]/1.7775,sy,size[2]*.6],true,180);
     }else if(piece==="moored-boat"){
       add("Yacht","Mesh",[0,size[1]*1.24,0],[size[0]*1.92,size[1]*3.25,size[2]/1.89]);
-    }else if(piece==="viaduct-pier" && id.startsWith("airfield-pier-")){
+    }else if(fittedPier(item)){
       add("Bridge","Pier",middle,size);
     }else if(id==="metro-cover" && piece==="excavated-tunnel-roof"){
       // Six contiguous bays under the original lid. Keep the guide posts,
       // working lights and road paint on their existing physical anchors.
       for(let k=0;k<6;k++)for(const node of ["Walk","Kick","Vault","Crown"])
         add("Bore",node,[0,-5.95*size[1]/1.2,(k-2.5)*size[2]/6],[size[0]/16,size[1]/1.2,size[2]/6],false);
-    }else if(/^(?:park-[bp]|garage-)\d+-/.test(id)){
+    }else if(garagePart(id)){
       if(piece==="garage-column")add("Garage","Column",middle,size);
       else if(piece==="garage-parapet" && /-edge-[WE]$/.test(id))add("Garage","Wall",middle,size);
       else if(piece==="garage-apron" && /-row-[WE]$/.test(id))add("Garage","Bays",middle,size);
@@ -37,10 +38,11 @@ export function transitSlots(objects:LayoutObject[]){
         add("Garage","Landing",middle,size);
       else if(piece==="road" && id.endsWith("-aisle")){
         add("Garage","Aisle",middle,size);
-        if(ids.has(id.replace(/aisle$/,"W-column-0")) || (id==="garage-0-aisle" && ids.has("garage-1-aisle"))){
+        const coveredPass=id.endsWith("garage-0-aisle") && ids.has(id.replace(/0-aisle$/,"1-aisle"));
+        if(ids.has(id.replace(/aisle$/,"W-column-0")) || coveredPass){
           const sx=size[0]/7.3152,sz=size[2]/43.8912;
           add("Garage","Ducts",[0,size[1],0],[sx,1,sz],false);
-          add("Garage","Ceiling",[0,size[1]+(id.startsWith("garage-")?3.72:3.68),0],[18.28*sx,.035,size[2]],false);
+          add("Garage","Ceiling",[0,size[1]+(coveredPass?3.72:3.68),0],[18.28*sx,.035,size[2]],false);
         }
       }
     }

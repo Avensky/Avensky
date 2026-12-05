@@ -4,6 +4,7 @@ import { WorldButton } from "../components/WorldEditorChrome";
 import { footprint, type V3, type WorldLayout } from "../document/layoutDocument";
 import { addScopeMembers } from "../document/layoutScopes";
 import { autoRoad, roadSurvey, type Pin } from "../generation/autoRoad";
+import type { RoadSection } from "../generation/autoStructures";
 import { addGrass, grassStyles, isGrass } from "../generation/grass";
 import { elevationLines, landSurvey } from "../generation/landSurvey";
 import { isWaterRegion } from "../generation/waterRegions";
@@ -13,11 +14,12 @@ import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import "./excavationTools.css";
 
-type Review = {base:WorldLayout; doc:WorldLayout; points?:V3[]; summary:string; unchecked?:number};
+const routeColors={Road:"#5eedda",Bridge:"#6abbff",Viaduct:"#fdbd6c",Tunnel:"#d3a2ff"};
+type Review = {base:WorldLayout; doc:WorldLayout; sections?:RoadSection[]; points?:V3[]; summary:string; unchecked?:number};
 const pin = ([x,,z]:V3):Pin=>[x,z];
 
-function SurveyPlan({base,start,end,points,width,move}:{
-  base:WorldLayout;start:Pin;end?:Pin;points?:V3[];width:number;move?:(p:Pin)=>void;
+function SurveyPlan({base,start,end,points,sections,width,move}:{
+  base:WorldLayout;start:Pin;end?:Pin;points?:V3[];sections?:RoadSection[];width:number;move?:(p:Pin)=>void;
 }) {
   const [local,zoom]=useState(false);
   const press=useRef<{id:number;x:number;z:number}|null>(null);
@@ -64,12 +66,19 @@ function SurveyPlan({base,start,end,points,width,move}:{
       {end ? <polyline points={route.join(" ")} fill="none" stroke="#5eedda" strokeWidth={3*unit}
         strokeDasharray={points?undefined:5*unit}/> :
         <circle cx={start[0]} cy={start[1]} r={width/2} fill="#abdc55" fillOpacity=".6" stroke="#e5ffc4" strokeWidth={unit}/>}
+      {sections?.map(({kind,start,end})=><polyline key={start} points={route.slice(start,end+1).join(" ")}
+        fill="none" stroke={routeColors[kind]} strokeWidth={4*unit} strokeLinejoin="round"/>)}
       {[route[0],...(end?[route.at(-1)!]:[])].map(([x,z],i)=>
         <circle key={i} cx={x} cy={z} r={5*unit} fill={i?"#ffbf55":"white"} stroke="#163446" strokeWidth={1.5*unit}/>)}
     </svg>
     {elevations.every(y=>y!==undefined) && <div className="ww-route-summary">
       <span>Height {elevations.map(y=>y!.toFixed(1)+" m").join(" → ")}</span>
       {map.lines && <span>Contours every 5 m</span>}
+    </div>}
+    {sections && <div className="ww-route-summary">
+      {Array.from(new Set(sections.map(s=>s.kind))).map(kind=>
+        <span key={kind}><span aria-hidden="true" style={{color:routeColors[kind]}}>● </span>
+          {kind} {Math.round(sections.reduce((sum,s)=>sum+(s.kind===kind?s.length:0),0))} m</span>)}
     </div>}
     {move && <WorldButton onPress={()=>zoom(!local)}>{local?"Show whole map":"Zoom to pins"}</WorldButton>}
   </>;
@@ -110,7 +119,7 @@ export function LandTools({base,grass}:{base:WorldLayout;grass:boolean}) {
       const doc=addScopeMembers(result.doc,scope??null,result.doc.objects.filter(o=>!ids.has(o.id)).map(o=>o.id));
       useLayoutStore.setState({placing:null,selected:null,view:"3d"});
       set("count" in result ? {base,doc,summary:result.count+" tufts · "+width+" m · visual cover only"} :
-        {base,doc,points:result.points,unchecked:result.uncheckedAssets,
+        {base,doc,points:result.points,sections:result.sections,unchecked:result.uncheckedAssets,
           summary:[result.style,Math.round(result.length)+" m",result.peak.toFixed(1)+"% peak grade",
             result.changed+(result.changed===1?" landform cut":" landforms cut"),
             ...(result.clearedScenery?[result.clearedScenery+" trees or rocks cleared"]:[])].join(" · ")});
@@ -141,9 +150,9 @@ export function LandTools({base,grass}:{base:WorldLayout;grass:boolean}) {
         <WorldButton selected={!exit} onPress={()=>select(false)}>Start · white</WorldButton>
         <WorldButton selected={exit} onPress={()=>select(true)}>End · gold</WorldButton>
       </div>}
-      <p className="ww-route-note">{grass?"Tap to plant a round patch. The surface keeps its existing grip.":"Tap to set a pin. Green dots mark open road ends. Place pins 48–384 m apart."}</p>
+      <p className="ww-route-note">{grass?"Tap to plant a round patch. The surface keeps its existing grip.":"Set pins 48–384 m apart. Green dots mark open ends. The survey fits bends, bridges, viaducts and tunnels to the terrain."}</p>
     </>}
-    <SurveyPlan base={base} start={start} end={grass?undefined:end} points={active?.points} width={width}
+    <SurveyPlan base={base} start={start} end={grass?undefined:end} points={active?.points} sections={active?.sections} width={width}
       move={active?undefined:p=>{move(p);if (!grass) select(true);}}/>
     {!active && <>
       {([0,1] as const).map(i=>{
