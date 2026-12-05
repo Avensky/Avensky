@@ -7,8 +7,26 @@ once, before garage upgrades. The server estimates shaft RPM from forward
 speed plus driven rotor slip, tire circumference, gear, final drive and range.
 Launch slip, idle, shift response and the limiter bound the result. The tach
 and engine voices use the same server RPM. Pedal load controls loudness and
-filtering. The idle recording remains one layer. There is no simulated
-clutch pedal, free turbine or per-model recording bank.
+filtering. The idle recording remains one layer. The clutch is assisted.
+There is no independent clutch axis, free turbine or per-model recording bank.
+
+## Selecting a transmission
+
+Road cars start in Automatic. In **Pause → Cockpit → Drive** choose **Manual**
+to hold the current ratio. Leave Park first. Select a slot on the H gate,
+tap the touch shifter, or use the [driving bindings](DRIVING_CONTROLS.md).
+The selector layout preference only sets the appearance in Automatic.
+A numbered tap in Automatic requests a temporary gear. D and switching
+back to Automatic release the ratio to the automatic shift schedule.
+
+The server checks forced forward ratios against both road speed and the
+slipping axle, including the installed final drive and reduction. A request
+above redline leaves the confirmed gear in place. Acknowledging the refused
+request prevents a subsequent light, parking or menu command from replaying it.
+On a manual forward engagement the server cuts positive throttle and eases it
+back over the configured shift duration. Brake demand stays available.
+The visual hand and pedal stroke follows confirmed gear changes independently
+of packet timing. The animation does not generate a second driving input.
 
 ## Trying a build
 

@@ -441,7 +441,9 @@ export const useInputStore = create<InputState>((set, get) => ({
       ...(stopCockpit
         ? {
             cockpit_mask: reviseCockpit(
-              cockpit,
+              // A pause release may follow a rejected selector request.
+              // Retain pending changes, but never resend a refused ratio.
+              cockpitRequestBase(inputRef.current),
               { washer: false, cruiseAction: 3 },
               4,
             ),

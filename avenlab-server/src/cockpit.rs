@@ -55,6 +55,17 @@ impl Cockpit {
     /// survives another command written before the next 60 Hz send; those
     /// commands must not quantize a partial latch to one-third detents.
     pub fn receive_with_parking(&mut self, packed: Option<u32>, parking_fraction: Option<f32>, speed: f32, traction_requested: bool) {
+        self.receive_drive(packed, parking_fraction, speed, traction_requested, |_| true);
+    }
+
+    pub fn receive_drive(
+        &mut self,
+        packed: Option<u32>,
+        parking_fraction: Option<f32>,
+        speed: f32,
+        traction_requested: bool,
+        ratio_allowed: impl FnOnce(u8) -> bool,
+    ) {
         let Some(packed) = packed else { return };
         let precise = parking_fraction.filter(|value| value.is_finite()).map(|value| value.clamp(0.0, 1.0));
         if let Some(fraction) = precise {
@@ -94,7 +105,13 @@ impl Cockpit {
         let gear = ((packed >> 7) & 15) as u8;
         let selection = (gear, automatic);
         if first || command == 2 || command == 11 || (selection != (self.gear, self.automatic) && self.rejected_gear != Some(selection)) {
-            if gear > 8 || (!automatic && gear == 8) { self.rejected = 1; self.rejected_gear = Some(selection); }
+            // Plain D asks the automatic to choose the ratio. An explicit
+            // forward tap or manual selection instead has to clear redline.
+            let forced_ratio = (1..=6).contains(&gear) && (!automatic || command == 11);
+            if gear > 8 || (!automatic && gear == 8) || (forced_ratio && !ratio_allowed(gear)) {
+                self.rejected = 1;
+                self.rejected_gear = Some(selection);
+            }
             else if (gear == 8 && speed.abs() > 0.5)
                 || (gear == 7 && speed > 0.6)
                 || (gear > 0 && gear < 7 && speed < -0.6) { self.rejected = 2; self.rejected_gear = Some(selection); }
@@ -286,6 +303,28 @@ mod tests {
     fn packet(gear:u32, automatic:bool, assist:u32, command:u32, revision:u32) -> u32 {
         (gear << 7) | ((automatic as u32) << 6) | (assist << 4) | (command << 24) | (revision << 16)
     }
+    #[test]
+    fn refused_downshift_acknowledges_the_packet_without_changing_the_ratio() {
+        let mut c = Cockpit::default();
+        c.receive(Some(packet(5, false, 0, 2, 1)), 30.0, true);
+        let denied = packet(1, false, 0, 2, 2);
+        c.receive_drive(Some(denied), Some(0.25), 30.0, true, |_| false);
+        assert_eq!(c.manual_gear(), Some(5));
+        assert_eq!((c.snapshot() >> 16) & 255, 2);
+        assert_eq!((c.snapshot() >> 28) & 3, 1);
+        assert_eq!(c.parking_force(), 0.25);
+        c.receive_drive(Some(denied), None, 2.0, true, |_| true);
+        assert_eq!(c.manual_gear(), Some(5), "no delayed shift on repeated input");
+        c.receive(Some(packet(1, false, 0, 6, 3)), 2.0, true);
+        assert_eq!(c.manual_gear(), Some(5), "lighting cannot replay a rejected selection");
+        c.receive_drive(Some(packet(1, true, 0, 11, 4)), None, 30.0, true, |_| false);
+        assert_eq!(c.take_forward_shift(), None);
+        assert_eq!(c.manual_gear(), Some(5));
+        c.receive_drive(Some(packet(1, true, 0, 2, 5)), None, 30.0, true, |_| false);
+        assert_eq!(c.manual_gear(), None, "D leaves the ratio to the automatic");
+        assert_eq!((c.snapshot() >> 28) & 3, 0);
+    }
+
     #[test] fn precise_pressure_is_continuous_and_survives_other_commands_and_released_momentary_input() {
         let mut c=Cockpit::default();
         for (index, force) in [0.012, 0.137, 0.381, 0.678, 1.0].into_iter().enumerate() {

@@ -109,7 +109,8 @@ export type RearCameraDisplay = Mesh<BufferGeometry, ShaderMaterial> & {
 };
 
 /** The exterior sensor fills the authored mirror face without an overlay. */
-export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera, reflectiveNormal?: Vector3, owner?: Object3D) {
+export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera, reflectiveNormal?: Vector3, owner?: Object3D,
+  sideBudget?: object) {
   if (!source.parent) return;
   const plane = facePlane(source.geometry);
   if (!plane) return;
@@ -122,7 +123,9 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   const bounds = geometry.boundingBox!, size = bounds.getSize(new Vector3());
   const textureMatrix = new Matrix4().set(1 / size.x, 0, 0, -bounds.min.x / size.x,
     0, 1 / size.y, 0, -bounds.min.y / size.y, 0, 0, 1, 0, 0, 0, 0, 1);
-  const target = new WebGLRenderTarget(512, 160, { samples: 0, type: HalfFloatType });
+  const normalSize = sideBudget ? { width: 256, height: 192 } : { width: 512, height: 160 };
+  const compactSize = sideBudget ? { width: 160, height: 120 } : { width: 384, height: 120 };
+  const target = new WebGLRenderTarget(normalSize.width, normalSize.height, { samples: 0, type: HalfFloatType });
   const material = new ShaderMaterial({ name: "physical-rear-camera-display",
     uniforms: { tDiffuse: { value: target.texture }, textureMatrix: { value: textureMatrix } },
     vertexShader: `
@@ -162,7 +165,7 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   let frame: RearViewFrame = { active: false, elapsedSeconds: 0, compact: false, eye: [0, 0, 0] };
   let compact = false, disposed = false;
   const viewport = new Vector4(), scissor = new Vector4();
-  const pixels = { width: 512, height: 160 };
+  let pixels = normalSize;
   mirror.onBeforeRender = function (renderer: WebGLRenderer, scene: Scene) {
     if (!frame.active || disposed) return;
     const previousTarget = renderer.getRenderTarget();
@@ -203,14 +206,15 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       renderer.setRenderTarget(previousTarget, cubeFace, mipLevel);
     }
   };
-  gatePlanarReflectionCapture(mirror, () => frame.elapsedSeconds, 1 / 20, () => frame.active && !disposed);
+  gatePlanarReflectionCapture(mirror, () => frame.elapsedSeconds, sideBudget ? 1 / 15 : 1 / 20,
+    () => frame.active && !disposed, sideBudget);
   return {
     mirror, source, camera,
     update(next: RearViewFrame) {
       if (disposed) return;
       if (compact !== next.compact || next.active !== frame.active) mirror.forceUpdate = true;
       compact = next.compact; frame = next;
-      pixels.width = compact ? 384 : 512; pixels.height = compact ? 120 : 160;
+      pixels = compact ? compactSize : normalSize;
       camera.updateWorldMatrix(true, false);
       // The actual remote fleet consumes this same view/pixel budget before
       // capture; rear traffic cannot be culled solely by the forward view.

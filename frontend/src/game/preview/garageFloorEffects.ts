@@ -1,11 +1,11 @@
 import type { Reflector } from "three/addons/objects/Reflector.js";
-import type { Scene, ShaderMaterial } from "three";
+import type { ShaderMaterial } from "three";
 import type { GarageEffects } from "../../store/preferences/garageEffects";
 
 let capturingReflection = false;
 type PlanarCaptureSurface = Pick<Reflector, "onBeforeRender" | "matrixWorld"> & { forceUpdate?: boolean };
 type ReflectionFrame = { time: number; used: boolean; priority?: PlanarCaptureSurface; waiting?: PlanarCaptureSurface };
-const reflectionFrames = new WeakMap<Scene, ReflectionFrame>();
+const reflectionFrames = new WeakMap<object, ReflectionFrame>();
 
 /** Keep tiles and safety stripes when mirrors are off, and skip their capture. */
 export function configureGarageFloor(
@@ -21,7 +21,7 @@ export function configureGarageFloor(
   material.uniforms.reflectionBlur.value = settings.reflectionBlur;
 }
 
-export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true) {
+export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true, budget?: object) {
   const capture = reflector.onBeforeRender;
   let capturedAt = -Infinity;
   reflector.onBeforeRender = function (...args) {
@@ -41,10 +41,13 @@ export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, ela
       // Match Reflector's back-face test so an unseen mirror cannot claim a pass.
       if (!reflector.forceUpdate &&
         (plane[12] - eye[12]) * plane[8] + (plane[13] - eye[13]) * plane[9] + (plane[14] - eye[14]) * plane[10] > 0) return;
-      frame = reflectionFrames.get(scene);
+      // A pair of side displays can share a budget without taking the center
+      // mirror's pass. All budgets still share the recursion guard above.
+      const key = budget ?? scene;
+      frame = reflectionFrames.get(key);
       if (!frame) {
         frame = { time: now, used: false };
-        reflectionFrames.set(scene, frame);
+        reflectionFrames.set(key, frame);
       } else if (frame.time !== now) {
         // A due mirror that lost the last frame goes first once. This lets
         // both mirrors advance even below their target refresh rates.
@@ -53,11 +56,14 @@ export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, ela
         frame.used = false;
         frame.time = now;
       }
-      if (frame.used) {
+      // A newly exposed side display has no valid image to reuse. Prime it
+      // immediately, even if both mirrors just entered an unusually wide view.
+      const prime = budget && reflector.forceUpdate;
+      if (frame.used && !prime) {
         frame.waiting ??= reflector;
         return;
       }
-      if (frame.priority && frame.priority !== reflector) return;
+      if (frame.priority && frame.priority !== reflector && !prime) return;
     }
     capturingReflection = true;
     try {

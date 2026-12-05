@@ -157,6 +157,20 @@ test("camera placement controls support precise range, step and keyboard edits w
       await click("Decrease field of view"); assert.equal(profile.fov, 83);
       assert.equal(field("Field of view").getAttribute("aria-valuenow"), "83");
     });
+    await t.test("field of view stays first and editable across the placement tabs", async () => {
+      for (const tab of ["Position", "Framing", "Aim"]) {
+        await click(tab);
+        const fov = field("Field of view");
+        assert.equal(document.querySelector("input"), fov);
+        assert.equal(document.querySelectorAll('input[aria-label="Field of view"]').length, 1);
+        await key("Field of view", "ArrowRight");
+      }
+      assert.equal(profile.fov, 73);
+      await act(async () => { disabled = true; render(); });
+      assert(field("Field of view").disabled);
+      await click("Increase field of view");
+      assert.equal(profile.fov, 73);
+    });
     await t.test("keyboard edits respect angle steps and bounds without reaching the parent", async () => {
       await key("Look left / right", "ArrowRight"); assert.equal(profile.yaw, 1);
       await key("Look left / right", "ArrowLeft"); assert.equal(profile.yaw, 0);

@@ -237,6 +237,7 @@ test("cockpit requests use one packed input field and preserve menu/input owners
     input.getState().setInput({ cockpit_mask: undefined });
     network.getState().setConnected(true);
     network.getState().setPlayerId("me");
+    network.setState({ room_id: 7 });
     configs.getState().receive("me", calibrated);
     network.getState().setSnapshot(
       {
@@ -380,6 +381,9 @@ test("cockpit requests use one packed input field and preserve menu/input owners
           );
           updateVehicleTelemetry();
         });
+        await act(async () => routeMenuAction("next_tab"));
+        assert.equal(ui.getState().cockpitTab, "camera");
+        assert.ok(button("Field of view"), "field of view is reachable on entering Camera");
         await act(async () => routeMenuAction("next_tab"));
         assert.equal(ui.getState().cockpitTab, "lights");
         await act(async () => button("Lights high").click());

@@ -63,7 +63,9 @@ test("wheel and console share authoritative packed controls without additional s
     );
     const { ClimatePanel } = await load("ui/Cockpit/ClimatePanel.tsx"),
       { GearSelector } = await load("ui/Cockpit/MechanicalControls.tsx");
-    const { stepManualGear } = await load("controls/drivetrainActions.ts");
+    const {
+      stepManualGear, setTransmissionMode, selectDriveGear, supportsManualTransmission,
+    } = await load("controls/drivetrainActions.ts");
     const calibration = {
       max_speed: 70,
       hud: {
@@ -291,7 +293,8 @@ test("wheel and console share authoritative packed controls without additional s
     await t.test(
       "stalk gestures separate blinkers, light rotation, single wipe, washer and cruise",
       async () => {
-        await render(h(Steering));
+        const { WipersPanel } = await load("ui/Cockpit/panels/WipersPanel.tsx");
+        await render(h("div", null, h(Steering), h(WipersPanel)));
         await act(async () =>
           input.getState().setInput({ cockpit_mask: undefined }),
         );
@@ -320,8 +323,12 @@ test("wheel and console share authoritative packed controls without additional s
           1,
         );
         await key(right, "ArrowDown");
+        assert.equal((input.getState().input.cockpit_mask >>> 24) & 15, 7);
+        assert.equal(unpackCockpit(input.getState().input.cockpit_mask).wipers, 1);
+        await key(right, "ArrowUp");
         assert.equal((input.getState().input.cockpit_mask >>> 24) & 15, 10);
-        await key(right, "ArrowUp", true);
+        assert.equal(unpackCockpit(input.getState().input.cockpit_mask).washer, false);
+        await key("Hold to wash windshield", "Enter", true);
         assert.equal(
           unpackCockpit(input.getState().input.cockpit_mask).washer,
           true,
@@ -501,6 +508,97 @@ test("wheel and console share authoritative packed controls without additional s
       },
     );
     await t.test(
+      "manual holds the live ratio, respects a rejected shift and releases to automatic",
+      async () => {
+        await render(null);
+        const word = () => input.getState().input.cockpit_mask;
+        const selector = () => unpackCockpit(word());
+        const command = () => (word() >>> 24) & 15;
+        assert.equal(supportsManualTransmission("brz"), true);
+        assert.equal(supportsManualTransmission("toyota-gt86"), true);
+        assert.equal(supportsManualTransmission("supra"), true);
+        assert.equal(supportsManualTransmission("louisiana"), false);
+        assert.equal(supportsManualTransmission("unknown"), false);
+        input.getState().setInput({ cockpit_mask: undefined });
+        await publish({ gear: 4, cockpit_mask: 192 });
+        assert.equal(setTransmissionMode("automatic"), true);
+        assert.equal(word(), undefined, "already automatic on spawn");
+        input.getState().setCockpit({ lights: 3 }, 6);
+        assert.equal(setTransmissionMode("manual"), true);
+        assert.equal(selector().gear, 4, "capture the actual ratio, not D's wire value");
+        assert.equal(selector().lights, 3);
+        assert.equal(selector().automatic, false);
+        assert.equal(command(), 2);
+        await publish({ cockpit_mask: word() & 0xc0ffffff });
+        stepManualGear(-1);
+        assert.equal(selector().gear, 3);
+        assert.equal(selector().automatic, false);
+        assert.equal(command(), 2);
+        // Server acknowledged this revision, kept fourth, and set rejection 1.
+        await publish({ cockpit_mask: ((word() & 0xc0fff87f) | (4 << 7) | (1 << 28)) >>> 0 });
+        stepManualGear(1);
+        assert.equal(selector().gear, 5, "step from the confirmed gear");
+        stepManualGear(1);
+        assert.equal(selector().gear, 6, "accumulate two taps between snapshots");
+        selectDriveGear(1);
+        for (const [step, gear] of [[-1, 0], [-1, 7], [1, 0], [1, 1]]) {
+          assert.equal(stepManualGear(step), true);
+          assert.equal(selector().gear, gear);
+          assert.equal(selector().automatic, false);
+          assert.equal(command(), 2);
+        }
+        assert.equal(setTransmissionMode("automatic"), true);
+        assert.equal(selector().automatic, true);
+        assert.equal(command(), 2);
+        selectDriveGear(3);
+        assert.equal(command(), 11, "an automatic H-gate tap is temporary");
+        selectDriveGear(1, true);
+        assert.equal(command(), 2, "D releases the ratio");
+        selectDriveGear(8, true);
+        assert.equal(setTransmissionMode("manual"), false, "Park must remain parked");
+        input.getState().setInput({ cockpit_mask: undefined });
+        await publish({ gear: 1, cockpit_mask: 192 });
+      },
+    );
+    await t.test(
+      "pause and resume carry the selector on the wire without stale throttle or rejected ratios",
+      async () => {
+        const { encodePackedInput } = await load("net/packedInput.ts");
+        const packet = () => new DataView(encodePackedInput(input.getState().input));
+        const selector = () => unpackCockpit(packet().getUint32(32, true));
+        input.getState().setInput({ throttle: 0.9, cockpit_mask: undefined });
+        await publish({ gear: 4, cockpit_mask: 192 });
+        try {
+          ui.setState({ overlay: "pause" });
+          assert.equal(packet().getFloat32(12, true), 0);
+          assert.equal(packet().getFloat32(20, true), 1);
+          assert.equal(setTransmissionMode("manual"), true);
+          assert.equal(packet().getUint8(3) & 1, 1);
+          assert.equal(selector().automatic, false);
+          assert.equal(selector().gear, 4);
+          ui.setState({ overlay: null });
+          assert.equal(packet().getFloat32(12, true), 0);
+          assert.equal(packet().getFloat32(20, true), 0);
+          assert.equal(selector().automatic, false);
+          assert.equal(selector().gear, 4);
+          await publish({ cockpit_mask: packet().getUint32(32, true) & 0xc0ff3fff });
+          selectDriveGear(1);
+          const denied = packet().getUint32(32, true);
+          await publish({ cockpit_mask: ((denied & 0xc0ff387f) | (4 << 7) | (1 << 28)) >>> 0 });
+          ui.setState({ overlay: "pause" });
+          assert.equal(selector().gear, 4, "a rejected downshift stays rejected");
+          assert.equal(setTransmissionMode("automatic"), true);
+          ui.setState({ overlay: null });
+          assert.equal(selector().automatic, true);
+          assert.equal(packet().getFloat32(12, true), 0);
+        } finally {
+          ui.setState({ overlay: null });
+          input.getState().setInput({ cockpit_mask: undefined });
+          await publish({ gear: 1, cockpit_mask: 192 });
+        }
+      },
+    );
+    await t.test(
       "assisted shifts and console applications use the shared stores and routing",
       async () => {
         await act(async () => {
@@ -526,7 +624,8 @@ test("wheel and console share authoritative packed controls without additional s
         await act(async () =>
           document.querySelector('[aria-label="Toggle missions"]').click(),
         );
-        assert.ok(document.querySelector('[aria-label="Mission radio apps"]'));
+        assert.equal(by("Toggle missions").getAttribute("aria-expanded"), "true");
+        assert.ok(by("Mission list"));
         assert.equal(
           [...document.querySelectorAll("button")].some(
             (b) => b.textContent === "VEHICLES",
@@ -594,6 +693,8 @@ test("wheel and console share authoritative packed controls without additional s
             2,
           );
           const word = input.getState().input.cockpit_mask;
+          assert.equal(unpackCockpit(word).automatic, false);
+          assert.equal((word >>> 24) & 15, 2);
           await poll();
           assert.equal(input.getState().input.cockpit_mask, word);
           await press(0, false);

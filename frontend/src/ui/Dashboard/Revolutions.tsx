@@ -1,17 +1,16 @@
 import { memo, useMemo } from "react";
 import { GaugeDisc, Hub, Needle, ScaleMarks } from "./Gauge";
-import { arcPath, linearTicks } from "./gaugeGeometry";
+import { arcPath, rpmAngle, rpmFaceMax, rpmTicks, RPM_START as start, RPM_END as end } from "./gaugeGeometry";
 import type { DisplayPower } from "./dashboardModel";
 import { RpmLights } from "./InstrumentLights";
 import { GearClock } from "../Cockpit/CabinClock";
 
-const start = 3 * Math.PI / 4, end = 2 * Math.PI - Math.PI / 36;
 const RpmFace = memo(function RpmFace({ max, redline }: { max: number; redline: number }) {
-  const ticks = useMemo(() => linearTicks(max / 1000, .25, 1, value => start + value * 1000 / max * (end - start)), [max]);
+  const ticks = useMemo(() => rpmTicks(max), [max]);
   return <g className="revolutions-face">
     <GaugeDisc />
     <path d={arcPath(100, 100, 77, start - .13, end + .13)} stroke="#f1f0e8" strokeWidth="36" fill="none" />
-    <path d={arcPath(100, 100, 90, start + Math.min(1, redline / max) * (end - start), end)} stroke="#bb2927" strokeWidth="7" fill="none" />
+    <path d={arcPath(100, 100, 90, rpmAngle(redline, max), end)} stroke="#bb2927" strokeWidth="7" fill="none" />
     <ScaleMarks ticks={ticks} radius={94} labelRadius={74} dark redline={redline / 1000} />
     <text x="100" y="56" className="gauge-rpm-unit">RPMx1000</text>
   </g>;
@@ -44,14 +43,13 @@ export default memo(function Revolutions({ rpm, gear, maxRpm, redlineRpm, speed,
   rpm: number | null; gear: number | null; maxRpm: number; redlineRpm: number; speed: number | null;
   unit: "MPH" | "KM/H"; power: DisplayPower; vehicleMask: number; clusterMask: number | null; park: boolean;
 }) {
-  const max = Math.max(1000, Math.ceil(maxRpm / 500) * 500);
-  const ratio = Math.max(0, Math.min(1, (rpm ?? 0) / max));
+  const max = rpmFaceMax(maxRpm);
   return <div className="revolutions-wrapper" role="meter" aria-label="Engine RPM" aria-valuemin={0} aria-valuemax={max}
     aria-valuenow={rpm ?? undefined} aria-valuetext={rpm === null ? "Unavailable" : `${rpm} RPM`}>
     <svg viewBox="0 0 200 200" aria-hidden="true">
       <RpmFace max={max} redline={redlineRpm} />
       <DigitalReadouts gear={gear} speed={speed} unit={unit} power={power} park={park} />
-      <Needle angle={start + ratio * (end - start)} visible={rpm !== null} x={100} y={100} length={87} /><Hub x={100} y={100} />
+      <Needle angle={rpmAngle(rpm ?? 0, max)} visible={rpm !== null} x={100} y={100} length={87} /><Hub x={100} y={100} />
     </svg>
     <RpmLights vehicleMask={vehicleMask} clusterMask={clusterMask} />
   </div>;
