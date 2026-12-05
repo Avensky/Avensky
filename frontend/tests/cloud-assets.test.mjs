@@ -74,6 +74,27 @@ test("the seven departure clips resolve through the private release gateway", ()
   }
 });
 
+test("the 95 World Builder evaluation models are addressable in the private staging release", () => {
+  const release = stagingRelease();
+  const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
+  const prefix = "/models/staging-evaluation/";
+  const runtime = { id: release.id, paths: release.assets };
+  assert.equal(catalog.length, 95);
+  assert.equal(new Set(catalog.map(item => item.url)).size, 95);
+  assert.deepEqual(
+    Object.keys(release.assets).filter(url => url.startsWith(prefix)).sort(),
+    catalog.map(item => item.url).sort(),
+  );
+  for (const { url, sha256, size } of catalog) {
+    assert.deepEqual(release.assets[url], { sha256, size });
+    assert.equal(resolveAssetUrl(url, runtime), "/__staging-assets/" + release.id + url);
+  }
+  const treeTiers = catalog.filter(model => model.family === "Animated trees");
+  assert.equal(treeTiers.length, 84);
+  assert.equal(new Set(treeTiers.filter(model => model.lod === 0).map(model => model.label)).size, 30);
+  assert.equal(new Set(treeTiers.map(model => model.label + "/" + model.lod)).size, 84);
+});
+
 test("private asset catalogs accept both mapping and list formats without per-pack flags", () => {
   const first = { "/models/a.glb": { sha256: "a".repeat(64), size: 42 } };
   const second = [{ id: "foo", url: "/models/b.glb", sha256: "b".repeat(64), size: 80 }];
