@@ -144,15 +144,20 @@ impl PhysicsWorld {
         let front_z = config.front_axle_z;
         let rear_z = config.rear_axle_z;
 
-        let make_wheel = |x, z, drive, steer, id| {
+        let make_wheel = |x, z, drive, steer, id: WheelId| {
+            // The same static sag needs stiffer springs on the heavier axle.
+            // Damper coefficient scales linearly with supported mass at fixed sag.
+            let share = config.pickup.map_or(1., |p| {
+                if id.is_front() { 2. * p.empty_front } else { 2. * (1. - p.empty_front) }
+            });
             Wheel::new(WheelConfig {
                 id,
                 offset: point![x, config.wheel_y, z],
                 rest_length: config.suspension_rest_length,
                 max_length: config.suspension_max_length,
                 radius: config.wheel_radius,
-                stiffness,
-                damping,
+                stiffness: stiffness * share,
+                damping: damping * share,
                 drive,
                 steer,
             })
@@ -228,6 +233,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     ackermann: 0.80,
 
     // Suspension
+    pickup: None,
     damper_scale: [1.; 2],
     suspension_rest_length: 0.18,
     suspension_max_length: 0.12,
@@ -355,7 +361,13 @@ pub const LAND_CRUISER: VehicleConfig = VehicleConfig {
 // tracked pivot steering, the Vanguard cannon, scope or directional barrier.
 pub const SIERRA: VehicleConfig = VehicleConfig {
     differential: Differential::AllWheel { preload_nm: 100., power_lock: 0.42, center_lock: 0.5 },
-    suspension_max_length: 0.165, suspension_sag: 0.110, suspension_damping_ratio: 0.90,
+    // Gameplay targets for the empty bed. Preserve the nominal mount height
+    // while giving the chassis another 40 mm of travel over sharp crests.
+    pickup: Some(crate::vehicle_state::Pickup { empty_front: 0.54, helper_rate: 0.65 }),
+    suspension_rest_length: 0.140, suspension_max_length: 0.205,
+    suspension_sag: 0.110, suspension_damping_ratio: 0.90,
+    max_steer_angle: 0.66, ackermann: 0.92,
+    arb_front: 23_000., arb_rear: 13_000.,
     chassis_com_offset: [0., 0.105, 0.],
     all_terrain_tires: true,
     hull_hp: 900.0, mass: 2650.0, engine_force: 15_720.0, brake_force: 14100.0,
@@ -434,6 +446,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     ackermann: 0.85,
 
     // Suspension
+    pickup: None,
     damper_scale: [1.; 2],
     suspension_rest_length: 0.20,
     suspension_max_length: 0.14,
@@ -491,6 +504,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     ackermann: 0.0,
 
     // Suspension
+    pickup: None,
     damper_scale: [1.; 2],
     suspension_rest_length: 0.30,
     suspension_max_length: 0.50,
@@ -576,7 +590,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
                 "drive": drive, "diff": diff, "at": c.all_terrain_tires,
                 "mu": c.mu_base, "damping": c.suspension_damping_ratio,
                 "sag": (1000. * c.suspension_sag).round() as u16,
-                "front": (-100. * c.rear_axle_z / c.wheelbase()).round() as u8,
+                "front": (100. * (c.mass_properties().local_com.z - c.rear_axle_z) / c.wheelbase()).round() as u8,
                 "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_com_offset[1] - c.chassis_half_extents[1])).round() as u16,
             }));
         }

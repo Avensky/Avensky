@@ -203,7 +203,7 @@ Dry burnout smoke uses the existing tire spray buffer. Require a grounded, serve
 
 ## Automatic four-wheel drive (0.1.6)
 
-The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on firm ground. When any loaded tire supports at least 100 N on authored sand, mud, grass or dirt, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
+The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on flat firm ground. When any loaded tire supports at least 100 N on authored sand, mud, grass or dirt, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive unless the Sierra hill setting below is active. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
 
 The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) starts at 50/50. It redistributes drive when both wheels on one axle are saturated and both opposite wheels have grip. Each axle then applies limited slip. The transfer case uses an efficiency of 0.87 under drive to account for additional losses. These are gameplay settings. Engine ratings and maximum speed are unchanged.
 
@@ -214,6 +214,8 @@ The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) sta
 | Sierra | 100 Nm | 42% | 75% |
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- trail_drive tire_fitment harbor_trail --nocapture`. Compare three seconds of full throttle with the same vehicle, tires and engine using rear drive. The Harbor test starts the Sierra straddling the sand boundary and drives across the mud seam. Check for steering or throttle jolts on repeated edge crossings with a controller and phone. Engagement is immediate and has no driver switch or rigid axle lock.
+
+These flat launch measurements predate the Sierra suspension update.
 
 | Three-second distance | Firm, both | Sand, rear → auto | Mud, rear → auto | Grass, rear → auto | Dirt, rear → auto |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -227,7 +229,7 @@ Grass and packed dirt reduce drive and lateral grip per loaded wheel. Rolling re
 
 Generate Alpine Circuit or Mountain Pass to get dirt in the desert biome and grass elsewhere. Lake Aster and River Valley have grassy hillsides. World Builder also offers Grass verge and Packed dirt under Terrain. Match the top to road height and place it beside the running surface. Terrain cuts and district joins preserve the optional grid surface. Older untagged grids remain firm until regenerated or edited. Paint colors have no effect on grip. Tunnel lining, road decks and storm route selection keep their original behavior.
 
-The FR-S keeps 65 mm of static sag, 120 mm travel and 1.05 damping ratio. The three trail setups have 110 mm sag, 165 mm travel and 0.90 damping ratio. The extra 45 mm of travel matches the change in sag to preserve wheel centers. The collision boxes move up by 65 mm on the Fortuner, 110 mm on the Land Cruiser and 105 mm on the Sierra. Their handling center of mass stays fixed. Nominal clearance refers to the collision box at rest. Check loaded clearance on crests and low garage entries in a live vehicle.
+The FR-S keeps 65 mm of static sag, 120 mm travel and 1.05 damping ratio. All three trail setups target 110 mm sag and 0.90 damping. The Fortuner and Land Cruiser have 165 mm travel. The Sierra has 205 mm with a 40 mm shorter rest length to preserve nominal ride height. The collision boxes move up by 65 mm on the Fortuner, 110 mm on the Land Cruiser and 105 mm on the Sierra. These clearance offsets leave the handling center of mass height unchanged. Nominal clearance refers to the collision box at rest. Check loaded clearance on crests and low garage entries in a live vehicle.
 
 ### Garage contract
 
@@ -244,3 +246,19 @@ Under Garage → Upgrades → Chassis, choose Stock, Circuit or Rally, then adju
 The server applies the bounded offsets to its configured default. Spring rate changes use inverse sag and compensate the rest length to keep ride height independent. Height changes move the chassis and its mass center together. Downward strut travel uses compression damping and upward body motion uses rebound. The shared suspension solver supplies the signed road-normal velocity and bump stop. The garage displays nominal clearance and sag relative to factory values. Damping ratio is the base value before the two directional adjustments. Validate crests, repeated curbs, low garage ceilings and controller input on a device before widening the tuning range.
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- frs_grade_cost frs_steers_up garage_dampers garage_ride ride_adjustments --nocapture`. Run `node --test tests/hero-hold-ui.test.mjs tests/session-recovery.test.mjs` from frontend.
+
+## Sierra pickup handling
+
+The empty truck targets 54% front and 46% rear. The garage estimates this from the resolved center of mass and axle locations. The front and rear spring and damping coefficients scale with each axle's share so both ends settle evenly. The rear helper springs add quadratic support beyond 15% of the travel remaining after sag. Steering allows full lock through 4 m/s and tapers to 70% by 21 m/s. These are gameplay settings.
+
+On firm climbs, three or more loaded contacts and a mean forward slope component of 0.08 (about 8% uphill) engage both axles. Engagement holds down to 0.05 to avoid toggling on uneven roads. Loose surfaces still engage independently. The existing transfer loss applies and engine output and tire grip settings are unchanged.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ trail_drive garage_matches harbor_trail --nocapture`. The controlled course uses a 60 mm one-sided bump at 8 m/s and a 12% uphill launch followed by steering. Compare the Land Cruiser and FR-S and verify recovery on all four tires. The 600 kg bed mass is a test fixture only. Validate curb strikes, ramp transitions, countersteering and parking on a phone and controller.
+
+### Next truck milestones in priority order
+
+1. Connect delivery pickup and drop-off to server-owned cargo mass, position and inertia. Test braking, axle loads, steering and climbs empty and loaded. Prevent duplicate loads across reconnect, vehicle swaps and respawn.
+2. Model rear axle articulation and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Add soft-ground sinkage alongside the existing sand and mud grip.
+3. Add selectable 2H, Auto, 4H and 4L with safe shift conditions and optional differential locks. Use the existing low-range reduction and verify tight turns on pavement.
+4. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
+5. Add trailers with hitch forces, tongue load, trailer braking, sway and reverse maneuvers. Test detachment and multiplayer recovery.

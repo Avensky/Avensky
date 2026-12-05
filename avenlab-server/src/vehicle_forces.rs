@@ -239,7 +239,11 @@ impl PhysicsWorld {
 
             let cfg = steering_config(vehicle);
             let guard_steering=if guarding {(1.0/(1.0+longitudinal_speed.abs()/120.0)).max(0.75)}else{1.0};
-            let target = if vehicle.config.tracked {0.0}else{steer_input * cfg.max_steer_angle*guard_steering};
+            // Full lock for parking a long wheelbase, progressively less at speed.
+            let lock = if vehicle.config.pickup.is_some() {
+                1. - 0.30 * ((longitudinal_speed.abs() - 4.) / 17.).clamp(0., 1.)
+            } else { 1. };
+            let target = if vehicle.config.tracked {0.0}else{steer_input * cfg.max_steer_angle*guard_steering*lock};
             // One active steering strategy: a 0.10 s exponential response.
             // The legacy torque rack is not called. Ackermann below is geometry,
             // not another smoothing pass; positive input turns toward local -X.
@@ -295,6 +299,17 @@ impl PhysicsWorld {
                     ) / alignment;
                     let stop = (contact.normal_force - support(1.)).max(0.);
                     contact.normal_force = (support(scale) + stop).min(2.2 * fz_ref);
+                }
+
+                if let Some(pickup) = vehicle.config.pickup.filter(|_| !id.is_front()) {
+                    // Rear helpers engage progressively past laden sag. Feed
+                    // the result through ARB, contact grip and suspension once.
+                    let sag = vehicle.config.suspension_sag;
+                    let travel = (vehicle.config.suspension_max_length - sag).max(0.001);
+                    let extra = (contact.compression - sag - travel * 0.15).max(0.);
+                    let alignment = (body_ro.rotation() * Vector::y()).dot(&contact.ground_normal).max(0.35);
+                    let helper = wheel.stiffness * pickup.helper_rate * extra * extra / (travel * alignment);
+                    contact.normal_force = (contact.normal_force + helper).min(2.2 * fz_ref);
                 }
 
                 // Use the existing suspension hit to follow the moving deck at the wheel.
@@ -456,19 +471,35 @@ impl PhysicsWorld {
                     && matches!(contact.wheel,WheelId::RL|WheelId::RR) {contact.mu_lat*=0.75;}
             }
 
+            // Sample the road under load, independent of pitch under power.
+            let mut support = 0;
+            let mut slope = 0.;
+            for patch in &contacts {
+                if patch.grounded && patch.normal_force > 100. {
+                    slope += patch.forward[1];
+                    support += 1;
+                }
+            }
+            vehicle.powertrain.grade = if support >= 2 { slope / support as f32 } else { 0. };
             // Automatic transfer case. Use the same loaded contacts for drive
             // selection, traction control, wheel telemetry and torque division.
             let mut differential = vehicle.config.differential;
             if matches!(differential, Differential::AllWheel { .. }) {
                 let trail = contacts.iter().any(|p| p.grounded && p.normal_force >= 100.
                     && !matches!(surfaces[p.wheel.index()], Surface::Firm));
+                // Share climbing torque across both axles on steep pavement.
+                // Keep the case engaged across small grade fluctuations.
+                let engaged = wheels.iter().any(|w| w.drive && w.steer);
+                let climbing = vehicle.config.pickup.is_some() && support >= 3
+                    && vehicle.powertrain.grade >= if engaged { 0.05 } else { 0.08 };
+                let four_wheel = trail || climbing;
                 for wheel in wheels.iter_mut() {
-                    wheel.drive = trail || !WheelId::from_debug(&wheel.debug_id).is_front();
+                    wheel.drive = four_wheel || !WheelId::from_debug(&wheel.debug_id).is_front();
                 }
                 for patch in &mut contacts {
-                    patch.drive = trail || !patch.wheel.is_front();
+                    patch.drive = four_wheel || !patch.wheel.is_front();
                 }
-                if !trail { differential = Differential::Open; }
+                if !four_wheel { differential = Differential::Open; }
             }
 
             // Account for the additional driven axle and transfer case under
@@ -489,17 +520,7 @@ impl PhysicsWorld {
                 base_front_bias: 0.66, bias_gain: 0.25,
                 wheelbase: vehicle.config.wheelbase(), mu_base: vehicle.config.mu_base,
             };
-            // Sample the road under load, independent of pitch under power.
             let power = &mut vehicle.powertrain;
-            let mut support = 0;
-            let mut slope = 0.;
-            for patch in &contacts {
-                if patch.grounded && patch.normal_force > 100. {
-                    slope += patch.forward[1];
-                    support += 1;
-                }
-            }
-            power.grade = if support >= 2 { slope / support as f32 } else { 0. };
             let eligible = !disabled && !vehicle.config.tracked && power.running && power.gear > 0;
             let forward_ready = !disabled && !vehicle.config.tracked && power.running
                 && power.gear >= 0 && power.manual_gear != Some(0);
@@ -983,3 +1004,7 @@ mod skid_effect_tests {
 #[cfg(test)]
 #[path = "road_assists_test.rs"]
 mod road_assists_test;
+
+#[cfg(test)]
+#[path = "pickup_test.rs"]
+mod pickup_test;
