@@ -54,3 +54,27 @@ test('clips and unions MakeCurrent on the first flow’s exact GPU-service desti
     unionMs: 0.238, longestOverlapMs: 0.1, threadCpuUpperMs: 0.023 });
   assert.equal(analyze(batch()).firstBatchMakeCurrent.status, 'no-make-current-events-on-service-thread');
 });
+
+test('finds earlier same-context receipts during the changed batch wait and attributes separately numbered scene callbacks', () => {
+  const window = (render, from, to) => [
+    { name: 'orbit:cold:frame:' + render, pid: 1, tid: 2, ts: from },
+    { name: 'orbit:cold:frame:' + render + ':return', pid: 1, tid: 2, ts: to }];
+  const raw = [
+    ...batch(), ...batch(8, 110, 1300), ...batch(9, 145, 1400), ...batch(10, 310, 1500),
+    ...batch(11, 550, 1600), // earlier than changed, outside marked renders
+    ...batch(12, 340, 1700, 123, '.WebGL-other'), ...batch(13, 350, 1800).filter(e => e.ph !== 's'),
+    ...batch(14, 450, 700), ...batch(15, 600, 410000),
+  ];
+  const marked = [...marks, ...window(17, 100, 200), ...window(18, 300, 500)];
+  const result = analyze(raw, marked).firstBatchPriorWork;
+  assert.deepEqual(result, { earlierClientBatches: 4, observedEarlierSceneWindows: 2,
+    earlierSceneBatches: 3, distinctEarlierSceneRenders: 2, batchesByEarlierScene: { 'orbit:cold:frame:17': 2, 'orbit:cold:frame:18': 1 },
+    latestReceiptAfterRenderMarkMs: .6, latestReceiptBeforeChangedReceiptMs: 398.4 });
+  const unbounded = analyze(raw, marks).firstBatchPriorWork;
+  assert.equal(unbounded.earlierClientBatches, 4);
+  assert.equal(unbounded.earlierSceneBatches, null);
+  assert.equal(unbounded.distinctEarlierSceneRenders, null);
+  const overlapping = analyze(raw, [...marked, ...window(16, 100, 180)]).firstBatchPriorWork;
+  assert.equal(overlapping.earlierClientBatches, 4);
+  assert.equal(overlapping.earlierSceneBatches, 1);
+});

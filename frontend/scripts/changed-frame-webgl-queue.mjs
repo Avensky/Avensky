@@ -55,6 +55,45 @@ function contextSwitchCoverage(events, start, finish) {
     longestOverlapMs: ms(longest), threadCpuUpperMs: Number.isFinite(cpuUpper) ? ms(cpuUpper) : null };
 }
 
+// Native start/return pairs are present only in the dedicated frame audit.
+function earlierRenderWindows(byMark, begin) {
+  const target = /^(.+:frame:)(\d+)$/.exec(begin.name);
+  const windows = [];
+  if (!target) return windows;
+  for (const [name, entries] of byMark) {
+    const scene = /^(.+:frame:)(\d+)$/.exec(name);
+    if (!scene || scene[1] !== target[1] || Number(scene[2]) >= Number(target[2])) continue;
+    const from = only(entries), to = only(byMark.get(name + ':return') ?? []);
+    if (from && to && sameThread(from, begin) && sameThread(to, begin) && from.ts < to.ts && to.ts <= begin.ts)
+      windows.push({ ...from, dur: to.ts - from.ts });
+  }
+  return windows;
+}
+
+function priorWork(begin, first, finishes, windows, resolveFinish) {
+  const byScene = new Map();
+  let earlierClientBatches = 0, earlierSceneBatches = 0, latest = null;
+  for (const finish of finishes) {
+    if (!sameThread(finish, first.finish) || finish.ts < first.start.ts || finish.ts >= first.finish.ts) continue;
+    const prior = resolveFinish(finish);
+    if (!prior || !sameThread(prior.start, begin) || prior.start.ts >= begin.ts ||
+        prior.command.handler !== first.command.handler) continue;
+    earlierClientBatches++;
+    latest = latest === null ? finish.ts : Math.max(latest, finish.ts);
+    const scene = only(windows.filter(window => contains(window, prior.submit)));
+    if (scene) {
+      earlierSceneBatches++;
+      byScene.set(scene.name, 1 + (byScene.get(scene.name) ?? 0));
+    }
+  }
+  return { earlierClientBatches, observedEarlierSceneWindows: windows.length,
+    earlierSceneBatches: windows.length ? earlierSceneBatches : null,
+    distinctEarlierSceneRenders: windows.length ? byScene.size : null,
+    batchesByEarlierScene: Object.fromEntries(byScene),
+    latestReceiptAfterRenderMarkMs: latest === null ? null : ms(latest - begin.ts),
+    latestReceiptBeforeChangedReceiptMs: latest === null ? null : ms(first.finish.ts - latest) };
+}
+
 export function summarizeChangedFrameWebglQueue(rows, marks, trials, { instrumented = false } = {}) {
   const byMark = group(marks, 'name');
   const producers = rows.filter(row => row.name === 'CommandBufferProxyImpl::Flush');
@@ -64,6 +103,24 @@ export function summarizeChangedFrameWebglQueue(rows, marks, trials, { instrumen
   const contextSwitches = rows.filter(row => row.name === 'GLContextEGL::MakeCurrent');
   const starts = flows.filter(row => row.ph === 's');
   const byFlow = group(flows, 'flow');
+  const finishes = flows.filter(row => row.ph === 'f');
+  // Reuse identical provenance checks for commands issued inside the changed
+  // callback and for earlier commands arriving on the same service thread.
+  function resolveFromStart(start) {
+    const endpoints = byFlow.get(start.flow);
+    const finish = endpoints.length === 2 && only(endpoints.filter(row => row.ph === 'f'));
+    if (!finish || finish.ts < start.ts) return null;
+    const submit = only(producers.filter(row => contains(row, start)));
+    if (!submit || only(starts.filter(row => contains(submit, row))) !== start) return null;
+    const batch = only(serviceSpans.filter(row => contains(row, finish)));
+    if (!batch) return null;
+    const command = only((serviceCommands.get(submit.offset) ?? []).filter(row => contains(batch, row) && row.ts >= finish.ts));
+    return command?.handler.startsWith('.WebGL-') ? { start, finish, submit, command } : null;
+  }
+  function resolveFromFinish(finish) {
+    const start = only(byFlow.get(finish.flow).filter(row => row.ph === 's'));
+    return start ? resolveFromStart(start) : null;
+  }
   const cases = trials.map(trial => {
     const frameMark = trial.firstChangedFrameMark;
     const base = { label: trial.label, frameMark, batches: [] };
@@ -76,19 +133,14 @@ export function summarizeChangedFrameWebglQueue(rows, marks, trials, { instrumen
     const window = { ...begin, dur: end.ts - begin.ts };
     const emitted = producers.filter(row => contains(window, row));
     const handlers = new Set();
-    let firstStart, firstFinish;
+    let first;
     for (const submit of emitted) {
       const start = only(starts.filter(row => contains(submit, row)));
-      if (!start || only(producers.filter(row => contains(row, start))) !== submit) continue;
-      const endpoints = byFlow.get(start.flow);
-      const finish = endpoints.length === 2 && only(endpoints.filter(row => row.ph === 'f'));
-      if (!finish || finish.ts < start.ts) continue;
-      const batch = only(serviceSpans.filter(row => contains(row, finish)));
-      if (!batch) continue;
-      const command = only((serviceCommands.get(submit.offset) ?? []).filter(row => contains(batch, row) && row.ts >= finish.ts));
-      if (!command || !command.handler.startsWith('.WebGL-')) continue;
+      const batch = start && resolveFromStart(start);
+      if (!batch || batch.submit !== submit) continue;
+      const { finish, command } = batch;
       handlers.add(command.handler);
-      if (!firstStart || start.ts < firstStart.ts) { firstStart = start; firstFinish = finish; }
+      if (!first || start.ts < first.start.ts) first = batch;
       base.batches.push({ putOffset: submit.offset, issuedAfterRenderMarkMs: ms(start.ts - begin.ts),
         serviceAfterRenderMarkMs: ms(command.ts - begin.ts), clientToServiceFlowMs: ms(finish.ts - start.ts),
         serviceDecodeSpanMs: ms(command.dur) });
@@ -98,8 +150,9 @@ export function summarizeChangedFrameWebglQueue(rows, marks, trials, { instrumen
     if (handlers.size > 1) return { ...result, status: 'ambiguous-webgl-context', batches: [] };
     if (!base.batches.length) return { ...result, status: 'no-verified-webgl-batch' };
     base.batches.sort((a, b) => a.issuedAfterRenderMarkMs - b.issuedAfterRenderMarkMs);
-    return { ...result, firstBatchMakeCurrent: contextSwitchCoverage(contextSwitches, firstStart, firstFinish),
+    return { ...result, firstBatchMakeCurrent: contextSwitchCoverage(contextSwitches, first.start, first.finish),
+      firstBatchPriorWork: priorWork(begin, first, finishes, earlierRenderWindows(byMark, begin), resolveFromFinish),
       status: base.batches.length === emitted.length ? 'matched' : 'partially-matched' };
   });
-  return { measurement: 'Renderer flush inside the changed scene callback to GPU-service receipt on the same flow, checked against the WebGL decoder and command-buffer offset. Each duration covers that batch only. Graphics execution and compositor presentation can follow service receipt.', cases };
+  return { measurement: 'Renderer flush inside the changed scene callback to GPU-service receipt on the same flow, checked against the WebGL decoder and command-buffer offset. Earlier batch counts cover verified same-handler receipts during the first verified changed batch’s client-to-service wait. Scene attribution requires a unique earlier native start/return pair in the same gesture. Counts are lower bounds. Each duration covers that batch only. Graphics execution and compositor presentation can follow service receipt.', cases };
 }

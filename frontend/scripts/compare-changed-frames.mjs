@@ -74,6 +74,11 @@ function summarizeCase(data, arm, run, trial, capture) {
       row.rendererFlushes = queue.rendererFlushes;
       const first = queue.batches[0];
       if (nonnegative(first.clientToServiceFlowMs)) row.firstBatchWaitMs = first.clientToServiceFlowMs;
+      row.priorBatches = queue.firstBatchPriorWork?.earlierClientBatches;
+      row.priorSceneBatches = queue.firstBatchPriorWork?.earlierSceneBatches;
+      row.priorScenes = queue.firstBatchPriorWork?.distinctEarlierSceneRenders;
+      if (queue.firstBatchMakeCurrent?.status === 'observed-service-thread')
+        row.makeCurrentMs = queue.firstBatchMakeCurrent.unionMs;
     } else if (queue && queue.frameMark !== firstChangedFrameMark) row.batchStatus = 'different-render';
   }
   if (arm !== 'baseline' && inGame) {
@@ -158,11 +163,13 @@ export function changedFrameTable({ productionBase, rows }) {
   }
   lines.push('', '### Uninstrumented WebGL command flow', '',
     'The first wait starts at the earliest verified renderer flush inside the changed scene call and ends at receipt of its exact flow on the GPU service. A partially matched row measures only the identified batches.', '',
-    '| Run | Gesture | Service trace | Verified batches / renderer flushes | First verified batch wait |',
-    '| ---: | --- | --- | ---: | ---: |');
+    'Older batches were issued before the changed render and reached the same WebGL handler during the first verified batch’s wait. The prior-scene subset also has exact application render start and return marks. Context-switch time is wall time within that first wait.', '',
+    '| Run | Gesture | Service trace | Verified batches / renderer flushes | First verified batch wait | Earlier batches | Batches from identified prior scenes | Prior scene renders | Context-switch time |',
+    '| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const row of rows.filter(row => row.arm === 'baseline' && row.label !== 'touch-empty-canvas'))
     lines.push('| ' + [row.run, row.label, row.batchStatus ?? 'unavailable', row.batches ? row.batches + ' / ' + row.rendererFlushes : '—',
-      format(row.firstBatchWaitMs)].join(' | ') + ' |');
+      format(row.firstBatchWaitMs), row.priorBatches ?? '—', row.priorSceneBatches ?? '—', row.priorScenes ?? '—',
+      format(row.makeCurrentMs)].join(' | ') + ' |');
   lines.push('', '### Cold-impact native stages', '',
     '| Arm / run | Render → commit end | Commit end → activation end | Activation end → submit | Draw → swap start | Swap start → end | Swap end → feedback |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
