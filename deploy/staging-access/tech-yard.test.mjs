@@ -121,7 +121,7 @@ test("two signed-in drivers share Tech Yard arrivals, Uri's conversation and one
       const { code } = accounts.issueInvite(email);
       const enrolled = await fetch(portalUrl + "/__alpha/enroll", {
         method: "POST", headers: { origin }, redirect: "manual",
-        body: new URLSearchParams({ email, password: "isolated yard playtest password", invite: code }),
+        body: new URLSearchParams({ email, password: randomBytes(24).toString("base64url"), invite: code }),
       });
       assert.equal(enrolled.status, 303);
       const cookie = enrolled.headers.get("set-cookie").split(";")[0];
@@ -161,11 +161,11 @@ test("two signed-in drivers share Tech Yard arrivals, Uri's conversation and one
       const reply = await result;
       assert.equal(reply.walking, true, reply.message);
     }
-    // Debug integration servers measured about 14 ticks/s, so the 348-tick exit
-    // needs about 25 s of wall time. Wait for authority completion, not a sleep.
+    // Debug CI can run at 10 ticks/s. Allow 35 s for the 348-tick exit
+    // plus scheduling margin. Both drivers must still finish and be grounded.
     await Promise.all(drivers.map(driver => driver.wait(packet => packet.type === "hub_actors"
       && packet.actors.length === 2
-      && packet.actors.every(actor => !actor.transition && actor.grounded), 30_000)));
+      && packet.actors.every(actor => !actor.transition && actor.grounded), 45_000)));
     const initial = await Promise.all(drivers.map(driver => driver.ok("uri_get")));
     for (const value of initial) assert.equal(value.uri.stage, "meet");
     const uri = initial[0].uri, mutation = { world_id: world, revision: uri.revision };

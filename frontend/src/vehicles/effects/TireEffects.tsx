@@ -6,7 +6,7 @@ import {useNetworkStore} from '../../store/session/networkStore';
 import {useGameStore} from '../../store/presentation/gameStore';
 import {useUIStore} from '../../store/menus/uiStore';
 import {useTireEffectsSettings} from './tireEffectsSettings';
-import {SkidTrail,type TrailSegment} from './skidTrail.ts';
+import {currentSkid,SkidTrail,type TrailSegment} from './skidTrail.ts';
 import {createTireSqueal} from './tireSqueal';
 
 const CAPACITY=2048,LIFETIME=60;
@@ -75,15 +75,13 @@ export function TireEffects(){
    const pose=getPose(entity.id);if(!pose)continue;
    const falloff=audible&&distanceSq<45*45 ? 1-Math.sqrt(distanceSq)/45 : 0;
    for(const wheel of pose.wheels??[]){
-    const contact=wheel.tire_contact;
+    const contact=currentSkid(entity.cluster_mask,entity.wheels,wheel);
     if(!wheel.grounded||!contact)continue;
     if(falloff>0&&contact.length===7&&contact.every(Number.isFinite))loudest=Math.max(loudest,Math.min(1,contact[6])*falloff);
     if(!settings.marks)continue;
     const key=entity.id+':'+entity.vehicle_id+':'+(entity.health?.stats?.respawns??0)+':'+wheel.id;active.add(key);
     const trail=trails.current.get(key)??new SkidTrail();trails.current.set(key,trail);
-    // The server has already confirmed a skid. Preserve its intensity,
-    // including a faint onset, without boosting weak samples to half black.
-    const segment=trail.sample(contact,true,now);
+    const segment=trail.rubber(contact,now,snapshot.received_at_ms!);
     if(segment)emit(segment);
    }
   }

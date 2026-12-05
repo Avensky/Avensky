@@ -1,3 +1,4 @@
+import {engineCharacter} from "./audioProfiles.ts";
 import {peekVehicleAudio,smoothAudioParam,type SharedVehicleAudio} from './sharedAudio.ts';
 import {synthesizeVehicleLoop,SAMPLE_RATE,type ProceduralSample} from './proceduralSamples.ts';
 import type {VehicleAudioSettings} from './audioSettings.ts';
@@ -11,7 +12,7 @@ type Voice={
   external?:ExternalEngineFeed; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
   turbine:OscillatorNode; turbineFilter:BiquadFilterNode; turbineGain:GainNode; air:AudioBufferSourceNode; airGain:GainNode;
   nodes:AudioNode[]; sources:(AudioBufferSourceNode|OscillatorNode)[];
-  spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
+  overrun:number; spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
 };
 type Graph={context:AudioContext;mix:GainNode;echo:DelayNode;echoFilter:BiquadFilterNode;feedback:GainNode;echoReturn:GainNode};
 const normalized=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
@@ -86,7 +87,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     airFilter.frequency.value=1600;air.connect(airFilter).connect(airGain).connect(mixer);
     for(const s of sources)s.start();
     const voice:Voice={family:state.profile.family,mixer,panner,distance,wet,engine,external,
-      texture,surface,surfaceGain,turbine,turbineFilter,turbineGain,air,airGain,nodes,sources,spool:0,burst:0,
+      texture,surface,surfaceGain,turbine,turbineFilter,turbineGain,air,airGain,nodes,sources,overrun:0,spool:0,burst:0,
       previousLoad:state.load,previousGear:state.gear,respawns:state.respawns};
     voices.set(state.id,voice);return voice;
   };
@@ -129,7 +130,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         const old=voices.get(state.id);
         if(old&&(old.family!==state.profile.family||old.external!==external))releaseVoice(state.id);
         const v=voices.get(state.id)??makeVoice(state,g,external);
-        if(v.respawns!==state.respawns){v.spool=0;v.burst=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
+        if(v.respawns!==state.respawns){v.spool=0;v.burst=0;v.overrun=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
         const distance=Math.hypot(state.position[0]-listener.position[0],state.position[1]-listener.position[1],state.position[2]-listener.position[2]);
         const location:AudioPoint=settings.spatial?state.position:[
           listener.position[0]+listener.forward[0]*distance,
@@ -140,10 +141,14 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         smoothAudioParam(v.distance.frequency,Math.max(850,15000/(1+distance*.035)),now,.12);
         const throttle=normalized(state.load),running=state.running?1:0;
         if(v.engine){
+          const [brightness,bass]=engineCharacter(state.vehicleId);
+          const lift=state.running && !state.profile.marine && !state.profile.tracks
+            ? normalized((v.previousLoad-throttle-.12)*1.5)*normalized((state.rpm-1400)/2600) : 0;
+          v.overrun=running*Math.max(lift,v.overrun*Math.exp(-dt/.24))*(1-throttle);
           smoothAudioParam(v.engine.source.playbackRate,Math.max(.2,Math.min(8,state.rpm/state.profile.baseRpm)),now,.05);
-          smoothAudioParam(v.engine.idle.gain,running*settings.engines*(.1+throttle*.06-.045*normalized((state.rpm-1050)/700)*(1-throttle)**2),now);
-          smoothAudioParam(v.engine.load.gain,running*settings.engines*throttle*.14,now);
-          smoothAudioParam(v.engine.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900)+throttle*4200,now);
+          smoothAudioParam(v.engine.idle.gain,running*settings.engines*bass*(.1+throttle*.06+.06*v.overrun-.045*normalized((state.rpm-1050)/700)*(1-throttle)**2),now);
+          smoothAudioParam(v.engine.load.gain,running*settings.engines*throttle*.14*brightness,now);
+          smoothAudioParam(v.engine.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900*brightness)+throttle*4200-320*v.overrun,now);
           smoothAudioParam(v.engine.intake.frequency,650+state.rpm*.32,now);
         }
         const surfaceLevel=state.profile.tracks?state.rolling*settings.tracks*.16:

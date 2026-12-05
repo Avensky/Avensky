@@ -328,3 +328,38 @@ test('starter layers follow RPM through shifts and respond to load without a pit
   bridge.stop(owner);
   assert.ok(runtime.sources.every(s=>s.stops===1 && s.disconnected));
 });
+
+test('FR-S lift gives one dark exhaust tail and repeated pedal taps retrigger it at the same pitch',()=>{
+  const runtime=fakeAudio(),bridge=createRecordedEngineContinuity(),owner={},buffer={};
+  const sample=load=>{
+    runtime.context.currentTime+=.05;
+    bridge.update(owner,runtime,buffer,{rpm:4600,load,engines:1});
+    const mid=runtime.sources[1];
+    return [mid.connections[0].gain.value,mid.connections[0].connections[0].frequency.value,mid.playbackRate.value];
+  };
+  const coast=sample(0);
+  for(let i=0;i<2;i++){
+    sample(1);
+    const lift=sample(0);
+    assert.ok(lift[0]>coast[0]+.2 && lift[1]<coast[1]-500);
+    assert.equal(lift[2],coast[2]);
+    for(let k=0;k<30;k++)sample(0);
+    assert.ok(Math.abs(sample(0)[0]-coast[0])<.002);
+  }
+  assert.equal(runtime.sources.length,3);
+  bridge.stop();
+});
+
+test('a nearby FR-S can blip in neutral with zero wheel torque and no skid',()=>{
+  const project=createVehicleSoundProjector();
+  const car=rpm=>entity('rev',{vehicle_id:'frs',rpm,gear:0,speed:0,engine_torque:0,wheels:[]});
+  assert.equal(vehicleAudioProfile('frs').family,'boxer');
+  assert.equal(selectAudibleVehicles([car(900)],[0,0,0],null,2).length,1);
+  assert.equal(project.project(car(900),1).load,0);
+  const hit=project.project(car(3500),1.1);
+  assert.equal(hit.load,1); assert.equal(hit.slip,0);
+  assert.equal(project.project(car(3500),1.1).load,1);
+  assert.ok(project.project(car(2200),1.3).load<.2);
+  assert.equal(project.project(car(5100),2).load,0);
+  assert.equal(project.project(car(6000),2.1,{throttle:0,brake:0}).load,0);
+});

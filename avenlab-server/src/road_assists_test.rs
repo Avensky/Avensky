@@ -66,3 +66,120 @@ fn road_assists_hold_then_release_and_slow_a_descent() {
     assert!(run(0.10, false, true) > 0.5);
     assert!(run(0.10, false, false) < -0.15);
 }
+
+#[test]
+fn starter_blips_without_creep_or_rubber_in_park_and_neutral() {
+    let mut world = PhysicsWorld::new();
+    world.select_map("road_precision").unwrap();
+    let h = world
+        .spawn_vehicle_for_player("rev".into(), [0.; 3], "frs", "red")
+        .unwrap();
+    let car = world.vehicles.get_mut("rev").unwrap();
+    car.powertrain.engine_requested = true;
+    car.cockpit.enabled = true;
+    car.cockpit.gear = 8;
+    for _ in 0..120 {
+        world.step(SIMULATION_DT);
+    }
+    let origin = *world.bodies[h].translation();
+    for gear in [8, 0] {
+        world.vehicles.get_mut("rev").unwrap().cockpit.gear = gear;
+        for pedal in [0.65, 0., 0.9, 0.] {
+            world.vehicles.get_mut("rev").unwrap().throttle = pedal;
+            for _ in 0..24 {
+                world.step(SIMULATION_DT);
+                let power = &world.vehicles["rev"].powertrain;
+                assert_eq!(power.gear, 0);
+                assert_eq!(power.drive_throttle, 0.);
+                assert!(world.wheels[&h].iter().all(|w| w.tire_contact.is_none()));
+            }
+            let rpm = world.vehicles["rev"].powertrain.rpm;
+            println!("blip {gear} {pedal} {rpm:.0}");
+            assert!(if pedal > 0. { rpm > 4500. } else { rpm < 1250. });
+        }
+    }
+    assert!((world.bodies[h].translation() - origin).norm() < 0.1);
+}
+
+#[test]
+fn steady_road_turns_do_not_leave_rubber() {
+    for id in ["frs", "camaro", "supra"] {
+        for steer in [0., 0.12, 0.25] {
+            let mut world = PhysicsWorld::new();
+            world.select_map("road_precision").unwrap();
+            let h = world
+                .spawn_vehicle_for_player("driver".into(), [0.; 3], id, "red")
+                .unwrap();
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.powertrain.engine_requested = true;
+            car.cockpit.enabled = true;
+            car.vehicle_flags.insert(VehicleStateFlags::TCS);
+            world.colliders.insert(
+                ColliderBuilder::cuboid(300., 0.5, 300.)
+                    .translation(vector![0., 24.5, 0.])
+                    .collision_groups(vehicle_collision_groups(false))
+                    .build(),
+            );
+            world.bodies[h].set_position(Isometry::translation(0., 25.9, 0.), true);
+            for _ in 0..120 {
+                world.step(SIMULATION_DT);
+            }
+            let mut marked = 0;
+            let mut peak = 0_f32;
+            for tick in 0..300 {
+                let car = world.vehicles.get_mut("driver").unwrap();
+                car.throttle = if tick < 180 { 1. } else { 0.20 };
+                car.steer = if tick > 90 { steer } else { 0. };
+                world.step(SIMULATION_DT);
+                let wheels = &world.wheels[&h];
+                if wheels.iter().any(|w| w.tire_contact.is_some()) {
+                    marked += 1;
+                }
+                for w in wheels {
+                    peak = peak.max(w.skid_intensity);
+                }
+            }
+            println!(
+                "survey {id} steer {steer} marked {marked} peak {peak} speed {}",
+                world.bodies[h].linvel().norm()
+            );
+            assert_eq!(marked, 0);
+        }
+    }
+}
+
+#[test]
+fn tornado_lifts_a_light_car_then_releases_it_but_roofs_and_mass_protect() {
+    let run = |id: &str, roof: bool| {
+        let mut world = PhysicsWorld::new();
+        world.select_map("harbor_loop").unwrap();
+        let h = world
+            .spawn_vehicle_for_player("trail".into(), [0.; 3], id, "red")
+            .unwrap();
+        let z = -248.6077;
+        world.bodies[h].set_position(Isometry::translation(-242., 1.1, z), true);
+        if roof {
+            world.colliders.insert(
+                ColliderBuilder::cuboid(10., 0.2, 9.)
+                    .translation(vector![-242., 8., z])
+                    .build(),
+            );
+        }
+        for _ in 0..90 {
+            world.step(SIMULATION_DT);
+        }
+        world.simulation_time_s = 1013.;
+        let y = world.bodies[h].translation().y;
+        let mut peak = 0_f32;
+        for _ in 0..240 {
+            world.step(SIMULATION_DT);
+            peak = peak.max(world.bodies[h].translation().y - y);
+        }
+        println!("vortex {id} roof={roof} rise={peak}");
+        assert!(world.wheels[&h].iter().all(|w| w.grounded));
+        peak
+    };
+    assert!((0.45..3.5).contains(&run("frs", false)));
+    assert!(run("frs", true) < 0.1);
+    assert!(run("landcruiser", false) < 0.25);
+}
