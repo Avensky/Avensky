@@ -12,6 +12,7 @@ async function modules(t) {
   const load = file => vite.ssrLoadModule("/src/vehicles/" + file + ".ts");
   return {
     ...await load("cockpit/brzDoors"),
+    ...await load("cockpit/brzDashShortcuts"),
     ...await load("tools/staticVehicleBatches"),
     ...await load("cockpit/sideMirrors"),
   };
@@ -156,4 +157,113 @@ test("installed BRZ slides both panes, swings the real trim, latch, mirrors and 
     for (const [mesh, geometry] of originals) assert.equal(mesh.geometry, geometry);
     mirrors.dispose(); batches.dispose();
     assert.ok(stock.every((o, i) => root.children[i] === o));
+  });
+
+function shortcutCanvas(t) {
+  const ctx = { fill(){}, stroke(){}, roundRect(){}, fillRect(){}, beginPath(){}, save(){}, restore(){}, translate(){},
+    createLinearGradient: () => ({ addColorStop(){} }) };
+  for (const [name, value] of Object.entries({
+    document: { createElement: () => ({ getContext: () => ctx }) },
+    Path2D: class {},
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => { if (original) Object.defineProperty(globalThis, name, original); else delete globalThis[name]; });
+  }
+}
+
+test("passenger dash shares both door handles, locks, windows and the wiper page", async t => {
+  const { prepareBrzDoors, prepareBrzDashShortcuts } = await modules(t);
+  const root = new Group();
+  for (const name of ["WINDOW_LEFT", "WINDOW_LEFT_TINT", "WINDOW_RIGHT", "WINDOW_RIGHT_TINT"]) {
+    const pane = new Mesh(new BoxGeometry(.1, .32, .8), new MeshStandardMaterial());
+    pane.name = name;
+    root.add(pane);
+  }
+  const doors = prepareBrzDoors(root);
+  let opens = 0;
+  const setup = () => prepareBrzDashShortcuts(root, doors.actions, () => opens++);
+  assert.equal(setup(), undefined, "missing dashboard cannot create invisible hit targets");
+  shortcutCanvas(t);
+  const trim = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  trim.name = "Mesh119__Color_B06_2_0";
+  root.add(trim);
+  const bank = setup();
+  const mesh = root.getObjectByName("brz-dash-shortcuts");
+  const texture = mesh.material.map, version = texture.version;
+  const { position, uv } = mesh.geometry.attributes;
+  const step = (speedKph, time, active = true, reduced = false, mask = 192) => {
+    const data = { ...parked, speedKph, cockpitMask: mask, config: { cockpitVersion: 7 } };
+    doors.update(data, .1, active, reduced);
+    bank.update(data, time, active, reduced);
+  };
+  const [wipe, win, lock, door] = bank.actions;
+  const physical = id => doors.actions.find(a => a.id === id);
+  const start = door.point.clone();
+  assert.ok(bank.actions.every(a => !a.enabled() && a.minimum === 44));
+  step(0, 1);
+  assert.ok(bank.actions.every(a => a.enabled()));
+  const z = position.getZ(8), initial = uv.getY(8);
+  win.activateHeld(); step(0, 1.05);
+  assert.equal(physical("window-right").pressed(), true);
+  assert.equal(win.pressed(), false);
+  assert.ok(position.getZ(8) > z + .002);
+  assert.ok(Math.abs(initial - uv.getY(8) - .5) < 1e-6);
+  win.activate(); step(0, 1.4, true, true);
+  assert.equal(physical("window-left").pressed(), true);
+  assert.equal(position.getZ(8), z);
+  physical("window-left").activate();
+  assert.equal(win.pressed(), false);
+  physical("lock-doors").activate();
+  assert.ok(lock.pressed());
+  door.activate(); assert.equal(doors.status, "locked");
+  lock.activate(); assert.ok(physical("unlock-doors").pressed());
+  step(25, 2); door.activate(); assert.equal(doors.status, "moving");
+  step(0, 3); door.activate(); door.activateHeld(); step(0, 3.3, true, true);
+  assert.ok(physical("door-right").pressed() && physical("door-left").pressed());
+  assert.ok(door.point.equals(start) && physical("door-left").point.distanceTo(start) > .4);
+  lock.activate();
+  assert.ok(!physical("door-right").pressed() && !physical("door-left").pressed());
+  wipe.activate(); assert.equal(opens, 1);
+  const off = uv.getY(0);
+  step(0, 4, true, false, 196);
+  assert.notEqual(uv.getY(0), off);
+  const steady = uv.version;
+  step(0, 5, true, false, 196);
+  assert.equal(uv.version, steady);
+  assert.equal(texture.version, version, "no repaint on interaction or idle");
+  step(0, 6, false); wipe.activate(); assert.equal(opens, 1);
+  assert.ok(!mesh.visible && bank.actions.every(a => !a.enabled()));
+  step(0, 7); bank.dispose(); bank.dispose(); wipe.activate(); assert.equal(opens, 1);
+  assert.equal(mesh.parent, null);
+  doors.dispose();
+});
+
+test("installed BRZ exposes all four dashboard keys above the passenger trim after batching",
+  { skip: !brz && "Set AVENSKY_BRZ_GLB to check passenger trim." }, async t => {
+    const { prepareBrzDoors, prepareBrzDashShortcuts, batchStaticVehicleMeshes } = await modules(t);
+    const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+    const { scene } = await loadVehicleGeometry(new Uint8Array(await readFile(brz)));
+    const root = scene.getObjectByName("VEHICLE_ROOT");
+    root.removeFromParent();
+    const batches = batchStaticVehicleMeshes(root);
+    const doors = prepareBrzDoors(root);
+    shortcutCanvas(t);
+    const bank = prepareBrzDashShortcuts(root, doors.actions, () => {});
+    const panel = root.getObjectByName("brz-dash-shortcuts");
+    const eye = new Vector3(.36, .98806769, -.10536);
+    const data = { ...parked, cockpitMask: 192, config: { cockpitVersion: 7 } };
+    doors.update(data, .1, true, false);
+    bank.update(data, 1, true, false);
+    root.updateWorldMatrix(true, true);
+    for (const action of bank.actions) {
+      const ray = new Raycaster(eye, action.point.clone().sub(eye).normalize(), .03);
+      const hit = ray.intersectObject(root, true)[0];
+      assert.equal(hit?.object.name, panel.name, action.id);
+      assert.ok(hit.point.distanceTo(action.point) < .002);
+      action.activate();
+      bank.update(data, 1.05, true, false);
+      assert.equal(ray.intersectObject(root, true)[0]?.object.name, panel.name, action.id + " depressed");
+    }
+    bank.dispose(); doors.dispose(); batches.dispose();
   });

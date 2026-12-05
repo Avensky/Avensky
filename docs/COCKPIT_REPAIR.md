@@ -27,18 +27,20 @@ above the hub, leaves the outer RPM graduations clear and retains the clock,
 fuel, temperature, warning lights, center vents and three separate pods.
 
 [Manual mode](ROAD_GEARING.md) is optional. On the local first-person BRZ,
-the right hand leaves the wheel, follows the existing knob across neutral
-and returns. The boot flexes without moving the rest of the console. The
-left foot presses the clutch and the right foot eases off the gas or moves
-to the brake. In manual, hard braking and crawling also animate the clutch.
-Automatic hides the clutch. Both modes allow the right hand to rest on the
-lever after four seconds of straight driving at 15 km/h or faster. With the
-driver window fully down, the left forearm rests on the sill first and the
-right hand stays on the wheel. The shifter rest follows separately. Requesting
-the window up brings the arm inside before raising the glass. Turning, slowing,
-braking, shifting and pulling the handbrake interrupt the rest. Looking
-down toward the switches when nearly stopped moves the near hand lower on
-the rim. Normal grip returns as the driver looks up, steers or accelerates. These
+the right hand follows the knob across neutral. The boot flexes without
+moving the rest of the console. The left foot presses the clutch and the
+right foot eases off the gas or moves to the brake. In manual, hard braking
+and crawling also animate the clutch. Automatic hides the clutch.
+
+In both modes the left hand steers and the right hand settles on the knob
+within about a second of steady forward gear selection, even at an unbraked
+stop. A 24-second sequence rolls the wrist to either side, relaxes different
+fingers and briefly returns to two-handed steering. With the driver window
+down at 15 km/h or faster the left forearm rests on the sill first. The right
+hand takes the wheel before that reach and stays there until the left returns.
+Requesting the window up brings the arm inside before raising the glass.
+Steering, braking and handbrake actions interrupt the rest. Looking down to
+reach switches near a stop lowers the near hand on the rim. These
 poses follow driving inputs and confirmed ratios. They do not change torque,
 brake force or transmission authority.
 Stale input, changing car and leaving the driver view release the pose.
@@ -77,6 +79,15 @@ Taps and drags on the right knob share the radio power and volume store with
 the larger panel. A drag cannot end in a power press. The radio and instrument
 canvases use a fractional mip bias with anisotropic filtering for oblique
 angles. Knobs, keycaps and the clock only redraw their legends on state changes.
+
+The passenger trim carries four beveled keys in one mesh with one static
+texture. The controls share the wiper page and both doors' original actions.
+The window and door keys have two indicator lights each. Their projected
+touch regions start at 44 CSS pixels and clip against adjacent switches.
+A cancelled contact never fires either action. The dashboard stays in place
+while the doors swing. The [control guide](DRIVING_CONTROLS.md) lists the
+shortcuts. Use `tests/brz-doors.test.mjs` with the detailed model to check
+that the key faces stay exposed when pressed.
 
 Each original side glass uses its own rear-facing lane camera. A projected
 face must be front-facing and cover at least 1% of the viewport width and

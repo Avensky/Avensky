@@ -53,7 +53,7 @@ test('automatic, stale and reduced motion states cancel the stroke, and braking 
   assert.equal(sample({gear: -1, automatic: true, throttle: -1, delta: .1}).throttle, 1);
 });
 
-test('cruising alternates between the knob and a two-handed grip and yields to turns and braking', () => {
+test('the right hand defaults to the knob, changes its grip and yields to turns and braking', () => {
   for (const automatic of [false, true]) for (const hz of [30, 60, 120]) {
     const shift = createDriverShift();
     const drive = (seconds, extra = {}, steer = 0) => {
@@ -61,16 +61,51 @@ test('cruising alternates between the knob and a two-handed grip and yields to t
       for (let i = 0; i < seconds * hz; i++) pose = shift({ ...input, delta: 1 / hz, automatic, speedKph: 52, ...extra }, steer);
       return pose;
     };
-    assert.equal(drive(3).reach, 0);
-    const rest = drive(2);
-    assert.deepEqual([rest.reach, rest.brakeGrip, rest.pull, rest.clutch], [1, 0, 0, 0]);
-    assert.equal(drive(3).reach, 0);
-    assert.equal(drive(8).reach, 1);
+    assert.equal(drive(.5).reach, 0);
+    const rest = drive(.5);
+    assert.deepEqual([rest.reach, rest.brakeGrip, rest.pull, rest.clutch, rest.knobStyle], [1, 0, 0, 0, 0]);
+    const styles = new Set();
+    for (let i = 0; i < 21 * hz; ++i) {
+      const previous = rest.knobStyle;
+      drive(1 / hz);
+      assert.equal(rest.reach, 1);
+      assert.ok(Math.abs(rest.knobStyle - previous) < 2.3 / hz);
+      if (Number.isInteger(rest.knobStyle)) styles.add(rest.knobStyle);
+    }
+    assert.deepEqual([...styles], [0, 1, -1]);
+    assert.equal(drive(1).reach, 0, 'briefly return to the wheel');
+    assert.equal(drive(2).reach, 1);
     assert.equal(drive(.3, {}, .8).reach, 0);
     assert.equal(drive(5).reach, 1);
     assert.equal(drive(.3, { brake: .6 }).reach, 0);
-    assert.equal(drive(5, { speedKph: 0 }).reach, 0);
+    for (const speedKph of [0, 3, 13]) assert.equal(drive(1, { speedKph, throttle: 0 }).reach, 1);
+    for (let i = 0; i < hz / 3; i++) shift({ ...input, automatic, speedKph: 0, delta: 1 / hz }, 0, false, -.6);
+    assert.equal(rest.reach, 0, 'lower the near hand for switch access');
+    assert.equal(drive(1).reach, 1);
+    assert.equal(drive(.4, { speedKph: null }).reach, 0);
     assert.equal(drive(5, { reducedMotion: true }).reach, 0);
+    assert.equal(drive(5, { gear: -1 }).reach, 0);
+    assert.equal(drive(5, { gear: 0 }).reach, 0);
+  }
+});
+
+test('the right hand stays on the knob through a straight shift, then transfers to the parking brake', () => {
+  for (const hz of [30, 60, 120]) {
+    const shift = createDriverShift();
+    const drive = (gear, handbrake = 0) => shift({ ...input, gear, handbrake, delta: 1 / hz, speedKph: 44 });
+    for (let i = 0; i < hz * 7; i++) drive(2);
+    assert.equal(drive(2).knobStyle, 1);
+    for (let i = 1; i <= hz; i++) {
+      const pose = drive(3);
+      assert.equal(pose.reach, 1, 'no rebound toward the wheel during the shift');
+      if (i / hz >= .13 && i / hz <= .30) assert.equal(pose.knobStyle, 0);
+    }
+    for (let i = 1; i <= hz / 2; i++) {
+      const pose = drive(3, 1);
+      assert.equal(pose.reach, 1);
+      if (i / hz >= .15) assert.deepEqual([pose.brakeGrip, pose.knobStyle], [1, 0]);
+    }
+    assert.equal(drive(3, 1).pull, 1);
   }
 });
 
@@ -101,10 +136,11 @@ test('open-window cruising leaves one hand steering at every transition and yiel
       if (event === 'shift') assert.equal(reach, 1);
     }
     const shift = createDriverShift();
-    for (let i = 0; i < hz * 16; i++) {
+    for (let i = 0; i < hz * 29; i++) {
       const pose = shift(drive, 0, true);
       assert.equal(pose.windowRest * pose.reach, 0);
-      if (i === 9 * hz) assert.equal(pose.reach, 1);
+      if (i === 9 * hz || i === 19 * hz) assert.equal(pose.reach, 1);
+      if (i === 27 * hz) assert.equal(pose.windowRest, 1, 'repeat the window pose after holding the knob');
       if (i === 12 * hz) assert.equal(pose.windowRest + pose.reach, 0);
     }
   }
@@ -147,8 +183,10 @@ test('a short e-brake pulse survives the reach and manual shifts take priority o
     for (let i = 0; i < hz; i++) frame({ gear: 3, parking: .4 });
     const parked = frame({ gear: 3, parking: .4 });
     assert.deepEqual([parked.pull, parked.reach], [.4, 0], 'leave the lever set and return the hand');
-    for (let i = 0; i < hz; i++) frame({ gear: 3 });
+    for (let i = 0; i < hz * .6; i++) frame({ gear: 3 });
     assert.equal(parked.pull + parked.reach, 0);
+    for (let i = 0; i < hz; i++) frame({ gear: 3 });
+    assert.deepEqual([parked.reach, parked.pull, parked.brakeGrip], [1, 0, 0], 'rest on the gear knob after releasing the brake');
     const limited = frame({ gear: 3, handbrake: 1, reducedMotion: true });
     assert.deepEqual([limited.pull, limited.reach, limited.brakeGrip], [1, 0, 0]);
     const stale = shift();
@@ -362,6 +400,29 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       for (let i = 0; i < 50; i++) update({gear: 3, speedKph: 55, delta: .1}, 0);
       assert(point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016))) < .015);
       assert(point('head').distanceTo(head) < .0001);
+      // Exercise all six manual gates and the stationary automatic lever.
+      // Verify actual skeleton contact during all three holds, including the
+      // far forward position where the shorter driver's reach is limited.
+      for (const ratio of [1, 2, 3, 4, 5, 6, 0]) {
+        const automatic = ratio === 0;
+        const drive = { gear: ratio || 2, automatic, speedKph: 53, delta: .1 };
+        for (let i = 0; i < 7; ++i) update({ ...drive, brake: 1 }, 0);
+        const center = moveBrzGearLever(sex, automatic ? 0 : 1 - Math.floor((ratio - 1) / 2),
+          automatic ? 0 : ratio % 2 ? 1 : -1).clone();
+        const wrists = [];
+        for (let i = 1; i <= 170; ++i) {
+          update(drive, 0);
+          if (![15, 70, 170].includes(i)) continue;
+          const palm = point('middle_01_r'), contact = center.clone().add(new Vector3(0, .04, -.016));
+          assert(palm.distanceTo(contact) < .015, sex + ' ratio ' + ratio + ' at ' + i);
+          assert(point('middle_02_r').distanceTo(center) > .032 && point('middle_03_r').distanceTo(center) > .032);
+          assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
+          assert(point('head').distanceTo(head) < .0001);
+          wrists.push(point('hand_r'));
+        }
+        assert(wrists[1].x < wrists[0].x - .010 && wrists[2].x > wrists[0].x + .030,
+          sex + ' distinct resting angles in ratio ' + ratio);
+      }
       assert.deepEqual(source.attributes.position.array, original);
       seat.update(false, 0);
       assert(Math.abs(point('middle_01_l').distanceTo(rim) - (brz.radius + .036)) < .002, 'exterior returns to stock rim');

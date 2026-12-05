@@ -33,6 +33,7 @@ import { bindBrzPedalSource } from "./brzPedalSource";
 import { prepareBrzGearLever } from "./brzGearLever";
 import { sampleDriverSteering } from "../drivers/driverSteering";
 import { bindBrzActions } from "./brzActions";
+import { prepareBrzDashShortcuts } from "./brzDashShortcuts";
 import { prepareBrzDoors } from "./brzDoors";
 import { prepareBrzClusterButtons } from "./brzClusterButtons";
 import { prepareBrzCenterStack, BRZ_RADIO_KNOBS } from "./brzCenterStack";
@@ -55,16 +56,19 @@ function prepareCockpit(model: Object3D, player: string) {
   const sides = prepareBrzSideMirrors(model);
   const lift = bindBrzWheelLift(player);
   const doors = prepareBrzDoors(model, player);
+  const shortcuts = doors && prepareBrzDashShortcuts(model, doors.actions,
+    () => useUIStore.getState().openCockpit("wipers"));
   const stack = prepareBrzCenterStack(model);
   const clusterButtons = prepareBrzClusterButtons(model);
   const radio = stack && prepareBrzRadioControls(stack, BRZ_RADIO_KNOBS);
   const actions = bindBrzActions([...(stack?.actions ?? []), ...(radio?.actions ?? []),
-    ...(clusterButtons?.actions ?? []), ...(doors?.actions ?? [])]);
+    ...(clusterButtons?.actions ?? []), ...(doors?.actions ?? []), ...(shortcuts?.actions ?? [])]);
   const lever = prepareBrzGearLever(model, player);
   const releasePedals = bindBrzPedalSource(player, model);
   const forward = prepareDriverViewBatches(model);
   const keepout = bindCockpitKeepout("mirror");
   const gaugeKeepout = bindCockpitKeepout("racing-gauges");
+  const shortcutKeepout = bindCockpitKeepout("dash-shortcuts");
   const consoleKeepout = bindCockpitKeepout("console");
   const gaugePerimeter = [0, 1, 3, 2].map(index => gauges.gaugeCorners[index]);
   const consolePerimeter = console && [0, 1, 3, 2].map(index => console.screenCorners[index]);
@@ -72,9 +76,10 @@ function prepareCockpit(model: Object3D, player: string) {
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+  return { lift, doors, shortcuts, shortcutKeepout, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
+      shortcutKeepout.dispose(); shortcuts?.dispose();
       actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
       releasePedals(); forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
@@ -107,6 +112,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
     current.doors?.update(data, delta, driverView, preferences.reducedMotion);
+    current.shortcuts?.update(data, clock.elapsedTime, active, preferences.reducedMotion);
     current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion);
     current.clusterButtons?.update(data, clock.elapsedTime, driverView, preferences.reducedMotion);
     const armed = combatAllowed();
@@ -145,6 +151,8 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       ? projectCockpitKeepout(current.mirror.mirror, camera, current.mirror.frameCorners, size) : undefined);
     current.gaugeKeepout.update(active && preferences.hudGroups.gauges
       ? projectCockpitKeepout(model, camera, current.gaugePerimeter, size) : undefined);
+    current.shortcutKeepout.update(active && current.shortcuts && data.signal === "live"
+      ? projectCockpitKeepout(model, camera, current.shortcuts.perimeter, size) : undefined);
     current.consoleKeepout.update(driverView && current.consolePerimeter
       ? projectCockpitKeepout(model, camera, current.consolePerimeter, size) : undefined);
     const project = (point: Vector3, radius: number, minimum?: number) => projectCockpitTarget(model, camera, point, radius, size, minimum);

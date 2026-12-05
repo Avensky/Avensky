@@ -113,9 +113,10 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.ok(element, label); return element;
     };
     const hornHeld = () => Boolean(input.getState().input.playerMask & PlayerFlags.HONK);
-    const pointer = async (element, type, id = 7, x = 247, y = 200) => act(async () => {
+    const pointer = async (element, type, id = 7, x = 247, y = 200, timeStamp) => act(async () => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       Object.assign(event, { pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y });
+      if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
       element.dispatchEvent(event);
     });
     const click = async element => act(async () => element.click());
@@ -446,6 +447,66 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(button.parentElement.hidden,true,'controls behind the driver cannot intercept a tap');
       } finally {
         await act(async()=>{binding?.dispose();knobs.dispose();radio.setState({powered:true,volume:.6});});
+      }
+    });
+    await t.test('dashboard tap and hold share one contact and recheck the projected switch on release', async () => {
+      const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
+      const { Group, PerspectiveCamera, Vector3 } = await import('three');
+      const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
+      const calls = [];
+      let enabled = true, binding;
+      const project = active => binding.update(model, camera, { width: 800, height: 400 }, active);
+      try {
+        await render();
+        await act(async () => {
+          binding = bindBrzActions([
+            { id: 'window', label: 'Window shortcut', point: new Vector3(0,0,-1), radius: .01, minimum: 44,
+              enabled: () => enabled, activate: () => calls.push('driver'), activateHeld: () => calls.push('passenger') },
+            { id: 'lock', label: 'Lock shortcut', point: new Vector3(.09,0,-1), radius: .01, activate: () => calls.push('lock') },
+          ]);
+        });
+        project(true);
+        const key = by('Window shortcut'), lock = by('Lock shortcut');
+        assert.equal(key.parentElement.style.width, '44px');
+        assert.equal(lock.parentElement.style.width, '36px');
+        assert.match(key.parentElement.style.clipPath, /37\.5px/, 'clip the 44px pad at the midpoint to its neighbor');
+        const menu = () => new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+        assert.equal(key.dispatchEvent(menu()), false);
+        assert.equal(lock.dispatchEvent(menu()), true);
+        const down = () => pointer(key, 'pointerdown', 7, 400, 200, 100);
+        const up = (time = 600, id = 7) => pointer(key, 'pointerup', id, 400, 200, time);
+        await down(); await up(599); await pointerClick(key);
+        assert.deepEqual(calls, ['driver']);
+        await down(); await up(650, 8); await pointerClick(key, 8);
+        assert.deepEqual(calls, ['driver']);
+        await up();
+        assert.deepEqual(calls, ['driver', 'passenger'], 'a hold works even without a synthetic click');
+        await pointerClick(key);
+        await down(); await pointer(key, 'pointercancel'); await up(); await pointerClick(key);
+        await down(); await pointer(key, 'pointermove', 7, 409, 200); await up(); await pointerClick(key);
+        await down(); enabled = false; await up(); enabled = true; await pointerClick(key);
+        await down(); project(false); await up(); project(true); await pointerClick(key);
+        await down();
+        await act(async () => ui.getState().openCockpit('lights'));
+        await act(async () => ui.setState({ overlay: null }));
+        await up(); await pointerClick(key);
+        assert.deepEqual(calls, ['driver', 'passenger']);
+        await click(key);
+        for (const shiftKey of [false, true]) {
+          await act(async () => key.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true })));
+        }
+        assert.deepEqual(calls, ['driver', 'passenger', 'driver', 'driver', 'passenger']);
+        await down();
+        await act(async () => {
+          binding = bindBrzActions([{ id: 'window', label: 'Replacement window', point: new Vector3(0,0,-1),
+            radius: .01, minimum: 44, activate: () => calls.push('tap'), activateHeld: () => calls.push('held') }]);
+        });
+        project(true);
+        await up(); await pointerClick(key);
+        assert.equal(calls.length, 5, 'a replacement car cannot inherit an in-flight touch');
+        assert.equal(cameraEvents, 0);
+      } finally {
+        await act(async () => binding?.dispose());
       }
     });
     await t.test('dragged, cancelled or foreign pointer releases cannot activate physical screen controls', async () => {

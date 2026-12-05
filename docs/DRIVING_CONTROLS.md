@@ -36,8 +36,18 @@ and **Field of view**, then choose **Save view**.
 | Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
 | Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
 | Switches below the dials | A/C, recirculation, fan, front defrost and rear defrost. |
+| Passenger dash, left to right | Wipers and washer, window, door locks, door handle. |
 | Driver armrest | Lower or raise either window, lock or unlock both doors. |
 | Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
+
+On the passenger dash, tap the window or door key for the driver side.
+Hold for half a second and release for the passenger side, or use **Shift+Enter**.
+Each key has separate left and right status lights. Tap the padlock to lock or
+unlock both doors. Stop and unlock the doors before opening one.
+
+In either transmission mode the right hand normally rests on the shift knob
+in a forward gear. The driver changes grip and sometimes uses both hands.
+Turning, braking and using the handbrake take priority.
 
 Lower the driver window and cruise straight at 15 km/h or faster. After
 about two seconds, the driver rests the left forearm on the sill while the
