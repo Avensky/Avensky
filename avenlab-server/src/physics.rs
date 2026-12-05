@@ -1027,7 +1027,12 @@ impl PhysicsWorld {
             v.brake    = packet.brake.clamp(0.0, 1.0);
             v.handbrake = packet.handbrake.clamp(0.0, 1.0);
             let speed = self.bodies.get(v.body).map(|body| (body.rotation().inverse() * body.linvel()).z).unwrap_or(0.0);
-            v.cockpit.receive_with_parking(packet.cockpit_mask, packet.parking_brake, speed, packet.vehicleMask & VehicleStateFlags::TCS.bits() != 0);
+            v.cockpit.receive_drive(
+                packet.cockpit_mask, packet.parking_brake, speed,
+                packet.vehicleMask & VehicleStateFlags::TCS.bits() != 0,
+                |gear| v.config.tracked || v.config.wheels == 0 ||
+                    v.powertrain.allows_road_gear(v.config.resources, v.config.wheel_radius, speed, gear),
+            );
             v.cockpit.receive_cabin(packet.cabin_mask);
             if let Some(gear)=v.cockpit.take_forward_shift() { v.powertrain.request_forward_gear(gear); }
 

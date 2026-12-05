@@ -169,6 +169,7 @@ pub struct Powertrain {
     pub grade: f32,
     pub hill_hold_s: f32,
     pub axle_slip: f32,
+    manual_shift_s: f32,
     model: Drivetrain,
     pub boost_requested: bool,
     pub blink_stress_s: f32,
@@ -194,7 +195,7 @@ impl DerefMut for Powertrain {
 impl Powertrain {
     pub fn new(config: ResourceConfig) -> Self {
         Self {
-            grade: 0., hill_hold_s: 0., axle_slip: 0.,
+            grade: 0., hill_hold_s: 0., axle_slip: 0., manual_shift_s: 0.,
             model: Drivetrain::new(config.model),
             boost_requested: false,
             blink_stress_s: 0.0,
@@ -208,9 +209,40 @@ impl Powertrain {
         self.advance_drive(config, demand, dt, false);
     }
 
-    pub fn advance_drive(&mut self, config: ResourceConfig, demand: Demand, dt: f32, road: bool) {
+    /// Test the requested ratio against both current axle speed and the
+    /// road speed it would couple to once the tires regain traction.
+    pub fn allows_road_gear(&self, config: ResourceConfig, radius: f32, speed: f32, gear: u8) -> bool {
+        if !(1..=6).contains(&gear) || !speed.is_finite() || !self.axle_slip.is_finite() {
+            return false;
+        }
+        let axle = (speed + self.axle_slip).abs().max(speed.abs());
+        let wheel_rpm = axle / radius.max(0.05) * 60.0 / std::f32::consts::TAU;
+        let ratio = config.gear_ratios[gear as usize - 1] * config.final_drive * config.reduction;
+        wheel_rpm * ratio <= config.redline_rpm
+    }
+
+    pub fn advance_drive(&mut self, config: ResourceConfig, mut demand: Demand, dt: f32, road: bool) {
         if !dt.is_finite() || dt <= 0.0 || dt > 0.1 {
             return;
+        }
+        // The shared drivetrain already handles automatic shift cuts. For
+        // held manual ratios, ease the driver's gas back in once per actual
+        // engagement. Leave braking, neutral revs and reverse independent.
+        if road && self.model.running && self.model.engine_requested &&
+            let Some(gear @ 1..=6) = self.model.manual_gear
+        {
+            let duration = config.shift_seconds.clamp(0.08, 0.4);
+            if self.model.gear != gear { self.manual_shift_s = duration; }
+            if self.manual_shift_s > 0.0 {
+                let t = (1.0 - self.manual_shift_s / duration).clamp(0.0, 1.0);
+                // The drivetrain converts forward demand into braking on a rollback.
+                if demand.throttle > 0.0 && demand.longitudinal_speed >= -0.6 {
+                    demand.throttle *= t * t * (3.0 - 2.0 * t);
+                }
+                self.manual_shift_s = (self.manual_shift_s - dt).max(0.0);
+            }
+        } else {
+            self.manual_shift_s = 0.0;
         }
         let stressed = self.blink_stress_s > 0.0;
         self.blink_stress_s = (self.blink_stress_s - dt).max(0.0);
@@ -292,6 +324,7 @@ impl Powertrain {
         self.grade = 0.;
         self.hill_hold_s = 0.;
         self.axle_slip = 0.;
+        self.manual_shift_s = 0.;
         self.fuel_liters = (self.fuel_liters / previous.fuel_capacity_liters).clamp(0.0, 1.0)
             * next.fuel_capacity_liters;
         self.nos_remaining_s = self.boost_fraction(previous).unwrap_or(0.0) * next.nos_seconds;
@@ -373,6 +406,63 @@ mod tests {
         assert!(p.gear>1,"high road speed resumes automatic upshifts");
     }
     use super::*;
+
+    #[test]
+    fn manual_downshift_checks_axle_speed_road_speed_and_tuned_reduction() {
+        let mut config = ROAD_RESOURCES;
+        let mut p = Powertrain::new(config);
+        let radius = 0.32;
+        let limit = config.redline_rpm * radius * std::f32::consts::TAU /
+            (60.0 * config.gear_ratios[0] * config.final_drive);
+        assert!(p.allows_road_gear(config, radius, 0.95 * limit, 1));
+        assert!(!p.allows_road_gear(config, radius, 1.05 * limit, 1));
+        assert!(p.allows_road_gear(config, radius, 1.05 * limit, 2));
+        p.axle_slip = -0.2 * limit;
+        assert!(!p.allows_road_gear(config, radius, 1.05 * limit, 1));
+        p.axle_slip = 0.2 * limit;
+        assert!(!p.allows_road_gear(config, radius, 0.95 * limit, 1));
+        p.axle_slip = 0.0;
+        config.reduction = 2.0;
+        assert!(!p.allows_road_gear(config, radius, 0.75 * limit, 1));
+        assert!(!p.allows_road_gear(config, radius, f32::NAN, 1));
+    }
+
+    #[test]
+    fn manual_clutch_lifts_then_eases_into_the_held_ratio_without_replaying() {
+        for duration in [0.132, 0.24, 0.31] {
+            let config = ResourceConfig { shift_seconds: duration, ..ROAD_RESOURCES };
+            let mut p = Powertrain::new(config);
+            let dt = duration / 40.0;
+            p.gear = 2;
+            p.manual_gear = Some(3);
+            let mut previous = 0.0;
+            for i in 0..200 {
+                p.advance_drive(config, demand(0.8, 8.0), dt, true);
+                assert_eq!(p.gear, 3);
+                assert!(p.drive_throttle >= previous);
+                if i == 0 { assert_eq!(p.drive_throttle, 0.0); }
+                if i == 20 { assert!((p.drive_throttle - 0.4).abs() < 0.001); }
+                if i >= 41 { assert_eq!(p.drive_throttle, 0.8); }
+                previous = p.drive_throttle;
+            }
+            p.manual_gear = Some(2);
+            p.advance_drive(config, demand(-0.75, 8.0), dt, true);
+            assert_eq!(p.direction_brake, 0.75, "braking stays immediate");
+            p.advance_drive(config, demand(0.8, -1.0), dt, true);
+            assert_eq!(p.direction_brake, 0.8, "rollback braking stays immediate");
+            p.manual_gear = Some(0);
+            p.advance_drive(config, demand(1.0, 8.0), dt, true);
+            assert_eq!(p.drive_throttle, 0.0);
+            assert_eq!(p.manual_shift_s, 0.0);
+            p.manual_gear = Some(1);
+            p.advance_drive(config, demand(0.8, 0.0), dt, true);
+            assert_eq!(p.drive_throttle, 0.0);
+            p.manual_gear = None;
+            p.advance_drive(config, demand(0.8, 0.0), dt, true);
+            assert_eq!(p.manual_shift_s, 0.0);
+            assert_eq!(p.drive_throttle, 0.8);
+        }
+    }
 
     #[test]
     fn assisted_manual_neutral_rev_and_reverse_use_selected_gear() {

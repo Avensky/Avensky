@@ -7,6 +7,9 @@ import { cockpitWardrobe } from "../../game/characters/cockpitWardrobe";
 import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
 import { releaseDriverSteering } from "./driverSteering";
+import { moveBrzGearLever } from "../cockpit/brzGearLever";
+import { createDriverShift, type DriveInput } from "./driverShift";
+import { prepareDriverPedals } from "./driverPedals";
 import { prepareDriverSteeringPose } from "./driverSteeringPose";
 
 /** First person keeps the selected body/hands while hiding only head-mounted
@@ -92,23 +95,35 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const steering = cabin.model === "brz" ? prepareDriverSteeringPose(root, parent, station) : undefined;
   const wardrobe = steering ? cockpitWardrobe(root) : undefined;
   const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
-  const updateSteering = (steer: number) => {
-    if (steering?.update(steer) && rim && station.kind === "wheel") wardrobe?.sample(frame, rim, station.radius, 1);
+  let shift: ReturnType<typeof createDriverShift> | undefined;
+  let pedals: ReturnType<typeof prepareDriverPedals>;
+  const updateSteering = (steer: number, drive?: DriveInput) => {
+    if (drive && steering && actorId && !shift) {
+      shift = createDriverShift();
+      pedals = prepareDriverPedals(root, frame);
+    }
+    const pose = shift?.(drive);
+    const knob = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward) : undefined;
+    if (pose) pedals?.update(pose, Boolean(drive), drive?.automatic === false);
+    if (steering?.update(steer, pose?.reach, knob) && rim && station.kind === "wheel")
+      wardrobe?.sample(frame, rim, station.radius, 1);
   };
   updateSteering(0);
   let stopped = false;
   return {
     vehicle: cabin.model,
     eye,
-    update(firstPerson: boolean, steer?: number) {
+    update(firstPerson: boolean, steer?: number, drive?: DriveInput) {
       if (stopped) return;
       view.update(firstPerson);
-      if (steer !== undefined) updateSteering(steer);
+      if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson ? drive : undefined);
     },
     stop() {
       if (stopped) return;
       stopped = true; releaseEye?.(); releaseHead?.();
       if (actorId) releaseDriverSteering(actorId, cabin.model);
+      if (shift && actorId) moveBrzGearLever(actorId, 0, 0);
+      pedals?.dispose();
       view.restore(); steering?.dispose(); cockpit.stop(); frame.removeFromParent();
     },
   };

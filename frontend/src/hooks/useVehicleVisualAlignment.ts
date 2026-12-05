@@ -26,16 +26,20 @@ export function useVehicleVisualAlignment(
   const localId = useConnectionView(s => s.playerId);
   const id = entityId ?? localId;
   const batches = useRef<{ root: Group; dispose: () => void } | null>(null);
+  const localBrz = model === "brz" && !preview && id === localId;
   const prepareBatches = useCallback((root: Group | null) => {
     if (!root || !root.children.length || batches.current?.root === root) return;
     batches.current?.dispose();
     const station = GARAGE_STATIONS[model as keyof typeof GARAGE_STATIONS];
+    const steering = station?.kind === "wheel" ? station.steeringParts : undefined;
     const prepared = batchStaticVehicleMeshes(root, {
       protectedObjects: wheels,
-      protectedNames: station?.kind === "wheel" ? station.steeringParts : undefined,
+      // The local shift lever shares a mesh with the BRZ console. Its owner
+      // needs that source intact even when batching runs before the cockpit.
+      protectedNames: localBrz ? [...(steering ?? []), "Mesh117_black1_0"] : steering,
     });
     batches.current = { root, dispose: prepared.dispose };
-  }, [model, wheels]);
+  }, [model, wheels, localBrz]);
   useLayoutEffect(() => {
     prepareBatches(visual.current);
     return () => { batches.current?.dispose(); batches.current = null; };

@@ -451,3 +451,60 @@
 .drive-dock[data-futuristic=true] .shift-knob::after {inset:1px;opacity:.83;}
 .drive-dock[data-futuristic=true] .shift-knob-pattern {width:84%;height:84%;}
 .drive-dock[data-futuristic=true] .shift-slot[aria-current=true] {--contact-border:#d0d6da;--contact-surface:#343e46;}
+
+.cockpit-drive-controls {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.transmission-mode {
+  max-width: 280px;
+  min-width: 0;
+  margin: 0 auto 10px;
+  padding: 0;
+  border: 0;
+}
+.transmission-mode legend {
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.cockpit-panel .transmission-mode button {
+  min-height: 44px;
+  font-size: 12px;
+}
+.cockpit-panel .transmission-mode button[aria-pressed="true"] {
+  background: #193748;
+  color: #c9f2ff;
+}
+.transmission-mode small {
+  display: block;
+  margin-top: 6px;
+  color: #c1d0dc;
+  line-height: 1.4;
+}
+.drive-dock .hud-transmission:has(.manual-paddles) {
+  --shifter-size: max(91px, var(--hud-shifter-size));
+}
+.manual-paddles {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  width: max(91px, var(--shifter-size));
+  min-height: 64px;
+  justify-self: end;
+}
+.drive-dock .manual-paddles button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 22px;
+  border-radius: 7px;
+  font-weight: bold;
+}
+.manual-paddles output {
+  grid-column: 1 / -1;
+  color: #fff;
+  text-align: center;
+  background: #10171ee0;
+  font: bold 13px/1.35 ui-monospace, monospace;
+}

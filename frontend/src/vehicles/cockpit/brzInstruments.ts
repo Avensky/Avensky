@@ -2,12 +2,116 @@ import { CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBCol
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
+import { ResourceFlags } from "../../store/telemetry/resourceMasks";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
+import { unpackCockpit } from "../../store/input/protocol/cockpitMasks";
+import {
+  MPH_TO_KPH, RPM_END, RPM_START, SPEED_START, SPEED_SWEEP,
+  rpmAngle, rpmFaceMax, rpmTicks, speedAngle, speedFaceMax, speedTicks, type DialTick,
+} from "../../ui/Dashboard/gaugeGeometry";
 
 const WIDTH = 1024, HEIGHT = 512;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 export const instrumentFraction = (value: number | null, min: number, max: number) =>
   value !== null && Number.isFinite(value) && max > min ? clamp((value - min) / (max - min)) : null;
+
+// The original SVG artwork uses a separate 200×200 viewBox for each dial.
+// Give the side dials room under the two shoulders of the actual BRZ face.
+// Compensate for its 265 × 117 mm proportions in the 2:1 texture.
+const dials = {
+  speed: [170, 300, 1.64],
+  rpm: [512, 234, 2.03],
+  auxiliary: [854, 300, 1.64],
+} as const;
+type Context = CanvasRenderingContext2D;
+function view(ctx: Context, name: keyof typeof dials) {
+  const [x, y, scale] = dials[name], sy = scale * 1.131;
+  ctx.setTransform(scale, 0, 0, sy, x - 100 * scale, y - 100 * sy);
+}
+function text(ctx: Context, value: string, x: number, y: number, size: number, color = "#eef1f4", italic = false, maxWidth?: number) {
+  ctx.fillStyle = color;
+  ctx.font = `${italic ? "italic " : ""}700 ${size}px ui-monospace, monospace`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(value, x, y, maxWidth);
+}
+function disc(ctx: Context, x: number, y: number, radius: number, fill: string, stroke: string, width: number) {
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke();
+}
+function arc(ctx: Context, x: number, y: number, radius: number, start: number, end: number, width: number, color: string) {
+  ctx.beginPath(); ctx.arc(x, y, radius, start, end);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+}
+function mark(ctx: Context, x: number, y: number, angle: number, inner: number, outer: number, width: number, color: string) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  ctx.beginPath(); ctx.moveTo(x + dx * inner, y + dy * inner); ctx.lineTo(x + dx * outer, y + dy * outer);
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke();
+}
+function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: number, size: number, redline?: number) {
+  const ink = redline === undefined ? "#f1f5f9" : "#171a20";
+  for (const { value, angle, major, medium } of ticks) {
+    const color = redline !== undefined && value >= redline ? "#b51b20" : ink;
+    mark(ctx, 100, 100, angle, radius - (major ? 8 : medium ? 5 : 3), radius, major ? 1.8 : medium ? 1.2 : .65, color);
+    if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true);
+  }
+}
+function needle(ctx: Context, x: number, y: number, angle: number | null, length: number) {
+  if (angle !== null) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    ctx.beginPath(); ctx.moveTo(x + length * dx, y + length * dy);
+    ctx.lineTo(x - 12 * dx + 2.4 * dy, y - 12 * dy - 2.4 * dx);
+    ctx.lineTo(x - 12 * dx - 2.4 * dy, y - 12 * dy + 2.4 * dx);
+    ctx.closePath(); ctx.fillStyle = "#e65132"; ctx.fill();
+    ctx.strokeStyle = "#ffb25e"; ctx.lineWidth = .7; ctx.stroke();
+  }
+  disc(ctx, x, y, 9, "#10131a", "#80362d", 1.2);
+}
+
+function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: number, heat: number) {
+  ctx.resetTransform();
+  ctx.fillStyle = "#080b10"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  for (const name of ["speed", "auxiliary", "rpm"] as const) {
+    view(ctx, name);
+    disc(ctx, 100, 100, 97, "#080b10", "#82909e", 1.8);
+    disc(ctx, 100, 100, 95, "#0a0d13", "#283039", 1);
+  }
+
+  view(ctx, "speed");
+  const [mph, kmh] = speedTicks(maxSpeed);
+  scale(ctx, mph, 93, 77, 12);
+  arc(ctx, 100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
+  scale(ctx, kmh, 64, 53, 8);
+  text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
+
+  view(ctx, "rpm");
+  arc(ctx, 100, 100, 80, RPM_START - .13, RPM_END + .13, 30, "#f1f0e8");
+  arc(ctx, 100, 100, 90, rpmAngle(redline, maxRpm), RPM_END, 7, "#bb2927");
+  scale(ctx, rpmTicks(maxRpm), 94, 76, 14, redline / 1000);
+  text(ctx, "RPM×1000", 100, 119, 10, "#cdd4da");
+
+  view(ctx, "auxiliary");
+  arc(ctx, 121, 121, 61, 0, (1 - heat) * Math.PI / 2, 5, "#b91c35");
+  for (const y of [79, 121]) {
+    const start = y === 79 ? -Math.PI / 2 : 0;
+    arc(ctx, 121, y, 64, start, start + Math.PI / 2, 1, "#dce6ef");
+    for (let i = 0; i <= 4; i++) mark(ctx, 121, y, start + i * Math.PI / 8, 56, 64, i % 2 ? 1 : 2,
+      i === 4 && y === 79 ? "#e9634f" : "#dce6ef");
+  }
+  text(ctx, "F", 113, 29, 12); text(ctx, "E", 178, 89, 12);
+  text(ctx, "C", 113, 171, 12); text(ctx, "H", 178, 111, 12);
+  text(ctx, "FUEL", 87, 42, 9, "#d4dbe2"); text(ctx, "TEMP", 87, 158, 9, "#d4dbe2");
+}
+
+const speedLamps = [
+  ["HI", ClusterFlags.HIGH_BEAM, "#5696ff"], ["DOOR", ClusterFlags.DOOR_OPEN, "#ff6656"],
+  ["CRUISE", ClusterFlags.CRUISE_ON, "#7adb8b"], ["TIRES", ClusterFlags.TIRE_PRESSURE_LOW, "#ffb956"],
+] as const;
+const auxiliaryLamps = [
+  ["EPS", ClusterFlags.EPS_WARNING, "#ffb956"], ["OIL", ClusterFlags.LOW_OIL, "#ff6656"],
+  ["BATT", ClusterFlags.LOW_BATTERY, "#ff6656"], ["CHECK", ClusterFlags.ENGINE_WARNING, "#ffb956"],
+  ["BELT", ClusterFlags.SEATBELT, "#ff6656"], ["BRAKE", ClusterFlags.PARK_BRAKE, "#ff6656"],
+  ["SLIP", ClusterFlags.SKID_ACTIVE, "#ffb956"], ["FOG", ClusterFlags.FOG_LIGHT, "#7adb8b"],
+  ["FUEL", ClusterFlags.LOW_FUEL, "#ffb956"],
+] as const;
 
 /** Replace only the authored gauge face, retaining its real geometry and trim.
  * UVs are measured from that face, so the dials remain attached through camera,
@@ -42,91 +146,88 @@ export function prepareBrzInstruments(root: Object3D) {
   const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
-  let previous = "";
-  let disposed = false;
+  const plate = document.createElement("canvas");
+  plate.width = WIDTH; plate.height = HEIGHT;
+  const backing = plate.getContext("2d");
+  let previousScales = "", previous = "", disposed = false;
 
-  function text(value: string, x: number, y: number, size: number, color = "#ecebe6") {
-    ctx!.fillStyle = color; ctx!.font = `600 ${size}px system-ui, sans-serif`;
-    ctx!.textAlign = "center"; ctx!.textBaseline = "middle"; ctx!.fillText(value, x, y);
-  }
-  function dial(x: number, y: number, radius: number, maximum: number, major: number, value: number | null, light = false) {
-    const ink = light ? "#1a1b1b" : "#dededa";
-    ctx!.fillStyle = light ? "#e5e3dc" : "#101214";
-    ctx!.beginPath(); ctx!.arc(x, y, radius, 0, Math.PI * 2); ctx!.fill();
-    const steps = Math.round(maximum / major) * 5;
-    for (let i = 0; i <= steps; i++) {
-      const angle = Math.PI * .75 + i / steps * Math.PI * 1.5;
-      const big = i % 5 === 0, r = radius * .91;
-      ctx!.strokeStyle = ink; ctx!.lineWidth = big ? 4 : 2;
-      ctx!.beginPath(); ctx!.moveTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r);
-      const tick = radius * (big ? .095 : .043);
-      ctx!.lineTo(x + Math.cos(angle) * (r - tick), y + Math.sin(angle) * (r - tick)); ctx!.stroke();
-      if (big) text(String(Math.round(i / steps * maximum)), x + Math.cos(angle) * radius * .71, y + Math.sin(angle) * radius * .71, Math.round(radius * .118), ink);
-    }
-    const fraction = instrumentFraction(value, 0, maximum);
-    if (fraction !== null) needle(x, y, radius * .77, fraction);
-  }
-  function needle(x: number, y: number, length: number, fraction: number) {
-    const angle = Math.PI * .75 + fraction * Math.PI * 1.5;
-    ctx!.strokeStyle = "#ff873b"; ctx!.lineWidth = 6;
-    ctx!.beginPath(); ctx!.moveTo(x, y); ctx!.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length); ctx!.stroke();
-    ctx!.fillStyle = "#24272a"; ctx!.beginPath(); ctx!.arc(x, y, 10, 0, Math.PI * 2); ctx!.fill();
-  }
-  function smallGauge(x: number, y: number, fraction: number | null, label: string, low: string, high: string) {
-    ctx!.strokeStyle = "#c1c5c3"; ctx!.lineWidth = 3;
-    ctx!.beginPath(); ctx!.arc(x, y, 67, Math.PI * .75, Math.PI * 2.25); ctx!.stroke();
-    text(low, x - 59, y + 61, 21); text(high, x + 59, y + 61, 21); text(label, x, y - 35, 20);
-    if (fraction !== null) needle(x, y, 61, fraction);
-    else text("—", x, y + 25, 27);
-  }
   return {
     update(data: VehicleTelemetry, options: { units: "mph" | "kmh"; brightness: number; highContrast: boolean }) {
       if (disposed) return;
       const power = displayPower(data), on = power === "on" || power === "running" || power === "cranking";
       const live = data.signal === "live" && on;
-      const key = JSON.stringify([data.signal, power, data.speedKph, data.rpm, data.gear, data.fuelLiters, data.tempC,
-        data.clusterMask, data.vehicleMask, data.cockpitMask, data.absEnabled, data.tcsEnabled, data.config, options]);
+      material.color.setScalar(instrumentBrightness(options.brightness, on, options.highContrast));
+      const config = data.config;
+      const maxSpeed = speedFaceMax(config.speedMaxKph), maxRpm = rpmFaceMax(config.maxRpm);
+      const redline = config.redlineRpm ?? 7500;
+      const heat = instrumentFraction(config.overheatC, config.minTempC, config.criticalC) ?? 1;
+      const scales = [maxSpeed, maxRpm, redline, heat].join("/");
+      const speed = live && Number.isFinite(data.speedKph) ? data.speedKph : null;
+      const rpm = live && Number.isFinite(data.rpm) ? data.rpm : null;
+      const fuel = live && config.fuelCapacityLiters ? instrumentFraction(data.fuelLiters, 0, config.fuelCapacityLiters) : null;
+      const temp = live ? instrumentFraction(data.tempC, config.minTempC, config.criticalC) : null;
+      let flags = live ? (data.clusterMask ?? 0) & config.clusterFields : 0;
+      if (live && data.resourceMask & (ResourceFlags.LOW_FUEL | ResourceFlags.STARVED)) flags |= ClusterFlags.LOW_FUEL;
+      const turn = live ? data.vehicleMask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) : 0;
+      const selector = live && data.cockpitMask !== null ? unpackCockpit(data.cockpitMask) : null;
+      const gear = !live ? "—" : selector?.automatic && selector.gear === 8 ? "P" :
+        data.gear === null || !Number.isInteger(data.gear) ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
+      const mode = !selector ? "GEAR" : selector.automatic ? "AUTO" : "MAN";
+      const minute = on ? Math.floor(Date.now() / 60000) : 0;
+      const key = [scales, on, live, speed, rpm, gear, mode, minute, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
       if (key === previous) return;
       previous = key;
-      ctx.fillStyle = "#0d1012"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      const maxSpeed = options.units === "mph" ? 160 : 260;
-      const speed = live && data.speedKph !== null && Number.isFinite(data.speedKph)
-        ? data.speedKph / (options.units === "mph" ? 1.609344 : 1) : null;
-      // The source face has a curved left shoulder and a lower center cutout.
-      // Keep the complete speed scale clear of both that edge and the large
-      // white tach face; an oversized left dial loses its high-speed ticks.
-      dial(150, 300, 140, maxSpeed, 20, speed);
-      text(options.units === "mph" ? "MPH" : "KM/H", 150, 260, 20);
-      smallGauge(847, 173, live && data.config.fuelCapacityLiters ? instrumentFraction(data.fuelLiters, 0, data.config.fuelCapacityLiters) : null, "FUEL", "E", "F");
-      smallGauge(847, 372, live ? instrumentFraction(data.tempC, data.config.minTempC, data.config.criticalC) : null, "COOLANT", "C", "H");
-      dial(512, 256, 225, 9, 1, live && data.rpm !== null ? data.rpm / 1000 : null, true);
-      text("RPM × 1000", 512, 173, 24, "#1c1f21");
-      ctx.fillStyle = "#20190e"; ctx.fillRect(482, 288, 204, 95);
-      text(speed === null ? "—" : String(Math.round(speed)), 584, 333, 68, on ? "#ffd697" : "#433b30");
-      text(options.units === "mph" ? "MPH" : "KM/H", 584, 367, 20, on ? "#ffd697" : "#433b30");
-      ctx.fillStyle = "#20190e"; ctx.fillRect(425, 396, 196, 57);
-      const park = data.cockpitMask !== null && Boolean(data.cockpitMask & 64) && ((data.cockpitMask >>> 7) & 15) === 8;
-      const gear = !live ? "—" : park ? "P" : data.gear === null ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
-      text(`GEAR  ${gear}`, 523, 426, 36, on ? "#ffd697" : "#433b30");
-      if (live) {
-        if (data.vehicleMask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text("◀", 415, 211, 27, "#369953");
-        if (data.vehicleMask & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS)) text("▶", 609, 211, 27, "#369953");
-        const lamps = [
-          ["HI", ClusterFlags.HIGH_BEAM, "#5696ff"], ["DOOR", ClusterFlags.DOOR_OPEN, "#ff6656"],
-          ["CRUISE", ClusterFlags.CRUISE_ON, "#7adb8b"], ["TIRES", ClusterFlags.TIRE_PRESSURE_LOW, "#ffb956"],
-          ["EPS", ClusterFlags.EPS_WARNING, "#ffb956"], ["OIL", ClusterFlags.LOW_OIL, "#ff6656"],
-          ["BATT", ClusterFlags.LOW_BATTERY, "#ff6656"], ["CHECK", ClusterFlags.ENGINE_WARNING, "#ffb956"],
-          ["BELT", ClusterFlags.SEATBELT, "#ff6656"], ["BRAKE", ClusterFlags.PARK_BRAKE, "#ff6656"],
-          ["SLIP", ClusterFlags.SKID_ACTIVE, "#ffb956"], ["FOG", ClusterFlags.FOG_LIGHT, "#7adb8b"],
-          ["FUEL", ClusterFlags.LOW_FUEL, "#ffb956"],
-        ] as const;
-        const lit = lamps.filter(([, bit]) => data.clusterMask !== null && Boolean(data.config.clusterFields & bit) && Boolean(data.clusterMask & bit));
-        lit.forEach(([label, , color], i) => text(label, 75 + (i % 3) * 80, 323 + Math.floor(i / 3) * 25, 17, color));
-        if (!data.absEnabled) text("ABS OFF", 850, 479, 17, "#ffb956");
-        if (!data.tcsEnabled) text("TRAC OFF", 850, 499, 17, "#ffb956");
+
+      // The printed face is static. Telemetry only repaints the moving parts
+      // and readouts, using a single texture and the existing mesh draw.
+      if (!backing || scales !== previousScales) {
+        paintScales(backing ?? ctx, maxSpeed, maxRpm, redline, heat);
+        previousScales = scales;
       }
-      if (on && data.signal !== "live") text("SIGNAL —", 512, 453, 20, "#e5a45d");
-      material.color.setScalar(instrumentBrightness(options.brightness, on, options.highContrast));
+      ctx.resetTransform();
+      if (backing) ctx.drawImage(plate, 0, 0);
+      view(ctx, "speed");
+      needle(ctx, 100, 100, speed === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speed)), maxSpeed), 90);
+      // Each telltale stays put when another warning switches on or off.
+      speedLamps.forEach(([label, bit, color], i) => {
+        if (flags & bit) text(ctx, label, 151, 73 + i * 18, 9, color);
+      });
+      view(ctx, "auxiliary");
+      needle(ctx, 121, 79, fuel === null ? null : -fuel * Math.PI / 2, 60);
+      needle(ctx, 121, 121, temp === null ? null : (1 - temp) * Math.PI / 2, 60);
+      auxiliaryLamps.forEach(([label, bit, color], i) => {
+        if (flags & bit) text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
+      });
+      if (live && !data.absEnabled) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
+      if (live && !data.tcsEnabled) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
+
+      view(ctx, "rpm");
+      const tachAngle = rpm === null ? null : rpmAngle(rpm, maxRpm);
+      needle(ctx, 100, 100, tachAngle, 90);
+      if (tachAngle !== null) mark(ctx, 100, 100, tachAngle, 65, 90, 3.2, "#ea3b1f");
+      // The steering rim crosses the lower half of the tach from the driver
+      // seat. Keep the readings above the hub and the moving needle behind
+      // the LCD. Its tip stays visible across the entire printed RPM band.
+      ctx.fillStyle = on ? "#281406" : "#120c08";
+      ctx.fillRect(68, 141, 64, 22);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(100, 100, 65, 0, 2 * Math.PI); ctx.clip();
+      ctx.fillRect(52, 44, 96, 47);
+      ctx.fillStyle = "#080b10"; ctx.fillRect(114, 44, 2, 47);
+      ctx.restore();
+      if (on) {
+        const lcd = "#ffbc56";
+        const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
+        text(ctx, value, 84, 66, 36, "#ffe4a1", false, 51);
+        text(ctx, options.units === "mph" ? "MPH" : "KM/H", 84, 85, 10, lcd);
+        text(ctx, gear, 131, 66, 34, lcd, false, 27);
+        text(ctx, mode, 131, 85, 10, lcd);
+        const now = new Date(minute * 60000);
+        text(ctx, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, 100, 152, 16, lcd);
+        if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
+      }
+      if (turn & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text(ctx, "◀", 6, 33, 19, "#76e892");
+      if (turn & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS)) text(ctx, "▶", 194, 33, 19, "#76e892");
       texture.needsUpdate = true;
     },
     dispose() {
@@ -136,6 +237,7 @@ export function prepareBrzInstruments(root: Object3D) {
       if (sourceDynamic === undefined) delete mesh.userData.dynamic;
       else mesh.userData.dynamic = sourceDynamic;
       geometry.dispose(); material.dispose(); texture.dispose();
+      canvas.width = canvas.height = plate.width = plate.height = 1;
     },
   };
 }

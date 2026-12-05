@@ -27,19 +27,38 @@ function canvasDocument(t) {
   Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: {
     createElement(tag) {
       assert.equal(tag, "canvas");
+      let sx = 1, sy = 1, tx = 0, ty = 0;
+      const position = (x, y) => [x * sx + tx, y * sy + ty];
       const context = {
         text: [], strokes: [], fills: [], path: [], arcPath: null,
-        clearRect() { this.text = []; this.strokes = []; this.fills = []; },
+        clears: 0,
+        clearRect() { this.clears++; this.text = []; this.strokes = []; this.fills = []; },
+        resetTransform() { sx = sy = 1; tx = ty = 0; },
+        setTransform(a, b, c, d, e, f) {
+          assert.equal(b, 0); assert.equal(c, 0);
+          sx = a; sy = d; tx = e; ty = f;
+        },
+        drawImage(image) {
+          this.text = [...image.context.text];
+          this.strokes = [...image.context.strokes];
+          this.fills = [...image.context.fills];
+        },
         fillRect(x, y, width, height) {
           if (x === 0 && y === 0 && width === canvas.width && height === canvas.height) this.clearRect();
         },
         beginPath() { this.path = []; this.arcPath = null; },
-        moveTo(x, y) { this.path.push([x, y]); },
-        lineTo(x, y) { this.path.push([x, y]); },
-        arc(x, y, radius) { this.arcPath = { x, y, radius }; },
+        moveTo(x, y) { this.path.push(position(x, y)); },
+        lineTo(x, y) { this.path.push(position(x, y)); },
+        arc(x, y, radius, start, end) {
+          const [cx, cy] = position(x, y);
+          this.arcPath = { x: cx, y: cy, radius: radius * sx, ry: radius * sy, start, end };
+        },
         fill() { if (this.arcPath) this.fills.push({ color: this.fillStyle, ...this.arcPath }); },
-        stroke() { this.strokes.push({ color: this.strokeStyle, width: this.lineWidth, path: [...this.path] }); },
-        fillText(value, x, y, maxWidth) { this.text.push({ value, x, y, font: this.font, color: this.fillStyle, maxWidth }); },
+        stroke() { this.strokes.push({ color: this.strokeStyle, width: this.lineWidth, path: [...this.path], ...this.arcPath }); },
+        fillText(value, localX, localY, maxWidth) {
+          const [x, y] = position(localX, localY);
+          this.text.push({ value, x, y, localX, localY, font: this.font, color: this.fillStyle, maxWidth });
+        },
         save() {}, restore() {}, rect() {}, clip() {}, closePath() {},
       };
       const canvas = { width: 0, height: 0, context, getContext() { return context; } };
@@ -181,7 +200,7 @@ function stockFace() {
   return { root, mesh, geometry, material };
 }
 const stockOptions = { units: "mph", brightness: .8, highContrast: false };
-const at = (canvas, x, y) => canvas.context.text.find(item => item.x === x && item.y === y)?.value;
+const at = (canvas, x, y) => canvas.context.text.find(item => item.localX === x && item.localY === y)?.value;
 
 // Sparse, conservative calibration bounds of the actual source face, in the
 // 1024x512 texture frame. These measurements do not embed licensed mesh data.
@@ -198,22 +217,26 @@ function onMeasuredFace(x, y) {
   return x >= edge && x <= 1024 - edge;
 }
 
-test("stock scales and signal fit the source face without the tach covering speed ticks", (t) => {
+test("both FR-S speed scales and warning lamps fit the source face without tach overlap", (t) => {
   const canvases = canvasDocument(t), fixture = stockFace();
   const instruments = prepareBrzInstruments(fixture.root);
   t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
-  instruments.update(live(), stockOptions);
+  instruments.update(live({ clusterMask: 8191, vehicleMask: 1 << 4, absEnabled: false, tcsEnabled: false }), stockOptions);
   const context = canvases[0].context;
   for (const stroke of context.strokes) {
     for (const [x, y] of stroke.path)
       assert.ok(onMeasuredFace(x, y), `gauge mark at ${x}, ${y} must fit the curved source face`);
   }
-  const tach = context.fills.find(fill => fill.color === "#e5e3dc");
+  const tach = context.fills.find(fill => fill.x === 512 && fill.radius > 180);
   assert.ok(tach);
-  const speedTicks = context.strokes.filter(stroke => stroke.color === "#dededa");
-  assert.ok(speedTicks.length > 30);
+  const speedTicks = context.strokes.filter(stroke => stroke.color === "#f1f5f9");
+  assert.equal(speedTicks.length, 33 + 53, "both five-unit scales are printed together");
   for (const tick of speedTicks) for (const [x, y] of tick.path)
-    assert.ok(Math.hypot(x - tach.x, y - tach.y) > tach.radius, "later tach fill must not erase speed ticks");
+    assert.ok(Math.hypot((x - tach.x) / tach.radius, (y - tach.y) / tach.ry) > 1, "tach must not erase speed ticks");
+  for (const label of ["MPH", "km/h", "RPM×1000", "CRUISE", "TIRES", "EPS", "BRAKE", "TRAC OFF", "ABS OFF", "◀", "▶"]) {
+    const lamp = context.text.find(item => item.value === label);
+    assert.ok(lamp && onMeasuredFace(lamp.x, lamp.y), label);
+  }
   instruments.update(live({ signal: "stale", instrumentPower: "running" }), stockOptions);
   const signal = context.text.find(item => item.value === "SIGNAL —");
   assert.ok(signal);
@@ -229,13 +252,69 @@ test("stock FR-S instruments show confirmed Park and actual speed/gear without r
   assert.notEqual(fixture.mesh.geometry, fixture.geometry);
   assert.equal(fixture.geometry.getAttribute("uv"), undefined);
   instruments.update(live({ cockpitMask: 64 | (8 << 7), gear: 0 }), stockOptions);
-  assert.equal(at(canvases[0], 584, 333), "60");
-  assert.equal(at(canvases[0], 523, 426), "GEAR  P");
+  assert.equal(at(canvases[0], 84, 66), "60");
+  assert.equal(at(canvases[0], 131, 66), "P");
+  assert.equal(at(canvases[0], 131, 85), "AUTO");
   instruments.update(live({ cockpitMask: 8 << 7, gear: 0 }), stockOptions);
-  assert.equal(at(canvases[0], 523, 426), "GEAR  N", "selector 8 is Park only with the automatic bit");
+  assert.equal(at(canvases[0], 131, 85), "MAN");
+  assert.equal(at(canvases[0], 131, 66), "N", "selector 8 is Park only with the automatic bit");
   instruments.update(live({ gear: -1 }), { ...stockOptions, units: "kmh" });
-  assert.equal(at(canvases[0], 584, 333), "97");
-  assert.equal(at(canvases[0], 523, 426), "GEAR  R");
+  assert.equal(at(canvases[0], 84, 66), "97");
+  assert.equal(at(canvases[0], 131, 66), "R");
+});
+
+test("speed and selected gear sit above the driver’s wheel through the RPM sweep", (t) => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root);
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  for (const rpm of [0, 3200, 5500, 9000]) {
+    instruments.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
+    const ctx = canvases[0].context;
+    const hub = ctx.fills.find(fill => fill.x === 512 && fill.radius < 20);
+    assert.ok(hub);
+    // At the default seat the top of the rim crosses around texture y=205.
+    for (const [value, localX] of [["121", 84], ["5", 131]]) {
+      const label = ctx.text.find(item => item.value === value && item.localX === localX && item.localY === 66);
+      assert.ok(label);
+      assert.ok(label.y + 42 < 205 && label.y + 42 < hub.y - hub.ry);
+      assert.match(label.font, /3[4-9]px/, "large numerals for the in-car view");
+    }
+    assert.equal(at(canvases[0], 131, 85), "MAN");
+  }
+});
+
+test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", (t) => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root);
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const texture = fixture.mesh.material.map;
+  let time = new Date(2026, 5, 2, 11, 58).getTime();
+  t.mock.method(Date, "now", () => time);
+  instruments.update(live(), stockOptions);
+  const [canvas, plate] = canvases;
+  const speedNeedle = () => canvas.context.strokes.find(stroke => stroke.color === "#ffb25e").path;
+  const redline = () => canvas.context.strokes.find(stroke => stroke.color === "#bb2927").start;
+  const originalNeedle = speedNeedle(), originalRedline = redline(), version = texture.version;
+  assert.equal(at(canvas, 100, 152), "11:58");
+  instruments.update(live({ vehicleMask: 1 << 29 }), { ...stockOptions, brightness: .5 });
+  assert.equal(texture.version, version, "lighting and unrelated controls leave the texture untouched");
+  assert.equal(fixture.mesh.material.color.r, .5);
+  time += 60000;
+  instruments.update(live(), stockOptions);
+  assert.equal(at(canvas, 100, 152), "11:59");
+  instruments.update(live(), { ...stockOptions, units: "kmh" });
+  assert.deepEqual(speedNeedle(), originalNeedle, "one physical needle serves both scales");
+  assert.equal(at(canvas, 84, 85), "KM/H");
+  assert.equal(plate.context.clears, 1);
+  const config = { ...live().config, speedMaxKph: 200, maxRpm: 7000, redlineRpm: 6000 };
+  instruments.update(live({ config }), stockOptions);
+  assert.equal(plate.context.clears, 2);
+  assert.notDeepEqual(speedNeedle(), originalNeedle);
+  assert.notEqual(redline(), originalRedline);
+  assert.equal(canvas.context.strokes.filter(stroke => stroke.color === "#f1f5f9").length, 25 + 41);
+  instruments.update(live({ config, speedKph: 50, resourceMask: 4 }), stockOptions);
+  assert.equal(plate.context.clears, 2);
+  assert.equal(words(canvas).filter(label => label === "FUEL").length, 2, "low fuel illuminates its own warning");
 });
 
 test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", (t) => {
@@ -245,23 +324,25 @@ test("stock FR-S instruments suppress stale/unknown needles and restore owned re
   const disposed = { geometry: 0, material: 0, texture: 0 };
   for (const [name, resource] of Object.entries(owned)) resource.addEventListener("dispose", () => disposed[name]++);
   instruments.update(live(), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ff873b").length, 4);
+  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 4);
   const version = owned.texture.version;
   instruments.update(live(), stockOptions);
   assert.equal(owned.texture.version, version);
   instruments.update(live({ signal: "stale", instrumentPower: "running", cockpitMask: 64 | (8 << 7) }), stockOptions);
-  assert.equal(at(canvases[0], 523, 426), "GEAR  —");
-  assert.equal(at(canvases[0], 584, 333), "—");
+  assert.equal(at(canvases[0], 131, 66), "—");
+  assert.equal(at(canvases[0], 84, 66), "—");
   assert.ok(words(canvases[0]).includes("SIGNAL —"));
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ff873b").length, 0);
+  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
   instruments.update(live({ speedKph: null, rpm: null, fuelLiters: null, tempC: null }), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ff873b").length, 0);
+  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
   instruments.update(live({ speedKph: NaN, rpm: Infinity, fuelLiters: NaN, tempC: Infinity }), stockOptions);
-  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ff873b").length, 0);
-  assert.equal(at(canvases[0], 584, 333), "—", "invalid telemetry cannot paint a fictitious zero or NaN speed");
+  assert.equal(canvases[0].context.strokes.filter(stroke => stroke.color === "#ffb25e").length, 0);
+  assert.equal(at(canvases[0], 84, 66), "—", "invalid telemetry cannot paint a fictitious zero or NaN speed");
   instruments.update(live({ engineOn: false }), stockOptions);
-  assert.equal(at(canvases[0], 523, 426), "GEAR  —");
+  assert.equal(at(canvases[0], 131, 66), undefined, "power loss blanks LCD");
+  assert.equal(at(canvases[0], 84, 66), undefined);
   instruments.dispose();
+  assert.ok(canvases.every(canvas => canvas.width === 1 && canvas.height === 1));
   assert.equal(fixture.mesh.geometry, fixture.geometry);
   assert.equal(fixture.mesh.material, fixture.material);
   assert.deepEqual(disposed, { geometry: 1, material: 1, texture: 1 });

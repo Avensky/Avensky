@@ -105,6 +105,11 @@ on:
       - "frontend/tests/controller-drive.test.mjs"
       - "frontend/tests/mobile-driver-station.test.mjs"
       - "frontend/tests/cockpit-instruments.test.mjs"
+      - "frontend/tests/cockpit-controls.test.mjs"
+      - "frontend/tests/wheel-console.test.mjs"
+      - "frontend/tests/side-mirrors.test.mjs"
+      - "frontend/tests/driver-view-batches.test.mjs"
+      - "frontend/tests/driver-shift.test.mjs"
       - "frontend/tests/driver-cockpit.test.mjs"
       - "frontend/tests/brz-column-targets.test.mjs"
       - "frontend/tests/driver-steering.test.mjs"
@@ -176,6 +181,11 @@ jobs:
           tests/controller-drive.test.mjs
           tests/mobile-driver-station.test.mjs
           tests/cockpit-instruments.test.mjs
+          tests/cockpit-controls.test.mjs
+          tests/wheel-console.test.mjs
+          tests/side-mirrors.test.mjs
+          tests/driver-view-batches.test.mjs
+          tests/driver-shift.test.mjs
           tests/driver-cockpit.test.mjs
           tests/brz-column-targets.test.mjs
           tests/driver-steering.test.mjs

@@ -113,6 +113,7 @@
 .camera-adjustment-modes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 6px;
   gap: 4px;
 }
 
@@ -158,6 +159,6 @@
     left: max(8px, env(safe-area-inset-left));
     width: auto;
     max-height: 42vh;
-    max-height: 42dvh;
+    max-height: max(260px, 42dvh);
   }
 }

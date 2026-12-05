@@ -41,6 +41,7 @@ factory specifications.
 | Steer | A/D | Left stick | Steering control |
 | Service brake | Space | LT | Brake pedal |
 | Brake, then reverse | S | LT, with RT released, in automatic Drive | Reverse/pedal controls |
+| Shift up / down | Page Up / Page Down | A (Cross) / R3 | + / − in Manual |
 | Momentary e-brake | Hold B | Hold B | See the separate parking-lever behavior below |
 | Change driving camera | C; F6 also works | View | Camera in the top-right header |
 | Get out | F | Y | Get out beside Comms and the physical driving controls |
@@ -74,7 +75,15 @@ countdown keeps waiting. A disconnect or identity/world change invalidates the
 old return view. See the [recovery audit](WORLD_RECOVERY_AUDIT.md).
 
 LT's brake-to-reverse behavior applies to automatic Drive with RT released.
-Explicit gear selections and manual shifting keep their existing behavior.
+Choose **Pause → Cockpit → Drive → Manual** for held gears with clutch assist.
+The sequential order is R, N, then the car’s forward gears. In Automatic a
+forward tap is temporary. The performance recorder keeps priority on A when
+its overlay is visible. See [road gearing](ROAD_GEARING.md) for the shift rules.
+
+In the BRZ, swipe across the open first-person view to look toward either
+side mirror. **Pause → Cockpit → Camera → Seat view** puts **Field of view**
+above Aim, Position and Framing. Adjust from 30° to 110°, then use Save view
+for this vehicle on this browser or Cancel to discard the draft.
 Holding both triggers keeps separate accelerator and service-brake inputs.
 
 Stop on clear, level ground before getting out. The hint changes to **Stop to

@@ -21,6 +21,9 @@ import { prepareLocalHeroSeat } from "../../vehicles/drivers/localHeroSeat";
 import type { RosterEntity } from "../../vehicles/rosterSelector";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { useInputStore } from "../../store/input/inputStore";
+import { unpackCockpit } from "../../store/input/protocol/cockpitMasks";
+import { usePreferencesStore } from "../../store/preferences/preferencesStore";
+import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
 import { sampleDriverSteering } from "../../vehicles/drivers/driverSteering";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
@@ -109,9 +112,17 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
               seatedVehicle = car.vehicle_id;
             }
             model.root.visible = Boolean(seated);
-            const steering = local && seated ? sampleDriverSteering(actorId, seated.vehicle,
-              useInputStore.getState().input.steer, frameTime) : undefined;
-            seated?.update(local && useGameStore.getState().camera === "FIRST_PERSON", steering);
+            if (local && seated) {
+              const firstPerson = useGameStore.getState().camera === "FIRST_PERSON";
+              const input = useInputStore.getState().input;
+              const steering = sampleDriverSteering(actorId, seated.vehicle, input.steer, frameTime);
+              const data = firstPerson && seated.vehicle === "brz" ? useVehicleTelemetryStore.getState().data : undefined;
+              seated.update(firstPerson, steering, data?.signal === "live" ? {
+                automatic: unpackCockpit(data.cockpitMask ?? undefined).automatic,
+                gear: data.gear, throttle: input.throttle, brake: input.brake, delta,
+                reducedMotion: usePreferencesStore.getState().reducedMotion,
+              } : undefined);
+            }
           }
           model.detachedCorset?.updateShoulders?.();
         },

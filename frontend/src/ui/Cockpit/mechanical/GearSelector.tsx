@@ -21,12 +21,14 @@ export function GearSelector({
   disabled,
   pending,
   gearCount=6,
+  manualMode = false,
 }: {
   automatic: boolean;
   gear: number;
   disabled: boolean;
   pending: boolean;
   gearCount?:number;
+  manualMode?: boolean;
 }) {
   const contact = useMomentaryFeedback();
   const reduced = usePreferencesStore((s) => s.reducedMotion);
@@ -45,7 +47,7 @@ export function GearSelector({
       moved: boolean;
       neutral: boolean;
     } | null>(null);
-  const select = (next: number) => selectDriveGear(next);
+  const select = (next: number) => selectDriveGear(next, automatic);
   const shown = useRef(position);
   const reset = () => {
     if (knob.current) {
@@ -207,7 +209,7 @@ export function GearSelector({
           ? "SHIFT REQUESTED"
           : automatic
             ? "AUTOMATIC"
-            : "H-PATTERN · AUTO ASSIST"}
+            : manualMode ? "MANUAL · CLUTCH ASSIST" : "H-PATTERN · AUTO ASSIST"}
       </small>
     </section>
   );

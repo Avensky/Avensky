@@ -26,7 +26,10 @@ import { prepareBrzColumnTargets } from "./brzColumnTargets";
 import { prepareRacingGauges } from "./racingGauges";
 import { prepareNativeConsole } from "./nativeConsole";
 import { createNativeConsoleNavigation } from "./nativeConsoleNavigation";
-import { prepareBrzRearViewMirror } from "./rearViewMirror";
+import { prepareBrzRearViewMirror, type RearViewFrame } from "./rearViewMirror";
+import { prepareBrzSideMirrors } from "./sideMirrors";
+import { prepareDriverViewBatches } from "./driverViewBatches";
+import { prepareBrzGearLever } from "./brzGearLever";
 import { sampleDriverSteering } from "../drivers/driverSteering";
 import { withDriverHeadVisible } from "../drivers/driverEye";
 import { combatHealth } from "../../ui/FuturisticHUD/resourceModel";
@@ -42,6 +45,9 @@ function prepareCockpit(model: Object3D, player: string) {
   const console = prepareNativeConsole(model);
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
+  const sides = prepareBrzSideMirrors(model);
+  const lever = prepareBrzGearLever(model, player);
+  const forward = prepareDriverViewBatches(model);
   const keepout = bindCockpitKeepout("mirror");
   const gaugeKeepout = bindCockpitKeepout("racing-gauges");
   const consoleKeepout = bindCockpitKeepout("console");
@@ -51,9 +57,10 @@ function prepareCockpit(model: Object3D, player: string) {
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { steering, instruments, column, hardware, gauges, console, navigation, mirror, keepout,
+  return { steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
-    dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass(); mirror?.dispose(); console?.dispose(); gauges.dispose();
+    dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
+      forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
 
@@ -104,8 +111,11 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     camera.updateMatrixWorld(true);
     camera.getWorldPosition(current.mirrorEye);
     model.worldToLocal(current.mirrorEye).toArray(current.eye);
-    current.mirror?.update({ active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
-      eye: current.eye, withDriverVisible: (render, rear) => withDriverHeadVisible(player, render, rear) });
+    current.forward.update(driverView ? camera : null);
+    const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
+      eye: current.eye, withDriverVisible: (render, rear) => withDriverHeadVisible(player, render, rear) };
+    current.mirror?.update(view);
+    current.sides.update(camera, view, size);
     current.mirror?.mirror.updateWorldMatrix(true, false);
     current.keepout.update(driverView && current.mirror
       ? projectCockpitKeepout(current.mirror.mirror, camera, current.mirror.frameCorners, size) : undefined);

@@ -4,7 +4,7 @@ import "./cameraPlacement.css";
 
 type Section = "aim" | "position" | "framing";
 const sections: { id: Section; label: string; fields: CameraField[] }[] = [
-  { id: "aim", label: "Aim", fields: ["yaw", "pitch", "roll", "fov"] },
+  { id: "aim", label: "Aim", fields: ["yaw", "pitch", "roll"] },
   { id: "position", label: "Position", fields: ["x", "y", "z"] },
   { id: "framing", label: "Framing", fields: ["frameX", "frameY"] },
 ];
@@ -51,6 +51,7 @@ export function CameraPlacementControls({ profile, onChange, disabled = false, a
   const [section, setSection] = useState<Section>("aim");
   const active = sections.find(item => item.id === section)!;
   return <div className="camera-placement-controls">
+    <PlacementField field="fov" profile={profile} disabled={disabled} onChange={onChange} />
     <nav className="camera-placement-sections" aria-label="Camera adjustments">
       {sections.map(item => <button key={item.id} type="button" aria-pressed={item.id === section}
         onClick={() => setSection(item.id)}>{item.label}</button>)}

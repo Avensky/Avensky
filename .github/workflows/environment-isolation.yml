@@ -90,6 +90,7 @@ on:
       - "avenlab-server/src/uri.rs"
       - "avenlab-server/src/hub.rs"
       - "avenlab-server/src/physics.rs"
+      - "avenlab-server/src/cockpit.rs"
       - "avenlab-server/src/naval.rs"
       - "avenlab-server/src/harbor.rs"
       - "avenlab-server/src/assets/harbor-waves.json"
@@ -258,6 +259,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
+      - name: Verify gear selection, downshift protection and assisted clutch engagement
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml -- cockpit::tests powertrain::tests
       - name: Verify wheel support, traction control and loose terrain in the driving simulation
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml vehicle_forces::skid_effect_tests

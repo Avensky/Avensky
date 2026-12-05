@@ -18,6 +18,70 @@ live per-vehicle camera tool, an optional landscape touch layout and measured
 wiper-contact/reach corrections. It records the full-speed death investigation
 separately from confirmed fixes.
 
+## BRZ driver controls and forward rendering
+
+The in-car instrument surface shares the FR-S dashboard’s dial calibration,
+dual speed scale and tachometer marks. A first fit put the digital display
+behind the top of the steering wheel. The revised dial groups speed and gear
+above the hub, leaves the outer RPM graduations clear and retains the clock,
+fuel, temperature, warning lights, center vents and three separate pods.
+
+[Manual mode](ROAD_GEARING.md) is optional. On the local first-person BRZ,
+the right hand leaves the wheel, follows the existing knob across neutral
+and returns. The boot flexes without moving the rest of the console. The
+left foot presses the clutch and the right foot eases off the gas or moves
+to the brake. Automatic hides the clutch and leaves both hands on the rim.
+Stale input, changing car and leaving the driver view release the pose.
+Reduced motion skips the interpolated stroke. Other vehicles retain their
+existing cabin geometry. In the installed model check the top of the knob
+moves over 19 mm into third. Both tested driver rigs keep grip error below
+15 mm and left-hand rim error below 2 mm during the measured reach.
+
+Each original side glass uses its own rear-facing lane camera. A projected
+face must be front-facing and cover at least 1% of the viewport width and
+6 CSS pixels in each dimension. A sliver stays on the original material.
+At compact size the capture is 160 × 120, otherwise 256 × 192. Each side is
+capped at 15 Hz. Both can prime together, then share one recurring pass per
+rendered frame with alternating priority. The center keeps its own 20 Hz
+budget and remains unlabelled. No mirror starts a recursive capture.
+
+### Reproducing the forward comparison
+
+Use the installed-asset Harbor entry setup below with the road models, a
+parked car, 844 × 390 CSS viewport, 0.5 DPR, 75° factory view and clear weather.
+Count actual WebGL submissions for the local vehicle separately from the
+mirrors and avatar. Compare with main at `bba157f`. Then on the updated build,
+hold each mirror texture and redraw the same scene and camera twice. For the
+control only, bypass the before-render callback on meshes with
+`staticVehicleParts` under the local vehicle. Alternate order, read the entire
+422 × 195 RGBA buffer and check draw range restoration. The control and
+candidate include the same new art and shifter. The pixel test measures
+culling only.
+
+| Parked local vehicle | Draws | Triangles |
+| --- | ---: | ---: |
+| Prior build, typical frame | 93 | 165,358 |
+| Updated cockpit with clipping bypassed | 94 | 165,358 |
+| Updated cockpit with clipping enabled | 91 | 155,843 |
+
+Keeping the gear lever independently movable costs one draw. Clipping groups of
+16 triangles from either end of static index buffers removes three draws and
+9,515 triangles. The 12 paired frames matched on all 3,949,920 channel values.
+No side-camera pass ran in those factory-view samples. In separate touch
+checks on the fitted cockpit each swipe activated the corresponding side.
+Sampled exposed left and right views cost 79 and 78 extra draws respectively
+on a refresh frame. Wide framing can expose both mirrors even when facing
+forward. These software Chromium results do not establish phone frame rate
+or physical touch latency.
+
+Run the checks from the repository root with the privately installed model.
+
+```sh
+(cd frontend && AVENSKY_BRZ_GLB="$BRZ_GLB" node --test --test-concurrency=1 \
+  tests/{driver-shift,driver-view-batches,side-mirrors,cockpit-controls,wheel-console,camera-placement,camera-adjustment,cockpit-instruments,cockpit-canvas-gauges}.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- cockpit::tests powertrain::tests
+```
+
 ## Presentation and input ownership
 
 The native wheel, cluster, column controls and head unit declare their

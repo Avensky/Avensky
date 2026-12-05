@@ -904,6 +904,51 @@ test("cockpit instruments keep input, display and audio updates independent", as
       },
     );
     await t.test(
+      "Drive and the touch shifter switch together on server confirmation",
+      async () => {
+        const { DriveControls, DriveGearControl } = await load(
+          "ui/Cockpit/DriveControls.tsx",
+        );
+        entity.cockpit_mask = 192;
+        entity.gear = 3;
+        await act(async () => {
+          prefs.getState().update({ shiftLayout: "automatic" });
+          input.getState().setInput({ cockpit_mask: undefined });
+          fresh();
+        });
+        await render(h("div", null, h(DriveControls), h(DriveGearControl, { dock: true })));
+        const command = () => unpackCockpit(input.getState().input.cockpit_mask);
+        const confirm = async (gear) => act(async () => {
+          entity.cockpit_mask = (input.getState().input.cockpit_mask & 0xc0ffffff) >>> 0;
+          entity.gear = gear;
+          fresh();
+        });
+        assert.ok(by("Select drive"));
+        await click("Manual transmission");
+        assert.equal(command().automatic, false);
+        assert.equal(command().gear, 3);
+        assert.equal(by("Automatic transmission").getAttribute("aria-pressed"), "true");
+        assert.equal(by("Shift up"), null);
+        await confirm(3);
+        assert.equal(by("Manual transmission").getAttribute("aria-pressed"), "true");
+        assert.ok(by("Select gear 4"));
+        assert.equal(by("Select drive"), null);
+        assert.equal(by("Selected gear").textContent, "M3");
+        await click("Shift up");
+        assert.equal(command().gear, 4);
+        assert.equal(command().automatic, false);
+        await confirm(4);
+        await click("Shift down");
+        assert.equal(command().gear, 3);
+        await confirm(3);
+        await click("Automatic transmission");
+        assert.equal(command().automatic, true);
+        await confirm(3);
+        assert.equal(by("Shift down"), null);
+        assert.ok(by("Select drive"));
+      },
+    );
+    await t.test(
       "gear slots are actions and follow automatic telemetry without a pressed highlight",
       async () => {
         const { DriveGearControl, ParkingBrakeControl } = await load(
@@ -964,8 +1009,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
         await click("Select drive");
         assert.equal(
           (input.getState().input.cockpit_mask >>> 24) & 15,
-          11,
-          "Drive is also a temporary forward action and can engage first at idle",
+          2,
+          "PRND Drive engages automatic without requesting a temporary first-gear override",
         );
       },
     );

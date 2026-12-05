@@ -58,11 +58,6 @@ export function CameraAdjustmentPanel() {
           onClick={() => setPreview(value => !value)}>{preview ? "Controls" : "Preview"}</button>} />
       <div className="camera-adjustment-content" id="camera-adjustment-content" hidden={preview}>
         {!preview && <>
-        <div className="camera-adjustment-context">
-          <span>{session ? session.vehicleId.replaceAll("-", " ").toUpperCase() : "DRIVER VIEW"}</span>
-          <button type="button" className="menu-control"
-            onClick={() => useUIStore.getState().setCockpitTab("brightness")}>Dashboard</button>
-        </div>
         {session ? <>
           <nav className="camera-adjustment-modes" aria-label="Camera preview mode">
             <button type="button" aria-pressed={session.mode === "seat"}
@@ -70,17 +65,22 @@ export function CameraAdjustmentPanel() {
             <button type="button" aria-pressed={session.mode === "orbit"}
               onClick={() => setCameraAdjustmentMode("orbit")}>Orbit view</button>
           </nav>
-          <p className="camera-adjustment-help" role="status">
-            {session.mode === "seat" ? "Drag the open view to look around. Use Framing to move the wheel on screen without moving your seat."
-              : "Drag to orbit the vehicle; pinch or scroll to zoom. Return to Seat view to adjust. Save keeps your seat settings."}
-          </p>
+          {session.mode === "orbit" && <p className="camera-adjustment-help" role="status">
+            Drag to orbit and pinch or scroll to zoom. Return to Seat view to adjust the field of view.
+          </p>}
           <CameraPlacementControls profile={session.draft} onChange={changeCameraPlacement} disabled={session.mode === "orbit"} />
+          {session.mode === "seat" && <p className="camera-adjustment-help">Drag the open view to look around. Framing moves the wheel on screen without moving your seat.</p>}
           {touchPreset && <div className="camera-adjustment-preset">
             <button type="button" disabled={session.mode === "orbit"} onClick={applyTouchCameraPreset}>Touch layout · landscape</button>
             <p>Levels the view and brings the wheel toward the lower left. Best used with the phone turned sideways.</p>
           </div>}
           <p className="camera-adjustment-help">Save applies to this vehicle in this browser. Cancel restores your previous view.</p>
         </> : <p role="status">Enter a road vehicle to adjust the driver camera.</p>}
+        <div className="camera-adjustment-context">
+          <span>{session ? session.vehicleId.replaceAll("-", " ").toUpperCase() : "DRIVER VIEW"}</span>
+          <button type="button" className="menu-control"
+            onClick={() => useUIStore.getState().setCockpitTab("brightness")}>Dashboard</button>
+        </div>
         </>}
       </div>
       <MenuFooter className="camera-adjustment-actions">

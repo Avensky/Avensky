@@ -30,7 +30,7 @@ export const PAUSE_MENU_ITEMS = [
   {
     id: "cockpit",
     label: "Cockpit",
-    description: "Shifter, parking brake, stalks and radio. Shortcut: F4.",
+    description: "Transmission, camera and field of view, dashboard and radio. F4 opens the cockpit.",
   },
   {
     id: "missions",

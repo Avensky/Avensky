@@ -3,6 +3,8 @@ import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from
 import type { GarageStation } from "../../game/preview/garageStations";
 import { driverSteeringAngle } from "./driverSteering";
 
+const SHIFT_DIRECTION = new Vector3(-.20, -.34, .92).normalize();
+const SHIFT_NORMAL = new Vector3(.13, -.95, -.32).normalize();
 const ELBOW_HINGE = new Vector3(0, 0, -1);
 const FIRST_PASS = Math.PI / 6, SECOND_PASS = Math.PI / 2;
 
@@ -48,11 +50,14 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
   const turn = new Quaternion(), sourceRotation = new Quaternion();
   const radial = new Vector3(), grip = new Vector3(), direction = new Vector3();
   const wrist = new Vector3(), pole = new Vector3(), normal = new Vector3();
-  let lastSteer = NaN;
+  const lastKnob = new Vector3();
+  let lastSteer = NaN, lastReach = 0;
   return {
-    update(steer: number) {
-      if (steer === lastSteer) return;
-      lastSteer = steer;
+    update(steer: number, reach = 0, knob?: Vector3) {
+      if (!knob) reach = 0;
+      if (steer === lastSteer && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
+      lastSteer = steer; lastReach = reach;
+      if (knob && reach) lastKnob.copy(knob);
       source.updateWorldMatrix(true, false);
       source.getWorldQuaternion(sourceRotation);
       for (const { shoulder, elbow, hand, rig, side, handSide, rest, palmReach, fingers } of arms) {
@@ -64,19 +69,33 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         // rest. Shuffling avoids stretching a wide upper sleeve across the
         // measured eye when a fixed grip would cross through 135 degrees.
         radial.set(side, 0, 0).applyQuaternion(turn);
-        grip.copy(radial).multiplyScalar(station.radius + .036).add(center).addScaledVector(axis, .025 * pose.release);
+        // Keep the left hand on the rim while the right clears it. Follow
+        // the moving knob in vehicle space, even while steering changes.
+        const shift = side < 0 ? reach : 0, lift = Math.sin(Math.PI * shift);
+        const release = Math.max(pose.release * (1 - reach), lift);
+        grip.copy(radial).multiplyScalar(station.radius + .036).add(center).addScaledVector(axis, .025 * release);
         direction.set(-side * .11, -.04, .99).applyQuaternion(turn).projectOnPlane(radial).normalize();
+        normal.copy(radial).negate();
+        if (shift && knob) {
+          grip.lerp(knob, shift);
+          // Curl the fingers over the cap. The knuckle is above and on
+          // the driver's side of the 62 mm knob.
+          grip.z -= .065 * lift + .016 * shift;
+          grip.y += .035 * lift + .040 * shift;
+          direction.lerp(SHIFT_DIRECTION, shift).normalize();
+          normal.lerp(SHIFT_NORMAL, shift).normalize();
+        }
         wrist.copy(grip).addScaledVector(direction, -palmReach);
         source.localToWorld(wrist);
         pole.set(side * .19, -1, .39).applyQuaternion(sourceRotation);
         aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
         source.localToWorld(grip);
         direction.copy(grip).sub(hand.getWorldPosition(wrist)).normalize();
-        normal.copy(radial).negate().applyQuaternion(sourceRotation);
+        normal.applyQuaternion(sourceRotation);
         aimDriverJoint(hand, rig.middle, direction);
         alignJointNormal(hand, direction, rig.palm, normal);
         for (const { joint, axis, name, segment } of fingers)
-          joint.rotateOnAxis(axis, -pose.release * (name === "thumb" ? .10 : [.10, .25, .30][segment]));
+          joint.rotateOnAxis(axis, -release * (name === "thumb" ? .10 : [.10, .25, .30][segment]));
       }
       root.updateWorldMatrix(true, true);
       return true;

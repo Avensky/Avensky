@@ -63,7 +63,7 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
                 <ParkingBrakeControl drift />
               </HudGroup>}
               <div className="hud-drive-turret-stack">
-                {<HudGroup id="shifter" title="SHIFTER" className="hud-shifter"><DriveGearControl /></HudGroup>}
+                {<HudGroup id="shifter" title="SHIFTER" className="hud-shifter"><DriveGearControl dock /></HudGroup>}
                 {aimControls&&<HudGroup id="turret" title="TURRET" className="hud-turret"><VehicleAimControls showActions={!groups.futuristic}/></HudGroup>}
               </div>
             </div>

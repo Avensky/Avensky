@@ -83,7 +83,7 @@ export function BrightnessPage() {
         <legend>CAMERA PLACEMENT</legend>
         <button type="button" disabled={!roadVehicle || editorSession}
           onClick={() => useUIStore.getState().setCockpitTab("camera")}>Adjust camera</button>
-        <p>Preview your seat position, view angle and framing. Camera settings save separately for each vehicle in this browser.</p>
+        <p>Adjust field of view, seat position, aim and framing. Camera settings save separately for each vehicle in this browser.</p>
         {vehicle && <button type="button" className="cockpit-reset-view" disabled={!savedView || editing}
           onClick={() => useVehicleEditorStore.getState().resetCamera(vehicle)}>Reset driver view</button>}
         {editorSession ? <p>Use the Camera tab in World Editor while editing a vehicle.</p>
