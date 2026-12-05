@@ -263,3 +263,27 @@
 .radio-volume-dial .knob-pointer, .radio-volume-dial output { pointer-events: none; z-index: 1; }
 .radio-volume-dial [aria-checked="true"] { color: #a9edff; }
 .radio-volume-dial [aria-checked="false"] { color: #e9a470; }
+
+.radio-catalog, .catalog-rows { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+.radio-catalog .catalog-filters, .radio-catalog .catalog-pager {
+  display: flex; gap: 4px; align-items: center; justify-content: space-between;
+}
+.radio-catalog .catalog-filters button { flex: 1 1 auto; }
+.radio-catalog :is(button,input) {
+  min-width: 0; min-height: 40px; line-height: 1.2; padding: 5px;
+  background: var(--app-raised,#142d36); color: var(--app-text,#dbf6ff);
+  border: 1px solid var(--app-border,#525b65); font-size: 12px;
+}
+.radio-catalog input { font-size: 16px; padding-inline: 8px; }
+.radio-catalog .catalog-pager { font-size: 12px; }
+.radio-catalog :is([aria-current=true],[aria-pressed=true]) {
+  border-color: var(--app-accent,#8cecff); background: #113b4e; color: #fff;
+}
+.radio-catalog .catalog-rows { max-height: clamp(112px,32dvh,290px); overflow-y: auto; touch-action: pan-y; }
+.radio-catalog .catalog-rows button {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px;
+  min-height: 48px; text-align: left; padding-inline: 9px; align-items: center;
+}
+.radio-catalog .catalog-rows :is(span,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.radio-catalog .catalog-rows small { opacity: .8; font-size: 11px; }
+.radio-catalog .catalog-rows b { grid-area: 1 / 2 / 3 / 3; color: #8cecff; font-size: 11px; }

@@ -62,6 +62,27 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     await third;
     assert.equal(element.paused, true);
     assert.equal(state().playing, false);
+
+    const discovery = api.radioStations.find(s => s.id === "review-896");
+    const last = discovery.tracks.at(-1);
+    const direct = api.tuneRadioStation(discovery.id, last.id);
+    assert.equal(state().powered, true);
+    assert.equal(state().credits.id, last.id);
+    assert.equal(state().trackIndex, 895);
+    reply(3);
+    await direct;
+    assert.equal(state().playing, true);
+    const station = api.radioStations[0];
+    const song = station.tracks[3];
+    await api.tuneRadioStation(station.id, song.id);
+    assert.equal(state().credits.id, song.id);
+    assert.equal(requests.length, 4);
+    await api.tuneRadioStation(station.id, station.tracks[1].id);
+    assert.equal(state().credits.id, station.tracks[1].id);
+    await api.tuneRadioStation(station.id, last.id);
+    assert.equal(state().credits.id, station.tracks[1].id);
+    await api.nextRadioTrack();
+    assert.notEqual(state().credits.id, station.tracks[1].id);
   } finally {
     await server?.close();
     dom.window.close();
