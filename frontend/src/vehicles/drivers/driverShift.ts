@@ -19,7 +19,8 @@ function gate(gear: number) {
 
 // In both modes the BRZ has the same six-speed hardware. Automatic assist
 // chooses the ratio for the driver. Only the reported ratio moves the stick.
-const footTravel = .10, pressTravel = .075;
+const footTravel = .08, pressTravel = .095, releaseTravel = .26, returnTravel = .14;
+const gasLift = .16, gasTravel = .14;
 const leaveGear = .18, neutral = .27, crossGate = .38, engaged = .48;
 
 /** The pedals, cable and hands follow the car without writing to physics. */
@@ -73,10 +74,33 @@ export function createDriverShift() {
     const targetFoot = demand > 0 ? footTravel + demand * pressTravel : 0;
     if (still || selected === undefined) foot = targetFoot;
     else if (targetFoot >= foot) foot = approach(foot, targetFoot, dt);
-    else if (foot > footTravel) foot = approach(foot, Math.max(footTravel, targetFoot), dt * pressTravel / .16);
-    else foot = approach(foot, targetFoot, dt * footTravel / .14);
+    else {
+      // A frame can straddle engagement or the instant the tread reaches
+      // its stop. Spend only the remainder on the next part of the stroke.
+      let remaining = Math.min(dt, Math.max(0, elapsed - shiftEnd));
+      if (foot > footTravel) {
+        const toStop = (foot - footTravel) * releaseTravel / pressTravel;
+        foot = approach(foot, Math.max(footTravel, targetFoot), remaining * pressTravel / releaseTravel);
+        remaining = Math.max(0, remaining - toStop);
+      }
+      if (foot <= footTravel) foot = approach(foot, targetFoot, remaining * footTravel / returnTravel);
+    }
     pose.clutchReach = ease(foot, 0, footTravel);
     pose.clutch = ease(foot, footTravel, footTravel + pressTravel);
+
+    // Reverse input brakes a forward ratio. Wait for the right foot to
+    // return from the brake before feeding gas back into the bite point.
+    const braking = brake > .01 ? 1 : 0;
+    pose.brakeFoot = still ? braking : approach(pose.brakeFoot, braking, dt * 10);
+    pose.brake = brake * ease(pose.brakeFoot, .8, 1);
+    const bite = 1 - pose.clutch;
+    const available = bite * (.35 + .65 * bite) * (1 - ease(pose.brakeFoot, 0, .2));
+    const gas = braking ? 0 : saturate(Math.abs(throttle)) * available;
+    // Follow the current input from the visible pedal position. Releasing
+    // gas mid-bite must never replay a queued press as the clutch comes up.
+    const feed = still || !active ? gas : approach(pose.throttle, gas, dt / gasTravel);
+    const lift = shifting ? startGas * (1 - ease(elapsed, 0, gasLift)) : 1;
+    pose.throttle = Math.min(lift, available, feed);
 
     // Let a short B/touch pulse survive the arm's approach. The cable remains
     // latched after the hand lets go. A gear change has priority over the
@@ -130,19 +154,11 @@ export function createDriverShift() {
       pose.brakeGrip = ease(swapping, 0, 1);
     }
 
-    // Ease around the cap in two directions with long, still holds between.
+    // Relax alternate fingers and shift the elbow during steady cruising.
     // Shift and handbrake reaches use the calibrated central grip.
     const targetStyle = cruising >= 5.5 && cruising < 9.5 ? 1 : cruising >= 15.5 && cruising < 20 ? -1 : 0;
     style = still ? 0 : approach(style, rest && elapsed >= shiftEnd + .16 ? targetStyle : 0, dt / (shifting || pulling ? .13 : steady ? .68 : .21));
     pose.knobStyle = Math.sign(style) * ease(Math.abs(style), 0, 1) * pose.reach * (1 - pose.brakeGrip);
-
-    // Reverse input first brakes a forward ratio. Once reverse engages
-    // that same held control drives the accelerator.
-    const target = brake > .01 ? 1 : 0;
-    pose.brakeFoot = still ? target : approach(pose.brakeFoot, target, dt * 10);
-    pose.brake = brake * ease(pose.brakeFoot, .8, 1);
-    const gas = saturate(Math.abs(throttle)) * (1 - ease(pose.brakeFoot, 0, .2));
-    pose.throttle = Math.min(startGas, gas) * (1 - ease(elapsed, 0, .06)) + gas * ease(elapsed, shiftEnd, shiftEnd + .16);
     return pose;
   };
 }

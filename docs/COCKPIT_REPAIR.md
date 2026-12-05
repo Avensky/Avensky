@@ -29,12 +29,13 @@ fuel, temperature, warning lights, center vents and three separate pods.
 [Manual mode](ROAD_GEARING.md) is optional. The BRZ and FR-S use the
 same six-speed H pattern with automatic shift assistance or manual input.
 The local driver follows the confirmed ratio. On a change the driver lifts
-off the gas and moves the left shoe from the footrest onto the clutch.
-The pedal reaches full travel before the stick leaves its slot. On a
-cross-column change, it takes 110 ms to cross neutral and the next gear
-engages at 480 ms. A straight change takes 370 ms. The clutch rises before
-the foot moves back to the rest. Hard braking and low speed in gear also
-engage the clutch. A brief brake input survives the approach to the pedal.
+off the gas over 160 ms and moves the left shoe onto the clutch. The pedal
+reaches full travel before the stick leaves its slot. A cross-column change
+takes 110 ms to cross neutral and engages at 480 ms. A straight change
+takes 370 ms. Gas returns progressively as the clutch rises over 260 ms,
+following the current throttle input. The foot takes another 140 ms to
+return to the rest. Hard braking and low speed in gear also depress the
+clutch. A brief brake input survives the approach to the pedal.
 
 The garage separates the knob and handbrake release mechanism so each can
 be selected in the preview. The live cockpit leaves both groups of
@@ -47,13 +48,17 @@ below it stays fixed.
 In both modes the right hand starts on the knob as soon as the local
 driver receives live controls. It stays on the knob through steering,
 braking and looking down, including stopped and reverse positions.
-Steady cruising rolls the wrist to either side and relaxes different
-fingers. The thumb closes against the driver's side of the shift knob.
-The hand lifts over the cap and turns across the handbrake. Each driver
-has a separate grip for the 62 mm cap and the narrower handle. The
-lever starts moving once the hand closes. The wrist and fingers rotate
-with it, including on the way down. While the right hand holds a fixed
-lever, steering alone only needs to solve the left arm.
+The shoulder and elbow carry the reach across the H. The hand pitches
+by up to 2.21° as the stick enters or leaves a slot. At cruising speed the
+driver shifts the elbow and relaxes individual fingers. The thumb closes
+against the driver's side of the shift knob.
+
+The palm keeps its forward orientation in the car from the moment it
+leaves the knob until it returns. The elbow draws back and the hand lifts
+over the cap. The handle and button pivot together as the fingers close
+around the rising grip. Each driver has separate contact offsets at both
+ends of the stroke. Steering alone only updates the left arm when the
+right hand holds a fixed lever.
 
 With the driver window down at 15 km/h or faster, the right hand takes
 the wheel before the left forearm rests on the sill. It stays there until
@@ -89,9 +94,11 @@ The installed grip tests sample skinned vertices against the moving lever
 triangles. In second, third and fifth gear the thumb, index, middle and ring
 fingers must each come within 3 mm of the cap. In second gear the test
 checks the transfer in both directions at 60 Hz and measures the palm
-and all five fingers at three points on the handbrake stroke. Each must
-come within 2 mm of the handle. The test also checks for penetration
-deeper than 2 mm along the nearest triangle normal. These surface samples
+and all five fingers at three points on the handbrake stroke. The thumb,
+index and middle fingers must each come within 2 mm of the handle and
+the palm within 3 mm. The ring and little fingers rest alongside the grip.
+The test checks all five fingers and the palm for penetration deeper
+than 2 mm along the nearest triangle normal. These surface samples
 do not guarantee collision-free motion in every pose or outfit.
 
 The stock 301 mm wheel did not frame the whole cluster at any measured lift.
