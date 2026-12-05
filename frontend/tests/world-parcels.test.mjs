@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cityParcels, parcelBlocks, parcelDefault, parcelIndex, sites } from "../src/worldBuilder/generation/cityParcels.ts";
+import { shopFascia } from "../src/worldBuilder/generation/exchangeStreet.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { nearbyParcels, parcelFiles } from "../src/worldBuilder/scene/parcelPack.ts";
@@ -22,6 +23,8 @@ test("Seven walkable blocks hold independent units with setbacks on every street
       if(shop){
         assert.equal(o.yaw,Math.sign(o.position[0]-pad.position[0])*90);
         assert.equal(o.parts.filter(p=>p.solid!==false).length,1);
+        const sign=shopFascia(o);
+        assert.ok(sign.position[1]*o.size[1]>3.85 && sign.size[1]*o.size[1]>.8);
       }else assert.deepEqual(o.size,sites[parcelIndex(o.piece)].size);
       for(const p of o.parts) for(const axis of [0,2]){
         const i=shop?2-axis:axis;
@@ -119,6 +122,8 @@ test("Furnishing stays on the walk, leaves doors clear and preserves roads, shop
     for(const block of full.groups.filter(g=>g.parentId==="exchange-district")){
       const [pad,...items]=block.objectIds.map(id=>byId.get(id));
       assert.equal(pad.piece,"sidewalk");
+      if(pad.size[2]>100)for(const o of items)
+        assert.ok(Math.abs(o.position[2]+325.5)-Math.max(o.size[0],o.size[2])/2>3,o.id);
       const solids=items.filter(o=>o.solid);
       const bounds=solids.flatMap(o=>o.parts.filter(p=>p.solid!==false).map(p=>{
         const a=o.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);

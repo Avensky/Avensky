@@ -25,11 +25,13 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
     for(let k=0;k<count;k++){
       const z=cz-d/2+4+step*(k+.5);
       const offset=Math.min(6,step*.29);
-      const garden=colliderBox(id+"bed-"+k,"street-planter",[x,base,z-offset],[1.42,.36,3.2],"#8d8071");
+      // Keep the central Flatiron passage open all the way to both curbs.
+      const treeZ=d>100 && k===3 ? z : z-offset;
+      const garden=colliderBox(id+"bed-"+k,"street-planter",[x,base,treeZ],[1.42,.36,3.2],"#8d8071");
       garden.name="Stone planter";
       garden.parts.push({shape:"box",position:[0,1.03,0],size:[.86,.18,.94],color:"#69864d",solid:false});
       items.push(garden);
-      const pine=colliderBox(id+"tree-"+k,"scenic-pine",[x,base+.38,z-offset],
+      const pine=colliderBox(id+"tree-"+k,"scenic-pine",[x,base+.38,treeZ],
         [2.35,4.8+(k%3)*.45,2.35],k%2?"#436c50":"#567948",k*51,false);
       pine.name="Street pine";
       items.push(pine);
@@ -93,4 +95,9 @@ export function shopTrim(o:LayoutObject) {
   for(let i=0;i<n;i+=2)
     trim([((i+.5)/n-.5)*(w-.6),3.29,11.615],[(w-.6)/n,.33,.042],"#f1e6cf");
   trim([0,h-.44,-10.08],[w-.4,.21,.24],"#decdb5");
+}
+
+// The canopy uses the same accent as the sign but projects farther from the wall.
+export function shopFascia(o:LayoutObject) {
+  return o.parts.find(p=>p.position[2]<.52 && shopStyles.some(s=>s.accent===p.color));
 }

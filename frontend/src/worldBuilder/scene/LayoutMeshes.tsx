@@ -1,3 +1,5 @@
+import { useWindowTile } from "./useWindowTile";
+import { ParcelWindows } from "./ParcelWindows";
 import { ShopFronts } from "./ShopFronts";
 import { parcelIndex } from "../generation/cityParcels";
 import { useParcelPack } from "./parcelPack";
@@ -199,6 +201,10 @@ export const LayoutInstances = memo(function LayoutInstances({
   const parcels=useVisibleObjects(useMemo(()=>showParcels
     ? objects.filter(o=>o.id!==exclude && parcelFiles?.[parcelIndex(o.piece)!])
     : [],[showParcels,objects,exclude,parcelFiles]),hiddenIds);
+  const shells=useMemo(()=>detailed && !lowDetail
+    ? visibleObjects.filter(o=>o.id!==exclude && parcelIndex(o.piece)!==undefined && !parcelFiles?.[parcelIndex(o.piece)!]) : [],
+    [detailed,lowDetail,visibleObjects,exclude,parcelFiles]);
+  const windowMap=useWindowTile(!!(shells.length || parcels.length));
   const regional=useMemo(()=>objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge"),[objects]);
   const block=useMemo(()=>detailed && !lowDetail ? objects.find(o=>o.id==="regional-block" && o.piece==="district-block" && o.id!==exclude) : undefined,
     [objects,detailed,lowDetail,exclude]);
@@ -289,9 +295,11 @@ export const LayoutInstances = memo(function LayoutInstances({
   return (
     <>
       {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
-      {!!parcels.length && <ParcelBuildings items={parcels} onSelect={onSelect}>{item=>
+      {!!shells.length && windowMap && <ParcelWindows source={shells} map={windowMap}/>}
+      {!!parcels.length && <ParcelBuildings items={parcels} onSelect={onSelect}>{item=><>
+        {windowMap && <ParcelWindows source={item} map={windowMap}/>}
         <ShapeInstances items={item.parts.map(part=>({item,part}))} shape="box" wireframe={false}
-          onSelect={onSelect} rearBoxes={live}/>}</ParcelBuildings>}
+          onSelect={onSelect} rearBoxes={live}/></>}</ParcelBuildings>}
       {block && !hiddenIds?.has(block.id) && <ExchangeBlock item={block} onSelect={onSelect}>
         <ShapeInstances shape="box" items={blockParts} wireframe={false} onSelect={onSelect} rearBoxes={live}/>
       </ExchangeBlock>}

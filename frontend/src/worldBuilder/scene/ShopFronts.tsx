@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from "three";
 import { partTransform, type LayoutObject } from "../document/layoutDocument";
-import { shopStyles } from "../generation/exchangeStreet";
+import { shopFascia, shopStyles } from "../generation/exchangeStreet";
 
 // One shared sheet, one draw for all names and merchandise in the district.
 // Each row has a long fascia at the top and a display window underneath.
@@ -15,8 +15,8 @@ function shopSheet() {
     ctx.translate(0,row*256);
     ctx.fillStyle=accent;ctx.fillRect(0,0,1024,86);
     ctx.fillStyle="#ffe9be";ctx.textAlign="center";
-    ctx.font="bold 61px Georgia, serif";ctx.fillText(sign,512,65);
-    for(const x of [30,828])ctx.fillRect(x,40,166,3);
+    ctx.font="bold 66px Georgia, serif";ctx.fillText(sign,512,63,710);
+    for(const x of [32,892])ctx.fillRect(x,40,100,3);
     const glass=ctx.createLinearGradient(0,86,0,256);
     glass.addColorStop(0,"#132a35");glass.addColorStop(.46,"#355465");glass.addColorStop(1,"#172939");
     ctx.fillStyle=glass;ctx.fillRect(0,86,1024,170);
@@ -28,7 +28,9 @@ function shopSheet() {
         ctx.fillStyle="#b18d67";ctx.fillRect(x-78,y,156,5);
         if(row===0){
           for(let k=-1;k<=1;k++){
-            ctx.fillStyle="#eca65c";ctx.beginPath();ctx.ellipse(x+48*k,y-12,21,10,0,0,2*Math.PI);ctx.fill();
+            const odd=(i+shelf)%2===1;
+            ctx.fillStyle=odd?"#bd7849":"#eca65c";
+            ctx.beginPath();ctx.ellipse(x+48*k,y-12,odd?15:21,odd?14:10,0,0,2*Math.PI);ctx.fill();
             ctx.fillStyle="#ffe2a5";ctx.fillRect(x+48*k-9,y-18,18,2);
           }
         }else if(row===1){
@@ -37,7 +39,7 @@ function shopSheet() {
           ctx.fillStyle="#f8b66c";ctx.fillRect(x-5,y-28,10,10);
         }else if(row===2){
           for(let k=-1;k<=1;k++){
-            ctx.fillStyle=k===0?"#e7be77":"#d3ded0";
+            ctx.fillStyle=["#e7be77","#d3ded0","#c48e70"][(i+shelf+k+1)%3];
             ctx.fillRect(x+42*k-12,y-29,24,29);ctx.fillRect(x+42*k-8,y-35,16,6);
             ctx.fillStyle="#865f42";ctx.fillRect(x+42*k-7,y-21,14,10);
           }
@@ -62,7 +64,7 @@ function shopSheet() {
 function facadeGeometry(items:LayoutObject[]) {
   const coords:number[]=[],uv:number[]=[],indices:number[]=[],owners:string[]=[];
   for(const o of items){
-    const sign=o.parts.find(p=>shopStyles.some(style=>style.accent===p.color));
+    const sign=shopFascia(o);
     const row=shopStyles.findIndex(s=>s.accent===sign?.color);
     if(row<0)continue;
     const a=o.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
