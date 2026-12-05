@@ -139,6 +139,16 @@ World Builder and the room server fit independent panels along the same measured
 
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
+## City Parcels
+
+Open **Generate → City Parcels** to create a new project beside your current one. Choose 8, 12 or 16 storefronts and a mix. Select **Exchange** for a street start or **Basement** for the lowest garage level. B1 gives 64 spaces including the street deck. Adding B2 gives 96. Follow the gold connector south to Civic Center. The original Downtown Circuit remains a separate timed lap.
+
+The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, a single shop or one of five named building groups. Each shop has a closed shell, a door, glass, an awning and trim. The shops are procedural exteriors. Changing the mix preserves the street plan. The narrow Flatiron block spans two rows, so the middle cross street stops on each side of it.
+
+**Load parcel ZIP** accepts the original private `Exchange-Parcels.zip` with Foundry, Crown, Mercantile, Arcade and Flatiron. Choose the ZIP directly without extracting or recompressing it. The editor verifies the five embedded models locally. Choose **Inset walls** to compare the repairs. **Remove pack** restores the simplified buildings. After a refresh, reopen the generator to reattach the pack to an existing project. Creating another project is unnecessary.
+
+The detailed meshes follow their units when moved, rotated or scaled. At most two nearby groups display full textures at once. Distant buildings, low detail and clients without the archive use simplified geometry. Identical stepped collision boxes and lanes remain active for all clients. Neither the exported map nor the server receives the pack. The split follows clear gaps in the source mesh. Attached buildings inside a group still move together. Inspect shared walls and openings individually before further separation.
+
 ## Regional Drive
 
 Choose **Generate → Regional Drive** and start at Downtown, Airfield or Alpine. The project has a single fixed cell, an editable street and basement garage with 64 bays, and a continuous 7.31 km itinerary. The checkered line on Civic straight starts the tour. Pass through Exchange tunnel and Market bends, turn onto Ridge Parkway at Hotel row, complete Alpine and retrace the parkway. Take Exchange Avenue from the Civic Center junction, drive the Airfield circuit and come back to the line. Each approach has two directions. A link closure isolates that destination and suspends the tour.

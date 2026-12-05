@@ -594,6 +594,33 @@ async fn parking_spiral_regional_tour_sweeps_both_links_and_three_circuits() {
     check_spiral_export(fixture["map"].take(), &routes, 64).await;
 }
 
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24"]
+async fn parking_spiral_exchange_parcels_sweep_streets_and_basement_access() {
+    let mut fixture = frontend_fixture(
+        r#"
+        import {cityParcels,parcelDefault} from './src/worldBuilder/generation/cityParcels.ts';
+        import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        import {liveDrivingMap,parkingBays} from './src/navigation/lanes/liveDrivingMap.ts';
+        import {drivingDirections} from './src/navigation/lanes/drivingDirections.ts';
+        const map=JSON.parse(mapExport(lakeMap(cityParcels({...parcelDefault,shops:4,below:2}))));
+        const graph=liveDrivingMap(map,"",0,0);
+        const routes=graph.lanes.filter(l=>l.road.startsWith("parcel-road-")).map(l=>[l.start,l.end]);
+        const bay=parkingBays(graph).find(b=>b.id==="park-b2-W-8");
+        const [x,y,z]=bay.position,place={x,y:y-.003,z,parkingBayId:bay.id},street={x:2.5,y:0,z:-278};
+        routes.push(drivingDirections(graph,street,Math.PI,place),drivingDirections(graph,place,undefined,street));
+        process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
+    "#,
+    );
+    let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
+    assert_eq!(routes.len(), 46);
+    for route in &routes[44..] {
+        assert_eq!((route[0][1] - route.last().unwrap()[1]).abs(), 8.);
+    }
+    check_spiral_export(fixture["map"].take(), &routes, 96).await;
+}
+
 async fn check_spiral_export(map: Value, routes: &[Vec<[f32; 3]>], bays: usize) {
     let s = alpha_server();
     let (editor, _, _) = client(&s, "Editor").await;
