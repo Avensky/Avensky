@@ -107,9 +107,13 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     await cdp.detach();
     throw error;
   }
-  return { close, async finish(trials, captures = []) {
+  return { close, async finish(trials, captures = [], motionCaptures = null) {
     await close();
     const result = summarizeOrbitPresentation(events, trials);
+    if (motionCaptures) {
+      const { summarizeFrameLimitMotion } = await import('./frame-limit-motion.mjs');
+      result.frameLimitMotion = summarizeFrameLimitMotion(motionCaptures, events, frameEvents);
+    }
     if (pipeline) {
       result.changedFramePipeline = pipeline.summarizeChangedFramePipeline(frameEvents, result.cases);
       result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(

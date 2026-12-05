@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { changedFrameConditions } from './compare-changed-frames.mjs';
+
+const modes = ['plain', 'observe', 'limit', 'limit', 'observe', 'plain'];
+const gestures = ['touch-first-impact', 'touch-settled-wreck', 'touch-healthy-exterior'];
+const motionLabels = ['motion-healthy', 'motion-wreck'];
+const nonnegative = value => Number.isFinite(value) && value >= 0;
+const count = value => Number.isSafeInteger(value) && value >= 0;
+const ms = value => nonnegative(value) ? value.toFixed(1) : '—';
+
+function unique(rows, predicate) {
+  const matches = (rows ?? []).filter(predicate);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function caseFor(rows, label) {
+  return unique(rows, row => row.label === label);
+}
+
+function admission(data, mode) {
+  const limit = data.frameLimit;
+  assert.equal(limit?.mode, mode, 'Limiter receipt must match the requested mode');
+  const c = limit.counters;
+  for (const value of [limit.attempts, limit.submitted, limit.skipped, limit.droppedSamples, c.eligible,
+    c.protected, c.issued, c.polls, c.timeouts, c.failOpen])
+    assert(count(value), 'Invalid frame admission count');
+  assert(limit.attempts > 0 && c.eligible > 0, 'No eligible scene attempts were observed');
+  assert.equal(limit.attempts, limit.submitted + limit.skipped, 'Lost frame admission decisions');
+  assert(c.eligible <= limit.attempts && c.protected <= c.eligible && limit.skipped <= c.eligible - c.protected,
+    'Protected or ineligible scene skipped');
+  assert([0, 1].includes(limit.pending) && c.timeouts <= c.polls, 'Invalid fence receipt');
+  if (mode !== 'limit') assert.equal(limit.skipped, 0, 'Reference arm withheld a scene');
+  if (mode === 'plain') assert(c.issued === 0 && c.polls === 0, 'Plain control touched a WebGL fence');
+  assert(Array.isArray(limit.samples) && Array.isArray(limit.failures), 'Missing admission receipt');
+  assert.equal(limit.samples.length + limit.droppedSamples, limit.attempts, 'Incomplete admission sample accounting');
+  let status = 'active';
+  if (limit.failures.length || c.failOpen) status = 'failed-open';
+  else if (mode !== 'plain' && (!c.issued || !c.polls)) status = 'unexercised-observer';
+  else if (mode === 'limit' && !limit.skipped) status = 'no-frame-withheld';
+  return { mode, status, attempts: limit.attempts, eligible: c.eligible, submitted: limit.submitted,
+    skipped: limit.skipped, droppedSamples: limit.droppedSamples, polls: c.polls, timeouts: c.timeouts,
+    failOpen: c.failOpen, failures: limit.failures };
+}
+
+function gesture(data, label) {
+  const trial = caseFor(data.trials, label), capture = caseFor(data.captures, label);
+  const row = { label, status: 'missing-trial', inputStatus: 'unavailable' };
+  if (!trial || !capture) return row;
+  row.status = trial.status;
+  row.delivery = trial.delivery;
+  row.hostMoveMs = capture.commandRoundTripMs?.touchMove;
+  const move = unique(capture.events, e => e.mark === trial.firstMoveMark && e.type === 'pointermove' &&
+    e.trusted && e.canvas && e.pointerType === 'touch' && e.isPrimary);
+  if (!move || move.at !== trial.firstMoveAt) {
+    if (trial.status === 'responded') row.status = 'no-unique-trusted-move';
+    return row;
+  }
+  const input = caseFor(data.presentation.inputLatency?.cases, label);
+  if (input?.firstMoveMark === move.mark) {
+    row.inputStatus = input.status;
+    if (input.status === 'matched-input-stages' && nonnegative(input.generationToDomMs))
+      row.generationToDomMs = input.generationToDomMs;
+  }
+  if (trial.status !== 'responded') return row;
+  const frame = unique(capture.frames, f => f.mark === trial.firstChangedFrameMark);
+  const home = data.controls[label === 'touch-healthy-exterior' ? 'healthy' : 'wreck'].frames.at(-1);
+  if (!frame || !(frame.at >= move.at) || frame.render !== trial.firstChangedFrame ||
+      frame.scene !== home.scene || frame.camera !== home.camera) return { ...row, status: 'unverified-render' };
+  row.submissionsToChange = trial.firstMoveToRenderFrames;
+  row.domToRenderMs = frame.at - move.at;
+  if (!data.frameLimit.droppedSamples) {
+    const samples = data.frameLimit.samples;
+    const admit = samples.findIndex(s => s.submitted && s.scene === frame.scene && s.camera === frame.camera && s.render === frame.render);
+    if (admit >= 0) {
+      const earlier = samples.slice(0, admit).filter(s => !s.submitted && s.scene === frame.scene && s.at >= capture.start);
+      row.withheldBeforeMove = earlier.filter(s => s.at < move.at).length;
+      row.withheldAfterMove = earlier.length - row.withheldBeforeMove;
+      row.admissionAtChange = samples[admit].reason;
+    }
+  }
+  const feedback = caseFor(data.presentation.cases, label);
+  if (feedback?.status !== 'matched-browser-frame' || !feedback.frameId ||
+      feedback.firstChangedFrameMark !== frame.mark || feedback.firstMoveMark !== move.mark ||
+      !nonnegative(feedback.moveToBrowserPresentationMs) || !nonnegative(feedback.renderMarkToPresentationMs))
+    return { ...row, status: 'no-unique-presentation' };
+  const pipeline = caseFor(data.presentation.changedFramePipeline?.cases, label);
+  const origin = pipeline?.originatingMainFrame;
+  row.status = pipeline?.status === 'matched-pipeline' && pipeline.frameId === feedback.frameId &&
+    pipeline.renderToFeedbackMs === feedback.renderMarkToPresentationMs &&
+    origin?.status === 'matched-originating-main-frame' && origin.reporterState === 'STATE_PRESENTED_ALL'
+    ? 'presented' : 'blink-feedback-only';
+  row.renderToFeedbackMs = feedback.renderMarkToPresentationMs;
+  row.domToFeedbackMs = feedback.moveToBrowserPresentationMs;
+  if (nonnegative(row.generationToDomMs)) row.generationToFeedbackMs = row.generationToDomMs + row.domToFeedbackMs;
+  const q = caseFor(data.presentation.changedFrameWebglQueue?.cases, label);
+  if (q?.frameMark === frame.mark && ['matched', 'partially-matched'].includes(q.status) &&
+      q.distinctWebglHandlers === 1 && q.batches?.length) {
+    row.firstBatchWaitMs = q.batches[0].clientToServiceFlowMs;
+    row.priorSceneBatches = q.firstBatchPriorWork?.earlierSceneBatches;
+    row.priorScenes = q.firstBatchPriorWork?.distinctEarlierSceneRenders;
+  }
+  return row;
+}
+
+export function compareFrameLimit(reports) {
+  assert.equal(reports.length, modes.length, 'Pass six reports in plain, observe, limit, limit, observe, plain order');
+  const scenes = new Set(), runs = [];
+  let reference;
+  for (const [index, data] of reports.entries()) {
+    const mode = modes[index];
+    assert.equal(data.settings.frameLimit, mode, 'Frame limit modes must follow mirrored order');
+    const { frameLimit, ...settings } = data.settings;
+    assert(settings.framePipelineOnly && !settings.frameDelivery && !settings.drainFrameBacklog && !data.frameGpu,
+      'Require a common asynchronous pipeline trace without a drain or GPU timer');
+    const motion = data.presentation.frameLimitMotion;
+    assert(motion?.settings && Array.isArray(motion.cases), 'Missing fixed motion stimulus or results');
+    assert(data.source.frameLimitObserver?.sha256, 'Missing frame limiter source receipt');
+    assert(data.source.frameLimitMotion?.sha256, 'Missing motion code receipt');
+    const controls = { conditions: changedFrameConditions({ ...data, settings }), motion: motion.settings, maxFenceAgeMs: data.frameLimit?.maxFenceAgeMs,
+      emptyCanvas: Boolean(data.inputControls.reference) };
+    if (index === 0) reference = controls;
+    else assert.deepEqual(controls, reference, mode + ' changed the build, camera, input or motion stimulus');
+    assert(!scenes.has(data.roads.wreck.scene), 'Each repetition needs a fresh scene');
+    scenes.add(data.roads.wreck.scene);
+    const limiter = admission(data, mode);
+    const single = gestures.map(label => gesture(data, label));
+    const continuous = motionLabels.map(label => {
+      const m = caseFor(motion.cases, label);
+      if (!m) return { label, status: 'missing-motion', feedbackComplete: false };
+      const key = label === 'motion-wreck' ? 'wreck' : 'healthy';
+      const home = data.controls[key].frames.at(-1);
+      assert(m.scene === home.scene && m.camera === home.camera && m.roadVisualCount === data.roads[key].visual,
+        'Continuous motion used a different scene, camera or road inventory');
+      assert.deepEqual(m.body, home.body, 'Continuous motion used a different vehicle pose');
+      assert.deepEqual(m.point, data.point, 'Continuous motion used a different touch origin');
+      assert.deepEqual(m.settings, motion.settings, 'Continuous motion schedule changed');
+      assert(m.attemptedMoves === motion.settings.steps && m.windowMs === motion.settings.windowMs,
+        'Continuous motion attempt count or time window changed');
+      return { ...m, comparable: m.status === 'measured' && m.feedbackComplete && m.fullDistanceDelivered && m.heldWindow && m.tickAdvance > 0 };
+    });
+    runs.push({ mode, repetition: index < 3 ? 1 : 2, limiter, single, continuous });
+  }
+  const coldPairs = [1, 2].map(repetition => {
+    const group = runs.filter(r => r.repetition === repetition);
+    const row = mode => group.find(r => r.mode === mode).single[0];
+    const limited = row('limit');
+    const active = limited.admissionAtChange === 'ready' || limited.admissionAtChange === 'transition';
+    const delta = (control, key) => active && limited.status === 'presented' && row(control).status === 'presented' &&
+      nonnegative(limited[key]) && nonnegative(row(control)[key]) ? limited[key] - row(control)[key] : null;
+    return { repetition, nativeVsPlainMs: delta('plain', 'generationToFeedbackMs'),
+      nativeVsObserveMs: delta('observe', 'generationToFeedbackMs'), domVsPlainMs: delta('plain', 'domToFeedbackMs'),
+      domVsObserveMs: delta('observe', 'domToFeedbackMs'), admissionAtChange: limited.admissionAtChange };
+  });
+  return { productionBase: reference.conditions.environment.productionBase, runs, coldPairs };
+}
+
+export function frameLimitTable({ productionBase, runs, coldPairs }) {
+  const lines = ['## Harbor in-flight scene limit', '', 'Production reference `' + productionBase + '`. Six independent Chromium processes used mirrored order. Times are milliseconds.', '',
+    '| Mode / run | Eligible attempts | Submitted (all) | Withheld | Polls / timeouts | Fail-open | Admission |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | --- |'];
+  const runName = r => r.mode + ' ' + r.repetition;
+  const add = cells => lines.push('| ' + cells.map(value => value ?? '—').join(' | ') + ' |');
+  for (const r of runs) {
+    const a = r.limiter;
+    add([runName(r), a.eligible, a.submitted, a.skipped, a.polls + ' / ' + a.timeouts, a.failOpen, [a.status, ...new Set(a.failures.map(f => f.reason))].join(' / ')]);
+  }
+  lines.push('', '| Mode / run | Gesture | Result / native input | Host move round trip | Native generation → DOM | Native generation → feedback | DOM → render | DOM → feedback | Render → feedback | Withheld before / after move | Admission at change | First batch wait | Prior scene batches / scenes |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |');
+  for (const r of runs) for (const t of r.single) add([runName(r), t.label, t.status + ' / ' + t.inputStatus,
+    ms(t.hostMoveMs), ms(t.generationToDomMs), ms(t.generationToFeedbackMs), ms(t.domToRenderMs),
+    ms(t.domToFeedbackMs), ms(t.renderToFeedbackMs), count(t.withheldBeforeMove) ? t.withheldBeforeMove + ' / ' + t.withheldAfterMove : null, t.admissionAtChange, ms(t.firstBatchWaitMs),
+    count(t.priorSceneBatches) && count(t.priorScenes) ? t.priorSceneBatches + ' / ' + t.priorScenes : null]);
+  lines.push('', 'Cold crash differences are limit minus the corresponding mirrored control. Negative values mean lower measured latency. A difference requires complete originating-frame matches and an active limit at the changed submission.', '',
+    '| Repetition | Native → feedback vs plain | Native → feedback vs observe | DOM → feedback vs plain | DOM → feedback vs observe | Admission at changed render |',
+    '| ---: | ---: | ---: | ---: | ---: | --- |');
+  for (const p of coldPairs) add([p.repetition, ...[p.nativeVsPlainMs, p.nativeVsObserveMs, p.domVsPlainMs, p.domVsObserveMs]
+    .map(delta => Number.isFinite(delta) ? delta.toFixed(1) : null), p.admissionAtChange]);
+  lines.push('', '| Mode / run | Motion | Result | Delivered / attempted moves | Host / DOM move spans | Submitted / matched frames | Missing / ambiguous feedback | Presented updates | Longest gap | Travel (rad) | Simulation ticks |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  for (const r of runs) for (const m of r.continuous) add([runName(r), m.label, m.status,
+    count(m.deliveredMoves) ? m.deliveredMoves + ' / ' + m.attemptedMoves : null,
+    ms(m.hostMoveSpanMs) + ' / ' + ms(m.domMoveSpanMs),
+    count(m.submittedFrames) ? m.submittedFrames + ' / ' + m.matchedFrames : null,
+    count(m.missingFeedback) ? m.missingFeedback + ' / ' + m.ambiguousPresentations : null,
+    m.uniquePresentedUpdates, ms(m.longestGapMs), Number.isFinite(m.presentedTravelRadians) ? m.presentedTravelRadians.toFixed(3) : null, m.tickAdvance]);
+  const singles = runs.flatMap(r => r.single), motions = runs.flatMap(r => r.continuous);
+  lines.push('', 'The fully presented originating main frame matched ' + singles.filter(t => t.status === 'presented').length + ' of ' + singles.length +
+    ' single swipes. Blink feedback alone matched ' + singles.filter(t => t.status === 'blink-feedback-only').length +
+    '. Native generation through verified originating-frame feedback was available for ' + singles.filter(t => t.status === 'presented' && nonnegative(t.generationToFeedbackMs)).length +
+    '. Continuous motion yielded ' + motions.filter(m => m.comparable).length + ' of ' + motions.length + ' windows with complete input, presentation feedback and advancing simulation.',
+    '', 'The host move round trip covers command acknowledgement and can overlap browser work. Native generation and presentation share the Chromium trace clock. Incomplete feedback limits cadence interpretation. Compare each repetition against both controls and check camera travel and simulation progression alongside latency.');
+  return lines.join('\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const reports = await Promise.all(process.argv.slice(2).map(async path => JSON.parse(await readFile(path, 'utf8'))));
+  console.log(frameLimitTable(compareFrameLimit(reports)));
+}
