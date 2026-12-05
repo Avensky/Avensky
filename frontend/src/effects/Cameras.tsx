@@ -216,7 +216,7 @@ export default function Cameras() {
     if (screen !== 'sandbox' || inDriverSeat) return;
     const p=camera.position;
     const map=useWorldStore.getState().map;
-    p.y=Math.max(p.y,sinkingWreck?cameraSeabed(map):cameraGround(map,p.x,p.z));
+    p.y=Math.max(p.y,sinkingWreck?cameraSeabed(map):cameraGround(map,p.x,p.z,p.y));
   }, -.01);
 
   if (walkingActive) return <>

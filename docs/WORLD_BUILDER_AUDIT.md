@@ -1,5 +1,17 @@
 # World Builder audit — grow one connected district at a time
 
+## Water Crossings
+
+Open **Generate → Water Crossings** and choose a starting road. The generator saves a separate Coastal District project with a 64 m channel and three linked roads. The diagram exaggerates elevation. Rebuild after changing the design dimensions. Moving individual pieces by hand does not recalculate the crossing.
+
+- **Lift** has two 32 m leaves. A simulated vessel on a collision course requests a lift when it lacks 0.5 m of clearance. The signals turn red and lane routing closes before the leaves rise. The mechanism waits for cars on the deck. After the stern clears, the automatic lift holds for six seconds before lowering. A manually raised bridge stays up. All leaves in a map share the same motion. A static docked model cannot request an opening.
+- **Overpass** provides 45 or 64 m under the lowest girder at mean water level for the 41 or 60 m vessel setting. Both options include a 4 m allowance. The approaches lengthen to stay within the selected 6%, 8% or 10% grade. The piers stand on land.
+- **Tunnel** descends through inland portals beneath 54 or 72 m of water. The central roof sits 3 m below the bottom of the solid bed. A continuous road and roof keep the camera and vehicle dry beneath the navigable water. Deleting the roof exposes the road to the water hazard.
+
+For a vessel test, enter in a car, apply the project in **Test**, then use **Change vehicle → Sea**. Each team needs a free berth. Switch back to a road vehicle to return to an available road spawn. Follow a bank road to either alternate crossing if the lift is operating.
+
+**Connect → Tunnel Pieces** lists BridgeSet, Highway, Tunnel System and Modular Segments. **Drivable only** filters the 73 models to 47 with measured road paths. Segments needs a separate approach. Use **Tunnel model packs** to install the private Structures archive for all four families. The optional Transit archive supplies detailed arch, pier, bore and asphalt art for Water Crossings. The layout retains its roads and collision geometry without either archive.
+
 ## Editor walkthrough
 
 The old header sorted tools by content. A creator could generate a lake and still have to work out which project changed, where its roads ended and whether traffic could leave. Use this sequence for both hand-authored and generated additions.

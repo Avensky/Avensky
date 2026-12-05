@@ -7,7 +7,8 @@ import { parkingReturns, stall, aisle, depth } from "../src/worldBuilder/generat
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
-import { emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+import { filterTunnels, tunnelDetail, tunnelFamilies } from "../src/worldBuilder/tunnels/tunnelFamilies.ts";
+import { addPiece, emptyLayout, parseLayout, PIECES } from "../src/worldBuilder/document/layoutDocument.ts";
 
 import { parkingStructure } from "../src/worldBuilder/generation/parkingStructure.ts";
 import { parkingSites, attachParking } from "../src/worldBuilder/generation/parkingPlacement.ts";
@@ -49,6 +50,32 @@ test("all measured pieces are placeable with versioned structural proxies", () =
       }
     }
   }
+});
+
+test("all four tunnel families retain their measured roads, accessories and saved model identities", () => {
+  const expected = { BridgeSet: [19,9], Highway: [32,20], "Tunnel System": [18,15], Segments: [4,3] };
+  assert.deepEqual(tunnelFamilies.map(f => f.id),Object.keys(expected));
+  const all = filterTunnels(PIECES,"all",false);
+  assert.equal(all.length,75);
+  assert.equal(all.filter(p => !p.model).length,2);
+  assert.equal(filterTunnels(PIECES,"all",true).length,47);
+  const original = [...all];
+  for (const {id} of tunnelFamilies) {
+    const pieces = filterTunnels(all,id,false);
+    const roads = filterTunnels(all,id,true);
+    assert.deepEqual([pieces.length,roads.length],expected[id]);
+    assert.deepEqual(pieces.slice(0,roads.length),roads);
+    for (const piece of pieces) {
+      const placed = addPiece(emptyLayout("coastal_district"),piece.id,[0,0,0]);
+      const saved = parseLayout(JSON.parse(JSON.stringify(placed))).objects[0];
+      assert.deepEqual(saved.model,piece.model);
+      if (roads.includes(piece)) {
+        assert.ok(roadSocket(saved,true).width > 0);
+        assert.match(tunnelDetail(piece),/ m$/);
+      } else assert.match(tunnelDetail(piece),/Detail/);
+    }
+  }
+  assert.deepEqual(all,original);
 });
 
 test("rotated and reversed pieces meet at the deck, incompatible widths and hidden floors fail", () => {

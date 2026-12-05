@@ -14,29 +14,47 @@ pub fn is_ship(id:&str)->bool {matches!(id,RESCUE_SHIP_ID|BATTLESHIP_ID)}
 
 impl PhysicsWorld {
     /// Select an existing supported vessel's berth before creating any body.
-    /// Authored Loop markers have no silent fallback. Legacy Canal maps retain
+    /// Authored Loop and district markers have no silent fallback. Legacy Canal maps retain
     /// their center berth when clear, with one checked seaward alternative when
     /// later static map edits obstruct it (not a bypass for an occupied berth).
     pub(crate) fn naval_spawn_pose(&mut self, config: crate::vehicle_state::VehicleConfig, team: &str)
         -> Result<(f32, f32, f32, f32), String>
     {
+        self.checked_berth(config, team, None)
+    }
+
+    /// A live swap or reset reuses the player's rigid body. Exclude it from
+    /// both occupancy checks while keeping every other player in the query.
+    pub(crate) fn district_berth_pose(&mut self, config: crate::vehicle_state::VehicleConfig,
+        team: &str, handle: RigidBodyHandle) -> Result<(Isometry<Real>, f32), String>
+    {
+        let (x, z, yaw, water) = self.checked_berth(config, team, Some(handle))?;
+        Ok((Isometry::new(vector![x, water + ORIGIN_ABOVE_WATER, z], vector![0., yaw, 0.]), water))
+    }
+
+    fn checked_berth(&mut self, config: crate::vehicle_state::VehicleConfig, team: &str,
+        exclude: Option<RigidBodyHandle>) -> Result<(f32, f32, f32, f32), String>
+    {
         if !matches!(team, "red" | "blue") { return Err("Unknown boat team".into()); }
         let candidates = {
             let map = self.active_map_definition().ok_or("No map selected")?;
-            if map.map_id == "harbor_loop" {
+            if matches!(map.map_id.as_str(), "harbor_loop" | "coastal_district") {
                 let id = format!("naval-berth-{team}");
                 let berth = map.authored_layout.as_ref().filter(|layout| !layout.repeat)
                     .and_then(|layout| layout.objects.iter().find(|o| o.id == id && o.piece == "naval-berth" && !o.solid))
-                    .ok_or("Harbor Loop needs an authored naval launch berth for this team")?;
-                vec![(berth.position[0], berth.position[2], berth.yaw.to_radians(), Some(berth.position[1]))]
+                    .ok_or("This map needs an authored naval launch berth for this team")?;
+                let [gx, gz] = map.authored_anchor();
+                vec![(berth.position[0] + gx as f32 * map.cell[0], berth.position[2] + gz as f32 * map.cell[1],
+                    berth.yaw.to_radians(), Some(berth.position[1]))]
             } else if map.map_id.starts_with("harbor_canal_") {
                 let z = if team == "red" { -235.0 } else { 235.0 };
                 let yaw = if team == "red" { 0.0 } else { std::f32::consts::PI };
                 vec![(0.0, z, yaw, None), (if team == "red" { -320.0 } else { 320.0 }, z, yaw, None)]
             } else {
-                return Err("This watercraft needs an installed Harbor Canal or Harbor Loop environment".into());
+                return Err("This watercraft needs Harbor Canal, Harbor Loop or a coastal district with launch berths".into());
             }
         };
+        self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         let coast = self.coast.as_ref().ok_or("This environment has no navigable water")?;
         let [hx, hy, hz] = config.chassis_half_extents;
@@ -65,10 +83,12 @@ impl PhysicsWorld {
                 failure = "The naval launch berth is obstructed. Move it clear of shore and static hulls";
                 continue;
             }
-            if self.vehicles.values().any(|v| self.bodies.get(v.body).is_some_and(|body| {
+            let mut filter = QueryFilter::default().groups(groups);
+            if let Some(handle) = exclude { filter = filter.exclude_rigid_body(handle); }
+            if self.vehicles.values().any(|v| Some(v.body) != exclude && self.bodies.get(v.body).is_some_and(|body| {
                 let p = body.translation(); (p.x - x).powi(2) + (p.z - z).powi(2) < 170.0_f32.powi(2)
             })) || self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders, &pose,
-                &*shape, QueryFilter::default().groups(groups)).is_some() {
+                &*shape, filter).is_some() {
                 return Err("The naval berth is occupied. Wait for the ship to depart".into());
             }
             return Ok((x, z, yaw, water));
@@ -210,6 +230,68 @@ mod tests {
 
     fn loop_map() -> crate::world::block_colliders::BlockColliderFile {
         serde_json::from_str(include_str!("assets/blocks/harbor_loop_colliders.json")).unwrap()
+    }
+
+    fn coastal_district() -> crate::world::block_colliders::BlockColliderFile {
+        let mut map = loop_map();
+        map.map_id = "coastal_district".into();
+        map.authored_layout.as_mut().unwrap().map_id = map.map_id.clone();
+        map.team_spawns.red.truncate(1);
+        map
+    }
+
+    #[test]
+    fn coastal_district_switches_domains_and_resets_on_the_correct_surface() {
+        let mut world = PhysicsWorld::from_editor_document(coastal_district()).unwrap();
+        let body = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red").unwrap();
+        let road = *world.bodies[body].position();
+        // A previous car near its own berth must not block its replacement.
+        world.bodies[body].set_translation(vector![420., 0., -420.], true);
+        world.change_vehicle_for_player("driver", RESCUE_SHIP_ID).unwrap();
+        let berth = *world.bodies[body].position();
+        assert_eq!(world.vehicles["driver"].body, body);
+        assert_eq!(berth.translation.vector, vector![420., -6., -420.]);
+        assert!(world.wheels[&body].is_empty());
+        assert_eq!(world.colliders[world.bodies[body].colliders()[0]].friction(), 0.45);
+        world.bodies[body].set_translation(vector![420., -6., -290.], true);
+        world.place_vehicle_after_recovery("driver").unwrap();
+        assert_eq!(world.bodies[body].position(), &berth);
+
+        world.change_vehicle_for_player("driver", "brz").unwrap();
+        assert_eq!(world.vehicles["driver"].body, body);
+        assert_eq!(world.bodies[body].position(), &road);
+        assert_eq!(world.wheels[&body].len(), 4);
+        assert_eq!(world.colliders[world.bodies[body].colliders()[0]].friction(), 0.0);
+        world.bodies[body].set_translation(vector![0., 20., 0.], true);
+        world.recover_vehicle_for_player("driver").unwrap();
+        assert_eq!(world.bodies[body].position(), &road);
+    }
+
+    #[test]
+    fn coastal_district_rejects_occupied_transfers_without_moving_either_player() {
+        let mut world = PhysicsWorld::from_editor_document(coastal_district()).unwrap();
+        let boat = world.spawn_vehicle_for_player("captain".into(), [0.; 3], RESCUE_SHIP_ID, "red").unwrap();
+        let car = world.spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red").unwrap();
+        let initial = [*world.bodies[boat].position(), *world.bodies[car].position()];
+        assert!(world.change_vehicle_for_player("driver", RESCUE_SHIP_ID).is_err());
+        assert!(world.change_vehicle_for_player("captain", "brz").is_err());
+        assert_eq!(world.bodies[boat].position(), &initial[0]);
+        assert_eq!(world.bodies[car].position(), &initial[1]);
+        assert_eq!(world.vehicles["captain"].config.wheels, 0);
+        assert_eq!(world.vehicles["driver"].config.wheels, 4);
+        world.bodies[boat].set_translation(vector![420., -6., -200.], true);
+        world.bodies[car].set_position(initial[0], true);
+        assert!(world.recover_vehicle_for_player("captain").is_err());
+        assert_eq!(world.bodies[boat].translation().z, -200.);
+    }
+
+    #[test]
+    fn coastal_district_uses_only_explicit_team_berths() {
+        let mut map = coastal_district();
+        map.authored_layout.as_mut().unwrap().objects.retain(|o| o.id != "naval-berth-blue");
+        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        assert!(world.naval_spawn_pose(crate::vehicle_setup::HAWAII_RESCUE, "red").is_ok());
+        assert!(world.naval_spawn_pose(crate::vehicle_setup::HAWAII_RESCUE, "blue").is_err());
     }
 
     #[test]

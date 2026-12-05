@@ -33,7 +33,8 @@ import { kitAsset } from "../mapKit/catalog";
 import { KitInstances, KitMesh } from "../mapKit/KitMesh";
 import { CARRIER,LIFT } from "../generation/harborPieces";
 import {DESTROYER,HAWAII_DOCKED,LOUISIANA_DOCKED} from "../generation/harborPieces";
-import { BigEDocked,BridgeLeaf } from "../../world/props/HarborPieces";
+import { BridgeLeaf } from "../../world/props/BridgeLeaf";
+import { BigEDocked } from "../../world/props/HarborPieces";
 import {ArleighBurke} from "../../world/props/ArleighBurke";
 import {HawaiiDocked} from '../../world/props/HawaiiDocked';
 import {LouisianaDocked} from '../../world/props/LouisianaDocked';
@@ -258,7 +259,8 @@ export const LayoutInstances = memo(function LayoutInstances({
           (o) =>
             !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
-            !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
+            !(o.piece===LIFT && (live || detailed)) &&
+            !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
@@ -378,7 +380,9 @@ export const LayoutInstances = memo(function LayoutInstances({
       {live && detailed && <FixtureLights objects={objects} exclude={exclude} hiddenIds={hiddenIds} tilePrefix={tilePrefix}/>}
       {live && visibleObjects.filter(o=>o.piece==="bridge-lever" && o.id!==exclude).map(o=><BridgeLever key={o.id} item={o}/>)}
       {live && detailed && visibleObjects.filter(o => o.piece === 'excavated-waterfall' && o.id !== exclude).map(o => <ExcavatedWaterfall key={o.id} item={o} />)}
-      {live && visibleObjects.filter(o=>o.piece===LIFT && o.id!==exclude).map(o=><BridgeLeaf key={o.id} item={o} wireframe={wireframe}/> )}
+      {(live || detailed) && (live?objects:visibleObjects).filter(o=>o.piece===LIFT && o.id!==exclude).map(o=>
+        <BridgeLeaf key={o.id} item={o} wireframe={wireframe} live={live} collisionOnly={collisionOnly}
+          lowDetail={lowDetail} destroyed={!!hiddenIds?.has(o.id)} photo={transit.photo} onSelect={onSelect}/>)}
       {!collisionOnly && !wireframe && visibleObjects.filter(o=>o.piece===CARRIER && o.id!==exclude).map(o=>(
         <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
           onClick={onSelect?e=>{e.stopPropagation();onSelect(o.id);}:undefined}>

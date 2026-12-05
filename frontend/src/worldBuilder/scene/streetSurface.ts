@@ -12,11 +12,12 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
+  if(o.piece==="canal-lift")return "asphalt";
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
   if(o.id==="park-drive" && o.piece==="road")return "asphalt";
   if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
   if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
-    /^(parcel|downtown|avenue|airfield|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
+    /^(parcel|downtown|avenue|airfield|crossing|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
   if((o.piece==="sidewalk" && o.id.startsWith("parcel-")) || (o.id.startsWith("exchange-block-") && (o.piece==="sidewalk" || o.terrain)))return "concrete";
 }
 
