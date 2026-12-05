@@ -2934,11 +2934,16 @@ mod tests {
             for _ in 0..120 { world.step(SIMULATION_DT); }
             let start = world.bodies[body].translation().z;
             world.vehicles.get_mut("driver").unwrap().throttle = 1.;
-            for _ in 0..180 { world.step(SIMULATION_DT); }
             let trail = !rear_only && id != "frs" && !matches!(surface, Surface::Firm);
+            let pickup_launch = !rear_only && id == "sierra";
             let driven = |w: &PhysicsWorld| w.wheels[&body].iter().filter(|wheel| wheel.drive).count();
-            assert_eq!(driven(&world), if trail { 4 } else { 2 });
+            for _ in 0..30 { world.step(SIMULATION_DT); }
+            assert_eq!(driven(&world), if trail || pickup_launch { 4 } else { 2 });
+            for _ in 30..180 { world.step(SIMULATION_DT); }
             let distance = world.bodies[body].translation().z - start;
+            world.vehicles.get_mut("driver").unwrap().throttle = 0.3;
+            world.step(SIMULATION_DT);
+            assert_eq!(driven(&world), if trail { 4 } else { 2 });
             if trail {
                 for (_, collider) in world.colliders.iter_mut() {
                     if collider.parent() != Some(body) { collider.user_data = Surface::Firm as u128; }
@@ -2966,7 +2971,8 @@ mod tests {
                 assert!(rear > 1.);
                 match surface {
                     Surface::Firm => {
-                        assert_eq!(awd, rear);
+                        if id == "sierra" { assert!(awd > rear); }
+                        else { assert_eq!(awd, rear); }
                         pavement[i] = awd;
                     }
                     Surface::Grass | Surface::Dirt => assert!(awd < pavement[i] && awd > rear && awd > frs),

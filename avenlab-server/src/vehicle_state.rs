@@ -6,9 +6,19 @@ pub use avenlab_physics::suspension::Wheel;
 use crate::aven_tire::steering::SteeringState;
 use crate::powertrain::{Powertrain, ResourceConfig};
 
+/// Pickup-specific empty axle distribution and rear helper spring.
+/// Independent of the collision box, cosmetic origin and garage weight mods.
+#[derive(Clone, Copy, Debug)]
+pub struct Pickup {
+    pub empty_front: f32,
+    pub helper_rate: f32,
+}
+
 #[derive(Serialize, Clone, Copy, Debug)]
 pub struct VehicleConfig {
     pub tracked: bool,
+    #[serde(skip)]
+    pub pickup: Option<Pickup>,
     #[serde(skip)]
     pub all_terrain_tires: bool,
     pub hull_hp: f32,
@@ -167,7 +177,11 @@ impl VehicleConfig {
             let inertia = (self.mass / 3.0) * vector![y*y + z*z, x*x + z*z, x*x + y*y];
             return MassProperties::new(point![0.0, -crate::naval::ORIGIN_ABOVE_WATER, 0.0], self.mass, inertia);
         }
-        self.geometry().mass_properties()
+        let mut geometry = self.geometry();
+        if let Some(pickup) = self.pickup {
+            geometry.chassis_com_offset[2] = self.rear_axle_z + pickup.empty_front * self.wheelbase();
+        }
+        geometry.mass_properties()
     }
 
     pub fn nominal_wheel_center_y(&self) -> f32 {
