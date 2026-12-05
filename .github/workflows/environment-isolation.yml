@@ -17,6 +17,7 @@ on:
       - "frontend/src/worldBuilder/generation/parking*.ts"
       - "frontend/src/worldBuilder/generation/airfield*.ts"
       - "frontend/src/worldBuilder/generation/downtown*.ts"
+      - "frontend/src/worldBuilder/generation/region*.ts"
       - "frontend/src/worldBuilder/generation/circuitGate.ts"
       - "frontend/src/navigation/lanes/quayCircuit.ts"
       - "frontend/src/worldBuilder/generation/passParking.ts"

@@ -139,6 +139,29 @@ World Builder and the room server fit independent panels along the same measured
 
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
+## Regional Drive
+
+Choose **Generate → Regional Drive** and start at Downtown, Airfield or Alpine. The project has a single fixed cell, an editable street and basement garage with 64 bays, and a continuous 7.31 km itinerary. The checkered line on Civic straight starts the tour. Pass through Exchange tunnel and Market bends, turn onto Ridge Parkway at Hotel row, complete Alpine and retrace the parkway. Take Exchange Avenue from the Civic Center junction, drive the Airfield circuit and come back to the line. Each approach has two directions. A link closure isolates that destination and suspends the tour.
+
+The generator keeps the three existing alignments. It opens the former Alpine pit exit and airport junction, grades the eastern mountain approach, clears buildings from both paths and inserts the two connecting roads. It uses compact regional variants of the three standalone projects. Only Downtown retains its parking structure. The original projects remain independent.
+
+Roads, terrain, intersections, buildings, ramps, storm closures and collisions remain part of the shared map. Facade trim, terminal details and forest scenery appear near each district. Detail loads 235 m out from its bounds and releases 100 m farther away. The 200 × 120 m Exchange Avenue site adds an optional model with a 200 m entry and 300 m exit distance. The low detail setting and collision view use the simple buildings. Local detail never changes GPS or server physics.
+
+### Local block review
+
+Use **Load local GLB** before creating the project or reopen the generator while working in it. Only the measured Drive and Studio exports pass the file size and digest check. The file stays in memory for this tab. No upload or shared save contains its contents. After a refresh, load it again. **Inset walls** toggles a separate backing layer for visual comparison. **Remove model** restores the simple buildings.
+
+The detailed model is for exterior review. The collision volumes approximate clusters and leave the main avenue and crossing clear. Doorways, shop interiors and individual building separations need further work. Keep private model files and textures out of the public source tree.
+
+### Regional checks
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-regional.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_regional -- --ignored
+```
+
+Verify both directions, all three starts, the tour and closure behavior. Check the local block at street level with walls off and on. Measure load latency, memory use and sustained frame time on target devices before enabling any detailed model by default.
+
 ## Downtown Circuit
 
 **Generate → Downtown Circuit** previews an independent Free Drive project. **Basement** starts both cars on the lowest selected floor. Follow the up arrows around the open well, exit the Civic Center and turn right onto the straight. **Starting grid** places both cars before the checkered line. The street deck plus B1 gives 64 spaces. Adding B2 gives 96 and lowers the garage start to 8 m below the street.

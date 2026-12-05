@@ -565,6 +565,35 @@ async fn parking_spiral_downtown_checks_tunnel_surface_detour_and_basement() {
     check_spiral_export(fixture["map"].take(), &routes, 96).await;
 }
 
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24"]
+async fn parking_spiral_regional_tour_sweeps_both_links_and_three_circuits() {
+    let mut fixture = frontend_fixture(
+        r#"
+        import {regionalDrive,regionalMap} from './src/worldBuilder/generation/regionalDrive.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        import {liveDrivingMap,liveCircuit} from './src/navigation/lanes/liveDrivingMap.ts';
+        import {bindCircuit,layoutCircuit} from './src/navigation/lanes/quayCircuit.ts';
+        const map=JSON.parse(mapExport(regionalMap(regionalDrive())));
+        const doc=map.authored_layout, graph=liveDrivingMap(map,"",0,0);
+        const course=layoutCircuit(doc);
+        const reverse=doc.objects.map(o=>o.id===course.start?{...o,yaw:o.yaw+180}:o);
+        const laps=[liveCircuit(graph).track,bindCircuit(graph,reverse,{...course,roads:course.roads.toReversed()})];
+        const routes=laps.map(lap=>lap.points.map(({x,y,z})=>[x,y,z]));
+        process.stdout.write(JSON.stringify({map,routes}));
+    "#,
+    );
+    let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
+    assert_eq!(routes.len(), 2);
+    for route in &routes {
+        assert_eq!(route.first(), route.last());
+        assert!(route.iter().any(|p| p[2] < -850.));
+        assert!(route.iter().any(|p| p[0] < -850. && p[1] > 25.));
+        assert!(route.iter().any(|p| p[0] > 200. && p[1] < -7.));
+    }
+    check_spiral_export(fixture["map"].take(), &routes, 64).await;
+}
+
 async fn check_spiral_export(map: Value, routes: &[Vec<[f32; 3]>], bays: usize) {
     let s = alpha_server();
     let (editor, _, _) = client(&s, "Editor").await;

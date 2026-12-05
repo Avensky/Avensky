@@ -61,6 +61,10 @@ If a new draft cannot be stored, creation keeps its name/form and leaves earlier
 
 World catalogs are generated from installed Rust assets by scripts/sync-world-builder-map.mjs. Do not hand-edit the generated maps.json. Add a matching schema-2 <map_id>_colliders.json, then dev auto-refreshes or build/redeploy production. metadata.name and metadata.description label the entry. Rust validates/discovers installed files on demand. A browser project does not add an installed source map. It can be tested or saved to an authorized world based on an installed environment through the existing editor workflow; publishing a new installed environment remains a separate source/build/deployment operation.
 
+## Regional Drive
+
+**Generate → Regional Drive** joins the Downtown, Airfield and Alpine road networks in one new project. Pick any of the three starts. **Load local GLB** optionally selects a measured Exchange Avenue block for this tab. Review **Inset walls** at street level and switch back with **Remove model**. A project save contains only the shared layout and approximate building volumes. See [Regional Drive](../../../docs/WORLD_DESIGN.md#regional-drive) for the route, detail distances and acceptance checks.
+
 ## Downtown Circuit
 
 Open **Generate → Downtown Circuit**. Select **Basement** or **Starting grid**, then choose one or two basements below the street deck. Use **Previous mix** and **Next mix** to vary 87 buildings around the same roads. **Create separate project** keeps the original draft intact.
