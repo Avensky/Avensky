@@ -89,3 +89,105 @@ test("unsupported surfaces and hidden batches retain their authored state", t =>
   capture(() => { assert.equal(mesh.visible, false); assert.equal(mesh.count, 5); });
   assert.equal(mesh.visible, false);
 });
+
+function harborBatch(t) {
+  const scene = new Scene(), camera = new PerspectiveCamera(60, 1, .1, 50);
+  const mesh = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 3101);
+  scene.add(mesh, camera);
+  const rail = new Matrix4().makeTranslation(0, 7, -5);
+  rail.elements[1] = 8; // Only a raised corner crosses the top plane.
+  const offscreen = new Matrix4().makeTranslation(40, 0, -5);
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.setMatrixAt(i, offscreen);
+    mesh.setColorAt(i, new Color(i / mesh.count, .2, 1));
+  }
+  mesh.setMatrixAt(15, new Matrix4().makeTranslation(1, 0, -4));
+  mesh.setMatrixAt(16, rail);
+  for (const i of [100, 200, 300]) mesh.setMatrixAt(i, new Matrix4().makeTranslation(0, 0, 5));
+  mesh.setMatrixAt(3099, new Matrix4().makeTranslation(-1, 0, -5));
+  mesh.instanceColor.needsUpdate = true;
+  const damage = commitInstanceTransforms(mesh, Array.from({ length: mesh.count }, (_, i) => String(i)));
+  let unregister = registerRearBoxes(scene, mesh);
+  const release = () => { unregister?.(); unregister = null; };
+  t.after(() => { release(); mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); });
+  const versions = m => [m.instanceMatrix.version, m.instanceColor.version];
+  const draw = () => mesh.children.find(c => c.isInstancedMesh && c.visible && c.layers.test(camera.layers));
+  const capture = render => {
+    scene.updateMatrixWorld(true);
+    return withRearSceneView(scene, camera, render);
+  };
+  const check = ids => capture(() => {
+    const proxy = draw();
+    assert.ok(proxy && mesh.layers.mask === 0);
+    assert.equal(proxy.count, ids.length);
+    assert.equal(proxy.geometry, mesh.geometry);
+    assert.equal(proxy.material, mesh.material);
+    ids.forEach((id, slot) => {
+      for (const key of ["instanceMatrix", "instanceColor"]) {
+        const attr = mesh[key], n = attr.itemSize;
+        assert.deepEqual(proxy[key].array.subarray(slot * n, (slot + 1) * n), attr.array.subarray(id * n, (id + 1) * n));
+      }
+    });
+    return proxy;
+  });
+  return { mesh, camera, check, capture, draw, damage, versions, release };
+}
+
+test("sparse rear slots retain authored order and reuse uploads until the selection or source changes", t => {
+  const { mesh, camera, check, damage, versions } = harborBatch(t);
+  const source = versions(mesh), ids = [15, 16, 3099];
+  const proxy = check(ids), uploaded = versions(proxy);
+  assert.equal(check(ids), proxy);
+  assert.deepEqual(versions(proxy), uploaded);
+  camera.rotation.y = Math.PI;
+  check([100, 200, 300]); // Same count, entirely different source slots.
+  camera.rotation.y = 0;
+  check(ids);
+  assert.deepEqual(versions(mesh), source);
+  const colorVersion = proxy.instanceColor.version;
+  mesh.setColorAt(15, new Color(.8, .1, .3));
+  mesh.instanceColor.needsUpdate = true;
+  check(ids);
+  assert.ok(proxy.instanceColor.version > colorVersion);
+  const matrixVersion = proxy.instanceMatrix.version;
+  mesh.setMatrixAt(3099, new Matrix4().makeTranslation(-2, 0, -7));
+  mesh.instanceMatrix.needsUpdate = true;
+  check(ids);
+  assert.ok(proxy.instanceMatrix.version > matrixVersion);
+  damage.setHidden(new Set(["16"]));
+  check([15, 3099]);
+  damage.setHidden();
+  check(ids);
+  // A previously empty block gains a visible member in a same-size edit.
+  mesh.setMatrixAt(1024, new Matrix4().makeTranslation(0, 0, -6));
+  mesh.instanceMatrix.needsUpdate = true;
+  check([15, 16, 1024, 3099]);
+});
+
+test("overflow keeps the source draw, interrupted captures unwind and only the rear buffers are released", t => {
+  const { mesh, check, capture, draw, release } = harborBatch(t);
+  const mask = mesh.layers.mask, count = mesh.count;
+  const proxy = check([15, 16, 3099]);
+  const freed = [];
+  for (const [name, owner] of Object.entries({ mesh, geometry: mesh.geometry, material: mesh.material, proxy }))
+    owner.addEventListener("dispose", () => freed.push(name));
+  assert.throws(() => capture(() => {
+    assert.equal(draw(), proxy);
+    throw Error("interrupted rear draw");
+  }), /interrupted rear draw/);
+  assert.equal(mesh.layers.mask, mask);
+  assert.equal(mesh.count, count);
+  assert.equal(draw(), undefined);
+  const visible = new Matrix4().makeTranslation(0, 0, -5);
+  for (let i = 0; i < 1025; i++) mesh.setMatrixAt(i, visible);
+  mesh.instanceMatrix.needsUpdate = true;
+  capture(() => {
+    assert.equal(draw(), undefined);
+    assert.equal(mesh.layers.mask, mask);
+    assert.equal(mesh.count, 3100, "the last visible slot survives the fallback");
+  });
+  release();
+  assert.deepEqual(freed, ["proxy"]);
+  assert.equal(proxy.parent, null);
+  capture(() => assert.equal(mesh.count, count));
+});

@@ -113,6 +113,7 @@ on:
       - "frontend/src/world/coastalWaves.ts"
       - "frontend/src/world/weatherShader.ts"
       - "frontend/src/world/rearSceneView.ts"
+      - "frontend/src/world/rearBoxDraw.ts"
       - "frontend/src/world/props/CoastalWater.tsx"
       - "frontend/src/worldBuilder/scene/LayoutMeshes.tsx"
       - "frontend/tests/coastal-water-view.test.mjs"
