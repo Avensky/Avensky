@@ -3,7 +3,13 @@ import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
 import stations from "./stations.json";
 
-export const radioStations = stations;
+import { broadcastMix } from "./broadcastMix";
+
+// Share the existing licensed instrumental files, with an independent rotation.
+export const radioStations = [...stations, {
+  id: "soft-landing", name: "Soft Landing", label: "Advice",
+  tracks: stations.filter(s => s.id === "velvet" || s.id === "open-line").flatMap(s => s.tracks),
+}];
 type Station = typeof radioStations[number];
 type StationTrack = Station["tracks"][number];
 type QueueTrack = { local: File } | { broadcast: StationTrack };
@@ -77,6 +83,23 @@ let audio: HTMLAudioElement | null = null,
   playAttempt = 0;
 const rotations = new Map<string, { tracks: QueueTrack[]; index: number }>();
 
+let held = false;
+let musicGain = 1;
+function applyVolume(gain = musicGain) {
+  musicGain = gain;
+  const state = useRadioStore.getState();
+  if (audio) audio.volume = state.muted ? 0 : state.volume * gain;
+}
+const mix = broadcastMix(applyVolume, pause => {
+  if (!audio || held === pause || !useRadioStore.getState().playing) return;
+  held = pause;
+  if (pause) audio.pause();
+  else void startRadio();
+});
+export function beginBroadcast(long: boolean) {
+  return mix.begin(long);
+}
+
 function rotation(tracks: StationTrack[], previous?: StationTrack) {
   const remaining = [...tracks];
   const ordered: QueueTrack[] = [];
@@ -111,7 +134,7 @@ function player() {
       useRadioStore.setState({ message: "" });
     };
     audio.onpause = () => {
-      if (audio?.paused) playing(false);
+      if (audio?.paused && !held) playing(false);
     };
     audio.onended = () => {
       if (!audio?.ended || !useRadioStore.getState().powered) return;
@@ -130,12 +153,14 @@ function player() {
 /** Power and pause share one cancellation path. Keep the source, queue,
  * currentTime, volume and mute intact so explicit power-on can resume. */
 function stopRadio() {
+  held = false;
+  mix.reset();
   ++playAttempt;
   audio?.pause();
   playing(false);
 }
 async function startRadio() {
-  if (!source || !useRadioStore.getState().powered) return;
+  if (held || !source || !useRadioStore.getState().powered) return;
   const element = player(),
     attempt = ++playAttempt;
   try {
@@ -144,7 +169,7 @@ async function startRadio() {
       stopRadio();
       return;
     }
-    if (attempt === playAttempt) playing(!element.paused);
+    if (attempt === playAttempt && !held) playing(!element.paused);
   } catch {
     // Source replacement and power-off invalidate earlier play promises.
     if (attempt === playAttempt && useRadioStore.getState().powered) {
@@ -168,12 +193,12 @@ export function setRadioVolume(value: number) {
   if (!Number.isFinite(value)) return;
   const volume = Math.max(0, Math.min(1, value));
   useRadioStore.setState({ volume });
-  if (audio) audio.volume = useRadioStore.getState().muted ? 0 : volume;
+  applyVolume();
 }
 export function toggleRadioMute() {
   const s = useRadioStore.getState();
   useRadioStore.setState({ muted: !s.muted });
-  if (audio) audio.volume = !s.muted ? 0 : s.volume;
+  applyVolume();
 }
 export async function toggleRadio() {
   if (!useRadioStore.getState().powered) return;
@@ -181,7 +206,7 @@ export async function toggleRadio() {
     await tuneRadioStation(savedStation().id);
     return;
   }
-  if (player().paused) await startRadio();
+  if (!held && player().paused) await startRadio();
   else stopRadio();
 }
 async function selectTrack(index: number) {
