@@ -238,3 +238,17 @@
 .radio-totals button { grid-column:1/-1; justify-self:start; }
 .cockpit-panel .radio-volume-dial .climate-knob output { font-size:9px; bottom:-10px; }
 .radio-volume-dial .knob-ring { background:repeating-conic-gradient(#b4dde9 0deg 3deg, transparent 3deg 15deg); mask:radial-gradient(closest-side, transparent 77%, black 80%); }
+
+.radio-display .radio-source-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
