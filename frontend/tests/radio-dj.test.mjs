@@ -32,6 +32,68 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { RadioDjCaptions } = await load("game/dialogue/RadioDjCaptions.tsx");
 
+    await t.test("Mara rotates reflections and twelve signs, callers use the active bond only", () => {
+      const program = djProgram("soft-landing", "advice");
+      const lines = Array.from({ length: 130 }, () => program.next().value).filter(line => line.text);
+      assert.ok(lines.every(line => line.speaker === "Mara" && !line.long));
+      const signs = lines.filter(line => line.segment === "Horoscope");
+      assert.equal(new Set(signs.slice(0, 12).map(line => line.text)).size, 12);
+      assert.ok(["Self-love", "Affirmation", "Hard truths"].every(s => lines.some(l => l.segment === s)));
+      const contacts = { ren: { romance: "dating", name: "Private Driver" } };
+      const calls = djProgram("open-line", "one", () => [], () => contacts);
+      const episode = Array.from({ length: 6 }, () => calls.next().value).slice(2);
+      assert.deepEqual(episode.map(l => l.speaker), ["Bea", "Ren", "Bea", "Ren"]);
+      assert.ok(episode.every(l => l.long && !l.text.includes("Private Driver")));
+      assert.ok(episode[2].pause >= 750 && episode[3].pause >= 1200);
+      const next = djProgram("open-line", "two", () => [], () => ({ ren: { romance: "ex" } }));
+      assert.equal(Array.from({ length: 4 }, () => next.next().value).at(-1).speaker, "Inez");
+      localStorage.clear();
+    });
+
+    await t.test("music ducks, holds through a caller and never resumes after power off", async () => {
+      const transport = await load("store/radio/radioStore.ts");
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      let music;
+      const original = globalThis.Audio;
+      globalThis.Audio = class {
+        constructor() { music = this; this.currentTime = 42; this.paused = true; }
+        async play() { this.paused = false; this.onplay?.(); }
+        pause() { this.paused = true; this.onpause?.(); }
+      };
+      try {
+        await transport.tuneRadioStation("soft-landing");
+        const short = transport.beginBroadcast(false);
+        await wait(350);
+        assert.ok(!music.paused && Math.abs(music.volume - .6 * .19) < .001);
+        transport.setRadioVolume(.4);
+        assert.ok(Math.abs(music.volume - .4 * .19) < .001);
+        short();
+        const first = transport.beginBroadcast(true);
+        await wait(350);
+        assert.equal(music.paused, true);
+        assert.equal(radio.getState().playing, true);
+        first();
+        const last = transport.beginBroadcast(true);
+        await wait(160);
+        assert.equal(music.paused, true);
+        last();
+        await wait(1100);
+        assert.equal(music.currentTime, 42);
+        assert.equal(music.paused, false);
+        assert.equal(music.volume, .4);
+        const end = transport.beginBroadcast(true);
+        await wait(350);
+        await transport.setRadioPower(false);
+        end();
+        await wait(160);
+        assert.equal(music.paused, true);
+        assert.equal(radio.getState().playing, false);
+      } finally {
+        globalThis.Audio = original;
+        localStorage.clear();
+      }
+    });
+
     await t.test("public gossip is bilingual and never uses private player details", () => {
       for (const station of ["perreo", "la-desvelada", "open-line", "velvet", "midnight-pass", "neon-seoul"]) {
         const rumor = { resident: "inez", kind: "split", retold: false, at: 1, name: "Private Driver" };
@@ -187,7 +249,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
         notices.getState().publish({ id, kind, title: "Harbor", message: "Update", raceResult });
       });
       tune("perreo");
-      prefs.setState({ dialogueSubtitles: true, ambientDialogue: true });
+      prefs.setState({ dialogueSubtitles: true, ambientDialogue: true, characterVoices: false });
       ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
       await publish("old");
       root = createRoot(document.querySelector("main"));

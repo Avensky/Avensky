@@ -24,14 +24,22 @@ The [station catalog](stations.json) records artist, license, content label, and
 
 Perreo 99.7 plays reggaetón with Lola and Bebo. La Desvelada 104.5 plays two [original instrumentals](../../../scripts/radio-originals/README.md) with Chayo and Neto. The same media preparation step verifies both local masters and external recordings. To withdraw a track, remove the matching catalog and media entries together, keeping at least one recording per station.
 
-The [DJ text pack](djPack.json) contains station IDs, host exchanges, scripted callers and result reactions. Each call has a follow-up. The show stores the next episode separately per station after the last line. Radio captions use ambient dialogue and subtitle preferences and yield to menus and conversation. Hosts and callers appear as text while music plays.
+The [DJ text pack](djPack.json) contains station IDs, host exchanges, scripted callers and result reactions. Each call has a follow-up. The show stores the next episode separately per station after the last line. Radio captions use ambient dialogue and subtitle preferences and yield to menus and conversation. Recorded lines and local voice playback follow the same cues as the captions.
 
-A new confirmed mission completion interrupts the program briefly. A future race adapter can add `raceResult` to its stable completion notice using `win`, `podium`, `finish` or `dnf`. Race scoring and timed races are still planned. Callers are fictional and use no player messages or relationship data.
+A new confirmed mission completion interrupts the program briefly. A future race adapter can add `raceResult` to its stable completion notice using `win`, `podium`, `finish` or `dnf`. Race scoring and timed races are still planned. Callers are fictional. The current listener’s dating status can select an authored call.
 
 ## Harbor programming
 
 The K-pop, Japan, Smooth jazz and Talk radio choices each play two [instrumentals](../../../scripts/radio-originals/README.md). Each new station interleaves five recurring English-language shows with five installments each from [harborShows.json](harborShows.json). Keep the same episode count in each series. A station advances only after its last exchange. A separate career-wide rotation visits all 500 [sponsor lines](sponsors.json) before repeating. Each of the 50 fictional businesses has ten spots. Keep the rows equally sized.
 
-Open Line uses shorter breaks. With ambient dialogue and character voices enabled it can read the scripts using installed local English speech synthesis. Without a suitable voice, turn on dialogue subtitles to read along. The other stations use captions. The news and scripts take a break for conversations, menus and muted playback. No microphone input, player messages or relationship details go on air.
+Open Line uses shorter breaks. With ambient dialogue and character voices enabled it can read the scripts using installed local English speech synthesis. Without a suitable voice, turn on dialogue subtitles to read along. Spanish shows use local Spanish voices where available. The news and scripts take a break for conversations, menus and muted playback. No microphone input, player names or private chat go on air.
 
 Each of the four new stations starts with public news about Sol, Inez, Ren and Dev among its first four segments. See [Contacts](../../game/social/README.md) for calendar behavior. Run the frontend tests with node --test tests/radio-dj.test.mjs tests/character-conversations.test.mjs.
+
+## Soft Landing and live calls
+
+Soft Landing shares the four original instrumental masters from Velvet Pier and Open Line with its own queue. Mara rotates eight short reflections and all twelve zodiac signs. Open Line can feature the active career’s partner and local residents. Perreo can receive a Spanish call from Inez. The listening browser chooses authored copy, with no external generation or new server traffic.
+
+Two Perreo sign-ons use the selected synthetic Lola voice. The sources are djPack.json Perreo signOn rows 0 and 2, Kokoro v1.0 int8 with the model hashes in scripts/garage_voice_pack.py, 72% ef_dora and 28% af_heart, es-419 at 1.035 speed, mono 24 kHz, 64 kbps MP3. Other parts use provisional local voices where available. Enable Ambient Dialogue and Character Voices. Captions remain independent.
+
+Speech start drives a 250 ms fade to 19% of the selected music volume for short inserts. Longer calls fade to zero and pause the transport without clearing the on-air flag. Speech completion starts the authored beat. Adjacent lines share the break, then music returns over 850 ms. A failed voice never takes the music down before it starts. The system follows speech boundaries and does not analyze song BPM or vocal stems.

@@ -27,7 +27,8 @@ function StationShow({ station, career }: { station: DjStation; career: string }
   const tuned = useRadioStore(s => s.playing && s.powered && !s.muted && s.volume > 0);
   const name = useRadioStore(s => s.station);
   const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
-  const voices = usePreferencesStore(s => station === "open-line" && s.characterVoices);
+  const voices = usePreferencesStore(s => s.characterVoices);
+  const track = useRadioStore(s => s.track);
   const ambient = usePreferencesStore(s => s.ambientDialogue);
   const enabled = ambient && (subtitles || voices);
   const covered = useUIStore(s => Boolean(s.overlay || s.isModeLoading));
@@ -41,6 +42,11 @@ function StationShow({ station, career }: { station: DjStation; career: string }
     const view = useSocialStore.getState().view;
     return view?.relationships && view.relationships.career === view.profile.active_character_id
       ? view.relationships.news : [];
+  }, () => {
+    const view = useSocialStore.getState().view;
+    return view?.relationships && view.relationships.career === view.profile.active_character_id
+      && lifeKey(view.profile.id, view.relationships.career) === career
+      ? view.relationships.contacts : undefined;
   }));
   const [line, setLine] = useState<DjCue | null>(null);
   const [reaction, setReaction] = useState<DjCue | null>(null);
@@ -74,14 +80,18 @@ function StationShow({ station, career }: { station: DjStation; career: string }
     const advance = () => reaction ? setReaction(null) : setLine(program.next().value);
     const ms = active?.ms ?? 600;
     let timer: number;
-    const start = performance.now();
+    const pause = active?.pause ?? 320;
+    timer = window.setTimeout(advance, ms + (active?.text ? pause : 0));
     const stop = voices && active?.text ? readBroadcast(active, useRadioStore.getState().volume, () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(advance, Math.max(180, ms - (performance.now() - start)));
-    }) : undefined;
-    timer = window.setTimeout(advance, stop ? ms + 8000 : ms);
+      timer = window.setTimeout(advance, pause);
+    }, spanish(station)) : undefined;
+    if (stop) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(advance, ms + 10000);
+    }
     return () => { window.clearTimeout(timer); stop?.(); };
-  }, [visible, program, active, reaction, voices]);
+  }, [visible, program, active, reaction, voices, station, track]);
 
   if (!visible || !subtitles || !active?.text) return null;
   return <div className="dialogue-subtitle-region" data-dialogue-context="radio" title={active.segment || undefined} role="status" aria-atomic="true" lang={spanish(station) ? "es" : "en"}>
