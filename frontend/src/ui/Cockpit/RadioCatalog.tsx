@@ -19,7 +19,7 @@ function catalogRows() {
 }
 
 export function RadioCatalog() {
-  const rows = useMemo(catalogRows, []);
+  const rows = useMemo(() => catalogRows(), []);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
