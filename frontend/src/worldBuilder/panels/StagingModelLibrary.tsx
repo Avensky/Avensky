@@ -6,11 +6,13 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
 import catalog from "../../../scripts/staging-world-models.json";
+import airWaterModels from "../../../scripts/staging-air-water-models.json";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { useEditorPalette } from "../state/editorPreferences";
 import "./stagingModelLibrary.css";
 
-type Model = { url: string; label: string; family: string; lod?: number };
+type ModelCredit = { author: string; source: string; license: string; licenseUrl: string; changes: string };
+type Model = { url: string; label: string; family: string; lod?: number; credit?: ModelCredit };
 type LoadResult = { url: string; gltf: GLTF | null };
 
 function PreviewModel({ gltf, animate }: { gltf: GLTF; animate: boolean }) {
@@ -94,12 +96,17 @@ function ModelPreview({ model }: { model: Model }) {
       <span>{model.label}{model.lod === undefined ? "" : " · LOD " + model.lod}</span>
       {animated && <WorldButton onPress={() => setPaused(value => !value)}>{paused ? "Play motion" : "Pause motion"}</WorldButton>}
     </div>
+    {model.credit && <p className="ww-note">
+      <a href={model.credit.source} target="_blank" rel="noreferrer">{model.credit.author}</a>
+      {" · "}<a href={model.credit.licenseUrl} target="_blank" rel="noreferrer">{model.credit.license}</a>
+      {" · "}{model.credit.changes}
+    </p>}
   </>;
 }
 
 export default function StagingModelLibrary({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const available: Model[] = useMemo(() => catalog.filter(model => assetAvailable(model.url)), []);
+  const available: Model[] = useMemo(() => [...catalog, ...airWaterModels].filter(model => assetAvailable(model.url)), []);
   const families = [...new Set(available.map(model => model.family))];
   const [family, setFamily] = useState(families[0] ?? "");
   const [label, setLabel] = useState("");
