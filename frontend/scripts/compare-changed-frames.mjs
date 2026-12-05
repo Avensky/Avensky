@@ -11,7 +11,7 @@ const exactlyOne = (list, predicate) => {
   return found.length === 1 ? found[0] : null;
 };
 
-function conditions(data) {
+export function changedFrameConditions(data) {
   const { frameDelivery, drainFrameBacklog, framePipelineOnly, ...settings } = data.settings;
   const { build, frameGpuObserver, ...inputs } = data.source;
   const { processes, canvas, syntheticPointerActionsEnabled } = data.inputControls;
@@ -118,12 +118,12 @@ function summarizeCase(data, arm, run, trial, capture) {
 
 export function compareChangedFrames(reports) {
   assert.equal(reports.length, arms.length, 'Require six mirrored runs: baseline, observed, drain, drain, observed, baseline');
-  const reference = conditions(reports[0]), observed = reports[1].source.frameGpuObserver;
+  const reference = changedFrameConditions(reports[0]), observed = reports[1].source.frameGpuObserver;
   assert(observed?.sha256, 'Missing WebGL observer receipt');
   const scenes = new Set(), rows = [];
   for (const [index, data] of reports.entries()) {
     const arm = arms[index], run = index < 3 ? 1 : 2;
-    assert.deepEqual(conditions(data), reference, arm + ' changed the environment, build, assets or stimulus');
+    assert.deepEqual(changedFrameConditions(data), reference, arm + ' changed the environment, build, assets or stimulus');
     assert(!scenes.has(data.roads.wreck.scene), 'A repeated world instance cannot count as a fresh run');
     scenes.add(data.roads.wreck.scene);
     assert.deepEqual([data.settings.frameDelivery, data.settings.framePipelineOnly, data.settings.drainFrameBacklog],

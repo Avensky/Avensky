@@ -1,0 +1,101 @@
+name: Harbor in-flight frame comparison
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/harbor-frame-limit.yml'
+      - 'frontend/previews/world-entry-frame-limit.js'
+      - 'frontend/previews/world-entry-audit.tsx'
+      - 'frontend/previews/world-entry-touch-probe.js'
+      - 'frontend/scripts/audit-world-entry.mjs'
+      - 'frontend/scripts/orbit-presentation.mjs'
+      - 'frontend/scripts/*frame-limit*.mjs'
+      - 'frontend/tests/world-entry-frame-limit*.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-frame-limit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the Harbor fixture assets
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.AUDIT_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the fixture and pinned browser
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          git lfs checkout "${files[@]}"
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/frame-limit-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          node "$RUNNER_TEMP/frame-limit-tools/node_modules/playwright/cli.js" install --with-deps chromium
+
+      - name: Verify the limiter and measurement logic
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/world-entry-frame-limit*.test.mjs tests/world-entry-changed-frame*.test.mjs tests/world-entry-orbit-presentation.test.mjs
+
+      - name: Replay six fresh browsers in mirrored order
+        run: |
+          root="$RUNNER_TEMP/harbor-frame-limit"
+          playwright="$RUNNER_TEMP/frame-limit-tools/node_modules/playwright"
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          runner=(
+            node frontend/scripts/audit-world-entry.mjs --road-models --verify-production-ref "$AUDIT_HEAD"
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          )
+          "${runner[@]}" --build-only --output "$root/build"
+          reports=()
+          for arm in plain-1 observe-1 limit-1 limit-2 observe-2 plain-2; do
+            output="$root/$arm"
+            mkdir -p "$output"
+            cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+            "${runner[@]}" --reuse-build --output "$output" --playwright-module "$playwright/index.mjs" --chromium "$binary" \
+              --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+              --frame-pipeline-only --frame-limit "${arm%-*}" --dpr 0.5 --asset-delay 1800 --no-screenshots
+            reports+=("$output/touch-orbit.json")
+          done
+          node frontend/scripts/compare-frame-limit.mjs "${reports[@]}" | tee "$root/comparison.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save measurements and source receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-frame-limit-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-frame-limit/comparison.md
+            ${{ runner.temp }}/harbor-frame-limit/*/touch-orbit.json
+            ${{ runner.temp }}/harbor-frame-limit/*/touch-orbit-partial.json
+            ${{ runner.temp }}/harbor-frame-limit/*/report.json
+            ${{ runner.temp }}/harbor-frame-limit/build/build-provenance.json
+          if-no-files-found: warn

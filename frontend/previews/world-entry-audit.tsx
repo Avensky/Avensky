@@ -61,6 +61,15 @@ type TouchProbe = {
 const touchProbe = deathAudit && options.has("touch_orbit")
   ? (window as Window & { auditTouch?: TouchProbe }).auditTouch : undefined;
 if (options.has("touch_orbit") && !touchProbe) throw Error("The touch probe must be installed before the audit");
+type FrameLimitProbe = {
+  configure(mode: string, sample: (camera: THREE.Camera) => unknown, render: () => number): void;
+  bind(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void;
+  dispose(): void;
+};
+const frameLimitMode = options.get("frame_limit");
+const frameLimit = deathAudit && frameLimitMode
+  ? (window as Window & { auditFrameLimit?: FrameLimitProbe }).auditFrameLimit : undefined;
+if (frameLimitMode && (!frameLimit || !touchProbe)) throw Error("Frame-limit audit requires the installed touch and frame-limit probes");
 const weatherFirstUseReplay = deathAudit && options.has("weather_first_use");
 let probePhase = "world-loading", heartbeat = 0;
 const probeMarks = [{ phase: probePhase, at: performance.now() }];
@@ -139,6 +148,16 @@ let wreckPose: { position: number[]; rotation: number[] } | undefined;
 const start = performance.now();
 let latest: { scene: THREE.Scene; camera: THREE.Camera; renderer: THREE.WebGLRenderer } | undefined;
 let renderCount = 0;
+if (frameLimit && frameLimitMode) frameLimit.configure(frameLimitMode, camera => {
+  const { screen, isModeLoading, overlay } = ui.getState(), { connected, tick } = network.getState();
+  const eligible = screen === "sandbox" && !isModeLoading && !overlay && connected && document.visibilityState === "visible" &&
+    !document.querySelector("[data-world-cover]");
+  const body = [...entity.position], p = camera.position, q = camera.quaternion;
+  return { eligible, map: world.getState().map?.map_id, tick, mode: game.getState().camera, defeated: entity.health.defeated, scene: latest?.scene.uuid,
+    camera: camera.uuid, body, position: p.toArray(), phase: probePhase,
+    lookYaw: Math.atan2(-2 * (q.x * q.z + q.w * q.y), 2 * (q.x * q.x + q.y * q.y) - 1),
+    bearing: Math.atan2(p.x - body[0], p.z - body[2]) };
+}, () => renderCount);
 touchProbe?.bind(submittedCamera => {
   if (!latest) return null;
   const rootState = getRootState(latest.scene);
@@ -261,6 +280,7 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
   const main = renderer.getRenderTarget() === null && Boolean(scene.getObjectByName("occupied-gameplay-drivers"));
   if (main) {
     latest = { scene: scene as THREE.Scene, camera, renderer };
+    frameLimit?.bind(renderer, latest.scene);
     renderCount++;
     cadence?.scene(renderCount);
     const covered = Boolean(document.querySelector("[data-world-cover]"));
@@ -484,7 +504,7 @@ Object.assign(window, { audit: {
       waiter.reject(Error("Frame cadence audit disposed"));
     }
     renderWaiters.clear();
-    stopBefore?.(); stopAfter?.(); cadence?.dispose(); touchProbe?.dispose();
+    stopBefore?.(); stopAfter?.(); cadence?.dispose(); touchProbe?.dispose(); frameLimit?.dispose();
     clearInterval(timer); cancelAnimationFrame(heartbeat); longTaskObserver?.disconnect(); disconnectRustServer(); root.unmount(); THREE.Scene.prototype.onBeforeRender = originalRender;
     THREE.Scene.prototype.onAfterRender = originalAfterRender;
     if (deathAudit) { THREE.InstancedMesh.prototype.setMatrixAt = originalSetMatrix; THREE.InstancedMesh.prototype.setColorAt = originalSetColor; }

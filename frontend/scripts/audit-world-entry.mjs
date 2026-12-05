@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // production GameUI and the installed authored world with controlled transport.
 // Private GLBs/captures remain at caller-selected paths outside the checkout.
 const args = process.argv.slice(2);
+const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const deathDiagnostics = args.includes('--death-audit');
 const observeDeath = args.includes('--observe-death-orbit');
 const reviewCaptures = args.includes('--review-captures');
@@ -26,6 +27,9 @@ const multiprocess = args.includes('--touch-multiprocess');
 const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
+const frameLimit = option('--frame-limit', null);
+if (args.includes('--frame-limit') && (!['plain', 'observe', 'limit'].includes(frameLimit) || !framePipelineOnly))
+  throw Error('--frame-limit requires plain, observe, or limit and --frame-pipeline-only.');
 const drainFrameBacklog = args.includes('--frame-backlog-drain');
 const firstExterior = args.includes('--touch-on-first-exterior');
 if (drainFrameBacklog && !frameDelivery) throw Error('--frame-backlog-drain requires --frame-delivery.');
@@ -55,7 +59,6 @@ if (reviewCaptures && !deathDiagnostics) throw Error('--review-captures requires
 if (coldRecovery && !deathDiagnostics) throw Error('--cold-recovery-only requires --death-audit.');
 if (coldRecovery && args.includes('--camera-adjustment')) throw Error('Camera adjustment would warm other views; run it separately from --cold-recovery-only.');
 if (args.includes('--pinned-build') && !args.includes('--reuse-build')) throw Error('--pinned-build requires --reuse-build.');
-const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const brz = option('--brz'), hero = option('--hero');
 if (!brz || !hero) throw Error('Supply --brz <complete GLB> and --hero <Vesper GLB>; use installed private source files.');
@@ -81,6 +84,13 @@ const cadencePath = 'frontend/previews/world-entry-cadence-probe.js';
 const cadenceScript = frameCadence ? await readFile(join(checkout, cadencePath), 'utf8') : null;
 const touchPath = 'frontend/previews/world-entry-touch-probe.js';
 const touchScript = touchOrbit ? await readFile(join(checkout, touchPath), 'utf8') : null;
+const limitPath = 'frontend/previews/world-entry-frame-limit.js';
+const limitScript = frameLimit ? await readFile(join(checkout, limitPath), 'utf8') : null;
+if (frameLimit) {
+  source.frameLimitObserver = { path: limitPath, sha256: sha256(limitScript) };
+  const path = 'frontend/scripts/frame-limit-motion.mjs';
+  source.frameLimitMotion = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
 const frameGpuPath = 'frontend/previews/world-entry-frame-gpu.js';
 const frameGpuScript = frameDelivery ? await readFile(join(checkout, frameGpuPath), 'utf8') : null;
 if (frameDelivery) source.frameGpuObserver = { path: frameGpuPath, sha256: sha256(frameGpuScript) };
@@ -303,9 +313,12 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
     coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge,
+    ...(frameLimit ? { frameLimit } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment;
+const motionCaptures = [];
+const limitCheckpoints = [];
 let closingBrowser = false;
 let memoryTimer;
 let diagnosticsFrozen = false;
@@ -438,6 +451,7 @@ try {
   if (deathDiagnostics) query.set('death_audit', '1');
   if (frameCadence) query.set('frame_cadence', '1');
   if (touchOrbit) query.set('touch_orbit', '1');
+  if (frameLimit) query.set('frame_limit', frameLimit);
   if (frameCadence || touchOrbit || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
   if (!coldRecovery) {
@@ -461,6 +475,7 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (limitScript) await page.addInitScript({ content: limitScript });
   if (touchScript) await page.addInitScript({ content: traceFramePipeline
     ? 'window.auditFramePipeline = true;\n' + touchScript : touchScript });
   if (frameDelivery) await page.addInitScript({ content: `window.auditFrameBacklogDrain = ${drainFrameBacklog};\n${frameGpuScript}` });
@@ -764,8 +779,23 @@ try {
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency);
     orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery });
   }
+  async function captureMotion(view) {
+    if (!frameLimit) return;
+    const status = await page.evaluate(() => {
+      const { mode, counters, submitted, skipped, failures } = window.auditFrameLimit.snapshot();
+      return { mode, counters, submitted, skipped, failures };
+    });
+    limitCheckpoints.push({ beforeMotion: view, ...status });
+    const { captureFrameLimitMotion } = await import('./frame-limit-motion.mjs');
+    motionCaptures.push(await captureFrameLimitMotion(context, page, touchAudit.snapshot().point, view));
+  }
   const finishTouchAudit = async () => {
     const data = touchAudit.report(routeChallenge);
+    if (frameLimit) {
+      data.frameLimit = await page.evaluate(() => window.auditFrameLimit.snapshot());
+      data.frameLimitCheckpoints = limitCheckpoints;
+      data.frameLimitMotionCapture = motionCaptures;
+    }
     if (frameDelivery) {
       const { summarizeFrameGpu } = await import('./touch-orbit.mjs');
       data.frameGpu = { drainRequested: drainFrameBacklog, trials: data.trials.map((trial, i) =>
@@ -774,7 +804,7 @@ try {
     let reference;
     // The trace-only baselines also measure the empty canvas. End the WebGL
     // trials in their original document while its compositor still exists.
-    if (inputLatency && !routeChallenge && !frameDelivery) {
+    if (inputLatency && !routeChallenge && !frameDelivery && !frameLimit) {
       // The game, connection, road and render checks have finished. Preserve
       // the final world diagnostics before replacing its document.
       diagnosticsFrozen = true;
@@ -783,7 +813,7 @@ try {
     }
     const trials = reference ? [...data.trials, reference.trial] : data.trials;
     const captures = reference ? [...data.captures, reference.capture] : data.captures;
-    const presentation = await orbitPresentation.finish(trials, captures);
+    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null);
     const routes = presentation.inputLatency?.routes;
     const routeVerified = inputEnvironment?.syntheticPointerActionsEnabled === true &&
       routes?.syntheticGestureRuns > 0 && routes?.syntheticPlatformDispatches > 0;
@@ -822,7 +852,10 @@ try {
       if (frameCadence) windows.push(...await measureRasterControl(page, cadenceSession));
       // Keep the native submission control independent of per-call GL instrumentation.
       if (nativeTrace && !glAttribution) windows.push(...await measureDrawControl(page, cadenceSession));
-      if (touchAudit) await touchAudit.wreck();
+      if (touchAudit) {
+        await touchAudit.wreck();
+        await captureMotion('wreck');
+      }
       if (inputLatency) {
         const { readInputEnvironment } = await import('./input-latency-controls.mjs');
         inputEnvironment = await readInputEnvironment(page, multiprocess);
@@ -855,6 +888,7 @@ try {
     restored = revived;
     if (touchAudit && !routeChallenge) {
       await touchAudit.healthy();
+      await captureMotion('healthy');
       await page.evaluate(() => window.audit.view('FIRST_PERSON'));
       await settle(4);
       restored = await page.evaluate(() => window.audit.state());
@@ -1024,7 +1058,9 @@ try {
   report.failure = error.stack ?? String(error);
   if (touchAudit) await writeFile(join(output, 'touch-orbit-partial.json'), JSON.stringify({
     source, environment: report.environment, settings: report.deathAudit.settings,
-    ...touchAudit.snapshot(), failure: report.failure }, null, 2));
+    ...touchAudit.snapshot(), ...(frameLimit ? { frameLimitMotionCapture: motionCaptures, frameLimitCheckpoints: limitCheckpoints,
+      frameLimit: report.crashed ? null : await activePage?.evaluate(() => window.auditFrameLimit?.snapshot()).catch(() => null) } : {}),
+    failure: report.failure }, null, 2));
   throw error;
 } finally {
   clearInterval(memoryTimer);
