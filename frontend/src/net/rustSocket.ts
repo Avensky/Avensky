@@ -1,3 +1,4 @@
+import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
 import { installGarageSpecs } from "./garageSpecs";
 import { resolveRustWebSocketUrl, STAGING_PORTAL_ORIGIN, STAGING_PORTAL_SOCKET } from "./deploymentEnvironment";
@@ -605,6 +606,7 @@ export function connectRustServer(): WebSocket {
       );
     const state = useNetworkStore.getState();
     switch (message.type) {
+      case "soft_ground": receiveGround(message, state.room_id); return;
       case "nearby_speech":
         receiveNearbySpeech(message, state.room_id, state.playerId);
         return;
@@ -696,6 +698,7 @@ export function connectRustServer(): WebSocket {
         }
         return;
       case "world_changed":
+        receiveGround(undefined, null);
         resetHub();
         resetHubControls();
         resetHubQuest();

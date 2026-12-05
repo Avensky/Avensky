@@ -309,6 +309,7 @@ impl WorldRuntime {
         // A live map replacement and a late join must see the same wave phase.
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
         self.physics.step(SIMULATION_DT);
+        self.service_roadside();
         if let Some(hub) = &mut self.hub {
             hub.step(&self.physics, self.game.tick);
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
