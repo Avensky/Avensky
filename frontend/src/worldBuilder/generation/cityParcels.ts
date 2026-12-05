@@ -3,8 +3,10 @@ import { terrainPatch } from "../document/terrainGrid.ts";
 import { downtownCircuit } from "./downtownCircuit.ts";
 import { colliderBox } from "./excavation.ts";
 
-export type ParcelRecipe = { shops: 2|3|4; below: 1|2; seed: number; start: "street"|"garage" };
-export const parcelDefault: ParcelRecipe = { shops:3, below:1, seed:41, start:"street" };
+import { exchangeCrossings, shopStyles, shopTrim, streetFurniture } from "./exchangeStreet.ts";
+
+export type ParcelRecipe = { shops: 2|3|4; below: 1|2; seed: number; split?: boolean; furnished?: boolean; start: "street"|"garage" };
+export const parcelDefault: ParcelRecipe = { shops:3, below:1, split:true, furnished:true, seed:41, start:"street" };
 
 // Local metres from each pivot. Separate runs keep the Crown passage and the
 // recesses between neighboring buildings open at street level.
@@ -28,6 +30,19 @@ export const sites:Site[] = [
   { name:"Flatiron",size:[14.7541,30.5738,117.298],color:"#717f89",boxes:[
     [-6,6,-53,3,30],[-6,6,3,56,18]] },
 ];
+// Each half has a centered base pivot. Subtract it from the original collision
+// runs before placing the unit so the shared survey remains in block space.
+const halves:{source:number;name:string;size:V3;pivot:[number,number];offset:[number,number];runs:[number,number]}[]=[
+  {source:1,name:"CrownWest",size:[42.4517,69.1332,41.2917],pivot:[-11.9358,-1.41],offset:[-1,0],runs:[0,5]},
+  {source:1,name:"CrownEast",size:[23.8717,58.1383,42.2675],pivot:[21.2258,.9221],offset:[1,0],runs:[5,8]},
+  {source:4,name:"FlatironNorth",size:[14.742,30.5738,63.3937],pivot:[-.0061,-26.9521],offset:[0,-3],runs:[0,1]},
+  {source:4,name:"FlatironSouth",size:[14.6422,21.8271,54.6552],pivot:[.0559,31.3214],offset:[0,3],runs:[1,2]},
+];
+for(const {source,name,size,pivot:[x,z],runs:[start,end]} of halves){
+  const {color,boxes}=sites[source];
+  sites.push({name,size,color,boxes:boxes.slice(start,end)
+    .map(([l,r,a,b,h])=>[l-x,r-x,(source===4 && start===1?4.55:a)-z,(source===4 && start===0?4.16:b)-z,h])});
+}
 export const sitePiece=(i:number)=>"exchange-"+sites[i].name.toLowerCase();
 const byPiece=new Map(sites.map((_,i)=>[sitePiece(i),i]));
 export const parcelIndex=(piece:string)=>byPiece.get(piece);
@@ -62,7 +77,7 @@ function boxPart(o:LayoutObject,position:V3,size:V3,color:string,solid=false) {
 function landmark(i:number,x:number,z:number) {
   const {name,size,color,boxes}=sites[i];
   const o=colliderBox("parcel-"+name.toLowerCase(),sitePiece(i),[x,.04,z],[...size],color);
-  o.name=name+" · Exchange";o.parts=[];
+  o.name=name.replace(/(West|East|North|South)$/," $1")+" · Exchange";o.parts=[];
   for(const [l,r,a,b,h] of boxes){
     const cx=(l+r)/2,cz=(a+b)/2;
     boxPart(o,[cx,h/2,cz],[r-l,h,b-a],color,true);
@@ -75,14 +90,14 @@ function landmark(i:number,x:number,z:number) {
 function shop(id:string,x:number,z:number,side:number,width:number,seed:number) {
   let hash=seed>>>0;
   for(const c of id) hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
-  const style=(hash>>>24)%4;
+  const style=shopStyles[(hash>>>24)%4];
   const h=5+3.4*((hash>>>15)%4),depth=20;
   // Closed core, side walls and back are one solid. Recessed glazing, a
   // double door and the canopy all follow the same editable transform.
   const o=colliderBox(id,"parcel-shop",[x,.04,z],[width,h,depth],
-    ["#aa785e","#a6b5b0","#dbbf95","#88929e"][style],side*90);
-  o.name=["Bakery","Records","Café","Bookshop"][style]+" · "+id.slice(-3);
-  const accent=["#c05239","#277b7a","#d68f32","#40557a"][style];
+    style.wall,side*90);
+  o.name=style.name+" · "+id.slice(-3);
+  const accent=style.accent;
   const trim=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>
     boxPart(o,[x,y,z],[w,h,d],color);
   trim(0,h,0,width+.35,.45,depth+.35,"#dcd3c4");
@@ -99,6 +114,7 @@ function shop(id:string,x:number,z:number,side:number,width:number,seed:number) 
     trim(0,y,10.04,width-1.6,1.96,.14,"#41566a");
     for(const k of [-1,0,1])trim(k*width/4,y,10.13,.22,2.1,.1,"#ddcfb2");
   }
+  shopTrim(o);
   return o;
 }
 
@@ -113,7 +129,12 @@ export function parcelBlocks(recipe:ParcelRecipe) {
     const x=(l+r)/2,z=(a+b)/2;
     const pad=colliderBox(id+"-walk","sidewalk",[x,-.14,z],[r-l,.18,b-a],"#c1bbae");
     const buildings:LayoutObject[]=[];
-    if(i<3) buildings.push(landmark(i===2?4:row*2+i,x,z));
+    const source=i===2?4:row*2+i;
+    if(i<3 && recipe.split!==false && (source===1 || source===4)){
+      halves.forEach(({source:parent,pivot,offset},k)=>{
+        if(parent===source)buildings.push(landmark(5+k,x+pivot[0]+offset[0],z+pivot[1]+offset[1]));
+      });
+    } else if(i<3)buildings.push(landmark(source,x,z));
     else {
       const span=(b-a-8)/shops;
       for(const side of [-1,1]) for(let k=0;k<shops;k++){
@@ -121,7 +142,7 @@ export function parcelBlocks(recipe:ParcelRecipe) {
         buildings.push(shop("shop-"+code,x+side*((r-l)/2-15),a+4+(k+.5)*span,side,span-1.2,seed));
       }
     }
-    const name=i===3?"Shop row "+(row+1):buildings[0].name;
+    const name=i===3?"Shop row "+(row+1):sites[source].name+" · Exchange";
     pad.name=name+" · sidewalk";
     blocks.push({id,name,pad,buildings});
   }
@@ -138,7 +159,7 @@ export function cityParcels(recipe:ParcelRecipe=parcelDefault) {
   const groups:LayoutGroup[]=city.groups!.map(g=>({...g,objectIds:g.objectIds.filter(id=>!removed.has(id))}));
   const ground=terrainPatch("parcel-land","Exchange district",[-438,-214].map(z=>[[-230,-.12,z],[130,-.12,z]]),
     "#858576","terrain-grid","firm");
-  const links=[ground,...parcelStreets()];
+  const links=[ground,...parcelStreets(),...exchangeCrossings()];
   for(const side of [-1,1]) {
     links.push(colliderBox("parcel-civic-"+side,"sidewalk",[108*side,-.14,-155.5],[196,.22,43],"#b6b0a4"));
     links.push(colliderBox("parcel-approach-"+side,"sidewalk",[side*8,-.14,-183],[4,.18,110],"#c1bbae"));
@@ -146,8 +167,9 @@ export function cityParcels(recipe:ParcelRecipe=parcelDefault) {
   objects.push(...links);
   groups.push({id:"exchange-district",name:"Exchange Avenue",kind:"district",parentId:null,objectIds:links.map(o=>o.id)});
   for(const {id,name,pad,buildings} of blocks){
-    objects.push(pad,...buildings);
-    groups.push({id,name,kind:"block",parentId:"exchange-district",objectIds:[pad.id]});
+    const furniture=recipe.furnished===false?[]:streetFurniture(pad,buildings);
+    objects.push(pad,...buildings,...furniture);
+    groups.push({id,name,kind:"block",parentId:"exchange-district",objectIds:[pad.id,...furniture.map(o=>o.id)]});
     for(const o of buildings)groups.push({id:"unit-"+o.id,name:o.name,kind:"building",parentId:id,objectIds:[o.id]});
   }
   const spawns=recipe.start==="street"?city.spawns!.map((s,i)=>({...s,position:[2.5,0,-278-i*12] as V3,yaw:180})):city.spawns;
