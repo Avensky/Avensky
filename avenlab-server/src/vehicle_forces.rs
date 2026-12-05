@@ -492,7 +492,14 @@ impl PhysicsWorld {
                 let engaged = wheels.iter().any(|w| w.drive && w.steer);
                 let climbing = vehicle.config.pickup.is_some() && support >= 3
                     && vehicle.powertrain.grade >= if engaged { 0.05 } else { 0.08 };
-                let four_wheel = trail || climbing;
+                // An empty bed leaves little weight over the drive axle.
+                // Share a hard launch until road speed builds or the driver lifts.
+                let launch = vehicle.config.pickup.is_some() && support >= 3
+                    && vehicle.powertrain.gear > 0 && handbrake < 0.05 && brake < 0.05
+                    && longitudinal_speed >= -0.35
+                    && if engaged { throttle >= 0.60 && longitudinal_speed < 10. }
+                       else { throttle >= 0.80 && longitudinal_speed < 8. };
+                let four_wheel = trail || climbing || launch;
                 for wheel in wheels.iter_mut() {
                     wheel.drive = four_wheel || !WheelId::from_debug(&wheel.debug_id).is_front();
                 }

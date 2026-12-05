@@ -203,7 +203,7 @@ Dry burnout smoke uses the existing tire spray buffer. Require a grounded, serve
 
 ## Automatic four-wheel drive (0.1.6)
 
-The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential on flat firm ground. When any loaded tire supports at least 100 N on authored sand, mud, grass or dirt, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive unless the Sierra hill setting below is active. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
+The Fortuner, Land Cruiser and Sierra retain rear drive with an open differential while cruising on flat firm ground. When any loaded tire supports at least 100 N on authored sand, mud, grass or dirt, the server engages both axles. The existing tire response still applies separately at each contact. Removing the last loaded loose contact restores rear drive unless Sierra launch or hill assistance is active. Rain, wet pavement and tire fitment alone cannot engage the transfer case.
 
 The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) starts at 50/50. It redistributes drive when both wheels on one axle are saturated and both opposite wheels have grip. Each axle then applies limited slip. The transfer case uses an efficiency of 0.87 under drive to account for additional losses. These are gameplay settings. Engine ratings and maximum speed are unchanged.
 
@@ -251,7 +251,7 @@ Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- frs_grade_
 
 The empty truck targets 54% front and 46% rear. The garage estimates this from the resolved center of mass and axle locations. The front and rear spring and damping coefficients scale with each axle's share so both ends settle evenly. The rear helper springs add quadratic support beyond 15% of the travel remaining after sag. Steering allows full lock through 4 m/s and tapers to 70% by 21 m/s. These are gameplay settings.
 
-On firm climbs, three or more loaded contacts and a mean forward slope component of 0.08 (about 8% uphill) engage both axles. Engagement holds down to 0.05 to avoid toggling on uneven roads. Loose surfaces still engage independently. The existing transfer loss applies and engine output and tire grip settings are unchanged.
+On firm climbs, three or more loaded contacts and a mean forward slope component of 0.08 (about 8% uphill) engage both axles. Engagement holds down to 0.05 to avoid toggling on uneven roads. With three loaded tires, a forward launch at 80% throttle or more below 8 m/s also engages both axles. Launch assistance releases below 60% throttle, at 10 m/s, or under braking. Loose surfaces still engage independently. The existing transfer loss applies and engine output and tire grip settings are unchanged.
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ trail_drive garage_matches harbor_trail --nocapture`. The controlled course uses a 60 mm one-sided bump at 8 m/s and a 12% uphill launch followed by steering. Compare the Land Cruiser and FR-S and verify recovery on all four tires. The 600 kg bed mass is a test fixture only. Validate curb strikes, ramp transitions, countersteering and parking on a phone and controller.
 
