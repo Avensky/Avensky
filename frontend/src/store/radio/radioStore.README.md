@@ -43,3 +43,9 @@ Soft Landing shares the four original instrumental masters from Velvet Pier and 
 Two Perreo sign-ons use the selected synthetic Lola voice. The sources are djPack.json Perreo signOn rows 0 and 2, Kokoro v1.0 int8 with the model hashes in scripts/garage_voice_pack.py, 72% ef_dora and 28% af_heart, es-419 at 1.035 speed, mono 24 kHz, 64 kbps MP3. Other parts use provisional local voices where available. Enable Ambient Dialogue and Character Voices. Captions remain independent.
 
 Speech start drives a 250 ms fade to 19% of the selected music volume for short inserts. Longer calls fade to zero and pause the transport without clearing the on-air flag. Speech completion starts the authored beat. Adjacent lines share the break, then music returns over 850 ms. A failed voice never takes the music down before it starts. The system follows speech boundaries and does not analyze song BPM or vocal stems.
+
+## Discovery 896
+
+On staging, open Radio source (the title in compact layouts) and select Review 896. These are audition excerpts. Each item links to its full source and license and identifies an MP3 excerpt with fades. The metadata rows in previews.json contain the stable clip ID, title, artist, source, license, category, production note, source offset and clip length in seconds. The approved release manifest supplies the size and SHA-256 for each private object. No preview audio belongs in Git.
+
+The fixed interleaved review order wraps after one pass. Dashboard votes are saved as usual and never rearrange a review pass. The last loaded index is local to this browser and profile. Changing stations, skipping or turning off aborts pending downloads. Run node --test tests/radio-review.test.mjs tests/radio-rotation.test.mjs from frontend.

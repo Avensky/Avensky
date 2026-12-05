@@ -1,4 +1,5 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
+import { REVIEW_ID } from "../../store/radio/review";
 import { RadioIcon } from "./RadioIcon";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { useMissionRadioStore } from "../../store/missions";
@@ -149,11 +150,13 @@ export function RadioPanel({
           <a href={radio.credits.source} target="_blank" rel="noreferrer">{radio.credits.title} · {radio.credits.credit ?? radio.credits.artist}</a>
           {" · "}
           <a href={radio.credits.licenseUrl} target="_blank" rel="noreferrer">{radio.credits.license}</a>
+          {radio.stationId === REVIEW_ID && ` · ${radio.trackIndex + 1}/${radio.trackCount} · ${radio.credits.content}`}
           {radio.credits.content === "Explicit title" && " · Explicit"}
         </small>
       )}
     </div>
   );
+  const title = radio.powered ? radio.title || radio.station : "RADIO OFF";
   const feedback = useMomentaryFeedback();
   const feedbackNotice = <>
     <ScreenNotice message={radio.message} eventId={radio.messageId} />
@@ -183,7 +186,11 @@ export function RadioPanel({
     >
       <div className="radio-display">
         <strong>
-          {radio.powered ? radio.title || radio.station : "RADIO OFF"}
+          {transportVisible ? title : (
+            <button type="button" className="radio-source-title" aria-label="Radio source" ref={sourceButton}
+              title={radio.station} aria-expanded={stationsOpen} aria-controls={stationsOpen ? stationMenuId : undefined}
+              onClick={() => setStationsOpen(open => !open)}>{title} ▾</button>
+          )}
         </strong>
         <SongVotes summary={!compact} />
         {radio.powered && <RadioStatus fallback={radio.artist || radio.station} />}
