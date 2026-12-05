@@ -137,6 +137,7 @@ on:
       - "frontend/tests/local-hero-presentation.test.mjs"
       - "frontend/tests/world-cockpit-controls.test.mjs"
       - "frontend/tests/cockpit-canvas-gauges.test.mjs"
+      - "frontend/tests/brz-instrument-detail.test.mjs"
       - "frontend/tests/wiper-controls.test.mjs"
       - "frontend/tests/weather-wipers.test.mjs"
       - "frontend/tests/weather-windshield-surface.test.mjs"
@@ -209,6 +210,7 @@ jobs:
           tests/local-hero-presentation.test.mjs
           tests/world-cockpit-controls.test.mjs
           tests/cockpit-canvas-gauges.test.mjs
+          tests/brz-instrument-detail.test.mjs
           tests/wiper-controls.test.mjs
           tests/weather-wipers.test.mjs
           tests/weather-windshield-surface.test.mjs

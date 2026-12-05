@@ -1,5 +1,5 @@
-import type { Camera, Object3D, Vector3 } from "three";
-import { projectCockpitPanel, type CockpitRect } from "./cockpitProjection";
+import { Matrix4, type Camera, type Object3D, type Vector3 } from "three";
+import { cockpitBlockerRevision, projectCockpitPanel, type CockpitRect } from "./cockpitProjection";
 import { brzWheelLift } from "./brzWheelFit";
 
 type Face = { canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
@@ -17,12 +17,15 @@ function glass(face: Face, clip: string) {
   canvas.setAttribute("aria-hidden", "true");
   style.cssText = "position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;display:none";
   style.clipPath = clip;
-  let lastGain = -1;
+  let lastGain = -1, shown = false;
+  let applied: CockpitRect | undefined;
   return {
     corners: face.corners,
-    show(parent: HTMLElement | null, panel?: CockpitRect) {
+    panel: undefined as CockpitRect | undefined,
+    show(parent: HTMLElement | null) {
+      const panel = this.panel;
       if (!parent || !panel?.visible || !panel.transform) {
-        if (style.display !== "none") style.display = "none";
+        if (shown) { style.display = "none"; shown = false; }
         return;
       }
       if (canvas.parentElement !== parent) parent.appendChild(canvas);
@@ -32,35 +35,70 @@ function glass(face: Face, clip: string) {
         style.filter = gain === 1 ? "none" : `brightness(${Math.pow(gain, 1 / 2.2)})`;
         lastGain = gain;
       }
-      style.width = `${panel.width}px`;
-      style.height = `${panel.height}px`;
-      style.transform = panel.transform;
-      style.display = "block";
+      if (panel !== applied) {
+        if (panel.width !== applied?.width) style.width = `${panel.width}px`;
+        if (panel.height !== applied?.height) style.height = `${panel.height}px`;
+        if (panel.transform !== applied?.transform) style.transform = panel.transform;
+        applied = panel;
+      }
+      if (!shown) { style.display = "block"; shown = true; }
     },
     dispose() { canvas.remove(); },
   };
 }
 
+// Travel leaves the rigid driver's view unchanged except for floating-point
+// cancellation in the world transforms. Always compare with the pose that
+// produced the panels so even a sequence of very small head movements adds up.
+function samePose(current: Matrix4, projected: Matrix4) {
+  for (let i = 0; i < 16; i++) {
+    if (!(Math.abs(current.elements[i] - projected.elements[i]) <= 1e-10)) return false;
+  }
+  return true;
+}
+
 export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Face[]) {
   const dial = cluster && glass(cluster, clusterGlass);
   const pods = gauges.map(face => glass(face, podGlass));
-  let compact = true;
+  const relative = new Matrix4(), previous = new Matrix4(), lens = new Matrix4();
+  let width = 0, height = 0, blockers = -1, compact = true;
   return {
-    update(model: Object3D, camera: Camera, size: { width: number; height: number },
-      parent: HTMLElement | null, eye: readonly number[], steer: number, lift: number, gaugesVisible: boolean, driverView = true) {
-      const panel = driverView && dial ? projectCockpitPanel(model, camera, dial.corners, size) : undefined;
-      // Hysteresis keeps road movement from switching scale artwork every frame.
-      if (panel?.transform) compact = panel.width < (compact ? 320 : 290);
+    project(model: Object3D, camera: Camera, size: { width: number; height: number },
+      driverView = true, showPods = true) {
+      if (!driverView) {
+        if (dial) dial.panel = undefined;
+        for (const pod of pods) pod.panel = undefined;
+        return compact;
+      }
+      relative.multiplyMatrices(camera.matrixWorldInverse, model.matrixWorld);
+      const revision = cockpitBlockerRevision();
+      const changed = width !== size.width || height !== size.height || blockers !== revision ||
+        !lens.equals(camera.projectionMatrix) || !samePose(relative, previous);
+      if (changed) {
+        width = size.width; height = size.height; blockers = revision;
+        previous.copy(relative); lens.copy(camera.projectionMatrix);
+      }
+      if (dial && (changed || !dial.panel)) {
+        dial.panel = projectCockpitPanel(model, camera, dial.corners, size);
+        // Hysteresis keeps road movement from switching the scale artwork.
+        if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
+      }
+      for (const pod of pods) {
+        if (!showPods) pod.panel = undefined;
+        else if (changed || !pod.panel) pod.panel = projectCockpitPanel(model, camera, pod.corners, size);
+      }
+      return compact;
+    },
+    // Brightness and occlusion can change independently of the projection.
+    // Read both after this frame's instruments have updated their materials.
+    show(parent: HTMLElement | null, eye: readonly number[], steer: number, lift: number) {
       // Outside the measured eye and straight-wheel envelope the real mesh
       // handles hand, spoke and rim occlusion, including custom seat profiles.
       const clear = Math.abs(steer) < .12 && Math.abs(eye[0] - .36) < .012 &&
         eye[1] > .96 && eye[1] < 1.08 && eye[2] > -.13 && eye[2] < -.06 &&
         Math.abs(lift - brzWheelLift(eye[1])) < .009;
-      dial?.show(clear ? parent : null, panel);
-      for (const pod of pods) {
-        pod.show(parent, parent && gaugesVisible ? projectCockpitPanel(model, camera, pod.corners, size) : undefined);
-      }
-      return compact;
+      dial?.show(clear ? parent : null);
+      for (const pod of pods) pod.show(parent);
     },
     dispose() { dial?.dispose(); pods.forEach(pod => pod.dispose()); },
   };

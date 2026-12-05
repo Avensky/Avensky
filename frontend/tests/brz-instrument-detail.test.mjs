@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { Group, PerspectiveCamera, Vector3 } from "three";
+
+const loader = registerHooks({
+  resolve(specifier, context, next) {
+    return next(specifier.startsWith(".") && !path.extname(specifier) ? `${specifier}.ts` : specifier, context);
+  },
+});
+let prepareBrzInstrumentDetail, bindCockpitBlocker, projectCockpitPanel;
+try {
+  ({ prepareBrzInstrumentDetail } = await import("../src/vehicles/cockpit/brzInstrumentDetail.ts"));
+  ({ bindCockpitBlocker, projectCockpitPanel } = await import("../src/vehicles/cockpit/cockpitProjection.ts"));
+} finally {
+  loader.deregister();
+}
+
+function host() {
+  return {
+    children: new Set(),
+    appendChild(canvas) { canvas.remove(); this.children.add(canvas); canvas.parentElement = this; },
+  };
+}
+
+function face(left, right, top, bottom) {
+  const writes = [];
+  let reads = 0;
+  const corners = [[left, top], [right, top], [left, bottom], [right, bottom]].map(([x, y]) => {
+    const point = new Vector3(x, y, .44);
+    Object.defineProperty(point, "x", { get() { reads++; return x; } });
+    return point;
+  });
+  const style = new Proxy({}, {
+    set(target, key, value) { writes.push(key); return Reflect.set(target, key, value); },
+  });
+  return {
+    writes,
+    canvas: {
+      style, parentElement: null, setAttribute() {},
+      remove() { this.parentElement?.children.delete(this); this.parentElement = null; },
+    },
+    material: { color: { r: 1 } },
+    corners, get reads() { return reads; },
+  };
+}
+
+function setup(t) {
+  const size = { width: 844, height: 390 }, eye = [.36, .988, -.105];
+  const root = new Group(), camera = new PerspectiveCamera(75, size.width / size.height, .05, 100);
+  const parent = host(), dial = face(.49, .23, .82, .70), pod = face(.15, .06, .94, .85);
+  const detail = prepareBrzInstrumentDetail(dial, [pod]);
+  t.after(() => detail.dispose());
+  const pose = (x, z, yaw) => {
+    root.position.set(x, .43, z); root.rotation.y = yaw;
+    root.updateMatrixWorld(true);
+    camera.position.copy(root.localToWorld(new Vector3(...eye)));
+    camera.lookAt(root.localToWorld(new Vector3(.36, .76, .44)));
+    camera.updateMatrixWorld(true);
+  };
+  pose(-57.2, -270, 0);
+  const frame = ({ steer = 0, lift = .051, owner = parent, gauges = true, driver = true } = {}) => {
+    const compact = detail.project(root, camera, size, driver, Boolean(owner && gauges));
+    detail.show(owner, eye, steer, lift);
+    return compact;
+  };
+  const projected = item => projectCockpitPanel(root, camera, item.corners, size);
+  const check = item => {
+    const panel = projected(item), style = item.canvas.style;
+    assert.ok(panel.visible);
+    assert.equal(style.display, "block");
+    assert.equal(style.transform, panel.transform);
+    assert.equal(style.width, panel.width + "px");
+    assert.equal(style.height, panel.height + "px");
+  };
+  return { camera, frame, size, parent, dial, pod, pose, check, projected };
+}
+
+test("unchanged instrument glass and a camera moving with the chassis cause no further style writes", t => {
+  const { camera, frame, size, dial, pod, pose, check } = setup(t);
+  assert.equal(frame(), true);
+  check(dial); check(pod);
+  const baseline = [dial.reads, pod.reads];
+  dial.writes.length = pod.writes.length = 0;
+  for (let i = 0; i < 30; i++) frame();
+  for (let i = 1; i <= 90; i++) {
+    pose(-57.2 + i * .013, -270 + i * .32, i * .02);
+    frame();
+  }
+  assert.deepEqual([dial.reads, pod.reads], baseline, "stable poses skip corner projection entirely");
+  assert.equal(dial.writes.length, 0);
+  assert.equal(pod.writes.length, 0);
+  dial.material.color.r = .45;
+  frame();
+  assert.deepEqual(dial.writes, ["filter"]);
+  assert.equal(pod.writes.length, 0);
+  assert.match(dial.canvas.style.filter, /^brightness/);
+
+  // Independent changes to view, lens and CSS size must each invalidate the fit.
+  camera.rotateY(.08); camera.updateMatrixWorld(true);
+  frame(); check(dial); check(pod);
+  camera.fov = 62; camera.updateProjectionMatrix();
+  frame(); check(dial); check(pod);
+  size.width *= 3; size.height *= 3;
+  assert.equal(frame(), false);
+  check(dial); check(pod);
+});
+
+test("occlusion, owner replacement and hidden pods stay current through changes of view", t => {
+  const { camera, frame, parent, dial, pod, check } = setup(t);
+  frame();
+  frame({ steer: .5 });
+  assert.equal(dial.canvas.style.display, "none");
+  check(pod);
+  frame({ lift: .07 });
+  assert.equal(dial.canvas.style.display, "none");
+  frame({ gauges: false });
+  check(dial);
+  assert.equal(pod.canvas.style.display, "none");
+  camera.rotateY(.11); camera.updateMatrixWorld(true);
+  frame({ gauges: false });
+  frame(); check(pod);
+  frame({ owner: null, driver: false });
+  for (const item of [dial, pod]) assert.equal(item.canvas.style.display, "none");
+  const next = host();
+  frame({ owner: next });
+  check(dial); check(pod);
+  assert.equal(parent.children.size, 0);
+  assert.equal(next.children.size, 2);
+});
+
+test("a stationary dashboard follows blocker mount, resize and removal without frame-time DOM measurement", t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const events = new EventTarget();
+  let scheduled;
+  globalThis.window = Object.assign(events, {
+    requestAnimationFrame(callback) { scheduled = callback; return 1; },
+    cancelAnimationFrame() { scheduled = undefined; },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+  });
+  const { frame, dial, pod, projected } = setup(t);
+  frame();
+  const first = projected(dial), second = projected(pod);
+  let bounds = first, reads = 0;
+  const release = bindCockpitBlocker("instrument-test", {
+    isConnected: true,
+    getBoundingClientRect() { reads++; return { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }; },
+  });
+  try {
+    for (let i = 0; i < 15; i++) frame();
+    assert.equal(reads, 1);
+    assert.equal(dial.canvas.style.display, "none");
+    assert.equal(pod.canvas.style.display, "block");
+    bounds = second;
+    events.dispatchEvent(new Event("resize"));
+    scheduled();
+    frame();
+    assert.equal(reads, 2);
+    assert.equal(dial.canvas.style.display, "block");
+    assert.equal(pod.canvas.style.display, "none");
+  } finally { release(); }
+  frame();
+  assert.equal(pod.canvas.style.display, "block");
+});

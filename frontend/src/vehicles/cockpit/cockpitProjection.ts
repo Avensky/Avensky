@@ -22,6 +22,9 @@ const elements = new Map<CockpitTarget, HTMLElement>();
 const rects = new Map<CockpitTarget, CockpitRect>();
 const obstacles = new Map<string, { token: object; rects: CockpitRect[] }>();
 let owner: object | undefined;
+// A fresh HUD layout can cover a stationary instrument without a camera move.
+let blockerRevision = 0;
+export const cockpitBlockerRevision = () => blockerRevision;
 
 const intersects = (a: CockpitRect, b: CockpitRect) => a.visible && b.visible && a.x < b.x + b.width &&
   a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -39,6 +42,7 @@ export function bindCockpitBlocker(key: string, element: HTMLElement, descendant
     // Only the supplied physical regions block input, never their union box.
     const bounds = (descendants ? [...element.querySelectorAll(descendants)] : [element])
       .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
+    blockerRevision++;
     obstacles.set(key, { token, rects: bounds.map(rect => ({ x: rect.left, y: rect.top,
       width: rect.width, height: rect.height, visible: element.isConnected })) });
   };
@@ -53,7 +57,7 @@ export function bindCockpitBlocker(key: string, element: HTMLElement, descendant
     observer?.disconnect();
     window.removeEventListener("resize", schedule);
     window.visualViewport?.removeEventListener("resize", schedule);
-    if (obstacles.get(key)?.token === token) obstacles.delete(key);
+    if (obstacles.get(key)?.token === token) { obstacles.delete(key); blockerRevision++; }
   };
 }
 

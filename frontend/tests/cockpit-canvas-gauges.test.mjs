@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
+import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
+import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
 // The source uses the bundler's extensionless imports. Resolve only that small
 // TypeScript dependency chain with Node's native loader; no Vite/DOM/GPU server.
@@ -358,6 +360,64 @@ test("VSC SPORT repaints in green on confirmed assist changes alone in both view
   }
 });
 
+test("20 Hz speed samples redraw the compact face only when the displayed integer changes", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  t.mock.method(Date, "now", () => 1720000000000);
+  // Ten seconds at 60 fps. The same 90.0–90.9 km/h ramp repeats twenty times.
+  for (const compact of [true, false]) for (const units of ["kmh", "mph"]) {
+    const version = texture.version;
+    for (let frame = 0; frame < 600; frame++) {
+      const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
+      instruments.update(live({ speedKph }), { ...stockOptions, compact, units });
+      assert.equal(at(canvases[0], compact ? 100 : 84, compact ? 82 : 66),
+        units === "mph" ? "56" : String(Math.round(speedKph)));
+    }
+    const expected = !compact ? 200 : units === "kmh" ? 40 : 1;
+    assert.equal(texture.version - version, expected, "the analog needle still tracks every tenth");
+  }
+});
+
+test("only visible arrows, warning lamps and clock changes invalidate the cluster", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const { BLINKER_LEFT: left, BLINKER_RIGHT: right, HAZARDS: hazards } = VehicleFlags;
+  let time;
+  t.mock.method(Date, "now", () => time);
+  for (const compact of [true, false]) {
+    time = new Date(2026, 5, 2, 11, 58).getTime();
+    const update = patch => instruments.update(live(patch), { ...stockOptions, compact });
+    const shown = label => words(canvases[0]).includes(label);
+    update({ vehicleMask: hazards });
+    const version = texture.version;
+    for (const vehicleMask of [hazards | left, hazards | right, left | right]) {
+      update({ vehicleMask, clusterMask: ClusterFlags.TRACTION_ACTIVE });
+      assert.equal(texture.version, version);
+      assert.ok(shown("◀") && shown("▶"));
+    }
+    update({ vehicleMask: right });
+    assert.ok(!shown("◀") && shown("▶"));
+    const warning = { clusterMask: ClusterFlags.LOW_OIL, absEnabled: false, tcsEnabled: false };
+    update(warning);
+    assert.ok(shown("OIL") && shown("TRAC OFF") && shown("ABS OFF"));
+    const warned = texture.version;
+    time += 60000;
+    update(warning);
+    assert.equal(texture.version, warned + (compact ? 0 : 1));
+    update({});
+    assert.ok(shown("11:59") && !shown("OIL"));
+    for (const patch of [{ engineOn: false }, { signal: "stale", instrumentPower: "running" }]) {
+      update(patch);
+      const before = texture.version;
+      update({ ...warning, ...patch, vehicleMask: hazards });
+      assert.equal(texture.version, before);
+      assert.ok(!shown("OIL") && !shown("ABS OFF") && !shown("TRAC OFF"));
+    }
+  }
+});
+
 test("driving distance prioritizes large speed, RPM, gear and units within the measured wells", t => {
   const canvases = canvasDocument(t), fixture = stockFace();
   const instruments = prepareBrzInstruments(fixture.root);
@@ -398,8 +458,11 @@ test("native resolution reuses the face canvas, follows the camera and yields to
   });
   const dial = face(), pod = face();
   const detail = prepareBrzInstrumentDetail(dial, [pod]);
-  const frame = (steer = 0, host = parent, gauges = true) =>
-    detail.update(root, camera, size, host, eye, steer, .051, gauges);
+  const frame = (steer = 0, host = parent, gauges = true) => {
+    const compact = detail.project(root, camera, size, true, !!host && gauges);
+    detail.show(host, eye, steer, .051);
+    return compact;
+  };
   assert.equal(frame(), true);
   assert.equal(parent.children.size, 2);
   const style = dial.canvas.style;
