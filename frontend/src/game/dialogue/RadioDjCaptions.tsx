@@ -80,7 +80,7 @@ function StationShow({ station, career }: { station: DjStation; career: string }
     const advance = () => reaction ? setReaction(null) : setLine(program.next().value);
     const ms = active?.ms ?? 600;
     let timer: number;
-    const pause = active?.pause ?? 320;
+    const pause = active?.pause ?? 700;
     timer = window.setTimeout(advance, ms + (active?.text ? pause : 0));
     const stop = voices && active?.text ? readBroadcast(active, useRadioStore.getState().volume, () => {
       window.clearTimeout(timer);

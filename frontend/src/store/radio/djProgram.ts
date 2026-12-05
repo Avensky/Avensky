@@ -49,13 +49,13 @@ export function* djProgram(station: DjStation, career = "", news: () => Rumor[] 
       const [guest, setup, question, punch] = lines;
       const host = es ? "Lola" : "Bea";
       for (const [speaker, text, pause] of [
-        [host, es ? "¿Quién habla?" : "You’re on the air. Who’s this?", 280],
-        [guest, setup, 430], [host, question, 890], [guest, punch, 1450],
+        [host, es ? "¿Quién habla?" : "You’re on the air. Who’s this?", 650],
+        [guest, setup, 800], [host, question, 1150], [guest, punch, 1550],
       ] as const) yield { ...cue([speaker, text], "Harbor calls"), long: true, pause };
     }
     index = (index + 1) % 120;
     save(callKey, index);
-    if (fresh) yield gap(es ? 42000 : 6500);
+    if (fresh) yield gap(es ? 42000 : 12000);
   }
   const aired = new Set<string>();
   function* gossip() {
@@ -65,7 +65,7 @@ export function* djProgram(station: DjStation, career = "", news: () => Rumor[] 
     yield cue([host, radioRumor(item, spanish(station))], "Harbor gossip");
     if (aired.size >= 8) aired.clear();
     aired.add(JSON.stringify(item));
-    yield gap(station === "open-line" ? 700 : 2500);
+    yield gap(station === "open-line" ? 6500 : 16000);
   }
   if (!spanish(station)) return yield* englishShow(station, career, gossip, caller);
   const { signOn, breaks, calls } = pack[station];
@@ -73,7 +73,7 @@ export function* djProgram(station: DjStation, career = "", news: () => Rumor[] 
   let episode = readEpisode(key, calls.length);
   let spot = Math.floor(Math.random() * breaks.length);
   yield cue(signOn[Math.floor(Math.random() * signOn.length)]);
-  yield { speaker: "", text: "", segment: "", ms: 8000 };
+  yield { speaker: "", text: "", segment: "", ms: 22000 };
   while (true) {
     yield* gossip();
     yield* caller();
@@ -134,7 +134,7 @@ function* englishShow(station: EnglishStation, career: string, gossip: () => Gen
   let ad = readEpisode(adKey, count);
   let bulletin = 0;
   yield cue(signOn[Math.floor(Math.random() * signOn.length)]);
-  yield gap(talk ? 650 : 4000);
+  yield gap(talk ? 8500 : 24000);
   while (true) {
     yield* gossip();
     yield* caller();
@@ -142,26 +142,26 @@ function* englishShow(station: EnglishStation, career: string, gossip: () => Gen
       const time = calendar(career);
       const id = (["sol", "inez", "ren", "dev"] as const)[bulletin++];
       yield cue([signOn[1][0], life(id, time).news], "Harbor news");
-      yield gap(talk ? 800 : 2800);
+      yield gap(talk ? 7000 : 20000);
     }
     const slot = series[episode % series.length];
     const part = Math.floor(episode / series.length);
     const lines = slot.episodes[part];
     for (const [index, text] of lines.entries()) {
-      yield { ...cue([index === 1 ? slot.guest : slot.host, text], slot.title), long: true, pause: beat(index, lines.length) };
+      yield { ...cue([index === 1 ? slot.guest : slot.host, text], slot.title), long: lines.length > 3 || lines.join(" ").length > 220, pause: beat(index, lines.length) };
     }
     episode = (episode + 1) % length;
     save(key, episode);
-    yield gap(talk ? 1400 : 30000);
+    yield gap(talk ? 12000 : 45000);
     yield commercial(ad);
     ad = (ad + 1) % count;
     save(adKey, ad);
-    yield gap(talk ? 1900 : 65000);
+    yield gap(talk ? 15000 : 75000);
   }
 }
 
 function beat(i: number, length: number) {
-  return i === length - 1 ? 1250 : i === length - 2 ? 760 : 270;
+  return i === length - 1 ? 1500 : i === length - 2 ? 1100 : 650;
 }
 
 function* advice(career: string): Generator<DjCue> {
