@@ -1,11 +1,13 @@
 import { parseLayout, type LayoutGroup, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { alignFurniture, arcadeWalk, frontageX, infill, parcelStreets, streetsX, streetsZ } from "./exchangeAlignment.ts";
+export { parcelStreets, streetsX, streetsZ } from "./exchangeAlignment.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { downtownCircuit } from "./downtownCircuit.ts";
 import { colliderBox } from "./excavation.ts";
 
 import { exchangeCrossings, shopStyles, shopTrim, streetFurniture } from "./exchangeStreet.ts";
 
-export type ParcelRecipe = { shops: 2|3|4; below: 1|2; seed: number; split?: boolean; furnished?: boolean; start: "street"|"garage" };
+export type ParcelRecipe = { shops: 2|3|4; below: 1|2; seed: number; diagonal?: boolean; split?: boolean; furnished?: boolean; start: "street"|"garage" };
 export const parcelDefault: ParcelRecipe = { shops:3, below:1, split:true, furnished:true, seed:41, start:"street" };
 
 // Local metres from each pivot. Separate runs keep the Crown passage and the
@@ -47,28 +49,6 @@ export const sitePiece=(i:number)=>"exchange-"+sites[i].name.toLowerCase();
 const byPiece=new Map(sites.map((_,i)=>[sitePiece(i),i]));
 export const parcelIndex=(piece:string)=>byPiece.get(piece);
 
-// All coordinates are street centerlines. Each junction owns the last 6 m
-// of every approach. The long, narrow block spans two rows without a cut.
-export const streetsX=[-210,-98,0,42,110],streetsZ=[-416,-330,-244];
-export function parcelStreets() {
-  const items:LayoutObject[]=[];
-  const road=(id:string,x:number,z:number,u:number,v:number)=>{
-    const length=Math.hypot(x-u,z-v)-12;
-    const o=colliderBox("parcel-road-"+id,"road",[(u+x)/2,-.3,(z+v)/2],[12,.3,length],"#474e54",x===u?0:90);
-    o.name=x===u?"Exchange Avenue":"Market cross street";
-    for(const k of [-4.4,-.13,.13,4.4]) o.parts.push({shape:"box",solid:false,position:[k/12,1.045,0],
-      size:[.01,.06,1],color:Math.abs(k)>1?"#f7f3de":"#ffbf53"});
-    items.push(o);
-  };
-  streetsZ.forEach((z,j)=>streetsX.forEach((x,i)=>{
-    items.push(colliderBox("parcel-cross-"+i+"-"+j,"intersection",[x,-.3,z],[12,.3,12],"#474e54"));
-    if(j) road("ns-"+i+"-"+j,x,streetsZ[j-1],x,z);
-    if(i && !(j===1 && i===3)) road("ew-"+i+"-"+j,streetsX[i-1],z,x,z);
-  }));
-  road("civic",0,streetsZ[2],0,-122);
-  return items;
-}
-
 function boxPart(o:LayoutObject,position:V3,size:V3,color:string,solid=false) {
   const norm=(v:V3)=>v.map((n,i)=>+(n/o.size[i]).toFixed(6)) as V3;
   o.parts.push({shape:"box",position:norm(position),size:norm(size),color,solid});
@@ -85,6 +65,28 @@ function landmark(i:number,x:number,z:number) {
     boxPart(o,[cx,3.85,cz],[r-l+.15,.36,b-a+.15],"#374a55");
   }
   return o;
+}
+
+// Rooftop details are derived for the cheap shell only. Keep map bytes,
+// model geometry and the editor's solid surfaces independent of this trim.
+export function skylineParts(o:LayoutObject) {
+  const proxy={...o,parts:[...o.parts]};
+  for(const part of o.parts){
+    if(part.solid===false || part.shape!=="box")continue;
+    const [w,h,d]=part.size.map((n,i)=>n*o.size[i]);
+    const [x,y,z]=part.position.map((n,i)=>n*o.size[i]);
+    const top=y+h/2;
+    if(w<3 || d<3)continue;
+    boxPart(proxy,[x,top+.25,z],[w-.85,.09,d-.85],h>35?"#596570":"#817e78");
+    if(w<6 || d<5)continue;
+    const count=Math.min(5,Math.floor(w/6));
+    for(let j=0;j<count;j++){
+      const dx=(j-(count-1)/2)*4;
+      boxPart(proxy,[x+dx,top+.76,z-.12*d],[2.5,.96,1.8],"#c8c8ba");
+      boxPart(proxy,[x+dx,top+1.26,z-.12*d],[1.6,.08,1.32],"#484f51");
+    }
+  }
+  return proxy.parts;
 }
 
 function shop(id:string,x:number,z:number,side:number,width:number,seed:number) {
@@ -119,17 +121,19 @@ function shop(id:string,x:number,z:number,side:number,width:number,seed:number) 
 }
 
 export function parcelBlocks(recipe:ParcelRecipe) {
-  const {shops,seed}=recipe;
+  const {shops,seed,diagonal}=recipe;
+  if(diagonal!==undefined && typeof diagonal!=="boolean")throw Error("Choose a street layout.");
   if(![2,3,4].includes(shops)||!Number.isInteger(seed)||seed<0||seed>0xffffffff) throw Error("Choose a valid shop count and mix.");
   const blocks:{id:string;name:string;pad:LayoutObject;buildings:LayoutObject[]}[]=[];
   for(let i=0;i<4;i++) for(let row=0;row<2;row++){
     if(i===2 && row) continue;
     const id="exchange-block-"+i+"-"+row;
     const l=streetsX[i]+6,r=streetsX[i+1]-6,a=streetsZ[row]+6,b=streetsZ[i===2?2:row+1]-6;
-    const x=(l+r)/2,z=(a+b)/2;
-    const pad=colliderBox(id+"-walk","sidewalk",[x,-.14,z],[r-l,.18,b-a],"#c1bbae");
-    const buildings:LayoutObject[]=[];
     const source=i===2?4:row*2+i;
+    const shaped=diagonal && i<2;
+    const z=(a+b)/2,x=shaped?frontageX(source,z):(l+r)/2;
+    const pad=shaped?arcadeWalk(id+"-walk",i,a,b):colliderBox(id+"-walk","sidewalk",[x,-.14,z],[r-l,.18,b-a],"#c1bbae");
+    const buildings:LayoutObject[]=[];
     if(i<3 && recipe.split!==false && (source===1 || source===4)){
       halves.forEach(({source:parent,pivot,offset},k)=>{
         if(parent===source)buildings.push(landmark(5+k,x+pivot[0]+offset[0],z+pivot[1]+offset[1]));
@@ -142,6 +146,7 @@ export function parcelBlocks(recipe:ParcelRecipe) {
         buildings.push(shop("shop-"+code,x+side*((r-l)/2-15),a+4+(k+.5)*span,side,span-1.2,seed));
       }
     }
+    if(shaped)buildings.push(...infill(source,z,seed));
     const name=i===3?"Shop row "+(row+1):sites[source].name+" · Exchange";
     pad.name=name+" · sidewalk";
     blocks.push({id,name,pad,buildings});
@@ -157,9 +162,9 @@ export function cityParcels(recipe:ParcelRecipe=parcelDefault) {
   const removed=new Set(["lot-civic--206--177-5","sidewalk-civic--206--177"]);
   const objects=city.objects.filter(o=>!removed.has(o.id));
   const groups:LayoutGroup[]=city.groups!.map(g=>({...g,objectIds:g.objectIds.filter(id=>!removed.has(id))}));
-  const ground=terrainPatch("parcel-land","Exchange district",[-438,-214].map(z=>[[-230,-.12,z],[130,-.12,z]]),
+  const ground=terrainPatch("parcel-land","Exchange district",[-438,-214].map(z=>[[recipe.diagonal?-280:-230,-.12,z],[130,-.12,z]]),
     "#858576","terrain-grid","firm");
-  const links=[ground,...parcelStreets(),...exchangeCrossings()];
+  const links=[ground,...parcelStreets(recipe.diagonal),...exchangeCrossings(recipe.diagonal)];
   for(const side of [-1,1]) {
     links.push(colliderBox("parcel-civic-"+side,"sidewalk",[108*side,-.14,-155.5],[196,.22,43],"#b6b0a4"));
     links.push(colliderBox("parcel-approach-"+side,"sidewalk",[side*8,-.14,-183],[4,.18,110],"#c1bbae"));
@@ -168,11 +173,12 @@ export function cityParcels(recipe:ParcelRecipe=parcelDefault) {
   groups.push({id:"exchange-district",name:"Exchange Avenue",kind:"district",parentId:null,objectIds:links.map(o=>o.id)});
   for(const {id,name,pad,buildings} of blocks){
     const furniture=recipe.furnished===false?[]:streetFurniture(pad,buildings);
+    alignFurniture(pad,furniture);
     objects.push(pad,...buildings,...furniture);
     groups.push({id,name,kind:"block",parentId:"exchange-district",objectIds:[pad.id,...furniture.map(o=>o.id)]});
     for(const o of buildings)groups.push({id:"unit-"+o.id,name:o.name,kind:"building",parentId:id,objectIds:[o.id]});
   }
   const spawns=recipe.start==="street"?city.spawns!.map((s,i)=>({...s,position:[2.5,0,-278-i*12] as V3,yaw:180})):city.spawns;
-  const result={...city,title:"City Parcels · "+recipe.seed,objects,groups,spawns};
+  const result={...city,title:(recipe.diagonal?"Arcade Boulevard · ":"City Parcels · ")+recipe.seed,objects,groups,spawns};
   return parseLayout(JSON.parse(JSON.stringify(result,(_,v)=>typeof v==="number"?+v.toFixed(7):v)));
 }

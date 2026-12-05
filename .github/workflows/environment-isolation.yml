@@ -19,6 +19,7 @@ on:
       - "frontend/src/worldBuilder/generation/downtown*.ts"
       - "frontend/src/worldBuilder/generation/cityParcels.ts"
       - "frontend/src/worldBuilder/generation/exchangeStreet.ts"
+      - "frontend/src/worldBuilder/generation/exchangeAlignment.ts"
       - "frontend/src/worldBuilder/generation/region*.ts"
       - "frontend/src/worldBuilder/generation/circuitGate.ts"
       - "frontend/src/navigation/lanes/quayCircuit.ts"

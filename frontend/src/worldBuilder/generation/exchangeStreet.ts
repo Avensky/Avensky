@@ -1,5 +1,6 @@
 import { pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { colliderBox } from "./excavation.ts";
+import { arcadeAngle, arcadeX } from "./exchangeAlignment.ts";
 import { fixtureDamage } from "./fixturePieces.ts";
 
 // The first two metres at the curb are for furniture. Leave the inside of
@@ -7,7 +8,7 @@ import { fixtureDamage } from "./fixturePieces.ts";
 export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
   const items:LayoutObject[]=[];
   const [cx,y,cz]=pad.position,[w,h,d]=pad.size;
-  const base=y+h;
+  const base=pad.terrain?y:y+h;
   for(const side of [-1,1]){
     const edge=cx+side*w/2, x=edge-side*1.35;
     const id=pad.id+(side<0?"-w-":"-e-");
@@ -31,10 +32,10 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
       garden.name="Stone planter";
       garden.parts.push({shape:"box",position:[0,1.03,0],size:[.86,.18,.94],color:"#69864d",solid:false});
       items.push(garden);
-      const pine=colliderBox(id+"tree-"+k,"scenic-pine",[x,base+.38,treeZ],
-        [2.35,4.8+(k%3)*.45,2.35],k%2?"#436c50":"#567948",k*51,false);
-      pine.name="Street pine";
-      items.push(pine);
+      const tree=colliderBox(id+"tree-"+k,"street-tree",[x,base+.38,treeZ],
+        [2.6,5.5+(k%3)*.65,2.6],["#61864a","#527940","#77954b"][(k+(side+1))%3],k*51,false);
+      tree.name="Street tree";
+      items.push(tree);
       if(k%2===0)prop("light-"+k,"lamp",z+offset,side<0?180:0,edge-side*1.27);
       else if(row.length){
         prop("table-"+k,"harbor-table",z+offset);
@@ -57,10 +58,15 @@ export function streetFurniture(pad:LayoutObject,buildings:LayoutObject[]) {
 }
 
 // Put paint on the approach, outside the junction. No extra wheel surface.
-export function exchangeCrossings(){
+export function exchangeCrossings(diagonal=false){
   const result:LayoutObject[]=[];
   for(const x of [-98,0,42,110]) for(const z of [-340,-320]){
     const o=colliderBox("exchange-zebra-"+x+"-"+z,"bay-stripe",[x,.028,z],[10.8,.02,2.7],"#ede8d5",0,false);
+    if(diagonal && x===-98){
+      o.position[2]=z+(z<-330?-2:2);
+      o.position[0]=arcadeX(o.position[2]);
+      o.yaw=-arcadeAngle;
+    }
     o.name="Market crossing";
     o.parts=Array.from({length:10},(_,i)=>({shape:"box",position:[(i-4.5)/10,.5,0],size:[.054,1,1],solid:false}));
     result.push(o);

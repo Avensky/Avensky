@@ -597,28 +597,37 @@ async fn parking_spiral_regional_tour_sweeps_both_links_and_three_circuits() {
 #[tokio::test]
 #[ignore = "cross-stack fixture requires Node 24"]
 async fn parking_spiral_exchange_parcels_sweep_streets_and_basement_access() {
-    let mut fixture = frontend_fixture(
-        r#"
+    let script = r#"
         import {cityParcels,parcelDefault} from './src/worldBuilder/generation/cityParcels.ts';
         import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
         import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
         import {liveDrivingMap,parkingBays} from './src/navigation/lanes/liveDrivingMap.ts';
         import {drivingDirections} from './src/navigation/lanes/drivingDirections.ts';
-        const map=JSON.parse(mapExport(lakeMap(cityParcels({...parcelDefault,shops:4,below:2}))));
+        const map=JSON.parse(mapExport(lakeMap(cityParcels({...parcelDefault,shops:4,below:2,diagonal:DIAGONAL}))));
         const graph=liveDrivingMap(map,"",0,0);
         const routes=graph.lanes.filter(l=>l.road.startsWith("parcel-road-")).map(l=>[l.start,l.end]);
+        if(DIAGONAL){
+          // Drive straight through the angled intersection on both wheel tracks.
+          for(const sign of [-1,1]){
+            const a=17*Math.PI/180,point=t=>({x:-121-t*Math.sin(a)+sign*2.5*Math.cos(a),y:0,
+              z:-330+t*Math.cos(a)+sign*2.5*Math.sin(a)});
+            routes.push([point(-84*sign),point(84*sign)]);
+          }
+        }
         const bay=parkingBays(graph).find(b=>b.id==="park-b2-W-8");
         const [x,y,z]=bay.position,place={x,y:y-.003,z,parkingBayId:bay.id},street={x:2.5,y:0,z:-278};
         routes.push(drivingDirections(graph,street,Math.PI,place),drivingDirections(graph,place,undefined,street));
         process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
-    "#,
-    );
-    let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
-    assert_eq!(routes.len(), 46);
-    for route in &routes[44..] {
-        assert_eq!((route[0][1] - route.last().unwrap()[1]).abs(), 8.);
+    "#;
+    for diagonal in [false, true] {
+        let mut fixture = frontend_fixture(&script.replace("DIAGONAL", &diagonal.to_string()));
+        let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
+        assert_eq!(routes.len(), if diagonal { 48 } else { 46 });
+        for route in &routes[routes.len() - 2..] {
+            assert_eq!((route[0][1] - route.last().unwrap()[1]).abs(), 8.);
+        }
+        check_spiral_export(fixture["map"].take(), &routes, 96).await;
     }
-    check_spiral_export(fixture["map"].take(), &routes, 96).await;
 }
 
 async fn check_spiral_export(map: Value, routes: &[Vec<[f32; 3]>], bays: usize) {

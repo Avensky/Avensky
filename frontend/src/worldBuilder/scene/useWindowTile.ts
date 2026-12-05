@@ -10,6 +10,14 @@ function windowTile() {
   if(!ctx)return null;
   for(let row=0;row<4;row++)for(let col=0;col<4;col++){
     const x=col*64,y=row*64;
+    // Recess shadows and mineral streaks below the sill survive the
+    // alpha cutout without adding transparent draws to every floor.
+    ctx.fillStyle="#675f54";ctx.fillRect(x+12,y+53,43,4);
+    for(let i=0;i<4;i++){
+      const len=1+(i*11+col*3+row)%7;
+      ctx.fillStyle=i%2?"#8e8272":"#a69d91";
+      ctx.fillRect(x+11+i*13,y+55,1,len);
+    }
     ctx.fillStyle="#35383d";ctx.fillRect(x+13,y+8,38,47);
     ctx.fillStyle="#bfb5a3";ctx.fillRect(x+14,y+9,36,44);
     const glass=ctx.createLinearGradient(0,y+11,0,y+51);

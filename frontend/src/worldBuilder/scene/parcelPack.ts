@@ -42,10 +42,11 @@ export async function parcelFiles(file:Blob) {
 
 // Use distance to the rotated footprint. Retain a nearby building through
 // small camera movements and bound simultaneous full-detail meshes to two.
-export function nearbyParcels(items:LayoutObject[],x:number,z:number,active:readonly string[]) {
+export function nearbyParcels(items:LayoutObject[],x:number,z:number,active:readonly string[],y?:number) {
   const scores=items.flatMap(o=>{
     const dx=x-o.position[0],dz=z-o.position[2],yaw=o.yaw*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
-    const d=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-o.size[0]/2),Math.max(0,Math.abs(dx*s+dz*c)-o.size[2]/2));
+    const altitude=y===undefined?0:Math.max(0,o.position[1]-y,y-o.position[1]-o.size[1]);
+    const d=Math.hypot(altitude,Math.max(0,Math.abs(dx*c-dz*s)-o.size[0]/2),Math.max(0,Math.abs(dx*s+dz*c)-o.size[2]/2));
     const score=d-(active.includes(o.id)?16:0);
     return score<90?[{id:o.id,score}]:[];
   });

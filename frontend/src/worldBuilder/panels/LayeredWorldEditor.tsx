@@ -512,7 +512,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           void navigate(async()=>{
             const layout=cityParcels(recipe);
             await createWorldProject({name:layout.title,source:lakeMap(layout,"Exchange Avenue shops and Civic Center parking"),
-              layout,template:["parcels",recipe.seed,recipe.shops,recipe.below,recipe.start,recipe.split?"split":"joined",recipe.furnished?"furnished":"clear"].join("-")});
+              layout,template:["parcels",recipe.seed,recipe.shops,recipe.below,recipe.start,recipe.split?"split":"joined",recipe.furnished?"furnished":"clear"].join("-")+(recipe.diagonal?"-diagonal":"")});
             return true;
           });
         }}/>}
