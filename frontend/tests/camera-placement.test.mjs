@@ -118,9 +118,9 @@ test("camera placement controls support precise range, step and keyboard edits w
       appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
     const { CameraPlacementControls } = await vite.ssrLoadModule("/src/components/camera/CameraPlacementControls.tsx");
     root = createRoot(document.getElementById("root"));
-    let profile, updates, escaped, generation = 0, disabled, approach;
+    let profile, updates, escaped, generation = 0, disabled, approach, steering;
     const render = () => root.render(h("div", { onKeyDown: event => escaped.push(event.key) },
-      h(CameraPlacementControls, { key: generation, profile, disabled, approach,
+      h(CameraPlacementControls, { key: generation, profile, disabled, approach, steering,
         onChange: next => { updates.push(next); profile = next; render(); } })));
     const field = label => {
       const element = document.querySelector(`input[aria-label="${label}"]`);
@@ -143,7 +143,7 @@ test("camera placement controls support precise range, step and keyboard edits w
       element.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
     });
     t.beforeEach(async () => act(async () => {
-      profile = { ...BASE_CAMERA }; updates = []; escaped = []; disabled = false; approach = false; generation++;
+      profile = { ...BASE_CAMERA }; updates = []; escaped = []; disabled = false; approach = false; steering = false; generation++;
       render();
     }));
 
@@ -191,6 +191,19 @@ test("camera placement controls support precise range, step and keyboard edits w
       await act(async () => { approach = true; render(); });
       await key("Approach time", "ArrowUp"); assert.equal(profile.duration, 4.25);
       assert.equal(field("Eye forward / back").value, String(BASE_CAMERA.z));
+    });
+    await t.test("BRZ wheel height is a separate physical trim with 1 mm steps", async () => {
+      await click("Framing");
+      assert.equal(document.querySelector('[aria-label="Steering wheel height"]'), null);
+      await act(async () => { steering = true; render(); });
+      assert.equal(field("Steering wheel height").getAttribute("aria-valuetext"), "0 mm");
+      await slide("Steering wheel height", 12);
+      await key("Steering wheel height", "ArrowDown");
+      assert.deepEqual(profile, { ...BASE_CAMERA, wheelHeight: 11 });
+      await key("Steering wheel height", "Home");
+      assert.equal(profile.wheelHeight, -25);
+      await key("Steering wheel height", "End");
+      assert.equal(profile.wheelHeight, 25);
     });
     await t.test("framing remains separate from the eye position and disabled controls cannot edit", async () => {
       const eye = [profile.x, profile.y, profile.z];

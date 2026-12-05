@@ -159,3 +159,128 @@ test("installed BRZ keeps the parked view idle and looks down the correct adjace
       assert(Math.abs(opposite.x) > 1);
     }
   });
+
+test("side lens clips only separated triangles, preserves a crossing triangle, and leaves source buffers alone", async () => {
+  const { BufferGeometry, Float32BufferAttribute } = await import("three");
+  const { createSideCameraMask } = await import("../src/vehicles/cockpit/sideCameraBatches.ts");
+  const root = new Group(), camera = new PerspectiveCamera(60, 1, .05, 20);
+  const material = new MeshStandardMaterial(), geometry = new BufferGeometry();
+  const points = new Float32BufferAttribute([
+    -4, -1, -3, -4, 1, -3, -3, 0, -3,
+    4, -1, -3, 4, 1, -3, 3, 0, -3,
+  ], 3);
+  geometry.setAttribute("position", points);
+  const offscreen = Array.from({ length: 501 }, () => [0, 1, 2, 3, 4, 5]).flat();
+  geometry.setIndex([...offscreen, 0, 1, 5]);
+  const mesh = new Mesh(geometry, material), shared = mesh.clone();
+  mesh.userData.staticVehicleParts = [{}];
+  root.add(mesh, camera);
+  root.updateMatrixWorld(true);
+  let mask = createSideCameraMask(root, camera);
+  try {
+    mask.draw(() => assert.equal(mesh.geometry, geometry, "before preparation, use the whole car"));
+    while (!mask.warm()) { /* advance virtual frames */ }
+    let subset;
+    assert.throws(() => mask.draw(() => {
+      assert.equal(mesh.visible, true);
+      assert.equal(shared.geometry, geometry);
+      subset = mesh.geometry;
+      assert.equal(subset.attributes.position, points);
+      assert.deepEqual([...subset.index.array], [0, 1, 5]);
+      throw Error("side interrupted");
+    }), /side interrupted/);
+    assert.equal(mesh.geometry, geometry);
+    mask.draw(() => assert.equal(mesh.geometry, subset));
+    camera.rotation.y = .72;
+    root.updateMatrixWorld(true);
+    mask.draw(() => assert.equal(mesh.geometry, geometry, "door moved"));
+    camera.rotation.y = 0;
+    root.updateMatrixWorld(true);
+    for (const property of ["wireframe", "displacementMap"]) {
+      material[property] = true;
+      mask.draw(() => assert.equal(mesh.geometry, geometry));
+      material[property] = false;
+    }
+    let released = 0;
+    subset.addEventListener("dispose", () => {
+      assert.equal(subset.attributes.position, undefined);
+      released++;
+    });
+    geometry.setIndex(offscreen);
+    mask.draw(() => assert.equal(mesh.geometry, geometry, "replacement index bypasses cached cuts"));
+    mask.dispose();
+    mask = createSideCameraMask(root, camera);
+    while (!mask.warm()) { /* advance virtual frames */ }
+    mask.draw(() => assert.equal(mesh.visible, false));
+    assert.equal(released, 1);
+    assert.equal(mesh.visible, true);
+    geometry.attributes.position.setX(0, 0);
+    points.needsUpdate = true;
+    mask.draw(() => assert.equal(mesh.visible, true, "moved vertices are visible"));
+    mesh.visible = false;
+    mask.draw(() => assert.equal(mesh.visible, false));
+    assert.equal(mesh.visible, false);
+  } finally {
+    mask.dispose(); material.dispose(); geometry.dispose();
+  }
+});
+
+test("installed BRZ side masks agree with an independent clip check for every removed triangle on both sides",
+  { skip: !brz && "Set AVENSKY_BRZ_GLB for side capture geometry." }, async t => {
+    const { Vector4, Matrix4, Frustum } = await import("three");
+    const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+    const { createSideCameraMask } = await import("../src/vehicles/cockpit/sideCameraBatches.ts");
+    const { batchStaticVehicleMeshes } = await import("../src/vehicles/tools/staticVehicleBatches.ts");
+    const { GARAGE_STATIONS } = await import("../src/game/preview/garageStations.ts");
+    const { scene, animations } = await loadVehicleGeometry(new Uint8Array(await readFile(brz)));
+    const { rig, root, update } = fixture(t, scene.getObjectByName("VEHICLE_ROOT"));
+    const batches = batchStaticVehicleMeshes(root, {
+      animations, protectedNames: [...GARAGE_STATIONS.brz.steeringParts, "Mesh117_black1_0"],
+    });
+    try {
+      for (const { camera } of [rig.left, rig.right]) {
+        update(0);
+        const mask = createSideCameraMask(root, camera);
+        while (!mask.warm()) { /* advance virtual frames */ }
+        const source = root.children.filter(m => m.isMesh && m.visible).map(m => [m, m.geometry]);
+        const point = new Vector4();
+        try {
+          for (const angle of [0, .9, -1.4]) {
+            root.rotation.set(.12, angle, -.03);
+            root.position.set(97 + angle, 18, -530);
+            update(1);
+            const vp = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+            const frustum = new Frustum().setFromProjectionMatrix(vp);
+            let draws = 0, removed = 0;
+            mask.draw(() => {
+              for (const [m, original] of source) {
+                if (m.visible && m.geometry === original) continue;
+                if (!frustum.intersectsObject(m)) continue;
+                const kept = m.visible ? m.geometry.index.array : [];
+                if (!kept.length) draws++;
+                const { index, attributes: { position } } = original;
+                const projection = vp.clone().multiply(m.matrixWorld);
+                let cursor = 0;
+                for (let i = 0; i < index.count; i += 3) {
+                  if (kept[cursor] === index.getX(i) && kept[cursor + 1] === index.getX(i + 1) &&
+                      kept[cursor + 2] === index.getX(i + 2)) { cursor += 3; continue; }
+                  let outside = 15;
+                  for (let j = i; j < i + 3; j++) {
+                    const k = index.getX(j);
+                    const { x, y, w } = point.set(position.getX(k), position.getY(k), position.getZ(k), 1).applyMatrix4(projection);
+                    outside &= (x < -w ? 1 : 0) | (x > w ? 2 : 0) | (y < -w ? 4 : 0) | (y > w ? 8 : 0);
+                  }
+                  assert(outside, m.name);
+                  removed++;
+                }
+                assert.equal(cursor, kept.length);
+              }
+            });
+            if (!angle) t.diagnostic(camera.name + " removed " + draws + " vehicle draws, " + removed + " triangles");
+            assert(draws >= 10 && removed > 65000);
+            for (const [m, g] of source) { assert.equal(m.visible, true); assert.equal(m.geometry, g); }
+          }
+        } finally { mask.dispose(); }
+      }
+    } finally { batches.dispose(); }
+  });

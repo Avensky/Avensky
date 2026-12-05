@@ -5,6 +5,9 @@ import { excavationRun } from '../src/worldBuilder/generation/excavationProfile.
 import { carveScenicRoad, scenicPath, scenicPresets } from '../src/worldBuilder/generation/scenicRoad.ts';
 import { railObjects } from '../src/worldBuilder/fences/railRuns.ts';
 import { buildDrivingMap } from '../src/navigation/lanes/drivingLanes.ts';
+import { autoRoad, roadSurvey } from '../src/worldBuilder/generation/autoRoad.ts';
+import { terrainPatch } from '../src/worldBuilder/document/terrainGrid.ts';
+import { colliderBox } from '../src/worldBuilder/generation/excavation.ts';
 
 const blank = () => ({ ...emptyLayout('tester'), base: 'replace', repeat: false, ground: false });
 const options = (points, kind = 'road') => ({
@@ -111,4 +114,61 @@ test('scenic validation rejects impossible geometry and leaves structural walls 
   assert.equal(result.doc.objects.filter(o => o.piece === 'excavated-retaining-wall').length, 2*(points.length-1));
   assert.equal(result.doc.objects.some(o => o.piece === 'highway-guardrail'), false);
   close(result.length, 384);
+});
+
+
+test('the survey joins free pins to an open end and continues in both directions', () => {
+  const doc = emptyLayout("test");
+  const first = autoRoad(doc,[0,0],[0,120],2);
+  assert.equal(first.style,"Direct");
+  const second = autoRoad(first.doc,[2,121],[0,230],2);
+  match(second.points[0],[0,2,120]);
+  match(second.points.at(-1),[0,2,230]);
+  const graph = buildDrivingMap(second.doc.objects);
+  assert.equal(roadSurvey(graph).sockets.length,2);
+  assert.equal(graph.lanes.filter(l=>!l.next.length).length,2);
+  assert.equal(doc.objects.length,0);
+  assert.throws(()=>autoRoad(doc,[0,0],[0,10],0),/48/);
+  assert.throws(()=>autoRoad(doc,[0,0],[0,400],0),/384/);
+  assert.throws(()=>autoRoad(blank(),[0,0],[0,120],0),/terrain/);
+});
+
+test('an 18% hillside gets two hairpins, eased approaches, earthen shoulders and continuous lanes', () => {
+  const axis=Array.from({length:33},(_,i)=>(i-16)*10);
+  const hill=terrainPatch("steep","Slope",axis.map(z=>axis.map(x=>[x,.18*z,z])),"#667744");
+  const doc={...blank(),objects:[hill]};
+  const before=JSON.stringify(doc);
+  for (const [a,b] of [[0,90],[90,0]]) {
+    const result=autoRoad(doc,[0,a],[0,b],0);
+    const {points,peak,style}=result;
+    assert.equal(style,"Switchbacks");
+    assert.ok(peak<=12 && result.length<=384);
+    match(points[0],[0,a*.18,a]);
+    match(points.at(-1),[0,b*.18,b]);
+    close(points[0][1],points[1][1]);
+    close(points.at(-1)[1],points.at(-2)[1]);
+    assert.ok(points.some(p=>p[0]>30) && points.some(p=>p[0]<-30));
+    for (let i=1;i<points.length;i++) {
+      const [x,y,z]=points[i], [u,v,w]=points[i-1];
+      assert.ok(Math.abs(y-v)<=.120001*Math.hypot(x-u,z-w));
+    }
+    assert.ok(result.doc.objects.some(o=>o.terrain?.surface==="dirt"));
+    assert.equal(result.changed,1);
+    const {lanes}=buildDrivingMap(result.doc.objects);
+    assert.equal(lanes.length,2*(points.length-1));
+    assert.equal(lanes.filter(l=>!l.next.length).length,2);
+  }
+  assert.equal(JSON.stringify(doc),before);
+  assert.throws(()=>autoRoad({...doc,objects:[{...hill,locked:true}]},[0,0],[0,90],0),/locked/);
+});
+
+test('survey goes around an obstruction, rejects flooded land and preserves the original layout', () => {
+  const wall=colliderBox("house","building",[0,0,75],[12,8,12]);
+  const doc={...emptyLayout("test"),objects:[wall]};
+  const route=autoRoad(doc,[0,0],[0,150],0);
+  assert.equal(route.style,"Contour");
+  assert.deepEqual(route.obstructions,[]);
+  assert.equal(doc.objects.length,1);
+  const lake=colliderBox("lake","coastal-water-visual",[0,-1,75],[400,1,30],"#224466",0,false);
+  assert.throws(()=>autoRoad({...doc,objects:[lake]},[0,0],[0,150],0),/land route/);
 });

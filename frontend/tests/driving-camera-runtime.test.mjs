@@ -104,13 +104,13 @@ test("production driving camera follows a translated and rotated vehicle across 
     close(localEye(), [0, 2.25, -5.6], "chase starts at the translated, rotated car");
     const fallback = starterDriverCameraPreset("FIRST_PERSON", "brz");
     let eye = fallback.offset.map((value, index) => value + sourceTranslation[index]);
-    const pitch = 15 * Math.PI / 180, yaw = -11 * Math.PI / 180;
+    const pitch = 15 * Math.PI / 180, yaw = 0;
     const forward = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
     await act(async () => game.setState({ camera: "FIRST_PERSON" }));
     await frames(); report("first-person switch first frame");
     await t.test("entering first person places the eye in the cabin on its first frame", () => {
       close(localEye(), eye, "first-person switch must not glide through the chassis");
-      close(localLook(), forward, "first-person view retains the authored console yaw and downward pitch");
+      close(localLook(), forward, "first-person view retains the straight-ahead aim and downward pitch");
     });
     await t.test("the selected rig's measured eye replaces the fallback and stays still throughout real steering poses", async () => {
       const { scene: hero } = await new GLTFLoader().parseAsync(await readFile('tests/fixtures/villager-male-rig.json', 'utf8'), '');

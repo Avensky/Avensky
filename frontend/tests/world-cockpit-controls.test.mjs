@@ -397,6 +397,57 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(cameraEvents,0);
     });
 
+    await t.test('the real knob separates turning from power and adjacent keys retain independent targets', async () => {
+      const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
+      const { prepareBrzRadioControls } = await load('vehicles/cockpit/brzRadioControls.ts');
+      const { useRadioStore: radio } = await load('store/radio/radioStore.ts');
+      const { Group, Vector3, PerspectiveCamera } = await import('three');
+      const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
+      camera.updateMatrixWorld(true);
+      const size = { width: 800, height: 400 };
+      radio.setState({ powered: true, volume: .6, muted: false });
+      const pulses = [];
+      const knobs = prepareBrzRadioControls({setRadioKnob:(...args)=>pulses.push(args)},
+        {left:new Vector3(-.03,0,-1), right:new Vector3(.03,0,-1)});
+      let binding;
+      try {
+        await render();
+        await act(async () => { owner.update(true, targets()); binding = bindBrzActions(knobs.actions); });
+        binding.update(model, camera, size, true);
+        const button = by('Radio power and volume'), other = by('Radio play, pause and track selection');
+        assert.equal(button.parentElement.hidden,false);
+        assert.equal(other.parentElement.hidden,false);
+        assert.match(button.parentElement.style.clipPath,/polygon/);
+        assert.notEqual(button.parentElement.style.clipPath,other.parentElement.style.clipPath);
+        button.getBoundingClientRect = () => ({ left: 80, top: 80, width: 40, height: 40 });
+        await pointer(button,'pointerdown',7,100,100);
+        await pointer(button,'pointermove',7,100,82);
+        await pointer(button,'pointerup',7,100,82);
+        await pointerClick(button);
+        assert.equal(radio.getState().volume,.7);
+        assert.equal(radio.getState().powered,true);
+        assert.equal(pulses.filter(a=>a[2]).length,0,'a dial turn cannot depress the knob');
+        await pointer(button,'pointerdown');
+        await pointer(button,'pointercancel');
+        await pointerClick(button);
+        assert.equal(radio.getState().powered,true);
+        await tap(button);
+        assert.equal(radio.getState().powered,false);
+        assert.equal(cockpitView.getState().consoleTab,'radio');
+        assert.equal(radio.getState().volume,.7);
+        assert.equal(radio.getState().muted,false);
+        assert.equal(pulses.filter(a=>a[2]).length,1);
+        assert.equal(input.getState().input.steer,0);
+        binding.update(model,camera,size,false);
+        assert.equal(button.parentElement.hidden,true);
+        binding.update(model,camera,size,true);
+        camera.rotation.y=Math.PI; camera.updateMatrixWorld(true);
+        binding.update(model,camera,size,true);
+        assert.equal(button.parentElement.hidden,true,'controls behind the driver cannot intercept a tap');
+      } finally {
+        await act(async()=>{binding?.dispose();knobs.dispose();radio.setState({powered:true,volume:.6});});
+      }
+    });
     await t.test('dragged, cancelled or foreign pointer releases cannot activate physical screen controls', async () => {
       await render();
       const control = by('Open wiper stalk controls, OFF');

@@ -40,6 +40,16 @@ on:
       - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
       - 'frontend/src/vehicles/cockpit/rearCameraBatches.ts'
       - 'frontend/tests/rear-view-mirror.test.mjs'
+      - 'frontend/tests/side-mirrors.test.mjs'
+      - 'frontend/tests/brz-center-stack.test.mjs'
+      - 'frontend/tests/brz-doors.test.mjs'
+      - 'frontend/tests/brz-gauge-clearance.test.mjs'
+      - 'frontend/tests/driver-cockpit.test.mjs'
+      - 'frontend/tests/driver-shift.test.mjs'
+      - 'frontend/src/vehicles/cockpit/sideCameraBatches.ts'
+      - 'frontend/src/vehicles/cockpit/sideMirrors.ts'
+      - 'frontend/src/vehicles/cockpit/sidePreparation.ts'
+      - 'frontend/src/game/characters/cockpitWardrobe.ts'
       - 'frontend/src/game/characters/seatedDriverBounds.ts'
       - 'frontend/src/vehicles/cockpit/BrzDriverCockpit.tsx'
       - 'frontend/tests/rear-camera-driver.test.mjs'
@@ -227,6 +237,12 @@ jobs:
           tests/world-entry-gl-probe.test.mjs
           tests/rear-view-mirror.test.mjs
           tests/rear-camera-driver.test.mjs
+          tests/side-mirrors.test.mjs
+          tests/brz-center-stack.test.mjs
+          tests/brz-doors.test.mjs
+          tests/brz-gauge-clearance.test.mjs
+          tests/driver-cockpit.test.mjs
+          tests/driver-shift.test.mjs
           tests/world-entry-orbit-presentation.test.mjs
           tests/world-entry-touch*.test.mjs
           tests/world-entry-input*.test.mjs

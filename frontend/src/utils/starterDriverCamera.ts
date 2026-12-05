@@ -21,13 +21,21 @@ export function starterDriverCameraPreset(mode: string, vehicle: string | null |
   // Viewport changes never slide the camera sideways out of the driver's head.
   const eyeX = station.seat[0], eyeY = station.roof - .1610097145;
   const eyeZ = station.seat[2] + .0646380308;
-  // The BRZ mirror/console sit to the driver's right. Turn the view 11 degrees
-  // toward them, keeping the actual eye, preferred FOV and exact 15-degree
-  // downward pitch. This leaves the physical wheel on the left for touch.
-  const yaw = model === "brz" ? -11 * Math.PI / 180 : 0;
-  const forward = 20 - eyeZ, horizontal = forward / Math.cos(yaw);
+  // Face straight through the upper opening. The BRZ's mobile bias comes
+  // from lens framing, so neither the eye nor the dashboard is keystoned.
   return { offset: [eyeX, eyeY, eyeZ] as CameraPoint,
-    targetOffset: [eyeX + Math.tan(yaw) * forward, eyeY - Math.tan(15 * Math.PI / 180) * horizontal, 20] as CameraPoint };
+    targetOffset: [eyeX, eyeY - Math.tan(15 * Math.PI / 180) * (20 - eyeZ), 20] as CameraPoint };
+}
+
+/** In landscape keep the full horizontal rim sweep with a thumb margin.
+ * Portrait can crop the outer rim, but preserve the three instrument faces.
+ * The projected half widths come from the installed wheel and both eye fits. */
+export function brzDriverFrameX(aspect: number, fov: number) {
+  const span = aspect * Math.tan(fov * Math.PI / 360);
+  if (!(span > 0) || !Number.isFinite(span)) return 0;
+  const clearDials = 44 - 11.5 / span;
+  const clearRim = 44 - 25 / span;
+  return Math.max(0, Math.min(27, clearDials, Math.max(11, clearRim)));
 }
 
 /** Convert both points before the shared follower applies the displayed body

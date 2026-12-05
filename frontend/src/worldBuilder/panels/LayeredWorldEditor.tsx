@@ -1,3 +1,4 @@
+import { LandTools } from "./LandTools";
 import { PassGenerator, SnapTransport, TransportInstaller } from "./TransportTools";
 import { alpineCircuit } from "../generation/alpineCircuit";
 import { mountainPass } from "../generation/mountainPass";
@@ -44,7 +45,7 @@ import "../worldWorkspace.css";
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -394,7 +395,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
@@ -425,6 +426,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="River Valley" detail={doc?.valley ? "Edit bends and peaks" : "Shape a river road"} onPress={() => setPanel("valley")}><LandscapePicture scene="river"/></WorldTile>
           <WorldTile title="Import chunk plan" detail="JSON" onPress={()=>setPanel("plan")}><Icon name="duplicate"/></WorldTile>
           {summaryTile("Landforms", "terrain", /mountain-segment-standard/)}{summaryTile("Water Pieces", "water", /canal-section/)}
+          <WorldTile title="Grass Creator" detail="Lawn, meadow or dry" onPress={()=>setPanel("grass")}><LandscapePicture scene="hills"/></WorldTile>
           {summaryTile("Planting", "greenery", /tree/)}
           <WorldTile title="Carve Waterway" onPress={() => { setRouteKind("canal"); setPanel("excavation"); }}><LandscapePicture scene="cut"/></WorldTile>
         </div><p className="ww-note">Add a district to this map or start a separate project.</p></>}
@@ -436,6 +438,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="Tunnel Pieces" onPress={()=>openCatalog("tunnels")}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Transport Kits" onPress={()=>openCatalog("transport")}><LandscapePicture scene="road"/></WorldTile>
           <WorldTile title="Road Rails" detail="Fence kit" onPress={()=>openCatalog("road-rails")}><LandscapePicture scene="rail"/></WorldTile>
+          <WorldTile title="Auto Road" detail="Pick two points" onPress={()=>setPanel("survey")}><LandscapePicture scene="road"/></WorldTile>
           <WorldTile title="Scenic Roads" detail="Sweep, S or hairpin" onPress={() => { setRouteKind("road"); setPanel("excavation"); }}><LandscapePicture scene="hills"/></WorldTile>
           <WorldTile title="Tunnels & Cuts" onPress={() => { setRouteKind("tunnel"); setPanel("excavation"); }}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Storm Route" detail={doc?.tornadoRoute ? "Edit tornado path" : "Sand or mud"} onPress={() => setPanel("storm")}><StormRouteTile/></WorldTile>
@@ -473,6 +476,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "selection" && (selectionControls() || <p className="ww-note">Select an object in the world.</p>)}
         {panel === "storm" && doc && source && <StormRouteTools doc={doc} source={source} selected={s.selected}
           edit={id => { s.select(id); setPanel("selection"); focus(true); }} add={() => openCatalog("strips")}/>}
+        {doc && (panel==="survey" || panel==="grass") && <LandTools key={panel} base={doc} grass={panel==="grass"}/>}
         {panel === "excavation" && <ExcavationTools compact key={routeKind} initialKind={routeKind} scenicStart={routeKind==="road"}/>}
         {(panel==="city" || panel==="plan") && doc && <CityChunk key={panel} base={doc} enter={enter} importPlan={panel==="plan"}/>}
         {panel==="links" && doc && <ConnectDistricts base={doc} initial={path[0]?.id} enter={enter}/>}

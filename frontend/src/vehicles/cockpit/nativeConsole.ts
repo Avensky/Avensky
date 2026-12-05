@@ -1,8 +1,8 @@
 import {
-  CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial,
-  SRGBColorSpace, Vector3, type Object3D,
+  Float32BufferAttribute, Mesh, Vector3, type Object3D,
 } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
+import { brzDisplayMaterial } from "./brzDisplayMaterial";
 import { instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { racingGaugeReadings, type RacingGaugeHealth } from "./racingGauges";
 import type { NativeConsoleNavigationView } from "./nativeConsoleNavigation";
@@ -77,9 +77,7 @@ export function prepareNativeConsole(root: Object3D) {
     }
   }
   geometry.addGroup(start, count - start, previousMaterial);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace; texture.anisotropy = 4;
-  const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
+  const { texture, material } = brzDisplayMaterial(canvas);
   mesh.geometry = geometry; mesh.material = [sourceMaterial, material];
   mesh.userData.dynamic = true;
   root.updateWorldMatrix(true, true);
@@ -99,6 +97,44 @@ export function prepareNativeConsole(root: Object3D) {
     context!.fillStyle = color; context!.font = `700 ${size}px system-ui, sans-serif`;
     context!.textAlign = "center"; context!.textBaseline = "middle";
     context!.fillText(value, x, y, maxWidth);
+  }
+  // Avoid squeezing long titles into a single unreadable row. The radio
+  // always has a touch target for opening the full track information.
+  function radioText(value: string, y: number, size: number, color: string, maxWidth = WIDTH - 48) {
+    context!.font = `700 ${size}px system-ui, sans-serif`;
+    const width = (line: string) => context!.measureText?.(line).width ?? line.length * size * .59;
+    if (width(value) > maxWidth) {
+      const chars = Array.from(value);
+      let lo = 0, hi = chars.length;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (width(chars.slice(0, mid).join("") + "…") <= maxWidth) lo = mid;
+        else hi = mid;
+      }
+      value = chars.slice(0, lo).join("").trimEnd() + "…";
+    }
+    text(value, WIDTH / 2, y, size, color, maxWidth);
+  }
+  function radioFace([station, title, artist, status]: readonly string[], rating?: number) {
+    context!.fillStyle = "#03090e"; context!.fillRect(0, 0, WIDTH, CONTENT_HEIGHT);
+    if (!status) {
+      text("RADIO OFF", 512, 134, 110, "#effaff");
+      text("TAP TO OPEN RADIO", 512, 246, 72, "#7de5ff");
+      return;
+    }
+    context!.fillStyle = "#0e2633"; context!.fillRect(0, 0, WIDTH, 80);
+    radioText(station, 39, 64, "#9beaff");
+    radioText(title, 142, 100, "#ffffff");
+    const { heart, dislike } = NATIVE_CONSOLE_REGIONS;
+    const detailWidth = rating === undefined ? WIDTH - 48 : (dislike.x - heart.x - heart.width) * WIDTH - 16;
+    radioText(artist, 233, 68, "#d8e7f5", detailWidth);
+    text(status, 512, 319, 63, "#8cecff", detailWidth);
+    if (rating !== undefined) {
+      text(rating === 1 ? "♥" : "♡", (heart.x + heart.width / 2) * WIDTH, (heart.y + heart.height / 2) * HEIGHT,
+        106, rating === 1 ? "#ff5075" : "#b7d1da", heart.width * WIDTH);
+      text("↓", (dislike.x + dislike.width / 2) * WIDTH, (dislike.y + dislike.height / 2) * HEIGHT,
+        107, rating === -1 ? "#ff857f" : "#b7d1da", dislike.width * WIDTH);
+    }
   }
   function line(points: readonly { x: number; z: number }[], px: (x: number) => number, py: (z: number) => number, color: string, width: number) {
     if (points.length < 2) return;
@@ -197,16 +233,8 @@ export function prepareNativeConsole(root: Object3D) {
       previous = key;
       context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
       if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph");
-      else if (radioLines) {
-        text(radioLines[0], 512, 58, 50, "#a6cad9");
-        text(radioLines[1], 512, 156, 86);
-        text(radioLines[2], 512, 246, 48, "#aebfc9", options.rating === undefined ? 952 : 575);
-        if (options.rating !== undefined) {
-          text(options.rating === 1 ? "♥" : "♡", 108, 294, 106, options.rating === 1 ? "#ff5075" : "#b7d1da");
-          text("↓", 916, 294, 107, options.rating === -1 ? "#ff857f" : "#b7d1da");
-        }
-        text(radioLines[3], 512, 323, 38, "#8dd6eb");
-      } else if (car) {
+      else if (radioLines) radioFace(radioLines, options.rating);
+      else if (car) {
         car.resources.forEach(({ label, value, color, caption }, i) => {
           const x = WIDTH * (i + .5) / 3;
           text(label, x, 64, 57, color, 290);
@@ -217,11 +245,10 @@ export function prepareNativeConsole(root: Object3D) {
       }
       for (const tab of ["nav", "radio", "car"] as const) {
         const region = NATIVE_CONSOLE_REGIONS[tab], x = region.x * WIDTH, width = region.width * WIDTH;
-        context.fillStyle = options.tab === tab ? "#193849" : "#101e28";
+        context.fillStyle = options.tab === tab ? "#9eeaff" : "#10222e";
         context.fillRect(x + 2, CONTENT_HEIGHT + 2, width - 4, HEIGHT - CONTENT_HEIGHT - 2);
-        if (options.tab === tab) { context.fillStyle = "#86e3ff"; context.fillRect(x + 20, HEIGHT - 9, width - 40, 6); }
-        text(tab.toUpperCase(), x + width / 2, CONTENT_HEIGHT + (HEIGHT - CONTENT_HEIGHT) / 2, 58,
-          options.tab === tab ? "#f1fbff" : "#afc3cf", width - 22);
+        text(tab.toUpperCase(), x + width / 2, CONTENT_HEIGHT + (HEIGHT - CONTENT_HEIGHT) / 2, 78,
+          options.tab === tab ? "#051725" : "#effaff", width - 22);
       }
       texture.needsUpdate = true;
     },

@@ -99,7 +99,14 @@
 }
 .cockpit-radio .radio-volume-dial .climate-knob > button {
   position: absolute;
-  inset: 24%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-color: transparent;
+  background: transparent;
+  touch-action: none;
+  display: grid;
+  place-items: center;
   padding: 0;
   min-height: 0;
   min-width: 0;
@@ -252,3 +259,7 @@
   background: transparent;
   cursor: pointer;
 }
+.radio-volume-dial .climate-knob > button svg { width: 54%; height: 54%; pointer-events: none; }
+.radio-volume-dial .knob-pointer, .radio-volume-dial output { pointer-events: none; z-index: 1; }
+.radio-volume-dial [aria-checked="true"] { color: #a9edff; }
+.radio-volume-dial [aria-checked="false"] { color: #e9a470; }

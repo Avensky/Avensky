@@ -7,6 +7,9 @@ import {
   Raycaster, Scene, Vector3, Vector4,
 } from 'three';
 import { createServer } from 'vite';
+import { brzDriverFrameX, starterDriverCameraPreset } from '../src/utils/starterDriverCamera.ts';
+import { applyCameraFraming } from '../src/components/camera/cameraPlacement.ts';
+import { applyBrzWheelCenter, brzWheelLift } from '../src/vehicles/cockpit/brzWheelFit.ts';
 
 let vite, api;
 before(async () => {
@@ -404,8 +407,9 @@ test('installed BRZ: rear sensor sees the actual following car, frame fits lands
         for (const [width, height] of [[1280, 720], [844, 390], [568, 320]]) {
           const main = new PerspectiveCamera(75, width / height, .05, 100);
           main.position.copy(root.localToWorld(v(eyeValues)));
-          const yaw = -11 * Math.PI / 180, pitch = 15 * Math.PI / 180;
-          const forward = new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+          const preset = starterDriverCameraPreset('FIRST_PERSON', 'brz');
+          const forward = v(preset.targetOffset).sub(v(preset.offset));
+          applyCameraFraming(main, brzDriverFrameX(main.aspect, main.fov));
           main.lookAt(root.localToWorld(v(eyeValues).add(forward))); main.updateMatrixWorld();
           // The UI keepout intentionally includes empty corners around the
           // curved case/lever. Test the actual installed surface and frame.
@@ -418,7 +422,7 @@ test('installed BRZ: rear sensor sees the actual following car, frame fits lands
                 `the complete physical screen fits ${width}x${height} without moving the eye: ${projected.toArray()}`);
             }
           });
-          const wheel = root.localToWorld(new Vector3(.36, .686, .252)).project(main);
+          const wheel = root.localToWorld(applyBrzWheelCenter(new Vector3(), brzWheelLift(eyeValues[1]))).project(main);
           assert(wheel.x < 0 && wheel.x > -.8 && wheel.y > -1, 'physical wheel remains reachable on the left');
         }
       }
