@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cityParcels, parcelBlocks, parcelDefault, parcelIndex, sites } from "../src/worldBuilder/generation/cityParcels.ts";
+import { cityParcels, parcelBlocks, parcelDefault, parcelIndex, sites, skylineParts } from "../src/worldBuilder/generation/cityParcels.ts";
 import { shopFascia } from "../src/worldBuilder/generation/exchangeStreet.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
@@ -81,6 +81,14 @@ test("Local detail checks the archive and streams two nearby rotated footprints 
   assert.deepEqual(nearbyParcels(items,-600,-600,[]),[]);
   assert.deepEqual(nearbyParcels(items,-49,-373,[]),["parcel-crowneast","parcel-crownwest"]);
   assert.deepEqual(nearbyParcels(items,21,-326,[]),["parcel-flatironnorth","parcel-flatironsouth"]);
+  assert.deepEqual(nearbyParcels(items,-49,-373,[],260),[]);
+  assert.deepEqual(nearbyParcels(items,-49,-373,["parcel-crownwest"],260),[]);
+  assert.equal(nearbyParcels(items,-49,-373,[],50).length,2);
+  for(const o of items){
+    const parts=skylineParts(o);
+    assert.ok(parts.length>o.parts.length);
+    assert.ok(parts.slice(o.parts.length).every(p=>p.solid===false));
+  }
   const joined=parcelBlocks({...parcelDefault,split:false}).flatMap(b=>b.buildings).filter(o=>parcelIndex(o.piece)!==undefined);
   assert.equal(joined.length,5);
   assert.deepEqual(nearbyParcels(joined,2.5,-278,[]),["parcel-arcade","parcel-flatiron"]);
@@ -141,5 +149,103 @@ test("Furnishing stays on the walk, leaves doors clear and preserves roads, shop
           assert.ok(Math.abs(other.x-b.x)>other.dx+b.dx || Math.abs(other.z-b.z)>other.dz+b.dz,b.id+" vs "+other.id);
       }
     }
+  }
+});
+
+import { arcadeAngle, arcadeX, parcelStreets } from "../src/worldBuilder/generation/exchangeAlignment.ts";
+import { terrainOutline } from "../src/worldBuilder/document/terrainGrid.ts";
+import { partTransform } from "../src/worldBuilder/document/layoutDocument.ts";
+import { streetTree } from "../src/worldBuilder/scene/streetTree.ts";
+import { aggregate, streetFinish } from "../src/worldBuilder/scene/streetSurface.ts";
+
+test("Arcade Boulevard cuts four trapezoids along a continuous two-way street",()=>{
+  const normal=Math.cos(arcadeAngle*Math.PI/180);
+  const distance=(x,z)=>(x-arcadeX(z))*normal;
+  assert.throws(()=>cityParcels({...parcelDefault,diagonal:"yes"}));
+  for(const split of [false,true])for(const seed of [0,42,4294967295]){
+    const recipe={...parcelDefault,split,seed,diagonal:true,shops:4,below:2};
+    const layout=cityParcels(recipe);
+    const byId=new Map(layout.objects.map(o=>[o.id,o]));
+    const {objects}=layout;
+    const fill=objects.filter(o=>o.piece==="parcel-infill");
+    assert.equal(fill.length,15);
+    assert.ok(fill.every(o=>parcelIndex(o.piece)===undefined && o.parts.filter(p=>p.solid).length===1));
+    const walks=objects.filter(o=>o.terrain && streetFinish(o)==="concrete");
+    assert.equal(walks.length,4);
+    for(const pad of walks){
+      const side=Math.sign(distance(pad.position[0],pad.position[2]));
+      const corners=terrainOutline(pad);
+      assert.equal(corners.filter(([x,z])=>Math.abs(side*distance(x,z)-6)<.001).length,2);
+      const block=layout.groups.find(g=>g.objectIds.includes(pad.id));
+      const buildings=layout.groups.filter(g=>g.parentId===block.id).map(g=>byId.get(g.objectIds[0]));
+      for(const o of buildings.filter(o=>o.piece==="parcel-infill")){
+        for(const b of buildings)if(b!==o)assert.ok([0,2].some(i=>
+          Math.abs(o.position[i]-b.position[i])>(o.size[i]+b.size[i])/2+1),o.id+" vs "+b.id);
+      }
+      for(const o of [...block.objectIds.slice(1).map(id=>byId.get(id)),...buildings]){
+        for(const p of o.parts.filter(p=>p.solid!==false && o.solid)){
+          const {position:[x,,z],size:[w,,d],yaw}=partTransform(o,p);
+          const c=Math.cos(yaw),s=Math.sin(yaw);
+          for(const u of [-w/2,w/2])for(const v of [-d/2,d/2]){
+            const px=x+u*c+v*s,pz=z-u*s+v*c;
+            assert.ok(side*distance(px,pz)>(buildings.includes(o)?9:6),o.id);
+            assert.ok(px>-254 && px<-6 && Math.abs(pz-pad.position[2])<37,o.id);
+          }
+        }
+      }
+    }
+    const paint=objects.filter(o=>o.id.startsWith("exchange-zebra--98"));
+    assert.equal(paint.length,2);
+    for(const o of paint){
+      assert.ok(!o.solid && Math.abs(distance(o.position[0],o.position[2]))<1e-5);
+      assert.equal(o.yaw,-17);
+    }
+    assert.equal(streetFinish(byId.get("parcel-land")),undefined);
+    assert.equal(streetFinish(byId.get("parcel-road-ns-1-1")),"asphalt");
+    assert.ok(Buffer.byteLength(JSON.stringify({action:"editor_apply",document:JSON.parse(mapExport(lakeMap(layout)))}))<1048576);
+  }
+  assert.equal(parcelStreets(true).filter(o=>o.yaw===-17 || Math.abs(o.yaw+17)<1e-6).length,2);
+});
+
+test("Diagonal approaches allow all turns, reroute on closure and connect every parking level",()=>{
+  const street={x:2.5,y:0,z:-278};
+  for(const below of [1,2]){
+    const layout=cityParcels({...parcelDefault,diagonal:true,below,shops:4});
+    const map=parseMapText(mapExport(lakeMap(layout))),graph=liveDrivingMap(map,"",0,0);
+    const lanes=graph.lanes.filter(l=>l.road.startsWith("parcel-road-"));
+    assert.equal(lanes.length,44);
+    const center=graph.junctions.findIndex(p=>Math.hypot(p.x+121,p.z+330)<.001);
+    const incoming=graph.lanes.filter(l=>l.to===center);
+    assert.equal(incoming.length,4);
+    for(const l of incoming)assert.equal(l.next.length,3);
+    assert.ok(liveCircuit(graph).track);
+    for(const l of lanes){
+      const p={x:(l.start.x+l.end.x)/2,y:0,z:(l.start.z+l.end.z)/2};
+      assert.ok(drivingDirections(graph,street,Math.PI,p) && drivingDirections(graph,p,undefined,street),l.road);
+    }
+    const closed=liveDrivingMap(map,"parcel-road-ns-1-1",0,0);
+    assert.ok(!closed.lanes.some(l=>l.road==="parcel-road-ns-1-1"));
+    assert.ok(drivingDirections(closed,street,Math.PI,{x:-155,y:0,z:-416}));
+    for(const {id,position:[x,y,z]} of parkingBays(graph)){
+      const p={x,y:y-.003,z,parkingBayId:id};
+      assert.ok(drivingDirections(graph,street,Math.PI,p) && drivingDirections(graph,p,undefined,street),id);
+    }
+    assert.equal(parkingBays(graph).length,32*(1+below));
+  }
+});
+
+test("Street detail is repeatable, bounded and uses cheaper tree geometry at distance",()=>{
+  const tile=aggregate(64);
+  assert.deepEqual(tile,aggregate(64));
+  assert.equal(tile.length,64*64*4);
+  assert.ok(tile.some((x,i)=>i%4===2 && x>100));
+  const near=streetTree(),far=streetTree(true);
+  assert.ok(far.index.count<near.index.count/10);
+  for(const geo of [near,far]){
+    geo.computeBoundingBox();
+    assert.ok(geo.boundingBox.min.y>=0 && geo.boundingBox.max.y<=1.001);
+    for(const a of Object.values(geo.attributes))assert.ok(a.array.every(Number.isFinite));
+    assert.ok(geo.index.array.every(i=>i<geo.attributes.position.count));
+    geo.dispose();
   }
 });

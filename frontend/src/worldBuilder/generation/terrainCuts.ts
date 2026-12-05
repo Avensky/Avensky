@@ -150,7 +150,7 @@ export function cutRoadTerrain(objects: LayoutObject[], points: V3[], half: numb
   }
   const changed = edits.size;
   if (!covered) for (const o of objects) {
-    if (o.solid || o.locked || (o.piece!=="scenic-pine" && o.piece!=="scenic-rock")) continue;
+    if (o.solid || o.locked || (o.piece!=="scenic-pine" && o.piece!=="scenic-rock" && o.piece!=="street-tree")) continue;
     const next = reseat(o,affected);
     if (slabs.some(run => run.overlaps(next,clearance))) removed.add(o);
     else if (next !== o) edits.set(o,next);

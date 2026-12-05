@@ -70,11 +70,13 @@ World catalogs are generated from installed Rust assets by scripts/sync-world-bu
 
 `generation/cityParcels.ts` extends Downtown with a seven-block Exchange district. The preview and map use the same parcel footprints and shop recipe. Each block owns its pavement and each child building owns one transform. An open strip on Civic straight admits the road to the garage. The timed course retains its original road IDs.
 
+`generation/exchangeAlignment.ts` drives the Grid and Diagonal options. The cross streets and the 17° boulevard intersect on their actual axes. Fitted terrain triangles serve as both pavement and collision for the four angled walks. Keep infill outside the measured landmark extents. Run the [local survey](../../../docs/WORLD_DESIGN.md#city-parcels) after changing any pivot or width. The renderer adds a shared grain tile, roof trim, weathered sills and distance-based street tree geometry. The low setting skips the texture tile.
+
 `scene/parcelPack.ts` verifies each stored GLB range of Exchange-Streets.zip or the original Exchange-Parcels.zip. Sites 0–4 retain their original identity. Sites 5–8 represent the two Crown and two Flatiron units. Model order, pivots, measurements, ranges and hashes must change together for a new pack. Leave the private source and ZIP outside Git. The renderer replaces nearby proxies individually and releases retired scenes. No active model is needed for map export, collisions, parking, or GPS.
 
 `generation/exchangeStreet.ts` places furniture inside each block and adds storefront trim to the building transform. `scene/ShopFronts.tsx` draws all shop names and merchandise with one shared atlas per layout. The canvas is generated locally and discarded on unmount. `scene/ParcelWindows.tsx` shares one repeating window tile across simplified façades at normal detail. Keep the largest B2 export below the 1 MiB editor message limit.
 
-Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` from frontend. The ignored Rust `parking_spiral_exchange_parcels` fixture uses Node 24 to sweep the 44 lanes, B2 approach and return, then checks every bay.
+Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` from frontend. The ignored Rust `parking_spiral_exchange_parcels` fixture uses Node 24 to sweep 44 lanes per layout, both diagonal wheel tracks, B2 approach and return, then checks every bay.
 
 ## Regional Drive
 

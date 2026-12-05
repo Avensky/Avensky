@@ -10,15 +10,28 @@ import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { surfaceWeatherAt, tornadoSite } from "../../world/tornadoTrack";
 import { gust } from "../../world/landscapeWeather";
 import { pineBatches, uploadInstances } from "./pineLod";
+import { streetTree } from "./streetTree";
+import { surfaceShader } from "./streetSurface";
+import type { DataTexture } from "three";
 import { terrainIndices } from "../document/terrainGrid";
 
-export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wireframe: boolean }) {
+export function TerrainSurface({ item, wireframe, concrete }: { item: LayoutObject; wireframe: boolean; concrete?:DataTexture|null }) {
   const geometry = useMemo(() => {
     const grid = item.terrain!, mesh = new BufferGeometry();
     // Compute slope in metres before normalization for the editor transform.
     mesh.setAttribute("position", new Float32BufferAttribute(grid.points.flatMap(p =>
       p.map((v,i) => v * item.size[i])), 3));
     mesh.setIndex(terrainIndices(grid));
+    if(concrete){
+      // Signed distances interpolate linearly over each trapezoid, so the
+      // curb retains its width on the slanted side and after a resize.
+      const points=grid.points.map(([x,,z])=>[x*item.size[0],z*item.size[2]]);
+      const edges=points.flatMap(([x,z])=>[[0,2],[0,1],[1,3],[2,3]].map(([i,j])=>{
+        const [a,b]=points[i],[c,d]=points[j];
+        return Math.abs((x-a)*(d-b)-(z-b)*(c-a))/Math.max(.001,Math.hypot(c-a,d-b));
+      }));
+      mesh.setAttribute("walkEdges",new Float32BufferAttribute(edges,4));
+    }
     mesh.computeVertexNormals();
     const color = new Color(item.color), stone = new Color("#777972"), tint = new Color();
     const colors: number[] = [];
@@ -27,16 +40,18 @@ export function TerrainSurface({ item, wireframe }: { item: LayoutObject; wirefr
       const steep = Math.min(1, Math.max(0,(.86-slope)*4));
       const grain = Math.sin(117*x+19*y+76*z)*.09 + Math.cos(61*z-51*y)*.065;
       tint.copy(color);
-      if (item.piece === "terrain-grid") tint.lerp(stone,steep).multiplyScalar(.95+grain);
+      if (!concrete && item.piece === "terrain-grid") tint.lerp(stone,steep).multiplyScalar(.95+grain);
       colors.push(tint.r,tint.g,tint.b);
     });
     mesh.setAttribute("color", new Float32BufferAttribute(colors, 3));
     mesh.scale(1/item.size[0],1/item.size[1],1/item.size[2]);
     return mesh;
-  }, [item]);
+  }, [item,concrete]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} receiveShadow castShadow>
-    <meshStandardMaterial vertexColors roughness={.95} side={DoubleSide} wireframe={wireframe}/>
+    {concrete?<meshStandardMaterial vertexColors roughness={.95} side={DoubleSide}
+      onBeforeCompile={surfaceShader(concrete,"concrete")} customProgramCacheKey={()=>"exchange-walk"}/>:
+      <meshStandardMaterial vertexColors roughness={.95} side={DoubleSide} wireframe={wireframe}/>}
   </mesh>;
 }
 
@@ -100,15 +115,15 @@ function rockGeometry() {
   return mesh;
 }
 
-export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true }: {
-  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; onSelect?: (id:string) => void; local?: boolean;
+export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true, broadleaf=false }: {
+  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; broadleaf?:boolean; onSelect?: (id:string) => void; local?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null), far = useRef<InstancedMesh>(null);
   const batches = useRef<ReturnType<typeof pineBatches> | null>(null);
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
-  const distant = useMemo(()=>split ? pineGeometry(true,true) : null,[split]);
-  const geometry = useMemo(() => pine ? pineGeometry(live) : rockGeometry(), [pine, live]);
+  const distant = useMemo(()=>split ? (broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,broadleaf]);
+  const geometry = useMemo(() => broadleaf ? streetTree(!adaptive) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,broadleaf,adaptive]);
   const last = useRef(-Infinity);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   useFrame(({camera}) => {

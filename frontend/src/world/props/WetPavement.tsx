@@ -97,12 +97,17 @@ function materialSettings() {
   return { setTime, compile };
 }
 
-export function WetPavement() {
+export function WetPavement({surface}:{surface?:MeshStandardMaterial["onBeforeCompile"]}={}) {
   const map = useWorldStore(s => s.map);
   const fall = useMemo(() => runoffFor(map), [map]);
   const { setTime, compile } = useMemo(() => materialSettings(), []);
   useFrame(() => {
     setTime(vehiclePresentationSeconds(useNetworkStore.getState().snapshot), fall);
   });
-  return <meshStandardMaterial roughness={.9} metalness={.025} onBeforeCompile={compile} />;
+  const apply:MeshStandardMaterial["onBeforeCompile"]=(shader,renderer)=>{
+    compile(shader,renderer);
+    surface?.(shader,renderer);
+  };
+  return <meshStandardMaterial roughness={.9} metalness={.025} onBeforeCompile={apply}
+    customProgramCacheKey={()=>surface?"wet-asphalt":"wet-pavement"}/>;
 }

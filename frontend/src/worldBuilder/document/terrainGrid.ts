@@ -47,7 +47,7 @@ export function terrainOutline(item: LayoutObject): [number, number][] {
   const { columns, points } = item.terrain!;
   const a = item.yaw*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
   const edge = points.filter((_,i) => i < columns || (i+1)%columns === 0);
-  const back = points.filter((_,i) => i >= points.length-columns || i%columns === 0).reverse();
+  const back = points.filter((_,i) => i > 0 && i < points.length-1 && (i >= points.length-columns || i%columns === 0)).reverse();
   return [...edge,...back].map(([x,,z]) => [
     item.position[0]+x*item.size[0]*c+z*item.size[2]*s,
     item.position[2]-x*item.size[0]*s+z*item.size[2]*c,

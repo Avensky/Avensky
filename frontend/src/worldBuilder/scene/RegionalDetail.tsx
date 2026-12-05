@@ -87,13 +87,13 @@ type ParcelsProps = {
 export function ParcelBuildings({items,onSelect,children}:ParcelsProps) {
   const {files,walls}=useParcelPack();
   const [active,set]=useState<string[]>([]);
-  const last=useRef({x:Infinity,z:Infinity,items,files});
+  const last=useRef({x:Infinity,y:Infinity,z:Infinity,items,files});
   useFrame(({camera})=>{
     if(!files)return;
-    const {x,z}=camera.position,prev=last.current;
-    if(prev.items===items && prev.files===files && Math.hypot(x-prev.x,z-prev.z)<2)return;
-    last.current={x,z,items,files};
-    const next=nearbyParcels(items,x,z,active);
+    const {x,y,z}=camera.position,prev=last.current;
+    if(prev.items===items && prev.files===files && Math.hypot(x-prev.x,y-prev.y,z-prev.z)<2)return;
+    last.current={x,y,z,items,files};
+    const next=nearbyParcels(items,x,z,active,y);
     if(next.length!==active.length || next.some((id,i)=>active[i]!==id))set(next);
   });
   return items.map(item=>{
