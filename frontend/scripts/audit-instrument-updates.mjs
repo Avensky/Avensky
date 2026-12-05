@@ -35,16 +35,23 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
 try {
   console.log('Chromium', browser.version());
-  for (const scenario of ['cruise', 'steer', 'look', 'mirrors', 'analog']) {
+  const scenarios = ['cruise', 'steer', 'look', 'mirrors', 'mirrors-render', 'analog'];
+  const selected = process.argv[2];
+  if (selected && !scenarios.includes(selected)) throw Error('Unknown replay ' + selected);
+  for (const scenario of selected ? [selected] : scenarios) {
     const page = await browser.newPage({ viewport: { width: 844, height: 390 }, timezoneId: 'UTC' });
     await page.addScriptTag({ content: script });
     const { atlas, placements, ...counts } = await page.evaluate(replay, scenario);
     assert.equal(counts.frames, 180);
+    if (scenario.startsWith('mirrors')) {
+      assert.equal(counts.outsideFrames, 51);
+      assert.equal(counts.returns, 1); // The asymmetric driving view fully loses the cluster on one side.
+    }
     assert.ok(counts.uploads > 0 && counts.placementsShown > 0 && counts.mipmaps === counts.uploads);
     // At extreme yaw Chromium rounds the perspective terms on CSS readback.
     // Also verify the full precision values actually sent to the browser.
     assert.ok(counts.maxSubmittedErrorPx < 1e-6, 'submitted corner mismatch ' + counts.maxSubmittedErrorPx);
-    const readbackLimit = scenario === 'mirrors' ? .07 : .05;
+    const readbackLimit = scenario.startsWith('mirrors') ? .07 : .05;
     assert.ok(counts.maxCornerErrorPx < readbackLimit, 'CSS readback mismatch ' + counts.maxCornerErrorPx);
     const digest = data => createHash('sha256').update(data).digest('hex');
     console.log(scenario, JSON.stringify({ ...counts, pixels: digest(atlas), geometry: digest(placements) }));
@@ -66,7 +73,8 @@ function replay(scenario) {
   model.add(mesh);
   const cluster = prepareBrzInstruments(model), pods = prepareRacingGauges(model);
   const faces = [cluster.face, ...pods.faces], counts = { frames: 180, projections: 0, corners: 0, pointTransforms: 0,
-    matrixProducts: 0, styles: 0, uploads: 0, mipmaps: 0, placementsShown: 0 };
+    matrixProducts: 0, styles: 0, uploads: 0, mipmaps: 0, placementsShown: 0, paints: 0,
+    outsideFrames: 0, outsidePaints: 0, outsideUploads: 0, returns: 0, meshDraws: 0 };
   const placements = [];
   const reference = faces.map(face => face.corners.map(point => point.clone()));
   let maxCornerErrorPx = 0, maxSubmittedErrorPx = 0;
@@ -118,10 +126,31 @@ function replay(scenario) {
       return original(...args);
     };
   }
+  // Independent of the runtime box. Require every vertex to lie beyond
+  // a common clip plane before exempting a frame from the artwork hash.
+  const vertices = geometry.getAttribute('position').array;
+  const clip = new Matrix4();
+  function outsideCamera(camera) {
+    const e = clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld).elements;
+    let planes = 63;
+    for (let j = 0; j < vertices.length && planes; j += 3) {
+      const x = vertices[j], y = vertices[j + 1], z = vertices[j + 2];
+      const at = r => x * e[r] + y * e[4 + r] + z * e[8 + r] + e[12 + r];
+      const w = at(3);
+      for (let axis = 0; axis < 3; axis++) {
+        const v = at(axis);
+        if (v >= -w) planes &= ~(1 << (axis * 2));
+        if (v <= w) planes &= ~(2 << (axis * 2));
+      }
+    }
+    return planes !== 0;
+  }
+  let wasOutside = false;
   const size = { width: 844, height: 390 }, eye = [.36, .988, -.105];
   const camera = new PerspectiveCamera(scenario === 'analog' ? 27 : 75, size.width / size.height, .05, 100);
   camera.setViewOffset(844, 390, 228, 0, 844, 390);
   const atlas = document.createElement('canvas'), ctx = atlas.getContext('2d');
+  const pixel = new Uint8Array(4);
   atlas.width = 15 * 240; atlas.height = 12 * 120;
   const data = { signal: 'live', engineOn: true, gear: 3, cockpitMask: 192, vehicleMask: 0,
     absEnabled: true, tcsEnabled: true, tempC: 93, fuelLiters: 34, boostFraction: .74, conditionFraction: .92,
@@ -138,17 +167,40 @@ function replay(scenario) {
     camera.position.copy(model.localToWorld(new Vector3(...eye)));
     camera.lookAt(model.localToWorld(new Vector3(.36, scenario === 'analog' ? .76 : .842, .44)));
     if (scenario === 'look') camera.rotateY(.72 * Math.sin(i / 28));
-    if (scenario === 'mirrors') camera.rotateY(1.4 * Math.sin(2 * Math.PI * i / (counts.frames - 1)));
+    if (scenario.startsWith('mirrors')) camera.rotateY(1.4 * Math.sin(2 * Math.PI * i / (counts.frames - 1)));
     camera.updateMatrixWorld(true);
     pods.update(data, options);
     frame = i; projecting = true;
     options.compact = detail.project ? detail.project(model, camera, size)
       : detail.update(model, camera, size, document.body, eye, steer, .051, true);
     projecting = false;
-    cluster.update(data, options);
+    const outside = outsideCamera(camera);
+    const texture = mesh.material.map, version = texture.version, uploads = counts.uploads;
+    if (detail.clusterInView !== false) cluster.update(data, options);
+    else if (!outside) throw Error('Skipped a potentially visible face at frame ' + i);
     detail.show?.(document.body, eye, steer, .051);
-    renderer.initTexture(mesh.material.map);
-    ctx.drawImage(cluster.face.canvas, i % 15 * 240, Math.floor(i / 15) * 120, 240, 120);
+    // The original probe forces initialization. Also measure normal Three
+    // culling and deferred uploads by rendering just the instrument mesh.
+    if (scenario === 'mirrors-render') {
+      renderer.render(mesh, camera);
+      counts.meshDraws += renderer.info.render.calls;
+    } else renderer.initTexture(texture);
+    counts.paints += texture.version - version;
+    if (outside) {
+      counts.outsideFrames++;
+      counts.outsidePaints += texture.version - version;
+      counts.outsideUploads += counts.uploads - uploads;
+    } else {
+      if (wasOutside) counts.returns++;
+      ctx.drawImage(cluster.face.canvas, i % 15 * 240, Math.floor(i / 15) * 120, 240, 120);
+    }
+    wasOutside = outside;
+    // Drain queued copies in bounded batches in this synchronous workload.
+    // These are work counts, never frame-time measurements.
+    if (i % 15 === 14) {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      ctx.getImageData(0, 0, 1, 1);
+    }
     for (const [index, { canvas }] of faces.entries()) {
       const style = canvas.style;
       if (style.display === 'none') { placements.push(null); continue; }

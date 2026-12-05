@@ -140,7 +140,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const refine = active && ui.overlay === null && preferences.hudGroups.gauges &&
       gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
     const compact = current.detail.project(model, camera, size, driverView, refine && current.gauges.group.visible);
-    if (game.camera === "FIRST_PERSON") current.instruments?.update(data, {
+    if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
       compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
       units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);

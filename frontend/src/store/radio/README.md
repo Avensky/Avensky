@@ -6,7 +6,11 @@ Import the public API from `store/radio/index.ts`; internal modules use concrete
 
 `setRadioPower(false)` pauses playback, invalidates pending play promises, clears the RADIO input flag and saves power-off locally. It keeps the playlist, current position, volume and mute setting. Explicit power-on resumes the selected source; source selection while off prepares a queue without starting it. Media events cannot restore power. Play/pause and mute remain separate actions.
 
-Hiding a panel changes visibility only and does not stop audio. Turning the radio off is the playback action. The music transport stays separate from temporary recorded speech. The mixer runs a timer only during gain changes. `startRadio` and `stopRadio` are the single shared paths for transport and power so cancellation stays consistent. Tests exercise normal playback, late events, pending promises and power cycling through the rendered switch.
+The player can hear the radio inside a road car or on foot within reach of either door of their own car. The same rotated door anchors used for vehicle entry check 1.65 m horizontal distance and 1.25 m vertical separation. Aiming at another car, orbiting the camera or hiding the HUD has no effect. The garage permits playback during manual driving and after boarding for departure. Passive previews, walking away, world changes, disconnects and recovery silence the radio. No standalone radios are authored yet.
+
+`GameUI` installs the listener once. On range loss, `setRadioInRange(false)` pauses both decks, clears the RADIO input flag, aborts unfinished preview loads and interrupts presenter audio and captions. The current track and listening position stay available. Returning resumes a previously requested track, subject to browser playback permission. Manual pause, switching off and logging out cancel automatic resume. Mute and volume stay independent. The scene ambience and engine mixers have separate lifetimes.
+
+Run `node --test --test-concurrency=1 tests/radio-*.test.mjs tests/hub-targeting.test.mjs` in `frontend` to exercise the listener, media events, presenters and rotated door checks.
 
 See [all state owners](../README.md) and the [project guide](../../../../docs/PROJECT_GUIDE.md).
 

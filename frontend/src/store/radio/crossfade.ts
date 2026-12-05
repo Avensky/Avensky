@@ -69,7 +69,8 @@ export function crossfade(volume: () => number) {
     started = true;
     const deck = incoming;
     void deck.element.play().then(() => {
-      if (incoming !== deck) return;
+      // A late play completion cannot take a discarded deck back on air.
+      if (incoming !== deck) { deck.element.pause(); return; }
       ready = true;
       const span = Math.max(.1, outgoing.duration - outgoing.currentTime);
       timer = setInterval(() => {

@@ -34,7 +34,8 @@ import { PauseMenu } from "./menus/PauseMenu";
 import { ModeLoadingScreen } from "./ModeLoadingScreen";
 import { SandboxSetup } from "./modes/sandbox/SandboxSetup";
 import { CockpitPanel } from "../ui/Cockpit/CockpitPanel";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { installRadioRange } from "../audio/radioRange";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSocialStore } from "../store/social/socialStore";
 import { inviteCodeFromUrl } from "./social/invitationLinks";
 import { SettingsMenu } from "./menus/SettingsMenu";
@@ -89,6 +90,7 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
 
 export function GameUI() {
   useAlphaFlow();
+  useLayoutEffect(installRadioRange, []);
   const hud = useRenderSettingsStore((s) => s.hud);
   const screen = useUIStore((s) => s.screen);
   const overlay = useUIStore((s) => s.overlay);
