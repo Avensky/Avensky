@@ -2,7 +2,7 @@ import { useMemo,useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
 import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
-import type { PassRecipe } from "../generation/mountainPass";
+import type { AlpineRecipe } from "../generation/alpineTerrain";
 import { appendTransport,roadSocket } from "../generation/transport";
 import { modelAsset,modelSolid,transportAssets } from "../models/modelCatalog";
 import { installTransport,useTransportKit } from "../models/transportArt";
@@ -53,7 +53,7 @@ export function SnapTransport({doc,item,focus}:{doc:WorldLayout;item:LayoutObjec
   </>;
 }
 
-function AlpinePlan({seed,biome}:Pick<PassRecipe,"seed"|"biome">) {
+function AlpinePlan({seed,biome}:Pick<AlpineRecipe,"seed"|"biome">) {
   const path=useMemo(()=>alpineAlignment(seed),[seed]);
   const length=path.reduce((sum,[x,y,z],i)=>{
     const next=path[(i+1)%path.length];
@@ -80,8 +80,11 @@ function AlpinePlan({seed,biome}:Pick<PassRecipe,"seed"|"biome">) {
   </div>;
 }
 
-export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:PassRecipe)=>void}) {
-  const [biome,setBiome]=useState<PassRecipe["biome"]>("forest"),[levels,setLevels]=useState<1|2>(2);
+export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:AlpineRecipe)=>void}) {
+  const [biome,setBiome]=useState<AlpineRecipe["biome"]>("forest"),[levels,setLevels]=useState<1|2>(2);
+  const [outerRidges,setOuterRidges]=useState(false);
+  const [openForest,setOpenForest]=useState(false);
+  const forest=circuit && biome==="forest";
   const [flicker,setFlicker]=useState(false),[value,setSeed]=useState("41");
   const seed=Number(value), valid=/^\d{1,10}$/.test(value) && seed<=0xffffffff;
   return <>
@@ -95,13 +98,18 @@ export function PassGenerator({circuit,create}:{circuit:boolean;create:(recipe:P
       {(["forest","hills","desert"] as const).map((b,i)=><WorldButton key={b} selected={b===biome}
         onPress={()=>setBiome(b)}>{["Forested peaks","Rolling hills","Desert ridges"][i]}</WorldButton>)}
     </div>
+    {circuit && <div className="ww-card-grid">
+      <WorldButton selected={outerRidges} onPress={()=>setOuterRidges(!outerRidges)}>Outer ridges · +180 m</WorldButton>
+      {forest && <WorldButton selected={openForest} onPress={()=>setOpenForest(!openForest)}>Open forest</WorldButton>}
+    </div>}
+    {forest && openForest && <p className="ww-note">320 more pieces available for edits.</p>}
     <h3>Parking</h3>
     <div className="ww-card-grid">
       <WorldButton selected={levels===1} onPress={()=>setLevels(1)}>32 spaces</WorldButton>
       <WorldButton selected={levels===2} onPress={()=>setLevels(2)}>64 · Two decks</WorldButton>
     </div>
     <WorldButton selected={flicker} onPress={()=>setFlicker(!flicker)}>{flicker?"Gentle flicker":"Steady lights"}</WorldButton>
-    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker})}>Create separate project</WorldButton>
+    <WorldButton className="ww-primary" disabled={!valid} onPress={()=>create({seed,biome,levels,flicker,outerRidges:circuit && outerRidges,openForest:forest && openForest})}>Create separate project</WorldButton>
     <TransportInstaller/>
   </>;
 }

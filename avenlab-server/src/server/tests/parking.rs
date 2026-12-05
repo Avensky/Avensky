@@ -376,7 +376,17 @@ pub(super) fn alpine_fixture() -> Value {
         import {lanePath, routePoints} from './src/navigation/lanes/laneRoute.ts';
         import {bindCircuit, layoutCircuit} from './src/navigation/lanes/quayCircuit.ts';
         const seed = Number(process.env.ALPINE_TEST_SEED ?? 41);
-        const layout = alpineCircuit({seed,biome:'forest',levels:2,flicker:true});
+        const outerRidges = process.env.ALPINE_OUTER_RIDGES === "1";
+        const hairpin = process.env.ALPINE_TEST_HAIRPIN === "1";
+        let layout = alpineCircuit({seed,biome:'forest',levels:2,flicker:true,outerRidges,openForest:hairpin});
+        if (hairpin) {
+            const {scenicPath,carveScenicRoad} = await import('./src/worldBuilder/generation/scenicRoad.ts');
+            const points = scenicPath("hairpin",180,180,[45,3,10],0,4);
+            const cut = carveScenicRoad(layout,{points,kind:"road",width:9,shoulder:1.5,
+                height:7,depth:4,resolution:2,rails:true,waterfall:false});
+            if (!cut.changed || cut.obstructions.length) throw Error("Hairpin cannot be applied");
+            layout = cut.doc;
+        }
         const map = JSON.parse(mapExport(lakeMap(layout)));
         const doc = map.authored_layout;
         const graph = buildDrivingMap(doc.objects), {lanes} = graph;

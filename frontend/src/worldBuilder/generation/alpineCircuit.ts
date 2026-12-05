@@ -1,13 +1,13 @@
 import { emptyLayout, parseLayout, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { alpineAlignment, capSteps, portalScale, ridgeSteps, south } from "./alpineAlignment.ts";
-import { alpineTerrain } from "./alpineTerrain.ts";
+import { alpineTerrain, type AlpineRecipe } from "./alpineTerrain.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
 import { guardrailRun } from "./harborPieces.ts";
 import { landscapeRoad } from "./lakeAster.ts";
 import { fitBendJoints } from "./bendJoints.ts";
 import { roadEdges } from "./roadEdges.ts";
-import { summitSpine, type PassRecipe } from "./mountainPass.ts";
+import { summitSpine } from "./mountainPass.ts";
 import { passParking } from "./passParking.ts";
 
 function pitLane(levels: 1|2) {
@@ -27,7 +27,7 @@ function pitLane(levels: 1|2) {
 
 /** A single non-repeating, editable Free Drive project. The start stripe
  * sits on the actual viaduct, clear of the junction and both spawn poses. */
-export function alpineCircuit(recipe: PassRecipe): WorldLayout {
+export function alpineCircuit(recipe: AlpineRecipe): WorldLayout {
   const path = alpineAlignment(recipe.seed);
   const {route,rails,lights,start,bank,exit} = summitSpine(recipe.flicker,false,portalScale);
   const stripe = colliderBox("alpine-start","bay-stripe",[0,.012,-200],[10.8,.02,.55],"#fff7d1",0,false);
@@ -37,15 +37,18 @@ export function alpineCircuit(recipe: PassRecipe): WorldLayout {
   fitBendJoints(roads,path,neighbors);
   const edges = roadEdges(path,11,(side,i)=> "ridge-rail-" + (side<0 ? "in-" : "out-") + i,
     neighbors);
-  const {ground,scenery} = alpineTerrain(path,recipe,start,bank,exit);
+  const {ground,scenery,outer} = alpineTerrain(path,recipe,start,bank,exit);
   const districts = [
     ["crossing","Viaduct and tunnel",[...route,...rails,...lights,stripe]],
     ["climb","Ridge road",[...roads,...edges]],
     ["garage","Pit junction and parking",pitLane(recipe.levels)],
     ["relief","Valley and peaks",ground],
     ["grove",recipe.biome === "desert" ? "Outcrops" : "Forest",scenery],
+    ...(outer.length ? [["outer-ridges","Outer ridges",outer] as const] : []),
   ] as const;
-  return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Alpine Circuit · "+recipe.seed,ground:false,repeat:false,
+  const title = "Alpine Circuit · "+recipe.seed+(outer.length ? " · Outer ridges" : "")
+    +(recipe.openForest && recipe.biome==="forest" ? " · Open forest" : "");
+  return parseLayout({...emptyLayout(COASTAL_MAP_ID),title,ground:false,repeat:false,
     objects:districts.flatMap(d=>d[2]),
     groups:districts.map(([id,name,items])=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})),
     spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[i ? 2.5 : -2.5,0,-209],yaw:0}))});

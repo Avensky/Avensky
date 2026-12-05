@@ -15,7 +15,9 @@ const inside = [-100,-80,-60,-44,-32,-24,-14,-11];
 const outside = [11,14,24,36,56,84,125,170];
 const base = -.36;
 
-export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, bank: number, exit: number) {
+export type AlpineRecipe = PassRecipe & { outerRidges?: boolean; openForest?: boolean };
+
+export function alpineTerrain(path: V3[], recipe: AlpineRecipe, start: number, bank: number, exit: number) {
   const {seed,biome} = recipe;
   const rockOnly = biome === "desert", hills = biome === "hills";
   const green = rockOnly ? "#b1835b" : hills ? "#789455" : "#597348";
@@ -24,6 +26,27 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
   let state = seed;
   const random = () => ((state = (Math.imul(state,1664525)+1013904223) >>> 0)/4294967296);
   const phase = random()*Math.PI*2;
+
+  // Extend the existing edge rows without resampling the inner district.
+  // Both adjoining tiles evaluate a common endpoint with the same direction.
+  // The tree RNG and all original terrain objects stay unchanged.
+  const outer: LayoutObject[] = [];
+  function extend([x,y,z]: V3, dx: number, dz: number): V3[] {
+    return [0,60,120,180].map((d): V3=>{
+      const u = x+dx*d, v = z+dz*d;
+      const fold = .36*Math.sin(.026*u+.018*v+phase) + .23*Math.cos(.049*v-.031*u-phase)
+        + .12*Math.sin(.092*v+.067*u);
+      const rise = (hills ? 44 : 135)*Math.sin(d*Math.PI/250)*(1+fold);
+      return [u,y+rise,v];
+    });
+  }
+  function outerTiles(id: string, rows: V3[][]) {
+    const middle = Math.floor(rows.length/2);
+    for (const [i,half] of [rows.slice(0,middle+1),rows.slice(middle)].entries()) {
+      outer.push(terrainPatch("outer-"+id+"-"+i,"Outer ridge",half,
+        rockOnly ? "#9b7651" : hills ? green : "#73766a","terrain-grid",rockOnly ? "dirt" : "grass"));
+    }
+  }
 
   function patch(id: string, name: string, rows: V3[][], plant = false) {
     ground.push(terrainPatch(id,name,rows,green,"terrain-grid",rockOnly ? "dirt" : "grass"));
@@ -95,6 +118,10 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
     patch(id+"-south",name,rows.slice(0,middle+1),true);
     patch(id+"-north",name,rows.slice(middle),true);
   }
+  if (recipe.outerRidges) {
+    outerTiles("west",west.map(row=>extend(row[0],-1,0).reverse()));
+    outerTiles("east",eastBank.map(row=>extend(row.at(-1)!,1,0)));
+  }
   ground.push(colliderBox("pass-river","coastal-water-visual",[0,-4.1,(start+bank)/2],
     [180,.1,bank-start-20],"#356b78",0,false));
 
@@ -102,8 +129,9 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
   // of the meadow. The ridge grid already covers the valley between them.
   for (const side of [1,-1]) {
     const center = side===1 ? north : south;
+    const angle = (i: number) => Math.PI*(side===1 ? i : capSteps-i)/capSteps;
     const rows = Array.from({length:capSteps+1},(_,i)=>{
-      const theta = Math.PI*(side===1 ? i : capSteps-i)/capSteps;
+      const theta = angle(i);
       const y = path[(side===1 ? 0 : capSteps+ridgeSteps)+i][1];
       return [...inside,0,...outside].map((d): V3=>{
         const r = radius+d, x = -radius+r*Math.cos(theta);
@@ -113,6 +141,8 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
     });
     for (const half of [0,1]) patch("bend-"+side+"-"+half,"Mountain slope",
       rows.slice(half*capSteps/2,(half+1)*capSteps/2+1),true);
+    if (recipe.outerRidges) outerTiles(side===1 ? "north" : "south",rows.map((row,i)=>
+      extend(row.at(-1)!,Math.cos(angle(i)),side*Math.sin(angle(i)))));
     const arc = rows.map(r=>r[0]);
 
     const left = arc.slice(0,capSteps/2+1);
@@ -130,5 +160,10 @@ export function alpineTerrain(path: V3[], recipe: PassRecipe, start: number, ban
     scenery.push(colliderBox("ridge-prop-"+i,rock ? "scenic-rock" : "scenic-pine",p,[w,h,w],
       rock ? (rockOnly ? "#995f42" : "#707569") : ["#224d39","#355934","#43673c"][i%3],random()*360,false));
   }
-  return { ground,scenery };
+  // Select after planting, keeping the exact ID, transform and tint of
+  // each retained prop. This leaves space for a graded road and its rails.
+  const thin = recipe.openForest && biome==="forest" && scenery.length>560;
+  return { ground,outer,scenery:thin
+    ? Array.from({length:560},(_,i)=>scenery[Math.floor(i*scenery.length/560)])
+    : scenery };
 }

@@ -150,7 +150,7 @@ The pavement, lane edges and breakaway runs use the same alignment. Each stripe 
 Run the focused checks from the repository root with Node 24 and frontend dependencies installed.
 
 ```sh
-(cd frontend && node --test --test-concurrency=1 tests/alpine-circuit.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/driving-lanes.test.mjs tests/live-driving-map.test.mjs)
+(cd frontend && node --test --test-concurrency=1 tests/alpine-circuit.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/driving-lanes.test.mjs tests/live-driving-map.test.mjs)
 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_generated_alpine_circuit -- --ignored
 CARGO_PROFILE_TEST_OPT_LEVEL=2 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::alpine -- --ignored --nocapture
 ```
@@ -165,18 +165,35 @@ On the earlier layout at `f2544cb`, the BRZ entered at 37.91 m/s and spent 29 ti
 
 The inspector samples the directed lane by distance, estimates corner and vertical curvature, then works backward around the closed lap to account for braking distance and grade. The red zones estimate sustained braking from a standing start. The browser preview and server BRZ have different acceleration and steering models. Neither result certifies a speed for a human driver, another car or wet conditions.
 
+### Outer ridges and planting
+
+**Outer ridges** adds a separate district of eight solid grids. Each grid starts at an existing edge and extends 180 m outward in three bands. The generator preserves the original terrain, planting sequence, driving lanes, portal slots and return poses. **Open forest** retains a deterministic subset of 560 trees and rocks with the same IDs, positions, colors and sizes. Both switches default to off and only affect new projects.
+
+With seed 41 and two decks, the expanded forest has 1,938 objects. The 180 m hairpin with rails at (45, 3, 10) takes it to 2,070, above the live editor’s 2,048-object limit. Choose Open forest to start with 1,618 pieces. The same cut then fits at 1,753. The server fixture checks the edited map’s admission, original lap and garage. The extra hairpin is a separate road cut and does not become part of the timed lap.
+
+```sh
+ALPINE_OUTER_RIDGES=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TEST_OPT_LEVEL=2 cargo test --locked --manifest-path avenlab-server/Cargo.toml alpine -- --ignored --nocapture
+ALPINE_OUTER_RIDGES=1 ALPINE_TEST_HAIRPIN=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TEST_OPT_LEVEL=2 cargo test --locked --manifest-path avenlab-server/Cargo.toml alpine -- --ignored --nocapture
+```
+
+The expanded dense layouts passed on seeds 0, 41 and 4294967295. The open layout with the hairpin passed on seed 41. The BRZ kept all four contacts through each full-throttle crossing and paced lap, with a maximum lane error of 0.15 m. The fixtures also check all 64 bays and one rail impact.
+
 ### Alpine forest rendering check
 
-Start the frontend Vite server and open [the forest preview](../frontend/previews/alpine-forest.html) at `/previews/alpine-forest.html`. Set the viewport before reloading. The preview repeats the same 24 ridge views with scenery hidden, shown, shown and hidden. Each pass skips six warm-up frames. It renders the generated terrain and the live scenery components at DPR 1, without shadows, antialiasing, vehicles or the rest of the game. Hiding the grove leaves its wind update mounted. The on-screen report and `pre[data-report]` contain frame intervals and mean render counts.
+Live groves of at least 32 pines share two instanced meshes. Near pines keep their 213 triangles, including grass. Distant pines use 30 triangles with the same crown height and instance tint. The switch distance depends on tree size and camera zoom, with a 20% return band. A change of level transfers the current wind displacement and fills the vacated slot from the end of its batch. Both meshes retain conservative bounds and cast shadows. Interactive editor picks use the original batch and stable indices.
 
-Seed 41 rendered 789 pines and 91 rocks. At both viewport sizes, showing the forest added two draw calls and 175,337 submitted triangles per frame. A Chromium SwiftShader run produced the following frame intervals over 48 samples per setting.
+Run the frontend Vite server. At each viewport, reload [the forest preview](../frontend/previews/alpine-forest.html) at `/previews/alpine-forest.html`. Compare `?detail=full` to the default adaptive view, then try `?outer` and `?outer&open`. Each run repeats 24 seed 41 ridge views with scenery hidden, shown, shown and hidden. Each pass skips six warm-up frames. Terrain, wind and distance updates remain mounted. The preview uses DPR 1 with no shadows, antialiasing, vehicles or other gameplay. Read the overlay or `pre[data-report]` for the 48 samples per setting.
 
-| Viewport | Hidden median | Visible median | Hidden p95 | Visible p95 |
+With these changes applied to `039671c`, adaptive detail reduced mean scenery triangles by 74% for the same 789 pines and 91 rocks. Open forest keeps 503 pines and 57 rocks. Chromium 158 with SwiftShader produced the following results. The draw and triangle counts exclude terrain. The frame intervals include the whole preview with scenery enabled.
+
+| Seed 41 preview | Scenery draws | Mean scenery triangles | 390 × 844 median / p95 (ms) | 844 × 390 median / p95 (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| 390 × 844 | 22.0 ms | 28.6 ms | 80.4 ms | 122.1 ms |
-| 844 × 390 | 24.7 ms | 19.9 ms | 92.7 ms | 102.7 ms |
+| Full detail | 2 | 175,337 | 46.7 / 82.6 | 20.8 / 189.1 |
+| Adaptive | 3 | 45,704 | 17.6 / 51.3 | 24.3 / 73.3 |
+| Adaptive with outer ridges | 3 | 45,704 | 22.7 / 44.3 | 37.6 / 84.8 |
+| Adaptive with outer ridges and open forest | 3 | 28,861 | 16.7 / 44.4 | 24.0 / 94.5 |
 
-Software-renderer timing varied enough that the landscape median reversed direction. Use the geometry counts for this comparison. Repeat on a physical phone before setting a frame budget or increasing district density.
+The two detail levels cost an additional draw when both are visible and a second set of instance buffers. Timings varied across runs and the adaptive landscape median was slower in this comparison. Check transitions and frame pacing during play on physical phones before drawing conclusions about speed.
 
 ## Breakaway lights
 
