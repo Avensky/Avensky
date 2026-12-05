@@ -327,6 +327,32 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("Downtown Circuit changes the neighborhood preview and saves a separate project",async()=>{
+      const original=await createAPI(), previous=layout.getState().doc;
+      await click(named("Generate"));
+      await act(async()=>tile("Downtown Circuit").focus());
+      await route("activate");
+      assert.equal(heading(),"Downtown Circuit");
+      assert.equal(named("Basement").getAttribute("aria-pressed"),"true");
+      assert.equal(named("B1 + B2").getAttribute("aria-pressed"),"true");
+      const preview=()=>document.querySelector(".ww-route svg").innerHTML;
+      const first=preview();
+      await click(named("Next mix"));
+      assert.notEqual(preview(),first);
+      await click(named("Previous mix"));
+      assert.equal(preview(),first);
+      await click(named("Starting grid")); await click(named("B1"));
+      assert.equal(document.querySelector(".ww-route svg circle").getAttribute("cy"),"-122");
+      assert.match(document.querySelector(".ww-route-summary").textContent,/64 spaces · Mix 41/);
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"downtown-41-1-grid");
+      assert.equal(fresh.document.authored_layout.spawns[0].position[1],0);
+      assert.ok(fresh.document.authored_layout.objects.some(o=>o.id==="downtown-start"));
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
     await t.test("Airfield Circuit previews the start and saves an independent Free Drive map", async () => {
       const original=await createAPI(), previous=layout.getState().doc;
       await click(named("Generate"));

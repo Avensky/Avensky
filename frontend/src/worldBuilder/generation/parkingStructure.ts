@@ -11,7 +11,7 @@ import { roadEdges } from "./roadEdges.ts";
 
 export type ParkingRecipe = { above:number; below:number };
 const radius=13, landing=10, center=14, front=-5-run-12;
-export const floorName=(level:number,above:number)=>level<0?"B"+(-level):level===above-1?"Roof":level===0?"Street":"P"+(level+1);
+export const floorName=(level:number,above:number)=>level<0?"B"+(-level):level===0?"Street":level===above-1?"Roof":"P"+(level+1);
 export const deckColors=["#aa81da","#5092da","#4bc3a4","#fab956","#f08061","#ea84ae","#90d5f1"];
 
 // A full turn around a daylight well between each pair of floors. Both
@@ -63,6 +63,7 @@ function directionSign(wall:LayoutObject,side:-1|1) {
 
 function deck(level:number,{above,below}:ParkingRecipe) {
   const y=level*floorHeight, roof=level===above-1, id="park-"+(level<0?"b"+-level:"p"+(level+1));
+  const covered=!roof || above===1;
   const label=floorName(level,above), tint=deckColors[level+2], z=-5-run/2;
   const items:LayoutObject[]=[];
   function box(key:string,piece:string,at:V3,size:V3,color:string,solid=true) {
@@ -92,24 +93,24 @@ function deck(level:number,{above,below}:ParkingRecipe) {
     box("band-"+row,"garage-fascia",[side*(half+.32),y+.73,(front-5)/2],[.12,.26,run+12],tint,false);
     for (let k=0;k<=count;k++) {
       const edge=markBay(items,id,label,side,y,z,k);
-      if (!roof && k%4===0) {
+      if (covered && k%4===0) {
         box(row+"-column-"+k,"garage-column",[side*(half+.22),y,edge],[.46,3.7,.58],"#bfbdb2");
         box(row+"-collar-"+k,"garage-fascia",[side*(half+.22),y+1.48,edge],[.5,.54,.61],tint,false);
       }
     }
-    if (!roof) box("corner-"+row,"garage-column",[side*(half-.24),y,front+.34],[.48,3.7,.58],"#bfbdb2");
+    if (covered) box("corner-"+row,"garage-column",[side*(half-.24),y,front+.34],[.48,3.7,.58],"#bfbdb2");
     // Frame the turn without blocking the central aisle.
     box("mouth-"+row,"garage-parapet",[side*(landing+half)/2,y,-4.8],[landing-half,1.04,.4],tint);
   }
-  if (!roof) {
+  if (covered) {
     for (let i=0;i<8;i++) {
       const station=z-run/2+(i+.5)*run/8;
       const strip="garage-strip-"+i;
       box(strip,"pass-light",[0,y+3.55,station],[3.6,.08,.22],"#fff0ce",false);
       if (i%2===0) items.push(guidePost(id+"-"+strip,[(i%4===0?-1:1)*(half-.24),y,station]));
     }
-    items.push(...spiral(y,id));
   }
+  if (!roof) items.push(...spiral(y,id));
   return {id,name:label+" · 32 bays",items};
 }
 
@@ -158,6 +159,18 @@ export function parkingStructure(recipe:ParkingRecipe):WorldLayout {
   const {above,below}=recipe;
   if (!Number.isInteger(above) || above<2 || above>5 || !Number.isInteger(below) || below<0 || below>2)
     throw Error("Choose two to five levels including the roof, and up to two basements.");
+  return parkingLayout(recipe);
+}
+
+// The building supplies the ceiling over the street deck. The spiral
+// terminates here, but the top aisle still needs columns and lighting.
+export function podiumParking(below:1|2) {
+  if (below!==1 && below!==2) throw Error("Choose one or two basement levels.");
+  return parkingLayout({above:1,below});
+}
+
+function parkingLayout(recipe:ParkingRecipe):WorldLayout {
+  const {above,below}=recipe;
   const levels=Array.from({length:above+below},(_,i)=>deck(i-below,recipe));
   const areas=[{id:"park-site",name:"Street and courtyard",items:grounds(recipe)},...levels];
   return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Spiral Plaza · "+(above+below)+" levels",

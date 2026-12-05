@@ -1,3 +1,5 @@
+import { DowntownGenerator, DowntownPicture } from "./DowntownGenerator";
+import { downtownCircuit } from "../generation/downtownCircuit";
 import { AirfieldGenerator, AirfieldPicture } from "./AirfieldGenerator";
 import { airfieldCircuit } from "../generation/airfieldCircuit";
 import { ParkingGenerator, ParkingPicture } from "./ParkingGenerator";
@@ -49,7 +51,7 @@ import "../worldWorkspace.css";
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -399,7 +401,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
@@ -425,6 +427,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "home" && section === "Generate" && <><div className="ww-card-grid ww-samples">
           <WorldTile title="City grid" detail="4 or 9 blocks" onPress={()=>setPanel("city")}><CityPicture/></WorldTile>
           <WorldTile title="Alpine Circuit" detail="Mountain loop + garage" onPress={()=>setPanel("alpine")}><LandscapePicture scene="alpine"/></WorldTile>
+          <WorldTile title="Downtown Circuit" detail="Tunnel + basement garage" onPress={()=>setPanel("downtown")}><DowntownPicture/></WorldTile>
           <WorldTile title="Airfield Circuit" detail="Waterfront lap + rooftop" onPress={()=>setPanel("airfield")}><AirfieldPicture/></WorldTile>
           <WorldTile title="Parking Structure" detail="Spiral ramps · 2–7 levels" onPress={()=>setPanel("parking")}><ParkingPicture above={3} below={2}/></WorldTile>
           <WorldTile title="Summit Crossing" detail="Garage to mountains" onPress={()=>setPanel("pass")}><LandscapePicture scene="bridge"/></WorldTile>
@@ -489,6 +492,14 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "valley" && doc && <RiverValleyTools base={doc} enter={enter} done={()=>setPanel("home")} create={layout=>{
           void navigate(async()=>{
             await createWorldProject({name:layout.title,source:valleyMap(layout),layout,template:"river-valley-v1"});
+            return true;
+          });
+        }}/>}
+        {panel==="downtown" && doc && <DowntownGenerator create={recipe=>{
+          void navigate(async()=>{
+            const layout=downtownCircuit(recipe);
+            await createWorldProject({name:layout.title,source:lakeMap(layout,"Civic Center, Exchange tunnel and Market bends"),
+              layout,template:"downtown-"+recipe.seed+"-"+recipe.below+"-"+recipe.start});
             return true;
           });
         }}/>}

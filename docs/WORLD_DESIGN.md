@@ -139,6 +139,25 @@ World Builder and the room server fit independent panels along the same measured
 
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
+## Downtown Circuit
+
+**Generate → Downtown Circuit** previews an independent Free Drive project. **Basement** starts both cars on the lowest selected floor. Follow the up arrows around the open well, exit the Civic Center and turn right onto the straight. **Starting grid** places both cars before the checkered line. The street deck plus B1 gives 64 spaces. Adding B2 gives 96 and lowers the garage start to 8 m below the street.
+
+**Previous mix** and **Next mix** vary the footprints, heights and facades of 87 buildings across 12 editable districts. The seed appears beside the space count and in the project name. Each lot has its own stable ID. Streets, garage, park, lighting, sidewalks and crossings keep their placement. Generation uses reserved strips in this plan. It leaves existing projects and Harbor untouched.
+
+The preview measures 1.64 km along the centerline. The bound driving lane measures about 1.63 km. Follow Civic straight into the Exchange tunnel, then drive through the Market bends and along Hotel row. Two 120 m approaches descend and climb at less than 8% grade. The 96 m covered section runs 7.6 m below two surface streets. Twelve breakaway posts each power a pair of ceiling strips. Rain shelter follows the actual deck and tunnel ceiling.
+
+GPS can use the cross streets or the upper promenade. The lap requires every numbered perimeter piece and the start junction in order. Closing the tunnel removes the lap while the surface detour stays available. This is a driving route with an editor preview. It has no competition timer or race rewards.
+
+### Downtown checks
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-downtown.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_downtown -- --ignored
+```
+
+The server test requires Node 24. It imports the exported two-basement map into a room, sweeps the car in both directions, checks both garage departures, the B2 approach, the upper crossing loop, a surface detour and all 96 BRZ returns. Use a device drive to assess cockpit sight lines, steering feel, tire contact at speed and frame time.
+
 ## Airfield Circuit
 
 **Generate → Airfield Circuit** creates a separate waterfront Free Drive project. Choose a three-level garage with 96 spaces or a five-level garage with 160. **Rooftop** starts both cars in the aisle facing the spiral. Follow the down arrows to the green street level, leave the garage and turn right at the T junction. **Starting grid** places both cars behind the terminal gantry, facing the checkered line.

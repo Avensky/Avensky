@@ -59,6 +59,12 @@ If a new draft cannot be stored, creation keeps its name/form and leaves earlier
 
 World catalogs are generated from installed Rust assets by scripts/sync-world-builder-map.mjs. Do not hand-edit the generated maps.json. Add a matching schema-2 <map_id>_colliders.json, then dev auto-refreshes or build/redeploy production. metadata.name and metadata.description label the entry. Rust validates/discovers installed files on demand. A browser project does not add an installed source map. It can be tested or saved to an authorized world based on an installed environment through the existing editor workflow; publishing a new installed environment remains a separate source/build/deployment operation.
 
+## Downtown Circuit
+
+Open **Generate → Downtown Circuit**. Select **Basement** or **Starting grid**, then choose one or two basements below the street deck. Use **Previous mix** and **Next mix** to vary 87 buildings around the same roads. **Create separate project** keeps the original draft intact.
+
+Follow the up arrows and turn right out of the Civic Center. The dashed section on the preview passes below two streets. A closed tunnel disables the lap and leaves surface routes available for GPS. See [Downtown Circuit](../../../docs/WORLD_DESIGN.md#downtown-circuit) for distances and checks.
+
 ## Airfield Circuit
 
 Open **Generate → Airfield Circuit** and choose a rooftop or grid start. Change the airport garage between three and five floors. The orange marker follows the selected start and the blue section crosses the tidal inlet. **Create separate project** preserves the original map. Use **Lanes → Run test lap** to check the route after editing. See [Airfield Circuit](../../../docs/WORLD_DESIGN.md#airfield-circuit) for measurements, GPS behavior and the native clearance check.

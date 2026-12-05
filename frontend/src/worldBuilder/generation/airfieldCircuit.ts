@@ -1,3 +1,4 @@
+import { circuitGate } from "./circuitGate.ts";
 import { parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { airfieldScenery } from "./airfieldScenery.ts";
 import { fitBendJoints } from "./bendJoints.ts";
@@ -79,12 +80,7 @@ function course() {
   });
   const junction=colliderBox("airfield-junction","intersection",[0,-.3,-122],[12,.3,12],"#424749");
   const end=colliderBox("airfield-wall","garage-parapet",[0,0,-127.5],[12,1.05,.4],"#cc7752");
-  const gate=colliderBox("airfield-start","bay-stripe",[12,.046,-122],[9,.02,1.2],"#faf6e6",90,false);
-  gate.name="Airfield Circuit · start / finish";
-  gate.parts=[];
-  for(let row=0;row<2;row++) for(let k=0;k<16;k++)
-    gate.parts.push({shape:"box",position:[(k+.5)/16-.5,.5,row/2-.25],size:[1/16,1,.5],
-      color:(row+k)%2?"#fbf6e2":"#192329",solid:false});
+  const gate=circuitGate("airfield-start","Airfield Circuit");
   return [gate,junction,end,...roads,...rails,...supports];
 }
 
