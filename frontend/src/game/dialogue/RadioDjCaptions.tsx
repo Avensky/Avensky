@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useRadioStore } from "../../store/radio/radioStore";
+import { currentRating, useRadioStore } from "../../store/radio/radioStore";
 import { readBroadcast } from "./talkRadio";
 import { lifeKey } from "../social/harborLives";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -14,6 +14,7 @@ import { useHubQuestStore } from "../hub/hubQuestStore";
 import { useUriStore } from "../hub/uriPrologueStore";
 import { inSpanish, scheduledProgram } from "../../store/radio/schedule";
 import { REVIEW_ID } from "../../store/radio/review";
+import { requestSong, dedicationKind, type Dedication } from "../../store/radio/dedications";
 import "./dialogueSubtitle.css";
 
 export function RadioDjCaptions() {
@@ -71,14 +72,43 @@ function StationShow({ station, career }: { station: string; career: string }) {
     });
   }, [listening, station]);
 
-  const active = reaction ?? line;
+  // Leave a lead-in and a tail of uninterrupted music. Only the short
+  // dedication watches track changes, so normal shows keep their timers.
+  const [request, setRequest] = useState<Dedication | null>(null);
+  const sameSong = useRadioStore(s => !request || s.credits?.id === request.song);
+  const sameBond = useSocialStore(s => !request || (s.view?.relationships?.career === s.view?.profile.active_character_id
+    && dedicationKind(s.view?.relationships?.contacts[request.sender]) === request.kind));
+  useEffect(() => {
+    if (!visible || reaction || !sameSong || !sameBond) setRequest(null);
+  }, [visible, reaction, sameSong, sameBond]);
+
+  useEffect(() => {
+    if (!visible || reaction || !career || !line || line.text || line.ms < 26000 ||
+        station === "open-line" || station === "soft-landing") return;
+    const timer = window.setTimeout(() => {
+      const view = useSocialStore.getState().view;
+      const radio = useRadioStore.getState();
+      if (!view?.relationships || view.relationships.career !== view.profile.active_character_id ||
+          lifeKey(view.profile.id, view.relationships.career) !== career || radio.stationId !== station) return;
+      const cue = requestSong(career, view.relationships.contacts, radio.credits,
+        currentRating(radio.credits?.id)?.mine ?? 0, inSpanish(station));
+      if (cue) setRequest(cue);
+    }, 8500);
+    return () => window.clearTimeout(timer);
+  }, [career, station, line, visible, reaction]);
+
+  const active = reaction ?? (sameSong && sameBond ? request : null) ?? line;
   useEffect(() => {
     if (!visible) {
       if (!reaction) return;
       const expiry = window.setTimeout(() => setReaction(null), 30000);
       return () => window.clearTimeout(expiry);
     }
-    const advance = () => reaction ? setReaction(null) : setLine(program.next().value);
+    const advance = () => {
+      if (reaction) setReaction(null);
+      else if (request) setRequest(null);
+      else setLine(program.next().value);
+    };
     const ms = active?.ms ?? 600;
     let timer: number;
     const pause = active?.pause ?? 320;
@@ -92,12 +122,12 @@ function StationShow({ station, career }: { station: string; career: string }) {
       timer = window.setTimeout(advance, ms + 10000);
     }
     return () => { window.clearTimeout(timer); stop?.(); };
-  }, [visible, program, active, reaction, voices, station]);
+  }, [visible, program, active, reaction, request, voices, station]);
 
   if (!visible || !subtitles || !active?.text) return null;
   return <div className="dialogue-subtitle-region" data-dialogue-context="radio" title={active.segment || undefined} role="status" aria-atomic="true" lang={inSpanish(station) ? "es" : "en"}>
     <div className="dialogue-subtitle menu-panel-frame">
-      <span className="dialogue-subtitle-speaker">{name} · {active.speaker}</span>
+      <span className="dialogue-subtitle-speaker">{name} · {active.speaker}{active === request && " ♫ " + active.segment}</span>
       <span className="dialogue-subtitle-text">{active.text}</span>
     </div>
   </div>;

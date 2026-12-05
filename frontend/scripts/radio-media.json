@@ -490,5 +490,53 @@
     "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/udurNkXST34LyZ5LUj4gKYZ94dVKn6CTyehf2f2x.mp3",
     "sha256": "f37a4d90699c622bccc9fea93d696ce9791dbc9d77ed78226e04a398eed9d3f7",
     "bytes": 6726054
+  },
+  {
+    "file": "82korea-e67ca332ce32.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/zrXMY2KcNBSiOdk6f4l8hRvzAb5WbuJ0CnaNdnxA.bin",
+    "sha256": "e67ca332ce32c364011ab8d2f24baefccb1887529f0ec46e0774147293de9d52",
+    "bytes": 4943621
+  },
+  {
+    "file": "you-will-do-great-c350627b73ba.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/ZXtNX0sf2XqyHGYxAAYSS9uUNo4iteLRXQUqdiBM.bin",
+    "sha256": "c350627b73ba39981d9aad27345e17fd9f27001c44dad5e6f52e16597cffc068",
+    "bytes": 6272490
+  },
+  {
+    "file": "lao-ban-gapjil-fa8caa295674.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/Cax043dA0QpONPQ1wslk4pKwd1YcRIWWI7Y1AvFZ.mp3",
+    "sha256": "fa8caa2956748c0847380d46e81d11829ac4988ccd0582f01be0b9818a9667c1",
+    "bytes": 6046186
+  },
+  {
+    "file": "goodbye-starbucks-korea-852c68f84478.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/RKMPjH69AbDe9Kwoh5ngwvhYFirUgM9MUuVaitsV.mp3",
+    "sha256": "852c68f84478c85e23e448619c6a78af35820869d4a7932bf9e6da871c723373",
+    "bytes": 9098269
+  },
+  {
+    "file": "human-driver-c18150cd60ee.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/FeSVDEBTlWqIbmMVeKh94Lj3dPuN0HrfVK6STnBo.mp3",
+    "sha256": "c18150cd60eec211e3c6c71a797c830029ed5ea3d552df0b7ef224415a80a0b6",
+    "bytes": 6838379
+  },
+  {
+    "file": "sudden-hope-3ff2d8ae412f.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/0yezEd8nwcNGumvupu3whmatOV2FNMTDGCxAG24h.mp3",
+    "sha256": "3ff2d8ae412f1f95ec48a0bd63456d111a0d0be1b76f56ef7f2b933ddd62276d",
+    "bytes": 8605820
+  },
+  {
+    "file": "this-could-be-it-78131d63a9be.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/8x6CAyfOV7KaegJ9UcxJnF15W10MMo5Pe9JcpHFY.mp3",
+    "sha256": "78131d63a9beed4a46671670c1f02dc96e0e5344e38016f1c37165a037e1b12d",
+    "bytes": 3267451
+  },
+  {
+    "file": "troigo-contraband-a79c8821d80e.mp3",
+    "url": "https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/eLmARv2UaxjKPe6OoK1eHqgaKQNBJh5RtqX7BquL.mp3",
+    "sha256": "a79c8821d80e4f1cdec5079cdbacda0ba606dce3530b8df5ab9ec2e3616f7b24",
+    "bytes": 3747040
   }
 ]

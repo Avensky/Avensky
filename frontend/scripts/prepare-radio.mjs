@@ -34,7 +34,7 @@ export async function prepareRadio() {
         !entry.file.includes("-" + entry.sha256.slice(0, 12) + ".") ||
         !Number.isSafeInteger(entry.bytes) || entry.bytes < 1 ||
         (!maou.test(entry.url) && !/^radio-originals\/[a-z0-9-]+\.mp3$/.test(entry.url) &&
-         !/^https:\/\/(?:wsos\.app\/media\/music\/[a-z0-9-]+\.m4a|files\.freemusicarchive\.org\/storage-freemusicarchive-org\/tracks\/[A-Za-z0-9_./-]+\.mp3)$/.test(entry.url))) {
+         !/^https:\/\/(?:wsos\.app\/media\/music\/[a-z0-9-]+\.m4a|files\.freemusicarchive\.org\/storage-freemusicarchive-org\/tracks\/[A-Za-z0-9_./-]+\.(?:mp3|bin))$/.test(entry.url))) {
       throw new Error(`Invalid radio source: ${entry.file}`);
     }
   }

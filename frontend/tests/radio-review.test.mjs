@@ -91,7 +91,7 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     const assigned = api.radioStations.filter(s => s !== discovery)
       .flatMap(s => s.tracks.filter(t => t.id.startsWith("review-")).map(t => t.id));
     assert.deepEqual(assigned.sort(), discovery.tracks.map(t => t.id).sort());
-    assert.equal(new Set(api.radioStations.flatMap(s => s.tracks.map(t => t.id))).size, 978);
+    assert.equal(new Set(api.radioStations.flatMap(s => s.tracks.map(t => t.id))).size, 986);
     const perreo = api.radioStations.find(s => s.id === "perreo");
     const clip = perreo.tracks.find(t => t.title === "Velvet Perreo");
     const tune = api.tuneRadioStation(perreo.id, clip.id);
