@@ -104,6 +104,35 @@ function gesture(data, label) {
   return row;
 }
 
+// A timeout can disable an owner well before the gesture or immediately after
+// issuing its last fence. A later active admission proves a replacement owner.
+function motionWindow(limit, m, raw) {
+  const moves = raw.capture.events.filter(e => e.type === 'pointermove');
+  const start = moves[0]?.at, end = start + m.windowMs;
+  if (!Number.isFinite(start)) return { exposure: 'unverified' };
+  const delivered = moves.filter(e => e.at >= start && e.at <= end);
+  const last = moves.at(-1);
+  const window = limit.samples.filter(s => s.at >= start && s.at <= end);
+  const eligible = window.filter(s => s.eligible);
+  const failures = limit.failures.filter(f => f.at >= start && f.at <= end);
+  const result = { exposure: 'unverified', attempts: window.length, eligible: eligible.length,
+    skipped: eligible.filter(s => !s.submitted).length, fallbackAttempts: eligible.filter(s => s.reason === 'fail-open').length,
+    failures: failures.length, movesInWindow: delivered.length, lastMoveVsEndMs: last.at - end,
+    fullDistanceInWindow: delivered.some(e => Math.abs(e.x - (raw.point.x + m.settings.dx)) < 1) };
+  if (!eligible.length || raw.capture.end < end || (limit.droppedSamples && limit.samples[0]?.at > start) ||
+      eligible.some(s => s.scene !== m.scene || s.camera !== m.camera)) return result;
+  const active = s => s.submitted ? ['ready', 'transition', 'observed-pending'].includes(s.reason) : s.reason === 'pending';
+  if (eligible.some(s => !active(s) && s.reason !== 'fail-open')) return result;
+  const priorFailure = limit.failures.filter(f => f.at < start).at(-1);
+  const wasDisabled = priorFailure && !limit.samples.some(s => s.at > priorFailure.at && s.at < start &&
+    s.eligible && s.scene === m.scene && s.camera === m.camera && active(s));
+  const hasActive = eligible.some(active);
+  if (hasActive && (wasDisabled || failures.length || result.fallbackAttempts)) result.exposure = 'mixed';
+  else if (!hasActive) result.exposure = 'fallback-only';
+  else result.exposure = 'active';
+  return result;
+}
+
 export function compareFrameLimit(reports) {
   assert.equal(reports.length, modes.length, 'Pass six reports in plain, observe, limit, limit, observe, plain order');
   const scenes = new Set(), motionHomes = new Map(), runs = [];
@@ -150,7 +179,8 @@ export function compareFrameLimit(reports) {
       assert.deepEqual(m.settings, motion.settings, 'Continuous motion schedule changed');
       assert(m.attemptedMoves === motion.settings.steps && m.windowMs === motion.settings.windowMs,
         'Continuous motion attempt count or time window changed');
-      return { ...m, comparable: m.status === 'measured' && m.feedbackComplete && m.fullDistanceDelivered && m.heldWindow && m.tickAdvance > 0 };
+      const window = motionWindow(data.frameLimit, m, raw);
+      return { ...m, window, comparable: window.exposure === 'active' && m.status === 'measured' && m.feedbackComplete && m.fullDistanceDelivered && m.heldWindow && m.tickAdvance > 0 };
     });
     runs.push({ mode, repetition: index < 3 ? 1 : 2, limiter, single, continuous });
   }
@@ -189,10 +219,13 @@ export function frameLimitTable({ productionBase, runs, coldPairs }) {
     '| ---: | ---: | ---: | ---: | ---: | --- |');
   for (const p of coldPairs) add([p.repetition, ...[p.nativeVsPlainMs, p.nativeVsObserveMs, p.domVsPlainMs, p.domVsObserveMs]
     .map(delta => Number.isFinite(delta) ? delta.toFixed(1) : null), p.admissionAtChange]);
-  lines.push('', '| Mode / run | Motion | Result | Delivered / attempted moves | Host / DOM move spans | Submitted / matched frames | Missing / ambiguous feedback | Presented updates | Longest gap | Travel (rad) | Simulation ticks |',
-    '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  lines.push('', '| Mode / run | Motion | Result | Window exposure | Attempts / eligible / withheld | Moves in window / delivered / attempted | Last move vs window end | Host / DOM move spans | Submitted / matched frames | Missing / ambiguous feedback | Presented updates | Longest gap | Travel (rad) | Simulation ticks |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const r of runs) for (const m of r.continuous) add([runName(r), m.label, m.status,
-    count(m.deliveredMoves) ? m.deliveredMoves + ' / ' + m.attemptedMoves : null,
+    m.window?.exposure ?? 'unverified',
+    count(m.window?.attempts) ? [m.window.attempts, m.window.eligible, m.window.skipped].join(' / ') : null,
+    count(m.deliveredMoves) ? [m.window?.movesInWindow ?? '—', m.deliveredMoves, m.attemptedMoves].join(' / ') : null,
+    Number.isFinite(m.window?.lastMoveVsEndMs) ? m.window.lastMoveVsEndMs.toFixed(1) : null,
     ms(m.hostMoveSpanMs) + ' / ' + ms(m.domMoveSpanMs),
     count(m.submittedFrames) ? m.submittedFrames + ' / ' + m.matchedFrames : null,
     count(m.missingFeedback) ? m.missingFeedback + ' / ' + m.ambiguousPresentations : null,
@@ -201,7 +234,7 @@ export function frameLimitTable({ productionBase, runs, coldPairs }) {
   lines.push('', 'The fully presented originating main frame matched ' + singles.filter(t => t.status === 'presented').length + ' of ' + singles.length +
     ' single swipes. Blink feedback alone matched ' + singles.filter(t => t.status === 'blink-feedback-only').length +
     '. Native generation through verified originating-frame feedback was available for ' + singles.filter(t => t.status === 'presented' && nonnegative(t.generationToFeedbackMs)).length +
-    '. Continuous motion yielded ' + motions.filter(m => m.comparable).length + ' of ' + motions.length + ' windows with complete input, presentation feedback and advancing simulation.',
+    '. Continuous motion yielded ' + motions.filter(m => m.comparable).length + ' of ' + motions.length + ' windows with the requested admission mode active, complete input and feedback, and advancing simulation. A positive last-move offset means the final DOM move arrived after the scored window.',
     '', 'The host move round trip covers command acknowledgement and can overlap browser work. Native generation and presentation share the Chromium trace clock. Incomplete feedback limits cadence interpretation. Compare each repetition against both controls and check camera travel and simulation progression alongside latency.');
   return lines.join('\n');
 }

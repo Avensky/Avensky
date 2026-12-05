@@ -23,10 +23,10 @@ function fixture() {
     }));
     const limited = mode === 'limit', instrumented = mode !== 'plain';
     const samples = trials.flatMap(t => [
-      ...(limited ? [{ scene, camera, submitted: false, at: t.firstMoveAt + 1 }] : []),
-      { scene, camera, render: t.firstChangedFrame, submitted: true, at: t.firstMoveAt + 4, reason: 'ready' },
+      ...(limited ? [{ scene, camera, eligible: true, reason: 'pending', submitted: false, at: t.firstMoveAt + 1 }] : []),
+      { scene, camera, eligible: true, render: t.firstChangedFrame, submitted: true, at: t.firstMoveAt + 4, reason: 'ready' },
     ]);
-    const settings = { windowMs: 3000, steps: 16 };
+    const settings = { windowMs: 3000, steps: 16, dx: 96 };
     const motionLabels = ['motion-wreck', 'motion-healthy'];
     return {
       source: { frameLimitObserver: digest, frameLimitMotion: digest, framePipelineAnalysis: digest, roads: Array(6).fill(digest),
@@ -40,7 +40,8 @@ function fixture() {
       trials, captures, frameLimit: { mode, attempts: samples.length, submitted: 3, skipped: limited ? 3 : 0, pending: 0, maxFenceAgeMs: 1000,
         samples, droppedSamples: 0, failures: [], counters: { eligible: samples.length, protected: 1, issued: instrumented ? 3 : 0,
           polls: instrumented ? 3 : 0, timeouts: limited ? 3 : 0, failOpen: 0 } },
-      frameLimitMotionCapture: motionLabels.map(label => ({ label, rest: { frames: [{ ...home, bearing: 0 }] } })),
+      frameLimitMotionCapture: motionLabels.map(label => ({ label, point, rest: { frames: [{ ...home, bearing: 0 }] },
+        capture: { end: 3500, events: [{ type: 'pointermove', at: 0, x: point.x + 8 }, { type: 'pointermove', at: 3020, x: point.x + 96 }] } })),
       presentation: {
         cases: trials.map(t => ({ ...t, frameId: t.label + '-id', status: 'matched-browser-frame',
           moveToBrowserPresentationMs: limited ? 104 : 204, renderMarkToPresentationMs: limited ? 100 : 200 })),
@@ -123,4 +124,32 @@ test('preserves Blink-only feedback and excludes it or failed-open submissions f
   assert.equal(r.runs[2].single[0].domToFeedbackMs, 104);
   assert.equal(r.runs[3].single[0].admissionAtChange, 'fail-open');
   assert.deepEqual(r.coldPairs.map(p => p.nativeVsPlainMs), [null, null]);
+});
+
+test('motion windows exclude fallback-only, mixed, and uncertain treatment, and report late final moves', () => {
+  const d = fixture(), limited = d[2], probe = limited.frameLimit;
+  // Fallback is active before the first scored move and no active owner resumes.
+  probe.failures = [{ at: -20, reason: 'fence-age-limit' }];
+  for (const sample of probe.samples) { sample.reason = 'fail-open'; sample.submitted = true; }
+  probe.submitted = probe.attempts; probe.skipped = 0;
+  let m = compareFrameLimit(d).runs[2].continuous[0];
+  assert.equal(m.window.exposure, 'fallback-only');
+  assert.equal(m.comparable, false);
+  assert.equal(m.window.movesInWindow, 1);
+  assert.equal(m.window.lastMoveVsEndMs, 20);
+  assert.equal(m.window.fullDistanceInWindow, false);
+  probe.samples.at(-1).reason = 'ready';
+  m = compareFrameLimit(d).runs[2].continuous[0];
+  assert.equal(m.window.exposure, 'mixed');
+  assert.equal(m.comparable, false);
+  // If a rebound owner was already active before contact, it qualifies.
+  for (const sample of probe.samples) sample.reason = 'ready';
+  probe.samples[0].at = -5;
+  assert.equal(compareFrameLimit(d).runs[2].continuous[0].window.exposure, 'active');
+  probe.failures.push({ at: 2990, reason: 'fence-submit-error' });
+  assert.equal(compareFrameLimit(d).runs[2].continuous[0].window.exposure, 'mixed');
+  probe.droppedSamples = 1; probe.attempts++; probe.submitted++; probe.samples[0].at = 5;
+  m = compareFrameLimit(d).runs[2].continuous[0];
+  assert.equal(m.window.exposure, 'unverified');
+  assert.equal(m.comparable, false);
 });
