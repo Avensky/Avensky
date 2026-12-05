@@ -4,7 +4,7 @@
 
 Choose **Generate → Regional Drive** and create a separate project. Select **Apply & Test Drive**, open the full map and press **Trails**. Each press selects the next destination. On a controller, move down from the lower edge of the map to focus the control. The same destination appears on the dashboard. Gold lines trace the unpaved loop. Each name appears near its midpoint when navigation is idle.
 
-Turn east from Exchange Avenue onto **Bluff Dirt Trail**. Follow the ridge to **Shoreline Drive**, round the bay and return through **Sand Dunes**. Both mouths meet the pavement. The main 7.14 km timed tour stays on the road. The coastal detour is optional. Its three eight-metre strips provide their own ground contact. The water sheet is visual only.
+Turn east from Exchange Avenue onto **Bluff Dirt Trail**. Follow the ridge to **Shoreline Drive**, round the bay and return through **Sand Dunes**. Both mouths meet the pavement. The main 7.14 km timed tour stays on the road. The coastal detour is optional. Its three eight-metre strips provide their own ground contact. The water reaches the runway and downtown banks at the harbor water level. It has no solid driving surface.
 
 In the editor, a trail is a solid dirt or sand grid with three columns and the trail flag. Generic terrain stays off GPS. When the middle segment closes, its stop drops from the list. A selected stop can show **NO ROUTE** until a path is available. Check that rerouting respects the closed segment and that clearing GPS restores the map.
 

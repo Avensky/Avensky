@@ -4,6 +4,7 @@ import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocumen
 import { terrainIndices, validateTerrain } from "../src/worldBuilder/document/terrainGrid.ts";
 import { regionalDrive, regionalMap } from "../src/worldBuilder/generation/regionalDrive.ts";
 import { districtDetail } from "../src/worldBuilder/generation/regionDetail.ts";
+import { waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { distance, interpolate } from "../src/navigation/lanes/drivingLanes.ts";
 import { liveDrivingMap, liveCircuit, trailStops } from "../src/navigation/lanes/liveDrivingMap.ts";
@@ -19,7 +20,7 @@ const metres=path=>path.slice(1).reduce((n,p,i)=>n+distance(path[i],p),0);
 
 test("The packed coast has upward faces, supported lanes and no hidden road through the dunes",()=>{
   const surfaces=objects.filter(o=>o.terrain && (o.id.startsWith("coast-") || o.terrain.trail));
-  assert.equal(surfaces.length,8);
+  assert.equal(surfaces.length,10);
   for(const {terrain:grid,id} of surfaces) {
     const idx=terrainIndices(grid);
     for(let i=0;i<idx.length;i+=3){
@@ -47,6 +48,19 @@ test("The packed coast has upward faces, supported lanes and no hidden road thro
   assert.deepEqual(districtDetail("coast",trails),[]);
   for (const change of [{surface:"firm"},{columns:1},{trail:"true"}])
     assert.throws(()=>validateTerrain({...trails[0].terrain,...change}));
+});
+
+test("The bay wraps around both banks without a gap at the city or runway",()=>{
+  const height=landSurvey(objects.filter(o=>o.id.startsWith("coast-")));
+  for(const z of [-508,-214]){
+    for(let x=377;x<=413;x+=2){
+      const a=height(x,z-.01), b=height(x,z+.01);
+      assert.ok(Math.abs(a-b)<.015, `Bank seam at ${x}, ${z}: ${a} vs ${b}`);
+    }
+  }
+  for(let z=-1237;z<186;z+=3)assert.equal(waterSurfaceAt(objects,440,z),-1.55);
+  for(const z of [-800,-501,-330,-185,90])assert.equal(waterSurfaceAt(objects,700,z),-1.55);
+  assert.equal(waterSurfaceAt(objects,0,-330),null);
 });
 
 test("GPS routes in from either end, preserves the main lap and reports arrival from both sides",()=>{

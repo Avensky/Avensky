@@ -120,7 +120,9 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean): 
         + vec2(drift * 1.4 + clump * .48, clump * .59 + drift * 1.4));
       float fissure = landNoise(mat2(.115, .072, -.072, .115) * p.xz
         + vec2(p.y * .058 + clump * .48, p.y * .073 + drift * .7));
-      float grain = landNoise(mat2(.43, .31, -.31, .43) * p.xz + vec2(p.y * .36, clump * .55));
+      // Break up repeated rows of grain when grazing the road at wheel height.
+      vec2 warp = vec2(clump * 2.1 + fissure, drift * 3.7 - strata * 1.6);
+      float grain = landNoise(mat2(.43, .31, -.31, .43) * p.xz + vec2(p.y * .36, clump * .55) + warp);
       grain = grain * .74 + fissure * .36;
       float slope = 1. - abs(dot(normal, viewMatrix[1].xyz));
       float highland = smoothstep(32., 158., p.y + drift * 148.);
