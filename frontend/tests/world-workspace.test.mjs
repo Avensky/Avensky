@@ -273,6 +273,18 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       }
       await click(named("Connect")); await click(tile("Road Rails"));
       assert.ok(named("Install Road Fence Kit"));
+      assert.equal(named("Rebuild Rails").getAttribute("aria-disabled"), "true");
+      const legacy=structuredClone(before);
+      const edge=legacy.objects.find(o=>o.id==="overlook-north-edge");
+      Object.assign(edge,{piece:"overlook-parapet",color:"#99a6a8",size:[.4,.85,24]});
+      await act(async()=>layout.setState({doc:legacy}));
+      await click(named("Rebuild Rails"));
+      assert.deepEqual(layout.getState().doc,before);
+      assert.equal(layout.getState().past.at(-1),legacy);
+      await click(named("Undo"));
+      assert.deepEqual(layout.getState().doc,legacy);
+      await click(named("Redo"));
+      assert.deepEqual(layout.getState().doc,before);
       await click(tile("Outside bend")); await click(named("Place Here"));
       assert.equal(layout.getState().doc.objects.at(-1).piece,"rail-bend-a");
       await click(named("Undo"));

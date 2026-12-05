@@ -80,7 +80,9 @@ Run `node --test tests/world-parcels.test.mjs tests/world-workspace.test.mjs` fr
 
 ## Regional Drive
 
-**Generate → Regional Drive** joins the Downtown, Airfield and Alpine road networks in one new project. Pick any of the three starts. **Load local GLB** optionally selects a measured Exchange Avenue block for this tab. Review **Inset walls** at street level and switch back with **Remove model**. A project save contains only the shared layout and approximate building volumes. See [Regional Drive](../../../docs/WORLD_DESIGN.md#regional-drive) for the route, detail distances and acceptance checks.
+See [Regional Drive and older worlds](../../../docs/REGIONAL_TRAILS.md) for the trail GPS, rail rebuild and driving checks.
+
+**Generate → Regional Drive** joins the Downtown, Airfield and Alpine road networks in one new project. Pick any of the three starts. Follow the gold links for the 7.14 km tour or take the dotted coastal loop. Each district has 64 return bays across two garage levels. **Load local GLB** optionally selects a measured Exchange Avenue block for this tab. Review **Inset walls** at street level and switch back with **Remove model**. A project save contains only the shared layout and approximate building volumes. See [Regional Drive](../../../docs/WORLD_DESIGN.md#regional-drive) for the route, detail distances and acceptance checks.
 
 ## Downtown Circuit
 

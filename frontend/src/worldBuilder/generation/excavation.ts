@@ -7,6 +7,9 @@ export type RouteKind = 'road' | 'tunnel' | 'underpass' | 'canal' | 'canal-tunne
 export type RouteOptions = {
   kind: RouteKind; points: V3[]; width: number; height: number; depth: number;
   shoulder?: number; resolution: number; rails: boolean; waterfall: boolean;
+  /** Auto Road rebuilds terrain-grid caps over an open cut. Keep solid rock
+   * above the bore and add the normal lining only along these chords. */
+  tunnelSpans?: ReadonlySet<number>;
 };
 export const SEGMENT_PRESETS = { standard: 24, long: 48, extended: 72 } as const;
 export const isExcavatable = (o: LayoutObject) => o.piece.startsWith('mountain-') && !o.piece.includes('waterfall');
@@ -170,11 +173,12 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
   const canal = kind === 'canal' || kind === 'canal-tunnel', covered = ['tunnel', 'underpass', 'canal-tunnel','trolley-tunnel'].includes(kind);
   if (canal && (doc.ground !== false || doc.base !== 'replace' || doc.repeat !== false))
     throw Error('Canal excavation needs a finite standalone layout with Support ground off; the global floor would block the channel');
+  const enclosed = (i: number) => covered || (kind === 'road' && options.tunnelSpans?.has(i));
   const y = points[0][1], floor = canal ? y - depth : y;
   // Includes the outside lining, so terrain never pokes through a wall or roof.
   const wallOffset = width / 2 / Math.cos(Math.PI / 6) + .7;
   const radius = wallOffset + .8;
-  const cuts = points.slice(1).map((b, i) => ({ a: points[i], b, radius, bottom: Math.min(points[i][1],b[1]) - (canal ? depth : 0) - (Math.abs(b[1]-points[i][1])>.001 ? 1.5 : .5), top: covered ? Math.max(points[i][1],b[1]) + height + (Math.abs(b[1]-points[i][1])>.001 ? 2 : 1) : 100001 }));
+  const cuts = points.slice(1).map((b, i) => ({ a: points[i], b, radius, bottom: Math.min(points[i][1],b[1]) - (canal ? depth : 0) - (Math.abs(b[1]-points[i][1])>.001 ? 1.5 : .5), top: enclosed(i) ? Math.max(points[i][1],b[1]) + height + (Math.abs(b[1]-points[i][1])>.001 ? 2 : 1) : 100001 }));
   const terrain = kind === 'road' || kind === 'tunnel' || kind === 'underpass'
     ? cutRoadTerrain(doc.objects, points, wallOffset + .3, floorOverlap(width)/2, height, covered)
     : undefined;
@@ -208,18 +212,18 @@ export function excavateRoute(doc: WorldLayout, options: RouteOptions) {
       }
       generated.push(o); return o;
     };
-    const trolley = kind.startsWith('trolley');
+    const trolley = kind.startsWith('trolley'), lined = enclosed(i);
     put('floor', canal ? 'excavated-canal-bed' : trolley ? 'trolley-track' : 'excavated-road', floor - .5, [2 * (wallOffset + .3), .5, span + extension], canal ? '#655f52' : '#414b54');
     if (trolley) for (const side of [-1,1]) {
       put(side<0?'rail-left':'rail-right', 'trolley-rail', floor, [.075,.09,span+.04], '#a6a9a6', side*.7175, false);
     }
     if (canal) put('water', 'excavated-water', y - depth, [width, depth, span + extension], '#2b7187', 0, false);
-    if (covered || canal || options.rails) for (const side of [-1, 1]) {
-      const wall = put(`wall-${side < 0 ? 'left' : 'right'}`, covered || canal ? 'excavated-retaining-wall' : 'highway-guardrail', floor,
-        [.6, covered ? height + y - floor : canal ? depth + .8 : 1.05, span + .18], '#929a9c', side * wallOffset);
-      if (!covered && !canal) wall.destruction = { enabled: true, hp: 5, smallArms: 1, cannon: 1, bomb: 1, rubble: 'clear' };
+    if (lined || canal || options.rails) for (const side of [-1, 1]) {
+      const wall = put(`wall-${side < 0 ? 'left' : 'right'}`, lined || canal ? 'excavated-retaining-wall' : 'highway-guardrail', floor,
+        [.6, lined ? height + y - floor : canal ? depth + .8 : 1.05, span + .18], '#929a9c', side * wallOffset);
+      if (!lined && !canal) wall.destruction = { enabled: true, hp: 5, smallArms: 1, cannon: 1, bomb: 1, rubble: 'clear' };
     }
-    if (covered) put('roof', 'excavated-tunnel-roof', y + height, [2 * (wallOffset + .3), .6, span + extension], '#787f83');
+    if (lined) put('roof', 'excavated-tunnel-roof', y + height, [2 * (wallOffset + .3), .6, span + extension], '#787f83');
     clearance.push(colliderBox(`${prefix}-${i}-clearance`, 'excavation-guide', [x, Math.min(a[1],b[1])-(canal?depth:0), z], [width, height + y - floor + Math.abs(b[1]-a[1]), span], '#42d6d0', yaw, false));
   });
   if (options.waterfall) {

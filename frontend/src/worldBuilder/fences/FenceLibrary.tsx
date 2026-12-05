@@ -1,15 +1,46 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Vector3, type BufferGeometry } from "three";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { Piece } from "../document/layoutDocument";
 import { useEditorPreferences } from "../state/editorPreferences";
+import { livePieceLimit } from "../generation/landscapePlacement";
+import { useLayoutStore } from "../state/layoutStore";
+import { rebuildRails } from "./rebuildRails";
 import { changeFenceKit, useFenceKit, useFenceStatus } from "./privateKit";
+
+function RebuildRails() {
+  const doc=useLayoutStore(s=>s.doc);
+  const {plan,note}=useMemo(()=>{
+    if (!doc) return {plan:null,note:"Open a world to check its rails."};
+    try {
+      const next=rebuildRails(doc);
+      if (!next.runs && !next.removed) return {plan:null,note:"No eligible legacy rails in this world."};
+      const actions=[
+        next.runs && `Fit ${next.panels} breakable panels across ${next.runs} runs`,
+        next.removed && `Remove ${next.removed} overlapping bridge runs`,
+      ].filter(Boolean);
+      const warning=next.doc.objects.length>livePieceLimit ?
+        ` This draft will have ${next.doc.objects.length} pieces, above the live limit of ${livePieceLimit}.` : "";
+      return {plan:next,note:actions.join(". ")+". Applies to the whole world in one undo step."+warning};
+    } catch (error) {
+      return {plan:null,note:error instanceof Error ? error.message : "Cannot fit rails in this layout."};
+    }
+  },[doc]);
+  return <>
+    <WorldButton disabled={!plan} onPress={()=>{
+      const state=useLayoutStore.getState();
+      if (plan && state.doc===doc) state.commit(plan.doc,"Rails rebuilt. Undo restores the previous barriers.");
+    }}>Rebuild Rails</WorldButton>
+    <p className="ww-note" role="status">{note}</p>
+  </>;
+}
 
 export function FenceInstaller() {
   const input=useRef<HTMLInputElement>(null);
   const kit=useFenceKit(), {busy,error}=useFenceStatus();
   const low=useEditorPreferences(s=>s.detail==="low");
   return <>
+    <RebuildRails/>
     <input hidden ref={input} type="file" accept=".zip" aria-label="Road fence archive" onChange={e=>{
       const file=e.target.files?.[0];
       e.target.value="";

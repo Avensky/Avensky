@@ -84,6 +84,7 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     pose.setState({x:0,z:0,yaw:0});
     nav.getState().setDestination({x:100,z:0});
    });
+   assert.equal(document.querySelector('[data-map-trails]'),null);
    const path=()=>document.querySelector('.gps-map polyline')?.getAttribute('points')??null;
    assert.equal(path(),'0,0 100,0');
    await act(async()=>pose.setState({yaw:90}));assert.equal(path(),'0,0 100,0');
@@ -96,12 +97,68 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     window.setInterval=oldInterval;
    }
   });
+  await t.test('Regional Drive cycles the three trail stops and shares the GPS route with the dash',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {useNavigationStore:nav}=await load('store/world/navigationStore.ts');
+   const {regionalDrive,regionalMap}=await load('worldBuilder/generation/regionalDrive.ts');
+   const {ConsoleNavigationGlance}=await load('ui/Minimap/Minimap.tsx');
+   const layout=regionalDrive("downtown"),map=regionalMap(layout);
+   const {position:[x,y,z],yaw}=layout.spawns[0],previous=pose.getState();
+   const stops=[['trail-bluff','Bluff Dirt Trail'],['trail-dunes','Sand Dunes'],['trail-shore','Shoreline Drive']];
+   const full=selector=>document.querySelector('.map-full '+selector);
+   const dash=selector=>document.querySelector('.console-navigation-glance '+selector);
+   const oldInterval=window.setInterval;window.setInterval=()=>0;
+   try {
+    await act(async()=>{
+     world.setState({map});
+     root.render(h('div',null,h(Minimap,{forceExpanded:true}),h(ConsoleNavigationGlance)));
+    });
+    await act(async()=>pose.setState({x,y,z,yaw}));
+    assert.equal(full('[data-map-trails]').textContent,'Trails');
+    assert.equal(dash('[data-map-trails]'),null);
+    assert.equal(full('.gps-status').textContent,'TRAILS · DIRT & SAND');
+    const markers=[...document.querySelectorAll('.map-full .gps-map circle title')];
+    const circuit=full('[aria-label="Show Regional Drive"]');
+    await act(async()=>circuit.click());
+    assert.equal(circuit.getAttribute('aria-pressed'),'true');
+    for(const [id,name] of [...stops,stops[0]]){
+     const button=full('[data-map-trails]');
+     assert.equal(button.getAttribute('aria-label'),'Route to '+name);
+     await act(async()=>button.click());
+     assert.equal(circuit.getAttribute('aria-pressed'),'false');
+     const dest=nav.getState().destination;
+     assert.equal(dest.trailId,id);
+     const marker=markers.find(t=>t.textContent===name).parentNode;
+     assert.deepEqual([dest.x,dest.z],['cx','cy'].map(k=>Number(marker.getAttribute(k))));
+     const route=full('.gps-map polyline').getAttribute('points');
+     const [left,top,width,depth]=full('.gps-map').getAttribute('viewBox').split(' ').map(Number);
+     for(const pair of route.split(' ')){
+      const [a,b]=pair.split(',').map(Number);
+      assert(a>=left && a<=left+width && b>=top && b<=top+depth,'full map frames every turn');
+     }
+     assert.equal(dash('.gps-map').getAttribute('viewBox').split(' ')[2],'600');
+     const [u,v]=route.split(' ').at(-1).split(',').map(Number);
+     assert(Math.hypot(u-dest.x,v-dest.z)<4,name+' reaches the marked stop');
+     assert.equal(dash('.gps-map polyline').getAttribute('points'),route);
+     assert(full('.gps-status').textContent.startsWith(name+' · '));
+     assert.equal(dash('.gps-status').textContent,full('.gps-status').textContent);
+    }
+    await act(async()=>full('[aria-label="Clear GPS destination"]').click());
+    assert.equal(nav.getState().destination,null);
+    assert.equal(document.querySelector('.gps-map polyline'),null);
+    assert.equal(full('[data-map-trails]').getAttribute('aria-label'),'Route to Bluff Dirt Trail');
+   } finally {
+    await act(async()=>{root.render(null);world.setState({map:null});nav.getState().setDestination(null);pose.setState(previous);});
+    window.setInterval=oldInterval;
+   }
+  });
   await t.test('the expanded Alpine overlay fits every bend and leaves driver zoom intact',async()=>{
    const {useWorldStore:world}=await load('store/world/worldStore.ts');
    const {alpineCircuit}=await load('worldBuilder/generation/alpineCircuit.ts');
    const layout=alpineCircuit({seed:41,levels:2,biome:"forest",flicker:false});
    const map={map_id:layout.map_id,authored_layout:layout,collider_chunks:[]};
    await act(async()=>{world.setState({map});root.render(h(Minimap,{forceExpanded:true}));});
+   assert.equal(document.querySelector('[data-map-trails]'),null);
    const button=document.querySelector('[aria-label="Show Alpine Circuit"]');
    const view=()=>document.querySelector('.gps-map').getAttribute('viewBox').split(' ').map(Number);
    const original=view();

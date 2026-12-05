@@ -50,14 +50,14 @@ export function bend(s:Approach,e:Approach,offset:number,reverse=false) {
 
 // Clip each span to rotated water footprints expanded by the deck half-width.
 // Check every overlapping region, including narrow canals between sample points.
-export function waterCheck(water:LayoutObject[]) {
+export function waterCheck(water:LayoutObject[],halfWidth=4.5) {
   const regions=water.map(o=>{
     const angle=o.yaw*Math.PI/180;
-    const radius=Math.hypot(o.size[0],o.size[2])/2+7;
+    const radius=Math.hypot(o.size[0]/2+halfWidth,o.size[2]/2+halfWidth);
     return {radius,x:o.position[0],z:o.position[2],level:o.position[1]+o.size[1],
-      c:Math.cos(angle),s:Math.sin(angle),w:o.size[0]/2+4.5,h:o.size[2]/2+4.5};
+      c:Math.cos(angle),s:Math.sin(angle),w:o.size[0]/2+halfWidth,h:o.size[2]/2+halfWidth};
   });
-  return (a:V3,b:V3)=>{
+  return (a:V3,b:V3,visit?:(t:number,level:number)=>void)=>{
     const intervals:[number,number][]=[];
     for(const {x,z,c,s,w,h,level,radius} of regions) {
       if(x<Math.min(a[0],b[0])-radius || x>Math.max(a[0],b[0])+radius ||
@@ -73,6 +73,7 @@ export function waterCheck(water:LayoutObject[]) {
          !clip(s*(a[0]-x)+c*(a[2]-z),s*(b[0]-x)+c*(b[2]-z),h)) continue;
       const rise=b[1]-a[1];
       if(a[1]+Math.min(start*rise,end*rise)<level+2) return Infinity;
+      visit?.((start+end)/2,level);
       intervals.push([start,end]);
     }
     // Adjacent lake strips and the underlying ocean may overlap.

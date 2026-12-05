@@ -28,6 +28,8 @@ test("every grade fits the saved bed, girder, bank and lane geometry in one edit
     near(at("crossing-girder-1").position[1]-sea,airDraft+4);
     assert.equal(bridgePath(objects).length,11);
     assert.equal(transitSlots(objects).filter(s=>s.family==="Bore").length,24);
+    assert.deepEqual(transitSlots(objects).filter(s=>s.node==="Pier").map(s=>s.item.id),
+      objects.filter(o=>o.piece==="viaduct-pier").map(o=>o.id));
     for(const side of [-1,1]){
       for(const z of [-620,620])for(const end of [-94,94])near(waterSurfaceAt(objects,side*18.34,z+end),sea);
       assert.ok(objects.filter(o=>o.piece==="viaduct-pier").every(o=>Math.abs(o.position[0])-o.size[0]/2>32));

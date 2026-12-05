@@ -1,4 +1,5 @@
-import { emptyLayout, parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { rebuildRails } from "../fences/rebuildRails.ts";
+import { emptyLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox, excavateRoute } from "./excavation.ts";
@@ -173,9 +174,9 @@ function parkingLayout(recipe:ParkingRecipe):WorldLayout {
   const {above,below}=recipe;
   const levels=Array.from({length:above+below},(_,i)=>deck(i-below,recipe));
   const areas=[{id:"park-site",name:"Street and courtyard",items:grounds(recipe)},...levels];
-  return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Spiral Plaza · "+(above+below)+" levels",
+  return rebuildRails({...emptyLayout(COASTAL_MAP_ID),title:"Spiral Plaza · "+(above+below)+" levels",
     ground:false,repeat:false,objects:areas.flatMap(d=>d.items),
     groups:[{id:"site",name:"Spiral Plaza",kind:"district",parentId:null,objectIds:[]},
-      ...areas.map(({id,name,items})=>({id,name,kind:"block",parentId:"site",objectIds:items.map(o=>o.id)}))],
-    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[-1.8,0,-90-i*12],yaw:0}))});
+      ...areas.map(({id,name,items})=>({id,name,kind:"block" as const,parentId:"site",objectIds:items.map(o=>o.id)}))],
+    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[-1.8,0,-90-i*12],yaw:0}))}).doc;
 }

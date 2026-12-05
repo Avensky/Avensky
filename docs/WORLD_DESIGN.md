@@ -162,9 +162,11 @@ The detailed meshes follow their units when moved, rotated or scaled. At most tw
 
 ## Regional Drive
 
-Choose **Generate → Regional Drive** and start at Downtown, Airfield or Alpine. The project has a single fixed cell, an editable street and basement garage with 64 bays, and a continuous 7.31 km itinerary. The checkered line on Civic straight starts the tour. Pass through Exchange tunnel and Market bends, turn onto Ridge Parkway at Hotel row, complete Alpine and retrace the parkway. Take Exchange Avenue from the Civic Center junction, drive the Airfield circuit and come back to the line. Each approach has two directions. A link closure isolates that destination and suspends the tour.
+Choose **Generate → Regional Drive** and start at Downtown, Airfield or Alpine. Cross the checkered line on Civic straight to begin the 7.14 km tour. Drive through Exchange tunnel and the Market bends, then turn onto Ridge Parkway at Hotel row. Complete the Alpine circuit, follow Sound Viaduct around the bay and drive the Airfield circuit. Exchange Avenue brings you back to the line. A single connector closure suspends the timed tour while GPS can route through the third district. Earlier saves retain their out-and-back course.
 
-The generator keeps the three existing alignments. It opens the former Alpine pit exit and airport junction, grades the eastern mountain approach, clears buildings from both paths and inserts the two connecting roads. It uses compact regional variants of the three standalone projects. Only Downtown retains its parking structure. The original projects remain independent.
+Each district has a two-level garage with 64 return bays. Downtown includes its basement. Airfield and Alpine have upper decks. The 192 bays use separate IDs so a reserved return places the car on the correct floor. The optional trail loop east of Exchange Avenue links Bluff Dirt Trail, Shoreline Drive and Sand Dunes.
+
+The generator reuses each district’s alignment and opens the approach junctions. It cuts a bench into the eastern ridge and splits the marina wall at the bridge landing. The new crossing follows a 420 m radius arc and rises 11 m. Both edges have independently detachable rail panels. The standalone projects stay independent.
 
 Roads, terrain, intersections, buildings, ramps, storm closures and collisions remain part of the shared map. Facade trim, terminal details and forest scenery appear near each district. Detail loads 235 m out from its bounds and releases 100 m farther away. The 200 × 120 m Exchange Avenue site adds an optional model with a 200 m entry and 300 m exit distance. The low detail setting and collision view use the simple buildings. Local detail never changes GPS or server physics.
 

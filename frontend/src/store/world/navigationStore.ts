@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { Point } from "../../navigation/roadNavigation";
-export type NavigationDestination = Point & { y?: number; parkingBayId?: string };
+export type NavigationDestination = Point & { y?: number; parkingBayId?: string; trailId?: string };
 export type NavigationMission = {
   title: string;
   objective: string;

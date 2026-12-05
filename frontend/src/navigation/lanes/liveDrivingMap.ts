@@ -77,6 +77,7 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
     objects = ax || az ? shifted(layout.objects, [ax * world.cell[0], 0, az * world.cell[1]]) : layout.objects;
   }
   const map = buildDrivingMap(objects, unavailable);
+  bindTrails(map, objects);
   if (!repeats) {
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
     // Bind the starting gate in the same shifted coordinates as the lane graph.
@@ -85,4 +86,25 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
   }
   cache.set(world, { closed, tx, tz, map });
   return map;
+}
+
+type TrailStop = { trailId: string; name: string; x: number; y: number; z: number; surface: "sand" | "dirt" };
+const trails = new WeakMap<DrivingMap, TrailStop[]>();
+export const trailStops = (map: DrivingMap | null) => (map && trails.get(map)) ?? [];
+
+function bindTrails(map: DrivingMap, objects: LayoutObject[]) {
+  const stops: TrailStop[] = [];
+  for (const o of objects) {
+    const grid = o.terrain;
+    if (!grid?.trail || !o.solid || (grid.surface !== "sand" && grid.surface !== "dirt")) continue;
+    // Only advertise a named waypoint when its actual middle segment is
+    // open. Keep it on the centreline so either direction can reach it.
+    const i = 3*Math.floor((grid.points.length/3-1)/2)+1;
+    const [u,h,v] = grid.points[i].map((n,k)=>(n+grid.points[i+3][k])*o.size[k]/2);
+    const yaw=o.yaw*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
+    const x=o.position[0]+u*c+v*s, y=o.position[1]+h, z=o.position[2]-u*s+v*c;
+    if (!map.lanes.some(l=>l.road===o.id && Math.hypot((l.start.x+l.end.x)/2-x,(l.start.z+l.end.z)/2-z)<3)) continue;
+    stops.push({trailId:o.id,name:o.name,surface:grid.surface,x,y,z});
+  }
+  trails.set(map,stops);
 }

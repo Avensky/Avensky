@@ -98,12 +98,14 @@ pub struct LayoutObject {
 pub struct TerrainGrid {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     surface: Option<GridSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trail: Option<bool>,
     columns: usize,
     pub(crate) points: Vec<[f32; 3]>,
 }
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum GridSurface { Grass, Dirt, Firm }
+enum GridSurface { Grass, Dirt, Sand, Firm }
 
 impl TerrainGrid {
     pub(crate) fn triangles(&self) -> Vec<[u32; 3]> {
@@ -197,6 +199,10 @@ impl AuthoredLayout {
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
             anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
             if let Some(grid) = &object.terrain {
+                if grid.trail == Some(true) {
+                    anyhow::ensure!(object.piece == "terrain-grid" && grid.columns == 3
+                        && matches!(grid.surface, Some(GridSurface::Dirt | GridSurface::Sand)), "Invalid trail");
+                }
                 anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
                     && object.parts.is_empty(), "Invalid terrain piece");
                 count += grid.validate()?;
@@ -305,6 +311,7 @@ impl AuthoredLayout {
                 let surface = match (object.piece.as_str(), grid.surface) {
                     ("terrain-grid", Some(GridSurface::Grass)) => Surface::Grass,
                     ("terrain-grid", Some(GridSurface::Dirt)) => Surface::Dirt,
+                    ("terrain-grid", Some(GridSurface::Sand)) => Surface::Sand,
                     _ => Surface::Firm,
                 };
                 let [w,h,d] = object.size;
@@ -437,6 +444,30 @@ mod tests {
         assert!(serde_json::from_value::<AuthoredLayout>(value.clone()).unwrap().validate("test").is_err());
         value["objects"][1]["solid"]=serde_json::json!(false);value["objects"][1]["vehicle"]["asset"]=serde_json::json!("unknown");
         assert!(serde_json::from_value::<AuthoredLayout>(value).is_err());
+    }
+    #[test]
+    fn terrain_grid_matches_loose_trail_contact() {
+        use crate::loose_surface::Surface;
+        for (surface, tag) in [("sand", Surface::Sand), ("dirt", Surface::Dirt)] {
+            let mut value = serde_json::to_value(sample()).unwrap();
+            let o = &mut value["objects"][0];
+            o["piece"] = serde_json::json!("terrain-grid");
+            o["parts"] = serde_json::json!([]);
+            o["terrain"] = serde_json::json!({"trail":true,"surface":surface,"columns":3,"points":[
+                [-0.5,0,-0.5],[0,0,-0.5],[0.5,0,-0.5],[-0.5,1,0.5],[0,1,0.5],[0.5,1,0.5]
+            ]});
+            let mut doc: AuthoredLayout = serde_json::from_value(value).unwrap();
+            doc.validate("test").unwrap();
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            doc.spawn(&mut bodies,&mut colliders,[0.0;3],InteractionGroups::all());
+            let collider = colliders.iter().next().unwrap().1;
+            assert_eq!(collider.user_data, tag as u128);
+            assert!(collider.shape().as_trimesh().is_some());
+            assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["trail"], true);
+            doc.objects[0].terrain.as_mut().unwrap().columns = 2;
+            assert!(doc.validate("test").is_err());
+        }
     }
     #[test]
     fn terrain_grid_matches_rendered_grade_and_rejects_bad_rows() {

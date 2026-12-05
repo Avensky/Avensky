@@ -1,3 +1,4 @@
+import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
 import { TransitMeshes } from "./TransitMeshes";
 import { useTransitArt } from "./useTransitArt";
@@ -18,6 +19,7 @@ import { DoubleSide as TunnelSides } from "three";
 import { FenceInstances, FenceModel } from "../fences/FenceMeshes";
 import { useFenceKit } from "../fences/privateKit";
 import { isFence } from "../fences/catalog";
+import { naturalSurface, useTerrainField } from "./terrainSurface";
 import { TerrainSurface, ScenicProps } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
 import { rainCover } from "../../world/rainCover";
@@ -213,7 +215,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     ? objects.filter(o=>o.id!==exclude && parcelFiles?.[parcelIndex(o.piece)!])
     : [],[showParcels,objects,exclude,parcelFiles]),hiddenIds);
   const shells=useMemo(()=>detailed && !lowDetail
-    ? visibleObjects.filter(o=>o.id!==exclude && (o.piece==="parcel-infill" || (parcelIndex(o.piece)!==undefined && !parcelFiles?.[parcelIndex(o.piece)!]))) : [],
+    ? visibleObjects.filter(o=>o.id!==exclude && (glazedShell(o) || o.piece==="parcel-infill" || (parcelIndex(o.piece)!==undefined && !parcelFiles?.[parcelIndex(o.piece)!]))) : [],
     [detailed,lowDetail,visibleObjects,exclude,parcelFiles]);
   const windowMap=useWindowTile(!!(shells.length || parcels.length));
   const regional=useMemo(()=>objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge"),[objects]);
@@ -237,6 +239,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       rocks: decorative.filter(o => o.piece === "scenic-rock") };
   }, [objects, exclude, detailed, collisionOnly]);
   const terrain = useVisibleObjects(scenerySources.terrain, hiddenIds);
+  const field = useTerrainField(detailed && !lowDetail && terrain.some(naturalSurface));
   const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
   const trees = useVisibleObjects(scenerySources.trees, hiddenIds);
   const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);
@@ -269,13 +272,14 @@ export const LayoutInstances = memo(function LayoutInstances({
             o.id !== exclude &&
             (!collisionOnly || o.solid),
         )
-        .flatMap((item) =>
-          (tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts)
+        .flatMap((item) => {
+          const base=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
+          return (detailed && !lowDetail ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter((part) => (!collisionOnly || part.solid !== false) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
-            .map((part) => ({ item, part })),
-        ),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced],
+            .map((part) => ({ item, part }));
+        }),
+    [objects, exclude, collisionOnly, wireframe, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement, asphalt, wetAsphalt, walks] = useMemo(() => {
@@ -324,9 +328,9 @@ export const LayoutInstances = memo(function LayoutInstances({
       {block && !hiddenIds?.has(block.id) && <ExchangeBlock item={block} onSelect={onSelect}>
         <ShapeInstances shape="box" items={blockParts} wireframe={false} onSelect={onSelect} rearBoxes={live}/>
       </ExchangeBlock>}
-      {regional && detailed && !lowDetail && (["city","port","ridge"] as const).map(area=>
+      {regional && detailed && !lowDetail && (["city","port","ridge","coast","sound"] as const).map(area=>
         <RegionalDetail key={area} area={area} objects={objects}>{trim=>
-          <LayoutInstances objects={trim} live={live} hiddenIds={hiddenIds} exclude={exclude} onSelect={area==="ridge"?undefined:onSelect}/>
+          <LayoutInstances objects={trim} live={live} hiddenIds={hiddenIds} exclude={exclude} onSelect={area==="city" || area==="port" ? onSelect : undefined}/>
         }</RegionalDetail>)}
       {tunnels && tunnels.ends.length>0 && <mesh geometry={tunnels.geometry} name="Fitted road tunnels"
         onClick={onSelect ? e=>{
@@ -342,12 +346,12 @@ export const LayoutInstances = memo(function LayoutInstances({
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
         } : undefined}>
-        <TerrainSurface item={item} wireframe={wireframe}
+        <TerrainSurface item={item} field={field} wireframe={wireframe} neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
-      {!!pines.length && <ScenicProps items={pines} pine live={live} onSelect={onSelect}/>}
+      {!!pines.length && <ScenicProps items={pines} pine detailed={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
       {detailed && visibleObjects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
@@ -467,6 +471,7 @@ export function PieceModel({
 }) {
   const geometries = useGeometries();
   const detail = useEditorPreferences((s) => s.detail);
+  const field = useTerrainField(!wireframe && !collisionOnly && (forceDetail || detail !== "low") && !!naturalSurface(item));
   const fences = useFenceKit(isFence(item.piece) && !wireframe && !collisionOnly && (forceDetail || detail!=="low"));
   const kit = kitAsset(item.piece);
   const bounds = localBounds(item),
@@ -533,7 +538,7 @@ export function PieceModel({
           ghost={ghost}
         />
       )}
-      {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} wireframe={wireframe}/> :
+      {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} field={field} wireframe={wireframe}/> :
        selected && isGrass(item) && !wireframe ? null :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} broadleaf={item.piece==="street-tree"}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?

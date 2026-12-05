@@ -7,6 +7,10 @@ import { downtownCircuit } from "./downtownCircuit.ts";
 import { colliderBox } from "./excavation.ts";
 import { fixtureDamage } from "./fixturePieces.ts";
 import { lakeMap } from "./lakeAster.ts";
+import { coastalTrails } from "./coastalTrails.ts";
+import { passParking } from "./passParking.ts";
+import { regionalViaduct, soundHills } from "./regionalViaduct.ts";
+import { regionalPacking } from "./regionalPacking.ts";
 
 export type RegionalStart="downtown"|"airfield"|"alpine";
 export const airportZ=-760, ridgeX=-680, ridgeZ=283;
@@ -66,7 +70,7 @@ function airfield() {
   const airport=airfieldCircuit({levels:3,start:"grid"});
   const ids=new Set(airport.groups!.filter(g=>g.id.startsWith("airfield-")).flatMap(g=>g.objectIds));
   return airport.objects.filter(o=>{
-    if(!ids.has(o.id) || o.id==="airfield-wall" || o.id.startsWith("far-bank-")) return false;
+    if(!ids.has(o.id) || o.id==="quay-marina" || o.id==="airfield-wall" || o.id.startsWith("far-bank-")) return false;
     if(o.piece==="highway-guardrail") return o.position[2]>97 || o.position[0]>215;
     if(o.id.startsWith("skyline-") && Math.abs(o.position[0])<26) return false;
     if(o.id.startsWith("airfield-grass-") && Math.abs(o.position[0])<24) return false;
@@ -78,21 +82,46 @@ function airfield() {
   });
 }
 
+// Keep the road bench and its two shoulders. Reduce distant slopes with
+// matching samples on each shared edge, leaving room for the coast and bays.
+function regionalTerrain(o:LayoutObject) {
+  const grid=o.terrain;
+  if(!grid)return;
+  const keep=o.id.startsWith("bend-")?[0,2,4,6,7,8,9,10,12,14,16]
+    :o.id.startsWith("ridge-bank-")?[0,2,4,6,7,8,9,10,12,14,16,18,20,22,24,25]
+    :o.id.startsWith("river-bank-")?[0,1,3,5,7]:null;
+  if(!keep)return;
+  grid.points=grid.points.filter((_,i)=>keep.includes(i%grid.columns));
+  grid.columns=keep.length;
+  for(const p of grid.points) {
+    const x=o.position[0]+p[0]*o.size[0], z=o.position[2]+p[2]*o.size[2];
+    if((Math.abs(z+221)<35 && x>-110) || (o.id==="bend--1-1" && x>-46 && x<85))
+      p[1]=(-.36-o.position[1])/o.size[1];
+  }
+}
+
+function garage(airfield:boolean) {
+  return passParking(airfield?airportZ+116:0,2,true).map(o=>{
+    o.id=(airfield?"air-":"ridge-")+o.id;
+    if(o.piece==="parking-bay")o.name=(airfield?"Airfield · ":"Alpine · ")+o.name;
+    if(!airfield){
+      const [x,y,z]=o.position;
+      o.position=[ridgeX-6+z,y,62-x];
+      o.yaw+=90;
+    }
+    return o;
+  });
+}
+
 function alpine() {
   const ridge=alpineCircuit({seed:41,biome:"forest",levels:1,flicker:false,openForest:true});
   const pit=new Set(ridge.groups!.find(g=>g.id==="garage")!.objectIds);
   return ridge.objects.filter(o=>{
-    if(pit.has(o.id)) return o.id==="alpine-junction" || o.id.startsWith("pit-end-");
+    if(pit.has(o.id)) return o.id==="alpine-junction";
     if(o.id.startsWith("ridge-prop-")) return false;
     return !o.id.startsWith("river-rail-");
   }).map(o=>{
-    // Cut a level approach into both banks at the former pit exit.
-    if(o.terrain && (o.id==="river-bank-south" || o.id==="bend--1-0")){
-      for(const p of o.terrain.points) {
-        const x=o.position[0]+p[0]*o.size[0], z=o.position[2]+p[2]*o.size[2];
-        if(x>0 && Math.abs(z+221)<27) p[1]=(-.36-o.position[1])/o.size[1];
-      }
-    }
+    regionalTerrain(o);
     o.position=[o.position[0]+ridgeX,o.position[1],o.position[2]+ridgeZ];
     return o;
   });
@@ -104,16 +133,36 @@ function compact(o:LayoutObject) {
   if(o.piece==="excavated-road" && !o.id.startsWith("park-")) o.parts=o.parts.slice(0,1);
   if(o.piece==="city-building" || o.piece==="terminal-hall" || o.piece==="hangar" || o.piece==="office")
     o.parts=o.parts.filter(p=>p.solid!==false);
+  if(o.piece==="highway-guardrail" && o.parts.length===1) {
+    delete o.destruction;
+    o.name="Guardrail";
+  }
+  for(const p of o.parts) {
+    if(p.solid===true) delete p.solid;
+    if(p.rise===0) delete p.rise;
+  }
   return o;
 }
 
 export function regionalDrive(start:RegionalStart="downtown"):WorldLayout {
   const city=downtown(), port=airfield(), ridge=alpine();
   const junction=(items:LayoutObject[],id:string)=>items.find(o=>o.id===id)!;
+  // Split the seawall at the western abutment. Its original coping
+  // would otherwise cross both driving lanes at half a metre above grade.
+  port.push(...garage(true),
+    colliderBox("quay-marina-north","retaining-wall",[-261,-4,-816.5],[2,4.55,367],"#c2bbad"),
+    colliderBox("quay-marina-south","retaining-wall",[-261,-4,-563.5],[2,4.55,111],"#c2bbad"));
+  ridge.push(...garage(false));
+  const summit=colliderBox("regional-summit","intersection",[ridgeX+12,-.3,62],[12,.3,12],"#424749");
+  const terminal=colliderBox("regional-terminal","intersection",[0,-.3,airportZ+134],[12,.3,12],"#424749");
   const links=[
-    connect("regional-airport",junction(city,"downtown-junction"),junction(port,"airfield-junction")),
-    connect("regional-ridge",junction(city,"downtown-road-151"),junction(ridge,"alpine-junction")),
-    frontage(),land("regional-land-air",-240,240,airportZ+252,-214),land("regional-land-ridge",ridgeX+170,-330,-138,186),
+    summit,terminal,...regionalViaduct(summit,terminal),
+    soundHills(summit,terminal),
+    land("regional-land-bluff",-775,-510,-214,56),
+    colliderBox("regional-west-water","coastal-water-visual",[-633,-1.59,-754],[282,.04,492],"#285d70",0,false),
+    connect("regional-airport",junction(city,"downtown-junction"),terminal),
+    connect("regional-ridge",junction(city,"downtown-road-151"),summit),
+    frontage(),land("regional-land-air",-240,28,airportZ+252,-214),land("regional-land-ridge",ridgeX+170,-330,-214,186),
   ];
   for(const side of [-1,1]){
     const lamp=pieceById("lamp")!;
@@ -125,10 +174,10 @@ export function regionalDrive(start:RegionalStart="downtown"):WorldLayout {
       light.destruction=fixtureDamage("lamp");
       links.push(light);
     }
-    links.push(colliderBox("regional-bridge-"+side,"highway-guardrail",[ridgeX+side*5.91,0,ridgeZ-95],[240,1.05,.4],"#9da9aa",90));
   }
   const districts:District[]=[{id:"regional-city",name:"Downtown",items:city},{id:"regional-airfield",name:"Airfield",items:port},
-    {id:"regional-alpine",name:"Alpine",items:ridge},{id:"regional-approaches",name:"Connecting roads",items:links}];
+    {id:"regional-alpine",name:"Alpine",items:ridge},{id:"regional-approaches",name:"Connecting roads",items:links},coastalTrails()];
+  for(const d of districts)d.items=regionalPacking(d.items);
   const spawns=(["red","blue"] as const).map((team,i)=>{
     const position:V3=start==="downtown"?[-30-i*12,0,-119.84]:start==="airfield"?[30+i*12,0,airportZ+119.84]:[ridgeX+(i?2.5:-2.5),0,ridgeZ-209];
     return {id:"spawn-"+team+"-1",team,position,yaw:start==="downtown"?90:start==="airfield"?-90:0};
@@ -136,7 +185,7 @@ export function regionalDrive(start:RegionalStart="downtown"):WorldLayout {
   if(!["downtown","airfield","alpine"].includes(start)) throw Error("Choose a regional start.");
   const source={...emptyLayout(COASTAL_MAP_ID),repeat:false,ground:false,title:"Regional Drive",spawns,objects:districts.flatMap(d=>d.items.map(compact)),
     groups:districts.map(({id,name,items})=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)}))};
-  return parseLayout(JSON.parse(JSON.stringify(source,(_,v)=>typeof v==="number"?+v.toFixed(7):v)));
+  return parseLayout(JSON.parse(JSON.stringify(source,(_,v)=>typeof v==="number"?+v.toFixed(5):v)));
 }
 
 export function regionalMap(layout:WorldLayout) {

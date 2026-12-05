@@ -31,7 +31,17 @@ export function markBay(objects:LayoutObject[],id:string,label:string,side:numbe
   return edge;
 }
 
-export function passParking(front:number,levels:1|2) {
+// Regional Drive stores a run per edge. Both clients and the server divide
+// each one into independently detachable panels after loading the document.
+function railRun(id:string,x:number,z:number,u:number,v:number,y:number,rise=0) {
+  const run=colliderBox(id,"highway-guardrail",[(x+u)/2,y,(z+v)/2],
+    [Math.hypot(u-x,v-z),1.05,.4],"#9da9aa",-Math.atan2(v-z,u-x)*180/Math.PI);
+  run.parts[0].rise=rise/run.size[1];
+  return [run];
+}
+
+export function passParking(front:number,levels:1|2,compact=false) {
+  const rail=compact?railRun:guardrailRun;
   const objects:LayoutObject[]=[], z=front-garageLength/2;
   for (let level=0;level<levels;level++) {
     const y=level*floorHeight, id="garage-"+level;
@@ -51,11 +61,11 @@ export function passParking(front:number,levels:1|2) {
       // The entire landing forms a cross aisle. The ramp is outside the
       // slabs, with a clear turn between its end and the central aisle.
       slab("turn-"+row,wraps?aisle/2:0,mid,2*half+(wraps?aisle:0),landing,0,wraps?"garage-ramp-turn":"garage-turn");
-      if (level===1 || side<0) objects.push(...guardrailRun(id+"-cap-"+row,-half,mid+side*landing/2,half+(wraps?aisle:0),mid+side*landing/2,y));
+      if (level===1 || side<0) objects.push(...rail(id+"-cap-"+row,-half,mid+side*landing/2,half+(wraps?aisle:0),mid+side*landing/2,y));
       if (level===1) {
-        objects.push(...guardrailRun(id+"-edge-"+row,side*half,z-run/2,side*half,z+run/2,y));
+        objects.push(...rail(id+"-edge-"+row,side*half,z-run/2,side*half,z+run/2,y));
         for(const edge of [-half,half+(wraps?aisle:0)]) {
-          objects.push(...guardrailRun(id+"-corner-"+row+(edge<0?"-W":"-E"),edge,mid-landing/2,edge,mid+landing/2,y));
+          objects.push(...rail(id+"-corner-"+row+(edge<0?"-W":"-E"),edge,mid-landing/2,edge,mid+landing/2,y));
         }
       }
     }
@@ -66,7 +76,7 @@ export function passParking(front:number,levels:1|2) {
     objects.push(ramp);
     for (const side of [-1,1]) {
       const x=rampX+side*aisle/2;
-      objects.push(...guardrailRun("garage-slope-"+(side+1),x,z-run/2,x,z+run/2,2,4));
+      objects.push(...rail("garage-slope-"+(side+1),x,z-run/2,x,z+run/2,2,4));
     }
     for (let i=0;i<8;i++) {
       const id="garage-strip-"+i, station=z-run/2+(i+.5)*run/8;

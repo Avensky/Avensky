@@ -605,6 +605,15 @@ html[data-high-contrast="true"] .touch-stick-throttle {
   font-size: 9px;
   min-height: 26px;
 }
+.map-full .gps-status[data-trails] {
+  padding: 4px;
+  font: 600 calc(.78rem * var(--menu-text-scale, 1))/1.25 system-ui, sans-serif;
+  color: #ffdb93;
+}
+.map-full [data-map-trails]:focus-visible {
+  outline: 2px solid #ffdb93;
+  outline-offset: -2px;
+}
 .map-full .map-mission strong {
   font-size: 10px;
 }

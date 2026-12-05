@@ -67,6 +67,6 @@ export function useTransitArt(objects:LayoutObject[],exclude:string|null,enabled
       batches.get(mesh)!.push(slot);
     }
     const scan=Asphalt?.get("Aggregate")?.material;
-    return {batches,replaced,path:plan?.path,arch:Bridge?.get("Arch"),photo:scan instanceof MeshStandardMaterial?scan:undefined};
+    return {batches,replaced,fittedBore:!!Bore?.has("Vault"),path:plan?.path,arch:Bridge?.get("Arch"),photo:scan instanceof MeshStandardMaterial?scan:undefined};
   },[plan,Airliner,Yacht,Bridge,Bore,Garage,Asphalt]);
 }
