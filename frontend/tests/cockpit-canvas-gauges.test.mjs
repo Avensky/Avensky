@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
 
 // The source uses the bundler's extensionless imports. Resolve only that small
 // TypeScript dependency chain with Node's native loader; no Vite/DOM/GPU server.
@@ -11,12 +11,13 @@ const sourceResolver = registerHooks({
     return next(specifier.startsWith(".") && !path.extname(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
-let prepareBrzClusterButtons, createBrzTrip, usePreferencesStore;
+let prepareBrzInstrumentDetail, prepareBrzClusterButtons, createBrzTrip, usePreferencesStore;
 let prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT, prepareBrzInstruments, prepareNativeConsole, NATIVE_CONSOLE_REGIONS, createNativeConsoleNavigation;
 try {
   ({ prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT } = await import("../src/vehicles/cockpit/racingGauges.ts"));
   ({ prepareBrzClusterButtons, createBrzTrip } = await import("../src/vehicles/cockpit/brzClusterButtons.ts"));
   ({ usePreferencesStore } = await import("../src/store/preferences/preferencesStore.ts"));
+  ({ prepareBrzInstrumentDetail } = await import("../src/vehicles/cockpit/brzInstrumentDetail.ts"));
   ({ prepareBrzInstruments } = await import("../src/vehicles/cockpit/brzInstruments.ts"));
   ({ prepareNativeConsole, NATIVE_CONSOLE_REGIONS } = await import("../src/vehicles/cockpit/nativeConsole.ts"));
   ({ createNativeConsoleNavigation } = await import("../src/vehicles/cockpit/nativeConsoleNavigation.ts"));
@@ -100,25 +101,44 @@ test("three physical racing pods keep NOS, HP and ULT distinct across armed and 
   assert.ok(words(canvases[2]).includes("ULT"));
   assert.ok(words(canvases[2]).includes("70%"));
   assert.ok(["nos", "hp", "ult"].every(kind => needle(rig, kind).visible));
+  const idleLabel = canvases[0].context.text[0].color;
   const angle = needle(rig, "hp").rotation.z;
   rig.update(live({ tempC: 118, conditionFraction: .1, boostFraction: .25, boostActive: true }), gaugeOptions);
   assert.equal(needle(rig, "hp").rotation.z, angle, "temperature and condition cannot overwrite combat HP");
   assert.ok(words(canvases[0]).includes("25%"));
-  assert.ok(words(canvases[0]).includes("ACTIVE"));
+  assert.notEqual(canvases[0].context.text[0].color, idleLabel, "the NOS badge inverts while boosting");
+  assert.equal(canvases[0].context.fills.at(-1).color, idleLabel);
   rig.update(live(), { ...gaugeOptions, health: null });
   assert.equal(needle(rig, "hp").visible, false, "missing match HP must not fall back to condition");
   assert.ok(words(canvases[1]).includes("—"));
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.ok(words(canvases[1]).includes("82%"));
-  assert.ok(words(canvases[1]).includes("CONDITION"));
-  assert.ok(words(canvases[2]).includes("UNAVAILABLE"));
-  assert.ok(words(canvases[2]).includes("—"));
+  assert.deepEqual(words(canvases[1]), ["HP", "82%"]);
+  assert.equal(racingGaugeReadings(live(), false).hpSource, "condition");
+  assert.deepEqual(words(canvases[2]), ["ULT", "—"]);
   assert.equal(racingGaugeReadings(live(), false).ult, null);
   for (const kind of ["nos", "hp", "ult"])
     assert.equal(rig.group.getObjectByName(`racing-gauge-${kind}`).visible, true, "room capability never removes a physical pod");
-  for (const canvas of canvases) {
-    const value = canvas.context.text.find(({value}) => /%|—/.test(value));
-    assert.match(value.font, /116px/, "the central reading remains dominant, not a tiny dial legend");
+});
+
+test("racing pod labels and full charge readings clear the pointer at the seated eye", (t) => {
+  canvasDocument(t);
+  const rig = prepareRacingGauges(new Group());
+  t.after(() => rig.dispose());
+  rig.update(live({ boostFraction: 1, ultimateFraction: 1 }), { ...gaugeOptions, health: { hp: 100, max: 100 } });
+  for (const { kind, canvas, needle } of rig.faces) {
+    assert.deepEqual(words(canvas), [kind.toUpperCase(), "100%"]);
+    const [label, reading] = canvas.context.text;
+    const fontSize = text => Number(text.font.match(/(\d+)px/)[1]);
+    const scale = 42 / canvas.width;
+    assert.ok(fontSize(label) * scale >= 9 && fontSize(reading) * scale >= 13);
+    assert.ok(label.y + 10 < reading.y - fontSize(reading) * .8, "the two lines have distinct baselines and a gap");
+    const radius = canvas.width / 2;
+    const pointerStart = needle.geometry.attributes.position.getY(0) * radius / RACING_GAUGE_LAYOUT.radius;
+    for (const text of [label, reading]) {
+      assert.equal(text.x, radius);
+      const dy = Math.max(Math.abs(text.y - fontSize(text) * .8 - radius), Math.abs(text.y + 4 - radius));
+      assert.ok(Math.hypot(text.maxWidth / 2, dy) < pointerStart, "even 100% fits inside the pointer sweep");
+    }
   }
 });
 
@@ -162,9 +182,29 @@ test("separate pods remain above original vents with stable count and positions 
   });
   rig.update(live(), gaugeOptions);
   const versions = [...textures].map(texture => texture.version);
+  assert.deepEqual(rig.faces.map(({ kind }) => kind), ["nos", "hp", "ult"]);
+  rig.faces.forEach(({ kind, face, needle: pointer, canvas, corners }, i) => {
+    assert.equal(canvas, canvases[i]);
+    assert.equal(face.material.map.image, canvas);
+    assert.equal(pointer, needle(rig, kind));
+    assert.equal(face.material.fog, false);
+    const r = RACING_GAUGE_LAYOUT.radius;
+    const expected = [[-r, r], [r, r], [-r, -r], [r, -r]];
+    assert.equal(corners.length, expected.length);
+    corners.forEach((corner, j) => {
+      const local = face.worldToLocal(root.localToWorld(corner.clone()));
+      assert.ok(local.distanceTo(new Vector3(...expected[j], 0)) < 1e-8);
+    });
+  });
   const positions = ["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray());
   rig.update(live(), gaugeOptions);
   assert.deepEqual([...textures].map(texture => texture.version), versions, "unchanged values do not upload texture data each frame");
+  const initialAngle = needle(rig, "nos").rotation.z;
+  rig.update(live({ boostFraction: .501 }), gaugeOptions);
+  assert.notEqual(needle(rig, "nos").rotation.z, initialAngle);
+  assert.deepEqual([...textures].map(texture => texture.version), versions, "sub-percent needle movement needs no new texture");
+  rig.update(live({ boostFraction: .501, boostActive: true }), gaugeOptions);
+  assert.deepEqual([...textures].map(texture => texture.version), [versions[0] + 1, ...versions.slice(1)], "only the NOS badge updates");
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
   assert.deepEqual(["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray()), positions);
   assert.equal(rig.group.getObjectByName("racing-gauges-console-fascia"), undefined);
@@ -284,6 +324,109 @@ test("speed and selected gear sit above the driver’s wheel through the RPM swe
     }
     assert.equal(at(canvases[0], 131, 85), "MAN");
   }
+});
+
+test("VSC SPORT repaints in green on confirmed assist changes alone in both views", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root), texture = fixture.mesh.material.map;
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const [canvas, plate] = canvases;
+  for (const compact of [false, true]) {
+    const lamp = () => canvas.context.text.find(item => item.value === (compact ? "SPORT" : "VSC SPORT"));
+    const options = { ...stockOptions, compact }, sport = 192 | 16;
+    instruments.update(live(), options);
+    const version = texture.version, clears = plate.context.clears;
+    assert.equal(lamp(), undefined);
+    instruments.update(live({ cockpitMask: sport }), options);
+    assert.equal(texture.version, version + 1);
+    assert.equal(lamp().color, "#54f58e");
+    assert.ok(onMeasuredFace(lamp().x, lamp().y));
+    if (compact) assert.ok(canvas.context.text.some(item => item.value === "VSC" && item.color === lamp().color));
+    instruments.update(live({ cockpitMask: sport }), options);
+    assert.equal(texture.version, version + 1);
+    assert.equal(plate.context.clears, clears);
+    for (const [extra, label] of [[{ door: "open" }, "DOOR OPEN"], [{ trip: "1.25 MI" }, "1.25 MI"]]) {
+      instruments.update(live({ cockpitMask: sport | (1 << 15), tcsEnabled: false }), { ...options, ...extra });
+      assert.equal(lamp().color, "#54f58e");
+      assert.ok(words(canvas).includes(label) && words(canvas).includes("TRAC OFF"));
+    }
+    for (const patch of [{ cockpitMask: 192 }, { cockpitMask: 224 }, { cockpitMask: 240 }, { cockpitMask: null },
+      { engineOn: false }, { signal: "stale", instrumentPower: "running" }]) {
+      instruments.update(live({ cockpitMask: sport, ...patch }), options);
+      assert.equal(lamp(), undefined);
+    }
+  }
+});
+
+test("driving distance prioritizes large speed, RPM, gear and units within the measured wells", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const instruments = prepareBrzInstruments(fixture.root);
+  t.after(() => { instruments.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const options = { ...stockOptions, compact: true };
+  instruments.update(live({ speedKph: 195, rpm: 7640, gear: 5 }), options);
+  const [canvas, plate] = canvases;
+  const read = value => canvas.context.text.find(item => item.value === value);
+  for (const [label, scale, min] of [["121", 2.03, 18], ["7640", 1.64, 11], ["5", 1.64, 13], ["MPH", 2.03, 6]]) {
+    const item = read(label);
+    assert.ok(item, label);
+    assert.ok(Number(item.font.match(/(\d+)px/)[1]) * scale * 114 / 1024 >= min);
+    for (const edge of [-1, 1]) assert.ok(onMeasuredFace(item.x + edge * item.maxWidth * scale / 2, item.y));
+  }
+  assert.equal(read("7640").color, "#ff6556");
+  instruments.update(live({ gear: 0, cockpitMask: 64 | (8 << 7) }), { ...options, units: "kmh" });
+  assert.ok(read("P") && read("97") && read("KM/H") && read("AUTO"));
+  assert.equal(plate.context.clears, 1);
+  instruments.update(live({ signal: "stale", instrumentPower: "running" }), options);
+  assert.ok(read("SIGNAL —") && !read("3000") && !read("60"));
+  instruments.update(live({ engineOn: false }), options);
+  assert.deepEqual(words(canvas), []);
+  instruments.update(live(), stockOptions);
+  assert.equal(plate.context.clears, 2);
+  assert.ok(read("RPM×1000") && read("km/h"));
+});
+
+test("native resolution reuses the face canvas, follows the camera and yields to steering occlusion", () => {
+  const root = new Group(), camera = new PerspectiveCamera(60, 2, .01, 10);
+  const eye = [.36, .988, -.105], size = { width: 844, height: 390 };
+  camera.position.set(...eye); camera.lookAt(.36, .76, .44);
+  camera.updateMatrixWorld();
+  const parent = { children: new Set(), appendChild(canvas) { this.children.add(canvas); canvas.parentElement = this; } };
+  const face = () => ({
+    corners: [[.49, .82], [.23, .82], [.49, .70], [.23, .70]].map(([x, y]) => new Vector3(x, y, .44)),
+    canvas: { style: {}, setAttribute() {}, remove() { this.parentElement?.children.delete(this); } },
+    material: { color: { r: 1 } },
+  });
+  const dial = face(), pod = face();
+  const detail = prepareBrzInstrumentDetail(dial, [pod]);
+  const frame = (steer = 0, host = parent, gauges = true) =>
+    detail.update(root, camera, size, host, eye, steer, .051, gauges);
+  assert.equal(frame(), true);
+  assert.equal(parent.children.size, 2);
+  const style = dial.canvas.style;
+  assert.equal(style.display, "block");
+  assert.match(style.transform, /^matrix3d/);
+  const initial = style.transform;
+  dial.material.color.r = .5;
+  camera.rotateY(.1); camera.updateMatrixWorld();
+  frame();
+  assert.notEqual(style.transform, initial);
+  assert.match(style.filter, /^brightness/);
+  frame(.5);
+  assert.equal(style.display, "none");
+  assert.equal(pod.canvas.style.display, "block");
+  frame(0, parent, false);
+  assert.equal(pod.canvas.style.display, "none");
+  assert.equal(style.display, "block");
+  frame(0, null);
+  assert.equal(style.display, "none");
+  size.width = 3000; size.height = 1500;
+  assert.equal(frame(), false);
+  camera.rotateY(Math.PI); camera.updateMatrixWorld();
+  frame();
+  assert.equal(style.display, "none");
+  assert.equal(pod.canvas.style.display, "none");
+  detail.dispose();
+  assert.equal(parent.children.size, 0);
 });
 
 test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", (t) => {

@@ -248,22 +248,20 @@
 .gauge-tcs-warning[data-active="true"] {
   opacity: 1;
 }
+.resource-lights {
+  container-type: inline-size;
+}
 .gauge-vsc-warning {
   position: absolute;
-  left: 48%;
+  left: 46%;
   top: 72%;
   transform: translate(-50%, -50%);
-  color: #ffb94c;
-  font-size: clamp(3px, 0.5vw, 6px);
-  line-height: 1;
-  text-align: center;
-  opacity: 0.08;
+  font-size: clamp(6px, 7.5cqi, 12px);
+  opacity: 0;
 }
 .gauge-vsc-warning[data-active="true"] {
+  color: #54f58e;
   opacity: 1;
-}
-.gauge-vsc-warning[data-sport="true"] {
-  color: #b4ee42;
 }
 .resource-ring {
   position: absolute;
