@@ -213,7 +213,7 @@ The [center differential](https://github.com/Avensky/avenlab-physics/pull/8) sta
 | Land Cruiser | 90 Nm | 40% | 75% |
 | Sierra | 100 Nm | 42% | 75% |
 
-Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- trail_drive tire_fitment harbor_trail --nocapture`. Compare three seconds of full throttle with the same vehicle, tires and engine using rear drive. The Harbor test starts the Sierra straddling the sand boundary and drives across the mud seam. Check for steering or throttle jolts on repeated edge crossings with a controller and phone. Engagement is immediate and has no driver switch or rigid axle lock.
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- trail_drive tire_fitment harbor_trail --nocapture`. Compare three seconds of full throttle with the same vehicle, tires and engine using rear drive. The Harbor test starts the Sierra straddling the sand boundary and drives across the mud seam. Check for steering or throttle jolts on repeated edge crossings with a controller and phone. Auto engages immediately. The driver can override it as described below.
 
 These flat launch measurements predate the Sierra suspension update.
 
@@ -263,10 +263,20 @@ At a crawl, opposite front and rear axle tilt progressively softens rear anti-ro
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- pickup_ server::tests::quests` and `node --test tests/harbor-quest.test.mjs` from frontend for the objective. Verify diagonal 50 mm steps, launches on a 12% grade, braking from 14 m/s, repeated pickup, failed saves and restart. Follow up on a physical phone and controller.
 
+### Transfer case and axle locks
+
+Open Cockpit → Drive in the Sierra, Land Cruiser or Fortuner. Auto retains the terrain logic above. 2H keeps only the rear wheels driven. 4H keeps both axles engaged on every surface. 4L adds the existing 1.8× reduction for crawling, including lower powered speed and stronger engine braking. The garage low-range build starts in 4L. A new vehicle starts from its own build and unlocked axles.
+
+Lift off and slow below 28 km/h to switch high ranges. Stop to enter or exit 4L or to change a locker. Choose Off for normal differential behavior, Rear for one unloaded rear wheel, or Both for diagonal ruts. Selecting 2H or Auto clears locks. The server validates the current vehicle, speed and throttle and confirms the combination. There is no change to saved profiles or continuous input packets.
+
+The locker approximation redistributes unused drive to the opposite tire on the same axle, including with one wheel airborne. It retains the existing grip ellipse, transfer loss, braking and traction control. Opposing forces resist unequal rolling speeds in turns. This models tire scrub and torque redistribution without a rigid mechanical shaft constraint. Use unlocked axles on tight paved corners.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- selectable_trail_drive transfer_case_is_bound --nocapture` and the frontend cockpit controls test. Compare three-second mud launches and the diagonal traction fixture with TCS on and off. Check transitions and turning effort on a phone and controller.
+
 ### Next truck milestones in priority order
 
 1. Expand the Sierra loan to repeatable freight jobs with different positions and masses, visible secured cargo and loading zones.
 2. Extend the low-speed articulation model to linked live axles and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Add soft-ground sinkage alongside the existing sand and mud grip.
-3. Add selectable 2H, Auto, 4H and 4L with safe shift conditions and optional differential locks. Use the existing low-range reduction and verify tight turns on pavement.
+3. Validate the transfer case on mixed-surface trails and measure driveline windup and steering effort on pavement.
 4. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
 5. Add trailers with hitch forces, tongue load, trailer braking, sway and reverse maneuvers. Test detachment and multiplayer recovery.

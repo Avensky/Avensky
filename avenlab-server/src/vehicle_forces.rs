@@ -513,7 +513,7 @@ impl PhysicsWorld {
                     && longitudinal_speed >= -0.35
                     && if engaged { throttle >= 0.60 && longitudinal_speed < 10. }
                        else { throttle >= 0.80 && longitudinal_speed < 8. };
-                let four_wheel = trail || climbing || launch;
+                let four_wheel = vehicle.trail.drives_front(trail || climbing || launch);
                 for wheel in wheels.iter_mut() {
                     wheel.drive = four_wheel || !WheelId::from_debug(&wheel.debug_id).is_front();
                 }
@@ -576,6 +576,9 @@ impl PhysicsWorld {
                 || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
             let tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
+            } else if vehicle.trail.lock != crate::trail_drive::Lock::Off {
+                crate::trail_drive::solve_locked(vehicle.trail.lock, &ctx, &assisted, &mut contacts,
+                    radii, &mut vehicle.rotors, differential, drag)
             } else {
                 solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
                     differential, drag).impulses
@@ -877,6 +880,7 @@ mod tests {
         world.register_vehicle(handle, BRZ);
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
+            trail: Default::default(),
             delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:"red".into(),            body: handle, config: BRZ, throttle: 0.0, steer: 0.0, brake: 0.0, handbrake: 0.0,
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,

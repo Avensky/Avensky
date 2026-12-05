@@ -398,3 +398,26 @@ async fn republished_map_binds_snapshots_and_resumes_old_cargo_at_collection() {
     assert_eq!(profile.cash, 500);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn transfer_case_is_bound_to_the_current_loan_and_confirmed_by_the_server() {
+    let (s, _, a, _, b, _) = fixture_with_cars("sierra", "brz").await;
+    let read = json!({"action":"trail_drive", "vehicle":"sierra"});
+    let mut write = read.clone();
+    write["setting"] = json!({"range":"4L", "lock":"Both"});
+    assert!(s.handle(&b, write.clone()).await.is_err());
+    assert_eq!(s.handle(&a, read.clone()).await.unwrap()["setting"]["range"], "Auto");
+    {
+        let runtime = s.runtime(&a).await.unwrap();
+        let mut room = runtime.lock().await;
+        let handle = room.physics.vehicles[&a].body;
+        room.physics.bodies[handle].set_linvel(Vector::zeros(), true);
+    }
+    assert_eq!(s.handle(&a, write.clone()).await.unwrap()["setting"], write["setting"]);
+    write["setting"]["range"] = json!("2H");
+    assert!(s.handle(&a, write.clone()).await.is_err());
+    assert_eq!(s.handle(&a, read).await.unwrap()["setting"]["range"], "4L");
+    write["setting"]["lock"] = json!("Off");
+    assert_eq!(s.handle(&a, write).await.unwrap()["setting"]["range"], "2H");
+    cleanup(s).await;
+}

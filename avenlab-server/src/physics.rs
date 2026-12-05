@@ -1348,6 +1348,7 @@ impl PhysicsWorld {
         self.vehicles.insert(
             id.clone(),
             Vehicle {
+                trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
                 delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:team.into(),
                 body: handle,
@@ -1484,6 +1485,7 @@ impl PhysicsWorld {
         self.support.clear_player(player_id);
         vehicle.powertrain.reconfigure(previous.resources, config.resources);
         vehicle.ram.cancel();
+        vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
         vehicle.config = config;
         if let Some(health)=self.vehicle_health.get_mut(player_id){health.set_chassis(config.hull_hp);}
         vehicle.throttle = 0.0;
@@ -2915,6 +2917,81 @@ mod tests {
                 assert_eq!(sport.1,enabled);
                 assert!(sport.2 > 18. && sport.3 > 10., "{id} must accelerate and turn");
                 assert!(sport.0 < 2., "{id} peak slip {}",sport.0);
+            }
+        }
+    }
+
+    #[test]
+    fn selectable_trail_drive_compares_mud_and_checks_shift_guards() {
+        use crate::trail_drive::{Range, Lock, TrailDrive};
+        let launch = |range, throttle| {
+            let mut w = flat_world();
+            let h = w.spawn_vehicle_for_player("driver".into(), [0.; 3], "sierra", "red").unwrap();
+            for (_, c) in w.colliders.iter_mut() {
+                if c.parent() != Some(h) { c.user_data = crate::loose_surface::Surface::Mud as u128; }
+            }
+            w.vehicles.get_mut("driver").unwrap().powertrain.engine_requested = true;
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            let setting = TrailDrive { range, lock: Lock::Off };
+            assert_eq!(w.trail_drive("driver", Some(setting)).unwrap(), setting);
+            let z = w.bodies[h].translation().z;
+            w.vehicles.get_mut("driver").unwrap().throttle = throttle;
+            for _ in 0..180 { w.step(SIMULATION_DT); }
+            let driven = w.wheels[&h].iter().filter(|x| x.drive).count();
+            assert_eq!(driven, if range == Range::Rear { 2 } else { 4 });
+            w.vehicles.get_mut("driver").unwrap().throttle = 0.;
+            assert!(w.trail_drive("driver", Some(TrailDrive { range: Range::Low, lock: Lock::Rear })).is_err());
+            assert_eq!(w.trail_drive("driver", None).unwrap(), setting);
+            w.bodies[h].translation().z - z
+        };
+        let rear = launch(Range::Rear, 1.);
+        let high = launch(Range::High, 1.);
+        let auto = launch(Range::Auto, 1.);
+        let easy = launch(Range::High, 0.25);
+        let low = launch(Range::Low, 0.25);
+        println!("Trail selections mud 3s 2H={rear:.2} 4H={high:.2} Auto={auto:.2} quarter 4H={easy:.2} 4L={low:.2}");
+        assert!(high > rear * 1.15 && (high - auto).abs() < 0.01 && low > easy * 1.1);
+    }
+
+    #[test]
+    fn selectable_trail_drive_cross_axle_grip() {
+        use crate::aven_tire::{ContactPatch, ControlInput, SolveContext, WheelId, state::TireState,
+            solve::solve_axle_with_drag};
+        use crate::trail_drive::{Lock, solve_locked};
+        let config = crate::vehicle_setup::config_for_vehicle("sierra").unwrap();
+        let test = |lock, tcs, weak: f32| {
+            let ctx = SolveContext {
+                dt: 1./60., mass: config.mass, engine_force: 12000., brake_force: config.brake_force,
+                abs_enabled: true, tcs_enabled: tcs, abs_limit: 0.95, tcs_limit: 0.95,
+                driven_wheels: 4., base_front_bias: 0.66, bias_gain: 0.25,
+                wheelbase: config.wheelbase(), mu_base: 1.,
+            };
+            let input = ControlInput { throttle: 1., ..Default::default() };
+            let mut patches = [WheelId::FL, WheelId::FR, WheelId::RL, WheelId::RR].map(|wheel| {
+                let good = matches!(wheel, WheelId::FL | WheelId::RR);
+                ContactPatch {
+                    wheel, grounded: good || weak > 0., hit_point: [0.;3], apply_point: [0.;3],
+                    forward: [0.,0.,1.], side: [1.,0.,0.], v_long: 2., v_lat: 0.,
+                    normal_force: if good { 10000. } else { weak }, mu_lat: 1., mu_long: if good {1.} else {0.1},
+                    roll_factor: 1., drive: true, brake: 0., steer_angle: 0., compression_ratio: 0.5,
+                    vel_world: [0.,0.,2.], brake_dir: [0.,0.,-1.], speed_planar: 2., yaw_rate: 0.,
+                    relative_com: [0.;3], tire_state: TireState::Grip,
+                }
+            });
+            let mut rotors = Default::default();
+            let r = [config.wheel_radius; 4];
+            let impulses = if lock == Lock::Off {
+                solve_axle_with_drag(&ctx, &input, &mut patches, r, &mut rotors, config.differential, 0.).impulses
+            } else {
+                solve_locked(lock, &ctx, &input, &mut patches, r, &mut rotors, config.differential, 0.)
+            };
+            impulses.iter().map(|i| i.impulse[2]).sum::<f32>() / ctx.dt
+        };
+        for tcs in [false, true] {
+            for weak in [0., 1200.] {
+                let [off, rear, both] = [Lock::Off, Lock::Rear, Lock::Both].map(|l| test(l,tcs,weak));
+                println!("Trail cross axle TCS={tcs} weak={weak} N off={off:.0} rear={rear:.0} both={both:.0}");
+                assert!(rear > off * 1.08 && both > rear * 1.08 && both <= 12001.);
             }
         }
     }
