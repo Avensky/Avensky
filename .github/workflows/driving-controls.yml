@@ -108,6 +108,15 @@ on:
       - "frontend/tests/driver-cockpit.test.mjs"
       - "frontend/tests/brz-column-targets.test.mjs"
       - "frontend/tests/driver-steering.test.mjs"
+      - "avenlab-server/src/assets/harbor-waves.json"
+      - "avenlab-server/src/assets/weather-cycle.json"
+      - "frontend/src/world/coastalWaves.ts"
+      - "frontend/src/world/weatherShader.ts"
+      - "frontend/src/world/rearSceneView.ts"
+      - "frontend/src/world/props/CoastalWater.tsx"
+      - "frontend/src/worldBuilder/scene/LayoutMeshes.tsx"
+      - "frontend/tests/coastal-water-view.test.mjs"
+      - "frontend/tests/rear-scene-boxes.test.mjs"
       - "frontend/tests/rear-view-mirror.test.mjs"
       - "frontend/tests/secondary-vehicle-views.test.mjs"
       - "frontend/tests/static-vehicle-batches.test.mjs"
@@ -170,6 +179,8 @@ jobs:
           tests/brz-column-targets.test.mjs
           tests/driver-steering.test.mjs
           tests/rear-view-mirror.test.mjs
+          tests/coastal-water-view.test.mjs
+          tests/rear-scene-boxes.test.mjs
           tests/secondary-vehicle-views.test.mjs
           tests/static-vehicle-batches.test.mjs
           tests/gameplay-drivers.test.mjs

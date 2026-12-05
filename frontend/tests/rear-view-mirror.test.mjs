@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {
-  BufferGeometry, Float32BufferAttribute, Frustum, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4,
+  BoxGeometry, BufferGeometry, Float32BufferAttribute, Frustum, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Matrix4,
   Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Ray,
   Raycaster, Scene, Vector3, Vector4,
 } from 'three';
@@ -187,6 +187,46 @@ test('rear-camera capture keeps the last image and restores every renderer/head 
     assert.equal(source.visible, true); assert.equal(mirror.parent, null);
     assert(!readSecondaryVehicleViews().some(view => view.camera === rearCamera));
     geometry.dispose(); source.material.dispose();
+  }
+});
+
+test('the exterior pass trims registered scenery and preserves shadow and override draws', async () => {
+  const { registerRearBoxes } = await vite.ssrLoadModule('/src/world/rearSceneView.ts');
+  const { scene, root, controller, camera, geometry, source } = surfaceFixture();
+  const scenery = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 2);
+  scenery.setMatrixAt(0, new Matrix4().makeTranslation(0, 1, -8));
+  scenery.setMatrixAt(1, new Matrix4().makeTranslation(0, 1, 8));
+  root.add(scenery);
+  scene.updateMatrixWorld(true);
+  const release = registerRearBoxes(scene, scenery);
+  let time = 0;
+  const capture = (expected, shadow = false, interrupt = false) => {
+    controller.update({ active: true, elapsedSeconds: ++time, compact: false, eye: measured.eye });
+    let drawn = false;
+    const renderer = fakeRenderer(() => {
+      drawn = true;
+      assert.equal(scenery.count, expected);
+      if (interrupt) throw Error('interrupted scenery');
+    });
+    Object.assign(renderer.shadowMap, { enabled: shadow, needsUpdate: true });
+    try { controller.mirror.onBeforeRender(renderer, scene, camera); }
+    finally {
+      assert.ok(drawn);
+      assert.equal(scenery.count, 2);
+      assertRendererRestored(renderer);
+    }
+  };
+  try {
+    capture(1);
+    assert.throws(() => capture(1, false, true), /interrupted scenery/);
+    capture(2, true);
+    scene.overrideMaterial = source.material;
+    capture(2);
+    scene.overrideMaterial = null;
+    capture(1);
+  } finally {
+    release(); controller.dispose(); scenery.dispose(); scenery.geometry.dispose();
+    scenery.material.dispose(); geometry.dispose(); source.material.dispose();
   }
 });
 

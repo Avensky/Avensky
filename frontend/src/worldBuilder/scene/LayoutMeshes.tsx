@@ -10,6 +10,8 @@ import { WetPavement } from "../../world/props/WetPavement";
 import { rainCover } from "../../world/rainCover";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HarborLiner } from "../../world/props/HarborLiner";
+import { useThree } from "@react-three/fiber";
+import { registerRearBoxes } from "../../world/rearSceneView";
 import { CoastalWater } from "../../world/props/CoastalWater";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
@@ -76,10 +78,12 @@ function ShapeInstances({
   shape,
   wireframe,
   onSelect,
+  rearBoxes = false,
   glass = false,
   pavement = false,
   hiddenIds,
 }: {
+  rearBoxes?: boolean;
   glass?: boolean;
   pavement?: boolean;
   items: Instance[];
@@ -88,6 +92,7 @@ function ShapeInstances({
   onSelect?: (id: string) => void;
   hiddenIds?: ReadonlySet<string>;
 }) {
+  const scene = useThree(state => state.scene);
   const mesh = useRef<InstancedMesh>(null),
     geometries = useGeometries();
   const visibility = useRef<ReturnType<typeof commitInstanceTransforms>>(null);
@@ -115,6 +120,10 @@ function ShapeInstances({
   useLayoutEffect(() => {
     visibility.current?.setHidden(hiddenIds);
   }, [items, hiddenIds, tracksVisibility]);
+  useLayoutEffect(() => {
+    if (mesh.current && rearBoxes && shape === "box" && !glass && !pavement && !wireframe)
+      return registerRearBoxes(scene, mesh.current);
+  }, [scene, rearBoxes, shape, glass, pavement, wireframe, items.length]);
   if (!items.length) return null;
   return (
     <instancedMesh
@@ -250,9 +259,9 @@ export const LayoutInstances = memo(function LayoutInstances({
   const buildingParts = useMemo(() => buildings.flatMap(item => item.parts.map(part => ({ item, part }))), [buildings]);
   const buildingMeshes = useMemo(() => buildings.length > 0 &&
     <HarborBuildingLods items={buildings} onSelect={onSelect}
-      renderProxy={hiddenIds => <ShapeInstances items={buildingParts} hiddenIds={hiddenIds}
+      renderProxy={hiddenIds => <ShapeInstances items={buildingParts} rearBoxes={live && detailed} hiddenIds={hiddenIds}
         shape="box" wireframe={false} onSelect={onSelect} />} />,
-  [buildings, buildingParts, onSelect]);
+  [buildings, buildingParts, onSelect, live, detailed]);
   return (
     <>
       {tunnels && tunnels.ends.length>0 && <mesh geometry={tunnels.geometry} name="Fitted road tunnels"
@@ -278,6 +287,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
       <ShapeInstances
         items={boxes}
+        rearBoxes={live && detailed}
         shape="box"
         wireframe={wireframe}
         onSelect={onSelect}
@@ -332,7 +342,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
-      <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} shape="box" wireframe={false} onSelect={onSelect}/>}/>
+      <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
         live={live}
