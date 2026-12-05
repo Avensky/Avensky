@@ -50,6 +50,21 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       localStorage.clear();
     });
 
+    await t.test("Open Line 888 spaces features and keeps short dialogue over music", () => {
+      assert.equal(radioStations.find(s => s.id === "open-line").name, "Open Line 888");
+      const show = djProgram("open-line");
+      const next = () => show.next().value;
+      assert.ok(next().text);
+      assert.ok(next().ms >= 8000);
+      const turns = [next(), next(), next()];
+      assert.ok(turns.every(line => line.text && !line.long));
+      assert.deepEqual(turns.map(line => line.pause), [650, 1100, 1500]);
+      assert.ok(next().ms >= 10000);
+      assert.equal(next().segment, "Sponsor");
+      assert.ok(next().ms >= 10000);
+      localStorage.clear();
+    });
+
     await t.test("music ducks, holds through a caller and never resumes after power off", async () => {
       const transport = await load("store/radio/radioStore.ts");
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -64,10 +79,19 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
         await transport.tuneRadioStation("soft-landing");
         const short = transport.beginBroadcast(false);
         await wait(350);
-        assert.ok(!music.paused && Math.abs(music.volume - .6 * .19) < .001);
+        assert.ok(!music.paused && Math.abs(music.volume - .6 * .58) < .001);
         transport.setRadioVolume(.4);
-        assert.ok(Math.abs(music.volume - .4 * .19) < .001);
+        assert.ok(Math.abs(music.volume - .4 * .58) < .001);
         short();
+        await wait(150);
+        const second = transport.beginBroadcast(false);
+        await wait(350);
+        assert.ok(!music.paused && Math.abs(music.volume - .4 * .58) < .001);
+        second();
+        await wait(850);
+        assert.ok(music.volume > .4 * .58 && music.volume < .4);
+        await wait(900);
+        assert.equal(music.volume, .4);
         const first = transport.beginBroadcast(true);
         await wait(350);
         assert.equal(music.paused, true);
@@ -77,7 +101,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
         await wait(160);
         assert.equal(music.paused, true);
         last();
-        await wait(1100);
+        await wait(1750);
         assert.equal(music.currentTime, 42);
         assert.equal(music.paused, false);
         assert.equal(music.volume, .4);
