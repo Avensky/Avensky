@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import * as THREE from "three";
 import { createServer } from "vite";
+import { betweenPixelRows, roadPixelRows } from "../src/worldBuilder/roads/roadPixelRows.ts";
 
 test("live roads use measured opaque geometry until the visual LOD arrives", async t => {
   // Exercise LayoutInstances, the real road catalog, Suspense and AssetBoundary.
@@ -84,6 +85,26 @@ test("live roads use measured opaque geometry until the visual LOD arrives", asy
     assert.deepEqual(meshes().map(o => o.name), ["road-visual-surface"]);
     assert.equal(meshes()[0].material, visual.material);
 
+    const loaded = meshes()[0], range = loaded.geometry.drawRange;
+    const camera = new THREE.PerspectiveCamera(90, 1, .05, 2000);
+    const renderer = {
+      xr: { isPresenting: false }, capabilities: { precision: "highp" },
+      getRenderTarget: () => null, getCurrentViewport: out => out.set(0, 0, 410, 200),
+      getContextAttributes: () => ({ antialias: false }),
+    };
+    function project(mesh) {
+      mesh.matrixWorld.makeScale(1, .001, 1).setPosition(0, 0, -200);
+      mesh.onBeforeRender(renderer, store.getState().scene, camera, mesh.geometry, mesh.material);
+    }
+    project(loaded);
+    assert.notEqual(loaded.geometry.drawRange, range);
+    // Simulate a failed live render, without an onAfterRender callback.
+    await render({ live: false });
+    const editor = meshes()[0];
+    assert.equal(editor.geometry, loaded.geometry);
+    project(editor);
+    assert.equal(editor.geometry.drawRange, range, "editor restores the cached geometry and keeps every face");
+
     // A different LOD can fail after an earlier one succeeded.
     source = missing;
     const failed = { ...item, road: { ...road, lod: 2 } };
@@ -128,4 +149,74 @@ test("live roads use measured opaque geometry until the visual LOD arrives", asy
     delete globalThis.__roadFixture;
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
+});
+
+test("street bounds must fit in one padded gap at the current physical resolution", () => {
+  const camera = new THREE.PerspectiveCamera(90, 1, .05, 2000);
+  const box = new THREE.Box3(new THREE.Vector3(-2, 0, -10), new THREE.Vector3(2, .01, 10));
+  const misses = (y, z, height = 200, roll = 0) => {
+    const model = new THREE.Matrix4().makeRotationZ(roll).setPosition(0, y, z);
+    return betweenPixelRows(box, model.premultiply(camera.projectionMatrix), height);
+  };
+  assert(misses(0, -100));
+  assert(!misses(0, -100, 201), "the center of an odd-height viewport is a sample");
+  assert(!misses(.23, -100), "the nearest edge reaches the rounding allowance");
+  assert(!misses(.4, -100), "a strip can be thinner than one pixel and still hit a row");
+  assert(!misses(0, -100, 200, .5), "rolled camera sees a corner even with the center in a gap");
+  assert(!misses(0, -40), "near end inside the guard distance");
+  assert(!misses(0, -5), "straddles the camera plane");
+  assert(!misses(0, -100, 2162));
+  assert(!misses(NaN, -100));
+});
+
+test("shared road draws recover between placements, cameras and interrupted renders", () => {
+  const geometry = new THREE.PlaneGeometry(4, 20).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshStandardMaterial();
+  const rows = roadPixelRows(geometry, material);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(90, 1, .05, 2000);
+  const strip = new THREE.Mesh(geometry, material);
+  const original = geometry.drawRange;
+  const renderer = {
+    xr: { isPresenting: false }, capabilities: { precision: "highp" },
+    getRenderTarget: () => null, getCurrentViewport: out => out.set(0, 0, 410, 200),
+    getContextAttributes: () => ({ antialias: false }),
+  };
+  const draw = (skip, gl = renderer) => {
+    rows.before.call(strip, gl, scene, camera, geometry, material);
+    if (skip) assert(geometry.drawRange.start > geometry.index.count && geometry.drawRange.count === 0);
+    else assert.equal(geometry.drawRange, original);
+    rows.restore();
+    assert.equal(geometry.drawRange, original);
+  };
+  strip.matrixWorld.makeTranslation(0, 0, -100);
+  draw(true);
+  draw(false, { ...renderer, getRenderTarget: () => ({ samples: 0 }) });
+  draw(false, { ...renderer, getContextAttributes: () => ({ antialias: true }) });
+  draw(false, { ...renderer, xr: { isPresenting: true } });
+  draw(false, { ...renderer, capabilities: { precision: "mediump" } });
+  draw(false, { ...renderer, getCurrentViewport: out => out.set(0, 0, 410, 201) });
+  scene.overrideMaterial = material;
+  draw(false);
+  scene.overrideMaterial = null;
+  for (const [key, value] of Object.entries({ wireframe: true, transparent: true, displacementMap: {},
+    precision: "mediump", onBeforeCompile() {}, onBeforeRender() {} })) {
+    const saved = material[key];
+    material[key] = value;
+    draw(false);
+    material[key] = saved;
+  }
+  rows.before.call(strip, renderer, scene, camera, geometry, material);
+  assert.notEqual(geometry.drawRange, original);
+  strip.matrixWorld.makeTranslation(0, .5, -100);
+  draw(false);
+  strip.matrixWorld.makeTranslation(0, 0, -100);
+  draw(true);
+  geometry.setDrawRange(0, 3);
+  draw(false);
+  assert.equal(geometry.drawRange.count, 3);
+  geometry.setDrawRange(0, Infinity);
+  geometry.attributes.position.needsUpdate = true;
+  draw(false);
+  geometry.dispose();
+  material.dispose();
 });
