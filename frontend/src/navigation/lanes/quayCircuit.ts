@@ -20,12 +20,12 @@ export const quayCircuit = {
  * Use its persistent piece IDs, independent of array order and district names.
  * Reconstruct consecutive IDs so losing a bend cannot shorten the lap. */
 export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
-  if (layout.objects.some(o => o.id === "airfield-start" || o.id === "airfield-junction")) {
-    const bends = layout.objects.filter(o => /^airfield-road-\d+$/.test(o.id)).length;
-    return {
-      name: "Airfield Circuit", start: "airfield-start",
-      roads: [...Array.from({length:bends}, (_,i) => "airfield-road-"+i), "airfield-junction", "airfield-road-0"],
-    };
+  for (const [prefix,name] of [["downtown","Downtown Circuit"],["airfield","Airfield Circuit"]]) {
+    const start=prefix+"-start", junction=prefix+"-junction";
+    if (!layout.objects.some(o=>o.id===start || o.id===junction)) continue;
+    const numbered=new RegExp("^"+prefix+"-road-\\d+$");
+    const count=layout.objects.filter(o=>numbered.test(o.id)).length;
+    return {name,start,roads:[...Array.from({length:count},(_,i)=>prefix+"-road-"+i),junction,prefix+"-road-0"]};
   }
   if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction"))
     return layout.map_id === "harbor_gate" ? quayCircuit : null;
