@@ -7,7 +7,7 @@ once, before garage upgrades. The server estimates shaft RPM from forward
 speed plus driven rotor slip, tire circumference, gear, final drive and range.
 Launch slip, idle, shift response and the limiter bound the result. The tach
 and engine voices use the same server RPM. Pedal load controls loudness and
-filtering. The starter recording is still a single loop. There is no simulated
+filtering. The idle recording remains one layer. There is no simulated
 clutch pedal, free turbine or per-model recording bank.
 
 ## Trying a build
@@ -54,3 +54,22 @@ grounded. At 72 km/h the stock car settles at 2,854 RPM in fourth and
 the stage-two final drive gives 2,642 RPM in fourth. At 35% pedal the
 stock car shifts to third at 3,632 RPM when the forward tangent rises
 from zero to 0.20.
+
+## Starter coupe audio
+
+The local AE86, BRZ, FR-S and GT86 mix the existing recorded idle with two
+synthesized steady four-cylinder loops at 2,400 and 4,800 reference RPM.
+Above 1,050 RPM the idle fades to a background texture. Both loops follow
+server RPM continuously. Pedal demand changes level and filtering. The blend
+moves toward the brighter loop between 3,000 and 5,400 RPM. These loops
+share one filter, volume control and spatial route. Each context caches
+96 KB of mono PCM. Each local recorded engine adds two looping sources
+and two gain nodes plus a gain for the idle. Remote voices are unchanged.
+The garage acceleration take remains a one-shot. If idle decoding fails,
+the existing procedural engine still covers the entire drive.
+
+Run `node --test tests/vehicle-audio.test.mjs tests/garage-audio-continuity.test.mjs`
+from frontend. Listen for steady pitch at constant RPM, a lower tone on
+upshift and silence on mute. Compare the garage handoff on headphones
+and phone speakers. The synthesized bands still need listening tests
+against the private idle and eventual steady on-load and overrun recordings.
