@@ -195,14 +195,21 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           : metres >= 1000
             ? `${(metres / 1000).toFixed(1)} KM`
             : `${Math.round(metres)} M`;
-  // The expanded map can frame a complete mountain lap from any grid tile.
-  // Keep the compact map centred on the car and preserve normal GPS zoom.
+  // Frame the whole selected drive on the full map. The dash keeps its
+  // own driver-centred view even when a distant trail has been selected.
   const overview = useMemo(() => {
-    if (!showCircuit || !circuit || circular || harbor) return null;
-    const xs = circuit.points.map(p => p.x), zs = circuit.points.map(p => p.z);
-    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...zs), bottom = Math.max(...zs);
-    return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(right-left,bottom-top)*1.15};
-  }, [showCircuit,circuit,circular,harbor]);
+    if (circular || harbor) return null;
+    const lap = showCircuit && circuit;
+    const points = lap ? lap.points : activeTrail && x !== null && z !== null
+      ? [...(directions ?? []), ...trails, {x,z}] : null;
+    if (!points?.length) return null;
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const point of points) {
+      left = Math.min(left,point.x); right = Math.max(right,point.x);
+      top = Math.min(top,point.z); bottom = Math.max(bottom,point.z);
+    }
+    return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(150,Math.max(right-left,bottom-top)*1.15)};
+  }, [showCircuit,circuit,circular,harbor,activeTrail,directions,trails,x,z]);
   const range = overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
     px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
@@ -340,7 +347,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           aria-label={"Route to "+nextTrail.name}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
-            setNotice(""); setShowCircuit(false);
+            setNotice(""); setLapRange(undefined); setShowCircuit(false);
             set(nextTrail);
           }}>Trails</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
@@ -373,7 +380,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           −
         </button>
       </div>
-      {!idlePrompt && <output className="gps-status">
+      {!idlePrompt && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
         {notice ||
           (!map
             ? "MAP UNAVAILABLE"

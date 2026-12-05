@@ -131,6 +131,12 @@ test('minimap team radio shows allies and only enemies detected by living teamma
      const marker=markers.find(t=>t.textContent===name).parentNode;
      assert.deepEqual([dest.x,dest.z],['cx','cy'].map(k=>Number(marker.getAttribute(k))));
      const route=full('.gps-map polyline').getAttribute('points');
+     const [left,top,width,depth]=full('.gps-map').getAttribute('viewBox').split(' ').map(Number);
+     for(const pair of route.split(' ')){
+      const [a,b]=pair.split(',').map(Number);
+      assert(a>=left && a<=left+width && b>=top && b<=top+depth,'full map frames every turn');
+     }
+     assert.equal(dash('.gps-map').getAttribute('viewBox').split(' ')[2],'600');
      const [u,v]=route.split(' ').at(-1).split(',').map(Number);
      assert(Math.hypot(u-dest.x,v-dest.z)<4,name+' reaches the marked stop');
      assert.equal(dash('.gps-map polyline').getAttribute('points'),route);
