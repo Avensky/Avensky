@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { joinDrawWindow } from './compare-draw-scheduler.mjs';
-import { compareVisualStateRuns } from './compare-visual-state.mjs';
+import { compareVisualStateRuns, visualStateConditions } from './compare-visual-state.mjs';
 
 const finiteMs = value => Number.isFinite(value) && value >= 0;
 const ms = value => finiteMs(value) ? value.toFixed(2) : '—';
@@ -149,11 +150,110 @@ export function respawnVizTable({ productionBase, chromium, rows, coverage }) {
   return lines.join('\n') + '\n';
 }
 
+const pixelRatios = [.5, .25, .25, .5];
+
+export function pixelConditions(reference, expectedDpr) {
+  const { settings, canvas, ...shared } = reference;
+  const { dpr, ...sameSettings } = settings;
+  const { bufferWidth, bufferHeight, ...sameCanvas } = canvas;
+  assert.equal(dpr, expectedDpr, 'Expected interleaved standard/reduced/reduced/standard DPR');
+  const pairs = [[bufferWidth, canvas.cssWidth], [bufferHeight, canvas.cssHeight]];
+  for (const [measured, css] of pairs) {
+    assert(Number.isSafeInteger(measured) && measured > 0 && Number.isFinite(css) && css > 0 &&
+      measured >= Math.floor(css * dpr) && measured <= Math.ceil(css * dpr),
+    'Actual WebGL drawing buffer must reflect requested DPR');
+  }
+  return {
+    shared: { ...shared, settings: sameSettings, canvas: sameCanvas },
+    size: { dpr, bufferWidth, bufferHeight, pixels: bufferWidth * bufferHeight },
+  };
+}
+
+function pixelMetrics(response) {
+  if (response.presentationStatus !== 'matched-originating-frame') return { status: response.presentationStatus };
+  const viz = response.vizDisplay;
+  const swap = viz?.status === 'matched-receipt-to-display-draw' && viz.swap?.status === 'matched-buffer-swap-flow'
+    ? viz.swap : null;
+  return { status: response.presentationStatus, frameId: response.frameId,
+    anchorToPresentationMs: response.anchorToPresentationMs,
+    ownPostSubmitToFinishMs: swap?.postSubmitToFinishMs ?? null };
+}
+
+export function comparePixelExperiment(reports) {
+  assert.equal(reports.length, 4, 'Four fresh browsers required for the pixel control');
+  const scenes = new Set();
+  const controls = reports.map((report, i) => {
+    const fixture = visualStateConditions(report, 'default', 'impact');
+    const scene = report.roads.wreck.scene;
+    assert(!scenes.has(scene), 'Each pixel condition must use a fresh scene');
+    scenes.add(scene);
+    const control = pixelConditions(fixture, pixelRatios[i]);
+    // The restored seat and spawn location are independent of each process's scene ID.
+    const safeBody = report.respawn?.receipt?.body, seatedEye = report.respawn?.seatReference;
+    assert([safeBody, seatedEye].every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)),
+      'Missing comparable safe spawn and seated eye');
+    control.shared.safeBody = safeBody;
+    control.shared.seatedEye = seatedEye.map(n => Number(n.toFixed(6)) || 0);
+    return control;
+  });
+  for (const control of controls.slice(1)) {
+    assert.deepEqual(control.shared, controls[0].shared, 'Build, browser, scene, pose, stimulus, viewport or settings changed across resolutions');
+  }
+  const standard = compareRespawnViz([reports[0], reports[3]]);
+  const reduced = compareRespawnViz([reports[1], reports[2]]);
+  const normalSize = controls[0].size, reducedSize = controls[1].size;
+  assert(reducedSize.bufferWidth < normalSize.bufferWidth && reducedSize.bufferHeight < normalSize.bufferHeight,
+    'Both measured WebGL buffer dimensions must shrink');
+  const rows = [];
+  for (const [i, run] of standard.rows.entries()) {
+    for (const response of ['impact', 'settled', 'respawn']) {
+      rows.push({ repetition: run.repetition, response, anchor: run[response].anchor,
+        standard: pixelMetrics(run[response]), reduced: pixelMetrics(reduced.rows[i][response]) });
+    }
+  }
+  const experiment = { productionBase: standard.productionBase, chromium: standard.chromium,
+    cssWidth: controls[0].shared.canvas.cssWidth, cssHeight: controls[0].shared.canvas.cssHeight,
+    order: ['standard-1', 'reduced-1', 'reduced-2', 'standard-2'],
+    standardSize: normalSize, reducedSize, pixelReductionPercent: 100 * (1 - reducedSize.pixels / normalSize.pixels), rows };
+  return { standard, reduced, experiment };
+}
+
+export function pixelTable(experiment) {
+  const { cssWidth, cssHeight, standardSize, reducedSize } = experiment;
+  const size = v => v.bufferWidth + ' × ' + v.bufferHeight;
+  const lines = ['## Harbor drawing-buffer experiment', '',
+    'Both arms used the same ' + cssWidth + ' × ' + cssHeight + ' CSS viewport and verified gameplay build. ' +
+    'The WebGL drawing buffer measured ' + size(standardSize) + ' at DPR ' + standardSize.dpr + ' and ' + size(reducedSize) +
+    ' at DPR ' + reducedSize.dpr + ' (' + experiment.pixelReductionPercent.toFixed(1) + '% fewer pixels).',
+    '', '| Repetition | Response | Start | Standard → presentation (ms) | Reduced → presentation (ms) | Standard own swap post-submit → finish (ms) | Reduced own swap post-submit → finish (ms) |',
+    '| ---: | --- | --- | ---: | ---: | ---: | ---: |'];
+  for (const row of experiment.rows) {
+    const a = row.standard, b = row.reduced;
+    lines.push('| ' + [row.repetition, row.response, row.anchor, ms(a.anchorToPresentationMs), ms(b.anchorToPresentationMs),
+      ms(a.ownPostSubmitToFinishMs), ms(b.ownPostSubmitToFinishMs)].join(' | ') + ' |');
+  }
+  return lines.join('\n') + '\n';
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
+  const directory = args[0] === '--pixel-experiment' ? args.splice(0, 2)[1] : null;
   const output = args[0] === '--json-output' ? args.splice(0, 2)[1] : null;
   const reports = await Promise.all(args.map(async file => JSON.parse(await readFile(file, 'utf8'))));
-  const comparison = compareRespawnViz(reports);
-  if (output) await writeFile(output, JSON.stringify(comparison, null, 2) + '\n');
-  process.stdout.write(respawnVizTable(comparison));
+  if (directory) {
+    const { standard, reduced, experiment } = comparePixelExperiment(reports);
+    for (const [name, result, markdown] of [
+      ['comparison', standard, respawnVizTable(standard)],
+      ['reduced-comparison', reduced, respawnVizTable(reduced)],
+      ['pixel-comparison', experiment, pixelTable(experiment)],
+    ]) {
+      await writeFile(join(directory, name + '.json'), JSON.stringify(result, null, 2) + '\n');
+      await writeFile(join(directory, name + '.md'), markdown);
+    }
+    process.stdout.write(pixelTable(experiment));
+  } else {
+    const comparison = compareRespawnViz(reports);
+    if (output) await writeFile(output, JSON.stringify(comparison, null, 2) + '\n');
+    process.stdout.write(respawnVizTable(comparison));
+  }
 }

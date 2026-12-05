@@ -13,6 +13,7 @@ on:
       - 'frontend/scripts/touch-orbit.mjs'
       - 'frontend/scripts/orbit-presentation.mjs'
       - 'frontend/scripts/changed-frame-pipeline.mjs'
+      - 'frontend/scripts/compare-visual-state.mjs'
       - 'frontend/tests/world-entry-harbor-respawn.test.mjs'
       - 'frontend/tests/*respawn*viz*.test.mjs'
       - 'frontend/tests/*viz*display*.test.mjs'
@@ -68,7 +69,7 @@ jobs:
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/world-entry-draw-scheduler-comparison.test.mjs tests/world-entry-harbor-*.test.mjs tests/world-entry-visual-comparison.test.mjs tests/world-entry-respawn-viz-comparison.test.mjs
 
-      - name: Trace impact, settled wreck and confirmed respawn in two fresh browsers
+      - name: Trace impact, settled wreck and confirmed respawn at two drawing-buffer sizes
         run: |
           root="$RUNNER_TEMP/harbor-respawn-viz"
           playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
@@ -80,17 +81,19 @@ jobs:
           )
           "${runner[@]}" --build-only --output "$root/build"
           reports=()
-          for arm in paired-1 paired-2; do
+          for arm in standard-1 reduced-1 reduced-2 standard-2; do
+            dpr=0.5
+            if [[ "$arm" == reduced-* ]]; then dpr=0.25; fi
             output="$root/$arm"
             mkdir -p "$output"
             cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
             "${runner[@]}" --reuse-build --output "$output" --playwright-module "$playwright/index.mjs" --chromium "$binary" \
               --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --visual-state-audit --draw-scheduler-audit --respawn-viz-audit \
-              --dpr 0.5 --asset-delay 1800 --no-screenshots
+              --dpr "$dpr" --asset-delay 1800 --no-screenshots
             reports+=("$output/touch-orbit.json")
           done
-          node frontend/scripts/compare-respawn-viz.mjs --json-output "$root/comparison.json" "${reports[@]}" \
-            | tee "$root/comparison.md" >> "$GITHUB_STEP_SUMMARY"
+          node frontend/scripts/compare-respawn-viz.mjs --pixel-experiment "$root" "${reports[@]}" \
+            >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve comparison and sanitized browser measurements
         if: always()
@@ -98,8 +101,8 @@ jobs:
         with:
           name: harbor-respawn-viz-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/harbor-respawn-viz/comparison.md
-            ${{ runner.temp }}/harbor-respawn-viz/comparison.json
+            ${{ runner.temp }}/harbor-respawn-viz/*comparison.md
+            ${{ runner.temp }}/harbor-respawn-viz/*comparison.json
             ${{ runner.temp }}/harbor-respawn-viz/*/touch-orbit.json
             ${{ runner.temp }}/harbor-respawn-viz/*/touch-orbit-partial.json
             ${{ runner.temp }}/harbor-respawn-viz/build/build-provenance.json
