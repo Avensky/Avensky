@@ -1,0 +1,75 @@
+# Road feedback and storm recovery
+
+## Driving checks
+
+Use an FR-S with its engine running. At rest select P in automatic or N
+in either layout. Tap and release the accelerator twice. Park retains the
+parking brake. Neutral can roll on slopes. Neither selection sends torque
+to the wheels. A nearby driver hears shaft speed and a transient inferred
+from rising RPM. No invitation or race is created by a pedal tap.
+
+Accelerate, hold speed with light throttle, then release from above
+4,000 RPM. A short lower-frequency exhaust tail should decay. It should
+retrigger on another lift without retriggering from a repeated snapshot.
+The local starter uses its recorded idle and synthesized bands. Other
+road voices use per-model exhaust and intake settings. No new licensed
+recordings ship with this change.
+
+### Candidate recordings
+
+Audition on-load and overrun from matching microphones before purchase.
+Confirm the exact model, game distribution permission and protected asset
+delivery. Keep WAVs and isolated loops outside public Git. Use aligned
+intake, exhaust and interior tracks if available. Compare level-matched
+idle, steady holds, pedal blips, shifts, engine braking and tunnel exits.
+
+| Garage vehicle | Recording lead or outstanding need |
+| --- | --- |
+| FR-S, BRZ, GT86 | [Stock Toyota GT86 track recordings](https://sound-ideas.com/products/toyota-gt86-hakone-stock-race-track) for onboard layers. [BRZ revs](https://www.pond5.com/sound-effects/item/171820054-start-sound-and-engine-revving-20-boxer-engine-subaru-brz) for starts and blips. Check for steady holds. |
+| Modified GT86 | [Sweet SFX turbo GT86](https://www.sweetsfx.com/product/toyota-gt86/) only for a turbo build. |
+| AE86 | [Modified Corolla AE86](https://sonniss.com/sound-effects/toyota-corolla-modified-ae86-1986/) for a separate high-rev voice. |
+| Camaro | [Camaro SS REV model](https://www.crankcaseaudio.com/conent). Confirm access to raw audio and browser support. |
+| Mini | [Cooper S](https://www.asoundeffect.com/sound-library/mini-cooper-s/) |
+| Land Cruiser, Fortuner | [3 L diesel Land Cruiser](https://sonniss.com/sound-effects/toyota-land-cruiser/) for diesel variants only. |
+| Sierra | [GMC Sierra stop and idle](https://www.prosoundeffects.com/sound-effects/PSE_KCVV1/jobC6/gmc-sierra-truck-ob-stop-idle-02-m2). Still need pulls and coast. |
+| Timecar | [DMC-12 V6 reference](https://freesound.org/people/SkyernAklea/sounds/623436/). Verify reuse terms. |
+| Supra, Skyline, Charger, CX-30 | Source separate A90, R34, period V8 and Mazda recordings. Avoid extracting game mods. |
+| Enforcer, Interceptor | Match the selected engine family and body resonance before sourcing donor recordings. |
+
+## Rubber and traction
+
+Run the dry straight and powered turn tests, then smoke the driven wheels
+on a low-grip paved surface with TCS off. Service brakes with ABS and
+partially pulled cable brakes must not report lock from input alone.
+Loose surfaces can signal slip without depositing pavement rubber.
+Current wheel contact and the current skid bit gate interpolated marks.
+The renderer requires 50 ms of new receipt time above 0.34 intensity and
+stops below 0.22. This keeps light scrub audible without a black trail.
+Check the actual reported route by eye, including modified tires and wet roads.
+
+## Tornado crossing
+
+Use Harbor Loop at simulation time 1,013 s on the sand strip, x = -242 m,
+z = -248.608 m. The short core impulse respects overhead cover, elevation,
+mass and vertical speed. It affects road cars on admitted routes. A single
+instanced mesh carries 36 visual fragments close to the funnel. Reduced
+motion disables them. They have no colliders or independent damage.
+
+## Next milestone for service crews
+
+1. Record a damaged rail as a server work order keyed by world, map revision,
+   road level, lane and panel ID. Merge repeated hits. Never mutate the
+   authored layout. A replacement map invalidates obsolete orders.
+2. Group adjacent damaged panels and reserve the affected lane. Publish a
+   closure and alternate route to navigation, AI, race admission and the
+   minimap together. Keep parallel decks, tunnels and at least one route
+   to each active spawn open. Defer the closure if no detour exists.
+3. Use simulation time to dispatch one crew per work zone after the funnel
+   clears. Show cones, truck and workers only nearby. Reconnecting players
+   reconstruct the same phase and remaining work from the server clock.
+4. Wait for an empty repair volume before restoring the panel and collider.
+   Reopen only after the collision and lane revisions agree. Clear props,
+   route penalties and obsolete work orders together.
+5. Verify two clients, late join, a parked car blocking restoration, a
+   second storm, two road levels, map replacement and a server restart.
+   Budget near-camera debris and crew instances independently of town size.

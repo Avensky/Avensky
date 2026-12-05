@@ -6,7 +6,7 @@ export type AudioPoint = readonly [number,number,number];
 export type LocalAudioInput = {throttle:number;brake:number};
 export type PreviousSoundPose = {position:AudioPoint;time:number;respawns:number};
 export type VehicleSoundState = {
-  id:string; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number;
+  id:string; vehicleId?:string; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number;
   speed:number; load:number; slip:number; rolling:number; boost:boolean; gear:number; respawns:number;
 };
 export const finiteUnit = (n:unknown) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0,Math.min(1,n)) : 0;
@@ -71,7 +71,7 @@ export function projectVehicleSound(entity:PhysicsEntitySnapshot,input?:LocalAud
       slip=Math.max(slip,finiteUnit((lateral/Math.max(4,speed)-.12)*2.2));
     }
   }
-  return {id:entity.id,profile,position:entity.position,running,rpm,speed,load,
+  return {id:entity.id,vehicleId:entity.vehicle_id??undefined,profile,position:entity.position,running,rpm,speed,load,
     slip:profile.tracks||profile.marine ? 0 : grounded?slip:0,
     rolling:grounded || profile.marine ? finiteUnit(speed/32):0,
     boost:running&&(finite(entity.vehicle_mask)&VehicleFlags.BOOST)!==0,
@@ -82,14 +82,25 @@ export function projectVehicleSound(entity:PhysicsEntitySnapshot,input?:LocalAud
  * must preserve its drift estimate instead of dividing by receipt-to-now jitter.
  * Local throttle can still modulate the engine between snapshot deliveries. */
 export function createVehicleSoundProjector(){
-  const history=new Map<string,{pose:PreviousSoundPose;slip:number}>();
+  const history=new Map<string,{pose:PreviousSoundPose;slip:number;rpm:number;load:number;gear:number;model?:string}>();
   return {
     project(entity:PhysicsEntitySnapshot,receivedSeconds:number,input?:LocalAudioInput):VehicleSoundState {
       const old=history.get(entity.id);
       const same=old?.pose.time===receivedSeconds && old.pose.respawns===finite(entity.health?.stats?.respawns);
       const state=projectVehicleSound(entity,input,same?undefined:old?.pose,receivedSeconds);
       if(same&&!entity.health?.defeated)state.slip=old.slip;
-      history.set(entity.id,{pose:{position:[...entity.position] as AudioPoint,time:receivedSeconds,respawns:state.respawns},slip:state.slip});
+      // A free-revving engine transmits zero axle torque. Nearby players can
+      // hear blips from the authoritative RPM rise, without a new network event.
+      if(!input && state.running && state.gear===0 && !state.profile.marine && !state.profile.tracks &&
+         old && old.model===state.vehicleId && old.gear===0 && old.pose.respawns===state.respawns){
+        const dt=receivedSeconds-old.pose.time;
+        if(same) state.load=old.load;
+        else if(dt>0 && dt<.3 && state.rpm>1400 && old.rpm>0){
+          const rise=finiteUnit((state.rpm-old.rpm)/(dt*8500));
+          state.load=Math.max(state.load,rise,old.load*Math.exp(-dt/.11));
+        }
+      }
+      history.set(entity.id,{rpm:state.rpm,gear:state.gear,model:state.vehicleId,load:state.load,pose:{position:[...entity.position] as AudioPoint,time:receivedSeconds,respawns:state.respawns},slip:state.slip});
       return state;
     },
     retain(ids:ReadonlySet<string>){for(const id of history.keys())if(!ids.has(id))history.delete(id);},

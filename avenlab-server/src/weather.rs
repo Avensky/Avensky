@@ -296,6 +296,19 @@ impl TornadoRoute {
 }
 
 impl GroundVortex {
+    /// The middle of a verified crossing has a short, narrow lifting core.
+    /// Fade below bridge height and limit upward speed without pinning a car.
+    pub(crate) fn updraft(&self, p: Vector<f32>, vy: f32, mass: f32) -> f32 {
+        let t = &CYCLE.tornado;
+        let h = p.y - self.y;
+        if !(-0.5..3.).contains(&h) || mass < 1. || self.contact < 0.95 { return 0.; }
+        let r2 = (p.x - self.x).powi(2) + (p.z - self.z).powi(2);
+        let core = (1. - r2 / (t.radius * 0.34).powi(2)).clamp(0., 1.);
+        let altitude = ((3. - h) / 1.25).clamp(0., 1.);
+        let speed = ((4. - vy) / 2.).clamp(0., 1.);
+        (21000. / mass).min(17.) * core * altitude * speed * self.contact
+    }
+
     /// A ground encounter cannot reach cars on another level.
     pub(crate) fn wind_at(&self, air: Vector<f32>, position: Vector<f32>) -> Vector<f32> {
         if (position.y - self.y).abs() > 3. {

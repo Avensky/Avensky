@@ -178,7 +178,12 @@ impl PhysicsWorld {
             // A stationary skid turn loads the engine even with no travel pedal.
             // Keep this engine demand separate from the actual belt travel command.
             let pivot_demand=vehicle.config.tracked && throttle.abs()<0.01 && steer_input.abs()>0.01 && vehicle.cockpit.manual_gear()!=Some(0);
-            let engine_throttle=if pivot_demand {steer_input.abs()*0.85}else{throttle};
+            // Park keeps the cable latched and the gearbox uncoupled. Only the
+            // engine receives positive pedal input, never the drive actuators.
+            let engine_throttle = if !disabled && !stunned && !vehicle.config.tracked
+                && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
+                vehicle.throttle.clamp(0., 1.)
+            } else if pivot_demand { steer_input.abs() * 0.85 } else { throttle };
             let mut engine_resources=vehicle.config.resources;
             if vehicle.config.tracked||guarding{vehicle.powertrain.boost_requested=false;}
             // Ram softens the extra stress with a bounded net heat budget; it must
@@ -353,12 +358,16 @@ impl PhysicsWorld {
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
             let near_stream = self.runoff.is_some_and(|fall| fall.near(position.x, position.z))
                 && pavement_grade.iter().any(Option::is_some);
-            let exposed = !vehicle.config.tracked && (wetness > 0. || windy || near_stream)
+            let updraft = tornado.as_ref().map_or(0., |v| v.updraft(position, body_ro.linvel().y, body_mass));
+            let exposed = !vehicle.config.tracked && (wetness > 0. || windy || near_stream || updraft > 0.)
                 && self.query_pipeline.cast_ray(
                     &self.bodies, &self.colliders,
                     &Ray::new(Point::from(position), Vector::y()),
                     120.0, false, QueryFilter::only_fixed().exclude_sensors(),
                 ).is_none();
+            if exposed && !disabled && updraft > 0. {
+                impulses.linear.push(Vector::y() * (updraft * body_mass * dt));
+            }
             if exposed && windy && !disabled {
                 let [_, half_height, half_length] = vehicle.config.chassis_half_extents;
                 let area = 2. * half_length * (2. * half_height).max(1.1);
@@ -515,14 +524,24 @@ impl PhysicsWorld {
                     wheel.tire_state = patch.tire_state;
                     if !disabled && !vehicle.config.tracked {
                         let index = patch.wheel.index();
-                        let locked = (!ctx.abs_enabled && control.brake > 0.85
-                            && patch.tire_state == crate::aven_tire::state::TireState::Lock)
-                            || (control.handbrake >= 0.65 && !patch.wheel.is_front());
+                        // A cable position is a request, not a locked rotor. Compare the
+                        // braking force left after drive with the loaded grip budget.
+                        let axle_share = if patch.wheel.is_front() { ctx.base_front_bias * 0.5 }
+                            else { (1. - ctx.base_front_bias) * 0.5 };
+                        let cable = if patch.wheel.is_front() { 0. } else { control.handbrake };
+                        let service = if ctx.abs_enabled { 0. } else { control.brake * axle_share };
+                        let drive = if patch.drive {
+                            (assisted.throttle * patch.v_long.signum()).max(0.)
+                                * ctx.engine_force / ctx.driven_wheels
+                        } else { 0. };
+                        let locked = brake_breaks_grip(ctx.brake_force, cable, service, drive,
+                            patch.mu_long * patch.normal_force);
                         let (age, intensity) = skid_sample(previous_skid[index], dt,
                             patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
                             vehicle.rotors[index].slip_speed(wheel.radius));
                         vehicle.cockpit.skid_seconds[index] = age;
-                        wheel.skid_intensity = intensity;
+                        // Loose ground can trigger the slip lamp, but cannot take a rubber decal.
+                        wheel.skid_intensity = if matches!(surfaces[index], Surface::Firm) { intensity } else { 0. };
                     }
                 }
             }
@@ -868,6 +887,10 @@ mod drafting_tests {
     }
 }
 
+fn brake_breaks_grip(force: f32, cable: f32, service_share: f32, drive: f32, grip: f32) -> bool {
+    grip > 0. && force * (cable * 0.5).max(service_share) - drive >= grip * 0.98
+}
+
 // Require sustained contact evidence independent of torque requests and the assist lamp.
 fn skid_sample(previous: f32, dt: f32, grounded: bool, load: f32,
     long: f32, lateral: f32, locked: bool, spin: f32) -> (f32, f32) {
@@ -888,6 +911,15 @@ fn skid_sample(previous: f32, dt: f32, grounded: bool, load: f32,
 #[cfg(test)]
 mod skid_effect_tests {
     use super::skid_sample;
+
+    #[test]
+    fn cable_and_pedal_demand_alone_cannot_paint_the_road() {
+        use super::brake_breaks_grip;
+        assert!(!brake_breaks_grip(8000., 0.7, 0., 0., 3400.));
+        assert!(!brake_breaks_grip(8000., 1., 0., 2200., 3400.));
+        assert!(brake_breaks_grip(8000., 1., 0., 0., 3400.));
+        assert!(brake_breaks_grip(8000., 0., 0.33, 0., 1800.));
+    }
 
     #[test]
     fn traction_intervention_does_not_imply_a_skid() {

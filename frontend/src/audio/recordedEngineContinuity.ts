@@ -25,6 +25,7 @@ export function recordedEngineEnvelope(input: RecordedEngineInput) {
 
 export function createRecordedEngineContinuity() {
   type Voice = {
+    load: number; overrun: number; updated: number;
     owner: object; runtime: SharedVehicleAudio; buffer: AudioBuffer;
     layers: { source: AudioBufferSourceNode; level: GainNode }[];
     filter: BiquadFilterNode; gain: GainNode; feed: ExternalEngineFeed;
@@ -71,14 +72,22 @@ export function createRecordedEngineContinuity() {
             destination = next;
           },
         };
-        voice = { owner, runtime, buffer, layers, filter, gain, feed };
+        voice = { owner, runtime, buffer, layers, filter, gain, feed, load: clamp(input.load,0,1), overrun: 0, updated: now };
         for (const layer of layers) layer.source.start(now);
       }
+      // A short, dark exhaust tail follows a pedal release. RPM remains the
+      // sole pitch source. Expire stale samples after pause or an audio stall.
+      const dt = now - voice.updated, load = clamp(input.load, 0, 1);
+      const release = clamp((voice.load - load - .12) * 1.5, 0, 1) * clamp((blend.speed - 1400) / 2600, 0, 1);
+      voice.overrun = dt < 0 || dt > .35 ? 0 :
+        Math.max(release, voice.overrun * Math.exp(-dt / .24)) * (1 - load);
+      voice.load = load;
+      voice.updated = now;
       for (const [index, layer] of voice.layers.entries()) {
         smoothAudioParam(layer.source.playbackRate, rate(index), now, .09);
-        smoothAudioParam(layer.level.gain, index === 0 ? blend.idle : index === 1 ? blend.mid : blend.high, now, .055);
+        smoothAudioParam(layer.level.gain, index === 0 ? blend.idle : index === 1 ? blend.mid + .26 * voice.overrun : blend.high, now, .055);
       }
-      smoothAudioParam(voice.filter.frequency, envelope.cutoff, now, .12);
+      smoothAudioParam(voice.filter.frequency, envelope.cutoff - 850 * voice.overrun, now, .075);
       smoothAudioParam(voice.gain.gain, envelope.level, now, .09);
       return voice.feed;
     },
