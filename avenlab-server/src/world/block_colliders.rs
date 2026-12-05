@@ -393,7 +393,10 @@ pub fn load_block_collider_file(
     path: String
 ) -> anyhow::Result<BlockColliderFile> {
     let bytes = fs::read(&path)?;
-    let file: BlockColliderFile = serde_json::from_slice(&bytes)?;
+    let mut file: BlockColliderFile = serde_json::from_slice(&bytes)?;
+    if file.map_id == "harbor_loop" {
+        crate::tow_yard::install(&mut file)?;
+    }
     validate_block_collider_file(file)
 }
 

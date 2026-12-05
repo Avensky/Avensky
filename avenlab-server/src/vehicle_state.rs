@@ -89,6 +89,7 @@ pub struct Vehicle {
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
     pub delivery_pallet: bool,
+    pub freight: Option<crate::server::freight::Job>,
     pub body: RigidBodyHandle,  // the chassis body
     pub config: VehicleConfig,  // vehicle parameters
 

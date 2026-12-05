@@ -1,0 +1,145 @@
+type Point = [number, number, number];
+export type Patrol = { id: number; x: number; z: number; eta: number };
+export type RescueCall = {
+  id: string; name: string; vehicle: string; x: number; z: number;
+  meters: number; friend: boolean; mine: boolean; seconds: number; attached: boolean;
+};
+type Offer = {
+  id: string; title: string; destination: string; kg: number; avb: number; drop: Point;
+  dock: { width: number; length: number; reverse_m: number; angle_deg: number };
+};
+type Dock = {
+  lateral_m: number; longitudinal_m: number; angle_deg: number; reverse_m: number;
+  aligned: boolean; inside: boolean;
+};
+type Freight = {
+  offers: Offer[]; pickup: Point; eligible: boolean;
+  active: null | {
+    id: string; offer: string; loaded: boolean; can_load: boolean; can_deliver: boolean; remaining_m: number; dock: Dock | null;
+  };
+  receipt: null | { id: string; offer: string; avb: number };
+};
+export type DispatchBoard = {
+  loads: { player: string; offer: string }[]; can_call: boolean; calling: boolean;
+  attaching: boolean; pulling: boolean;
+  calls: RescueCall[]; can_rescue: boolean; helper: string | null; dispatch: Patrol | null;
+  yard: {
+    held: boolean; bay: number | null; x: number; z: number; can_reclaim: boolean;
+    can_tow: boolean; abandon_in: number | null;
+  };
+  freight: Freight; message?: string;
+};
+export type DispatchTarget = { kind: "rescue" | "freight" | "yard"; label: string; position: Point };
+export type PatrolMarker = { position: Point; eta: number };
+export type DispatchCommand = "status" | "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release" | "rescue_assist"
+  | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim";
+
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= 256;
+const amount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const point = (v: unknown): v is Point => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+
+export function isPatrol(v: unknown): v is Patrol {
+  return record(v) && amount(v.id) && Number.isSafeInteger(v.id) && Number.isFinite(v.x) && Number.isFinite(v.z) && amount(v.eta);
+}
+
+function isFreight(v: unknown): v is Freight {
+  if (!record(v) || !point(v.pickup) || typeof v.eligible !== "boolean" || !Array.isArray(v.offers)) return false;
+  const { active, receipt, offers } = v;
+  return offers.every(o => record(o) && text(o.id) && text(o.title) && text(o.destination) &&
+    amount(o.kg) && amount(o.avb) && point(o.drop) && record(o.dock) &&
+    amount(o.dock.width) && amount(o.dock.length) && amount(o.dock.reverse_m) && amount(o.dock.angle_deg)) &&
+    (active === null || (record(active) && text(active.id) && offers.some(o => o.id === active.offer) &&
+      typeof active.loaded === "boolean" && typeof active.can_load === "boolean" && typeof active.can_deliver === "boolean" &&
+      amount(active.remaining_m) && (!active.loaded ? active.dock === null :
+        record(active.dock) && Number.isFinite(active.dock.lateral_m) && Number.isFinite(active.dock.longitudinal_m) &&
+        Number.isFinite(active.dock.angle_deg) && amount(active.dock.reverse_m) &&
+        typeof active.dock.aligned === "boolean" && typeof active.dock.inside === "boolean"))) &&
+    (receipt === null || (record(receipt) && text(receipt.id) && text(receipt.offer) && amount(receipt.avb)));
+}
+
+export function decodeDispatch(v: unknown): DispatchBoard | null {
+  if (!record(v) || !Array.isArray(v.calls) || !record(v.yard) || !isFreight(v.freight) ||
+      !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
+      !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
+  const { calls, yard, loads, freight } = v;
+  if (typeof v.can_call !== "boolean" || typeof v.calling !== "boolean" ||
+      typeof v.attaching !== "boolean" || typeof v.pulling !== "boolean" || !Array.isArray(loads) ||
+      !loads.every(l => record(l) && text(l.player) && freight.offers.some(o => o.id === l.offer))) return null;
+  if (!calls.every(c => record(c) && text(c.id) && text(c.name) && text(c.vehicle) &&
+      Number.isFinite(c.x) && Number.isFinite(c.z) && amount(c.meters) && amount(c.seconds) &&
+      typeof c.attached === "boolean" && typeof c.mine === "boolean" && typeof c.friend === "boolean")) return null;
+  if (!(typeof yard.held === "boolean" && typeof yard.can_reclaim === "boolean" && typeof yard.can_tow === "boolean" &&
+      Number.isFinite(yard.x) && Number.isFinite(yard.z) && (yard.abandon_in === null || amount(yard.abandon_in)) &&
+      (yard.bay === null ? !yard.held : amount(yard.bay) && Number.isSafeInteger(yard.bay) && yard.bay > 0))) return null;
+  return v as DispatchBoard;
+}
+
+export function dispatchTarget(board: DispatchBoard): DispatchTarget | null {
+  const { yard, freight, calls } = board;
+  if (yard.held) return { kind: "yard", label: `Recovery bay ${yard.bay}`, position: [yard.x, 0, yard.z] };
+  const call = calls.find(c => c.mine);
+  if (call) return { kind: "rescue", label: call.name, position: [call.x, 0, call.z] };
+  const job = freight.active;
+  const offer = freight.offers.find(o => o.id === job?.offer);
+  if (!job || !offer) return null;
+  return { kind: "freight", label: job.loaded ? offer.destination : "Tow yard loading zone",
+    position: job.loaded ? offer.drop : freight.pickup };
+}
+
+export function freightDetails(board: DispatchBoard) {
+  const job = board.freight.active;
+  const offer = board.freight.offers.find(o => o.id === job?.offer);
+  return job && offer ? { job, offer } : null;
+}
+
+type Pose = { x: number | null; z: number | null; yaw: number | null };
+export type DispatchGuide = { title: string; instruction: string };
+
+/** The HUD uses the existing map sampler for low-latency guidance. Only the
+ * confirmed board can enable unloading or advance the reverse distance. */
+export function reverseGuide(board: DispatchBoard, pose?: Pose): DispatchGuide | null {
+  const details = freightDetails(board);
+  if (!details || !details.job.dock || !board.freight.eligible) return null;
+  const { job, offer } = details, dock = details.job.dock;
+  const dx = pose?.x != null ? pose.x - offer.drop[0] : dock.lateral_m;
+  const dz = pose?.z != null ? pose.z - offer.drop[2] : dock.longitudinal_m;
+  if (Math.hypot(dx, dz) > 24) return null;
+  const angle = Math.abs(pose?.yaw ?? dock.angle_deg);
+  const offset = Math.abs(dx);
+  // Vehicle +X is driver left when its nose faces out of the bay (+Z).
+  const correction = offset < .2 ? "Centered" : `${offset.toFixed(1)} m too far ${dx > 0 ? "left" : "right"}`;
+  const progress = `${Math.min(dock.reverse_m, offer.dock.reverse_m).toFixed(1)}/${offer.dock.reverse_m} m`;
+  const instruction = `${correction} · ${Math.round(angle)}° off`;
+  if (job.can_deliver) return { title: "Unload in Dispatch", instruction: "Hold still · Open Mission Log" };
+  if (angle > 90) return { title: "Face out of the bay", instruction: "Point the rear toward the bay" };
+  if (angle > offer.dock.angle_deg) return { title: "Straighten up", instruction };
+  if (offset >= offer.dock.width / 2) return { title: "Line up with the bay", instruction };
+  if (dz < -1 || (dz <= .5 && dock.reverse_m < offer.dock.reverse_m))
+    return { title: "Pull forward to retry", instruction: `Reverse ${progress}` };
+  if (dz > 1 || dock.reverse_m < offer.dock.reverse_m) return { title: `Reverse ${progress}`, instruction };
+  if (!dock.inside || !dock.aligned) return { title: "Center the truck", instruction };
+  if (job.remaining_m > 0) return { title: "More travel needed", instruction: `Drive ${job.remaining_m} m more` };
+  return { title: "Stop in the bay", instruction: "Lift off and hold the brake" };
+}
+
+export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
+  const { yard, helper, dispatch, calls } = board;
+  if (yard.held) return { title: `Recovery bay ${yard.bay}`, instruction: yard.can_reclaim
+    ? "Reclaim for free in Dispatch" : "Walk to the office or your car" };
+  if (yard.abandon_in !== null) return { title: yard.abandon_in ? `Tow in ${Math.ceil(yard.abandon_in)}s` : "Waiting for an open bay",
+    instruction: "Return within 60 m of your car" };
+  if (board.pulling) return { title: "Winch pulling", instruction: "Release your brakes" };
+  if (board.attaching) return { title: "Connecting the winch", instruction: "Stay stopped" };
+  if (helper) return { title: `${helper} is responding`, instruction: "Check roadside assistance" };
+  if (dispatch) return { title: `Tow truck · ${Math.ceil(dispatch.eta)}s`, instruction: "Check roadside assistance" };
+  if (board.calling) return { title: "Waiting for a tow", instruction: "Stay stopped for a driver" };
+  const mine = calls.find(c => c.mine);
+  if (mine) return { title: `Rescue · ${mine.name}`, instruction: mine.attached
+    ? "Hold the brake to anchor" : "Stop 8–30 m away to winch" };
+  const details = freightDetails(board);
+  if (!details) return null;
+  const { job, offer } = details;
+  return { title: `${offer.title} · ${offer.kg} kg`, instruction: job.loaded
+    ? `Back into ${offer.destination}` : job.can_load ? "Load in Dispatch" : "Collect at the tow yard" };
+}

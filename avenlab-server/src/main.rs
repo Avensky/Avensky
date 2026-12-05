@@ -37,6 +37,7 @@ mod loose_surface;
 mod soft_ground;
 mod rescue;
 mod rescue_routes;
+mod tow_yard;
 use avenlab_physics::tracked_drive;
 mod vehicle_setup;
 mod vehicle_state;

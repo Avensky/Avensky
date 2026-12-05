@@ -1,10 +1,13 @@
 //! Free-roam dispatch and short winch pulls. Only a driver's explicit call
 //! opens a job. The server chooses the closest eligible vehicle and endpoints.
-use crate::{physics::SIMULATION_DT, rescue_routes::{COUNT,pose}, vehicle_state::Vehicle,
+use crate::{physics::SIMULATION_DT, rescue_routes::{COUNT,Cursor}, vehicle_state::Vehicle,
     world_sessions::WorldRuntime};
 use rapier3d::prelude::*;
 use serde::Serialize;
 use serde_json::{Value,json};
+
+mod dispatch;
+use dispatch::{DRIVER_WAIT, DRIVER_WINDOW, Response};
 
 pub(crate) const MAX_REWARDS: usize = 32;
 const HOOKUP: f64 = 4.;
@@ -13,8 +16,12 @@ const MAX_PULL: f64 = 14.;
 
 #[derive(Default)]
 pub struct Unit {
-    time: f64,
+    cursor: Option<Cursor>,
     stopped: Option<f64>,
+}
+
+impl Unit {
+    fn cursor(&self, id:usize) -> Cursor { self.cursor.unwrap_or_else(||Cursor::start(id)) }
 }
 
 enum Source {
@@ -33,6 +40,8 @@ struct Line {
 }
 
 pub struct Request {
+    ticket: String,
+    response: Option<Response>,
     deadline: f64,
     fallback: f64,
     called: f64,
@@ -68,7 +77,10 @@ struct Cable {
 }
 
 fn anchor(index: usize, unit: &Unit) -> Vector<f32> {
-    let [x,z,yaw] = pose(index, unit.time);
+    rear(unit.cursor(index).pose())
+}
+
+fn rear([x,z,yaw]:[f32;3]) -> Vector<f32> {
     vector![x - 3.1*yaw.sin(), 1.1, z - 3.1*yaw.cos()]
 }
 
@@ -85,7 +97,7 @@ impl WorldRuntime {
     }
 
     fn driver_ready(&self, id: &str) -> bool {
-        self.round.is_none() && !self.physics.is_defeated(id) && !self.hub_walking(id)
+        self.round.is_none() && self.game.clients.contains_key(id) && !self.physics.is_defeated(id) && !self.hub_walking(id)
             && self.physics.vehicles.get(id).is_some_and(|v| v.config.wheels == 4 && !v.config.tracked)
     }
 
@@ -113,7 +125,7 @@ impl WorldRuntime {
         self.physics.soil.fleet.iter().enumerate().filter_map(|(i,u)| {
             let d = (anchor(i,u) - p).norm();
             if !(7.0..=42.).contains(&d) || p.y.abs() > 4. ||
-                self.physics.vehicles.values().any(|v| v.tires.request.as_ref().and_then(Request::patrol) == Some(i)) {
+                !self.unit_available(i,id) {
                 return None;
             }
             self.unobstructed(*p,anchor(i,u),self.physics.vehicles[id].body,&Source::Patrol(i)).then_some((i,d))
@@ -121,19 +133,12 @@ impl WorldRuntime {
     }
 
     fn nearest_request(&self, id: &str) -> Option<(&str, f32)> {
-        let helper = &self.physics.vehicles[id];
-        if !matches!(helper.config.differential, crate::aven_tire::differential::Differential::AllWheel { .. })
-            || helper.tires.request.is_some() || self.helping(id).is_some() || helper.tires.depth > 0.3 {
-            return None;
+        if !self.capable(id) || self.helping(id).is_some() { return None; }
+        if let Some(who) = self.driver_job(id) {
+            return self.assist_distance(id,who).map(|d|(who,d));
         }
-        let here = self.physics.bodies[helper.body].translation();
-        self.physics.vehicles.iter().filter_map(|(who,v)| {
-            if who == id || v.tires.request.as_ref()?.line.is_some() || !self.driver_ready(who) { return None; }
-            let delta = self.physics.bodies[v.body].translation() - here;
-            let d = delta.norm();
-            if !(8.0..=30.).contains(&d) || delta.y.abs() >= 4. { return None; }
-            self.unobstructed(*self.physics.bodies[v.body].translation(),*here,v.body,
-                &Source::Driver(id.to_owned(), helper.body)).then_some((who.as_str(),d))
+        self.physics.vehicles.keys().filter_map(|who| {
+            self.assist_distance(id,who).map(|d|(who.as_str(),d))
         }).min_by(|a,b| a.1.total_cmp(&b.1).then_with(||a.0.cmp(b.0)))
     }
 
@@ -171,6 +176,7 @@ impl WorldRuntime {
         let eligible = v.tires.depth >= 0.07 || self.physics.vehicle_health.get(id)
             .is_some_and(|h| h.hp < h.max_hp * 0.45);
         let job = self.physics.vehicles.get_mut(id).unwrap().tires.request.as_mut().ok_or("Call for recovery first.")?;
+        job.response = None;
         job.line = Some(Line { source, since: now, origin, direction, tension_time:0., clear_time:0., eligible });
         job.fallback = (now + HOOKUP + MAX_PULL).min(job.deadline);
         Ok(())
@@ -188,7 +194,7 @@ impl WorldRuntime {
                 self.physics.vehicles.get_mut(id).unwrap().tires.aired_down = command == "air_down";
             }
             "call" | "hail" => {
-                if !self.distress(id) || self.helping(id).is_some() {
+                if !self.distress(id) || self.driver_job(id).is_some() {
                     return Err("Stop in a rut, near storm damage or with major damage to call.".into());
                 }
                 if car.tires.request.as_ref().is_some_and(|r|r.line.is_some()) {
@@ -198,9 +204,17 @@ impl WorldRuntime {
                     Some(self.nearest_patrol(id).ok_or("No available patrol within 42 m. Call a tow instead.")?)
                 } else { None };
                 let fresh = car.tires.request.is_none();
-                self.physics.vehicles.get_mut(id).unwrap().tires.request.get_or_insert(Request {
-                    deadline: now+CALL_WAIT+HOOKUP+MAX_PULL, fallback: now+CALL_WAIT, called: now, line: None,
-                });
+                if fresh {
+                    let response = if patrol.is_none() { self.plan_patrol(id) } else { None };
+                    let wait = match response {
+                        Some(Response::Patrol{remaining,..}) => remaining.max(DRIVER_WINDOW)+6.,
+                        _ => CALL_WAIT,
+                    };
+                    self.physics.vehicles.get_mut(id).unwrap().tires.request = Some(Request {
+                        ticket: uuid::Uuid::new_v4().to_string(), response,
+                        deadline: now+wait+DRIVER_WAIT+HOOKUP+MAX_PULL, fallback: now+wait, called: now, line: None,
+                    });
+                }
                 if let Some(i) = patrol {
                     if let Err(e) = self.connect_line(id, Source::Patrol(i)) {
                         if fresh { self.physics.vehicles.get_mut(id).unwrap().tires.request = None; }
@@ -229,18 +243,19 @@ impl WorldRuntime {
             else if request.is_some_and(|j|j.line.is_some()) { "attaching" }
             else if request.is_some() { "waiting" } else { "idle" };
         Ok(json!({"psi":if car.tires.aired_down {20} else {35}, "depth":car.tires.depth,
-            "near":self.nearest_patrol(id).is_some(),"eta":request.map(|j| (j.fallback-now).max(0.).ceil() as u32),
+            "near":self.nearest_patrol(id).is_some(),"dispatch":self.patrol_view(id),"eta":request.map(|j| (j.fallback-now).max(0.).ceil() as u32),
             "hailed":request.and_then(Request::patrol).is_some(), "phase":phase,
             "can_assist":distance.is_some() && speed <= 0.6 && car.throttle.abs() <= 0.05,
-            "rescue_distance":distance, "can_call":self.distress(id) && help.is_none()}))
+            "rescue_distance":distance, "can_call":self.distress(id) && self.driver_job(id).is_none() && car.tires.request.is_none()}))
     }
 
     fn release_helper(&mut self,id:&str) {
         let now = self.physics.simulation_time_s;
         if let Some(j) = self.physics.vehicles.get_mut(id).unwrap().tires.request.as_mut() {
             j.line = None;
+            j.response = None;
             j.called = now;
-            j.fallback = j.fallback.min(now+CALL_WAIT);
+            j.fallback = j.deadline.min(now+CALL_WAIT);
         }
     }
 
@@ -263,6 +278,7 @@ impl WorldRuntime {
             if stuck && self.physics.place_vehicle_at_spawn(id).is_err() {
                 let retry = self.physics.vehicles.get_mut(id).unwrap().tires.request.as_mut().unwrap();
                 retry.line = None;
+                retry.response = None;
                 retry.fallback = now + 2.;
                 retry.called = now;
                 return;
@@ -276,12 +292,26 @@ impl WorldRuntime {
             return;
         }
         let Some(line) = &job.line else {
-            // Give nearby players the first opportunity. A passing patrol can
-            // then answer an ordinary call as well as an immediate hail.
-            if age >= 6. && self.game.tick % 15 == 0 {
-                if let Some(i) = self.nearest_patrol(id) {
-                    let _ = self.connect_line(id, Source::Patrol(i));
+            match &job.response {
+                Some(Response::Driver {player,body}) => {
+                    if !self.capable(player) || self.physics.vehicles[player].body != *body {
+                        self.release_helper(id);
+                    }
                 }
+                Some(Response::Patrol {unit,remaining,..}) => {
+                    if *remaining <= 0. && age >= DRIVER_WINDOW && self.game.tick % 15 == 0 {
+                        let end = anchor(*unit,&self.physics.soil.fleet[*unit]);
+                        if (7.0..=42.).contains(&(end-b.translation()).norm()) {
+                            let _ = self.connect_line(id,Source::Patrol(*unit));
+                        }
+                    }
+                }
+                None if age >= DRIVER_WINDOW && self.game.tick % 15 == 0 => {
+                    if let Some(i) = self.nearest_patrol(id) {
+                        let _ = self.connect_line(id, Source::Patrol(i));
+                    }
+                }
+                None => {}
             }
             return;
         };
@@ -344,12 +374,25 @@ impl WorldRuntime {
             // Hold at the approach, before the tornado cleanup barriers.
             let storm = self.physics.works.site.as_ref()
                 .is_some_and(|site| (here-Vector::from(site.center)).norm_squared() < 30.*30.);
+            let response = self.physics.vehicles.values_mut().find_map(|v| {
+                match v.tires.request.as_mut()?.response.as_mut()? {
+                    Response::Patrol {unit,turn,remaining} if *unit == i => Some((*turn,remaining)),
+                    _ => None,
+                }
+            });
             let unit = &mut self.physics.soil.fleet[i];
             if let Some(start) = job { unit.stopped = Some(start); }
-            else if accident || storm { unit.stopped.get_or_insert(now); }
-            else {
+            else if accident || storm || response.as_ref().is_some_and(|(_,r)| **r <= 0.) {
+                unit.stopped.get_or_insert(now);
+            } else {
                 unit.stopped = None;
-                unit.time += f64::from(SIMULATION_DT);
+                let mut dt = f64::from(SIMULATION_DT);
+                let turn = response.map(|(turn,remaining)| {
+                    dt = dt.min(*remaining);
+                    *remaining -= dt;
+                    turn
+                });
+                unit.cursor = Some(unit.cursor(i).advance(dt,turn));
             }
         }
     }
@@ -365,9 +408,19 @@ impl WorldRuntime {
         let mut patrols = Vec::new();
         if harbor {
             for (i,unit) in self.physics.soil.fleet.iter().enumerate() {
-                let pos = pose(i,unit.time);
+                let cursor = unit.cursor(i);
+                let pos = cursor.pose();
                 let stop = unit.stopped.is_some();
-                patrols.push(Patrol {id:i,pose:pos,next:if stop {pos} else {pose(i,unit.time+0.5)},
+                let response = requests.iter().find_map(|id|{
+                    match self.physics.vehicles[id].tires.request.as_ref()?.response.as_ref()? {
+                        Response::Patrol {unit,turn,remaining} if *unit == i => Some((*turn,*remaining)),
+                        _ => None,
+                    }
+                });
+                let next = if stop { pos } else {
+                    cursor.advance(response.map_or(0.5,|(_,r)| r.min(0.5)),response.map(|(turn,_)| turn)).pose()
+                };
+                patrols.push(Patrol {id:i,pose:pos,next,
                     stopped:stop,since:unit.stopped,target:None,pulling:false});
             }
         }
@@ -409,8 +462,17 @@ impl WorldRuntime {
 mod tests {
     use super::*;
 
+    mod dispatch_tests;
+
     fn course() -> (WorldRuntime,RigidBodyHandle,RigidBodyHandle) {
         let mut room = WorldRuntime::new(1,"harbor_loop").unwrap();
+        for (id,kind) in [("target","brz"),("helper","sierra")] {
+            let (tx,_) = crate::outbox::channel();
+            let (frame,_) = tokio::sync::watch::channel(None);
+            let (_,inputs) = tokio::sync::watch::channel(None);
+            room.join(id,tx,frame,inputs,None,10);
+            room.game.set_vehicle_id(id,kind);
+        }
         let w = &mut room.physics;
         let car = w.spawn_vehicle_for_player("target".into(),[0.;3],"brz","red").unwrap();
         let rig = w.spawn_vehicle_for_player("helper".into(),[0.;3],"sierra","blue").unwrap();
@@ -428,8 +490,8 @@ mod tests {
         let (mut room,h,_) = course();
         assert_eq!(room.roadside("target","hail").unwrap()["phase"],"attaching");
         room.service_roadside();
-        assert_eq!(room.physics.soil.fleet[0].time,0.);
-        assert!(room.physics.soil.fleet[1].time > 0.);
+        assert!(room.physics.soil.fleet[0].cursor.is_none());
+        assert!(room.physics.soil.fleet[1].cursor.is_some());
         assert!(room.roadside("helper","assist").is_err());
         let start = *room.physics.bodies[h].translation();
         room.physics.simulation_time_s = 4.1;
@@ -439,7 +501,7 @@ mod tests {
         assert!(room.physics.bodies[h].linvel().z < 0.);
         room.roadside("target","cancel").unwrap();
         room.service_roadside();
-        assert!(room.physics.soil.fleet[0].time > 0.);
+        assert!(room.physics.soil.fleet[0].cursor.is_some());
         assert!(room.physics.soil.completed_rescues.is_empty());
     }
 

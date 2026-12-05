@@ -8,6 +8,7 @@ mod character_deletion;
 mod relationships;
 mod radio;
 mod rescue_rewards;
+mod dispatch;
 mod quests;
 mod hub_characters;
 

@@ -490,9 +490,15 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         await press("Call tow");
         await reply("call", { phase: "waiting", eta: 15, near: true });
         assert.match(document.body.textContent, /spawn in 15s/);
+        refresh();
+        await reply("status", { phase: "waiting", eta: 42, near: true,
+          dispatch: { id: 2, x: -370, z: -265, eta: 17 } });
+        assert.match(document.body.textContent, /Tow truck arriving in about 17s/);
+        assert.match(document.body.textContent, /spawn in 42s/);
         await press("Yell for tow");
         await reply("hail", { phase: "attaching", eta: 12, hailed: true });
         assert.match(document.body.textContent, /Connecting the winch/);
+        assert.doesNotMatch(document.body.textContent, /Tow truck arriving/);
         refresh();
         await reply("status", { phase: "pulling", eta: 8 });
         assert.match(document.body.textContent, /Release the brakes/);

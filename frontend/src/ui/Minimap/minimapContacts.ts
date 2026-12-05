@@ -52,7 +52,7 @@ export function minimapContacts(snapshot:PhysicsSnapshot|null,playerId:string,de
 }
 
 /** Keep team-radio contacts visible even outside the current map zoom. */
-export function projectMinimapContact(contact:MinimapContact,centerX:number,centerZ:number,range:number,circular:boolean){
+export function projectMinimapContact(contact:Pick<MinimapContact, "x" | "z">,centerX:number,centerZ:number,range:number,circular:boolean){
  if(![contact.x,contact.z,centerX,centerZ,range].every(Number.isFinite)||range<=0)return null;
  const dx=contact.x-centerX,dz=contact.z-centerZ,limit=range*.46;
  const distance=circular?Math.hypot(dx,dz):Math.max(Math.abs(dx),Math.abs(dz));

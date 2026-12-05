@@ -1,8 +1,8 @@
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Object3D, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-// Build once in truck space (+Z forward), so the entire patrol shares a body draw.
-export function recoveryModels() {
+/** Bake the paint into one indexed geometry per model, shared across instances. */
+export function recoveryParts() {
   const pieces: BufferGeometry[] = [];
   const piece = new Object3D(), color = new Color();
   const box = new BoxGeometry(), drum = new CylinderGeometry(.5, .5, 1, 12);
@@ -26,6 +26,12 @@ export function recoveryModels() {
     return geometry;
   }
 
+  return { part, join, drum, dispose() { box.dispose(); drum.dispose(); } };
+}
+
+// Build once in truck space (+Z forward), so the entire patrol shares a body draw.
+export function recoveryModels() {
+  const { part, join, drum, dispose } = recoveryParts();
   const dark = "#21262a", steel = "#879099", yellow = "#ffa425", ivory = "#fff7df";
   part(dark,0,.58,0,2.08,.37,6.75);
   part(yellow,0,1.18,2.02,2.15,.86,2.59);
@@ -74,6 +80,6 @@ export function recoveryModels() {
   part(ivory,0,1.625,0,1.7,.04,.10);
   part(ivory,0,.775,0,1.7,.04,.10);
   const board = join();
-  box.dispose(); drum.dispose(); cone.dispose();
+  dispose(); cone.dispose();
   return { truck, marker, board };
 }

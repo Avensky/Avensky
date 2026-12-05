@@ -1,0 +1,78 @@
+//! One room-scoped board for roadside work, owner's yard and freight.
+//! Called with Server::operations held. No caller-provided player or profile
+//! identifiers are used for authorization or settlement.
+use super::*;
+
+impl Server {
+    pub(super) async fn handle_dispatch(
+        &self,
+        player: &str,
+        value: &Value,
+    ) -> Result<Value, String> {
+        let runtime = self.runtime(player).await?;
+        let mut room = runtime.lock().await;
+        let world = room.game.room_id;
+        if value["world"].as_u64() != Some(world as u64)
+            || !room.game.clients.contains_key(player)
+            || room.round.is_some()
+            || !room.physics.land_tornado
+            || room.physics.active_map_id() != Some("harbor_loop")
+        {
+            return Err("Dispatch is available in Harbor Loop free drive.".into());
+        }
+        let command = value["command"]
+            .as_str()
+            .ok_or("Choose a dispatch action.")?;
+        let mut message = None;
+        match command {
+            "status" => {}
+            "yard_tow" | "yard_reclaim" => message = Some(room.yard_command(player, command)?),
+            "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release"
+            | "rescue_assist" => {
+                room.rescue_command(player, command, value["id"].as_str().unwrap_or_default())?;
+            }
+            "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" => {
+                drop(room);
+                self.handle_freight(player, value).await?;
+                room = runtime.lock().await;
+            }
+            _ => return Err("Unknown dispatch action.".into()),
+        }
+
+        let data = self.data.lock().await;
+        let clients = self.connections.lock().await;
+        let profile_for = |who: &str| {
+            let c = clients.get(who).filter(|c| c.world_id == Some(world))?;
+            data.profiles.get(c.profile_id.as_deref()?)
+        };
+        let profile = profile_for(player);
+        let mut board = room.rescue_board(player, |who| {
+            let Some(other) = profile_for(who) else {
+                return ("Driver".into(), false);
+            };
+            (
+                other.display_name().to_owned(),
+                profile.is_some_and(|p| p.friends.contains(&other.id)),
+            )
+        });
+        board["yard"] = room.yard_view(player);
+        board["freight"] = freight::view(&room, player, profile);
+        // Replicate the prop via the low-rate board, keeping private tickets,
+        // receipt history and career IDs out of other drivers' responses.
+        board["loads"] = Value::Array(
+            room.physics
+                .vehicles
+                .iter()
+                .filter_map(|(id, v)| {
+                    let job = v.freight.as_ref().filter(|j| j.loaded)?;
+                    Some(json!({"player":id, "offer":job.offer.id}))
+                })
+                .take(32)
+                .collect(),
+        );
+        if let Some(message) = message {
+            board["message"] = json!(message);
+        }
+        Ok(board)
+    }
+}

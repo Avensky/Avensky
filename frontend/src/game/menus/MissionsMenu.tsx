@@ -6,13 +6,17 @@ import {ctfObjectiveLine,getCtfCaptureObjective} from "../stats/ctfObjective";
 import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
 import { TabbedMenu } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
+import { DispatchSummary } from "../hub/DispatchSummary";
+import { useDispatchTab } from "../hub/useDispatchTab";
+import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { HarborMissionLog } from "../hub/HarborMissionLog";
 import { trackHarborObjective, useHarborMissionSummary } from "../hub/harborMissionSummary";
 import "./missionPresentation.css";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { useWorldStore } from "../../store/world/worldStore";
 
-function LiveMissionLog() {
+function LiveMissionLog({ dispatch }: { dispatch: boolean }) {
+  const board = useDispatchStore(s => dispatch ? s.board : null);
   const objective=useMotionView(ctfObjectiveLine);
   const guidance=useMotionView(s=>{
     const match=s.snapshot?.match_state;
@@ -25,9 +29,12 @@ function LiveMissionLog() {
   const harbor = useHarborMissionSummary();
   const history=useMissionRadioStore(s=>s.history);
   return <section className="mission-log-content" aria-label="Current mission details">
-    <h2>{objective??harbor?.title??mission?.title??"Free drive"}</h2>
-    <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??"No active mission."}</p>
-    {guidance&&<p>{guidance}</p>}
+    {(!board || objective || harbor || mission) && <>
+      <h2>{objective??harbor?.title??mission?.title??"Free drive"}</h2>
+      <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??"No active mission."}</p>
+      {guidance&&<p>{guidance}</p>}
+    </>}
+    {board && <DispatchSummary board={board} />}
     <HarborMissionLog />
     <h3>Radio history</h3>
     {history.length ? <ol>{history.map(item=><li key={item.id}><strong>{item.title}</strong><p>{item.message}</p></li>)}</ol> : <p>No bulletins yet.</p>}
@@ -42,7 +49,10 @@ export function MissionsMenu() {
   const inGame = useUIStore((s) => s.overlay !== null);
   const harborMap = useWorldStore(state => state.map?.map_id === "harbor_gate");
   const matchActive = useMotionView(state => Boolean(state.snapshot?.match_state));
-  const harborWorld = harborMap && !matchActive;
+  const installed = useWorldStore(s => s.map?.map_id === "harbor_loop" && !!s.map.land_tornado);
+  const dispatch = inGame && installed && !matchActive;
+  const dispatchTab = useDispatchTab();
+  const harborWorld = (harborMap || dispatch) && !matchActive;
   const messages = useFamilyMessageTab();
   const reader = (
     <TabbedMenu
@@ -55,13 +65,14 @@ export function MissionsMenu() {
             else { const current = useNavigationStore.getState().mission?.target; if (current) useNavigationStore.getState().setDestination(current); }
           }}] : []),
           ...(currentNotice ? [{ id:`dismiss-update:${currentNotice.id}`,label:"Dismiss update",description:"Keep quest progress and radio history.",adjustable:false,action:() => useMissionRadioStore.getState().dismissCurrent(currentNotice.id) }] : []),
-        ],content:<LiveMissionLog/>}] : []),
+        ],content:<LiveMissionLog dispatch={dispatch}/>}] : []),
+        ...(dispatch ? [dispatchTab] : []),
         ...(!matchActive ? messages : []),
         {
           id: "overview",
           label: "Overview",
           description:
-            inGame && harborWorld ? "Find work in the shared Harbor. Meet Uri at Avensky Tech, then arrange First Delivery with Inez. Read confirmed progress and previous updates in Mission Log." : "Capture the flag is playable in Quickplay. The Missions HUD reports confirmed flag pickup, drop, return and capture events.",
+            dispatch ? "Open Dispatch to find a stranded driver, haul freight or reclaim a vehicle at the Harbor tow yard." : inGame && harborWorld ? "Find work in the shared Harbor. Meet Uri at Avensky Tech, then arrange First Delivery with Inez. Read confirmed progress and previous updates in Mission Log." : "Capture the flag is playable in Quickplay. The Missions HUD reports confirmed flag pickup, drop, return and capture events.",
           rows: [
             {
               id: "sandbox",

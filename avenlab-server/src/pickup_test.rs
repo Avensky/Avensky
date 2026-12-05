@@ -226,3 +226,31 @@ fn pickup_delivery_affects_climb_and_braking() {
     assert!(loaded.0 > 2. && loaded.0 < empty.0 && loaded.1 > empty.1,
         "empty={empty:?} loaded={loaded:?}");
 }
+
+#[test]
+fn freight_weights_change_rear_sag_and_stopping_distance() {
+    let measure = |load: Option<crate::server::freight::Offer>| {
+        let (mut w, h) = course("sierra", 0., 0., true);
+        if let Some(offer) = load {
+            w.bodies[h].set_additional_mass_properties(
+                w.vehicles["driver"].config.mass_properties() + offer.mass(), true);
+            w.bodies[h].recompute_mass_properties_from_colliders(&w.colliders);
+        }
+        for _ in 0..120 { w.step(SIMULATION_DT); }
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        let sag = w.wheels[&h][2].compression;
+        let start = w.bodies[h].translation().z;
+        w.bodies[h].set_linvel(Vector::z() * 14., true);
+        for _ in 0..360 {
+            w.step(SIMULATION_DT);
+            if w.bodies[h].linvel().z < 0.3 { break; }
+        }
+        assert!(w.bodies[h].linvel().z.abs() < 0.4);
+        (sag, w.bodies[h].translation().z - start)
+    };
+    let empty = measure(None);
+    let [light, heavy] = crate::server::freight::OFFERS.map(|offer| measure(Some(offer)));
+    println!("Sierra (rear compression, stop from 14 m/s), metres: empty={empty:?} pumps={light:?} cable={heavy:?}");
+    assert!(empty.0 < light.0 && light.0 < heavy.0);
+    assert!(empty.1 < light.1 && light.1 < heavy.1);
+}

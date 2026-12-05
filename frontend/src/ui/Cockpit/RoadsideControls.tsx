@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPatrol, type Patrol } from "../../store/missions/dispatchModel";
+import { requestDispatch } from "../../store/missions/dispatchStore";
 import { requestSocial } from "../../net/socialClient";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
@@ -9,6 +11,7 @@ type Status = {
   depth: number;
   near: boolean;
   eta: number | null;
+  dispatch?: Patrol | null;
   hailed: boolean;
   phase: typeof phases[number];
   can_assist: boolean;
@@ -22,12 +25,17 @@ function confirmed(value: Record<string, unknown>): value is Status {
     phases.some(phase => phase === value.phase) && typeof value.near === "boolean" &&
     typeof value.hailed === "boolean" && typeof value.can_call === "boolean" &&
     typeof value.can_assist === "boolean" && (value.eta === null || Number.isFinite(value.eta)) &&
+    (value.dispatch == null || isPatrol(value.dispatch)) &&
     (value.rescue_distance === null || Number.isFinite(value.rescue_distance));
 }
 
 function guidance(state: Status) {
   switch (state.phase) {
-    case "waiting": return state.hailed ? "Patrol flagged. Stay stopped." : "Waiting for a driver or patrol. Stay stopped.";
+    case "waiting":
+      if (state.dispatch) return state.dispatch.eta > 0
+        ? `Tow truck arriving in about ${Math.ceil(state.dispatch.eta)}s. Stay stopped.`
+        : "Tow truck arriving. Stay stopped.";
+      return state.hailed ? "Patrol flagged. Stay stopped." : "Waiting for a driver or patrol. Stay stopped.";
     case "attaching": return "Connecting the winch. Stay stopped.";
     case "pulling": return "Winch pulling. Release the brakes.";
     case "helping": return "Winch connected. Hold the brake to anchor your vehicle.";
@@ -54,6 +62,9 @@ function Roadside({ world, trail }: { world: number; trail: boolean }) {
       if (pending.current !== ticket) return;
       if (!confirmed(result)) throw new Error("Unable to confirm roadside status.");
       setState(result);
+      if (command === "call" || command === "hail" || command === "assist" || command === "cancel") {
+        void requestDispatch("status");
+      }
       setError("");
     } catch (e) {
       if (pending.current !== ticket) return;
