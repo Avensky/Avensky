@@ -1,0 +1,751 @@
+[
+  {
+    "url": "/models/staging-evaluation/vehicles/patrol/nissan-gt-r-black-edition.glb",
+    "sha256": "94eba6736e968f4b769510b56ced9b522d82e2939d3ea8cfb7706284189a9a08",
+    "size": 10022984,
+    "family": "Vehicles",
+    "label": "Nissan GT-R Patrol"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/city-bus.glb",
+    "sha256": "bd6e0c3b7c1e23b6429b00d45bdc5794fe93d09e701975e897f9cbae2762a574",
+    "size": 6965752,
+    "family": "Vehicles",
+    "label": "City bus"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/garbage-truck.glb",
+    "sha256": "ae22c2bcf2d628f5e646d9196633c6bff395b1f83076c9a18c4166b757ed8519",
+    "size": 10653348,
+    "family": "Vehicles",
+    "label": "Garbage truck"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-01.glb",
+    "sha256": "3b7779dbf3fcedde8d50ba928eabe41c71b3a6956eada81a7c2d19f73fb01198",
+    "size": 9969892,
+    "family": "Vehicles",
+    "label": "Heavy truck 01"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-02.glb",
+    "sha256": "2f851bc897438a4f73b4b2d37b146b80f93f75703cac148de17724d9f7aac16a",
+    "size": 11588428,
+    "family": "Vehicles",
+    "label": "Heavy truck 02"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/heavy-truck-03.glb",
+    "sha256": "014899b46750c9a15b89a0635c4cfc17c0b14810d606abc20fdf469a3b4e5c74",
+    "size": 18350312,
+    "family": "Vehicles",
+    "label": "Heavy truck 03"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/medium-truck.glb",
+    "sha256": "51ef696f80bbbcccdcf8818cd9e531ab7ea421a5248581d25f13c94f6e78d8a2",
+    "size": 21234176,
+    "family": "Vehicles",
+    "label": "Medium truck"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/traffic/van.glb",
+    "sha256": "21972b1f674558e377f16e7992f1e060d95f0ff52fb491a9c9e71c16bbd27169",
+    "size": 6034228,
+    "family": "Vehicles",
+    "label": "Van"
+  },
+  {
+    "url": "/models/staging-evaluation/vehicles/trucks/semi-truck-white-trailer.glb",
+    "sha256": "2ea3ac41b23df5e6488a9b4c26ff8357938646db68fbe3589222480d652c64e1",
+    "size": 24072276,
+    "family": "Vehicles",
+    "label": "Semi-truck with white trailer"
+  },
+  {
+    "url": "/models/staging-evaluation/world/industrial/refineries-factory-power-plant.glb",
+    "sha256": "df11894a624e67e153436060ac736e4dc3f526e8abeaba6baef8623816da194f",
+    "size": 56121808,
+    "family": "Environment",
+    "label": "Refineries, factory and power plant"
+  },
+  {
+    "url": "/models/staging-evaluation/world/street-props/exterior-props-library.glb",
+    "sha256": "1907e84f0a7634b73a1ba8162888e99b056ae664014258a4ff4a19e270fb7f64",
+    "size": 50388424,
+    "family": "Environment",
+    "label": "Exterior street-prop library"
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-1/lod0.glb",
+    "sha256": "a21f4aa37896acf78550aba6e97d21156128e013a6ca196289073ed19bee0fe9",
+    "size": 5856276,
+    "family": "Animated trees",
+    "label": "Acacia 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-1/lod1.glb",
+    "sha256": "60e78bf1c2c9610c135b4d924f145d74235849b1f285dbe1318816bfc8b54399",
+    "size": 5708764,
+    "family": "Animated trees",
+    "label": "Acacia 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-1/lod2.glb",
+    "sha256": "a37a1415ad034b805bf1e1536db5b8bc77f1c493b548edd8d76683d99154d15e",
+    "size": 5662464,
+    "family": "Animated trees",
+    "label": "Acacia 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-2/lod0.glb",
+    "sha256": "0ec889b28841cc8e71a367ded8b8995b9bfb855cd37011b1339988aace475181",
+    "size": 5809744,
+    "family": "Animated trees",
+    "label": "Acacia 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-2/lod1.glb",
+    "sha256": "28868b2a31bba67a42d8bbc79ed63ab3ff42d397ead1dfde4afe1beb7bdcbe6a",
+    "size": 5685892,
+    "family": "Animated trees",
+    "label": "Acacia 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-2/lod2.glb",
+    "sha256": "738bbbdc9a4492f9b8e096609ba08979aa616254cb4f54b78b93d4c3b713d711",
+    "size": 5653168,
+    "family": "Animated trees",
+    "label": "Acacia 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-3/lod0.glb",
+    "sha256": "ba0ad2f535b1bf3f2e044bddcf0ddd7b7d5a9ddaf1ab96ee4311a75e30399afe",
+    "size": 5751308,
+    "family": "Animated trees",
+    "label": "Acacia 3",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-3/lod1.glb",
+    "sha256": "5e159e9669123f2dcea66c632f6ed4c7079ab6b560c3acc39bbba0b89c0e2727",
+    "size": 5656884,
+    "family": "Animated trees",
+    "label": "Acacia 3",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-3/lod2.glb",
+    "sha256": "f2121bf23ae8a2a3abac14eb4dd565370c7c1242315717d911c8ef1ef887f69a",
+    "size": 5630440,
+    "family": "Animated trees",
+    "label": "Acacia 3",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-4/lod0.glb",
+    "sha256": "c84a1bf71624eac5471216ad02fab12d56d33137648fbbfeefd245db9ea340c4",
+    "size": 5865224,
+    "family": "Animated trees",
+    "label": "Acacia 4",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-4/lod1.glb",
+    "sha256": "f4da0d9581a6f992a1a2aac7c6a3f5229304dd95b1aaa3fd07254d4c27cf4923",
+    "size": 5714308,
+    "family": "Animated trees",
+    "label": "Acacia 4",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-4/lod2.glb",
+    "sha256": "54822a6058019dad31f78a1af3f0894b5e2e1bd16da26362518df19f5980afdb",
+    "size": 5668216,
+    "family": "Animated trees",
+    "label": "Acacia 4",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-5/lod0.glb",
+    "sha256": "b0f5abfd1fb43742970abbd7767b779dfd0abc01f8e438f3bd0fcb13b95a77ee",
+    "size": 5833896,
+    "family": "Animated trees",
+    "label": "Acacia 5",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-5/lod1.glb",
+    "sha256": "777bbcd5671e0cff342b93cf4c8cb68d0722d8afc1cc07c6cb475a2ab698d253",
+    "size": 5707536,
+    "family": "Animated trees",
+    "label": "Acacia 5",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/acacias/acacia-5/lod2.glb",
+    "sha256": "d201eaec414001a9d90f68f9271555e7d1de0df518940b8c2f9408be39950692",
+    "size": 5674868,
+    "family": "Animated trees",
+    "label": "Acacia 5",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-1/lod0.glb",
+    "sha256": "9e4e8e1b9812478944e2c9ec98c898960a0ea52b9eff33014277be1b7965ddd6",
+    "size": 7112916,
+    "family": "Animated trees",
+    "label": "Beech 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-1/lod1.glb",
+    "sha256": "02cf4ef0fb59f11948efb755df8d9048746739a4833bbc6c6af201aa8de82242",
+    "size": 7032184,
+    "family": "Animated trees",
+    "label": "Beech 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-1/lod2.glb",
+    "sha256": "7297e0bf998cc7c0e4fb9bbd54bb4a171519d65cd421417f299cfa2793cede94",
+    "size": 6965388,
+    "family": "Animated trees",
+    "label": "Beech 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-2/lod0.glb",
+    "sha256": "86b478aa47f702f991245e823933aa58ed596a27030706130d7e050392e262a4",
+    "size": 7156880,
+    "family": "Animated trees",
+    "label": "Beech 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-2/lod1.glb",
+    "sha256": "4bb5f327a32615bf6ea81e330acde1781e42ee06034233adf02fbf8355c77373",
+    "size": 7040192,
+    "family": "Animated trees",
+    "label": "Beech 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/beeches/beech-2/lod2.glb",
+    "sha256": "cb3693d4119abe66d6c584ccef2f8341b3f5dca3c333d5891c42946814dcc313",
+    "size": 6995536,
+    "family": "Animated trees",
+    "label": "Beech 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-1/lod0.glb",
+    "sha256": "06f85273e38f7009b941e5e27196e182cd8f1beb4e066645f4df09ad6252fde8",
+    "size": 5617260,
+    "family": "Animated trees",
+    "label": "Birch 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-1/lod1.glb",
+    "sha256": "87d2ac1721726654b15364f172fbf5d12364718b7f0d7f392d6251cda62e8fcd",
+    "size": 5553808,
+    "family": "Animated trees",
+    "label": "Birch 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-1/lod2.glb",
+    "sha256": "585a296f43663ea2240be9e48f477bd973f39c46e079da7656da2d59c838a8c3",
+    "size": 5511892,
+    "family": "Animated trees",
+    "label": "Birch 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-2/lod0.glb",
+    "sha256": "8597b5e00dc9e2b4f73fd93226555c7117a24c18603ff44d03c4243d46bd09d9",
+    "size": 5627476,
+    "family": "Animated trees",
+    "label": "Birch 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-2/lod1.glb",
+    "sha256": "ba8c9a14dab556008ba6807f964c316546d248b91323b07b280625f879ed1e2e",
+    "size": 5566992,
+    "family": "Animated trees",
+    "label": "Birch 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-2/lod2.glb",
+    "sha256": "a2c9dbafec731b245abc29a13f5877ac80a440d7d9b882682bd58fb87ff908b9",
+    "size": 5523932,
+    "family": "Animated trees",
+    "label": "Birch 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-3/lod0.glb",
+    "sha256": "aba1f6f46e693a3b047436914763db6edddac71f418a446bfd2b4ccaa48b33cf",
+    "size": 5856236,
+    "family": "Animated trees",
+    "label": "Birch 3",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-3/lod1.glb",
+    "sha256": "2753ef17237ca9b3ea3c3f7cfe863bb2d68bbea27ed2a340113d9ec7c3f89c52",
+    "size": 5784044,
+    "family": "Animated trees",
+    "label": "Birch 3",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/birches/birch-3/lod2.glb",
+    "sha256": "d3563b8cbd77428194d8a8dc2b748cd1f07148c70b50b7b252c2e34813e752be",
+    "size": 5740504,
+    "family": "Animated trees",
+    "label": "Birch 3",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-1/lod0.glb",
+    "sha256": "b6d28312d8282c37a27283d74562300fe5cc27be8dc8c786064a88c0891872c9",
+    "size": 5310012,
+    "family": "Animated trees",
+    "label": "Dry tree 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-1/lod1.glb",
+    "sha256": "387340e30fafd0326ccce0b025cc065110085b28cf9c16cc64de1ef4225f43a8",
+    "size": 5217472,
+    "family": "Animated trees",
+    "label": "Dry tree 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-1/lod2.glb",
+    "sha256": "03c83d03c7c997b249845d175129b338cec534625a391a0a023eec3160227543",
+    "size": 5142280,
+    "family": "Animated trees",
+    "label": "Dry tree 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-2/lod0.glb",
+    "sha256": "c1f2372ecb6ab37fccec500406a978b41b4ebca4cb46a9181ed819802a28a63d",
+    "size": 8136660,
+    "family": "Animated trees",
+    "label": "Dry tree 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-2/lod1.glb",
+    "sha256": "923e1972f1a910c6468619cae134d4310ef5f6394be0169e8ea9021235014acd",
+    "size": 8088724,
+    "family": "Animated trees",
+    "label": "Dry tree 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/dry-trees/dry-tree-2/lod2.glb",
+    "sha256": "4707a80c9a6c9dcc3675595ac4ace4a8e7b38d6ed3f5277bbb7e6a04b0fe837a",
+    "size": 8059624,
+    "family": "Animated trees",
+    "label": "Dry tree 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-1/lod0.glb",
+    "sha256": "fe6cbd35e99e1d3e48f4ae2235f295c4b53feab371da7d81e871114c8697ae4b",
+    "size": 6744972,
+    "family": "Animated trees",
+    "label": "Fir 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-1/lod1.glb",
+    "sha256": "17ff852b4efb1094019b92dffb1a20d69e15ae7cd3d3d5b5066935fadf266bf2",
+    "size": 6724324,
+    "family": "Animated trees",
+    "label": "Fir 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-2/lod0.glb",
+    "sha256": "772bda886cdd5ac7bda2835d61ad24ebe5a8917346a5fcc4e8ad48c616eec7c7",
+    "size": 6947620,
+    "family": "Animated trees",
+    "label": "Fir 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-2/lod1.glb",
+    "sha256": "a6bbe7fb024a435e90f34b45ec3055e03c605c9a3e3ca46b32a00ff3f78997f5",
+    "size": 6897172,
+    "family": "Animated trees",
+    "label": "Fir 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-2/lod2.glb",
+    "sha256": "8f0c23d74a5b27fcfd9192611cb2498158484d9b5a825d956397cc25c80bcdde",
+    "size": 6847524,
+    "family": "Animated trees",
+    "label": "Fir 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-3/lod0.glb",
+    "sha256": "509fc3df2285f3d4f0d8aaa809ff876500e6c80c0cc3969ff88342c91f2e5d6b",
+    "size": 6771852,
+    "family": "Animated trees",
+    "label": "Fir 3",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-3/lod1.glb",
+    "sha256": "f53286888f8a0668de06cf6602a31ddf26e4f6eca91858af6ba7ee96a103096a",
+    "size": 6748132,
+    "family": "Animated trees",
+    "label": "Fir 3",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-4/lod0.glb",
+    "sha256": "50dd02931cddb219c6d5822da1145a61e794f25de00e45e292de8dbd4222494d",
+    "size": 6830020,
+    "family": "Animated trees",
+    "label": "Fir 4",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/firs/fir-4/lod1.glb",
+    "sha256": "9a2b5b19704fd9d442536c5de2a79917ed8e3ab336280a2f8cb51ed19309a205",
+    "size": 6803184,
+    "family": "Animated trees",
+    "label": "Fir 4",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/junipers/juniper-1/lod0.glb",
+    "sha256": "a0742d12afdf34788184f46c273c104a47f1b5e836afc6a2dfe333701fd20c4b",
+    "size": 7026280,
+    "family": "Animated trees",
+    "label": "Juniper 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/junipers/juniper-1/lod1.glb",
+    "sha256": "309145b4516c7b1ece75e1a164d5e12859319f5c7bdc280ea4d0db8e7d3c2fd1",
+    "size": 6996208,
+    "family": "Animated trees",
+    "label": "Juniper 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/junipers/juniper-2/lod0.glb",
+    "sha256": "1a7c4ddcc09368fa95db39bc07425921aab93ee4a54a277b330fff11f167479d",
+    "size": 5837864,
+    "family": "Animated trees",
+    "label": "Juniper 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/junipers/juniper-2/lod1.glb",
+    "sha256": "762aa4a9cd9787c22dd43bad049b3e5fdca645eeb7ace2c779b49ed73bd49985",
+    "size": 5799920,
+    "family": "Animated trees",
+    "label": "Juniper 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-1/lod0.glb",
+    "sha256": "0b8969b51c172cd3eac62dbdbc146ef0c30413cb96c3169aa96aa740595fb2bc",
+    "size": 6219772,
+    "family": "Animated trees",
+    "label": "Maple 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-1/lod1.glb",
+    "sha256": "469b629d7fea8058da3365d031bf4c823d2d47b0b6b84620df9438873e863764",
+    "size": 6128664,
+    "family": "Animated trees",
+    "label": "Maple 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-1/lod2.glb",
+    "sha256": "0dc7ab309bb880b71a6890a8fa87c298aff0c961c65951fd6555cd092ee655cf",
+    "size": 6097000,
+    "family": "Animated trees",
+    "label": "Maple 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-2/lod0.glb",
+    "sha256": "f0eda0847f1177cd7814291fd9c64ef9c40f3b173f8406f9501b27a8f0b1158d",
+    "size": 5970644,
+    "family": "Animated trees",
+    "label": "Maple 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-2/lod1.glb",
+    "sha256": "a144703dec6b8fff74ec855f345df3959d5c4ece73cc810bee8047c8b4af8e30",
+    "size": 5900980,
+    "family": "Animated trees",
+    "label": "Maple 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/maples/maple-2/lod2.glb",
+    "sha256": "89497acb9e718624f3cf5324c7df7a9fcf331b317cc6726c7e35f0858966a4bf",
+    "size": 5863096,
+    "family": "Animated trees",
+    "label": "Maple 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-1/lod0.glb",
+    "sha256": "4deb5827bfcb6de113f2a717f136dcd03e71ec61819e8f224fe8e996b4534785",
+    "size": 5548312,
+    "family": "Animated trees",
+    "label": "Oak 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-1/lod1.glb",
+    "sha256": "79881224a2e3efda9a6b365a247705dd899a0cb1ad8469b6c52fc7401611c802",
+    "size": 5421080,
+    "family": "Animated trees",
+    "label": "Oak 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-1/lod2.glb",
+    "sha256": "0791094bd39ffa47d03bc563cc522c242ce9cc329a011c16f58c8593698d64cb",
+    "size": 5348836,
+    "family": "Animated trees",
+    "label": "Oak 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-2/lod0.glb",
+    "sha256": "990962384b42cc55853f7bd3c708504d5455725ac7c83f160e103dc8e62716cf",
+    "size": 5552296,
+    "family": "Animated trees",
+    "label": "Oak 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-2/lod1.glb",
+    "sha256": "db27d4497bf7673d90a3f30f2c67df69f7664c0bf77176ea9660f1a3485977e1",
+    "size": 5427512,
+    "family": "Animated trees",
+    "label": "Oak 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/oaks/oak-2/lod2.glb",
+    "sha256": "c14595b146c687956c24cd398e02e5ede0f3b0734e9e2a1c995f462f454edfbf",
+    "size": 5361216,
+    "family": "Animated trees",
+    "label": "Oak 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-1/lod0.glb",
+    "sha256": "6a1037e490b263a5d693354c60ed5ce4ba0475841cb4a2ac0b9cb7712b8ad78b",
+    "size": 5714488,
+    "family": "Animated trees",
+    "label": "Pine 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-1/lod1.glb",
+    "sha256": "a8fba6f41da7922547cb886203241bf920c65f95c87955ca5acf9d58891a8f1f",
+    "size": 5698440,
+    "family": "Animated trees",
+    "label": "Pine 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-2/lod0.glb",
+    "sha256": "657aebd8855a0b31ddaaa943f49bcc484f8cadbcd92ec26e9ed67c7d92d2526b",
+    "size": 8840360,
+    "family": "Animated trees",
+    "label": "Pine 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-2/lod1.glb",
+    "sha256": "dbb6fdb2fb9cf6b5717b658c0d5abcfdb1f42567d8c259f7f6bba65e3b7452b2",
+    "size": 8814632,
+    "family": "Animated trees",
+    "label": "Pine 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-2/lod2.glb",
+    "sha256": "069186fb2eea2201e6228bb004b308fdbd5d5e9e3bc40bfc2bad71a4a921b7c3",
+    "size": 5709380,
+    "family": "Animated trees",
+    "label": "Pine 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-3/lod0.glb",
+    "sha256": "9bc9b0ff7422431332fd563867a749124c5619bb1c65b327094563e865ee2989",
+    "size": 5615408,
+    "family": "Animated trees",
+    "label": "Pine 3",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-3/lod1.glb",
+    "sha256": "5ed126d36f1723077b04b2f598895ee50746d9af3a0a54e343fdd47bd23ee0b4",
+    "size": 5589144,
+    "family": "Animated trees",
+    "label": "Pine 3",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-3/lod2.glb",
+    "sha256": "5166249fc99fa53ebb9cf0dd44e94e6b7fad6c57ebb21ddeb8e979e2d80ea41c",
+    "size": 5575328,
+    "family": "Animated trees",
+    "label": "Pine 3",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-4/lod0.glb",
+    "sha256": "27c2ebd725d4acb778dab9d56f204092a28e955098a87e8490579c787af8b727",
+    "size": 5754820,
+    "family": "Animated trees",
+    "label": "Pine 4",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-4/lod1.glb",
+    "sha256": "fe10c74c5f7c2fabb79a23c47fd9e92c2ed892e6eca41bf05836b414f9fcfd63",
+    "size": 5674716,
+    "family": "Animated trees",
+    "label": "Pine 4",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-4/lod2.glb",
+    "sha256": "f1bdf46463b54f251914c629e6b162d0fb6ef57a41fdc83ad195fd61c60e1f7b",
+    "size": 5597588,
+    "family": "Animated trees",
+    "label": "Pine 4",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-5/lod0.glb",
+    "sha256": "cfcf962f4a115c51e5f33bc79e3325b4ec64019286719a3e75f6198a0ddf7973",
+    "size": 5657128,
+    "family": "Animated trees",
+    "label": "Pine 5",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-5/lod1.glb",
+    "sha256": "8b363edc20736de6a04e6d90b0cbfbee69fc573310126c03109c3df7d486e9d1",
+    "size": 5629960,
+    "family": "Animated trees",
+    "label": "Pine 5",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/pines/pine-5/lod2.glb",
+    "sha256": "250f1b5a7ce4fa4aad9c0c73929d1cb6871ef2b1253d3606a804d45a4521698d",
+    "size": 5619288,
+    "family": "Animated trees",
+    "label": "Pine 5",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-1/lod0.glb",
+    "sha256": "ebd2efb031a1055819d6930a066f25f6f5334d709f357c2dafb29e7e11732825",
+    "size": 6148868,
+    "family": "Animated trees",
+    "label": "Spruce 1",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-1/lod1.glb",
+    "sha256": "ce974fed222b6a0c51c3c27c97275687c140eb26cd9ba2015d4a981ace4bf4fa",
+    "size": 6065612,
+    "family": "Animated trees",
+    "label": "Spruce 1",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-1/lod2.glb",
+    "sha256": "6f3465b8edf95d63b82903c7b98f5b24a8d7fe770d72f58f79869ee6779bbea7",
+    "size": 6040352,
+    "family": "Animated trees",
+    "label": "Spruce 1",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-2/lod0.glb",
+    "sha256": "970f1a1f3774b609666f6c1e1bcaed9097489876964a2e22884eb92345d57f28",
+    "size": 5343568,
+    "family": "Animated trees",
+    "label": "Spruce 2",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-2/lod1.glb",
+    "sha256": "702d517915488bf97cb9f2b5aaaed6f840951d6173dff8a1d13e51e582a84575",
+    "size": 5254236,
+    "family": "Animated trees",
+    "label": "Spruce 2",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/spruces/spruce-2/lod2.glb",
+    "sha256": "b1f38bbb927ded3b0f9b6acc155d5af2df5a1c039b5883781736fe81ff7e5ce7",
+    "size": 5230104,
+    "family": "Animated trees",
+    "label": "Spruce 2",
+    "lod": 2
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/sycamore/sycamore/lod0.glb",
+    "sha256": "01b9c1e750286937caef718e68c578beba95a335aea17abaaa2558fce7582394",
+    "size": 5475284,
+    "family": "Animated trees",
+    "label": "Sycamore",
+    "lod": 0
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/sycamore/sycamore/lod1.glb",
+    "sha256": "c670bd814190733da9962988487627ee4a7e3d352232ef17a918af85f2c8d902",
+    "size": 5339556,
+    "family": "Animated trees",
+    "label": "Sycamore",
+    "lod": 1
+  },
+  {
+    "url": "/models/staging-evaluation/world/trees/sycamore/sycamore/lod2.glb",
+    "sha256": "9efd8709d3e0c06a71db9e6ce4662d287ebfd5995c91905d88223bd9ef3f2cef",
+    "size": 5229744,
+    "family": "Animated trees",
+    "label": "Sycamore",
+    "lod": 2
+  }
+]

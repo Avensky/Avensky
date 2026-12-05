@@ -1,0 +1,150 @@
+import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimationMixer, Box3, Vector3 } from "three";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
+import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
+import catalog from "../../../scripts/staging-world-models.json";
+import { WorldButton } from "../components/WorldEditorChrome";
+import { useEditorPalette } from "../state/editorPreferences";
+import "./stagingModelLibrary.css";
+
+type Model = { url: string; label: string; family: string; lod?: number };
+type LoadResult = { url: string; gltf: GLTF | null };
+
+function PreviewModel({ gltf, animate }: { gltf: GLTF; animate: boolean }) {
+  const mixer = useMemo(() => new AnimationMixer(gltf.scene), [gltf.scene]);
+  const framing = useMemo(() => {
+    const bounds = new Box3().setFromObject(gltf.scene);
+    if (bounds.isEmpty()) return { scale: 1, position: new Vector3() };
+    const size = bounds.getSize(new Vector3());
+    const scale = 3 / Math.max(size.x, size.y, size.z, 0.001);
+    const position = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
+    return { scale, position };
+  }, [gltf.scene]);
+  useEffect(() => {
+    const clip = gltf.animations[0];
+    if (!clip) return;
+    const action = mixer.clipAction(clip);
+    action.play();
+    return () => {
+      action.stop();
+      mixer.uncacheRoot(gltf.scene);
+    };
+  }, [gltf, mixer]);
+  useFrame((_, delta) => {
+    if (animate) mixer.update(Math.min(delta, 0.1));
+  });
+  return <group position={framing.position} scale={framing.scale}><primitive object={gltf.scene}/></group>;
+}
+
+function ModelPreview({ model }: { model: Model }) {
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const palette = useEditorPalette();
+  useEffect(() => {
+    const controller = new AbortController();
+    let owned: GLTF | undefined;
+    void (async () => {
+      try {
+        const response = await fetch(assetUrl(model.url), { signal: controller.signal });
+        if (!response.ok) throw new Error("Could not load the staged model.");
+        const bytes = await response.arrayBuffer();
+        if (controller.signal.aborted) return;
+        const gltf = await new GLTFLoader().parseAsync(bytes, "");
+        if (controller.signal.aborted) {
+          disposeVehicleAsset(gltf.scene);
+          return;
+        }
+        owned = gltf;
+        setResult({ url: model.url, gltf });
+      } catch {
+        if (!controller.signal.aborted) setResult({ url: model.url, gltf: null });
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (owned) disposeVehicleAsset(owned.scene);
+    };
+  }, [model.url, attempt]);
+  const current = result?.url === model.url ? result : null;
+  const gltf = current?.gltf;
+  const animated = Boolean(gltf?.animations.length);
+  const animate = animated && !paused;
+  return <>
+    <div className="ww-staging-viewport" aria-label={"3D preview of " + model.label}>
+      {!current && <p role="status">Loading {model.label}…</p>}
+      {current && !gltf && <div role="alert">
+        <p>Could not load {model.label}.</p>
+        <WorldButton onPress={() => { setResult(null); setAttempt(value => value + 1); }}>Retry</WorldButton>
+      </div>}
+      {gltf && <Canvas frameloop={animate ? "always" : "demand"} dpr={[1, 1.5]} gl={{ antialias: true }}
+        fallback={<p>3D preview is unavailable on this device.</p>}>
+        <color attach="background" args={[palette.background]}/>
+        <PerspectiveCamera makeDefault position={[4, 3, 4.8]} fov={43} near={0.02} far={100}/>
+        <OrbitControls makeDefault minDistance={1.2} maxDistance={15}/>
+        <hemisphereLight args={["#f1f6ff", "#39465a", 2]}/>
+        <directionalLight position={[3, 5, 4]} intensity={3}/>
+        <PreviewModel key={model.url} gltf={gltf} animate={animate}/>
+      </Canvas>}
+    </div>
+    <div className="ww-staging-preview-footer">
+      <span>{model.label}{model.lod === undefined ? "" : " · LOD " + model.lod}</span>
+      {animated && <WorldButton onPress={() => setPaused(value => !value)}>{paused ? "Play motion" : "Pause motion"}</WorldButton>}
+    </div>
+  </>;
+}
+
+export default function StagingModelLibrary({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const available: Model[] = useMemo(() => catalog.filter(model => assetAvailable(model.url)), []);
+  const families = [...new Set(available.map(model => model.family))];
+  const [family, setFamily] = useState(families[0] ?? "");
+  const [label, setLabel] = useState("");
+  const [tier, setTier] = useState("0");
+  const [preview, setPreview] = useState<Model | null>(null);
+  const models = available.filter(model => model.family === family);
+  const labels = [...new Set(models.map(model => model.label))];
+  const variants = models.filter(model => model.label === (label || labels[0]));
+  const choice = variants.find(model => String(model.lod) === tier) ?? variants[0];
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return <dialog ref={dialog} className="ww-staging-models" role="dialog" aria-labelledby="staging-models-title"
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header>
+      <h2 id="staging-models-title">Staging models</h2>
+      <WorldButton onPress={onClose}>Close</WorldButton>
+    </header>
+    <div className="ww-staging-content">
+      <div className="ww-staging-options">
+        <label className="ww-field">Category
+          <select value={family} onChange={event => { setFamily(event.target.value); setLabel(""); setTier("0"); }}>
+            {families.map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="ww-field">Model
+          <select value={choice?.label ?? ""} onChange={event => { setLabel(event.target.value); setTier("0"); }}>
+            {labels.map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        {choice?.lod !== undefined && <label className="ww-field">Detail level
+          <select value={choice.lod} onChange={event => setTier(event.target.value)}>
+            {variants.map(model => <option key={model.url} value={model.lod}>LOD {model.lod}</option>)}
+          </select>
+        </label>}
+        <WorldButton disabled={!choice} onPress={() => setPreview(choice)}>Preview model</WorldButton>
+        {!choice && <p className="ww-note">No models are available in this release.</p>}
+      </div>
+      <section className="ww-staging-preview" aria-label="Model preview">
+        {preview ? <ModelPreview model={preview}/> : <div className="ww-staging-viewport"><p>Choose a model to inspect its geometry and materials.</p></div>}
+      </section>
+    </div>
+  </dialog>;
+}

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useMenuPressOwner } from "../../components/menus/useMenuPressOwner";
 import { useUIStore } from "../../store/menus/uiStore";
 import { refreshInstalledWorlds, useWorldCatalog } from "../../store/selection/worldCatalog";
@@ -14,10 +15,14 @@ import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
 import "../worldWorkspace.css";
 
+const StagingModelLibrary = import.meta.env.MODE === "staging"
+  ? lazy(() => import("./StagingModelLibrary")) : null;
+
 export function WorldProjectsPanel() {
   const root = useRef<HTMLElement>(null), busyRef = useRef(false);
   const mounted = useRef(false), operation = useRef(0);
   const [tab, setTab] = useState("Projects"), [page, setPage] = useState<"list" | "create" | "manage" | "delete">("list");
+  const [modelsOpen, setModelsOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null), [name, setName] = useState("Harbor Loop");
   const [template, setTemplate] = useState(HARBOR_LOOP_ID), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [refreshing, setRefreshing] = useState(true), [busyLabel, setBusyLabel] = useState("Opening world…");
@@ -56,8 +61,17 @@ export function WorldProjectsPanel() {
     }, "Saving draft…");
   };
   const change = (value: string) => { if (!busyRef.current) { setTab(value); setPage("list"); } };
+  const closeModels = () => {
+    setModelsOpen(false);
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("#world-staging-models")?.focus());
+  };
   const keydown = useWorldMenuActions(root, action => {
     if (busyRef.current) return;
+    if (modelsOpen) {
+      if (action === "back") closeModels();
+      else moveWorldFocus(root.current, action);
+      return;
+    }
     if (action === "back") back();
     else if (action === "previous_tab" || action === "next_tab") {
       if (page !== "list") return;
@@ -112,6 +126,7 @@ export function WorldProjectsPanel() {
           <p className="ww-note">Drafts are saved on this device. Use Test &amp; Save inside a world for the existing server test and saved-world controls.</p>
         </>}
         {page === "list" && tab === "Library" && <>
+          {StagingModelLibrary && stagingAssetsEnabled && <WorldButton id="world-staging-models" onPress={() => setModelsOpen(true)}>Staging models</WorldButton>}
           <WorldTile title="Harbor Loop" detail="3.1 km water and flight space" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>
           <div className="ww-card-grid">{maps.filter(map => map.id !== HARBOR_LOOP_ID).map(map => <WorldTile key={map.id} title={map.name} detail="Installed template" onPress={() => newProject(map.id, map.name)}><WorldPortraitCard map={map}/></WorldTile>)}</div>
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
@@ -138,6 +153,9 @@ export function WorldProjectsPanel() {
       </div>
       {(busy || refreshing || message || projectStatus) && <div className="ww-panel-status" role="status">{busy ? busyLabel : message || (refreshing ? "Loading projects…" : projectStatus)}</div>}
     </aside>
+    {modelsOpen && StagingModelLibrary && <Suspense fallback={<div className="ww-panel-status" role="status">Opening model library…</div>}>
+      <StagingModelLibrary onClose={closeModels}/>
+    </Suspense>}
     <footer className="ww-footer"><WorldInputHints/></footer>
   </main>;
 }
