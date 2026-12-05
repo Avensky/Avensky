@@ -446,10 +446,15 @@ after each draw. Verify restoration of the shared draw ranges. Repeat at
 other positions and headings in clear weather and rain, and hide all
 streets in a separate redraw to check sensitivity.
 
-The initial 36 parked pairs matched across all 11,849,760 RGBA channels.
+All 36 parked pairs matched. Another 26 clear and rainy comparisons at
+422 × 195 and eight at 844 × 390 matched at entry and across diagnostic
+viewpoints. The 70 pairs compared 30,941,040 RGBA channels. Hiding all
+streets changed the image in 28 of the 34 sensitivity checks. At full
+resolution the parked view saved 13 draws and 19,630 triangles.
+
 After four warm-ups, median main redraw through synchronous readback was
-488 ms for the control and 470 ms with the check. The latter finished sooner
-in 19 of 32 pairs and the median advantage changed sign with draw order.
+512 ms for the control and 517 ms with the check. The latter finished sooner
+in 18 of 32 pairs. An earlier run gave 488 ms and 470 ms respectively.
 These timings exclude the held mirror and include software GPU stalls.
 The repeatable result is the reduction in submitted geometry. Physical
 phone frame time remains unmeasured.
@@ -465,7 +470,8 @@ Every skipped interval cleared the nearest sample by at least 0.25 pixels.
 At the fixed pose, the same draws saved 19,630 triangles at height 390 and
 none at 1440. Savings vary with the camera and resolution.
 
-Run `node --test tests/road-streaming-fallback.test.mjs` from `frontend/` for
+Run `node --test tests/road-streaming-fallback.test.mjs tests/road-jump-lab.test.mjs`
+from `frontend/` for pointer and controller edits, undo, saved placement,
 the shared mesh, live-to-editor recovery, odd and even viewport heights,
 rolled and near-plane bounds, material changes and alternate render targets.
 
