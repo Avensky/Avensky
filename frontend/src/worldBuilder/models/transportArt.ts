@@ -57,6 +57,21 @@ export function useTransportKit() {
 // the final copy leaves the near-camera budget.
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Mesh, type Group, type Material } from "three";
+export async function readTransportScene(id:string,blob:Blob){
+  const bytes=await blob.arrayBuffer();
+  if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
+  const gltf=await new GLTFLoader().parseAsync(bytes,"");
+  stripFixedRails(id,gltf);
+  // The verified BridgeSet models have separate road, kerb and lining
+  // materials. Mark only the measured carriageway primitives for scans.
+  const asphalt=deckMaterials[id];
+  if(asphalt)gltf.scene.traverse(node=>{
+    if(node instanceof Mesh && asphalt.includes(gltf.parser.associations.get(node.material)?.materials??-1))
+      node.userData.scannedDeck=true;
+  });
+  return gltf.scene;
+}
+
 const pool=new Map<Blob,{users:number,scene:Promise<Group>}>();
 export function useTransportScene(id:string) {
   const {kit}=useTransportKit();
@@ -66,19 +81,7 @@ export function useTransportScene(id:string) {
   useEffect(()=>{
     if (!blob) return;
     let active=true;
-    const entry=pool.get(blob)??{users:0,scene:blob.arrayBuffer().then(async bytes=>{
-      if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
-      const gltf=await new GLTFLoader().parseAsync(bytes,"");
-      stripFixedRails(id,gltf);
-      // The verified BridgeSet models have separate road, kerb and lining
-      // materials. Mark only the measured carriageway primitives for scans.
-      const asphalt=deckMaterials[id];
-      if(asphalt)gltf.scene.traverse(node=>{
-        if(node instanceof Mesh && asphalt.includes(gltf.parser.associations.get(node.material)?.materials??-1))
-          node.userData.scannedDeck=true;
-      });
-      return gltf.scene;
-    })};
+    const entry=pool.get(blob)??{users:0,scene:readTransportScene(id,blob)};
     pool.set(blob,entry);
     entry.users++;
     void entry.scene.then(root=>{

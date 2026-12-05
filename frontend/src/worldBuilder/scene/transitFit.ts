@@ -20,9 +20,9 @@ export function transitSlots(objects:LayoutObject[]){
       add("Airliner","Mesh",[0,.34454*sy-size[1]*1.68/3.9,0],[size[0]/1.7775,sy,size[2]*.6],true,180);
     }else if(piece==="moored-boat"){
       add("Yacht","Mesh",[0,size[1]*1.24,0],[size[0]*1.92,size[1]*3.25,size[2]/1.89]);
-    }else if(piece==="viaduct-pier" && id.startsWith("airfield-pier-")){
+    }else if(piece==="viaduct-pier" && /^(airfield|crossing)-pier-/.test(id)){
       add("Bridge","Pier",middle,size);
-    }else if(id==="metro-cover" && piece==="excavated-tunnel-roof"){
+    }else if((id==="metro-cover" || id==="crossing-cover") && piece==="excavated-tunnel-roof"){
       // Six contiguous bays under the original lid. Keep the guide posts,
       // working lights and road paint on their existing physical anchors.
       for(let k=0;k<6;k++)for(const node of ["Walk","Kick","Vault","Crown"])
@@ -53,11 +53,12 @@ export function transitSlots(objects:LayoutObject[]){
 export function bridgePath(objects:LayoutObject[]){
   const road=new Map(objects.map(o=>[o.id,o]));
   const points:V3[]=[];
-  for(let i=69;i<=78;i++){
-    const o=road.get("airfield-road-"+i);
+  const crossing=road.has("crossing-deck-0");
+  for(let i=0;i<10;i++){
+    const o=road.get(crossing?"crossing-deck-"+i:"airfield-road-"+(69+i));
     const run=o?.piece==="excavated-road"?excavationRun(o):null;
     if(!run || Math.abs(run.width-9)>.01 || Math.hypot(run.b[0]-run.a[0],run.b[2]-run.a[2])<5)return [];
-    if(i===69)points.push(run.a);
+    if(i===0)points.push(run.a);
     const [x,y,z]=points.at(-1)!;
     if(Math.hypot(x-run.a[0],y-run.a[1],z-run.a[2])>.14)return [];
     const prev=points.at(-2);

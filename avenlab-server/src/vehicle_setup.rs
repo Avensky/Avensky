@@ -267,6 +267,7 @@ pub const AE86: VehicleConfig = VehicleConfig {
     max_speed: 50.0,
 
     // Physical dimensions
+    air_draft: 0.0,
     chassis_half_extents: [0.86, 0.35, 2.10],
     chassis_com_offset: [0.0, 0.0, 0.0],
     center_of_mass_height: 0.50,
@@ -478,6 +479,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 
     // Collider dimensions intentionally cover the lower body, not the roof.
     // The wide-body GLB measures about 2.03 m x 1.29 m x 4.51 m overall.
+    air_draft: 0.0,
     chassis_half_extents: [1.00, 0.36, 2.20],
     chassis_com_offset: [0.0, -0.08, 0.0],
     center_of_mass_height: 0.46,
@@ -539,6 +541,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
     max_speed: 30.0,
 
     // Physical dimensions
+    air_draft: 0.0,
     chassis_half_extents: [1.38, 0.60, 2.80],
     chassis_com_offset: [-0.005, -0.03, -0.04],
     center_of_mass_height: 0.85, // Preserve the tracked vehicle's existing mass height.
@@ -582,6 +585,7 @@ pub const TANK: VehicleConfig = VehicleConfig {
 /// First playable naval hull. Buoyancy/propulsion are solved on water tiles,
 /// never by the road tire solver. Dimensions approximate a full-size cruiser.
 pub const HAWAII_RESCUE: VehicleConfig = VehicleConfig {
+    air_draft: 26.0, // Conservative full-height art envelope used by World Builder.
     resources: crate::powertrain::vessel_resources(4_000.0, 150.0),
     tracked: false,
     hull_hp: 6500.0,
@@ -605,6 +609,7 @@ pub const HAWAII_RESCUE: VehicleConfig = VehicleConfig {
 /// displacement hull rides on the same naval solver as Hawaii, but its single
 /// lower-hull Rapier collider does not approximate turrets or upper decks.
 pub const LOUISIANA: VehicleConfig = VehicleConfig {
+    air_draft: 40.1, // Conservative full-height art envelope used by World Builder.
     resources: crate::powertrain::vessel_resources(24_000.0, 900.0),
     hull_hp: 15_000.0,
     mass: 48_000_000.0,

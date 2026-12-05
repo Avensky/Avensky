@@ -8,3 +8,9 @@ export function bridgeAngle(tick:number,motion?:PhysicsSnapshot['drawbridge']) {
   const travel=Math.max(0,tick-motion.start_tick)*raised/240;
   return motion.start_angle+Math.max(-travel,Math.min(travel,motion.target_angle-motion.start_angle));
 }
+
+// Advertise a closure as soon as the command arrives. Stay red throughout
+// the downhill stroke, even though target_angle is already zero.
+export function bridgeStop(angle:number,motion?:PhysicsSnapshot['drawbridge']){
+  return Boolean(motion?.broken || motion?.target_angle || angle>1e-6);
+}

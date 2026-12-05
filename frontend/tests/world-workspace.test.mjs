@@ -279,6 +279,41 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("Tunnel Pieces filters four kits, places each model and remembers the active kit", async () => {
+      await createAPI("Tunnel lab");
+      const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
+      const before = emptyLayout(layout.getState().doc.map_id);
+      await act(async () => layout.setState({doc:before,cursor:[0,0,0],past:[],future:[]}));
+      await click(named("Connect")); await click(tile("Tunnel Pieces"));
+      assert.ok(tile("Highway · Entrance A"));
+      assert.ok(tile("Tunnel System · Entrance A"));
+      await click(named("Tunnel model packs"));
+      assert.match(document.body.textContent,/Avensky-Structures\.zip/);
+      await click(named("Hide model packs"));
+      await click(named("Drivable only"));
+      for (const [family,label,id,count] of [
+        ["BridgeSet","Road Tunnel Entrance","wb-bridgeset-roadtunnelentrance",9],
+        ["Highway","Entrance A","wb-highway-entrancea",20],
+        ["Tunnel System","Entrance A","wb-tunnelsystem-entrancea",15],
+        ["Modular Segments","Underpass 1","wb-segments-underpass-1",3],
+      ]) {
+        await click(named(family));
+        assert.equal(document.querySelectorAll(".ww-card-grid .ww-tile").length,count);
+        await click(tile(label));
+        assert.equal(layout.getState().placing,"prefab-" + id);
+        await click(named("Place Here"));
+        assert.equal(layout.getState().doc.objects.at(-1).model.asset,id);
+        await click(named("Add Another"));
+        assert.equal(named(family).getAttribute("aria-pressed"),"true");
+        await type(document.querySelector('[aria-label="Search world pieces"]'),"No match");
+        assert.ok(!tile(label));
+      }
+      await click(named("All families"));
+      assert.equal(document.querySelectorAll(".ww-card-grid .ww-tile").length,47);
+      for (let i = 0; i < 4; i++) await click(named("Undo"));
+      assert.deepEqual(layout.getState().doc,before);
+    });
+
     await t.test("Connect opens a scenic sweep directly and preview is reversible", async () => {
       await createAPI();
       const before = layout.getState().doc;
@@ -381,6 +416,26 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.ok(fresh.document.cell[0]>2100 && fresh.document.cell[1]>2000);
       assert.ok(fresh.document.authored_layout.objects.some(o=>o.id==="regional-block"));
       assert.ok(fresh.document.authored_layout.spawns[0].position[2]<-600);
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
+    await t.test("Water Crossings previews the profile and creates a separate deep lake project",async()=>{
+      const original=await createAPI(), previous=layout.getState().doc;
+      await click(named("Generate"));
+      await act(async()=>tile("Water Crossings").focus());
+      await route("activate");
+      assert.equal(heading(),"Water Crossings");
+      const preview=()=>document.querySelector(".ww-route svg").innerHTML;
+      const before=preview();
+      await click(named("Tunnel")); await click(named("60 m"));
+      await click(named("72 m")); await click(named("6%"));
+      assert.notEqual(preview(),before);
+      assert.match(document.querySelector(".ww-route-summary").textContent,/64 m above water/);
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"crossings-72-60-6-Tunnel");
+      assert.equal(fresh.document.authored_layout.spawns[0].position[2],422.25);
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
     });
 

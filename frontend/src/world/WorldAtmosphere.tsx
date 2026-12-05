@@ -21,7 +21,7 @@ import { WeatherSky } from "./WeatherSky";
 import { runoffFor, waterfallMist } from "./roadWater";
 import { visibilityAt, waterDatum } from "./visibility";
 import { WorldRain, type RainMesh } from "./WorldRain";
-import { waterSurfaceAt, isWaterRegion } from '../worldBuilder/generation/waterRegions';
+import { cameraWater, isWaterRegion } from '../worldBuilder/generation/waterRegions';
 
 // A fixed celestial sphere gives every client the same stars, including late joins.
 const positions = new Float32Array(1200 * 3);
@@ -81,6 +81,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   const key = useRef<DirectionalLight>(null);
   const ambient = useRef<HemisphereLight>(null);
   const waters = useMemo(() => layoutObjects?.filter(isWaterRegion) ?? [], [layoutObjects]);
+  const { submergedAt } = useMemo(() => cameraWater(map), [map]);
   const fall = useMemo(() => runoffFor(map), [map]);
   const datum = useMemo(() => waterDatum(waters), [waters]);
   const visibility = useRef<ReturnType<typeof visibilityAt> | null>(null);
@@ -102,8 +103,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
   // the sky and water shaders run, including the first frame above the waves.
   useFrame(({ camera }) => {
     const { x, y, z } = camera.position;
-    const water = waterSurfaceAt(waters, x, z, vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
-    submergedRef.current = water !== null && y < water - .25;
+    submergedRef.current = submergedAt(x, y, z, vehiclePresentationSeconds(useNetworkStore.getState().snapshot));
   }, -.3);
   useFrame(({ camera, scene }) => {
     const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);

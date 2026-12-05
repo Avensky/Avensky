@@ -1,3 +1,4 @@
+import {cameraWater} from '../worldBuilder/generation/waterRegions.ts';
 import {roadAsset} from '../worldBuilder/roads/roadCatalog.ts';
 import type {MapSnapshot} from '../store/world/worldStore';
 
@@ -44,7 +45,7 @@ function supports(map:MapSnapshot) {
 }
 
 /** Minimum eye height at this X/Z. Bridges and roofs above a camera are not terrain. */
-export function cameraGround(map: MapSnapshot | null, x:number, z:number) {
+export function cameraGround(map: MapSnapshot | null, x:number, z:number, eyeY = Infinity) {
   if (!map) return -Infinity;
   let top = map.authored_layout?.ground === false ? -Infinity : map.surface.road_y;
   const {patches,floor} = supports(map);
@@ -54,7 +55,14 @@ export function cameraGround(map: MapSnapshot | null, x:number, z:number) {
   }
   // Just outside a finite shoreline there may be no painted water tile.
   // Keep the spectator above the deepest seabed through an out-of-bounds fall.
-  return Math.max(top,floor) + .35;
+  const guard = Math.max(top,floor) + .35;
+  // The ocean, bed and surrounding land can all be above a chase camera
+  // following the road down into a tunnel.
+  if (eyeY < guard) {
+    const road = cameraWater(map).roadFloorAt(x, eyeY, z);
+    if (road !== null) return road + .35;
+  }
+  return guard;
 }
 
 /** Defeated vehicles can sink and the camera should follow, including below

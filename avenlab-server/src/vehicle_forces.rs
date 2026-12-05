@@ -777,7 +777,7 @@ impl PhysicsWorld {
                 };
                 wheel.world_center = p3(center);
                 wheel.tire_contact = ground.as_ref().filter(|hit| wheel.skid_intensity>0.01 &&
-                    self.coast.as_ref().and_then(|coast|coast.water_surface_at(hit.hit_point.x,hit.hit_point.z)).is_none_or(|water|hit.hit_point.y>=water))
+                    self.coast.as_ref().is_none_or(|coast| coast.dry_contact(hit.hit_point.x, hit.hit_point.y, hit.hit_point.z)))
                     .map(|hit|[hit.hit_point.x,hit.hit_point.y,hit.hit_point.z,
                         hit.surface_normal.x,hit.surface_normal.y,hit.surface_normal.z,wheel.skid_intensity]);
                 // Use the same bounded spring travel for forces and wheel presentation.

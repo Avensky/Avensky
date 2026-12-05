@@ -1,3 +1,4 @@
+import {FallingLeaf} from "./BridgeLeaf";
 import {FallenFixture} from "./FallenFixture";
 import {isFence} from "../../worldBuilder/fences/catalog";
 import {useEffect,useRef,useState} from 'react';
@@ -52,8 +53,9 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
       const age=t-impact;
       ring.current.visible=waterfront && age>=0 && age<.72;
       if(ring.current.visible){
-        const x=item.position[0]+dx*3*impact+(lift?(item.yaw===0?1:-1)*item.size[0]*.38:0);
-        const z = item.position[2]+dz*3*impact;
+        const reach=lift?item.size[0]*.38:0, yaw=item.yaw*Math.PI/180;
+        const x=item.position[0]+dx*3*impact+reach*Math.cos(yaw);
+        const z=item.position[2]+dz*3*impact-reach*Math.sin(yaw);
         const time = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
         ring.current.position.set(x, surface+swellHeight(x,z,time)+.04, z);
         ring.current.scale.setScalar((lift?2.4:1.1)*(.3+age*3.2));
@@ -61,7 +63,7 @@ function DebrisPiece({fall,layout}:{fall:Fall;layout:WorldLayout}){
     }
   });
   return <><group ref={root} position={item.position}>
-    <group scale={item.size}><PieceModel item={item}/></group>
+    {lift?<FallingLeaf item={item}/>:<group scale={item.size}><PieceModel item={item}/></group>}
   </group><mesh ref={ring} visible={false} rotation={[-Math.PI/2,0,0]}>
     <ringGeometry args={[.78,1,24]}/><meshBasicMaterial color="#a4c2c7" transparent opacity={.55} depthWrite={false}/>
   </mesh></>;

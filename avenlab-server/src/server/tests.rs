@@ -3,6 +3,7 @@ use super::*;
 mod garage;
 mod parking;
 mod alpine;
+mod water_crossings;
 mod character_deletion;
 mod relationships;
 mod radio;

@@ -180,7 +180,7 @@ export function PlayerCameraControls({
     // guard can mistake a bridge above it for the floor and eject the camera
     // from its seat; only exterior views use that guard.
     if (!firstPerson && !sinking) {
-      const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z);
+      const ground=cameraGround(useWorldStore.getState().map,camera.position.x,camera.position.z,camera.position.y);
       camera.position.y=Math.max(camera.position.y,ground);
     }
     camera.lookAt(target);
