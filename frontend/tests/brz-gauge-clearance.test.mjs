@@ -1,17 +1,42 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Group, MathUtils, Ray, Vector3 } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Ray, Vector3 } from 'three';
 import { createServer } from 'vite';
+import { cockpitWardrobe } from '../src/game/characters/cockpitWardrobe.ts';
 import { brzWheelLift } from '../src/vehicles/cockpit/brzWheelFit.ts';
 
 const { AVENSKY_BRZ_GLB: carPath, AVENSKY_HERO_GLB: heroPath } = process.env;
 
+function compileCloth(mesh) {
+  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\n#include <skinning_vertex>', fragmentShader: '' };
+  mesh.material.onBeforeCompile(shader);
+  return shader;
+}
+
+test('the seated skirt drape never pulls shoes off the outer footrest', () => {
+  const driver = new Group();
+  driver.name = 'garage-villager-female';
+  function part(name, piece) {
+    const mesh = new Mesh(undefined, new MeshStandardMaterial());
+    mesh.name = name;
+    mesh.userData.clothingPiece = piece;
+    mesh.material.name = 'MAT_ClothLower';
+    driver.add(mesh);
+    return mesh;
+  }
+  const stock = part('CLOTH_FEET_SHOES'), other = part('fitted-footwear', 'shoes');
+  const skirt = part('CLOTH_BOTTOM_SKIRT', 'skirt');
+  cockpitWardrobe(driver).sample(new Group(), new Vector3(.36, .75, .25), .14, 1);
+  assert.equal(compileCloth(skirt).uniforms.garageLap.value, 1);
+  for (const shoe of [stock, other]) assert.equal(compileCloth(shoe).uniforms.garageLap, undefined);
+  driver.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
+});
+
 // SkinnedMesh.raycast cannot see vertex shader displacement. Evaluate the
 // installed outfit after skinning with the exact uniforms from the live seat.
 function hem(mesh, corrected) {
-  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>\n#include <skinning_vertex>', fragmentShader: '' };
-  mesh.material.onBeforeCompile(shader);
+  const shader = compileCloth(mesh);
   const u = shader.uniforms;
   assert.equal(u.garageLap.value, 1);
   assert.equal(u.garageSleeve.value, 0);
@@ -74,6 +99,9 @@ test('installed Vesper hem stays below the BRZ instruments and radio during peda
       lift = bindBrzWheelLift(player);
       lift.update(brzWheelLift(eye.y));
       const cloth = ['CLOTH_BOTTOM_SKIRT', 'CLOTH_UNDER_UNDERSKIRT'].map(name => hero.root.getObjectByName(name));
+      const shoe = hero.root.getObjectByName('CLOTH_FEET_SHOES');
+      assert.equal(shoe.material.name, 'MAT_ClothLower');
+      assert.equal(compileCloth(shoe).uniforms.garageLap, undefined, 'the shoe follows its skinned foot without hem displacement');
       let blockedGauge = false, blockedRadio = false;
       for (const [automatic, throttle, brake] of [[true, 0, 0], [true, 1, 0], [false, 0, 1], [false, .45, 0]]) {
         for (let i = 0; i < 6; i++) seat.update(true, 0, {
