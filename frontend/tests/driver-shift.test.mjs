@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Box3, BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Ray, Triangle, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Quaternion, Ray, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 import { createDriverShift } from '../src/vehicles/drivers/driverShift.ts';
@@ -42,6 +42,55 @@ test('automatic assist and manual shifts cross the H with clutch down, then retu
       if (start !== x) assert(crossed, 'visible cross-gate frame at ' + hz + ' Hz');
       assert.deepEqual([pose.left,pose.forward,pose.clutchReach,pose.clutch,pose.throttle], [x,z,0,0,1]);
     }
+  }
+});
+
+test('gas lifts before the stick moves and returns progressively through the clutch bite at 15–120 Hz', () => {
+  for (const gear of [1, 3]) {
+    let reference;
+    for (const automatic of [false, true]) for (const hz of [15, 30, 60, 120]) {
+      const shift = createDriverShift();
+      const drive = { ...input, automatic, speedKph: 45, delta: 1 / hz };
+      shift(drive);
+      const samples = [];
+      let previous = 0, overlap = 0;
+      for (let i = 1; i <= hz; i++) {
+        const { clutch, clutchReach, throttle, forward } = shift({ ...drive, gear });
+        if (i === hz / 15) {
+          assert.equal(forward, -1);
+          assert(throttle > .4 && throttle < .85, 'a low frame rate still shows the gas lifting');
+        }
+        if (clutch === 1) assert.equal(throttle, 0);
+        if (forward === 1) {
+          assert(throttle >= previous && throttle <= 1 - clutch + 1e-9);
+          if (clutch > 0 && throttle > 0) overlap++;
+          previous = throttle;
+        }
+        if (i % (hz / 15) === 0) samples.push([clutchReach, clutch, throttle].map(n => Math.round(n * 1e6)));
+      }
+      assert(overlap >= 3, 'several frames of gas take-up before full clutch release');
+      reference ??= samples;
+      assert.deepEqual(samples, reference, 'the same pedal positions at matching timestamps');
+    }
+  }
+});
+
+test('releasing gas during take-up cancels the press and a second shift starts from the visible pedals', () => {
+  for (const automatic of [false, true]) {
+    const shift = createDriverShift();
+    const frame = (throttle, gear = 3, delta = 1 / 60) => shift({ ...input, automatic, gear, throttle, delta });
+    frame(1, 2);
+    for (let i = 0; i < 36; i++) frame(1);
+    const mid = { ...frame(1, 3, 0) };
+    assert(mid.clutch > .4 && mid.clutch < .7 && mid.throttle > .15 && mid.throttle < .4);
+    const easing = frame(0).throttle;
+    assert(easing > 0 && easing < mid.throttle);
+    for (let i = 0; i < 12; i++) assert(frame(0).throttle <= easing);
+    assert.equal(frame(0).throttle, 0);
+    const pressing = { ...frame(1) };
+    assert(pressing.throttle > 0 && pressing.throttle < .2);
+    assert.deepEqual(frame(0, 4, 0), pressing);
+    assert.equal(frame(0, 4, .1).throttle, 0);
   }
 });
 
@@ -437,21 +486,38 @@ async function handContact(vite, car, file, rook) {
           closest = Math.min(closest, distance);
           deepest = Math.min(deepest, signed);
         }
-        if (gap) assert.ok(Math.sqrt(closest) < gap, name + ' gap in mm ' + Math.sqrt(closest) * 1000);
+        // The forward grip pinches the handle between thumb and middle,
+        // with the index along its top. The two outer fingers rest alongside.
+        const contact = surface === handle && name === 'hand' ? .003 : gap;
+        if (contact && !(surface === handle && (name === 'ring' || name === 'pinky'))) {
+          assert.ok(Math.sqrt(closest) < contact, name + ' gap in mm ' + Math.sqrt(closest) * 1000);
+        }
         assert.ok(deepest > -.002, name + ' penetration in mm ' + -deepest * 1000);
       }
     };
-    const sample = (gear, handbrake, frames) => {
-      for (let i = 0; i < frames; i++) seat.update(true, .3, { ...input, gear, handbrake, speedKph: 45, delta: 1/60 });
+    const hand = hero.root.getObjectByName('hand_r');
+    const orientation = () => hand.getWorldQuaternion(new Quaternion()).normalize();
+    let forward;
+    const sample = (gear, handbrake, frames, delta = 1/60) => {
+      for (let i = 0; i < frames; i++) {
+        seat.update(true, .3, { ...input, gear, handbrake, speedKph: 45, delta });
+        if (forward) assert.ok(orientation().angleTo(forward) < .0001, 'no turning on approach, pull or return');
+      }
       parent.updateMatrixWorld(true);
     };
     // Second puts the cap closest to the grip. Exercise the approach
     // and return at 60 Hz as well as the held endpoints.
     const both = handle.concat(cap);
     sample(2, 0, 40);
+    forward = orientation();
     check(cap, .003);
     for (let i = 0; i < 8; i++) {
       sample(2, 1, 1);
+      check(both);
+    }
+    // The fingertip passes the lip between the eighth and ninth frames.
+    for (const delta of [.136 - 8/60, .002]) {
+      sample(2, 1, 1, delta);
       check(both);
     }
     for (const frames of [1, 4, 10]) {
@@ -463,6 +529,7 @@ async function handContact(vite, car, file, rook) {
       sample(2, 0, 1);
       check(both);
     }
+    forward = undefined;
     for (const gear of [2, 3, 5]) {
       sample(gear, 0, 40);
       check(cap, .003);
@@ -548,10 +615,21 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert(pedal('clutch').visible && pedal('brake').rotation.x < -.36);
       assertContact('brake');
       assert.notEqual(mesh.geometry, source);
+      // Measure in the cabin frame so road rotation cannot hide a wrist turn.
+      const orientation = () => frame.getWorldQuaternion(new Quaternion()).invert()
+        .multiply(root.getObjectByName('hand_r').getWorldQuaternion(new Quaternion())).normalize();
+      const heading = () => {
+        const axis = point('middle_01_r').sub(point('hand_r'));
+        return Math.atan2(axis.x, axis.z);
+      };
+      const facing = orientation(), yaw = heading(), fromSecond = point('lowerarm_r');
+      let tilt = 0;
       const knob = moveBrzGearLever(sex, 1, -1);
       for (const steer of [.35, .4, .45, .5, .55, .6, .6, .6, .6, .6]) {
         frame.rotation.y += .1;
         update({gear: 3}, steer);
+        tilt = Math.max(tilt, facing.angleTo(orientation()));
+        assert(Math.abs(heading() - yaw) < .001, 'no sideways turn across the H');
         if (steer < .45) continue;
         const error = point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016)));
         assert(error < .015, sex + ' lever ' + error);
@@ -559,6 +637,8 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         assertContact('clutch');
         assert(point('head').distanceTo(head) < .0001);
       }
+      assert(tilt > .01 && tilt < .04, 'only a slight tilt while moving between slots');
+      assert(point('lowerarm_r').distanceTo(fromSecond) > .035, 'elbow carries the shift into third');
       // Validate actual rendered vertices, including the GLB's interleaved
       // layout, independently of the solver's hand target.
       assert(cap.every(i => vertex(mesh.geometry, i).z - vertex(source, i).z > .019));
@@ -572,25 +652,28 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       lift.update(height);
       const gearBefore = cap.map(i => vertex(mesh.geometry, i));
       const before = point('middle_01_r');
-      const takeBrake = delta => update({gear: 3, handbrake: 1, speedKph: 36, delta}, .48);
+      const arm = point('lowerarm_r');
+      const takeBrake = delta => {
+        update({gear: 3, handbrake: 1, speedKph: 36, delta}, .48);
+        assert(facing.angleTo(orientation()) < .0001, 'the palm stays forward as the lever rises');
+      };
       takeBrake(.07);
       assert.ok(point('middle_01_r').y > before.y + .025, 'lift the hand over the cap');
       takeBrake(.07);
-      const grip = point('middle_03_r').sub(point('middle_01_r'));
-      assert.ok(grip.x < 0 && grip.y < -.035, 'fingers hook around the far side of the handle');
+      assert(point('lowerarm_r').distanceTo(arm) > .05, 'the elbow draws back to reach the brake');
       for (let i = 0; i < 10; i++) takeBrake(.05);
       const handle = moveBrzGearLever(sex, 0, 1, 1, 1);
-      const axle = new Vector3(1, 0, 0);
-      const knuckle = point('middle_01_r').sub(handle).applyAxisAngle(axle, .37);
-      assert.ok(knuckle.x < -.01 && knuckle.y > .026 && knuckle.y < .037 && Math.abs(knuckle.z) < .005);
-      const pulled = point('middle_03_r').sub(point('middle_01_r')).applyAxisAngle(axle, .37);
-      assert.ok(pulled.distanceTo(grip) < .001, 'fingers rotate with the lever through full pull');
+      const knuckle = point('middle_01_r').sub(handle);
+      assert(knuckle.x < -.01 && knuckle.y > .026 && knuckle.y < .041 && Math.abs(knuckle.z) < .009);
       assert(button.every(i => vertex(mesh.geometry, i).y - vertex(source, i).y > .093), 'lever button moves up');
       assert(cap.every((i, j) => vertex(mesh.geometry, i).equals(gearBefore[j])), 'cable leaves gear knob alone');
       assert(Math.abs(standOff(point('middle_01_l'), raised, radius - .036) - .036) < .002);
       assertContact('clutch');
       assert.equal(pedal('clutch').rotation.x, -.4);
-      for (let i = 0; i < 12; i++) update({gear: 3, brake: 1, speedKph: 45}, 0);
+      for (let i = 0; i < 12; i++) {
+        update({gear: 3, brake: 1, speedKph: 45}, 0);
+        assert(facing.angleTo(orientation()) < .0001, 'the palm stays forward through release');
+      }
       assert(button.every(i => vertex(mesh.geometry, i).equals(vertex(source, i))), 'handbrake returns');
       assert.equal(pedal('clutch').rotation.x, -.4);
       assert.equal(pedal('brake').rotation.x, -.37);
@@ -658,7 +741,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         const drive = { gear: ratio, automatic, speedKph: 53, delta: .1 };
         for (let i = 0; i < 7; ++i) update({ ...drive, brake: 1 }, 0);
         const center = moveBrzGearLever(sex, 1 - Math.floor((ratio - 1) / 2), ratio % 2 ? 1 : -1).clone();
-        const wrists = [];
+        const rests = [];
         for (let i = 1; i <= 170; ++i) {
           update(drive, 0);
           if (![15, 70, 170].includes(i)) continue;
@@ -667,10 +750,13 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
           assert(point('middle_02_r').distanceTo(center) > .032 && point('middle_03_r').distanceTo(center) > .032);
           assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
           assert(point('head').distanceTo(head) < .0001);
-          wrists.push(point('hand_r'));
+          assert(facing.angleTo(orientation()) < .0001, 'resting grip keeps the hand forward');
+          rests.push({ elbow: point('lowerarm_r'), index: point('index_03_r'), ring: point('ring_03_r') });
         }
-        assert(wrists[1].x < wrists[0].x - .010 && wrists[2].x > wrists[0].x + .030,
-          sex + ' distinct resting angles in ratio ' + ratio);
+        const [base, open, relaxed] = rests;
+        assert(open.index.distanceTo(base.index) > .006 && relaxed.ring.distanceTo(base.ring) > .006);
+        // In fifth the shorter arm is already at full extension.
+        if (ratio !== 5) assert(open.elbow.distanceTo(relaxed.elbow) > .005);
       }
       assert.deepEqual(source.attributes.position.array, original);
       seat.update(false, 0);
