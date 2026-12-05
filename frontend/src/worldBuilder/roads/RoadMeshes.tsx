@@ -25,8 +25,14 @@ import {
   roleVisible,
   type RoadAsset,
 } from "./roadCatalog";
+import { roadPixelRows } from "./roadPixelRows";
 
-type Draw = { geometry: BufferGeometry; material: Material; role: Role };
+type Draw = {
+  geometry: BufferGeometry;
+  material: Material;
+  role: Role;
+  rows: ReturnType<typeof roadPixelRows>;
+};
 const markingMaterials = new WeakMap<Material, Material>();
 function displayMaterial(source: Material) {
   if (source.name !== "MarkingRoad") return source;
@@ -93,7 +99,8 @@ function visualDraws(scene: Object3D, asset: RoadAsset): Draw[] {
         geometry.clearGroups();
         geometry.setIndex(indices);
         geometry.computeBoundingSphere();
-        draws.push({ geometry, material: displayMaterial(material), role });
+        const slot = displayMaterial(material);
+        draws.push({ geometry, material: slot, role, rows: roadPixelRows(geometry, slot) });
       }
     }
     source.dispose();
@@ -126,8 +133,10 @@ function RoadVisual({
   item,
   lod,
   ghost,
+  live,
 }: {
   item: LayoutObject;
+  live: boolean;
   lod: number;
   ghost: boolean;
 }) {
@@ -144,6 +153,8 @@ function RoadVisual({
             name={`road-visual-${d.role}`}
             geometry={d.geometry}
             material={ghost ? undefined : d.material}
+            onBeforeRender={live && !ghost ? d.rows?.before : d.rows?.restore}
+            onAfterRender={d.rows?.restore}
             receiveShadow
           >
             {ghost && (
@@ -282,7 +293,7 @@ export function RoadModel({
           fallback={fallback}
         >
           <Suspense fallback={fallback}>
-            <RoadVisual item={item} lod={lod} ghost={ghost} />
+            <RoadVisual item={item} lod={lod} ghost={ghost} live={live} />
           </Suspense>
         </AssetBoundary>
       )}

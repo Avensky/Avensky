@@ -401,6 +401,74 @@ with the installed BRZ path below. Tests cover same-count camera changes,
 group boundaries, damage and repair, transform and color edits, buffer reuse,
 dense fallback, interrupted capture, shadow refreshes and resource ownership.
 
+### Forward street draws at Harbor entry
+
+Long stretches of lane paint account for 185,208 of the 196,516 street
+triangles in the parked view. Even a very thin strip can cover a sample,
+so the live road mesh checks the position of the whole strip in the current
+physical viewport. It projects all eight corners of the cached position
+bounds using the current model, view and projection matrices. With positive
+clip W, projected Y stays within the corner extrema throughout the box.
+
+On a single-sample canvas, pixel centers are at half-integer coordinates.
+Skip a draw only if all corners are more than 32 units in front of the
+camera and project within a quarter pixel of the **same** integer row
+boundary. This leaves another quarter pixel of margin to either sample.
+Checks run at draw time. The mirror, offscreen passes, multisampled canvases,
+XR, low precision, material overrides, displaced surfaces and modified
+position buffers keep the original draw. The current Three WebGL renderer
+intersects the requested index range with the available indices and exits
+before issuing a draw for disjoint ranges. Verify this on renderer upgrades.
+The shared range is restored after each draw and again before reuse if a
+render was interrupted. Streaming, LOD choices, collision and picking stay
+independent of this test.
+
+| Parked forward camera | Original | Row check |
+| --- | ---: | ---: |
+| Street draws | 118 | 71 |
+| Street triangles | 196,516 | 114,402 |
+| All draws, typical frame | 292 | 245 |
+| All triangles, typical frame | 518,233 | 436,119 |
+
+Reproduce from `93732cc` and the updated build using the Harbor setup above,
+with all six verified street models, the BRZ and Vesper in Chromium 158
+with SwiftShader. Use the 75° first-person view at 844 × 390, DPR 0.5
+(422 × 195 physical pixels). Count native submissions through Three's
+`info.update` inside `renderBufferDirect`, separating the nested mirror.
+The ordinary rear capture kept all four street draws and 16,026 total
+triangles. No fallback streets appeared in the parked samples.
+
+For paired diagnostics, render the normal frame, then hold the same mirror
+texture for two main redraws without advancing simulation. Bypass only the
+street mesh's before-render callback for the control. Alternate which runs
+first in ABBA order, clear between draws, and read the whole RGBA8 canvas
+after each draw. Verify restoration of the shared draw ranges. Repeat at
+other positions and headings in clear weather and rain, and hide all
+streets in a separate redraw to check sensitivity.
+
+The initial 36 parked pairs matched across all 11,849,760 RGBA channels.
+After four warm-ups, median main redraw through synchronous readback was
+488 ms for the control and 470 ms with the check. The latter finished sooner
+in 19 of 32 pairs and the median advantage changed sign with draw order.
+These timings exclude the held mirror and include software GPU stalls.
+The repeatable result is the reduction in submitted geometry. Physical
+phone frame time remains unmeasured.
+
+A separate CPU check replayed the 118 baseline bounds and world matrices
+at heights 195, 292, 293, 390, 585, 780, 1080, 1440 and 2160. Start at the
+parked pose, then apply local Y, X and Z rotations in that order, using
+`0.3 cos(t)`, `0.04 sin(3t)` and `0.03 sin(4t)` radians for 120 steps
+of three degrees. Independently round every model-view and projection
+multiply and add to float32 and check the projected corner intervals
+against half-integer rows. Of 128,502 bounds checks, 2,367 were skipped.
+Every skipped interval cleared the nearest sample by at least 0.25 pixels.
+At the fixed pose, the same draws saved 19,630 triangles at height 390 and
+none at 1440. Savings vary with the camera and resolution.
+
+Run `node --test tests/road-streaming-fallback.test.mjs` from `frontend/` for
+the shared mesh, live-to-editor recovery, odd and even viewport heights,
+rolled and near-plane bounds, material changes and alternate render targets.
+
 ## Open-world policy
 
 Mode-less open-world and Free Drive rooms admit unarmed vehicles on the server.
