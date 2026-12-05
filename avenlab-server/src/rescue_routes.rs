@@ -82,7 +82,14 @@ mod tests {
                     &world.bodies, &world.colliders, &down, 1.1, true, QueryFilter::only_fixed(),
                 ).expect("patrol left the road");
                 assert_eq!(world.colliders[floor].user_data, crate::weather::pavement::PAVEMENT_TAG);
-                assert!((distance - 1.).abs() < 0.01);
+                // The north shore crosses the sloping helipad access deck.
+                // Its top is 6 cm at z=238, falling 12 cm over 64 m.
+                // At the lane (z=263.5) it sits 12.19 mm above the road.
+                let expected_y = if index == 1 && (x + 450.).abs() < 11.3923 {
+                    (0.06 - (z - 238.) * (0.12 / 64.)).max(0.)
+                } else { 0. };
+                assert!((1. - distance - expected_y).abs() < 0.01,
+                    "route {index} at {x}, {z}: expected deck {expected_y}, got {}", 1. - distance);
                 // Heading, including both loop seams, matches forward travel.
                 let [nx, nz, _] = pose(index, t + 0.05);
                 let advance = (nx - x) * yaw.sin() + (nz - z) * yaw.cos();
