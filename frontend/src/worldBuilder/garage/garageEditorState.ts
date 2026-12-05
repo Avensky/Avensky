@@ -1,10 +1,10 @@
 import { create } from "zustand";
-import type { GaragePropId } from "../../game/preview/garageServiceLayout";
+import type { GarageObjectId } from "../../game/preview/garageServiceLayout";
 
 type GarageEditor = {
   page: "projects" | "room" | null;
-  selected: GaragePropId | null;
-  cameraProp: GaragePropId | null;
+  selected: GarageObjectId | null;
+  cameraProp: GarageObjectId | null;
 };
 
 export const useGarageEditor = create<GarageEditor>(() => ({
@@ -15,6 +15,6 @@ export function openGarageRoom() {
   useGarageEditor.setState({ page: "room", selected: null, cameraProp: null });
 }
 
-export function selectGarageProp(id: GaragePropId, reframe = true) {
+export function selectGarageProp(id: GarageObjectId, reframe = true) {
   useGarageEditor.setState(reframe ? { selected: id, cameraProp: id } : { selected: id });
 }

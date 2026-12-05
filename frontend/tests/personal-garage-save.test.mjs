@@ -23,7 +23,7 @@ test("personal workshop edits follow the account through retry, conflict and sig
   assert.equal(last().action, "garage_layout_get");
   ack(last(), { owner: "garage-A", revision: 0, layout: null });
   await loadA;
-  const draft = { ...defaults, jack: { ...defaults.jack, z: defaults.jack.z + .13 } };
+  const draft = { ...defaults, extras: { "shop-217-1": { x: 5, z: 4, yaw: .35 } }, jack: { ...defaults.jack, z: defaults.jack.z + .13 } };
   assert.ok(validateGarageRoomLayout(draft));
   state().setLayout(draft);
   assert.equal(calls.length, 1);
@@ -44,6 +44,10 @@ test("personal workshop edits follow the account through retry, conflict and sig
   ack(last(), { owner: "garage-A", revision: 2, layout: draft });
   await keep;
   assert.deepEqual(state().savedLayout, draft);
+  const reload = state().reload();
+  ack(last(), { owner: "garage-A", revision: 2, layout: structuredClone(draft) });
+  await reload;
+  assert.deepEqual(state().layout, draft);
   const stale = state().reload(), delayed = last();
   as(null);
   as("garage-B");

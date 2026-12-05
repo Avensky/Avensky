@@ -36,10 +36,24 @@ async fn garage_layout_is_private_revisioned_and_survives_sqlite_restart() {
     assert!(s.handle(&a, save(1, layout(12.0))).await.is_err());
     assert_eq!(s.handle(&b, get.clone()).await.unwrap()["layout"], Value::Null);
     assert_eq!(s.handle(&a, get).await.unwrap(), first);
+    let mut shop = layout(-2.0);
+    for id in ["shop-999-1", "shop-217-0", "shop-217-33", "shop-0217-1", "https://invalid"] {
+        shop["extras"] = json!({ (id): { "x": 2, "z": 3, "yaw": 0 } });
+        assert!(s.handle(&a, save(1, shop.clone())).await.is_err());
+    }
+    shop["extras"] = json!({ "shop-217-1": { "x": 10, "z": 3, "yaw": 0 } });
+    assert!(s.handle(&a, save(1, shop.clone())).await.is_err());
+    shop["extras"] = json!({
+        "shop-217-1": { "x": 2.0, "z": 3.0, "yaw": 0.0 },
+        "shop-217-2": { "x": 6.0, "z": 3.0, "yaw": 0.0 }
+    });
+    let second = s.handle(&a, save(1, shop.clone())).await.unwrap();
+    assert_eq!(second["layout"], shop);
     let saved = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
     let owner = identity["profile_id"].as_str().unwrap();
     let profile = saved.profile(owner).unwrap();
-    assert_eq!(profile.garage.as_ref().unwrap().revision, 1);
+    assert_eq!(profile.garage.as_ref().unwrap().revision, 2);
+    assert_eq!(json!(&profile.garage.as_ref().unwrap().layout), shop);
     assert!(profile.player_view(true).get("garage").is_none());
     assert!(saved.profile(other["profile_id"].as_str().unwrap()).unwrap().garage.is_none());
     assert!(saved.worlds.is_empty());

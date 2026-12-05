@@ -1,3 +1,4 @@
+import { GarageShopObjects } from "./GarageShopObjects";
 import { GaragePropSelection } from "../../worldBuilder/garage/GaragePropSelection";
 import { useGarageEditor } from "../../worldBuilder/garage/garageEditorState";
 import { Suspense, useMemo, useLayoutEffect, useRef } from "react";
@@ -103,6 +104,7 @@ export function GarageMenuFurnishings() {
   const { lockers, toolbox, jack, crane, shelf } = layout;
   return <>
     {editing && <GaragePropSelection layout={layout}/>}
+    <GarageShopObjects extras={layout.extras}/>
     <group position={[toolbox.x, 0, toolbox.z]} rotation-y={toolbox.yaw}>
       <OpenWorkshopProp name="metal-tool-chest" position={[0, .255, -.06]} scale={1.12} />
     </group>
