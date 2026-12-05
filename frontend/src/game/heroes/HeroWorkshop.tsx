@@ -1,3 +1,4 @@
+import {buildFor, saveBuild} from "../../net/rideSetup";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { useTextKeyboardStore } from "../../store/text/keyboardStore";
@@ -192,7 +193,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
  const setPerformanceSummary=useCallback((summary:VehiclePerformanceSummary)=>setStudioSummary(summary),[]);
- const updateVehicleModStages=useCallback((stages:Record<string,number>)=>{if(vehicle)setVehicleModStages(previous=>({...previous,[vehicle]:stages}));},[vehicle]);
+ const updateVehicleModStages=useCallback((stages:Record<string,number>)=>{if(vehicle){
+   if(vehicleSystems(vehicle)==="road")saveBuild(vehicle,{stages});
+   setVehicleModStages(previous=>({...previous,[vehicle]:stages}));
+ }},[vehicle]);
  const queue=useMemo(()=>new HeroSaveQueue(async job=>{
   if(!owner||useSocialStore.getState().view?.profile.id!==owner)throw Error("Connect with your player profile to save.");
   return requestSocial("hero_loadout_save",{hero:job.hero,appearance:job.appearance,make_default:job.makeDefault});
@@ -449,9 +453,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     </div>
     <HeroRoster showFilters={false} allowBoats selected={hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}/>
    </div>}
-   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??NO_VEHICLE_MOD_STAGES} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter} preview={vehicleReference}>
+   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter} preview={vehicleReference}>
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
-    {studioTab==="performance"&&<VehicleMods key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??NO_VEHICLE_MOD_STAGES} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
+    {studioTab==="performance"&&<VehicleMods key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {studioTab==="paint"&&(paintable?<>
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title={marine?"Hull paint":"Body paint"}>
       <div className="vehicle-studio-swatches" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="4">

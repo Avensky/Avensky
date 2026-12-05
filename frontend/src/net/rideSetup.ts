@@ -27,9 +27,38 @@ export function saveRide(vehicle: string, ride: Ride) {
   listeners.forEach(listener => listener());
 }
 
+type Build = { stages: Record<string, number>; gearbox: "stock" | "sport" | "low" };
+const builds = new Map<string, Build>();
+const buildKey = (vehicle: string) => "avensky.build.v1." + vehicle;
+export function buildFor(vehicle: string): Build {
+  const cached = builds.get(vehicle);
+  if (cached) return cached;
+  let build: Build = { stages: {}, gearbox: "stock" };
+  try {
+    const raw = JSON.parse(localStorage.getItem(buildKey(vehicle)) ?? "null");
+    if (raw && ["stock", "sport", "low"].includes(raw.gearbox) &&
+      raw.stages && typeof raw.stages === "object" && !Array.isArray(raw.stages) &&
+      Object.values(raw.stages).every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 3))
+      build = raw;
+  } catch { /* Ignore damaged local data. */ }
+  builds.set(vehicle, build);
+  return build;
+}
+
+export function saveBuild(vehicle: string, patch: Partial<Build>) {
+  const build = { ...buildFor(vehicle), ...patch };
+  builds.set(vehicle, build);
+  try { localStorage.setItem(buildKey(vehicle), JSON.stringify(build)); }
+  catch { /* In-memory changes remain available. */ }
+  listeners.forEach(listener => listener());
+}
+
 export function ridePayload(vehicle: string) {
   const ride = rideFor(vehicle);
-  return isStock(ride) ? {} : { ride };
+  const { stages, gearbox } = buildFor(vehicle);
+  const upgraded = Object.values(stages).some(n => n > 0);
+  if (!upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride };
+  return { ride: { ...ride, ...(upgraded && { stages }), gearbox } };
 }
 
 export function subscribeRide(listener: () => void) {

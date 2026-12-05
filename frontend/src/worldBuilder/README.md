@@ -63,7 +63,7 @@ World catalogs are generated from installed Rust assets by scripts/sync-world-bu
 
 Choose **Generate → Alpine Circuit**. Start with seed 41, **Forested peaks** and **64 · Two decks**. The small plan shows the viaduct in blue, the tunnel in gold and the parking entrance at P. Try **Next seed** to change the ridge bends and crest, or type the same seed to reproduce a route. **Create separate project** leaves the current draft intact.
 
-Turn on **Switchback pass** to route the timed lap up the west slope through two hairpins. The plan updates the distance, crest and maximum grade before creation. Seed 41 shows 2.82 km, a 45 m crest and a 9.6% maximum grade. The switchback route uses Open forest on wooded maps to leave room for rails and embankments. Turn it off to restore your previous forest choice. The original road stays available with the switch off, and saved projects keep their existing layout.
+Turn on **Switchback pass** to route the timed lap up the west slope through two hairpins. The plan updates the distance, crest and maximum grade before creation. Seed 41 shows 2.82 km, a 44 m crest and a 9.6% maximum grade. The switchback route uses Open forest on wooded maps to leave room for rails and embankments. Turn it off to restore your previous forest choice. The original road stays available with the switch off, and saved projects keep their existing layout.
 
 Two other controls affect the scenery.
 

@@ -29,6 +29,9 @@ pub const NOS_OUTPUT_BONUS: f32 = 0.35;
 #[derive(Clone, Copy, Debug)]
 pub struct ResourceConfig {
     pub model: DrivetrainConfig,
+    pub reduction: f32,
+    pub shift_seconds: f32,
+    pub utility: bool,
     pub nos_seconds: f32,
     pub impact_damage_multiplier: f32,
 }
@@ -53,6 +56,7 @@ pub const ROAD_RESOURCES: ResourceConfig = ResourceConfig {
         heat_rate_multiplier: 1.35,
         ..DrivetrainConfig::ROAD_CAR
     },
+    reduction: 1., shift_seconds: 0.24, utility: false,
     nos_seconds: 10.0,
     impact_damage_multiplier: 1.0,
 };
@@ -96,6 +100,7 @@ pub const TANK_RESOURCES: ResourceConfig = ResourceConfig {
         max_heat_rise_c_s: 0.3,
         ..ROAD_RESOURCES.model
     },
+    reduction: 1., shift_seconds: 0.24, utility: false,
     nos_seconds: 21.0,
     impact_damage_multiplier: 0.3,
 };
@@ -161,6 +166,9 @@ impl ResourceConfig {
 /// Game reserves and status effects wrapped around the shared drivetrain.
 #[derive(Clone, Debug)]
 pub struct Powertrain {
+    pub grade: f32,
+    pub hill_hold_s: f32,
+    pub axle_slip: f32,
     model: Drivetrain,
     pub boost_requested: bool,
     pub blink_stress_s: f32,
@@ -186,6 +194,7 @@ impl DerefMut for Powertrain {
 impl Powertrain {
     pub fn new(config: ResourceConfig) -> Self {
         Self {
+            grade: 0., hill_hold_s: 0., axle_slip: 0.,
             model: Drivetrain::new(config.model),
             boost_requested: false,
             blink_stress_s: 0.0,
@@ -196,6 +205,10 @@ impl Powertrain {
     }
 
     pub fn advance(&mut self, config: ResourceConfig, demand: Demand, dt: f32) {
+        self.advance_drive(config, demand, dt, false);
+    }
+
+    pub fn advance_drive(&mut self, config: ResourceConfig, demand: Demand, dt: f32, road: bool) {
         if !dt.is_finite() || dt <= 0.0 || dt > 0.1 {
             return;
         }
@@ -212,7 +225,15 @@ impl Powertrain {
             fuel_load_scale: if stressed { crate::mechanic::FUEL_MULTIPLIER } else { 1.0 },
             heating_load_scale: if stressed { crate::mechanic::HEAT_MULTIPLIER } else { 1.0 },
         };
-        let applied = self.model.advance(config.model, demand, modifiers, dt);
+        let input = road.then_some(avenlab_physics::drivetrain::RoadDrive {
+            axle_speed: demand.longitudinal_speed + self.axle_slip,
+            // Bound launch load so first gear does not stay pinned on a ramp.
+            // Restore full grade sensitivity as the car reaches road speed.
+            grade: self.grade.min(0.10 + (demand.longitudinal_speed - 15.).clamp(0., 10.) * 0.02),
+            reduction: config.reduction,
+            shift_seconds: config.shift_seconds,
+        });
+        let applied = self.model.advance_with_road(config.model, demand, modifiers, dt, input);
         self.nos_remaining_s = (self.nos_remaining_s - applied * dt).max(0.0);
         self.boost_active = applied > 0.0 && self.model.running;
     }
@@ -268,6 +289,9 @@ impl Powertrain {
             .then(|| (self.nos_remaining_s / config.nos_seconds).clamp(0.0, 1.0))
     }
     pub fn reconfigure(&mut self, previous: ResourceConfig, next: ResourceConfig) {
+        self.grade = 0.;
+        self.hill_hold_s = 0.;
+        self.axle_slip = 0.;
         self.fuel_liters = (self.fuel_liters / previous.fuel_capacity_liters).clamp(0.0, 1.0)
             * next.fuel_capacity_liters;
         self.nos_remaining_s = self.boost_fraction(previous).unwrap_or(0.0) * next.nos_seconds;

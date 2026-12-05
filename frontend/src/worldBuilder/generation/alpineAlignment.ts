@@ -13,9 +13,9 @@ const span = north - south, turn = Math.PI * radius;
 export function alpineAlignment(seed: number, switchbacks = false): V3[] {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error("Use an unsigned 32-bit seed");
   const mix = (Math.imul(seed ^ (seed >>> 16), 2654435761) >>> 0) / 4294967296;
-  // Reserve a quarter of the bend climb for the longer traverses. This
+  // Shift some of the bend climb for the longer traverses. This
   // reduces the vertical step between slabs on the downhill outside lane.
-  const phase = mix * 2 * Math.PI, crest = (38 + 7 * Math.cos(phase))*(switchbacks ? .75 : 1);
+  const phase = mix * 2 * Math.PI, crest = (38 + 7 * Math.cos(phase))*(switchbacks ? .55 : 1);
   // Ease into a constant grade over one bend radius, then ease out at
   // the summit. Spreading the climb limits the height difference between
   // adjacent tilted slabs at the inside and outside wheel tracks.

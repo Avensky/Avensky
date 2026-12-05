@@ -7,7 +7,7 @@ use crate::suspension_contact::{
     build_suspension_contact_with_collider, cast_wheel_ground, planar_wheel_basis,
     SuspensionContact,
 };
-use crate::aven_tire::{solve::solve_axle, ContactPatch, ControlInput, SolveContext, WheelId};
+use crate::aven_tire::{solve::solve_axle_with_drag, ContactPatch, ControlInput, SolveContext, WheelId};
 use crate::aven_tire::brush_lite::{solve_brush_lite, BrushLiteConfig};
 use crate::aven_tire::solve::assess_drive;
 use crate::aven_tire::differential::Differential;
@@ -187,11 +187,11 @@ impl PhysicsWorld {
                 engine_resources.min_running_heat_rise_c_s=crate::ram::MIN_HEAT_RISE_C_S;
                 engine_resources.max_heat_rise_c_s=crate::ram::MAX_HEAT_RISE_C_S;
             }
-            let base_top_speed = if vehicle.powertrain.thermal_recovery { (vehicle.config.max_speed * 0.35).min(8.0) } else { vehicle.config.max_speed * ram_speed };
-            if !disabled { vehicle.powertrain.advance(engine_resources, Demand {
+            let base_top_speed = if vehicle.powertrain.thermal_recovery { (vehicle.config.max_speed * 0.35).min(8.0) } else { vehicle.config.max_speed * ram_speed / engine_resources.reduction };
+            if !disabled { vehicle.powertrain.advance_drive(engine_resources, Demand {
                 throttle:engine_throttle, longitudinal_speed,
                 wheel_radius: vehicle.config.wheel_radius, engine_force: vehicle.config.engine_force, top_speed:base_top_speed,
-            }, dt); }
+            }, dt, !vehicle.config.tracked && !wheels.is_empty()); }
             if vehicle.config.tracked{
                 let consuming=vehicle.ram.active()&&vehicle.powertrain.running&&!vehicle.powertrain.thermal_recovery;
                 if consuming{vehicle.powertrain.nos_remaining_s=(vehicle.powertrain.nos_remaining_s-dt).max(0.0);}
@@ -436,10 +436,14 @@ impl PhysicsWorld {
 
             // Account for the additional driven axle and transfer case under
             // load. Calibrated against the same vehicle launching on pavement.
-            let efficiency = if matches!(differential, Differential::AllWheel { .. }) { 0.87 } else { 1. };
+            let efficiency = if matches!(differential, Differential::AllWheel { .. }) { 0.85 } else { 1. };
+            // Low range limits powered road speed. Coasting and gravity remain free.
+            let range_output = if engine_resources.reduction > 1. {
+                ((drive_top_speed - longitudinal_speed.abs()) / 1.5).clamp(0., 1.)
+            } else { 1. };
             let ctx = SolveContext {
                 dt, mass: body_mass,
-                engine_force: vehicle.config.engine_force * efficiency * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier}, brake_force: vehicle.config.brake_force,
+                engine_force: vehicle.config.engine_force * range_output * efficiency * ram_force * vehicle.powertrain.power_multiplier * if vehicle.config.tracked && vehicle.powertrain.gear!=0 {vehicle.powertrain.drive_ratio_multiplier.max(steer_input.abs()*0.85)}else{vehicle.powertrain.drive_ratio_multiplier}, brake_force: vehicle.config.brake_force,
                 abs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::ABS),
                 tcs_enabled: vehicle.vehicle_flags.contains(VehicleStateFlags::TCS),
                 abs_limit: vehicle.config.abs_nx_limit,
@@ -448,9 +452,39 @@ impl PhysicsWorld {
                 base_front_bias: 0.66, bias_gain: 0.25,
                 wheelbase: vehicle.config.wheelbase(), mu_base: vehicle.config.mu_base,
             };
+            // Sample the road under load, independent of pitch under power.
+            let power = &mut vehicle.powertrain;
+            let mut support = 0;
+            let mut slope = 0.;
+            for patch in &contacts {
+                if patch.grounded && patch.normal_force > 100. {
+                    slope += patch.forward[1];
+                    support += 1;
+                }
+            }
+            power.grade = if support >= 2 { slope / support as f32 } else { 0. };
+            let eligible = !disabled && !vehicle.config.tracked && power.running && power.gear > 0;
+            let forward_ready = !disabled && !vehicle.config.tracked && power.running
+                && power.gear >= 0 && power.manual_gear != Some(0);
+            if !forward_ready || power.grade < 0.04 || longitudinal_speed.abs() > 0.35
+                || throttle.abs() > 0.001 || handbrake > 0. {
+                power.hill_hold_s = 0.;
+            } else if brake > 0.5 {
+                power.hill_hold_s = 1.3;
+            } else {
+                power.hill_hold_s = (power.hill_hold_s - dt).max(0.);
+            }
+            let hold = if power.hill_hold_s > 0. { 1. } else { 0. };
+            let drag = if eligible && longitudinal_speed > 1. {
+                let rpm = ((power.rpm - engine_resources.idle_rpm) / engine_resources.redline_rpm).clamp(0., 1.);
+                let gear = engine_resources.gear_ratios[(power.gear as usize - 1).min(5)];
+                // Let an automatic coast freely near idle on level ground.
+                let overrun = ((longitudinal_speed - 5.) / 12.).clamp(0., 1.);
+                body_mass * rpm * gear * engine_resources.reduction * (0.65 * overrun + (-power.grade * 4.).clamp(0., 0.8))
+            } else { 0. };
             let control = ControlInput {
                 throttle: if pivot_demand {0.0}else{vehicle.powertrain.drive_throttle},
-                brake: brake.max(vehicle.powertrain.direction_brake), handbrake, steer: steer_input,
+                brake: brake.max(hold).max(vehicle.powertrain.direction_brake), handbrake, steer: steer_input,
             };
             let traction = assess_drive(&ctx, &control, &contacts);
             let mut assisted = control;
@@ -462,9 +496,12 @@ impl PhysicsWorld {
             let tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
             } else {
-                solve_axle(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
-                    differential).impulses
+                solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
+                    differential, drag).impulses
             };
+            vehicle.powertrain.axle_slip = contacts.iter().filter(|p| p.drive && p.grounded)
+                .map(|p| vehicle.rotors[p.wheel.index()].slip_speed(radii[p.wheel.index()]))
+                .sum::<f32>() / ctx.driven_wheels;
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);
             vehicle.cockpit.observe_traction(dt, traction.grounded, slipping_drive, vehicle.powertrain.running);
@@ -880,3 +917,7 @@ mod skid_effect_tests {
         assert_eq!(sample(age,-15.,0.,true).1,1.);
     }
 }
+
+#[cfg(test)]
+#[path = "road_assists_test.rs"]
+mod road_assists_test;

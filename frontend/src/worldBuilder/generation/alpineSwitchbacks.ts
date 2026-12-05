@@ -37,7 +37,8 @@ function candidate(base: V3[], x: number, radius: number, low: number, high: num
   const drift = (t:number)=> {
     const i = t*ridgeSteps, k = Math.min(ridgeSteps-1,Math.floor(i));
     const a = base[capSteps+k][0], b = base[capSteps+k+1][0];
-    return .22*(a+(b-a)*(i-k)-first[0])*Math.sin(Math.PI*t)**2;
+    // Keep the height mismatch between tilted slabs small at the wheel tracks.
+    return .10*(a+(b-a)*(i-k)-first[0])*Math.sin(Math.PI*t)**2;
   };
   const bench = first[1]+rise, crest = bench+.064*(high-low);
   const points: V3[] = [first];
@@ -74,7 +75,7 @@ function candidate(base: V3[], x: number, radius: number, low: number, high: num
 export function switchbackAlignment(base: V3[], rows: V3[][]) {
   let best: V3[] | undefined, cost = Infinity;
   for (const x of [-172,-187,-202,-217]) for (const radius of [34,39])
-    for (const low of [25,65,105]) for (const rise of [19,23]) {
+    for (const low of [25,65,105]) for (const rise of [21,23]) {
       const path = candidate(base,x,radius,low,low+200,rise);
       let score = 0;
       for (let i=1;i<path.length;i++) {

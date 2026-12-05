@@ -141,7 +141,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         const throttle=normalized(state.load),running=state.running?1:0;
         if(v.engine){
           smoothAudioParam(v.engine.source.playbackRate,Math.max(.2,Math.min(8,state.rpm/state.profile.baseRpm)),now,.05);
-          smoothAudioParam(v.engine.idle.gain,running*settings.engines*(.1+throttle*.06),now);
+          smoothAudioParam(v.engine.idle.gain,running*settings.engines*(.1+throttle*.06-.045*normalized((state.rpm-1050)/700)*(1-throttle)**2),now);
           smoothAudioParam(v.engine.load.gain,running*settings.engines*throttle*.14,now);
           smoothAudioParam(v.engine.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900)+throttle*4200,now);
           smoothAudioParam(v.engine.intake.frequency,650+state.rpm*.32,now);

@@ -14,12 +14,13 @@ const clamp = (value: number, min: number, max: number, fallback = min) =>
 
 export function recordedEngineEnvelope(input: RecordedEngineInput) {
   const load = clamp(input.load, 0, 1);
+  const cruise = clamp((input.rpm - 1050) / 700, 0, 1) * (1 - load) ** 2;
   return {
     // One steady loop is not a multi-RPM sample bank. Keep transposition modest
     // until more licensed recordings exist instead of repeating a rev-up take.
     rate: clamp(Math.pow(clamp(input.rpm, 650, 15000, 900) / 900, .38), .8, 2.6),
-    level: .85 * clamp(input.engines, 0, 1) * (1 + load * .2) * clamp(input.duck ?? 1, 0, 1),
-    cutoff: 3200 + load * 2600,
+    level: .85 * clamp(input.engines, 0, 1) * (1 + load * .2) * (1 - .48 * cruise) * clamp(input.duck ?? 1, 0, 1),
+    cutoff: 3200 + load * 2600 - 1400 * cruise,
   };
 }
 

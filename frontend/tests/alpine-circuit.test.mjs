@@ -243,6 +243,26 @@ test("switchbacks survey the seeded slope and preserve both original bend socket
   assert(plans.size>1);
 });
 
+test("the BRZ approach and end bends limit vertical steps at the outer tire track", () => {
+  for (const seed of [0,41,0xffffffff]) {
+    const {alignment:path}=alpineLandscape({...recipe,seed,switchbacks:true},true).terrain;
+    const firstTurn=path.findIndex((p,i)=>p[1]===path[i+1]?.[1]);
+    assert(firstTurn>capSteps);
+    const spans=path.slice(1).map(([x,y,z],i)=>{
+      const [a,b,c]=path[i];
+      return {yaw:Math.atan2(x-a,z-c),grade:(y-b)/Math.hypot(x-a,z-c)};
+    });
+    for (let i=1;i<spans.length;i++) {
+      if (i>firstTurn && i<spans.length-capSteps) continue;
+      // At a miter the two planes extend in opposite directions from
+      // the socket. Evaluate both at 3 m from the road centerline.
+      const a=spans[i-1], b=spans[i];
+      const step=Math.abs(3*Math.tan((a.yaw-b.yaw)/2)*(a.grade+b.grade));
+      assert(step<.009,`seed ${seed}, joint ${i}, step ${step} m`);
+    }
+  }
+});
+
 test("switchback roads export the preview in both directions and a closed bend breaks the lap", () => {
   for (const biome of ["forest","desert","hills"]) {
     const options = {...recipe,biome,switchbacks:true,outerRidges:true};
