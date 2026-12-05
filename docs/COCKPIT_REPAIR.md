@@ -98,6 +98,49 @@ depth-tested material. The [control guide](DRIVING_CONTROLS.md) lists the
 readouts. Run `node --test tests/cockpit-canvas-gauges.test.mjs` from
 `frontend` to check the scale changes, lamp transitions and native projection.
 
+### Instrument update audit
+
+The digital speed cache now follows the displayed integer in the selected
+units. The close-up needle still follows tenths. The warning cache follows
+visible arrows, lamps and clock changes. RPM, fuel and temperature retain
+their analog precision. Projection uses the camera's pose relative to the
+car, the lens, CSS viewport and HUD blocker layout. Compare against the last
+projected pose within 1e-10 per matrix element to absorb world-coordinate
+roundoff without accumulating drift. The glass reads brightness after the
+material update, including the first frame after an ignition change.
+
+The browser replay below compares `4d17b23` with this change. Each row
+covers 180 simulated frames at 60 Hz with 60 telemetry samples at 20 Hz,
+in Chromium 158.0.8127.0 with SwiftShader at 844 × 390. Each cell gives the
+baseline count followed by the updated count.
+
+| Workload | Face projections | Placement style assignments | Cluster texture uploads |
+| --- | ---: | ---: | ---: |
+| Cruise at 90.0–90.9 km/h on a repeating ramp | 720 → 4 | 2,880 → 16 | 60 → 12 |
+| Accelerate, steer and release | 720 → 4 | 2,521 → 18 | 60 → 60 |
+| Turn the head during the speed ramp | 720 → 720 | 2,220 → 1,674 | 60 → 12 |
+| Close-up analog view during the ramp | 720 → 4 | 720 → 4 | 60 → 60 |
+
+Every upload triggered a mipmap regeneration. The four runs matched the
+baseline hashes for the 240 × 120 cluster image sampled every frame and
+all visible corner positions rounded to 0.01 CSS pixel. The largest corner
+error against direct projection was below 0.018 CSS pixel in both builds.
+Steering hid the sharp cluster layer for 90 frames while the pods stayed
+visible. Turning the camera continued to project every face each frame.
+
+To reproduce, use the same Node 24, Playwright and Chromium installations
+in both checkouts. Copy `frontend/scripts/audit-instrument-updates.mjs` into
+the baseline at the same path. Set `CHROME_BIN` to the browser executable
+and `CODEX_PRIMARY_RUNTIME_NODE_MODULES` to the directory containing
+Playwright. Run `node frontend/scripts/audit-instrument-updates.mjs` in
+each checkout and compare the per-scenario hashes and counters.
+The replay exercises real instrument canvases, CSS and Three.js texture
+uploads on a synthetic instrument surface. Style assignments count setter
+calls. The browser may combine them. This measures work in isolation and
+does not establish phone frame time, graphics memory bandwidth or FPS.
+
+### Mirror refresh and visibility
+
 Each original side glass uses its own rear-facing lane camera. A projected
 face must be front-facing and cover at least 1% of the viewport width and
 6 CSS pixels in each dimension. A sliver stays on the original material.

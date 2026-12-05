@@ -115,6 +115,8 @@ const auxiliaryLamps = [
 ] as const;
 
 const drivingLamps = [...speedLamps, ...auxiliaryLamps];
+const lampMask = drivingLamps.reduce((mask, [, bit]) => mask | bit, 0);
+const bothArrows = VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT;
 const sportGreen = "#54f58e";
 
 // At the normal seat the entire face measures about 114 × 50 CSS pixels.
@@ -257,12 +259,15 @@ export function prepareBrzInstruments(root: Object3D) {
       const compact = !!options.compact;
       const scales = [maxSpeed, maxRpm, redline, heat, compact].join("/");
       const speed = live && Number.isFinite(data.speedKph) ? data.speedKph : null;
+      const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
       const rpm = live && Number.isFinite(data.rpm) ? data.rpm : null;
       const fuel = live && config.fuelCapacityLiters ? instrumentFraction(data.fuelLiters, 0, config.fuelCapacityLiters) : null;
       const temp = live ? instrumentFraction(data.tempC, config.minTempC, config.criticalC) : null;
-      let flags = live ? (data.clusterMask ?? 0) & config.clusterFields : 0;
+      let flags = live ? (data.clusterMask ?? 0) & config.clusterFields & lampMask : 0;
       if (live && data.resourceMask & (ResourceFlags.LOW_FUEL | ResourceFlags.STARVED)) flags |= ClusterFlags.LOW_FUEL;
-      const turn = live ? data.vehicleMask & (VehicleFlags.BLINKER_LEFT | VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS) : 0;
+      const signals = live ? data.vehicleMask : 0;
+      const turn = signals & VehicleFlags.HAZARDS ? bothArrows : signals & bothArrows;
+      const absOff = live && !data.absEnabled, tracOff = live && !data.tcsEnabled;
       const selector = live && data.cockpitMask !== null ? unpackCockpit(data.cockpitMask) : null;
       const sport = selector?.assist === 1;
       const gear = !live ? "—" : selector?.automatic && selector.gear === 8 ? "P" :
@@ -271,8 +276,12 @@ export function prepareBrzInstruments(root: Object3D) {
       if (options.door === "open") flags |= ClusterFlags.DOOR_OPEN;
       const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
       const trip = on ? options.trip : undefined;
-      const minute = on && !door && !trip ? Math.floor(Date.now() / 60000) : 0;
-      const key = [scales, on, live, speed, rpm, gear, mode, sport, minute, door, door ? undefined : trip, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
+      const clockVisible = on && !door && !trip && (!compact || (live && !flags && !absOff && !tracOff));
+      const minute = clockVisible ? Math.floor(Date.now() / 60000) : 0;
+      // The compact speed readout is digital. Only the close-up speed needle
+      // moves between integer readings. All other analog inputs stay precise.
+      const key = [scales, on, live, compact ? value : speed, rpm, gear, mode, sport, minute, door,
+        door ? undefined : trip, fuel, temp, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
       if (key === previous) return;
       previous = key;
 
@@ -285,7 +294,6 @@ export function prepareBrzInstruments(root: Object3D) {
       }
       ctx.resetTransform();
       if (backing) ctx.drawImage(plate, 0, 0);
-      const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
       const unit = options.units === "mph" ? "MPH" : "KM/H";
       const alert = door === "open" || door === "moving";
       if (minute !== lastMinute) {
@@ -297,7 +305,7 @@ export function prepareBrzInstruments(root: Object3D) {
         : trip ?? (on ? clock : "");
       if (compact) {
         drivingReadings(ctx, { speed: value, unit, gear, mode, rpm, fuel, temp, heat, maxRpm, redline, flags,
-          absOff: live && !data.absEnabled, tracOff: live && !data.tcsEnabled, live, on, sport, message, notice: !!(door || trip), alert });
+          absOff, tracOff, live, on, sport, message, notice: !!(door || trip), alert });
       } else {
         view(ctx, "speed");
         needle(ctx, 100, 100, speed === null ? null : speedAngle(Math.max(0, Math.min(maxSpeed, speed)), maxSpeed), 90);
@@ -311,8 +319,8 @@ export function prepareBrzInstruments(root: Object3D) {
         auxiliaryLamps.forEach(([label, bit, color], i) => {
           if (flags & bit) text(ctx, label, 47 + (i % 2) * 37, 59 + Math.floor(i / 2) * 14, 9, color);
         });
-        if (live && !data.absEnabled) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
-        if (live && !data.tcsEnabled) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
+        if (absOff) text(ctx, "ABS OFF", 65, 129, 9, "#ffb956");
+        if (tracOff) text(ctx, "TRAC OFF", 65, 142, 9, "#ffb956");
 
         view(ctx, "rpm");
         const tachAngle = rpm === null ? null : rpmAngle(rpm, maxRpm);
@@ -342,8 +350,8 @@ export function prepareBrzInstruments(root: Object3D) {
         }
       }
       view(ctx, "rpm");
-      if (turn & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text(ctx, "◀", 6, 33, 19, "#76e892");
-      if (turn & (VehicleFlags.BLINKER_RIGHT | VehicleFlags.HAZARDS)) text(ctx, "▶", 194, 33, 19, "#76e892");
+      if (turn & VehicleFlags.BLINKER_LEFT) text(ctx, "◀", 6, 33, 19, "#76e892");
+      if (turn & VehicleFlags.BLINKER_RIGHT) text(ctx, "▶", 194, 33, 19, "#76e892");
       texture.needsUpdate = true;
     },
     dispose() {
