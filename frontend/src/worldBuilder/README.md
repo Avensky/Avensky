@@ -119,6 +119,24 @@ The same presets are available for roads, tunnels and underpasses in the excavat
 
 Open an editable project and choose **Generate → Summit Crossing**. Pick a seed, forested peaks, rolling hills or desert ridges, **32 spaces** or **64 · Two decks**, and steady lights or gentle flicker. **Create separate project** leaves the original draft intact. The generator connects a garage, river viaduct, graded tunnel and city underpass. The cross street runs independently overhead. Use **Lake Aster** for a lake circuit or **River Valley** for an editable river alignment.
 
+### Detailed transport scenery
+
+In **Connect → Transport Kits**, choose the original private `Avensky-Transit.zip` under **Detailed streets and transport**. Use Auto or High detail. The same picker is in **Build → Parking**. Installation and removal apply to the current browser and origin. The original layout remains editable, including the reserved bays, spiral ramps, road slabs, rail colliders and tunnel ceiling. Low detail, distant views and uninstalled browsers retain simplified scenery. Collision and wireframe views use the authored parts.
+
+| Project | Detail to check |
+| --- | --- |
+| Airfield Circuit | Three parked passenger jets, twelve moored yachts, fitted piers and twin steel arches over the inlet. The gate apron has a concrete finish. |
+| Spiral Plaza and the Airfield garage | Floor and wall finishes, modelled columns, ducts and soffits on covered levels. The roof stays open. |
+| City Parcels and Downtown | The same garage treatment in the podium. Six 16 m tiled sections in the Exchange tunnel. |
+| Summit Crossing and Alpine Circuit | Measured viaduct and tunnel models from the structures catalog, plus fitted parking surfaces. |
+| Regional Drive | The transformed inlet bridge, marina, terminal, downtown and alpine pieces use their existing map anchors. |
+
+The scene verifies each stored GLB range before import. The close-up meshes share geometry by family and release their textures outside the viewing range. The bridge follows ten contiguous road spans and drops the arches if a span moves out of alignment. Scanned asphalt uses world coordinates and shares the existing rain shader. The separate parcel ZIP supplies the buildings.
+
+The private pack includes parts from the supplied garage, BridgeSet and Highway Tunnels, with [Asphalt 02](https://polyhaven.com/a/asphalt_02), [passenger airliner](https://mint.gg/free-3d-models/commercial-passenger-airliner) and [motor yacht](https://mint.gg/free-3d-models/luxury-motor-yacht). Aircraft and boats are static scenery. Preserve the original files privately. Keep the ZIP and its contents out of public commits and map exports.
+
+### Other structural pieces
+
 **Connect → Transport Kits** lists the combined catalog. **Connect → Tunnel Pieces**, **Connect → Bridges** and **Build → Parking** narrow it down. Install the private Avensky-Structures.zip through the file picker on each authoring device for close-up geometry. The installer checks the archive and models by SHA-256, persists them locally and supports removal. Maps hold identifiers and transforms. The shared structural preview and physics work without the archive. The close views use neutral finishes. Keep the commercial meshes, original textures and ZIP private.
 
 Select a drivable model and choose its level, end, next piece and orientation. **Snap to road** aligns the deck edges, including elevation and yaw, and inherits the parent group. Widths must match within 25 mm. Check the grade, surrounding terrain and clearance after placement. This is a one-time fit. Moving a piece later requires checking its joins again.

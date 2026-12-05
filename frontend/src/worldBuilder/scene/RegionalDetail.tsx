@@ -4,7 +4,7 @@ import type { Group } from "three";
 import { nearbyParcels, useParcelPack } from "./parcelPack";
 import { parcelIndex, sites } from "../generation/cityParcels";
 import { useExchangeBlock } from "./exchangeFile";
-import { disposeVehicleAsset } from "../../game/preview/disposeVehicleAsset";
+import { releaseLocalScene } from "./releaseLocalScene";
 import type { LayoutObject, V3 } from "../document/layoutDocument";
 import { detailInRange, districtDetail, type Area } from "../generation/regionDetail";
 
@@ -23,20 +23,6 @@ export function RegionalDetail({area,objects,children}:{area:Exclude<Area,"block
   const near=useNearby(area);
   const items=useMemo(()=>near?districtDetail(area,objects):[],[near,area,objects]);
   return items.length?children(items):null;
-}
-
-function release(scene:Group) {
-  const bitmaps=new Set<ImageBitmap>();
-  scene.traverse(node=>{
-    if(!("material" in node)) return;
-    for(const material of Array.isArray(node.material)?node.material:[node.material]){
-      for(const value of Object.values(material as object)){
-        if(value?.isTexture && value.image?.close) bitmaps.add(value.image);
-      }
-    }
-  });
-  disposeVehicleAsset(scene);
-  bitmaps.forEach(image=>image.close());
 }
 
 export function ExchangeBlock({item,children,onSelect}:{item:LayoutObject;children:ReactNode;onSelect?:(id:string)=>void}) {
@@ -59,11 +45,11 @@ function LocalBuilding({item,children,onSelect,file,walls,original}:BuildingProp
       const bytes=await file.arrayBuffer();
       if(cancelled)return;
       const {scene}=await new GLTFLoader().parseAsync(bytes,"");
-      if(cancelled){release(scene);return;}
+      if(cancelled){releaseLocalScene(scene);return;}
       owned=scene;
       setReady({file,scene});
     })().catch(()=>{if(!cancelled)console.warn("Exchange Avenue detail unavailable. Using the district buildings.");});
-    return ()=>{cancelled=true;if(owned)release(owned);setReady(null);};
+    return ()=>{cancelled=true;if(owned)releaseLocalScene(owned);setReady(null);};
   },[file]);
   const scene=ready?.file===file?ready?.scene:null;
   useEffect(()=>{

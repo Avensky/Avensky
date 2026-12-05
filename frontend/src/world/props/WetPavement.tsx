@@ -97,7 +97,7 @@ function materialSettings() {
   return { setTime, compile };
 }
 
-export function WetPavement({surface}:{surface?:MeshStandardMaterial["onBeforeCompile"]}={}) {
+export function WetPavement({surface,scanned}:{scanned?:boolean;surface?:MeshStandardMaterial["onBeforeCompile"]}={}) {
   const map = useWorldStore(s => s.map);
   const fall = useMemo(() => runoffFor(map), [map]);
   const { setTime, compile } = useMemo(() => materialSettings(), []);
@@ -109,5 +109,5 @@ export function WetPavement({surface}:{surface?:MeshStandardMaterial["onBeforeCo
     surface?.(shader,renderer);
   };
   return <meshStandardMaterial roughness={.9} metalness={.025} onBeforeCompile={apply}
-    customProgramCacheKey={()=>surface?"wet-asphalt":"wet-pavement"}/>;
+    customProgramCacheKey={()=>scanned?"wet-asphalt-photo":surface?"wet-asphalt":"wet-pavement"}/>;
 }

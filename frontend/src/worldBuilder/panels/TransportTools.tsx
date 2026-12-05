@@ -1,4 +1,5 @@
-import { useMemo,useState } from "react";
+import { installTransit,useTransit } from "../scene/transitPack";
+import { useEffect,useMemo,useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { LayoutObject,WorldLayout } from "../document/layoutDocument";
 import { alpineAlignment,north,radius,south } from "../generation/alpineAlignment";
@@ -9,9 +10,29 @@ import { modelAsset,modelSolid,transportAssets } from "../models/modelCatalog";
 import { installTransport,useTransportKit } from "../models/transportArt";
 import { layoutAction,useLayoutStore } from "../state/layoutStore";
 
+function TransitInstaller(){
+  const {files,busy,message}=useTransit();
+  useEffect(()=>{void installTransit();},[]);
+  return <>
+    <h3>Detailed streets and transport</h3>
+    <p className="ww-note" role="status">{message || (busy?"Checking scenery…":files
+      ?"Installed on this browser · Use Auto detail"
+      :"Parking decks, inlet bridge, downtown tunnel, asphalt, airliners and yachts · Private to this browser")}</p>
+    {files?<WorldButton disabled={busy} onPress={()=>void installTransit(null)}>Remove transit scenery</WorldButton>:
+      <label className="ww-field"><span>Avensky-Transit.zip</span>
+        <input type="file" accept=".zip" disabled={busy} onChange={e=>{
+          const file=e.target.files?.[0];
+          if(file)void installTransit(file);
+          e.target.value="";
+        }}/></label>}
+  </>;
+}
+
 export function TransportInstaller() {
   const {kit,busy,message}=useTransportKit();
   return <>
+    <TransitInstaller/>
+    <h3>Individual structural pieces</h3>
     <p className="ww-note" role="status">{message || (busy?"Checking geometry…":kit?"Local geometry installed":"Structural preview · install geometry on this device for close views")}</p>
     {kit?<WorldButton disabled={busy} onPress={()=>void installTransport(null)}>Remove local geometry</WorldButton>:
       <label className="ww-field"><span>Avensky-Structures.zip</span>

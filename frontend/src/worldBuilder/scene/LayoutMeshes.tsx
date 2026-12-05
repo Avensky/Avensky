@@ -1,5 +1,7 @@
-import { streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
-import type { DataTexture } from "three";
+import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
+import { TransitMeshes } from "./TransitMeshes";
+import { useTransitArt } from "./useTransitArt";
+import type { DataTexture, MeshStandardMaterial } from "three";
 import { useWindowTile } from "./useWindowTile";
 import { ParcelWindows } from "./ParcelWindows";
 import { ShopFronts } from "./ShopFronts";
@@ -94,13 +96,13 @@ function ShapeInstances({
   rearBoxes = false,
   glass = false,
   pavement = false,
-  finish, tile,
+  finish, tile, photo,
   hiddenIds,
 }: {
   rearBoxes?: boolean;
   glass?: boolean;
   pavement?: boolean;
-  finish?: Finish; tile?: DataTexture|null;
+  finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial;
   items: Instance[];
   shape: LayoutPart["shape"];
   wireframe: boolean;
@@ -139,7 +141,7 @@ function ShapeInstances({
     if (mesh.current && rearBoxes && shape === "box" && !glass && !pavement && !wireframe)
       return registerRearBoxes(scene, mesh.current);
   }, [scene, rearBoxes, shape, glass, pavement, wireframe, items.length]);
-  const surface=useMemo(()=>tile && finish?surfaceShader(tile,finish):undefined,[tile,finish]);
+  const surface=useMemo(()=>tile && finish?surfaceShader(tile,finish,photo):undefined,[tile,finish,photo]);
   if (!items.length) return null;
   return (
     <instancedMesh
@@ -159,8 +161,8 @@ function ShapeInstances({
           : undefined
       }
     >
-      {pavement ? <WetPavement surface={surface}/> : surface ?
-        <meshStandardMaterial roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>"exchange-"+finish}/> :
+      {pavement ? <WetPavement key={photo?.uuid} surface={surface} scanned={!!photo}/> : surface ?
+        <meshStandardMaterial key={photo?.uuid} roughness={.93} onBeforeCompile={surface} customProgramCacheKey={()=>"exchange-"+finish+(photo?"-scan":"")}/> :
         <meshStandardMaterial
         roughness={glass ? .15 : .9}
         transparent={glass}
@@ -200,6 +202,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece))
     : [], [objects, exclude, detailed]), hiddenIds);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
+  const transit=useTransitArt(visibleObjects,exclude,detailed && !lowDetail);
   const fronts=useMemo(()=>detailed && !lowDetail
     ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="parcel-shop") : [],
     [detailed,lowDetail,visibleObjects,exclude]);
@@ -246,12 +249,14 @@ export const LayoutInstances = memo(function LayoutInstances({
   const modelObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.model), [objects]), hiddenIds);
   const propFallback = useMemo(() => props.flatMap(item => item.parts.map(part => ({item,part}))), [props]);
   const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined));
+  const deckFinish=useMemo(()=>tile && transit.photo?surfaceShader(tile,"asphalt",transit.photo):undefined,
+    [tile,transit.photo]);
   const items = useMemo(
     () =>
       objects
         .filter(
           (o) =>
-            o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
+            !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
@@ -268,7 +273,7 @@ export const LayoutInstances = memo(function LayoutInstances({
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part })),
         ),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block, showParcels, parcelFiles, tile],
+    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement, asphalt, wetAsphalt, walks] = useMemo(() => {
@@ -307,6 +312,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   [buildings, buildingParts, onSelect, live, detailed]);
   return (
     <>
+      <TransitMeshes art={transit} onSelect={onSelect}/>
       {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
       {!!shells.length && windowMap && <ParcelWindows source={shells} map={windowMap}/>}
       {!!parcels.length && <ParcelBuildings items={parcels} onSelect={onSelect}>{item=><>
@@ -352,9 +358,9 @@ export const LayoutInstances = memo(function LayoutInstances({
         onSelect={onSelect}
         hiddenIds={hiddenIds}
       />
-      {asphalt.length>0 && <ShapeInstances items={asphalt} shape="box" wireframe={false} tile={tile} finish="asphalt"
+      {asphalt.length>0 && <ShapeInstances items={asphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo}
         onSelect={onSelect} hiddenIds={hiddenIds}/>}
-      {wetAsphalt.length>0 && <ShapeInstances items={wetAsphalt} shape="box" wireframe={false} tile={tile} finish="asphalt"
+      {wetAsphalt.length>0 && <ShapeInstances items={wetAsphalt} shape="box" wireframe={false} tile={tile} finish="asphalt" photo={transit.photo}
         onSelect={onSelect} hiddenIds={hiddenIds} pavement/>}
       {walks.length>0 && <ShapeInstances items={walks} shape="box" wireframe={false} tile={tile} finish="concrete"
         onSelect={onSelect} hiddenIds={hiddenIds} rearBoxes={live}/>}
@@ -425,13 +431,15 @@ export const LayoutInstances = memo(function LayoutInstances({
         collisionOnly={collisionOnly}
         onSelect={onSelect}
       />
-      <ModelInstances
-        objects={modelObjects}
-        exclude={exclude}
-        collisionOnly={collisionOnly}
-        wireframe={wireframe}
-        onSelect={onSelect}
-      />
+      <DeckFinish.Provider value={deckFinish}>
+        <ModelInstances
+          objects={modelObjects}
+          exclude={exclude}
+          collisionOnly={collisionOnly}
+          wireframe={wireframe}
+          onSelect={onSelect}
+        />
+      </DeckFinish.Provider>
     </>
   );
 });

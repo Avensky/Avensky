@@ -1,7 +1,9 @@
+import { DeckFinish } from "../scene/streetSurface";
+import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { assetUrl } from "../../assets/runtimeAssets";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   BufferGeometry,
   DoubleSide,
@@ -255,7 +257,23 @@ function ModelProxy({
 }
 function TransportVisual({item}:{item:LayoutObject}) {
   const model=item.model!, a=modelAsset(model.asset)!;
-  const root=useTransportScene(model.asset);
+  const source=useTransportScene(model.asset);
+  const finish=useContext(DeckFinish);
+  const {root,materials}=useMemo(()=>{
+    const materials:Material[]=[];
+    if(!source || !finish)return {root:source,materials};
+    const root=source.clone(true);
+    root.traverse(node=>{
+      if(!(node instanceof Mesh) || !node.userData.scannedDeck)return;
+      const material=node.material.clone();
+      material.onBeforeCompile=finish;
+      material.customProgramCacheKey=()=>"measured-deck-asphalt";
+      node.material=material;
+      materials.push(material);
+    });
+    return {root,materials};
+  },[source,finish]);
+  useEffect(()=>()=>materials.forEach(m=>m.dispose()),[materials]);
   if (!root || !Object.values(model.visible).every(Boolean)) return <ModelProxy item={item}/>;
   return <primitive object={root} dispose={null} scale={a.size.map(n=>1/n)}/>;
 }
@@ -324,7 +342,7 @@ export function ModelInstances({
     const next = items
       .map((o) => ({
         id: o.id,
-        distance: local.distanceTo(new Vector3(...o.position)),
+        distance: structureDistance(o,local),
       }))
       .filter((o) => o.distance < range * (full.includes(o.id) ? 1.25 : 1))
       .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))

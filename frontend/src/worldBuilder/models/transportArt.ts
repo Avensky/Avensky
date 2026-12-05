@@ -1,6 +1,8 @@
 import {stripFixedRails} from "../fences/railGeometry";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
+import { useTransit, type Family } from "../scene/transitPack";
+import { deckMaterials } from "../scene/streetSurface";
 import { localArt } from "../state/localArt";
 import { modelAsset, transportAssets } from "./modelCatalog";
 
@@ -58,7 +60,8 @@ import { Mesh, type Group, type Material } from "three";
 const pool=new Map<Blob,{users:number,scene:Promise<Group>}>();
 export function useTransportScene(id:string) {
   const {kit}=useTransportKit();
-  const blob=kit?.[id];
+  const fitted=useTransit(s=>s.files?.[id as Family]);
+  const blob=kit?.[id]??fitted;
   const [ready,setReady]=useState<{blob:Blob,root:Group}>();
   useEffect(()=>{
     if (!blob) return;
@@ -67,6 +70,13 @@ export function useTransportScene(id:string) {
       if (await digest(bytes)!==modelAsset(id)?.lods[0].sha256) throw Error("Revision mismatch");
       const gltf=await new GLTFLoader().parseAsync(bytes,"");
       stripFixedRails(id,gltf);
+      // The verified BridgeSet models have separate road, kerb and lining
+      // materials. Mark only the measured carriageway primitives for scans.
+      const asphalt=deckMaterials[id];
+      if(asphalt)gltf.scene.traverse(node=>{
+        if(node instanceof Mesh && asphalt.includes(gltf.parser.associations.get(node.material)?.materials??-1))
+          node.userData.scannedDeck=true;
+      });
       return gltf.scene;
     })};
     pool.set(blob,entry);
