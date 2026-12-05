@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Box3, BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Ray, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Ray, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 import { createDriverShift } from '../src/vehicles/drivers/driverShift.ts';
@@ -136,6 +136,7 @@ test('the right hand stays on the knob through a straight shift, then transfers 
     for (let i = 1; i <= hz / 2; i++) {
       const pose = drive(3, 1);
       assert.equal(pose.reach, 1);
+      if (pose.pull > 0) assert.equal(pose.brakeGrip, 1, 'close the hand before the cable moves');
       if (i / hz >= .15) assert.deepEqual([pose.brakeGrip, pose.knobStyle], [1, 0]);
     }
     assert.equal(drive(3, 1).pull, 1);
@@ -381,6 +382,94 @@ async function radioClearance(vite, car) {
   } finally { seat?.stop(); lever?.dispose(); lift?.dispose(); hero.dispose(); }
 }
 
+// Joint coordinates alone miss skin that cuts through the handle. Check the
+// actual fingers against the triangles that move in the installed cockpit.
+async function handContact(vite, car, file, rook) {
+  const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+  const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
+  const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+  const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+  const { prepareBrzGearLever } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
+  const model = await loadVehicleGeometry(await readFile(file));
+  const hero = prepareVillager(model.scene, { female: !rook, animateFace: true });
+  const parent = new Group(), player = 'lever-grip';
+  let seat, lever;
+  try {
+    applyVillagerLook(hero, characterLook(rook ? { id: 'jules-okafor', outfit: 'night-run' } : { id: 'mara-vega', outfit: 'shop-crew' }));
+    parent.add(hero.root);
+    seat = prepareLocalHeroSeat(hero.root, 'brz', undefined, player);
+    const body = hero.root.getObjectByName(rook ? 'Rook_BODY_Visible' : 'BODY_OUTFIT_CUT');
+    const { skinIndex, skinWeight } = body.geometry.attributes;
+    const groups = new Map(['thumb', 'index', 'middle', 'ring', 'pinky', 'hand'].map(name => [name, []]));
+    for (let i = 0; i < skinIndex.count; i++) {
+      let slot = 0;
+      for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, slot)) slot = k;
+      const bone = body.skeleton.bones[skinIndex.getComponent(i, slot)].name;
+      // The palm surface is weighted to the wrist and metacarpals together.
+      if (bone.endsWith('_r')) groups.get(bone.includes('metacarpal') ? 'hand' : bone.split('_')[0])?.push(i);
+    }
+    const mesh = car.getObjectByName('Mesh117_black1_0'), index = mesh.geometry.index;
+    const matrix = new Matrix4().copy(car.matrixWorld).invert().multiply(mesh.matrixWorld);
+    const vertex = i => new Vector3().fromBufferAttribute(mesh.geometry.attributes.position, index.getX(i)).applyMatrix4(matrix);
+    const handle = [], cap = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const p = vertex(i);
+      if (p.y > .48 && Math.abs(p.x - .081) < .029 && p.z > .07 && p.z < .218) handle.push(i);
+      if (p.y > .518 && Math.abs(p.x - .0025) < .036 && p.z > .19 && p.z < .27) cap.push(i);
+    }
+    lever = prepareBrzGearLever(car, player);
+    const point = new Vector3(), near = new Vector3(), normal = new Vector3(), offset = new Vector3();
+    const check = (surface, gap) => {
+      const triangles = surface.map(i => new Triangle(vertex(i), vertex(i+1), vertex(i+2)));
+      for (const [name, indices] of groups) {
+        if (surface === cap && (name === 'pinky' || name === 'hand')) continue;
+        let closest = Infinity, deepest = 0;
+        for (const i of indices) {
+          body.getVertexPosition(i, point).applyMatrix4(body.matrixWorld);
+          let distance = Infinity, signed = 0;
+          for (const face of triangles) {
+            face.closestPointToPoint(point, near);
+            const d = point.distanceToSquared(near);
+            if (d >= distance) continue;
+            distance = d;
+            signed = face.getNormal(normal).dot(offset.subVectors(point, near));
+          }
+          closest = Math.min(closest, distance);
+          deepest = Math.min(deepest, signed);
+        }
+        if (gap) assert.ok(Math.sqrt(closest) < gap, name + ' gap in mm ' + Math.sqrt(closest) * 1000);
+        assert.ok(deepest > -.002, name + ' penetration in mm ' + -deepest * 1000);
+      }
+    };
+    const sample = (gear, handbrake, frames) => {
+      for (let i = 0; i < frames; i++) seat.update(true, .3, { ...input, gear, handbrake, speedKph: 45, delta: 1/60 });
+      parent.updateMatrixWorld(true);
+    };
+    // Second puts the cap closest to the grip. Exercise the approach
+    // and return at 60 Hz as well as the held endpoints.
+    const both = handle.concat(cap);
+    sample(2, 0, 40);
+    check(cap, .003);
+    for (let i = 0; i < 8; i++) {
+      sample(2, 1, 1);
+      check(both);
+    }
+    for (const frames of [1, 4, 10]) {
+      sample(2, 1, frames);
+      check(handle, .002);
+    }
+    sample(2, 0, 13);
+    for (let i = 0; i < 9; i++) {
+      sample(2, 0, 1);
+      check(both);
+    }
+    for (const gear of [2, 3, 5]) {
+      sample(gear, 0, 40);
+      check(cap, .003);
+    }
+  } finally { seat?.stop(); lever?.dispose(); hero.dispose(); }
+}
+
 test('seated drivers follow the moving BRZ lever and all three pedals while steering', async t => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
@@ -396,6 +485,11 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
     await t.test('installed Vesper clears the radio at the seated and closer eyes', {
       skip: !(process.env.AVENSKY_BRZ_GLB && process.env.AVENSKY_HERO_GLB) && 'Set AVENSKY_BRZ_GLB and AVENSKY_HERO_GLB.',
     }, () => radioClearance(vite, car));
+    for (const [name, env] of [['Vesper', 'AVENSKY_HERO_GLB'], ['Rook', 'AVENSKY_ROOK_GLB']]) {
+      await t.test(name + ' grips both installed levers throughout the pull and return', {
+        skip: !(process.env.AVENSKY_BRZ_GLB && process.env[env]) && 'Set AVENSKY_BRZ_GLB and ' + env + '.',
+      }, () => handContact(vite, car, process.env[env], name === 'Rook'));
+    }
     const source = mesh.geometry, original = source.attributes.position.array.slice();
     const rim = new Vector3(...brz.rim);
     const axis = new Vector3(0, 1, brz.tilt).normalize().cross(new Vector3(1, 0, 0));
@@ -477,10 +571,20 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const radius = brz.radius * brzWheelScale(height) + .036;
       lift.update(height);
       const gearBefore = cap.map(i => vertex(mesh.geometry, i));
-      for (let i = 0; i < 12; i++) update({gear: 3, handbrake: 1, speedKph: 36}, .48);
+      const before = point('middle_01_r');
+      const takeBrake = delta => update({gear: 3, handbrake: 1, speedKph: 36, delta}, .48);
+      takeBrake(.07);
+      assert.ok(point('middle_01_r').y > before.y + .025, 'lift the hand over the cap');
+      takeBrake(.07);
+      const grip = point('middle_03_r').sub(point('middle_01_r'));
+      assert.ok(grip.x < 0 && grip.y < -.035, 'fingers hook around the far side of the handle');
+      for (let i = 0; i < 10; i++) takeBrake(.05);
       const handle = moveBrzGearLever(sex, 0, 1, 1, 1);
-      const palmError = point('middle_01_r').distanceTo(handle.clone().add(new Vector3(0, .040, -.016)));
-      assert(palmError < .015, sex + ' cable grip ' + palmError);
+      const axle = new Vector3(1, 0, 0);
+      const knuckle = point('middle_01_r').sub(handle).applyAxisAngle(axle, .37);
+      assert.ok(knuckle.x < -.01 && knuckle.y > .026 && knuckle.y < .037 && Math.abs(knuckle.z) < .005);
+      const pulled = point('middle_03_r').sub(point('middle_01_r')).applyAxisAngle(axle, .37);
+      assert.ok(pulled.distanceTo(grip) < .001, 'fingers rotate with the lever through full pull');
       assert(button.every(i => vertex(mesh.geometry, i).y - vertex(source, i).y > .093), 'lever button moves up');
       assert(cap.every((i, j) => vertex(mesh.geometry, i).equals(gearBefore[j])), 'cable leaves gear knob alone');
       assert(Math.abs(standOff(point('middle_01_l'), raised, radius - .036) - .036) < .002);
