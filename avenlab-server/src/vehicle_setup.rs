@@ -14,7 +14,8 @@ use crate::powertrain::{ROAD_RESOURCES, MUSCLE_RESOURCES, SUPRA_RESOURCES, TANK_
 // =============================================================================
 
 pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
-    match vehicle_id.trim().to_ascii_lowercase().as_str() {
+    let id = vehicle_id.trim().to_ascii_lowercase();
+    let mut c = match id.as_str() {
         // AE86
         "ae86" | "toyota-ae86" | "toyota_ae86" => Some(AE86),
 
@@ -85,7 +86,36 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         "louisiana" => Some(LOUISIANA),
 
         _ => None,
+    }?;
+    if c.tracked || c.wheels == 0 { return Some(c); }
+    // Six-speed game calibrations. Aliases share the canonical car's ratios.
+    let r = &mut c.resources;
+    r.utility = matches!(id.as_str(), "cx30"|"fortuner"|"landcruiser"|"sierra"|"enforcer"|"interceptor");
+    if c.all_terrain_tires {
+        r.model.redline_rpm = 5200.;
+        r.model.max_rpm = 5700.;
+        r.shift_seconds = 0.31;
     }
+    r.model.gear_ratios = match id.as_str() {
+        "ae86"|"toyota-ae86"|"toyota_ae86" => [3.59,2.36,1.69,1.31,1.,0.86],
+        "gt86"|"toyota-gt86"|"toyota_gt86" => [3.62,2.24,1.57,1.23,1.,0.81],
+        "mini"|"mini-cooper" => [3.78,2.29,1.55,1.16,0.95,0.78],
+        "camaro"|"camaro-2017"|"camaro_2017" => [2.97,2.07,1.43,1.,0.84,0.67],
+        "charger70" => [3.1,2.12,1.45,1.08,0.86,0.7],
+        "skyline34" => [3.83,2.36,1.69,1.31,1.,0.79],
+        "timecar" => [3.44,2.06,1.47,1.12,0.9,0.74],
+        "enforcer" => [3.75,2.3,1.58,1.17,0.93,0.76],
+        "interceptor" => [3.52,2.21,1.6,1.2,0.98,0.8],
+        "cx30" => [3.55,2.02,1.45,1.,0.83,0.65],
+        "fortuner" => [3.6,2.09,1.49,1.12,0.87,0.69],
+        "landcruiser" => [3.84,2.25,1.49,1.,0.83,0.68],
+        "sierra" => [4.03,2.36,1.53,1.15,0.85,0.67],
+        "supra"|"supra-2020"|"supra_2020"|"gr-supra"|"gr_supra"|"toyota-supra"|"toyota_supra"
+        |"a90"|"toyota-a90"|"toyota_a90" => [3.91,2.51,1.78,1.32,1.,0.8],
+        _ => r.model.gear_ratios,
+    };
+    r.model.final_drive = r.model.effective_final_drive(c.wheel_radius, c.max_speed);
+    Some(c)
 }
 
 // =============================================================================
@@ -541,6 +571,8 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
                 _ => "open",
             };
             specs.insert(id.into(), serde_json::json!({
+                "ratios": c.resources.gear_ratios, "finalDrive": c.resources.final_drive,
+                "radius": c.wheel_radius, "shift": c.resources.shift_seconds,
                 "drive": drive, "diff": diff, "at": c.all_terrain_tires,
                 "mu": c.mu_base, "damping": c.suspension_damping_ratio,
                 "sag": (1000. * c.suspension_sag).round() as u16,

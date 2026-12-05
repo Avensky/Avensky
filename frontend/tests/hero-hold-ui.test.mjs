@@ -70,6 +70,11 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(content.hidden,false,'the upgrade controls open with Garage');
   assert.equal(progress.getAttribute('aria-valuenow'),'0');
   await act(async()=>panel.querySelector('[aria-label="Upgrade Turbo kit"]').click());
+  assert.equal(ridePayload("camaro").ride.stages.turbo,1);
+  const boxes=panel.querySelector('[aria-label="Transmission upgrades"]');
+  await act(async()=>boxes.querySelectorAll("button")[1].click());
+  assert.equal(ridePayload("camaro").ride.gearbox,"sport");
+  assert.deepEqual(ridePayload("brz"),{});
   assert.equal(progress.getAttribute('aria-valuenow'),'1');
   assert.deepEqual([...panel.querySelectorAll('[aria-label="Turbo kit stage"] i')].map(bar=>bar.style.getPropertyValue('--bar-fill')),['100%','0%','0%']);
   await act(async()=>toggle.click());
