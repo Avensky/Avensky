@@ -92,7 +92,7 @@ export function retainVisualStateEvent(e) {
 // An exact start/end pair is required, including its trace category, scope,
 // typed message receiver, process, thread and timestamp. Adjacent frames can
 // submit while the eventual callback reply is still in transit.
-function flowStart(rows, endEvent) {
+export function uniqueTraceFlowStart(rows, endEvent) {
   const end = only(rows.filter(e => e.ph === 'f' && thread(e, endEvent) && e.ts === endEvent.ts));
   if (!end) return null;
   const pair = rows.filter(e => e.flow === end.flow);
@@ -128,7 +128,7 @@ function commitChain(rows, draw) {
   let current = draw;
   for (const name of [...mainStages].reverse()) {
     const events = rows.filter(e => e.name === name);
-    const edge = flowStart(events, current);
+    const edge = uniqueTraceFlowStart(events, current);
     const stage = edge && only(events.filter(e => (e.ph === 'X' || e.ph === 'I') && thread(e, edge) && e.ts === edge.ts));
     if (!stage) return { status: 'partial-draw-to-commit-chain', missingStage: name, ...stages };
     if (name === 'LayerTreeHostImpl::ActivateSyncTree') stages.activationUs = stage.ts;
@@ -189,18 +189,18 @@ export function summarizeVisualState(rows, { rendererPid, browserPid, nativeStar
     request.ts <= e.ts && e.ts <= reply.ts);
   const taskFlows = rows.filter(e => e.name === taskFlow);
   const task = only(named.filter(e => {
-    const post = flowStart(taskFlows, e);
+    const post = uniqueTraceFlowStart(taskFlows, e);
     return post && thread(post, request) && contains(request, post.ts);
   }));
   const messages = rows.filter(e => e.name === mojoFlow);
-  const outgoing = flowStart(messages, request);
+  const outgoing = uniqueTraceFlowStart(messages, request);
   const browserSend = outgoing && thread(outgoing, forward) && outgoing.ts >= nativeStartUs ? outgoing.ts : null;
   const evidence = { requestUs: request.ts, replyReceiveUs: reply.ts, namedTaskUs: task?.ts ?? null,
     browserRequestSendUs: browserSend, nativeToRequestSendMs: delta(nativeStartUs, browserSend),
     requestTransitMs: delta(browserSend, request.ts),
     taskStatus: task ? 'matched-request-post-to-task' : 'no-unique-request-post-to-task',
     requestToReplyMs: delta(request.ts, reply.ts), requestToNamedTaskMs: delta(request.ts, task?.ts) };
-  const sender = flowStart(messages, reply);
+  const sender = uniqueTraceFlowStart(messages, reply);
   if (!sender || !thread(sender, request) || sender.ts < request.ts || (task && sender.ts < task.ts)) {
     return { ...evidence, status: 'no-unique-renderer-reply-flow' };
   }

@@ -51,24 +51,34 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false } = {}) {
+export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false, drawSchedulerAudit = false } = {}) {
   const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
   const workload = inputLatency ? await import('./input-workload.mjs') : null;
   const visual = visualStateAudit ? await import('./harbor-visual-state.mjs') : null;
+  const scheduler = drawSchedulerAudit ? await import('./harbor-draw-scheduler.mjs') : null;
+  const ack = drawSchedulerAudit ? await import('./harbor-draw-ack.mjs') : null;
   const pipeline = frameDelivery || visualStateAudit ? await import('./changed-frame-pipeline.mjs') : null;
   const queue = frameDelivery ? await import('./changed-frame-webgl-queue.mjs') : null;
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   const inputs = [], work = [], visualEvents = [];
+  const schedulerEvents = [], ackEvents = [];
   const frameEvents = [];
   const queueEvents = [];
   const categories = ['blink.user_timing', 'devtools.timeline'];
   if (inputLatency) categories.push(input.INPUT_TRACE_CATEGORIES, workload.WORKLOAD_TRACE_CATEGORIES);
+  if (scheduler) categories.push(scheduler.DRAW_SCHEDULER_TRACE_CATEGORIES);
   if (visual) categories.push(visual.VISUAL_STATE_TRACE_CATEGORIES);
   if (pipeline) categories.push(pipeline.CHANGED_FRAME_TRACE_CATEGORIES);
   let ended = false;
   const collect = ({ value }) => {
     for (const e of value) {
+      if (scheduler) {
+        const row = scheduler.retainDrawSchedulerEvent(e);
+        if (row) schedulerEvents.push(row);
+        const message = ack.retainDrawAckEvent(e);
+        if (message) ackEvents.push(message);
+      }
       if (visual) {
         const row = visual.retainVisualStateEvent(e);
         if (row) visualEvents.push(row);
@@ -144,6 +154,19 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
         return { label, ...attribution };
       });
       result.visualStateAudit = { cases };
+      if (scheduler) {
+        const mojoFlows = visualEvents.filter(e => e.name === 'Send mojo message');
+        const schedulerCases = cases.map(visualState => {
+          const { label, callback } = visualState;
+          const trial = trials.find(t => t.label === label);
+          const mark = trial && unique(events.filter(e => e.name === trial.firstMoveMark));
+          if (!mark || visualState.status !== 'matched-renderer-reply-flow' || !callback)
+            return { label, status: 'missing-releasing-draw', visualStateStatus: visualState.status };
+          const window = scheduler.summarizeDrawScheduler(schedulerEvents, { rendererPid: mark.pid, callback, visualState });
+          return { label, ...window, ackTransport: ack.summarizeDrawAck(ackEvents, mojoFlows, window) };
+        });
+        result.drawScheduler = { cases: schedulerCases };
+      }
     }
     return result;
   } };

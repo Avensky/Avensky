@@ -160,10 +160,17 @@ function measure(data, label, anchor) {
 
 export function compareVisualState(data) {
   assert.equal(data.length, order.length, 'Eight fresh browser reports in mirrored order required');
+  return compareVisualStateRuns(data, order);
+}
+
+// The scheduler comparison uses the same verified fixture, gesture and presentation
+// boundaries with a four-process, standard-route protocol.
+export function compareVisualStateRuns(data, expectedOrder) {
+  assert.equal(data.length, expectedOrder.length, 'All expected fresh browser reports are required');
   const scenes = new Set(), rows = [];
   let reference;
   for (const [i, report] of data.entries()) {
-    const [route, anchor] = order[i].split('-');
+    const [route, anchor] = expectedOrder[i].split('-');
     const same = conditions(report, route, anchor);
     if (reference) assert.deepEqual(same, reference, 'Source, browser, camera, assets or stimulus changed between runs');
     else reference = same;
@@ -171,7 +178,7 @@ export function compareVisualState(data) {
     assert(!scenes.has(scene), 'Each process must create a fresh scene');
     scenes.add(scene);
     const cold = anchor === 'ready' ? 'touch-first-ready-exterior' : 'touch-first-impact';
-    rows.push({ route, anchor, repetition: i < order.length / 2 ? 1 : 2, cold: measure(report, cold, anchor),
+    rows.push({ route, anchor, repetition: i < expectedOrder.length / 2 ? 1 : 2, cold: measure(report, cold, anchor),
       settled: measure(report, 'touch-settled-wreck', anchor) });
   }
   return { productionBase: reference.environment.productionBase, chromium: reference.environment.chromium, rows };

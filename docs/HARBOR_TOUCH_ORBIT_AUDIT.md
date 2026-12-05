@@ -83,3 +83,13 @@ For a local replay, add `--visual-state-audit` to the multiprocess `--input-late
 Compare the host move-command-to-presentation bounds alongside the time from the destructive snapshot to the presented turn. The first captures delays inside the injection route even when Chromium timestamps an event late. The second includes any wait to start the gesture and the acknowledgment of the initial contact. The host clock is calibrated against the same page before and after both gestures. The report preserves ambiguous clock offsets and missing originating-frame feedback.
 
 For the default route, inspect the named visual-state reply that encloses forwarding of the matched native move. The trace attempts to follow its exact message flow back to the renderer and identify the compositor action that sent it. Read the reported attribution status for each gesture. A reply alone does not identify a draw, and a draw sending a reply can precede the frame that shows the changed camera. Trace outputs exported by the workflow contain measurements and source receipts.
+
+## Draw deadlines after frame activation
+
+The **Harbor activated frame draw audit** follows the renderer frame that releases Chromium’s default emulated touch. It runs four fresh browsers in the order impact, exterior ready, exterior ready, impact. Each process also measures the settled wreck. Locally, add `--draw-scheduler-audit` to the multiprocess `--visual-state-audit` command. Add `--touch-on-first-exterior` for the two ready trials.
+
+The measurement starts at activation of the identified source tree and ends when its releasing draw starts. It follows earlier submissions on that renderer’s compositor thread and checks whether an acknowledgment cleared the outstanding submission before the draw. Read the time with a previous frame outstanding alongside the observed renderer begin frames, deadlines, draw decisions and recorded skip reasons. A span with a pending submission can include time before the next renderer opportunity. Chromium’s explicit skip reason and the draw decision at an actual deadline provide stronger evidence about that opportunity.
+
+When the renderer callback is inside an identifiable acknowledgment message, the trace follows the message ID back to its sender. The report records whether the send fell within a display draw or surface aggregation and separates transmission time from the time the earlier frame spent downstream.
+
+The report retains the host move and full impact-to-camera-presentation intervals. Missing frame identities, incomplete queue intervals and ambiguous deadline observations stay labeled. Counts of begin-frame sequence increments alone cannot establish how many renderer deadlines fired or how many images the player saw.
