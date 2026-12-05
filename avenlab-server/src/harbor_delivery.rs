@@ -7,6 +7,8 @@ pub const QUEST_ID: &str = "borrowed_keys.q04";
 pub const REWARD_KEY: &str = "borrowed_keys.q04.first_delivery";
 pub const NPC_ANCHOR: &str = "quest-inez";
 pub const SHIPMENT_ANCHOR: &str = "quest-inez-shipment";
+/// Secured parts pallet on the Sierra loan. Gameplay mass, never supplied by a client.
+pub const PALLET_KG: f32 = 600.;
 pub const REWARD: u64 = 500;
 pub const RESPAWN_SECONDS: u64 = 60;
 pub const TURN_SECONDS: u64 = 15;

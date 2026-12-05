@@ -152,11 +152,22 @@ async fn shared_job_arbitrates_two_careers_then_respawns_without_duplicate_rewar
     cleanup(s).await;
 }
 
+async fn check_pallet(s: &Server, player: &str, kg: f32) {
+    let runtime = s.runtime(player).await.unwrap();
+    let room = runtime.lock().await;
+    let car = &room.physics.vehicles[player];
+    assert!(car.config.pickup.is_some());
+    assert!((room.physics.bodies[car.body].mass() - car.config.mass - kg).abs() < 0.1);
+}
+
 #[tokio::test]
 async fn cargo_and_shared_deadline_survive_empty_room_restart_and_lost_acknowledgement() {
-    let (s, world, a, identity, b, _) = fixture().await;
+    let (s, world, a, identity, b, _) = fixture_with_cars("sierra", "brz").await;
     accept(&s, &a).await;
     let loaded = collect(&s, &a).await;
+    assert_eq!(loaded["pallet_kg"].as_f64(), Some(600.));
+    command(&s, &a, "quest_collect").await.unwrap();
+    check_pallet(&s, &a, 600.).await;
     s.disconnect(&a).await;
     s.disconnect(&b).await;
     for lease in s.alpha.lock().await.reservations.values_mut() { lease.expires = timestamp() - 1; }
@@ -168,12 +179,15 @@ async fn cargo_and_shared_deadline_survive_empty_room_restart_and_lost_acknowled
     *restarted.data.lock().await = saved(&s);
     let (replacement, _, _) = test_socket(&restarted).await;
     restarted.handle(&replacement, json!({"action":"identify","token":identity["token"],"name":"Ignored"})).await.unwrap();
-    join(&restarted, &replacement, world).await;
+    join_car(&restarted, &replacement, world, "sierra").await;
+    check_pallet(&restarted, &replacement, 600.).await;
     let restored = current(&restarted, &replacement).await;
     assert_eq!(restored["stage"], "deliver");
     assert_eq!(restored["shipment"], loaded["shipment"]);
     assert_eq!(restored["career_id"], identity["profile_id"]);
     let complete = deliver(&restarted, &replacement).await;
+    check_pallet(&restarted, &replacement, 0.).await;
+    assert!(complete["pallet_kg"].is_null());
     // Treat this response as lost, then reload the same durable save before
     // retrying the original action. There is no client reward acknowledgement.
     *restarted.data.lock().await = saved(&restarted);
@@ -185,13 +199,14 @@ async fn cargo_and_shared_deadline_survive_empty_room_restart_and_lost_acknowled
 
 #[tokio::test]
 async fn sqlite_failure_rolls_back_resource_cargo_reward_and_published_respawn() {
-    let (s, world, a, identity, _, _) = fixture().await;
+    let (s, world, a, identity, _, _) = fixture_with_cars("sierra", "brz").await;
     let profile = identity["profile_id"].as_str().unwrap();
     accept(&s, &a).await;
     stand(&s, &a, anchor(&s, &a, false).await, true).await;
     let db = rusqlite::Connection::open(s.path.with_extension("sqlite3")).unwrap();
     db.execute_batch("CREATE TRIGGER fail_profile BEFORE UPDATE ON player_profiles BEGIN SELECT RAISE(ABORT,'injected profile failure'); END;").unwrap();
     assert!(command(&s, &a, "quest_collect").await.unwrap_err().contains("commit"));
+    check_pallet(&s, &a, 0.).await;
     assert_eq!(current(&s, &a).await["stage"], "collect");
     assert_eq!(current(&s, &a).await["shipment"]["available"], true);
     assert_eq!(saved(&s).harbor_shipments[&world].available_at, 0, "SQLite rolled back public state written before the failed profile update");
@@ -203,6 +218,7 @@ async fn sqlite_failure_rolls_back_resource_cargo_reward_and_published_respawn()
     command(&s, &a, "quest_talk").await.unwrap();
     db.execute_batch("CREATE TRIGGER fail_profile BEFORE UPDATE ON player_profiles BEGIN SELECT RAISE(ABORT,'injected reward failure'); END;").unwrap();
     assert!(command(&s, &a, "quest_deliver").await.is_err());
+    check_pallet(&s, &a, 600.).await;
     assert_eq!(current(&s, &a).await["cash"], 0);
     assert_eq!(current(&s, &a).await["stage"], "deliver");
     assert!(saved(&s).profiles[profile].progression.harbor_delivery.receipt.is_none());

@@ -37,6 +37,17 @@ fn v3(v: Vector<Real>) -> [f32; 3] { [v.x, v.y, v.z] }
 #[inline]
 fn p3(p: Point<Real>) -> [f32; 3] { [p.x, p.y, p.z] }
 
+// A diagonal step twists the axles in opposite directions. Let the rear
+// articulate at crawl speed without softening the bar in a flat corner.
+fn articulation_scale(compression: [Option<f32>; 4], speed: f32) -> f32 {
+    let [Some(fl), Some(fr), Some(rl), Some(rr)] = compression else { return 1. };
+    let (front, rear) = (fl - fr, rl - rr);
+    if front * rear >= 0. { return 1.; }
+    let twist = (front.abs().min(rear.abs()) / 0.06).min(1.);
+    let crawl = ((9. - speed.abs()) / 5.).clamp(0., 1.);
+    1. - 0.8 * twist * crawl
+}
+
 fn steering_config(vehicle: &Vehicle) -> SteeringConfig {
     SteeringConfig {
         wheelbase: vehicle.config.wheelbase(),
@@ -359,9 +370,12 @@ impl PhysicsWorld {
                 WheelId::FL, WheelId::FR, &mut loads, &compression,
                 vehicle.config.arb_front, fz_ref,
             );
+            let rear_scale = if vehicle.config.pickup.is_some() {
+                articulation_scale(compression, body_ro.linvel().norm())
+            } else { 1. };
             apply_arb_load_transfer(
                 WheelId::RL, WheelId::RR, &mut loads, &compression,
-                vehicle.config.arb_rear, fz_ref,
+                vehicle.config.arb_rear * rear_scale, fz_ref,
             );
             // Keep the axle load conserved after ARB redistribution. Clipping
             // each outside tire to 1.5*reference discarded needed support in a
@@ -863,6 +877,7 @@ mod tests {
         world.register_vehicle(handle, BRZ);
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
+            delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:"red".into(),            body: handle, config: BRZ, throttle: 0.0, steer: 0.0, brake: 0.0, handbrake: 0.0,
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,
             steer_angle: 0.0, steer_rate: 0.0, steering: SteeringState::default(),

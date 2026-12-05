@@ -82,6 +82,8 @@ pub struct Vehicle {
     // ==========================================
     // Physics
     // ==========================================
+    // Retain the career entitlement across in-room chassis changes.
+    pub delivery_pallet: bool,
     pub body: RigidBodyHandle,  // the chassis body
     pub config: VehicleConfig,  // vehicle parameters
 
@@ -184,6 +186,15 @@ impl VehicleConfig {
         geometry.mass_properties()
     }
 
+    pub fn delivery_mass(self, loaded: bool) -> MassProperties {
+        let empty = self.mass_properties();
+        if !loaded || self.pickup.is_none() { return empty; }
+        // A fixed, centered load near the rear axle. Adding mass properties
+        // combines inertia about the new COM without changing the spring tune.
+        let kg = crate::harbor_delivery::PALLET_KG;
+        empty + MassProperties::new(point![0., 0.28, -1.45], kg, Vector::repeat(kg * 0.12))
+    }
+
     pub fn nominal_wheel_center_y(&self) -> f32 {
         self.geometry().nominal_wheel_center_y()
     }
@@ -224,6 +235,19 @@ mod tests {
                 let bottom = body_y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
                 assert!(bottom >= road_y + 0.05);
             }
+        }
+    }
+}
+
+impl crate::physics::PhysicsWorld {
+    pub fn set_delivery_pallet(&mut self, player: &str, loaded: bool) {
+        let Some(car) = self.vehicles.get_mut(player) else { return };
+        if car.delivery_pallet == loaded { return; }
+        car.delivery_pallet = loaded;
+        if car.config.pickup.is_none() { return; }
+        if let Some(body) = self.bodies.get_mut(car.body) {
+            body.set_additional_mass_properties(car.config.delivery_mass(loaded), true);
+            body.recompute_mass_properties_from_colliders(&self.colliders);
         }
     }
 }

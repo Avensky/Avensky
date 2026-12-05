@@ -11,6 +11,7 @@ export type HubQuestView = {
   stage: "available" | "collect" | "deliver" | "complete";
   cash: number; // Persisted/network compatibility key; displayed as AvenBits (AVB).
   reward: number;
+  pallet_kg?: number | null;
   world_id: number;
   revision: string;
   server_now: number;
@@ -29,6 +30,7 @@ export function decodeHubQuest(value: unknown, world: number | null | undefined,
       typeof value.career_id !== "string" || !value.career_id || typeof value.revision !== "string" || !value.revision ||
       !["available", "collect", "deliver", "complete"].includes(String(value.stage)) ||
       !natural(value.cash) || !natural(value.reward) || !Number.isFinite(value.server_now) || !natural(value.sequence) ||
+      (value.pallet_kg != null && !natural(value.pallet_kg)) ||
       (value.route_changed !== undefined && typeof value.route_changed !== "boolean") ||
       !record(value.npc) || !record(value.shipment)) return null;
   const { npc, shipment } = value;
@@ -47,7 +49,7 @@ export function questObjective(view: HubQuestView): string {
   switch (view.stage) {
     case "available": return "Meet Inez at the parts shop.";
     case "collect": return view.route_changed ? "Route changed. Collect a replacement crate at the marked quay." : view.shipment.available ? "Collect the parts crate at the quay." : "Shipment taken. Wait for the next crate.";
-    case "deliver": return "Bring the parts crate back to Inez.";
+    case "deliver": return view.pallet_kg ? `Sierra · ${view.pallet_kg} kg · Return to Inez.` : "Bring the parts crate back to Inez.";
     case "complete": return "Delivery complete. Your first honest payday.";
   }
 }
