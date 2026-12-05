@@ -9,6 +9,13 @@ import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
 
+import { parkingStructure } from "../src/worldBuilder/generation/parkingStructure.ts";
+import { parkingSites, attachParking } from "../src/worldBuilder/generation/parkingPlacement.ts";
+import { colliderBox } from "../src/worldBuilder/generation/excavation.ts";
+import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
+import { fixturePlan } from "../src/worldBuilder/scene/fixtureLighting.ts";
+import { scopeObjects } from "../src/worldBuilder/document/layoutScopes.ts";
+
 const recipe = {seed:41, biome:"forest", levels:2, flicker:false};
 const layout = mountainPass(recipe);
 const get = id => layout.objects.find(o => o.id === id);
@@ -113,4 +120,59 @@ test("dense projects leave live-edit headroom and lights sit below the measured 
   assert.ok(strips.every(o=>o.position[1]+o.size[1]<roof && Math.abs(o.position[0])>o.size[0]/2+.57));
   const walls=asset.colliders.find(c=>c.role==="walls");
   assert.ok(walls.vertices.some(v=>Math.abs(v[0])<.6));
+});
+
+test("Spiral Plaza exports street, rooftop and basement bays without a support plane", () => {
+  for (const [above,below] of [[2,0],[3,2],[5,0],[5,2]]) {
+    const doc=parkingStructure({above,below}), count=above+below;
+    assert.ok(!doc.ground && !doc.repeat && doc.objects.length<=2048);
+    assert.equal(doc.groups.length,count+2);
+    const saved=parseMapText(mapExport(lakeMap(doc))).authored_layout;
+    assert.deepEqual(parkingReturns(saved.objects),parkingReturns(doc.objects));
+    assert.equal(parkingReturns(saved.objects).length,count*32);
+    const faces=fixturePlan(doc.objects,"",null);
+    assert.equal(faces.filter(f=>f.id!==f.source && f.id.includes("garage-strip")).length,(count-1)*8);
+    const ids=new Set(doc.objects.map(o=>o.id));
+    for (const face of faces) assert.ok(ids.has(face.source));
+    for (let n=-below;n<above;n++) {
+      const floor=doc.groups[n+below+2];
+      const items=scopeObjects(doc,floor.id);
+      assert.equal(parkingReturns(items).length,32);
+      for (const {position:[,y]} of parkingReturns(items)) near(y,n*4);
+      const wall=items.find(o=>o.id.endsWith("-well-edge"));
+      const arrows=wall.parts.filter(p=>p.rise);
+      assert.deepEqual(arrows.map(p=>Math.sign(p.position[0])),[...(n<above-1?[1]:[]),...(n>-below?[-1]:[])]);
+      assert.ok(arrows.every(p=>!p.solid));
+      const ramps=items.filter(o=>o.piece==="excavated-road").map(excavationRun);
+      if (n===above-1) { assert.equal(ramps.length,0); continue; }
+      assert.equal(ramps.length,38);
+      near(ramps[0].a[1],n*4);near(ramps.at(-1).b[1],(n+1)*4);
+      near(ramps[0].a[1],ramps[0].b[1]);near(ramps.at(-1).a[1],ramps.at(-1).b[1]);
+      for (const [i,{a,b}] of ramps.entries()) {
+        assert.ok(Math.abs(a[1]-b[1])/Math.hypot(a[0]-b[0],a[2]-b[2])<.05);
+        if (i) a.forEach((v,j)=>near(v,ramps[i-1].b[j]));
+      }
+    }
+  }
+  for (const [above,below] of [[1,0],[6,0],[3,3],[2,-1],[3.5,1]]) assert.throws(()=>parkingStructure({above,below}));
+});
+
+test("a rotated street accepts a scoped garage while occupied land and buried entrances are protected", () => {
+  const road=colliderBox("street","road",[0,-.3,0],[10,.3,100],"#445566",30);
+  const original={...emptyLayout("test"),objects:[road],repeat:false};
+  const recipe={above:2,below:0};
+  assert.equal(parkingSites(original,recipe,0).length,2);
+  const joined=attachParking(original,recipe,0,1);
+  assert.equal(original.objects.length,1);
+  const members=scopeObjects(joined.doc,joined.id,{recursive:true});
+  assert.equal(members.length,joined.doc.objects.length-1);
+  assert.equal(parkingReturns(members).length,64);
+  assert.equal(fixturePlan(members,"",null).filter(f=>f.id!==f.source && f.id.includes("garage-strip")).length,8);
+  const lanes=buildDrivingMap(joined.doc.objects).lanes;
+  assert.ok(lanes.some(l=>l.road==="street" && l.next.some(i=>lanes[i].road.endsWith("park-drive"))));
+  assert.equal(parkingSites(joined.doc,recipe,0).length,1);
+  assert.throws(()=>parkingSites(original,{above:2,below:1},0),/Support ground/);
+  const wall=colliderBox("occupied","building",[0,0,0],[160,8,160]);
+  assert.throws(()=>parkingSites({...original,objects:[road,wall]},recipe,0),/No clear/);
+  assert.throws(()=>parkingSites({...original,repeat:true},recipe,0),/standalone/);
 });

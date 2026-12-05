@@ -327,6 +327,42 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("airport and downtown parking preserve the source project and attach in one edit", async () => {
+      const original=await createAPI();
+      const previous=layout.getState().doc;
+      await click(named("Generate")); await click(tile("Parking Structure"));
+      assert.equal(heading(),"Parking Structure");
+      await click(named("Airport"));
+      assert.equal(named("5 above ground").getAttribute("aria-pressed"),"true");
+      await click(named("Downtown"));
+      assert.equal(named("B1 + B2").getAttribute("aria-pressed"),"true");
+      await click(named("4 above ground"));
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"parking-4-2");
+      assert.equal(fresh.document.authored_layout.objects.filter(o=>o.piece==="parking-bay").length,192);
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+
+      await createAPI("Street test");
+      const { colliderBox }=await load("worldBuilder/generation/excavation.ts");
+      const { emptyLayout }=await load("worldBuilder/document/layoutDocument.ts");
+      const { useValleyPreview: view }=await load("worldBuilder/state/excavationPreview.ts");
+      const before={...emptyLayout(layout.getState().doc.map_id),repeat:false,
+        objects:[colliderBox("access","road",[0,-.3,0],[10,.3,90])]};
+      await act(async()=>layout.setState({doc:before,past:[],future:[]}));
+      await click(named("Generate")); await click(tile("Parking Structure"));
+      await click(named("Preview at road end")); await click(named("Next site"));
+      assert.equal(view.getState().preview.index,1);
+      await route("back");
+      assert.equal(view.getState().preview,null);
+      assert.equal(layout.getState().doc,before);
+      await click(named("Preview at road end")); await click(named("Add garage"));
+      assert.equal(heading(),"Spiral Plaza");
+      assert.equal(layout.getState().past.length,1);
+      await act(async()=>layout.getState().undo());
+      assert.deepEqual(layout.getState().doc,before);
+    });
+
     await t.test("grow and connect separately with independent undo steps", async () => {
       const project = await createAPI();
       await click(named("Generate")); await click(tile("City grid"));

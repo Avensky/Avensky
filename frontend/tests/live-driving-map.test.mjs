@@ -1,3 +1,4 @@
+import { parkingStructure } from "../src/worldBuilder/generation/parkingStructure.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -103,3 +104,23 @@ for (const [name,generate] of [["Summit Crossing",mountainPass],["Alpine Circuit
     }
   });
 }
+
+test("all 224 spiral bays route both ways and a closed turn isolates only the floors beyond it", () => {
+  const layout=parkingStructure({above:5,below:2});
+  const world={map_id:layout.map_id,authored_layout:layout};
+  const entry={x:-1.8,y:0,z:-90}, exit={x:1.8,y:0,z:-90};
+  const graph=liveDrivingMap(world,"",0,0);
+  const closed=liveDrivingMap({...world},"park-p2-ramp-9",0,0);
+  const bays=layout.objects.filter(o=>o.piece==="parking-bay");
+  assert.equal(bays.length,224);
+  for (const bay of bays) {
+    const [x,h,z]=bay.position,y=h-.003,dest={x,y,z,parkingBayId:bay.id};
+    const inbound=drivingDirections(graph,entry,0,dest);
+    const outbound=drivingDirections(graph,dest,bay.yaw,exit);
+    assert.ok(inbound && outbound,bay.id);
+    assert.ok(Math.abs(inbound.at(-1).y-y)<.01 && Math.abs(outbound[0].y-y)<.01,bay.id);
+    assert.ok(Math.abs(outbound.at(-1).y)<.01,bay.id);
+    assert.equal(Boolean(drivingDirections(closed,entry,0,dest)),y<8,bay.id);
+    assert.equal(drivingDirections(graph,entry,0,{...dest,y:y+4}),null);
+  }
+});
