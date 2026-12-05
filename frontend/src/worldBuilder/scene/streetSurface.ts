@@ -1,10 +1,22 @@
-import { useEffect, useMemo } from "react";
+import { createContext, useEffect, useMemo } from "react";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 
+export const DeckFinish=createContext<MeshStandardMaterial["onBeforeCompile"]|undefined>(undefined);
+export const deckMaterials:Record<string,readonly number[]>={
+  "wb-bridgeset-bridge03":[10,11,12,13],
+  "wb-bridgeset-roadtunnelentrance":[7,8,10,11,12],
+  "wb-bridgeset-roadtunnel-30m":[8,10],
+  "wb-bridgeset-roadtunnel-15m-tunnelexit":[16,17],
+  "wb-bridgeset-underpath03":[5,6,8],
+};
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
-  if((o.piece==="road" || o.piece==="intersection") && o.id.startsWith("parcel-"))return "asphalt";
+  if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
+  if(o.id==="park-drive" && o.piece==="road")return "asphalt";
+  if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
+  if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
+    /^(parcel|downtown|avenue|airfield|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
   if((o.piece==="sidewalk" && o.id.startsWith("parcel-")) || (o.id.startsWith("exchange-block-") && (o.piece==="sidewalk" || o.terrain)))return "concrete";
 }
 
@@ -57,9 +69,24 @@ export function useStreetTile(enabled:boolean){
   return map;
 }
 
-export function surfaceShader(tile:DataTexture,finish:Finish):MeshStandardMaterial["onBeforeCompile"]{
+export function surfaceShader(tile:DataTexture,finish:Finish,photo?:MeshStandardMaterial):MeshStandardMaterial["onBeforeCompile"]{
   return shader=>{
     shader.uniforms.streetGrain={value:tile};
+    if(photo){
+      shader.uniforms.asphaltAlbedo={value:photo.map};
+      shader.uniforms.asphaltNormal={value:photo.normalMap};
+      shader.uniforms.asphaltRoughness={value:photo.roughnessMap};
+      shader.fragmentShader=`
+        uniform sampler2D asphaltAlbedo, asphaltNormal, asphaltRoughness;
+      `+shader.fragmentShader.replace("#include <roughnessmap_fragment>",`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,texture2D(asphaltRoughness,streetPoint*.25).g,.72);
+      `).replace("#include <normal_fragment_maps>",`
+        #include <normal_fragment_maps>
+        vec2 grit=texture2D(asphaltNormal,streetPoint*.25).rg*2.-1.;
+        normal=normalize(normal+mat3(viewMatrix)*vec3(grit.x,0.,grit.y)*.54);
+      `);
+    }
     shader.vertexShader=`
       varying vec2 streetPoint;
       varying vec4 edgeDistance;
@@ -72,9 +99,10 @@ export function surfaceShader(tile:DataTexture,finish:Finish):MeshStandardMateri
         streetPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xz;
         vec2 metres=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
         edgeDistance=vec4((.5+position.xz)*metres,(.5-position.xz)*metres);
+        if(abs(instanceMatrix[0].y)>.001)edgeDistance=edgeDistance.yxwz;
       #else
         streetPoint=(modelMatrix*vec4(position,1.)).xz;
-        edgeDistance=walkEdges;
+        edgeDistance=${finish==="asphalt"?"vec4(5.)":"walkEdges"};
       #endif
     `);
     shader.fragmentShader=`
@@ -90,6 +118,8 @@ export function surfaceShader(tile:DataTexture,finish:Finish):MeshStandardMateri
       float speckle=chip.r-.5;
       float mottling=(chip.g-.5)*.6+(stain.g-.5)*.65;
       ${finish==="asphalt"?`
+        ${photo?`diffuseColor.rgb*=mix(vec3(1.),texture2D(asphaltAlbedo,streetPoint*.25).rgb*9.,.8);
+          speckle*=.34;`:""}
         float track=abs(abs(edgeDistance.x-edgeDistance.z)*.5-2.5);
         float polish=1.-smoothstep(.12,.62,abs(track-.78)+mottling*.38);
         float edge=1.-smoothstep(.05,.72,curb.x);
