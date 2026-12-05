@@ -28,6 +28,9 @@ const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
 const visualStateAudit = args.includes('--visual-state-audit');
+const drawSchedulerAudit = args.includes('--draw-scheduler-audit');
+if (drawSchedulerAudit && (!visualStateAudit || routeChallenge))
+  throw Error('--draw-scheduler-audit requires --visual-state-audit with the standard touch route.');
 const wreckTouchOnly = routeChallenge || visualStateAudit;
 const frameLimit = option('--frame-limit', null);
 if (args.includes('--frame-limit') && (!['plain', 'observe', 'limit'].includes(frameLimit) || !framePipelineOnly))
@@ -108,6 +111,12 @@ if (traceFramePipeline) {
 }
 if (visualStateAudit) {
   for (const name of ['harbor-host-clock', 'harbor-visual-state']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
+}
+if (drawSchedulerAudit) {
+  for (const name of ['harbor-draw-scheduler', 'harbor-draw-decisions', 'harbor-draw-ack']) {
     const path = 'frontend/scripts/' + name + '.mjs';
     source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
   }
@@ -325,6 +334,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     assetDelayMs: Number(option('--asset-delay', '0')), screenshots: !args.includes('--no-screenshots'),
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
     coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge, visualStateAudit,
+    ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
@@ -790,7 +800,7 @@ try {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
-    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit });
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit });
     if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);
   }
   async function captureMotion(view) {
