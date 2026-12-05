@@ -55,9 +55,10 @@ Tap the three pods above the center vents for the expanded vehicle page.
 In both transmission modes the right hand starts on the shift knob and
 stays there through turns, braking and changes of view. The left palm rolls
 on the rim as the wheel turns. The right elbow follows the gear lever
-with a slight tilt of the hand between gears. The palm stays facing
-forward through the entire handbrake pull and return. The release
-button travels with the handle.
+with a slight tilt of the hand between gears. The wrist stays at the
+same angle from the shift knob to the handbrake and back. The thumb
+rests on the release button through the pull and release, with all
+four fingers curled lightly under the handle.
 
 In the BRZ and FR-S, Automatic chooses gears for you. The driver still
 moves the stick through the H pattern and presses the clutch for shifts,

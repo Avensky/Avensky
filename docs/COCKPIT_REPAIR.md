@@ -53,11 +53,13 @@ by up to 2.21° as the stick enters or leaves a slot. At cruising speed the
 driver shifts the elbow and relaxes individual fingers. The thumb closes
 against the driver's side of the shift knob.
 
-The palm keeps its forward orientation in the car from the moment it
-leaves the knob until it returns. The elbow draws back and the hand lifts
-over the cap. The handle and button pivot together as the fingers close
-around the rising grip. Each driver has separate contact offsets at both
-ends of the stroke. Steering alone only updates the left arm when the
+The shifter and handbrake share the same relaxed wrist angle. The elbow
+draws back to lift the hand over the knob. Before the lever rises, the
+thumb pad settles on the flat face of the release button. The index finger
+stays loosely curled under the handle with the other three fingers.
+Each driver has five fitted poses that keep the thumb on the moving
+button through the pull and release. The wrist stays steady all the way
+back to the knob. Steering alone only updates the left arm when the
 right hand holds a fixed lever.
 
 With the driver window down at 15 km/h or faster, the right hand takes
@@ -93,10 +95,10 @@ its own measured toe offset. Other footwear needs separate fit checks.
 The installed grip tests sample skinned vertices against the moving lever
 triangles. In second, third and fifth gear the thumb, index, middle and ring
 fingers must each come within 3 mm of the cap. In second gear the test
-checks the transfer in both directions at 60 Hz and measures the palm
-and all five fingers at three points on the handbrake stroke. The thumb,
-index and middle fingers must each come within 2 mm of the handle and
-the palm within 3 mm. The ring and little fingers rest alongside the grip.
+checks the transfer in both directions at 60 Hz. For both drivers it
+samples nine positions on the pull and again on release. It measures
+the thumb pad against the button's end face, checks that the other
+fingers stay clear of the button and tracks the bend of the index finger.
 The test checks all five fingers and the palm for penetration deeper
 than 2 mm along the nearest triangle normal. These surface samples
 do not guarantee collision-free motion in every pose or outfit.
