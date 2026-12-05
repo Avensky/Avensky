@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {
-  BoxGeometry, BufferGeometry, Float32BufferAttribute, Frustum, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Matrix4,
+  BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Frustum, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Matrix4,
   Mesh, MeshStandardMaterial, PerspectiveCamera, Plane, PlaneGeometry, Quaternion, Ray,
   Raycaster, Scene, Vector3, Vector4,
 } from 'three';
@@ -196,9 +196,16 @@ test('the exterior pass trims registered scenery and preserves shadow and overri
   const scenery = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 2);
   scenery.setMatrixAt(0, new Matrix4().makeTranslation(0, 1, -8));
   scenery.setMatrixAt(1, new Matrix4().makeTranslation(0, 1, 8));
-  root.add(scenery);
+  const rails = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 3000);
+  const behind = new Matrix4().makeTranslation(0, 1, 8);
+  for (let i = 0; i < rails.count; i++) rails.setMatrixAt(i, behind);
+  rails.setMatrixAt(2049, new Matrix4().makeTranslation(0, 1, -8));
+  rails.setColorAt(2049, new Color("red"));
+  rails.computeBoundingSphere();
+  root.add(scenery, rails);
   scene.updateMatrixWorld(true);
   const release = registerRearBoxes(scene, scenery);
+  const releaseRails = registerRearBoxes(scene, rails);
   let time = 0;
   const capture = (expected, shadow = false, interrupt = false) => {
     controller.update({ active: true, elapsedSeconds: ++time, compact: false, eye: measured.eye });
@@ -206,6 +213,9 @@ test('the exterior pass trims registered scenery and preserves shadow and overri
     const renderer = fakeRenderer(() => {
       drawn = true;
       assert.equal(scenery.count, expected);
+      assert.equal(rails.layers.test(controller.mirror.camera.layers), expected === 2);
+      assert.equal(rails.children.length, expected === 1 ? 1 : 0);
+      if (expected === 1) assert.equal(rails.children[0].count, 1);
       if (interrupt) throw Error('interrupted scenery');
     });
     Object.assign(renderer.shadowMap, { enabled: shadow, needsUpdate: true });
@@ -213,6 +223,9 @@ test('the exterior pass trims registered scenery and preserves shadow and overri
     finally {
       assert.ok(drawn);
       assert.equal(scenery.count, 2);
+      assert.equal(rails.children.length, 0);
+      assert.equal(rails.count, 3000);
+      assert.equal(rails.layers.mask, 1);
       assertRendererRestored(renderer);
     }
   };
@@ -225,6 +238,7 @@ test('the exterior pass trims registered scenery and preserves shadow and overri
     scene.overrideMaterial = null;
     capture(1);
   } finally {
+    releaseRails(); rails.dispose(); rails.geometry.dispose(); rails.material.dispose();
     release(); controller.dispose(); scenery.dispose(); scenery.geometry.dispose();
     scenery.material.dispose(); geometry.dispose(); source.material.dispose();
   }

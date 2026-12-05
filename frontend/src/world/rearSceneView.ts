@@ -3,6 +3,7 @@ import {
   type Camera, type InstancedMesh, type Scene,
 } from "three";
 import cycle from "../../../avenlab-server/src/assets/weather-cycle.json" with { type: "json" };
+import { createRearBoxDraw } from "./rearBoxDraw.ts";
 import { swells } from "./coastalWaves.ts";
 
 // conditionsAt mixes these amplitudes, then the water vertex shader adds
@@ -33,7 +34,7 @@ function register(scene: Scene, mesh: InstancedMesh, clip: Clip) {
 }
 
 /** Only the nested exterior view owns these limits. Keep the original slot
- * order, transforms, colors, damage masks and GPU buffers for every view. */
+ * order, transforms, colors, damage masks and forward GPU buffers intact. */
 export function withRearSceneView<T>(scene: Scene, camera: Camera, render: () => T): T {
   const entries = scenes.get(scene);
   if (!entries?.size || scene.overrideMaterial) return render();
@@ -96,31 +97,16 @@ export function registerCoastalWater(scene: Scene, mesh: InstancedMesh) {
 export function registerRearBoxes(scene: Scene, mesh: InstancedMesh) {
   const { geometry, material } = mesh;
   const frustum = new Frustum(), local = new Matrix4();
-  return register(scene, mesh, projection => {
+  const draw = createRearBoxDraw(mesh);
+  const unregister = register(scene, mesh, projection => {
     if (!(geometry instanceof BoxGeometry) || !(material instanceof MeshStandardMaterial) ||
-        material.transparent || material.wireframe || material.displacementMap ||
+        mesh.morphTexture || geometry.morphAttributes.position || material.transparent ||
+        material.wireframe || material.displacementMap ||
         material.onBeforeCompile !== MeshStandardMaterial.prototype.onBeforeCompile) return;
     const { width, height, depth } = geometry.parameters;
     if (width !== 1 || height !== 1 || depth !== 1) return;
     frustum.setFromProjectionMatrix(local.multiplyMatrices(projection, mesh.matrixWorld));
-    const m = mesh.instanceMatrix.array, count = mesh.count;
-    let end = count;
-    // Walk only the tail. The projected half-axes include part.rise shear
-    // and collapsed damage slots. Stop at the first potentially visible box.
-    const limit = Math.max(0, count - 2048);
-    outer: while (end > limit) {
-      const i = (end - 1) * 16;
-      for (const { normal: { x, y, z }, constant } of frustum.planes) {
-        const center = x * m[i+12] + y * m[i+13] + z * m[i+14] + constant;
-        const reach = .5 * (Math.abs(x * m[i] + y * m[i+1] + z * m[i+2]) +
-          Math.abs(x * m[i+4] + y * m[i+5] + z * m[i+6]) +
-          Math.abs(x * m[i+8] + y * m[i+9] + z * m[i+10]));
-        if (center + reach < -.05) { end--; continue outer; }
-      }
-      break;
-    }
-    if (end === count) return;
-    mesh.count = end;
-    return () => { mesh.count = count; };
+    return draw.apply(frustum);
   });
+  return () => { unregister(); draw.dispose(); };
 }

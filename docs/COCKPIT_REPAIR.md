@@ -266,7 +266,9 @@ four sea tiles and 6,539 box instances. Three culls a whole instanced mesh
 using one bounding sphere. A single visible rail can keep thousands of
 offscreen pieces in the draw.
 
-The rear render now narrows two parts of the existing draws.
+The first optimization narrowed two parts of the existing draws. The water
+check remains in use. The box check now provides the fallback for the
+compact draw described below.
 
 - **Coastal water.** The shader maps grid rows onto local Z and adds waves
   in world Y. For each tile, bound the distance to each camera plane over
@@ -281,7 +283,7 @@ The rear render now narrows two parts of the existing draws.
   Stop at the first possible hit or after 2,048 slots per batch to bound
   CPU work. Glass, wet pavement and other shapes keep their normal draws.
 
-Both checks preserve instance order and keep gaps between visible slots.
+Both original checks preserve instance order and keep gaps between visible slots.
 They change only the submitted count and the water index range. They never
 rewrite buffers, alter waves, hide street models or switch levels of detail.
 The scope restores draw limits on return or exception. An explicit shadow
@@ -330,6 +332,74 @@ Reproduce the geometry and restoration checks from `frontend/` with
 Use the installed BRZ path below for the vehicle-specific tests. The water
 test checks omitted triangles at maximum swell across 48 projected views.
 The box checks cover raised rails, damage, same-size edits and cleanup.
+
+### Compact box draws for the BRZ rear camera
+
+The tail check above stops at the last rail that might be visible. At Harbor
+entry this kept 4,196 slots, even though only 69 boxes intersected the
+sensor frustum. The new check keeps the source batch intact for the main
+camera, picking, damage and repairs.
+
+For large opaque box batches, bound groups of 16 consecutive slots in the
+mesh's coordinate system. Keeping the authored order preserves the draw
+order of overlapping pieces. Rebuild the bounds when the matrix attribute,
+its version or the count changes. For each group intersecting the sensor
+frustum, check the individual boxes with the same projected half-axes and
+5 cm margin as the tail check. At entry only 336 boxes need that second test.
+
+A temporary child draws the selected transforms and colors through the same
+geometry and material. Its two reusable buffers hold 1,024 slots (76 KiB in
+total). Their contents stay current by checking the ordered slot IDs and
+both source attributes and versions. A changed selection uploads only the
+used prefix after the initial allocation. The original mesh's layer mask
+and child list are restored on success or failure. Cleanup disposes the
+child's instance buffers and leaves the shared resources with the source.
+
+The compact path covers batches of 2,048 to 16,384 boxes with standard
+float colors. Smaller batches, larger custom maps and views with more than
+1,024 hits retain the bounded tail scan. A full buffer never drops a
+visible instance. Explicit shadow refreshes and scene overrides still bypass
+both paths.
+
+The baseline was `d5f66ee`. Use the same loaded Harbor pose and target as
+above. For the same-frame control, disable the child, restore the source
+layers and apply the original tail count. Leave the existing water, driver
+and vehicle limits in place. Compare raw RGBA channels, then check the
+original instance attributes and layer mask after returning to the main
+view.
+
+| Per capture at Harbor entry | Tail check | Grouped check |
+| --- | ---: | ---: |
+| Box instances | 4,196 | 69 |
+| Box triangles | 50,352 | 828 |
+| All rear triangles | 65,550 | 16,026 |
+| Rear draws | 20 | 20 |
+| Main draws / triangles | 292 / 518,233 | 292 / 518,233 |
+| Main / rear street draws | 118 / 4 | 118 / 4 |
+
+In Chromium 158 with SwiftShader, all 36 parked pairs matched across
+6,635,520 float channels. There were no repeat uploads to the rear instance
+buffers in those pairs. After four warm-ups, the compact render finished
+first in all 32 pairs, including 16 where it ran first. Median nested render
+through synchronous readback was 225 ms for the tail check and 101 ms for
+the compact draw. This excludes the CPU visibility check. Host load varied
+substantially, so compare within pairs and avoid extrapolating to device FPS.
+
+For CPU validation, replay the 5,239 installed slot matrices at five X/Y/Z
+positions, with 24 headings in 15-degree increments per position. Use
+`[-57.19,1.21,-272.07]`, `[0,4,0]`, `[200,5,-265]`, `[100,3,210]` and
+`[-166,2,-35]`. For yaw `t` in radians, set pitch to `0.09 sin(3t)` and
+roll to `0.046 cos(t)`. Compare the selected slot order with a full scan of
+all transformed boxes without group rejection. All 120 selections matched,
+averaging 317 boxes with a maximum of 919. With Node 24 the median average
+CPU time over 17 warmed sweeps was 0.073 ms per capture for the tail check
+and 0.157 ms with grouping and copying. Both measured about 0.039 ms at the
+fixed entry pose. These CPU timings exclude GPU uploads and cold allocation.
+
+From `frontend/`, run `node --test tests/rear-scene-boxes.test.mjs tests/rear-view-mirror.test.mjs`
+with the installed BRZ path below. Tests cover same-count camera changes,
+group boundaries, damage and repair, transform and color edits, buffer reuse,
+dense fallback, interrupted capture, shadow refreshes and resource ownership.
 
 ## Open-world policy
 
