@@ -643,3 +643,14 @@
 .console-display[data-compact-missions=true] .mission-summary {padding:0;}
 .console-display[data-compact-missions=true] .mission-open small {display:none;}
 .hud-utilities[data-native-console=true] .utility-toggle {width:44px;height:44px;min-width:44px;min-height:44px;}
+
+/* Retain both physical dials within the existing compact radio footprint. */
+.utility-radio { container:radio-bank / inline-size; }
+@container radio-bank (max-width:202px) {
+  .hud-utilities .radio-transport > button[aria-label="Radio previous track"] { display:none; }
+}
+@container radio-bank (max-width:178px) {
+  .hud-utilities .radio-transport > button[aria-label="Radio next track"] { display:none; }
+  .hud-utilities .cockpit-radio[data-compact=true] .radio-display:has(.song-votes) { padding-right:88px; padding-bottom:24px; }
+  .hud-utilities .cockpit-radio[data-compact=true] .radio-display .song-votes { inset:auto auto 0 4px; }
+}

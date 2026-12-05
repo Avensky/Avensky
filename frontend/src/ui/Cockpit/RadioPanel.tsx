@@ -8,10 +8,9 @@ import {
   previousRadioTrack,
   radioStations,
   restartRadio,
-  setRadioVolume,
+  rateSong,
   setRadioPower,
   toggleRadio,
-  toggleRadioMute,
   tuneRadioStation,
   useRadioStore,
 } from "../../store/radio/radioStore";
@@ -20,7 +19,8 @@ import {
   startVehicleTelemetry,
   useVehicleTelemetryStore,
 } from "../../store/telemetry/vehicleTelemetryStore";
-import { RotaryKnob } from "./RotaryKnob";
+import { RadioDial } from "./RadioDial";
+import { useSocialStore } from "../../store/social/socialStore";
 import { useMomentaryFeedback } from "./useMomentaryFeedback";
 
 // Only a changed notice redraws this line; vehicle ticks do not redraw the radio.
@@ -69,6 +69,36 @@ const RadioStatus = memo(function RadioStatus({
     </small>
   );
 });
+function SongVotes({ summary = false }: { summary?: boolean }) {
+  const id = useRadioStore(s => s.credits?.id);
+  const powered = useRadioStore(s => s.powered);
+  const ratings = useSocialStore(s => s.view?.radio_ratings);
+  if (!id || !powered || !ratings) return null;
+  const item = ratings[id];
+  return <div className="song-votes">
+    <button type="button" aria-label="Heart song" title="Play more often" aria-pressed={item?.mine === 1}
+      onClick={() => void rateSong(1)}><RadioIcon name="heart" />{summary && (item?.hearts ?? 0)}</button>
+    <button type="button" aria-label="Dislike song" title="Play less often" aria-pressed={item?.mine === -1}
+      onClick={() => void rateSong(-1)}><RadioIcon name="dislike" />{summary && (item?.dislikes ?? 0)}</button>
+  </div>;
+}
+
+function ListenerTotals() {
+  const ratings = useSocialStore(s => s.view?.radio_ratings);
+  if (!ratings) return null;
+  const tracks = new Map(radioStations.flatMap(s => s.tracks.map(t => [t.id, t] as const)));
+  const rated = [...tracks.values()].filter(t => ratings[t.id]).sort((a,b) => ratings[b.id].hearts - ratings[a.id].hearts);
+  return <details className="radio-totals"><summary>Listener ratings</summary>
+    {rated.length === 0 && <small>No votes yet</small>}
+    {rated.map(t => <div key={t.id}><span>{t.title} · {t.artist}</span>
+      <span aria-label="Hearts">♥ {ratings[t.id].hearts}</span>
+      <span aria-label="Dislikes">↓ {ratings[t.id].dislikes}</span>
+      {ratings[t.id].mine !== 0 && <button type="button" aria-label={`Clear rating for ${t.title}`}
+        onClick={() => void rateSong(0, t.id)}>Clear {ratings[t.id].mine === 1 ? "heart" : "dislike"}</button>}
+    </div>)}
+  </details>;
+}
+
 export function RadioPanel({
   compact = false,
   singleRow = false,
@@ -111,6 +141,8 @@ export function RadioPanel({
       <button type="button" onClick={() => { file.current?.click(); closeStations(); }}>
         Local files
       </button>
+      <SongVotes summary />
+      <ListenerTotals />
       {radio.credits && (
         <small className="radio-credits">
           <a href={radio.credits.source} target="_blank" rel="noreferrer">{radio.credits.title} · {radio.credits.credit ?? radio.credits.artist}</a>
@@ -131,7 +163,7 @@ export function RadioPanel({
     <button type="button" className="radio-track-name" ref={sourceButton} aria-label="Radio source" aria-expanded={stationsOpen} aria-controls={stationsOpen ? stationMenuId : undefined} title={radio.station} onClick={() => setStationsOpen(open => !open)}>{radio.powered ? <RadioStatus fallback={radio.title || radio.station} /> : 'RADIO OFF'}</button>
     <button type="button" aria-label="Radio play or pause" aria-pressed={radio.playing} disabled={!radio.powered} onClick={() => void toggleRadio()}><RadioIcon name={radio.playing ? 'pause' : 'play'} /></button>
     <button type="button" aria-label="Radio next track" disabled={!radio.powered || radio.trackCount < 2} onClick={() => void nextRadioTrack()}><RadioIcon name="next" /></button>
-    <div className="radio-volume-dial"><RotaryKnob label="Radio volume" disabled={!radio.powered} min={0} max={20} value={Math.round(radio.volume * 20)} readout={String(Math.round(radio.volume * 100))} onChange={v => setRadioVolume(v / 20)} action="Radio mute" actionText={radio.muted ? '×' : '♪'} active={radio.muted} onAction={toggleRadioMute} /></div>
+    <div className="radio-volume-dial"><RadioDial kind="volume" /></div>
     {onMissionsToggle && <button type="button" aria-label="Toggle missions" aria-expanded={missionsOpen} title="Missions" onClick={onMissionsToggle}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M6 21V3m0 1h12l-3 5 3 5H6" /></svg></button>}
     {onMinimize && <button type="button" aria-label="Minimize radio" aria-expanded="true" onClick={onMinimize}>−</button>}
     {stationMenu}
@@ -149,6 +181,7 @@ export function RadioPanel({
         <strong>
           {radio.powered ? radio.title || radio.station : "RADIO OFF"}
         </strong>
+        <SongVotes summary={!compact} />
         {radio.powered && <RadioStatus fallback={radio.artist || radio.station} />}
         <button
           type="button"
@@ -203,6 +236,7 @@ export function RadioPanel({
       </div>
       {transportVisible && (
         <div className="radio-transport">
+          <div className="radio-volume-dial radio-track-dial"><RadioDial kind="track" /></div>
           <button
             type="button"
             aria-label="Radio previous track"
@@ -251,19 +285,7 @@ export function RadioPanel({
             <RadioIcon name="source" />
           </button>
           <div className="radio-volume-dial">
-            <RotaryKnob
-              label="Radio volume"
-              disabled={!radio.powered}
-              min={0}
-              max={20}
-              value={Math.round(radio.volume * 20)}
-              readout={String(Math.round(radio.volume * 100))}
-              onChange={(v) => setRadioVolume(v / 20)}
-              action="Radio mute"
-              actionText={radio.muted ? "×" : "♪"}
-              active={radio.muted}
-              onAction={toggleRadioMute}
-            />
+            <RadioDial kind="volume" />
           </div>
         </div>
       )}

@@ -8,6 +8,7 @@ import { bindCockpitTarget, useDriverCockpit } from "../../vehicles/cockpit/cock
 import { useCockpitState } from "./useCockpitState";
 import { WIPER_MODES } from "./wiperMode";
 import { useCockpitView } from "./cockpitView";
+import { RadioDial } from "./RadioDial";
 import { CenterConsoleDisplay } from "./CenterConsoleDisplay";
 import { CockpitAction } from "./CockpitAction";
 import "./worldCockpit.css";
@@ -18,6 +19,8 @@ const lightsTarget = bindCockpitTarget.bind(null, "lights");
 const wipersTarget = bindCockpitTarget.bind(null, "wipers");
 const cruiseTarget = bindCockpitTarget.bind(null, "cruise");
 const instrumentsTarget = bindCockpitTarget.bind(null, "instruments");
+const tuneTarget = bindCockpitTarget.bind(null, "tuneDial");
+const volumeTarget = bindCockpitTarget.bind(null, "volumeDial");
 const consoleTarget = bindCockpitTarget.bind(null, "console");
 const racingGaugesTarget = bindCockpitTarget.bind(null, "racingGauges");
 
@@ -62,6 +65,12 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
     {groups.gauges && instruments && targets.instruments && <div ref={instrumentsTarget} className="world-cockpit-target world-cockpit-instruments">
       <CockpitAction aria-label="Open instrument and center console settings"
         onActivate={() => useUIStore.getState().openCockpit("brightness")} />
+    </div>}
+    {centerConsole && hasConsole && targets.tuneDial && <div ref={tuneTarget} className="world-cockpit-target">
+      <RadioDial kind="track" native />
+    </div>}
+    {centerConsole && hasConsole && targets.volumeDial && <div ref={volumeTarget} className="world-cockpit-target">
+      <RadioDial kind="volume" native />
     </div>}
     {centerConsole && hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
       <CenterConsoleDisplay />

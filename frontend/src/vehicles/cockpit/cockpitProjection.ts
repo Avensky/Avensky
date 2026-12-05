@@ -1,17 +1,17 @@
 import { create } from "zustand";
 import { Vector3, Vector4, type Camera, type Object3D } from "three";
 
-export type CockpitTarget = "wheel" | "lights" | "wipers" | "cruise" | "instruments" | "console" | "racingGauges";
+export type CockpitTarget = "wheel" | "lights" | "wipers" | "cruise" | "instruments" | "console" | "tuneDial" | "volumeDial" | "racingGauges";
 export type CockpitRect = { x: number; y: number; width: number; height: number; visible: boolean;
   /** Exact projected native face, mapped from the element's local rectangle. */
   transform?: string;
   /** Clip interaction without changing the physical center or gesture bounds. */
   clipPath?: string };
 export type CockpitCapabilities = { wheel: boolean; instruments: boolean; stalks: boolean; console: boolean };
-const targetNames = ["wheel", "lights", "wipers", "cruise", "instruments", "console", "racingGauges"] as const;
+const targetNames = ["wheel", "lights", "wipers", "cruise", "instruments", "console", "tuneDial", "volumeDial", "racingGauges"] as const;
 type TargetVisibility = Record<CockpitTarget, boolean>;
 const noTargets: TargetVisibility = { wheel: false, lights: false, wipers: false, cruise: false,
-  instruments: false, console: false, racingGauges: false };
+  instruments: false, console: false, tuneDial: false, volumeDial: false, racingGauges: false };
 const noCapabilities: CockpitCapabilities = { wheel: false, instruments: false, stalks: false, console: false };
 type Readiness = CockpitCapabilities & { player: string | null; active: boolean;
   /** Native screen is large enough for independent invisible tab targets. */

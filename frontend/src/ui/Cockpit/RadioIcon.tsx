@@ -1,4 +1,6 @@
 type Transport =
+  | "heart"
+  | "dislike"
   | "previous"
   | "next"
   | "play"
@@ -20,7 +22,11 @@ export function RadioIcon({ name }: { name: Transport }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {name === "previous" ? (
+      {name === "heart" ? (
+        <path d="M12 21 3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z" />
+      ) : name === "dislike" ? (
+        <path d="M17 4H6Q4 4 4 6L2 13Q2 15 4 15H9L8 20Q8 23 11 21L17 14ZM17 4H22V14H17Z" />
+      ) : name === "previous" ? (
         <>
           <path d="M5 5v14" />
           <path d="m19 5-11 7 11 7Z" fill="currentColor" />

@@ -17,3 +17,7 @@ The social document stores one Harbor registry with per-career histories, an ind
 A harbor_contact request carries career, revision, resident and intent. The server verifies the connected profile’s selected career and computes affinity from equipped personality. The reply contains the new personal view and outcome. An ordinary turn refreshes only the sender. Shared decisions publish new personalized views. No relationship owns the NPC’s quest lock.
 
 Wall-clock deadlines project into the next view or contact turn, including after a restart. The first subsequent eligible invitation can replace an expired index entry. No scan of other residents or offline simulation tick is required. The existing database still serializes the whole social document on writes and enforces its 8 MiB budget. This is a four-contact pilot for one Harbor per server, not a population-scale persistence benchmark.
+
+## Radio ratings
+
+The existing social transaction stores one radio vote per profile and catalog song. The connected profile owns the vote across its characters. The radio_rate command accepts a track ID and a vote of 1 (heart), -1 (dislike), or 0 (clear). Personalized snapshots contain the listener’s choice and aggregate counts only. Existing saves default to no ratings. The server allowlist in radio_tracks.txt must match the unique IDs in frontend/src/store/radio/stations.json. Run the frontend radio-rotation test when changing the catalog and the Rust radio_ratings test for persistence and isolation.

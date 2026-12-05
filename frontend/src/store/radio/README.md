@@ -13,3 +13,9 @@ See [all state owners](../README.md) and the [project guide](../../../../docs/PR
 ## Update frequency by store
 
 - [useRadioStore](radioStore.README.md)
+
+## Dashboard ratings and dials
+
+On the detailed native RADIO screen and expanded cockpit panel, the heart and dislike controls toggle a profile vote. Radio source → Listener ratings lists all rated catalog songs and lets the listener undo a vote, even after the song leaves rotation. Local files never enter this list. The current song keeps playing after a rating. Other listeners’ votes affect only the totals.
+
+A heart gets a bonus play when at least three eligible songs remain and some are unhearted. The shuffle avoids consecutive copies and favors another artist. Disliked songs sit out future shuffles unless the entire station is disliked. Turning the left dial skips in either direction even after three seconds. The right dial changes volume by five percentage points, stopping at the limits. Both accept circular motion, vertical drags from the center, wheel and arrow keys, with brief vibration on supported devices. The physical screen keeps its existing NAV, RADIO and CAR regions. Smaller screens still open the full cockpit controls.

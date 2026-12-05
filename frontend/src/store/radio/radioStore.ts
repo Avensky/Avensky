@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { useInputStore } from "../input/inputStore";
 import { PlayerFlags } from "../input/protocol/inputMasks";
+import { useSocialStore } from "../social/socialStore";
+import { songRotation, type Rating } from "./rotation";
 import stations from "./stations.json";
 
 export const radioStations = stations;
@@ -75,22 +77,60 @@ let audio: HTMLAudioElement | null = null,
   queue: QueueTrack[] = [],
   activeStation: Station | null = null,
   playAttempt = 0;
+// One bounded rewind across a shuffle boundary. Returning forward reuses
+// the already chosen next track instead of rolling the shuffle again.
+const priorRound = new Map<string, QueueTrack[]>();
+const nextRound = new Map<string, QueueTrack[]>();
+
 const rotations = new Map<string, { tracks: QueueTrack[]; index: number }>();
 
 function rotation(tracks: StationTrack[], previous?: StationTrack) {
-  const remaining = [...tracks];
-  const ordered: QueueTrack[] = [];
-  while (remaining.length) {
-    const eligible = remaining.filter(track => track.artist !== previous?.artist);
-    const alternatives = remaining.filter(track => track.id !== previous?.id);
-    const pool = eligible.length ? eligible : alternatives.length ? alternatives : remaining;
-    const track = pool[Math.floor(Math.random() * pool.length)];
-    remaining.splice(remaining.indexOf(track), 1);
-    ordered.push({ broadcast: track });
-    previous = track;
-  }
-  return ordered;
+  return songRotation(tracks, useSocialStore.getState().view?.radio_ratings ?? {}, previous)
+    .map(broadcast => ({ broadcast }));
 }
+
+export function currentRating(id?: string) {
+  return id ? useSocialStore.getState().view?.radio_ratings?.[id] : undefined;
+}
+
+export async function rateSong(vote: Rating["mine"], track = useRadioStore.getState().credits?.id) {
+  const profile = useSocialStore.getState().view?.profile?.id;
+  if (!track || !profile || !useRadioStore.getState().powered) return;
+  const choice = currentRating(track)?.mine === vote ? 0 : vote;
+  try {
+    const { requestSocial } = await import("../../net/socialClient");
+    if (useSocialStore.getState().view?.profile?.id !== profile) return;
+    await requestSocial("radio_rate", { track, vote: choice });
+  } catch {
+    if (useSocialStore.getState().view?.profile?.id === profile) reportAudio("RATING NOT SAVED");
+  }
+}
+
+// Keep the current song uninterrupted. Rebuild future rotations from the
+// listener's own votes only, without reacting to community count updates.
+useSocialStore.subscribe(({ view }, old) => {
+  const before = old.view?.radio_ratings, after = view?.radio_ratings;
+  const changed = view?.profile?.id !== old.view?.profile?.id;
+  if (!changed && before === after) return;
+  for (const station of radioStations) {
+    if (!changed && !station.tracks.some(t => (before?.[t.id]?.mine ?? 0) !== (after?.[t.id]?.mine ?? 0))) continue;
+    rotations.delete(station.id);
+    priorRound.delete(station.id);
+    nextRound.delete(station.id);
+    if (activeStation?.id !== station.id) continue;
+    const { trackIndex, credits } = useRadioStore.getState();
+    if (!credits) continue;
+    const rest = rotation(station.tracks, credits);
+    const duplicate = rest.findIndex(t => "broadcast" in t && t.broadcast.id === credits.id);
+    if (duplicate >= 0) rest.splice(duplicate, 1);
+    // Bound rewind history even when every song gets rated.
+    const start = changed ? trackIndex : Math.max(0, trackIndex - station.tracks.length);
+    queue = [...queue.slice(start, trackIndex + 1), ...rest];
+    const index = trackIndex - start;
+    rotations.set(station.id, { tracks: queue, index });
+    useRadioStore.setState({ trackCount: queue.length, trackIndex: index });
+  }
+});
 
 function playing(value: boolean) {
   // A late media event must never re-enable the RADIO flag after power-off.
@@ -246,7 +286,9 @@ export async function loadRadioFile(file: File) {
 async function advanceRadioTrack() {
   const { trackIndex, credits } = useRadioStore.getState();
   if (activeStation && trackIndex + 1 >= queue.length) {
-    queue = rotation(activeStation.tracks, credits ?? undefined);
+    priorRound.set(activeStation.id, queue);
+    queue = nextRound.get(activeStation.id) ?? rotation(activeStation.tracks, credits ?? undefined);
+    nextRound.delete(activeStation.id);
     await selectTrack(0);
   } else {
     await selectTrack(trackIndex + 1);
@@ -265,6 +307,23 @@ export function restartRadio() {
     }
   }
 }
+// A dial tick always means a track change. The previous button keeps its
+// familiar replay-after-three-seconds behavior.
+export function turnTrack(direction: number) {
+  if (!useRadioStore.getState().powered || queue.length < 2) return;
+  if (direction > 0) void nextRadioTrack();
+  else {
+    const index = useRadioStore.getState().trackIndex;
+    const previous = activeStation && priorRound.get(activeStation.id);
+    if (index === 0 && previous && activeStation) {
+      nextRound.set(activeStation.id, queue);
+      priorRound.delete(activeStation.id);
+      queue = previous;
+    }
+    void selectTrack(index - 1);
+  }
+}
+
 export async function previousRadioTrack() {
   if (!useRadioStore.getState().powered) return;
   if ((audio?.currentTime ?? 0) > 3 || queue.length < 2) restartRadio();
