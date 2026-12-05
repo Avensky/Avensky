@@ -926,6 +926,7 @@ mod tests {
             trail: Default::default(),
             tires: Default::default(),
             delivery_pallet: false,
+            freight: None,
                 ram:crate::ram::RamState::default(),team:"red".into(),            body: handle, config: BRZ, throttle: 0.0, steer: 0.0, brake: 0.0, handbrake: 0.0,
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,
             steer_angle: 0.0, steer_rate: 0.0, steering: SteeringState::default(),

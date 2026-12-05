@@ -1367,6 +1367,7 @@ impl PhysicsWorld {
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
                 tires: Default::default(),
                 delivery_pallet: false,
+                freight: None,
                 ram:crate::ram::RamState::default(),team:team.into(),
                 body: handle,
                 config,
@@ -1562,6 +1563,7 @@ impl PhysicsWorld {
         vehicle.ram.cancel();
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
+        vehicle.freight = None; // Replacing a chassis ends its work ticket.
         vehicle.config = config;
         if transfer.is_some() {
             vehicle.water_lift = [0.; 4];
@@ -1699,6 +1701,9 @@ impl PhysicsWorld {
             if self.vehicle_health.get(player).is_some_and(|h|h.defeated){continue;}
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);
+            if let Some(job) = vehicle.freight.as_mut().filter(|job| job.loaded) {
+                job.track(&self.bodies[vehicle.body], grounded && vehicle.tires.request.is_none(), dt);
+            }
             let forward_speed=self.bodies.get(vehicle.body).map(|b|(b.rotation().inverse()*b.linvel()).z).unwrap_or(-1.0);
             vehicle.ram.blocked=if !vehicle.config.tracked {"TANK ONLY"}
                 else if vehicle.ram.stun_remaining>0.0 {"STUNNED"}

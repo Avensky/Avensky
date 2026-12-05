@@ -6,6 +6,7 @@ import { useWorldStore } from "../../store/world/worldStore";
 import { useMotionView } from "../../store/session/networkViews";
 import { useMapTelemetryStore } from "../../store/telemetry";
 import { startVehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
+import { DispatchMarkers } from "./DispatchMap";
 import { harborRoads, isHarbor } from "./harborChartGeometry";
 import { useSurvey, personalChart } from "./surveyedCells";
 import type { DebugAabbBox } from "../../store/session/networkStore";
@@ -32,6 +33,7 @@ export function SurveyMap() {
   const mask = useId().replaceAll(":", ""),
     harbor = isHarbor(map?.map_id) ? map?.authored_layout : undefined;
   const closed = useMotionView(s => roadClosures(map?.authored_layout, s.snapshot));
+  const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
   const graph = liveDrivingMap(map, closed, x, z);
   const lanes = useMemo(() => graph?.lanes.filter(l => l.mode === "road")
     .map(l => `M${l.start.x} ${l.start.z}L${l.end.x} ${l.end.z}`).join(""), [graph]);
@@ -161,6 +163,7 @@ export function SurveyMap() {
                 </text>
               </g>
             ))}
+          {dispatch && <DispatchMarkers centerX={0} centerZ={0} range={Math.max(...view.split(" ").slice(2).map(Number))} circular={false} survey />}
           {x !== null && z !== null && (
             <circle cx={x} cy={z} r="4" fill="#70f5cc">
               <title>Your vehicle</title>

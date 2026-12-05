@@ -17,6 +17,7 @@ import { AuthoredWorld } from "./AuthoredWorld";
 
 import { WorldAtmosphere } from "./WorldAtmosphere";
 import { TireSpray } from "./TireSpray";
+import { TowYardScene } from "./TowYardScene";
 
 export function CityScene() {
   const flash = useRef(new StormFlash());
@@ -32,6 +33,8 @@ export function CityScene() {
     <group name="city-scene">
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
       {map && <TireSpray key={map.map_id} />}
+      {map?.map_id === "harbor_loop" && map.land_tornado && settings.environmentMode !== "hidden" &&
+        map.authored_layout?.objects.some(o => o.id === "tow-yard-apron") && <TowYardScene/>}
       {map?.chunks.map((chunk) => {
         const key = chunkKey(chunk.x, chunk.z);
         const mode = settings.chunkOverrides[key] ?? (settings.harborArrival && map.map_id === "harbor_gate" && settings.environmentMode === "collider" ? "glb" : settings.environmentMode);

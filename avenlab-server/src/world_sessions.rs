@@ -34,6 +34,7 @@ pub struct WorldRuntime {
     completion_captured: bool,
     harbor_intel: crate::harbor::HarborIntel,
     hub: Option<crate::hub::Hub>,
+    pub(crate) yard: crate::server::yard::Service,
 }
 impl WorldRuntime {
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
@@ -50,7 +51,7 @@ impl WorldRuntime {
     }
     pub fn from_parts(game: SharedGameState, physics: PhysicsWorld) -> Self {
         Self { game, physics, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
-            harbor_intel: Default::default(), hub: None }
+            harbor_intel: Default::default(), hub: None, yard: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
@@ -83,6 +84,7 @@ impl WorldRuntime {
     }
     pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
         if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
+        if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
         let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
         if !entity.vehicle_id.as_deref().is_some_and(crate::hub::supports_vehicle) {
@@ -189,6 +191,7 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
+        self.yard.cancel_countdown(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
@@ -201,6 +204,7 @@ impl WorldRuntime {
         if !self.game.entities.contains_key(old)||!self.physics.vehicles.contains_key(old){return false;}
         self.leave(new); // Release the temporary admission entity, not the leased body.
         if !self.physics.reassign_player(old,new){return false;}
+        self.yard.resume(old, new);
         if let Some(hub) = &mut self.hub { hub.resume(old, new); }
         self.round_players.remove(old); // the resumed driver now has the replacement connection ID
         let mut entity=self.game.entities.remove(old).unwrap();entity.id=new.into();entity.last_packet=None;
@@ -208,6 +212,7 @@ impl WorldRuntime {
         self.game.register_client(new.into(),connection.tx.clone(),connection.frame.clone(),connection.input.clone());true
     }
     pub fn leave(&mut self, id: &str) {
+        self.yard.remove(id);
         if let Some(hub) = &mut self.hub { hub.remove(id); }
         self.harbor_intel.forget_connection(id);
         if self.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Running){self.capture_round_player(id);}
@@ -308,6 +313,7 @@ impl WorldRuntime {
         self.physics.move_drawbridges(self.game.tick as u64 + 1);
         // A live map replacement and a late join must see the same wave phase.
         self.physics.simulation_time_s = self.game.tick as f64 / crate::physics::SIMULATION_HZ;
+        self.service_yard();
         self.physics.step(SIMULATION_DT);
         self.service_roadside();
         if let Some(hub) = &mut self.hub {

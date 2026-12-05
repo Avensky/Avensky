@@ -1,3 +1,8 @@
+import { yardBearing } from "../../navigation/dispatchDestination";
+import { useHubStore } from "../../game/hub/hubStore";
+import { useReverseGuide } from "../../game/hub/useReverseGuide";
+import { useDispatchStore } from "../../store/missions/dispatchStore";
+import { dispatchGuide } from "../../store/missions/dispatchModel";
 import { useMotionView } from "../../store/session/networkViews";
 import { useUIStore } from "../../store/menus";
 import { useMissionRadioStore } from "../../store/missions";
@@ -33,15 +38,23 @@ export function MissionApps() {
     returnFocus = null;
     if (sameEntry && useUIStore.getState().overlay === null) opener.current?.focus({ preventScroll: true });
   }, []);
-  const title = objective ?? harbor?.title ?? mission?.title ?? "Free drive";
-  const instruction = objective ? "Open Mission Log for the objective" : harbor?.objective ?? mission?.objective;
-  const update = bulletin ? `${bulletin.kind === "complete" ? "Completed" : "Update"} · ${bulletin.title}` : null;
-  return <ul {...pressOwner} className="mission-apps mission-summary" aria-label="Mission list" data-update={Boolean(bulletin)}>
+  const board = useDispatchStore(s => s.board);
+  const dock = useReverseGuide();
+  const guide = dock ?? (board && dispatchGuide(board));
+  const player = useNetworkStore(s => s.playerId);
+  const bearing = useHubStore(s => {
+    const actor = s.actors[player], yard = board?.yard;
+    return yard?.held && !yard.can_reclaim && actor ? yardBearing(actor.feet, actor.yaw, [yard.x, 0, yard.z]) : null;
+  });
+  const title = objective ?? guide?.title ?? harbor?.title ?? mission?.title ?? "Free drive";
+  const instruction = objective ? "Open Mission Log for the objective" : bearing ?? guide?.instruction ?? harbor?.objective ?? mission?.objective;
+  const update = bulletin && !dock ? `${bulletin.kind === "complete" ? "Completed" : "Update"} · ${bulletin.title}` : null;
+  return <ul {...pressOwner} className="mission-apps mission-summary" aria-label="Mission list" data-update={Boolean(update)}>
     <li><GameButton ref={opener} variant="custom" className="mission-open" aria-label={`Open Mission Log · ${title}`} title={instruction ?? title}
       onPress={() => { returnFocus = compactEntryKey(); useUIStore.getState().setOverlay("missions"); }}>
       <span><strong role={update ? "status" : undefined} title={bulletin?.message}>{update ?? title}</strong>{instruction && <small>{instruction}</small>}</span><ControlGlyph keyboard="L" />
     </GameButton></li>
-    {bulletin && <li className="mission-compact-update">
+    {bulletin && update && <li className="mission-compact-update">
       <GameButton variant="custom" className="mission-dismiss" aria-label="Dismiss mission update" title="Dismiss this update; keep progress and history"
         onPointerDownCapture={() => { noticePress.current = bulletin.id; }} onPointerCancel={() => { noticePress.current = null; }}
         onPress={event => {

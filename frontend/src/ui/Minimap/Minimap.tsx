@@ -4,6 +4,7 @@ import { locateLane } from "../../navigation/lanes/laneRoute";
 import { linePoints } from "../../navigation/lanes/lanePilot";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
+import { DispatchMarkers, DispatchReadout, YardNavigation } from "./DispatchMap";
 import { HarborChart } from "./HarborChart";
 import { harborRoads, isHarbor } from "./harborChartGeometry";
 import {MapPlayerMarkers} from "./MapPlayerMarkers";
@@ -121,6 +122,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const objective = useNavigationStore((s) => s.mission?.target);
   const modern = usePreferencesStore(s => s.hudGroups.futuristic);
   const gate=map?.map_id==="harbor_gate";
+  const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
   const layout=map?.authored_layout;
   const closed=useMotionView(s=>roadClosures(layout,s.snapshot));
@@ -289,6 +291,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               />
             </g>
           )}
+          {dispatch && <DispatchMarkers centerX={px} centerZ={pz} range={range} circular={circular} />}
           {x !== null && z !== null && <MapPlayerMarkers x={x} z={z} centerX={px} centerZ={pz} range={range} circular={circular}/> }
           {x !== null && z !== null && (
             <g
@@ -304,10 +307,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           )}
         </svg>
         <span className="map-north">N</span>
-        <MissionReadout />
+        {dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />}
       </div>
       {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
       <div className="gps-controls">
+        {dispatch && !circular && <YardNavigation />}
         {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}

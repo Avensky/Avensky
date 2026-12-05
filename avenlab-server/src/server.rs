@@ -597,6 +597,7 @@ impl Server {
             return Err("The connection closed.".into());
         }
         // Chat does not serialize profiles, republish social views or touch physics.
+        if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
         if action == "roadside" {
             let runtime = self.runtime(player).await?;
             let mut room = runtime.lock().await;
@@ -883,6 +884,9 @@ mod staging_sign_in;
 mod matches;
 mod revival;
 mod rescue_rewards;
+pub(crate) mod freight;
+pub(crate) mod yard;
+mod dispatch;
 mod guard;
 mod support;
 mod chat;
