@@ -139,6 +139,39 @@ uploads on a synthetic instrument surface. Style assignments count setter
 calls. The browser may combine them. This measures work in isolation and
 does not establish phone frame time, graphics memory bandwidth or FPS.
 
+### Gauge projection during head turns
+
+Compare the same replay against `f76cf3f` with the script from this revision.
+The added mirror sweep turns the camera through ±1.4 radians and returns
+to center. Both runs used Chromium 158.0.8127.0 with SwiftShader at
+844 × 390, low-end device mode and one raster thread. Each row covers
+180 simulated frames. The counts cover only the instrument detail pass.
+
+| Camera motion | Corners projected | Point transforms | Matrix products | Visible faces across frames |
+| --- | ---: | ---: | ---: | ---: |
+| Head turn | 2,880 → 2,541 | 8,640 → 2,541 | 180 → 360 | 554 → 554 |
+| Mirror sweep | 2,880 → 2,040 | 8,640 → 2,040 | 180 → 360 | 309 → 309 |
+
+All 720 face checks still run on each sweep. One extra matrix product per
+changed pose combines the lens with the camera pose relative to the car.
+Each corner then needs a single point transform. A pod can stop at the
+first clipped corner and cache that hidden result. The cluster still
+measures all four corners when clipped or covered by a HUD control so the
+290/320 pixel thresholds select the same artwork on return. Touch targets
+continue to use their full projections.
+
+Across cruise, steering, head turns, mirror turns and close-up analog
+view, the sampled cluster images, rounded corner hashes and visible
+counts matched. Submitted corners stayed within 0.000001 CSS pixel of
+independent projection. Reading the serialized CSS back from Chromium
+gave the same worst errors in both runs, below 0.018 pixel for the
+original four cases and 0.066 pixel for the wider sweep.
+
+The head turn still assigned 1,674 placement styles and uploaded the
+cluster texture 12 times. The mirror sweep assigned 947 styles and
+uploaded it 44 times. These counts isolate the remaining work. They
+do not measure browser layout, mirror draw calls or physical phone FPS.
+
 ### Mirror refresh and visibility
 
 Each original side glass uses its own rear-facing lane camera. A projected

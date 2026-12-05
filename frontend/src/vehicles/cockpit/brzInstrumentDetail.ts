@@ -1,5 +1,5 @@
 import { Matrix4, type Camera, type Object3D, type Vector3 } from "three";
-import { cockpitBlockerRevision, projectCockpitPanel, type CockpitRect } from "./cockpitProjection";
+import { cockpitBlockerRevision, projectInstrumentGlass, type CockpitRect } from "./cockpitProjection";
 import { brzWheelLift } from "./brzWheelFit";
 
 type Face = { canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
@@ -61,6 +61,7 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
   const dial = cluster && glass(cluster, clusterGlass);
   const pods = gauges.map(face => glass(face, podGlass));
   const relative = new Matrix4(), previous = new Matrix4(), lens = new Matrix4();
+  const clipFromModel = new Matrix4();
   let width = 0, height = 0, blockers = -1, compact = true;
   return {
     project(model: Object3D, camera: Camera, size: { width: number; height: number },
@@ -77,15 +78,16 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
       if (changed) {
         width = size.width; height = size.height; blockers = revision;
         previous.copy(relative); lens.copy(camera.projectionMatrix);
+        clipFromModel.multiplyMatrices(lens, relative);
       }
       if (dial && (changed || !dial.panel)) {
-        dial.panel = projectCockpitPanel(model, camera, dial.corners, size);
+        dial.panel = projectInstrumentGlass(clipFromModel, dial.corners, size, "cluster");
         // Hysteresis keeps road movement from switching the scale artwork.
         if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
       }
       for (const pod of pods) {
         if (!showPods) pod.panel = undefined;
-        else if (changed || !pod.panel) pod.panel = projectCockpitPanel(model, camera, pod.corners, size);
+        else if (changed || !pod.panel) pod.panel = projectInstrumentGlass(clipFromModel, pod.corners, size, "pod");
       }
       return compact;
     },
