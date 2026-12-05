@@ -2,7 +2,7 @@
 
 Import the public API from `store/radio/index.ts`; internal modules use concrete sibling imports to avoid cycles.
 
-`radioStore.ts` owns one local Audio element, a bounded 100-file queue, playback, volume, mute and power. `ui/Cockpit/RadioPanel.tsx` renders the same owner in the driving HUD and cockpit page.
+`radioStore.ts` owns a primary Audio element with one temporary incoming deck during station transitions, a bounded 100-file queue, playback, volume, mute and power. `ui/Cockpit/RadioPanel.tsx` renders the same owner in the driving HUD and cockpit page.
 
 `setRadioPower(false)` pauses playback, invalidates pending play promises, clears the RADIO input flag and saves power-off locally. It keeps the playlist, current position, volume and mute setting. Explicit power-on resumes the selected source; source selection while off prepares a queue without starting it. Media events cannot restore power. Play/pause and mute remain separate actions.
 

@@ -14,6 +14,8 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     Audio: class {
       constructor() { element = this; this.paused = true; }
       async play() { this.paused = false; this.onplay?.(); }
+      removeAttribute() { this.src = ""; }
+      load() {}
       pause() { this.paused = true; this.onpause?.(); }
     },
   };
@@ -79,10 +81,66 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     assert.equal(requests.length, 4);
     await api.tuneRadioStation(station.id, station.tracks[1].id);
     assert.equal(state().credits.id, station.tracks[1].id);
-    await api.tuneRadioStation(station.id, last.id);
+    await api.tuneRadioStation(station.id, "missing-track");
     assert.equal(state().credits.id, station.tracks[1].id);
-    await api.nextRadioTrack();
+    const skip = api.nextRadioTrack();
+    if (requests.length > 4) reply(4);
+    await skip;
     assert.notEqual(state().credits.id, station.tracks[1].id);
+
+    const assigned = api.radioStations.filter(s => s !== discovery)
+      .flatMap(s => s.tracks.filter(t => t.id.startsWith("review-")).map(t => t.id));
+    assert.deepEqual(assigned.sort(), discovery.tracks.map(t => t.id).sort());
+    assert.equal(new Set(api.radioStations.flatMap(s => s.tracks.map(t => t.id))).size, 958);
+    const perreo = api.radioStations.find(s => s.id === "perreo");
+    const clip = perreo.tracks.find(t => t.title === "Velvet Perreo");
+    const tune = api.tuneRadioStation(perreo.id, clip.id);
+    assert.match(requests.at(-1).url, /radio-review/);
+    reply(requests.length - 1);
+    await tune;
+    assert.equal(state().stationId, "perreo");
+    assert.equal(state().credits.id, clip.id);
+    assert.equal(localStorage.getItem("avensky.radio.review896.v1.driver"), "895");
+
+    const start = api.tuneRadioStation(discovery.id, last.id);
+    reply(requests.length - 1);
+    await start;
+    const old = element;
+    old.duration = 45;
+    old.currentTime = 37;
+    old.ontimeupdate();
+    const count = requests.length;
+    reply(count - 1);
+    await new Promise(r => setTimeout(r, 10));
+    assert.notEqual(element, old);
+    assert.equal(element.paused, true);
+    old.currentTime = 42;
+    old.ontimeupdate();
+    await Promise.resolve();
+    old.currentTime = 43.5;
+    await new Promise(r => setTimeout(r, 60));
+    assert.ok(Math.abs(old.volume - Math.SQRT1_2 * .6) < .001);
+    assert.ok(Math.abs(element.volume - old.volume) < .001);
+    api.toggleRadioMute();
+    assert.equal(element.volume + old.volume, 0);
+    api.toggleRadioMute();
+    old.ended = old.paused = true;
+    old.onpause();
+    old.onended();
+    assert.equal(state().credits.id, discovery.tracks[0].id);
+    assert.equal(state().playing, true);
+    assert.equal(requests.length, count);
+    assert.equal(element.volume, .6);
+    const live = element;
+    live.duration = 45;
+    live.currentTime = 43;
+    live.ontimeupdate();
+    reply(requests.length - 1);
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(element.paused, false);
+    await api.setRadioPower(false);
+    assert.ok(element.paused && live.paused);
+    assert.equal(element.src, "");
   } finally {
     await server?.close();
     dom.window.close();

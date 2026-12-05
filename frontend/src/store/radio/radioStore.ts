@@ -5,17 +5,27 @@ import { useSocialStore } from "../social/socialStore";
 import { songRotation, type Rating } from "./rotation";
 import stations from "./stations.json";
 import { assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { REVIEW_ID, REVIEW_KEY, reviewIndex, reviewTracks } from "./review";
+import { REVIEW_ID, REVIEW_KEY, reviewIndex, reviewTracks, isPreview, previewStation } from "./review";
 
+import { crossfade, type Deck } from "./crossfade";
 import { broadcastMix } from "./broadcastMix";
 
 // Share the existing licensed instrumental files, with an independent rotation.
-export const radioStations = [...stations, {
+export const radioStations = [...stations.map(s => ({ ...s, tracks: [...s.tracks] })), {
   id: "soft-landing", name: "Soft Landing", label: "Advice",
   tracks: stations.filter(s => s.id === "velvet" || s.id === "open-line").flatMap(s => s.tracks),
 }];
 if (stagingAssetsEnabled && import.meta.env.MODE === "staging") {
-  radioStations.push({ id: REVIEW_ID, name: "Discovery 896", label: "Review 896", tracks: reviewTracks() });
+  const previews = reviewTracks();
+  radioStations.push(
+    { id: "global-dance", name: "Global Dance", label: "Global dance", tracks: [] },
+    { id: "after-hours", name: "After Hours", label: "After hours", tracks: [] },
+  );
+  for (const track of previews) {
+    const id = previewStation(track);
+    radioStations.find(s => s.id === id)?.tracks.push(track);
+  }
+  radioStations.push({ id: REVIEW_ID, name: "Discovery 896", label: "Review 896", tracks: previews });
 }
 type Station = typeof radioStations[number];
 type StationTrack = Station["tracks"][number];
@@ -97,15 +107,18 @@ const rotations = new Map<string, { tracks: QueueTrack[]; index: number }>();
 
 let held = false;
 let musicGain = 1;
+const blend = crossfade(() => {
+  const state = useRadioStore.getState();
+  return state.muted ? 0 : state.volume * musicGain;
+});
 function applyVolume(gain = musicGain) {
   musicGain = gain;
-  const state = useRadioStore.getState();
-  if (audio) audio.volume = state.muted ? 0 : state.volume * gain;
+  if (audio) blend.apply(audio);
 }
 const mix = broadcastMix(applyVolume, pause => {
   if (!audio || held === pause || !useRadioStore.getState().playing) return;
   held = pause;
-  if (pause) audio.pause();
+  if (pause) { blend.clear(audio); audio.pause(); }
   else void startRadio();
 });
 export function beginBroadcast(long: boolean) {
@@ -152,6 +165,7 @@ useSocialStore.subscribe(({ view }, old) => {
     if (activeStation?.id !== station.id) continue;
     const { trackIndex, credits } = useRadioStore.getState();
     if (!credits) continue;
+    if (audio) blend.clear(audio);
     const rest = rotation(station.tracks, credits);
     const duplicate = rest.findIndex(t => "broadcast" in t && t.broadcast.id === credits.id);
     if (duplicate >= 0) rest.splice(duplicate, 1);
@@ -170,9 +184,37 @@ function playing(value: boolean) {
   useRadioStore.setState({ playing: value });
   useInputStore.getState().setPlayerFlag(PlayerFlags.RADIO, value);
 }
-function player() {
-  if (!audio) {
-    audio = new Audio();
+async function trackUrl(track: StationTrack, signal: AbortSignal) {
+  if (!isPreview(track)) return "/audio/radio/" + track.file;
+  const response = await fetch(assetUrl(track.file), { signal });
+  if (!response.ok) throw Error("Unavailable preview");
+  const bytes = await response.arrayBuffer();
+  signal.throwIfAborted();
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+}
+
+function prepareTransition() {
+  if (!audio || !activeStation || held || queue.length < 2 || !useRadioStore.getState().playing) return;
+  const { trackIndex, credits } = useRadioStore.getState();
+  let next = queue[trackIndex + 1];
+  if (!next && activeStation.id === REVIEW_ID) next = queue[0];
+  if (!next && audio.duration - audio.currentTime <= 10) {
+    const round = nextRound.get(activeStation.id) ?? rotation(activeStation.tracks, credits ?? undefined);
+    nextRound.set(activeStation.id, round);
+    next = round[0];
+  }
+  if (next && "broadcast" in next && next.broadcast.id !== credits?.id) {
+    const track = next.broadcast;
+    blend.update(audio, signal => trackUrl(track, signal));
+  }
+}
+function player(promote?: HTMLAudioElement) {
+  if (!audio || promote) {
+    if (audio) {
+      audio.onplay = audio.onpause = audio.onended = audio.onerror = audio.ontimeupdate = null;
+    }
+    audio = promote ?? new Audio();
+    audio.ontimeupdate = prepareTransition;
     audio.preload = "none";
     audio.onplay = () => {
       if (!useRadioStore.getState().powered) {
@@ -183,15 +225,19 @@ function player() {
       useRadioStore.setState({ message: "" });
     };
     audio.onpause = () => {
+      if (audio?.ended) return;
+      if (audio?.paused) blend.clear(audio);
       if (audio?.paused && !held) playing(false);
     };
     audio.onended = () => {
       if (!audio?.ended || !useRadioStore.getState().powered) return;
-      playing(false);
+      const incoming = blend.clear(audio, true);
+      if (!incoming) playing(false);
       const i = useRadioStore.getState().trackIndex;
-      if (activeStation || i + 1 < queue.length) void advanceRadioTrack();
+      if (activeStation || i + 1 < queue.length) void advanceRadioTrack(incoming);
     };
     audio.onerror = () => {
+      if (audio) blend.clear(audio);
       if (!useRadioStore.getState().powered) return;
       playing(false);
       reportAudio("AUDIO SOURCE UNAVAILABLE");
@@ -202,6 +248,7 @@ function player() {
 /** Power and pause share one cancellation path. Keep the source, queue,
  * currentTime, volume and mute intact so explicit power-on can resume. */
 function stopRadio() {
+  if (audio) blend.clear(audio);
   loadingPreview?.abort();
   loadingPreview = undefined;
   held = false;
@@ -266,20 +313,21 @@ export async function toggleRadio() {
 let loadingPreview: AbortController | undefined;
 const reviewProfile = () => useSocialStore.getState().view?.profile?.id ?? "guest";
 
-async function selectTrack(index: number) {
+async function selectTrack(index: number, incoming?: Deck) {
   if (!queue.length) return;
-  const element = player();
+  const element = player(incoming?.element);
   const i = (index + queue.length) % queue.length;
   const entry = queue[i];
   const credit = "broadcast" in entry ? entry.broadcast : null;
-  stopRadio();
+  if (!incoming) stopRadio();
+  else ++playAttempt;
   if (source?.startsWith("blob:")) URL.revokeObjectURL(source);
   const file = "local" in entry ? entry.local : null;
-  const review = activeStation?.id === REVIEW_ID && credit;
-  source = review ? null : "local" in entry ? URL.createObjectURL(entry.local) : `/audio/radio/${entry.broadcast.file}`;
-  if (source) element.src = source;
+  const review = credit && isPreview(credit) ? credit : null;
+  source = incoming?.url ?? (review ? null : "local" in entry ? URL.createObjectURL(entry.local) : `/audio/radio/${entry.broadcast.file}`);
+  if (source && !incoming) element.src = source;
   const state = useRadioStore.getState();
-  element.volume = state.muted ? 0 : state.volume;
+  applyVolume();
   const parts = file?.name.replace(/\.[^.]+$/, "").split(/\s+-\s+/, 2) ?? [];
   if (activeStation) rotations.set(activeStation.id, { tracks: queue, index: i });
   useRadioStore.setState({
@@ -289,24 +337,19 @@ async function selectTrack(index: number) {
     station: activeStation?.name ?? "LOCAL AUDIO",
     stationId: activeStation?.id ?? null,
     credits: credit,
-    playing: false,
+    playing: !!incoming,
     message: "",
     trackCount: queue.length,
     trackIndex: i,
   });
-  if (review) {
-    // Private gateway .bin files need an explicit audio type on mobile.
+  if (review && !incoming) {
     if (!state.powered) return;
     const request = new AbortController();
     loadingPreview = request;
     try {
-      const response = await fetch(assetUrl(review.file), { signal: request.signal });
-      if (!response.ok) throw Error("Unavailable preview");
-      const bytes = await response.arrayBuffer();
-      if (request.signal.aborted) return;
-      source = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
-      element.src = source;
-      try { localStorage.setItem(REVIEW_KEY + reviewProfile(), String(i)); } catch { /* Session only. */ }
+      const url = await trackUrl(review, request.signal);
+      if (request.signal.aborted) { URL.revokeObjectURL(url); return; }
+      element.src = source = url;
     } catch {
       if (!request.signal.aborted) reportAudio("PREVIEW UNAVAILABLE · SKIP OR RETRY");
       return;
@@ -314,8 +357,18 @@ async function selectTrack(index: number) {
       if (loadingPreview === request) loadingPreview = undefined;
     }
   }
+  if (activeStation?.id === REVIEW_ID) {
+    try { localStorage.setItem(REVIEW_KEY + reviewProfile(), String(i)); } catch { /* Session only. */ }
+  }
+  if (incoming) return;
   // Tuning and loading files with power off prepare the queue for the next power-on.
   await startRadio();
+}
+
+export async function playRadioStation(id: string) {
+  if (!radioStations.some(s => s.id === id)) return;
+  if (!useRadioStore.getState().powered) rememberPower(true);
+  await tuneRadioStation(id);
 }
 
 export async function tuneRadioStation(id: string, trackId?: string) {
@@ -362,15 +415,15 @@ export async function loadRadioFile(file: File) {
   await loadRadioFiles([file]);
 }
 
-async function advanceRadioTrack() {
+async function advanceRadioTrack(incoming?: Deck) {
   const { trackIndex, credits } = useRadioStore.getState();
   if (activeStation && activeStation.id !== REVIEW_ID && trackIndex + 1 >= queue.length) {
     priorRound.set(activeStation.id, queue);
     queue = nextRound.get(activeStation.id) ?? rotation(activeStation.tracks, credits ?? undefined);
     nextRound.delete(activeStation.id);
-    await selectTrack(0);
+    await selectTrack(0, incoming);
   } else {
-    await selectTrack(trackIndex + 1);
+    await selectTrack(trackIndex + 1, incoming);
   }
 }
 
@@ -380,6 +433,7 @@ export async function nextRadioTrack() {
 export function restartRadio() {
   if (audio && source && useRadioStore.getState().powered) {
     try {
+      blend.clear(audio);
       audio.currentTime = 0;
     } catch {
       reportAudio("TRACK CANNOT SEEK");

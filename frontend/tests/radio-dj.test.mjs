@@ -61,7 +61,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
         pause() { this.paused = true; this.onpause?.(); }
       };
       try {
-        await transport.tuneRadioStation("soft-landing");
+        await transport.tuneRadioStation("soft-landing", radioStations.find(s => s.id === "soft-landing").tracks[0].id);
         const short = transport.beginBroadcast(false);
         await wait(350);
         assert.ok(!music.paused && Math.abs(music.volume - .6 * .19) < .001);
@@ -184,7 +184,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.equal(new Set(ads.map(a => a.speaker)).size, 50);
       assert.deepEqual(commercial(500), ads[0]);
       for (const [station, { series }] of Object.entries(shows)) {
-        assert.equal(radioStations.find(s => s.id === station).tracks.length, 2);
+        assert.equal(radioStations.find(s => s.id === station).tracks.filter(t => !t.id.startsWith("review-")).length, 2);
         const program = djProgram(station, "test-" + station);
         const next = () => program.next().value;
         assert.ok(next().text);

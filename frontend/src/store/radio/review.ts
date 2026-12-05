@@ -22,3 +22,29 @@ export function reviewIndex(profile: string, count: number) {
     return Number.isInteger(n) && n >= 0 && n < count ? n : 0;
   } catch { return 0; }
 }
+
+export const isPreview = (track: { id: string }) => track.id.startsWith("review-");
+const numbers = new Map(previews.map((row, i) => [row[0], i + 1]));
+export const previewNumber = (id: string) => numbers.get(id);
+
+// Editorial placements use the stable Discovery numbers. These are programming
+// choices (including adjacent styles), not changes to the source genre tags.
+const placements = new Map<number, string>();
+function feature(station: string, ...numbers: number[]) {
+  for (const n of numbers) placements.set(n, station);
+}
+feature("perreo", 29, 102, 144, 213, 326, 333, 380, 393, 511, 520, 528, 586, 651);
+feature("la-desvelada", 313, 382, 515, 619, 629, 644, 851);
+feature("midnight-pass", 143, 217, 261, 293, 322, 329, 353, 435, 555, 792, 850);
+feature("neon-seoul", 7, 40, 522, 806, 878);
+feature("soft-landing", 195, 258, 394, 514, 566, 687, 818, 870, 887);
+const lanes: Record<string, string> = {
+  Dance: "switchyard", Pop: "mainline-pop", Rap: "block-party",
+  "After hours": "after-hours", "Global dance": "global-dance", "Familiar tracks": "open-line",
+};
+export function previewStation(track: { id: string; content: string }) {
+  const number = previewNumber(track.id);
+  if (!number) return;
+  return placements.get(number) ?? (/jazz|bossa/i.test(String(previews[number - 1][1]))
+    ? "velvet" : lanes[track.content.split(" · ")[0]]);
+}

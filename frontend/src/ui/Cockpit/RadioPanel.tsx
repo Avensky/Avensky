@@ -1,5 +1,5 @@
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
-import { REVIEW_ID } from "../../store/radio/review";
+import { isPreview, previewNumber } from "../../store/radio/review";
 import { RadioIcon } from "./RadioIcon";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { useMissionRadioStore } from "../../store/missions";
@@ -154,7 +154,7 @@ export function RadioPanel({
           <a href={radio.credits.source} target="_blank" rel="noreferrer">{radio.credits.title} · {radio.credits.credit ?? radio.credits.artist}</a>
           {" · "}
           <a href={radio.credits.licenseUrl} target="_blank" rel="noreferrer">{radio.credits.license}</a>
-          {radio.stationId === REVIEW_ID && ` · ${radio.trackIndex + 1}/${radio.trackCount} · ${radio.credits.content}`}
+          {isPreview(radio.credits) && ` · Preview #${previewNumber(radio.credits.id)} · ${radio.credits.content}`}
           {radio.credits.content === "Explicit title" && " · Explicit"}
         </small>
       )}

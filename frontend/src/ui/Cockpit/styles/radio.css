@@ -287,3 +287,9 @@
 .radio-catalog .catalog-rows :is(span,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .radio-catalog .catalog-rows small { opacity: .8; font-size: 11px; }
 .radio-catalog .catalog-rows b { grid-area: 1 / 2 / 3 / 3; color: #8cecff; font-size: 11px; }
+.radio-catalog .catalog-stations { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; }
+.radio-catalog .catalog-stations select {
+  min-width: 0; min-height: 44px; padding: 6px; font: inherit; font-size: 16px;
+  color: var(--app-text,#dbf6ff); background: var(--app-raised,#142d36);
+  border: 1px solid var(--app-border,#525b65);
+}
