@@ -33,10 +33,10 @@ def checksum(sha):
     return base64.b64encode(bytes.fromhex(sha)).decode("ascii")
 
 
-def issue(s3, rows, recipient, output):
+def issue(s3, rows, recipient, output, *, content_only=False):
     grants = {}
     for row in rows:
-        for key in keys(row):
+        for key in (keys(row)[:1] if content_only else keys(row)):
             params = {"Bucket": BUCKET, "Key": key}
             put = s3.generate_presigned_url("put_object", ExpiresIn=900, Params={
                 **params, "ACL": OWNER_ACL, "IfNoneMatch": "*", "ChecksumSHA256": checksum(row["sha256"]), "ContentLength": row["size"]})
