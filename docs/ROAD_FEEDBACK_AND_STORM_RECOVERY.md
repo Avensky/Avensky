@@ -36,6 +36,31 @@ idle, steady holds, pedal blips, shifts, engine braking and tunnel exits.
 | Supra, Skyline, Charger, CX-30 | Source separate A90, R34, period V8 and Mazda recordings. Avoid extracting game mods. |
 | Enforcer, Interceptor | Match the selected engine family and body resonance before sourcing donor recordings. |
 
+## E-brake drift entry
+
+Use the driving HUD lever, keyboard B (rebindable), or controller B.
+A moving pull starts the momentary rear cable immediately. Let go within
+200 ms while steering at least 14% in a forward gear at 7 m/s or faster
+to request a pitch entry. The engine must be running, the wheels grounded
+and the service brake released. The entry uses up to 400 ms of rear cable
+with a brief front-biased service brake input. Large sideslip, loss of
+support and normal braking end the assist early. Allow 750 ms between
+entries. The driver still controls the steering and recovery.
+
+Holding progressively increases the cable to full over 600 ms and keeps
+it there until release. Lifting after a hold does not trigger a tap.
+Grip loss follows the loaded rear brake demand and tapers at high speed.
+Normal traction and ABS settings are preserved. At 5 km/h or slower the
+HUD lever retains its separate parking latch. A pull begun while driving
+remains momentary even if the car comes to a complete stop.
+
+Test with a stock FR-S in Drive at about 68 km/h with TCS on. Steer
+one-third into a bend and tap B for 100 ms. Countersteer as the rear steps
+out and ease back into throttle. Compare against the same turn without
+a tap and a straight tap. The server test also covers full steering and
+an opposite turn at about 104 km/h. This is pitch entry only. No automatic
+clutch kick, direct yaw impulse or persistent change to a tire tune occurs.
+
 ## Rubber and traction
 
 Run the dry straight and powered turn tests, then smoke the driven wheels

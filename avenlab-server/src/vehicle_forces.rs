@@ -162,7 +162,8 @@ impl PhysicsWorld {
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
-            let longitudinal_speed = (body_ro.rotation().inverse() * body_ro.linvel()).z;
+            let local_velocity = body_ro.rotation().inverse() * body_ro.linvel();
+            let longitudinal_speed = local_velocity.z;
             let (mut throttle, mut brake) = if disabled { (0.0,0.0) } else { vehicle.cockpit.advance(dt, longitudinal_speed, vehicle.throttle, vehicle.brake, vehicle.handbrake, vehicle.powertrain.running) };
             let stunned=vehicle.ram.stun_remaining>0.0;
             let steer_input=if stunned {0.0}else{vehicle.steer};
@@ -172,7 +173,20 @@ impl PhysicsWorld {
             let ram_speed=vehicle.ram.speed_multiplier()*carrier_speed*if guarding {crate::guard_boost::GUARD_SPEED_MULTIPLIER}else{1.0};
             let ram_force=vehicle.ram.force_multiplier()*if guarding {crate::guard_boost::GUARD_FORCE_MULTIPLIER}else{1.0};
             if vehicle.ram.charging()&&!stunned{throttle=1.0;}
-            let handbrake = if disabled { 0.0 } else { (if stunned {0.0}else{vehicle.handbrake}).max(vehicle.cockpit.parking_force()) };
+            let parking = vehicle.cockpit.parking_force();
+            let handbrake = if disabled || stunned || vehicle.config.tracked || parking > 0. {
+                vehicle.cockpit.drift = Default::default();
+                if disabled { 0. } else if stunned { parking } else { vehicle.handbrake.max(parking) }
+            } else {
+                let ready = longitudinal_speed >= 7. && local_velocity.x.abs() < longitudinal_speed * 0.14
+                    && vehicle.powertrain.running
+                    && vehicle.powertrain.gear > 0 && vehicle.cockpit.manual_gear().is_none_or(|g| g > 0)
+                    && !guarding && !vehicle.ram.active() && vehicle.brake < 0.1
+                    && wheels.iter().filter(|w| w.grounded).count() >= 4;
+                vehicle.cockpit.drift.advance(dt, vehicle.handbrake, steer_input.abs() >= 0.14, ready);
+                brake = brake.max(vehicle.cockpit.drift.pitch);
+                vehicle.cockpit.drift.pressure
+            };
             vehicle.powertrain.manual_gear = vehicle.cockpit.manual_gear();
             vehicle.vehicle_flags.set(VehicleStateFlags::TCS, vehicle.cockpit.tcs_enabled(vehicle.vehicle_flags.contains(VehicleStateFlags::TCS)));
             // A stationary skid turn loads the engine even with no travel pedal.
@@ -310,7 +324,7 @@ impl PhysicsWorld {
                 let grip=if thermal {
                     if thermal_dt>0.0 {
                         let sliding=if wheel.tire_state==crate::aven_tire::state::TireState::Slide {0.25*contact.v_long.abs()} else {0.0};
-                        let brake=vehicle.brake.max(if !id.is_front(){handbrake}else{0.0});
+                        let brake=brake.max(if !id.is_front(){handbrake}else{0.0});
                         wheel.thermal.step(thermal_dt,vehicle.config.resources.ambient_c,contact.v_long,contact.normal_force/fz_ref.max(1.0),contact.v_lat.abs()+sliding,brake);
                     }
                     wheel.thermal.grip
@@ -424,6 +438,20 @@ impl PhysicsWorld {
                     let drag = tire.rolling_impulse(contact.v_long, contact.normal_force, dt);
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
+                // A locked rear tire slides along the direction of travel.
+                // Fade out rolling cornering grip as the cable saturates this
+                // wheel's loaded longitudinal capacity. Keep the front free.
+                if !contact.wheel.is_front() && vehicle.cockpit.drift.pressure > 0.
+                    && !guarding && contact.grounded && contact.normal_force > 100. {
+                    let capacity = (contact.mu_long * contact.normal_force).max(1.);
+                    let demand = vehicle.config.brake_force * vehicle.cockpit.drift.pressure * 0.5;
+                    let lock = ((demand / capacity - 0.72) / 0.28).clamp(0.,1.);
+                    let rolling = ((contact.v_long.abs() - 3.) / 4.).clamp(0.,1.);
+                    // A high-speed entry needs much less provocation. Leave
+                    // reserve for countersteer and for the grip recovery.
+                    let scrub = (0.72 - (longitudinal_speed.abs() - 11.) * 0.04).clamp(0.12, 0.72);
+                    contact.mu_lat *= 1. - scrub * lock * rolling;
+                }
                 if guarding && handbrake>0.2 && longitudinal_speed.abs()>8.0
                     && matches!(contact.wheel,WheelId::RL|WheelId::RR) {contact.mu_lat*=0.75;}
             }
@@ -492,7 +520,9 @@ impl PhysicsWorld {
                 body_mass * rpm * gear * engine_resources.reduction * (0.65 * overrun + (-power.grade * 4.).clamp(0., 0.8))
             } else { 0. };
             let control = ControlInput {
-                throttle: if pivot_demand {0.0}else{vehicle.powertrain.drive_throttle},
+                throttle: if pivot_demand {0.0}else{
+                    vehicle.powertrain.drive_throttle * (1.-vehicle.cockpit.drift.pressure)
+                },
                 brake: brake.max(hold).max(vehicle.powertrain.direction_brake), handbrake, steer: steer_input,
             };
             let traction = assess_drive(&ctx, &control, &contacts);

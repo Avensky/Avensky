@@ -3,8 +3,12 @@
 //! FR-S switch states; Sport relaxes traction limits but is not a VSC yaw model.
 pub(crate) const SKID_CONFIRM_S: f32 = 0.075;
 
+#[path = "drift_brake.rs"]
+mod drift_brake;
+
 #[derive(Clone, Debug)]
 pub struct Cockpit {
+    pub(crate) drift: drift_brake::DriftBrake,
     pub enabled: bool,
     pub automatic: bool,
     pub gear: u8, // 0=N, 1..6, 7=R, 8=P (automatic only)
@@ -40,7 +44,7 @@ pub struct Cockpit {
     forward_shift: Option<u8>,
 }
 impl Default for Cockpit {
-    fn default() -> Self { Self { enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
+    fn default() -> Self { Self { drift:Default::default(), enabled:false, automatic:true, gear:1, parking:false, parking_strength:0, parking_fraction:0.0, precise_parking:false,
         lights:1, wipers:0, washer:false, assist:0, traction_active:false, skid_seconds:[0.;4], traction_requested:true,
         cruise_enabled:false, cruise_target:None, last_target:None, rearmed:false, traction_latched_off:false, launch_slip_seen:false, launch_clear_s:0.0,
         revision:0, rejected:0, last_request:None, rejected_gear:None,
