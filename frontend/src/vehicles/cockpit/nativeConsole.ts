@@ -123,7 +123,7 @@ export function prepareNativeConsole(root: Object3D) {
       return;
     }
     context!.fillStyle = "#0e2633"; context!.fillRect(0, 0, WIDTH, 80);
-    radioText(station, 39, 64, "#9beaff");
+    radioText(station + "  ·  CATALOG ›", 39, 64, "#9beaff");
     radioText(title, 142, 100, "#ffffff");
     const { heart, dislike } = NATIVE_CONSOLE_REGIONS;
     const detailWidth = rating === undefined ? WIDTH - 48 : (dislike.x - heart.x - heart.width) * WIDTH - 16;

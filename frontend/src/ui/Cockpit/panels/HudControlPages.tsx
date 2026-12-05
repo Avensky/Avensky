@@ -1,5 +1,6 @@
 import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { IgnitionSwitch } from "../IgnitionSwitch";
+import { RadioCatalog } from "../RadioCatalog";
 import { RadioPanel } from "../RadioPanel";
 import { HudVisibilityToggle } from "./HudVisibilityToggle";
 
@@ -9,6 +10,8 @@ export function RadioPage() {
   const style = usePreferencesStore((s) => s.radioHudStyle);
   return (
     <div className="cockpit-radio-page">
+      <RadioCatalog />
+      <RadioPanel />
       <div className="cockpit-hud-options">
         <HudVisibilityToggle id="display" label="Radio on driving HUD" />
         <HudVisibilityToggle id="missions" label="Missions on driving HUD" />
@@ -50,7 +53,6 @@ export function RadioPage() {
           ))}
         </div>
       </div>
-      <RadioPanel />
     </div>
   );
 }
