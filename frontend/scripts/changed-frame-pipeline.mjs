@@ -130,7 +130,7 @@ function originatingMainFrame(rowsByName, reports, render, presentationReport, d
       activationEndToSubmit: ordered ? ms(delivery.start - activation.end) : null } };
 }
 
-function summarizeCase(trial, rowsByName, reports) {
+function summarizeCase(trial, rowsByName, reports, includeDisplayAnchor) {
   const entry = { label: trial.label, frameId: trial.frameId ?? null, complete: false };
   if (trial.status !== 'matched-browser-frame') return { ...entry, status: 'no-matched-browser-frame' };
   const render = only(rowsByName.get(trial.firstChangedFrameMark));
@@ -176,13 +176,15 @@ function summarizeCase(trial, rowsByName, reports) {
   }
   return { ...base, status: 'matched-pipeline', complete: Object.values(intervalsMs).every(Number.isFinite),
     reporterState: report.begin.reporterState, reporterType: report.begin.reporterType, intervalsMs, nativeStageMs,
+    ...(includeDisplayAnchor ? { displayAnchor: { rendererPid: report.begin.pid, rendererTid: report.begin.tid,
+      submissionUs: delivery.start, feedbackUs: feedback.ts } } : {}),
     originatingMainFrame: originatingMainFrame(rowsByName, reports, render, report, delivery) };
 }
 
-export function summarizeChangedFramePipeline(records, presentationCases) {
+export function summarizeChangedFramePipeline(records, presentationCases, { includeDisplayAnchor = false } = {}) {
   const rowsByName = group(records.filter(row => !row.track), row => row.name);
   const reports = collectReports(records);
-  const cases = presentationCases.map(trial => summarizeCase(trial, rowsByName, reports));
+  const cases = presentationCases.map(trial => summarizeCase(trial, rowsByName, reports, includeDisplayAnchor));
   return {
     measurement: 'Elapsed browser trace intervals for the feedback associated with the changed render. The match requires the renderer process, begin-frame source and sequence, and the exact presentation-stage endpoint. Native swap substages can overlap the draw-to-feedback interval. Physical pixel visibility and WebGL command ownership are unmeasured.',
     matchedCases: cases.filter(row => row.status === 'matched-pipeline').length,

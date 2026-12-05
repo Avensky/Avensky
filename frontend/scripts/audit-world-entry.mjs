@@ -29,6 +29,9 @@ const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
 const visualStateAudit = args.includes('--visual-state-audit');
 const drawSchedulerAudit = args.includes('--draw-scheduler-audit');
+const respawnVizAudit = args.includes('--respawn-viz-audit');
+if (respawnVizAudit && (!drawSchedulerAudit || args.includes('--touch-on-first-exterior')))
+  throw Error('--respawn-viz-audit requires --draw-scheduler-audit and the impact-anchored first swipe.');
 if (drawSchedulerAudit && (!visualStateAudit || routeChallenge))
   throw Error('--draw-scheduler-audit requires --visual-state-audit with the standard touch route.');
 const wreckTouchOnly = routeChallenge || visualStateAudit;
@@ -111,6 +114,12 @@ if (traceFramePipeline) {
 }
 if (visualStateAudit) {
   for (const name of ['harbor-host-clock', 'harbor-visual-state']) {
+    const path = 'frontend/scripts/' + name + '.mjs';
+    source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
+  }
+}
+if (respawnVizAudit) {
+  for (const name of ['harbor-respawn', 'harbor-viz-display']) {
     const path = 'frontend/scripts/' + name + '.mjs';
     source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
   }
@@ -335,6 +344,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     cameraAdjustmentCases: args.includes('--camera-adjustment'), postAuditCaptures: reviewCaptures,
     coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge, visualStateAudit,
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
+    ...(respawnVizAudit ? { respawnVizAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
@@ -474,6 +484,7 @@ try {
   if (deathDiagnostics) query.set('death_audit', '1');
   if (frameCadence) query.set('frame_cadence', '1');
   if (touchOrbit) query.set('touch_orbit', '1');
+  if (respawnVizAudit) query.set('respawn_viz', '1');
   if (frameLimit) query.set('frame_limit', frameLimit);
   if (frameCadence || touchOrbit || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
@@ -800,7 +811,7 @@ try {
     const { openTouchOrbit } = await import('./touch-orbit.mjs');
     const { startOrbitPresentation } = await import('./orbit-presentation.mjs');
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
-    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit });
+    orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit, respawnVizAudit });
     if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);
   }
   async function captureMotion(view) {
@@ -813,9 +824,11 @@ try {
     const { captureFrameLimitMotion } = await import('./frame-limit-motion.mjs');
     motionCaptures.push(await captureFrameLimitMotion(context, page, touchAudit.snapshot().point, view));
   }
+  const respawnAnalysis = respawnVizAudit ? await import('./harbor-respawn.mjs') : null;
+  let respawnTrial, postWreckClock;
   const finishTouchAudit = async () => {
     const data = touchAudit.report(wreckTouchOnly);
-    const postSwipeClock = hostClock ? await hostClock.sampleHarborHostClock(page) : null;
+    const postSwipeClock = postWreckClock ?? (hostClock ? await hostClock.sampleHarborHostClock(page) : null);
     if (frameLimit) {
       data.frameLimit = await page.evaluate(() => window.auditFrameLimit.snapshot());
       data.frameLimitCheckpoints = limitCheckpoints;
@@ -838,7 +851,8 @@ try {
     }
     const trials = reference ? [...data.trials, reference.trial] : data.trials;
     const captures = reference ? [...data.captures, reference.capture] : data.captures;
-    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null);
+    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null, respawnTrial);
+    if (respawnTrial) data.respawn = respawnAnalysis.attachRespawnPresentation(respawnTrial, presentation.respawn);
     if (hostClock) presentation.hostClock = hostClock.summarizeHarborHostClock(
       preSwipeClock, postSwipeClock, data.trials, data.captures, presentation.cases);
     const routes = presentation.inputLatency?.routes;
@@ -887,7 +901,9 @@ try {
         const { readInputEnvironment } = await import('./input-latency-controls.mjs');
         inputEnvironment = await readInputEnvironment(page, multiprocess);
       }
-      if (wreckTouchOnly) {
+      if (respawnVizAudit) {
+        postWreckClock = await hostClock.sampleHarborHostClock(page);
+      } else if (wreckTouchOnly) {
         // Both input routes finish on the same recentered wreck.
         await finishTouchAudit();
       } else {
@@ -903,7 +919,8 @@ try {
     assert.equal(waiting.recoveryLabel, 'Waiting for safe spawn');
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
-    await page.evaluate(() => window.audit.respawn());
+    const respawnCapture = respawnVizAudit ? await respawnAnalysis.captureHarborRespawn(page) : null;
+    if (!respawnCapture) await page.evaluate(() => window.audit.respawn());
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(revived, 'recovery ' + cycle);
@@ -911,6 +928,10 @@ try {
     assert.equal(revived.health.stats.respawns, cycle);
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
+    if (respawnCapture) {
+      respawnTrial = respawnAnalysis.summarizeHarborRespawn(respawnCapture, waiting, revived, fast);
+      await finishTouchAudit();
+    }
     restored = revived;
     if (touchAudit && !wreckTouchOnly) {
       await touchAudit.healthy();

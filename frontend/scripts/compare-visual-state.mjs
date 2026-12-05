@@ -18,7 +18,7 @@ function byLabel(list, label) {
   return unique(list, row => row.label === label);
 }
 
-function conditions(data, route, anchor) {
+export function visualStateConditions(data, route, anchor) {
   const { firstExterior, routeChallenge, ...settings } = data.settings;
   const synthetic = route === 'synthetic', ready = anchor === 'ready';
   assert.equal(firstExterior, ready, 'Recovery anchors must follow mirrored order');
@@ -171,7 +171,7 @@ export function compareVisualStateRuns(data, expectedOrder) {
   let reference;
   for (const [i, report] of data.entries()) {
     const [route, anchor] = expectedOrder[i].split('-');
-    const same = conditions(report, route, anchor);
+    const same = visualStateConditions(report, route, anchor);
     if (reference) assert.deepEqual(same, reference, 'Source, browser, camera, assets or stimulus changed between runs');
     else reference = same;
     const scene = report.roads.wreck.scene;

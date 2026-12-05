@@ -51,12 +51,14 @@ export function summarizeOrbitPresentation(events, trials) {
     animationFrames: intervals.length, presentationEvents: byName.get('AnimationFrame::Presentation')?.length ?? 0, cases };
 }
 
-export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false, drawSchedulerAudit = false } = {}) {
+export async function startOrbitPresentation(page, { inputLatency = false, frameDelivery = false, frameGpuObserved = false, visualStateAudit = false, drawSchedulerAudit = false, respawnVizAudit = false } = {}) {
   const input = inputLatency ? await import('./input-latency-trace.mjs') : null;
   const workload = inputLatency ? await import('./input-workload.mjs') : null;
   const visual = visualStateAudit ? await import('./harbor-visual-state.mjs') : null;
   const scheduler = drawSchedulerAudit ? await import('./harbor-draw-scheduler.mjs') : null;
   const ack = drawSchedulerAudit ? await import('./harbor-draw-ack.mjs') : null;
+  const viz = respawnVizAudit ? await import('./harbor-viz-display.mjs') : null;
+  const vizEvents = [];
   const pipeline = frameDelivery || visualStateAudit ? await import('./changed-frame-pipeline.mjs') : null;
   const queue = frameDelivery ? await import('./changed-frame-webgl-queue.mjs') : null;
   const cdp = await page.context().newCDPSession(page);
@@ -73,6 +75,10 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
   let ended = false;
   const collect = ({ value }) => {
     for (const e of value) {
+      if (viz) {
+        const row = viz.retainVizDisplayEvent(e);
+        if (row) vizEvents.push(row);
+      }
       if (scheduler) {
         const row = scheduler.retainDrawSchedulerEvent(e);
         if (row) schedulerEvents.push(row);
@@ -123,7 +129,7 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     await cdp.detach();
     throw error;
   }
-  return { close, async finish(trials, captures = [], motionCaptures = null) {
+  return { close, async finish(trials, captures = [], motionCaptures = null, respawnTrial = null) {
     await close();
     const result = summarizeOrbitPresentation(events, trials);
     if (motionCaptures) {
@@ -131,7 +137,21 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
       result.frameLimitMotion = summarizeFrameLimitMotion(motionCaptures, events, frameEvents);
     }
     if (pipeline) {
-      result.changedFramePipeline = pipeline.summarizeChangedFramePipeline(frameEvents, result.cases);
+      const summarizePipeline = cases => pipeline.summarizeChangedFramePipeline(frameEvents, cases, { includeDisplayAnchor: Boolean(viz) });
+      const cameraDisplay = frame => {
+        const submission = scheduler.findPresentedSubmission(schedulerEvents, frame);
+        return submission.status === 'matched-renderer-submission'
+          ? viz.summarizeSubmittedVizDisplay(vizEvents, submission) : { status: submission.status };
+      };
+      result.changedFramePipeline = summarizePipeline(result.cases);
+      if (viz) {
+        for (const frame of result.changedFramePipeline.cases) frame.vizDisplay = cameraDisplay(frame);
+        if (respawnTrial) {
+          const presentation = summarizeOrbitPresentation(events, [respawnTrial]).cases[0];
+          const frame = summarizePipeline([presentation]).cases[0];
+          result.respawn = { presentation, changedFramePipeline: frame, vizDisplay: cameraDisplay(frame) };
+        }
+      }
       if (queue) result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(
         queueEvents, events.filter(row => row.name.startsWith('orbit:')), trials, { instrumented: frameGpuObserved });
     }
@@ -163,7 +183,17 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
           if (!mark || visualState.status !== 'matched-renderer-reply-flow' || !callback)
             return { label, status: 'missing-releasing-draw', visualStateStatus: visualState.status };
           const window = scheduler.summarizeDrawScheduler(schedulerEvents, { rendererPid: mark.pid, callback, visualState });
-          return { label, ...window, ackTransport: ack.summarizeDrawAck(ackEvents, mojoFlows, window) };
+          const ackTransport = ack.summarizeDrawAck(ackEvents, mojoFlows, window);
+          const receipt = { label, ...window, ackTransport };
+          if (viz) {
+            const prior = window.queue?.previousFrame;
+            const linked = ackTransport.status === 'matched-ack-message-flow' && ackTransport.sentDuringDisplayDraw &&
+              Number.isFinite(ackTransport.previousVizReceiveToSendMs) && prior?.vizReceiveTid === ackTransport.senderTid;
+            receipt.vizDisplay = linked ? viz.summarizeVizDisplay(vizEvents, { pid: prior.vizReceivePid, tid: prior.vizReceiveTid,
+              receiveUs: prior.vizReceiveUs, drawUs: ackTransport.displayDrawStartUs, ackSendUs: ackTransport.sendUs })
+              : { status: 'no-identified-ack-display-draw' };
+          }
+          return receipt;
         });
         result.drawScheduler = { cases: schedulerCases };
       }

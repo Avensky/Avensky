@@ -115,7 +115,13 @@ class AuditSocket {
   }
   open() { this.readyState = 1; this.onopen?.(); }
   close() { this.readyState = 3; this.onclose?.(); }
-  receive(packet: unknown) { if (this.readyState === AuditSocket.OPEN) this.onmessage?.({ data: JSON.stringify(packet) }); }
+  receive(packet: unknown, deliveryMark?: string) {
+    if (this.readyState !== AuditSocket.OPEN || !this.onmessage) return;
+    const event = { data: JSON.stringify(packet) };
+    const at = deliveryMark ? performance.mark(deliveryMark).startTime : undefined;
+    this.onmessage(event);
+    return at;
+  }
 }
 Object.assign(window, { WebSocket: AuditSocket });
 useGLTF.setDecoderPath("/draco/");
@@ -161,7 +167,11 @@ if (frameLimit && frameLimitMode) frameLimit.configure(frameLimitMode, camera =>
 touchProbe?.bind(submittedCamera => {
   if (!latest) return null;
   const rootState = getRootState(latest.scene);
-  return { camera: submittedCamera ?? rootState?.camera ?? latest.camera, controls: rootState?.controls, canvas: latest.renderer.domElement,
+  const me = options.has("respawn_viz") && probePhase === "confirmed-recovery-1" ? network.getState().getMe() : null;
+  const recovery = me ? { canDrive: canDrive(), respawns: me.health?.stats?.respawns,
+    authoritativeBody: me.position, bannerVisible: Boolean(document.querySelector(".vehicle-defeated-banner")),
+    cockpitReady: useDriverCockpit.getState().active && useDriverCockpit.getState().instruments } : undefined;
+  return { recovery, camera: submittedCamera ?? rootState?.camera ?? latest.camera, controls: rootState?.controls, canvas: latest.renderer.domElement,
     render: renderCount, scene: latest.scene.uuid, mode: game.getState().camera, defeated: entity.health.defeated,
     body: entity.position, connected: network.getState().connected, tick: network.getState().tick,
     visible: document.visibilityState === "visible", loading: ui.getState().isModeLoading, overlay: ui.getState().overlay };
@@ -183,7 +193,7 @@ const reveals: unknown[] = [];
 const coveredScenes = new WeakMap<THREE.Object3D, boolean>();
 const wheelHubs: { id: WheelId; anchor: THREE.Vector3 }[] = [];
 const snapshot = cadence?.timed("snapshot", deliverSnapshot) ?? deliverSnapshot;
-function deliverSnapshot() {
+function deliverSnapshot(deliveryMark?: string) {
   if (socket.readyState !== AuditSocket.OPEN || seekingWeather) return;
   const now = performance.now(), dt = Math.min(.25, Math.max(0, (now - lastSnapshot) / 1000));
   lastSnapshot = now;
@@ -193,9 +203,9 @@ function deliverSnapshot() {
     position: anchor.clone().applyQuaternion(rotation).add(position).toArray(), rotation: rotation.toArray(),
     wheel_speed: 0, radius: .34, grounded: true })) };
   if (weatherFirstUseReplay) { samplePackets++; weatherPacketAt = performance.now(); }
-  socket.receive({ type: "snapshot", world_id: 7,
+  return socket.receive({ type: "snapshot", world_id: 7,
     data: { tick: ++tick, simulation_time_s: weatherFirstUseReplay ? sampleTime() : (performance.now() - start) / 1000 + weatherOffset,
-      entities: [entity], ...(assetHealth ? { asset_health: assetHealth } : {}) } });
+      entities: [entity], ...(assetHealth ? { asset_health: assetHealth } : {}) } }, deliveryMark);
 }
 
 async function weatherFirstUse(stage: "rain" | "lightning", phase: "defeat-mouse-orbit" | "rain-preparation" | "weather-strike") {
@@ -484,7 +494,7 @@ Object.assign(window, { audit: {
   recovery(seconds: number) {
     entity = { ...entity, health: { ...entity.health, respawn_remaining_s: Math.max(0, seconds) } }; snapshot();
   },
-  respawn() {
+  respawn(measureDelivery = false) {
     drift = 0;
     entity = { ...entity, position: [-57.2, .43, -270], rotation: [0, 0, 0, 1], speed: 0,
       rpm: 900, gear: 1, fuel: 50, condition: 1, boost_fraction: 1, ultimate_fraction: 0,
@@ -493,7 +503,9 @@ Object.assign(window, { audit: {
         respawn_remaining_s: 0, disabled_reason: "", spawn_protection_s: 2,
         last_attacker: null, last_damage: 0, last_damage_kind: "",
         stats: { ...entity.health.stats, respawns: entity.health.stats.respawns + 1 } } };
-    snapshot();
+    const snapshotMark = measureDelivery ? "orbit:confirmed-respawn:snapshot" : undefined;
+    const snapshotAt = snapshot(snapshotMark);
+    if (measureDelivery) return { snapshotMark, snapshotAt, handlerReturnedAt: performance.now(), tick, body: [...entity.position] };
   },
   reconnect() { socket.close(); login(); },
   remount() { disconnectRustServer(); ui.setState({ screen: "welcome" }); game.setState({ camera: "GALLERY" });
