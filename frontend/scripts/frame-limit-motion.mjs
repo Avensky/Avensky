@@ -10,25 +10,63 @@ const sameBody = (a, b) => a?.length === 3 && b?.length === 3 && Math.hypot(...a
 
 // CDP replies can depend on GPU work. Launch the moves on the host clock so
 // a slow reply cannot deliberately reduce the input rate in only one arm.
-async function drag(cdp, point) {
+async function drag(send, point, signal) {
   const { steps, intervalMs, dx, holdMs } = settings;
-  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const finger = x => [{ x, y: point.y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
   await send('touchStart', finger(point.x));
   const start = performance.now();
   try {
     const moves = await Promise.allSettled(Array.from({ length: steps }, async (_, i) => {
       const scheduledMs = i * intervalMs, x = point.x + dx * (i + 1) / steps;
-      await delay(Math.max(0, start + scheduledMs - performance.now()));
+      await delay(Math.max(0, start + scheduledMs - performance.now()), undefined, { signal });
       const sentMs = performance.now() - start;
       await send('touchMove', finger(x));
       return { x, scheduledMs, sentMs, ackMs: performance.now() - start };
     }));
     for (const move of moves) if (move.status === 'rejected') throw move.reason;
-    await delay(Math.max(0, start + (steps - 1) * intervalMs + holdMs - performance.now()));
+    await delay(Math.max(0, start + (steps - 1) * intervalMs + holdMs - performance.now()), undefined, { signal });
     return moves.map(move => move.value);
   } finally {
-    await send('touchEnd', []);
+    if (!signal.aborted) await send('touchEnd', []);
+  }
+}
+
+// A dead renderer can leave input commands awaiting Chromium's protocol
+// timeout. Cancel scheduled moves and detach without waiting on that renderer.
+export async function captureMotionContact(page, cdp, label, point, timeoutMs = 30_000) {
+  const controller = new AbortController(), { signal } = controller;
+  const stopped = new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+  const onCrash = () => controller.abort(Error(label + ' renderer crashed'));
+  const onClose = () => controller.abort(Error(label + ' page closed'));
+  const timer = setTimeout(() => controller.abort(Error(label + ' exceeded its motion timeout')), timeoutMs);
+  page.on('crash', onCrash);
+  page.on('close', onClose);
+  async function bounded(work) {
+    const result = await Promise.race([work, stopped]);
+    signal.throwIfAborted();
+    return result;
+  }
+  const send = (type, touchPoints) => {
+    signal.throwIfAborted();
+    return bounded(cdp.send('Input.dispatchTouchEvent', { type, touchPoints }));
+  };
+  try {
+    if (page.isClosed()) onClose();
+    signal.throwIfAborted();
+    await bounded(cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 }));
+    await bounded(page.evaluate(name => window.auditTouch.begin(name), label));
+    const commands = await bounded(drag(send, point, signal));
+    const capture = await bounded(page.evaluate(() => window.auditTouch.end()));
+    return { commands, capture };
+  } finally {
+    try {
+      const detached = cdp.detach().catch(error => { if (!signal.aborted) throw error; });
+      if (!signal.aborted) await bounded(detached);
+    } finally {
+      clearTimeout(timer);
+      page.off('crash', onCrash);
+      page.off('close', onClose);
+    }
   }
 }
 
@@ -56,15 +94,8 @@ export async function captureFrameLimitMotion(context, page, point, phase) {
     document.elementFromPoint(x + i * dx / steps, y) === document.querySelector('canvas')).every(Boolean),
     { ...point, dx: settings.dx, steps: settings.steps }), label + ' path must stay on the bare canvas');
   const cdp = await context.newCDPSession(page);
-  try {
-    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-    await begin(label);
-    const commands = await drag(cdp, point);
-    const capture = await end();
-    return { label, point, roads, commands, rest, capture };
-  } finally {
-    await cdp.detach();
-  }
+  const { commands, capture } = await captureMotionContact(page, cdp, label, point);
+  return { label, point, roads, commands, rest, capture };
 }
 
 function inputAndView(data) {

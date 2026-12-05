@@ -27,6 +27,7 @@ function fixture() {
       { scene, camera, render: t.firstChangedFrame, submitted: true, at: t.firstMoveAt + 4, reason: 'ready' },
     ]);
     const settings = { windowMs: 3000, steps: 16 };
+    const motionLabels = ['motion-wreck', 'motion-healthy'];
     return {
       source: { frameLimitObserver: digest, frameLimitMotion: digest, framePipelineAnalysis: digest, roads: Array(6).fill(digest),
         map: digest, brz: digest, hero: digest, build: { productionParity: { verifiedInputs: 1, commit: 'head' },
@@ -39,6 +40,7 @@ function fixture() {
       trials, captures, frameLimit: { mode, attempts: samples.length, submitted: 3, skipped: limited ? 3 : 0, pending: 0, maxFenceAgeMs: 1000,
         samples, droppedSamples: 0, failures: [], counters: { eligible: samples.length, protected: 1, issued: instrumented ? 3 : 0,
           polls: instrumented ? 3 : 0, timeouts: limited ? 3 : 0, failOpen: 0 } },
+      frameLimitMotionCapture: motionLabels.map(label => ({ label, rest: { frames: [{ ...home, bearing: 0 }] } })),
       presentation: {
         cases: trials.map(t => ({ ...t, frameId: t.label + '-id', status: 'matched-browser-frame',
           moveToBrowserPresentationMs: limited ? 104 : 204, renderMarkToPresentationMs: limited ? 100 : 200 })),
@@ -46,8 +48,8 @@ function fixture() {
           status: 'matched-pipeline', renderToFeedbackMs: limited ? 100 : 200,
           originatingMainFrame: { status: 'matched-originating-main-frame', reporterState: 'STATE_PRESENTED_ALL' } })) },
         inputLatency: { cases: trials.map(t => ({ label: t.label, firstMoveMark: t.firstMoveMark, status: 'matched-input-stages', generationToDomMs: 70 })) },
-        frameLimitMotion: { settings, cases: ['motion-wreck', 'motion-healthy'].map(label => ({ label, settings, point, scene, camera, body,
-          roadVisualCount: 127, windowMs: 3000, attemptedMoves: 16, deliveredMoves: 14, status: 'measured', fullDistanceDelivered: true,
+        frameLimitMotion: { settings, cases: motionLabels.map(label => ({ label, settings, point, scene, camera, body,
+          roadVisualCount: 127, homeBearing: 0, windowMs: 3000, attemptedMoves: 16, deliveredMoves: 14, status: 'measured', fullDistanceDelivered: true,
           heldWindow: true, feedbackComplete: true, tickAdvance: 45, matchedFrames: 4, missingFeedback: 0, ambiguousPresentations: 0,
           submittedFrames: 4, uniquePresentedUpdates: 3, longestGapMs: 1000, presentedTravelRadians: .14 })) },
       },
@@ -91,6 +93,7 @@ test('rejects a different bundle, stimulus, scene reuse, invalid pose and admiss
     d => d[4].settings.frameLimit = 'plain',
     d => d[5] = d[0],
     d => d[1].presentation.frameLimitMotion.cases[0].body = [1, 2, 3],
+    d => d[3].frameLimitMotionCapture[0].rest.frames[0].x += 1,
     d => d[2].frameLimit.attempts++,
     d => d[0].frameLimit.counters.polls++,
   ];

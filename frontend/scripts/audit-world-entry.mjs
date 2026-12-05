@@ -318,6 +318,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
   environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment;
 const motionCaptures = [];
+const limitCheckpoints = [];
 let closingBrowser = false;
 let memoryTimer;
 let diagnosticsFrozen = false;
@@ -780,6 +781,11 @@ try {
   }
   async function captureMotion(view) {
     if (!frameLimit) return;
+    const status = await page.evaluate(() => {
+      const { mode, counters, submitted, skipped, failures } = window.auditFrameLimit.snapshot();
+      return { mode, counters, submitted, skipped, failures };
+    });
+    limitCheckpoints.push({ beforeMotion: view, ...status });
     const { captureFrameLimitMotion } = await import('./frame-limit-motion.mjs');
     motionCaptures.push(await captureFrameLimitMotion(context, page, touchAudit.snapshot().point, view));
   }
@@ -787,6 +793,7 @@ try {
     const data = touchAudit.report(routeChallenge);
     if (frameLimit) {
       data.frameLimit = await page.evaluate(() => window.auditFrameLimit.snapshot());
+      data.frameLimitCheckpoints = limitCheckpoints;
       data.frameLimitMotionCapture = motionCaptures;
     }
     if (frameDelivery) {
@@ -1051,8 +1058,8 @@ try {
   report.failure = error.stack ?? String(error);
   if (touchAudit) await writeFile(join(output, 'touch-orbit-partial.json'), JSON.stringify({
     source, environment: report.environment, settings: report.deathAudit.settings,
-    ...touchAudit.snapshot(), ...(frameLimit ? { frameLimitMotionCapture: motionCaptures,
-      frameLimit: await activePage?.evaluate(() => window.auditFrameLimit?.snapshot()).catch(() => null) } : {}),
+    ...touchAudit.snapshot(), ...(frameLimit ? { frameLimitMotionCapture: motionCaptures, frameLimitCheckpoints: limitCheckpoints,
+      frameLimit: report.crashed ? null : await activePage?.evaluate(() => window.auditFrameLimit?.snapshot()).catch(() => null) } : {}),
     failure: report.failure }, null, 2));
   throw error;
 } finally {

@@ -106,7 +106,7 @@ function gesture(data, label) {
 
 export function compareFrameLimit(reports) {
   assert.equal(reports.length, modes.length, 'Pass six reports in plain, observe, limit, limit, observe, plain order');
-  const scenes = new Set(), runs = [];
+  const scenes = new Set(), motionHomes = new Map(), runs = [];
   let reference;
   for (const [index, data] of reports.entries()) {
     const mode = modes[index];
@@ -135,6 +135,18 @@ export function compareFrameLimit(reports) {
         'Continuous motion used a different scene, camera or road inventory');
       assert.deepEqual(m.body, home.body, 'Continuous motion used a different vehicle pose');
       assert.deepEqual(m.point, data.point, 'Continuous motion used a different touch origin');
+      const raw = caseFor(data.frameLimitMotionCapture, label);
+      const pose = raw?.rest?.frames.at(-1);
+      assert(pose && pose.scene === home.scene && pose.camera === home.camera && pose.bearing === m.homeBearing &&
+        [pose.x, pose.y, pose.z, pose.lookYaw, pose.bearing].every(Number.isFinite), 'Missing stationary motion view');
+      const previous = motionHomes.get(label);
+      if (!previous) motionHomes.set(label, pose);
+      else {
+        const delta = pose.lookYaw - previous.lookYaw;
+        assert(Math.hypot(pose.x - previous.x, pose.y - previous.y, pose.z - previous.z) < .01 &&
+          Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < data.angleThresholdRadians,
+          'Continuous motion started from a different camera pose');
+      }
       assert.deepEqual(m.settings, motion.settings, 'Continuous motion schedule changed');
       assert(m.attemptedMoves === motion.settings.steps && m.windowMs === motion.settings.windowMs,
         'Continuous motion attempt count or time window changed');

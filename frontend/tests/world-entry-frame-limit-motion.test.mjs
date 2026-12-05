@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scoreMotionCase, summarizeFrameLimitMotion } from '../scripts/frame-limit-motion.mjs';
+import { EventEmitter } from 'node:events';
+import { captureMotionContact, scoreMotionCase, summarizeFrameLimitMotion } from '../scripts/frame-limit-motion.mjs';
 
 function example() {
   const label = 'motion-wreck', point = { x: 100, y: 100 };
@@ -86,4 +87,31 @@ test('rejects swapped geometry, cameras and preexisting movement as cadence cont
   data.capture.frames[0].camera = 'camera';
   data.rest.frames[0] = { ...data.rest.frames[0], bearing: 2.1 };
   assert.throws(() => scoreMotionCase(data, feedback, native), /baseline camera moved/);
+});
+
+
+test('a renderer loss or deadline releases a stalled motion session without sending a final touch command', async () => {
+  for (const event of ['crash', 'close', 'deadline']) {
+    const page = new EventEmitter();
+    page.evaluate = async () => {};
+    page.isClosed = () => false;
+    const commands = [];
+    let detachCalls = 0;
+    const cdp = {
+      async send(method, args) {
+        if (!args.type) return;
+        commands.push(args.type);
+        if (args.type === 'touchMove') {
+          if (event !== 'deadline') queueMicrotask(() => page.emit(event));
+          return new Promise(() => {});
+        }
+      },
+      detach() { detachCalls++; return new Promise(() => {}); },
+    };
+    await assert.rejects(captureMotionContact(page, cdp, 'test motion', { x: 1, y: 1 }, event === 'deadline' ? 30 : 500),
+      event === 'crash' ? /renderer crashed/ : event === 'close' ? /page closed/ : /motion timeout/);
+    assert.deepEqual(commands, ['touchStart', 'touchMove']);
+    assert.equal(detachCalls, 1);
+    assert.equal(page.listenerCount('crash') + page.listenerCount('close'), 0);
+  }
 });
