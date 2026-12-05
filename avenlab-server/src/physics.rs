@@ -60,6 +60,8 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     Some(RoadsideTarget { hp, fixture: default_hp.is_some() })
 }
 
+#[path = "bridge_traffic.rs"]
+mod bridge_traffic;
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
@@ -102,6 +104,7 @@ pub struct PhysicsWorld {
     pub(crate) simulation_time_s: f64,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
+    automatic_lift: bool,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
     has_impact_barriers: bool,
     pub(crate) land_tornado: bool,
@@ -162,8 +165,9 @@ impl PhysicsWorld {
         self.land_tornado = false;
         self.drawbridges.clear();
         self.bridge_tick=0;
+        self.automatic_lift=false;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
-            l.objects.iter().any(|o|o.piece=="bridge-lever") && l.objects.iter().any(|o|o.piece=="canal-lift")).map(|_|Default::default());
+            (!l.repeat || l.objects.iter().any(|o|o.piece=="bridge-lever")) && l.objects.iter().any(|o|o.piece=="canal-lift")).map(|_|Default::default());
         self.service_bays.clear();
         self.serviced_home.clear();
         self.runoff = crate::weather::pavement::Runoff::from_map(&map);
@@ -595,11 +599,13 @@ impl PhysicsWorld {
                     }
                 }
                 bridge.broken=None;bridge.select(tick,crate::harbor::RAMP_ANGLE);
+                self.automatic_lift=false;
                 self.synchronize_queries();
             }
             "raise"|"lower"=>{
                 if bridge.broken.is_some(){return Err("Repair the fallen span to release the lever.".into());}
                 bridge.request(tick,if command=="raise"{crate::harbor::RAMP_ANGLE}else{0.})?;
+                self.automatic_lift=false;
             }
             _=>return Err("Unknown bridge control.".into()),
         }
@@ -609,6 +615,7 @@ impl PhysicsWorld {
     pub fn move_drawbridges(&mut self,tick:u64) {
         if self.drawbridges.is_empty(){return;}
         self.bridge_tick=tick;
+        self.update_bridge_traffic(tick);
         let angle=self.bridge_motion.as_ref().map_or_else(||crate::harbor::lift_angle(tick),|bridge|bridge.angle(tick));
         self.drawbridges.retain(|(id,base)|{
             let Some(body)=self.bodies.get_mut(*id) else{return false};
@@ -742,7 +749,7 @@ impl PhysicsWorld {
             relief: Default::default(),
             coast:None,
             simulation_time_s: 0.0,
-            drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
+            drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
             land_tornado: false,
             soil: Default::default(),
@@ -1074,10 +1081,16 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let (mut pose, road) = self.spawn_poses.get(player_id).copied()
-            .unwrap_or((*body.position(), self.active_map.as_ref().map(|map| map.surface.road_y).unwrap_or(0.0)));
-        pose.translation.y = config.nominal_chassis_y(road)
-            .max(road + config.chassis_half_extents[1] - config.chassis_com_offset[1] + 0.05);
+        let pose = if config.wheels == 0 && self.active_map_id() == Some("coastal_district") {
+            let team = vehicle.team.clone();
+            self.district_berth_pose(config, &team, handle)?.0
+        } else {
+            let (mut pose, road) = self.spawn_poses.get(player_id).copied()
+                .unwrap_or((*body.position(), self.active_map.as_ref().map(|map| map.surface.road_y).unwrap_or(0.0)));
+            pose.translation.y = config.nominal_chassis_y(road)
+                .max(road + config.chassis_half_extents[1] - config.chassis_com_offset[1] + 0.05);
+            pose
+        };
         let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
         let shape = SharedShape::cuboid(hx, hy, hz);
@@ -1388,16 +1401,61 @@ impl PhysicsWorld {
         Ok(handle)
     }
 
-    /// Change this player's vehicle in place. Keep the existing body/session,
-    /// but rebuild its collider, mass properties and wheel/suspension state.
+    /// Only an authored coastal district switches domains at team spawns.
+    /// Validate before changing the existing body, including deep tunnel cars.
+    fn coastal_transfer(&mut self, player: &str, config: VehicleConfig)
+        -> Result<Option<(Isometry<Real>, Real)>, String>
+    {
+        let Some(vehicle) = self.vehicles.get(player) else { return Ok(None) };
+        if self.active_map_id() != Some("coastal_district") || (vehicle.config.wheels == 0) == (config.wheels == 0) {
+            return Ok(None);
+        }
+        let handle = vehicle.body;
+        let team = vehicle.team.clone();
+        if config.wheels == 0 {
+            return self.district_berth_pose(config, &team, handle).map(Some);
+        }
+
+        self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
+        self.query_pipeline.update(&self.colliders);
+        let map = self.active_map_definition().ok_or("No map selected")?;
+        let spawns = match team.as_str() {
+            "red" => &map.team_spawns.red,
+            "blue" => &map.team_spawns.blue,
+            _ => return Err("Unknown team".into()),
+        };
+        for spawn in spawns {
+            let [x, z] = spawn.world_xz(map.cell);
+            let road = spawn.surface_y.unwrap_or(map.surface.road_y);
+            let y = config.spawn_height(road);
+            let pose = Isometry::new(vector![x, y, z], vector![0., spawn.yaw, 0.]);
+            let bottom = y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
+            if self.coast.as_ref().is_some_and(|coast| coast.hazard(&pose.translation.vector, bottom).is_some()) {
+                continue;
+            }
+            if self.vehicle_pose_clear(handle, config, pose) && self.vehicle_recovery_support(config, pose, road) {
+                return Ok(Some((pose, road)));
+            }
+        }
+        Err("No supported, unoccupied road spawn for this team.".into())
+    }
+
+    /// Keep the existing body/session and rebuild the collider and suspension.
+    /// Ordinary changes stay in place. Coastal land/water transfers use a berth or road spawn.
     pub fn change_vehicle_for_player(&mut self, player_id: &str, vehicle_id: &str) -> Result<(), String> {
         let config = config_for_vehicle(vehicle_id)
             .ok_or_else(|| format!("Unknown vehicle id '{vehicle_id}'"))?;
-        if self.vehicles.get(player_id).and_then(|v|self.bodies.get(v.body)).is_some_and(|b| b.translation().y < self.active_map.as_ref().map(|m|m.surface.road_y).unwrap_or(0.0)-20.0) {
+        let transfer = self.coastal_transfer(player_id, config)?;
+        let fallen = self.vehicles.get(player_id).and_then(|v| self.bodies.get(v.body)).is_some_and(|body| {
+            let at = body.translation();
+            at.y < self.active_map.as_ref().map_or(0., |m| m.surface.road_y) - 20.
+                && self.coast.as_ref().is_none_or(|coast| coast.hazard(at, at.y).is_some())
+        });
+        if transfer.is_none() && fallen {
             self.recover_vehicle_for_player(player_id)?;
         }
-        self.configure_vehicle_for_player(player_id, config)?;
-        self.launch_from_dock_garage(player_id);
+        self.configure_vehicle_at(player_id, config, transfer)?;
+        if transfer.is_none() { self.launch_from_dock_garage(player_id); }
         Ok(())
     }
 
@@ -1428,6 +1486,11 @@ impl PhysicsWorld {
 
     /// Editor tuning uses the same validated body/wheel rebuild as model swaps.
     pub fn configure_vehicle_for_player(&mut self, player_id: &str, config: crate::vehicle_state::VehicleConfig) -> Result<(), String> {
+        self.configure_vehicle_at(player_id, config, None)
+    }
+
+    fn configure_vehicle_at(&mut self, player_id: &str, config: VehicleConfig,
+        transfer: Option<(Isometry<Real>, Real)>) -> Result<(), String> {
         if self.is_defeated(player_id){return Err("Wait for respawn before changing or editing a vehicle".into());}
         let current = self.vehicles.get(player_id)
             .ok_or_else(|| "Spawn a vehicle before changing cars".to_string())?;
@@ -1447,8 +1510,11 @@ impl PhysicsWorld {
             c.nominal_chassis_y(0.0)
                 .max(c.chassis_half_extents[1] - c.chassis_com_offset[1] + 0.05)
         };
-        let mut pose = *body.position();
-        pose.translation.y += height(config) - height(previous);
+        let pose = transfer.map(|(pose, _)| pose).unwrap_or_else(|| {
+            let mut pose = *body.position();
+            pose.translation.y += height(config) - height(previous);
+            pose
+        });
         let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
         let shape = SharedShape::cuboid(hx, hy, hz);
@@ -1473,6 +1539,11 @@ impl PhysicsWorld {
         let collider = self.colliders.get_mut(collider_handle).unwrap();
         collider.set_shape(shape);
         collider.set_translation_wrt_parent(vector![cx, cy, cz]);
+        if let Some(spawn) = transfer {
+            collider.set_friction(if config.wheels == 0 { 0.45 } else { 0.0 });
+            self.spawn_poses.insert(player_id.into(), spawn);
+            self.falling_seconds.remove(player_id);
+        }
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true);
         body.set_linear_damping(config.linear_damping);
@@ -1492,6 +1563,11 @@ impl PhysicsWorld {
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
         vehicle.config = config;
+        if transfer.is_some() {
+            vehicle.water_lift = [0.; 4];
+            vehicle.handbrake = 0.;
+            vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
+        }
         if let Some(health)=self.vehicle_health.get_mut(player_id){health.set_chassis(config.hull_hp);}
         vehicle.throttle = 0.0;
         vehicle.steer = 0.0;

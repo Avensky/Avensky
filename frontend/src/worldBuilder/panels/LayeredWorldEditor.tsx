@@ -4,11 +4,15 @@ import { RegionalGenerator, RegionalPicture } from "./RegionalGenerator";
 import { regionalDrive, regionalMap } from "../generation/regionalDrive";
 import { DowntownGenerator, DowntownPicture } from "./DowntownGenerator";
 import { downtownCircuit } from "../generation/downtownCircuit";
+import { CrossingGenerator, CrossingPicture } from "./CrossingGenerator";
+import { waterCrossings } from "../generation/waterCrossings";
 import { AirfieldGenerator, AirfieldPicture } from "./AirfieldGenerator";
 import { airfieldCircuit } from "../generation/airfieldCircuit";
 import { ParkingGenerator, ParkingPicture } from "./ParkingGenerator";
 import { parkingStructure } from "../generation/parkingStructure";
 import { LandTools } from "./LandTools";
+import { TunnelCatalog } from "../tunnels/TunnelCatalog";
+import type { TunnelFamily } from "../tunnels/tunnelFamilies";
 import { PassGenerator, SnapTransport, TransportInstaller } from "./TransportTools";
 import { alpineCircuit } from "../generation/alpineCircuit";
 import { mountainPass } from "../generation/mountainPass";
@@ -58,7 +62,7 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "crossings" | "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -114,6 +118,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const scopeId = useWorldEditorNavigation(state => state.scopeId);
   const [section, setSection] = useState<Section>("World"), [panel, setPanel] = useState<Panel>("home");
   const [hidden, setHidden] = useState(false), [catalog, setCatalog] = useState<Catalog>("all"), [search, setSearch] = useState("");
+  const [tunnelFamily, setTunnelFamily] = useState<TunnelFamily>("all"), [drivable, setDrivable] = useState(false);
   const [mapOpen, setMapOpen] = useState(false), [cameraOpen, setCameraOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null), [dialog, setDialog] = useState<Dialog>(null), [name, setName] = useState("");
   const [update, setUpdate] = useState(() => editorUpdate(s.status));
@@ -280,6 +285,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     useLayoutStore.setState({ placing: null, tool: "select", navigation: "orbit" });
   };
   const openCatalog = (category: Catalog) => {
+    if (category === "tunnels" && panel !== "selection") { setTunnelFamily("all"); setDrivable(false); }
     setCatalog(category); setSearch(""); setPanel("catalog"); setHidden(false);
     useLayoutStore.setState({ placing: null, tool: "select", navigation: "orbit" });
   };
@@ -412,7 +418,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
@@ -441,6 +447,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldTile title="City Parcels" detail="Shops + basement access" onPress={()=>setPanel("parcels")}><ParcelPicture/></WorldTile>
           <WorldTile title="Regional Drive" detail="Three connected circuits" onPress={()=>setPanel("regional")}><RegionalPicture/></WorldTile>
           <WorldTile title="Downtown Circuit" detail="Tunnel + basement garage" onPress={()=>setPanel("downtown")}><DowntownPicture/></WorldTile>
+          <WorldTile title="Water Crossings" detail="Lift, overpass + tunnel" onPress={()=>setPanel("crossings")}><CrossingPicture/></WorldTile>
           <WorldTile title="Airfield Circuit" detail="Waterfront lap + rooftop" onPress={()=>setPanel("airfield")}><AirfieldPicture/></WorldTile>
           <WorldTile title="Parking Structure" detail="Spiral ramps · 2–7 levels" onPress={()=>setPanel("parking")}><ParkingPicture above={3} below={2}/></WorldTile>
           <WorldTile title="Summit Crossing" detail="Garage to mountains" onPress={()=>setPanel("pass")}><LandscapePicture scene="bridge"/></WorldTile>
@@ -482,8 +489,12 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           <WorldButton onPress={() => { if (doc && source) layoutAction(() => download(source.map_id + "_colliders.json", mapExport({ ...source, authored_layout: doc }))); }}>Export World</WorldButton>
           <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World Projects</WorldButton>
         </>}
-        {panel === "catalog" && !s.placing && <>
-          {["parking","transport","tunnels","bridges"].includes(catalog) && <TransportInstaller/>}
+        {panel === "catalog" && !s.placing && catalog === "tunnels" &&
+          <TunnelCatalog pieces={library} search={search} onSearch={setSearch} family={tunnelFamily}
+            onFamily={next => { setTunnelFamily(next); setSearch(""); }} drivable={drivable}
+            onDrivable={setDrivable} choose={choose}/>}
+        {panel === "catalog" && !s.placing && catalog !== "tunnels" && <>
+          {["parking","transport","bridges"].includes(catalog) && <TransportInstaller/>}
           {catalog==="road-rails" && <FenceInstaller/>}
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
           <div className="ww-card-grid">{library.map(piece => <WorldTile key={piece.id} title={piece.label} detail={piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>)}</div>
@@ -528,6 +539,14 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             const layout=downtownCircuit(recipe);
             await createWorldProject({name:layout.title,source:lakeMap(layout,"Civic Center, Exchange tunnel and Market bends"),
               layout,template:"downtown-"+recipe.seed+"-"+recipe.below+"-"+recipe.start});
+            return true;
+          });
+        }}/>}
+        {panel==="crossings" && doc && <CrossingGenerator create={recipe=>{
+          void navigate(async()=>{
+            const layout=waterCrossings(recipe);
+            await createWorldProject({name:layout.title,source:lakeMap(layout,"Drawbridge, ship channel and underwater tunnel"),
+              layout,template:["crossings",recipe.depth,recipe.airDraft,recipe.grade,recipe.start].join("-")});
             return true;
           });
         }}/>}

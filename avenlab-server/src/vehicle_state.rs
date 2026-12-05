@@ -69,6 +69,9 @@ pub struct VehicleConfig {
     pub tcs_nx_limit: f32,  // typical 0.85–1.0
 
     // --- Chassis geometry ---
+    /// Conservative vessel height above the waterline, including top-side art (m).
+    #[serde(skip)]
+    pub air_draft: f32,
     pub chassis_half_extents: [f32; 3], // [hx, hy, hz] meters
     // Collision-box translation (legacy field name retained). Mass properties
     // are independent, so changing handling does not move the box or the GLB.

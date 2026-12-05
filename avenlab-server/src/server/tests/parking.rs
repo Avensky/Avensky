@@ -336,7 +336,7 @@ async fn parking_saved_edit_prunes_only_deleted_bays_in_the_target_world() {
 
 // Run with `cargo test --locked -- parking --include-ignored` after frontend setup.
 // Generate the real document instead of checking in a second copy of its geometry.
-fn frontend_fixture(script: &str) -> Value {
+pub(super) fn frontend_fixture(script: &str) -> Value {
     let export = std::process::Command::new("node")
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../frontend"))
         .args(["--input-type=module", "-e", script])

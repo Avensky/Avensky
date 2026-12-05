@@ -269,6 +269,10 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml terrain_grid_matches_rendered_grade
       - name: Check spiral ramps, city and airfield laps, and reserved bays
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral -- --ignored
+      - name: Verify the generated channel, bridge and under-bed road
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml bridge_traffic
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
       - name: Verify gear selection, downshift protection and assisted clutch engagement

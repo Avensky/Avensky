@@ -9,6 +9,8 @@ const handle = new Vector3(.081, .512, .140);
 const axle = new Vector3(1, 0, 0), forwardAxis = new Vector3(0, 0, 1);
 const levers = new Map<string, (left: number, forward: number, pull: number, brakeGrip: number) => Vector3 | undefined>();
 
+export const brzHandbrakeAngle = (pull: number) => -.37 * pull;
+
 export function moveBrzGearLever(player: string, left: number, forward: number, pull = 0, brakeGrip = 0) {
   return levers.get(player)?.(left, forward, pull, brakeGrip);
 }
@@ -112,7 +114,7 @@ export function prepareBrzGearLever(root: Object3D, player: string) {
         lastLeft = left; lastForward = forward;
       }
       if (changeBrake) {
-        lift.setFromAxisAngle(axle, -.37 * pull);
+        lift.setFromAxisAngle(axle, brzHandbrakeAngle(pull));
         brake.copy(handle).sub(hinge).applyQuaternion(lift).add(hinge);
         lastPull = pull;
       }
