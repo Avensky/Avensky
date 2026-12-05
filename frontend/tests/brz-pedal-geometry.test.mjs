@@ -176,23 +176,26 @@ async function checkSoleContacts(car, t) {
         }
       } finally { seat.stop(); release(); }
     }
-    const heroFile = process.env.AVENSKY_HERO_GLB;
-    await t.test("installed shoes clear the carpet and meet the footrest and all three moving treads", {
-      skip: !heroFile && "Set AVENSKY_HERO_GLB to inspect the driver's actual soles.",
+    for (const { env, id, outfit, shoes, female } of [
+      { env: "AVENSKY_HERO_GLB", id: "mara-vega", outfit: "shop-crew", shoes: "CLOTH_FEET_SHOES", female: true },
+      { env: "AVENSKY_ROOK_GLB", id: "jules-okafor", outfit: "night-run", shoes: "Rook_Shoes", female: false },
+    ]) await t.test(`${id} shoes clear the carpet and meet the footrest and all three moving treads`, {
+      skip: !process.env[env] && `Set ${env} to inspect the driver's actual soles.`,
     }, async () => {
       const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
       const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
       const { characterLook } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
-      const model = await loadVehicleGeometry(new Uint8Array(await readFile(heroFile)));
-      const hero = prepareVillager(model.scene, { female: true, animateFace: true });
-      const frame = new Group(), player = "shoe-contact";
+      const model = await loadVehicleGeometry(new Uint8Array(await readFile(process.env[env])));
+      const hero = prepareVillager(model.scene, { female, animateFace: true });
+      const frame = new Group(), player = "shoe-contact-" + id;
       let seat, release;
       try {
-        applyVillagerLook(hero, characterLook({ id: "mara-vega", outfit: "shop-crew" }));
+        applyVillagerLook(hero, characterLook({ id, outfit }));
         frame.add(hero.root);
         seat = prepareLocalHeroSeat(hero.root, "brz", undefined, player);
         release = bindBrzPedalSource(player, car);
-        const shoe = hero.root.getObjectByName("CLOTH_FEET_SHOES");
+        const shoe = hero.root.getObjectByName(shoes);
+        assert.ok(shoe?.isSkinnedMesh && shoe.visible, "use the installed actor and visible starter shoes");
         const rest = car.getObjectByName(BRZ_PEDAL_MESH);
         const carpet = car.getObjectByName("Mesh118_black1_0");
         const down = new Vector3(0, -1, 0).transformDirection(car.matrixWorld);
@@ -217,13 +220,13 @@ async function checkSoleContacts(car, t) {
             for (const point of [face.a, face.b, face.c]) point.applyMatrix4(pad === rest ? rest.matrix : pad.matrixWorld);
             triangles.push(face);
           }
-          let lowest = Infinity, gap = Infinity, forward = -Infinity;
+          let lowest = Infinity, gap = Infinity, forward = -Infinity, tipX;
           for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
             shoe.getVertexPosition(i, toe).applyMatrix4(shoe.matrixWorld);
             if ((toe.x > .41) !== left) continue;
             lowest = Math.min(lowest, toe.y);
             if (!contact || toe.z < .55) continue;
-            forward = Math.max(forward, toe.z);
+            if (toe.z > forward) { forward = toe.z; tipX = toe.x; }
             for (const face of triangles) gap = Math.min(gap, face.closestPointToPoint(toe, closest).distanceTo(toe));
           }
           assert.ok(Number.isFinite(lowest) && lowest > floor, "shoe stays above the carpet");
@@ -235,6 +238,7 @@ async function checkSoleContacts(car, t) {
             const center = pad === rest ? new Vector3(.577, .248, .803)
               : pad.localToWorld(pad === gas ? new Vector3(0, -.040, -.0155) : new Vector3());
             assert.ok(Math.abs(forward - center.z) < .004, pad.name + " toe passes through tread");
+            assert.ok(Math.abs(tipX - center.x) < .014, pad.name + " toe misses the center of the plate");
           }
         }
         check(rest);
@@ -243,6 +247,12 @@ async function checkSoleContacts(car, t) {
           step();
           check(gas);
         }
+        for (const level of [.25, .5, .75, 1, 0]) {
+          input.brake = level;
+          for (let i = 0; i < 40; i++) step();
+          check(level ? brake : gas);
+        }
+        check(rest);
         for (const event of [{ gear: 3 }, { brake: 1, automatic: false }]) {
           Object.assign(input, event);
           let full = false;

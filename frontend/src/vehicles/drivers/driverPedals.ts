@@ -1,4 +1,5 @@
 import { MathUtils, Quaternion, Vector3, type Object3D } from "three";
+import { rookDorianRoot } from "../../game/characters/driverFaceRig";
 import { aimLimb } from "../../game/characters/garageEmotes";
 import { createGaragePedalRig } from "../../game/preview/garagePedalRig";
 import { readBrzPedalSource } from "../cockpit/brzPedalSource";
@@ -12,6 +13,15 @@ const footrest = new Vector3(.577, .248, .803);
 // Offset from the ball to the leading sole of the seated shoe. Pressing
 // through the ball itself leaves the toes sticking through the tread.
 const shoeToe = new Vector3(0, -.038, .077);
+const standardFit = {
+  l: shoeToe, r: shoeToe, rest: -.37, pedal: -.29, gas: -.19, press: .10, roll: .08,
+};
+// Dorian's ball joints are nearer the shoe tips and offset sideways by
+// different amounts. Use the seated soles, including their heel clearance.
+const rookFit = {
+  l: new Vector3(-.036, -.006, .0357), r: new Vector3(.022, -.006, .0347),
+  rest: -.205, pedal: -.18, gas: -.06, press: .035, roll: -.02,
+};
 type Pose = ReturnType<ReturnType<typeof createDriverShift>>;
 
 /** The actor and car can arrive in either order. Keep shoe targets in the
@@ -20,6 +30,7 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
   const station = GARAGE_STATIONS.brz;
   if (station.kind !== "wheel" || !station.drivingSet) return;
   const car = frame.getWorldQuaternion(new Quaternion()), inverse = car.clone().invert();
+  const fit = rookDorianRoot(root) ? rookFit : standardFit;
 
   const legs = (["l", "r"] as const).flatMap(side => {
     const hip = root.getObjectByName("thigh_" + side), knee = root.getObjectByName("calf_" + side);
@@ -28,7 +39,7 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
     const orientation = foot.getWorldQuaternion(new Quaternion()).premultiply(inverse);
     const contact = frame.worldToLocal(ball.getWorldPosition(new Vector3()))
       .sub(frame.worldToLocal(foot.getWorldPosition(new Vector3())))
-      .add(shoeToe);
+      .add(fit[side]);
     return [{ hip, knee, foot, contact, orientation, left: side === "l",
       rest: [hip, knee, foot].map(joint => joint.quaternion.clone()) }];
   });
@@ -86,8 +97,8 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
         // Keep the heel just above the carpet on the rest. Unroll the
         // ankle as the leg extends, with the toe pinned to the moving pad.
         pitch.setFromAxisAngle(axle, left
-          ? -.37 + .08 * pose.clutchReach + .10 * pose.clutch
-          : -.19 - .10 * pose.brakeFoot + .08 * pose.throttle + .10 * pose.brake);
+          ? MathUtils.lerp(fit.rest, fit.pedal, pose.clutchReach) + fit.press * pose.clutch
+          : MathUtils.lerp(fit.gas, fit.pedal, pose.brakeFoot) + fit.roll * pose.throttle + fit.press * pose.brake);
         ankle.sub(offset.copy(contact).applyQuaternion(pitch));
         frame.localToWorld(ankle);
         pole.set(left ? .1 : -.1, .86, .23).applyQuaternion(car);

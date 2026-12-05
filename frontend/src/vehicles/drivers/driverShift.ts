@@ -93,7 +93,7 @@ export function createDriverShift() {
     else {
       pressure = Math.max(pressure, momentary);
       const target = Math.max(pressure, parking);
-      if (!shifting && target !== pose.pull && pose.reach > .95 && pose.brakeGrip > .95) {
+      if (!shifting && target !== pose.pull && pose.reach === 1 && pose.brakeGrip === 1) {
         pose.pull = approach(pose.pull, target, dt * 8);
         hold = .12;
       }

@@ -48,7 +48,13 @@ In both modes the right hand starts on the knob as soon as the local
 driver receives live controls. It stays on the knob through steering,
 braking and looking down, including stopped and reverse positions.
 Steady cruising rolls the wrist to either side and relaxes different
-fingers. The hand transfers directly between the knob and handbrake.
+fingers. The thumb closes against the driver's side of the shift knob.
+The hand lifts over the cap and turns across the handbrake. Each driver
+has a separate grip for the 62 mm cap and the narrower handle. The
+lever starts moving once the hand closes. The wrist and fingers rotate
+with it, including on the way down. While the right hand holds a fixed
+lever, steering alone only needs to solve the left arm.
+
 With the driver window down at 15 km/h or faster, the right hand takes
 the wheel before the left forearm rests on the sill. It stays there until
 the left hand returns. Requesting the window up brings the arm inside
@@ -69,13 +75,24 @@ and dark rubber grips use a single generated 32 × 32 mask. Models without
 the verified mesh retain the simple pedal rig. No new vehicle asset is needed.
 
 Set `AVENSKY_BRZ_GLB` to the detailed car and `AVENSKY_HERO_GLB` to the
-Vesper portrait GLB. From `frontend`, run
+Vesper portrait GLB. Set `AVENSKY_ROOK_GLB` to the native Dorian starter
+model for Rook's installed tests. From `frontend`, run
 `node --test tests/brz-pedal-geometry.test.mjs tests/brz-lever-hardware.test.mjs tests/driver-shift.test.mjs`.
 The tests check both skeletons, the installed shoe against the carpet and
 treads, and the return to the fixed rest. They also cover interrupted
 shifts, a change while leaning on the window, late model arrival,
-replacement and camera exit. Vesper's shop-crew shoe clears the floor
-by about 6 mm at rest. Other footwear needs separate fit checks.
+replacement and camera exit. Both starter shoes clear the floor by
+about 6 mm at rest. Rook's ball joints sit off center, so each side uses
+its own measured toe offset. Other footwear needs separate fit checks.
+
+The installed grip tests sample skinned vertices against the moving lever
+triangles. In second, third and fifth gear the thumb, index, middle and ring
+fingers must each come within 3 mm of the cap. In second gear the test
+checks the transfer in both directions at 60 Hz and measures the palm
+and all five fingers at three points on the handbrake stroke. Each must
+come within 2 mm of the handle. The test also checks for penetration
+deeper than 2 mm along the nearest triangle normal. These surface samples
+do not guarantee collision-free motion in every pose or outfit.
 
 The stock 301 mm wheel did not frame the whole cluster at any measured lift.
 The BRZ driver view uses a 361 mm wheel, 30 mm nearer the seat, with a default
