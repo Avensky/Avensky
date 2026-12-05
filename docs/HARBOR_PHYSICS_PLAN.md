@@ -273,10 +273,20 @@ The locker approximation redistributes unused drive to the opposite tire on the 
 
 Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- selectable_trail_drive transfer_case_is_bound --nocapture` and the frontend cockpit controls test. Compare three-second mud launches and the diagonal traction fixture with TCS on and off. Check transitions and turning effort on a phone and controller.
 
+### Sand, mud and recovery
+
+In free roam open Cockpit → Drive → Tires & roadside assistance. Drive onto the loose strips north of South Avenue in Harbor Loop (x −334 to −154, z around −249). Compare a light throttle with wheelspin. Stop and release the throttle to switch between the 35 PSI road preset and the 20 PSI trail preset. These are simulated gameplay values. Low pressure reduces digging and resistance on partly churned ground and increases paved rolling resistance. At full depth both setups bog down.
+
+The server records up to 4,096 half-meter cells per room keyed by position, elevation and surface. Wheel load, travel and powered slip cut the tracks. Full depth fades over four simulation minutes. The tire sinks up to 50 mm by reducing spring support. The visible marks are instanced surface shading. Terrain meshes and permanent map data stay unchanged. Nearby drivers get up to 96 marks twice per second. Congested connections can skip an update.
+
+Call while stopped in a rut for a 15-second recovery or use Yell for tow when the South Avenue patrol is within 42 m (four seconds). The amber truck follows the road loop and pauses near a disabled car or when hailed. The patrol is visual and non-colliding. The hail is a button, without microphone input. Service returns the vehicle to its checked spawn, retries occupied spawns and preserves fuel, damage and cargo. Driving out cancels the request. Competitive rounds exclude roadside assistance.
+
+Test with `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- soft_ground trail_drive --nocapture` and `node --test tests/soft-ground.test.mjs tests/cockpit-controls.test.mjs` in frontend. Follow up with physical winching, city-wide lane patrols and driver voice lines.
+
 ### Next truck milestones in priority order
 
 1. Expand the Sierra loan to repeatable freight jobs with different positions and masses, visible secured cargo and loading zones.
-2. Extend the low-speed articulation model to linked live axles and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Add soft-ground sinkage alongside the existing sand and mud grip.
+2. Extend the low-speed articulation model to linked live axles and tire contact over steps. Test diagonal ruts, crests and cross-slopes with wheel lift and rollover measurements. Validate the soft-ground wheel travel on uneven trail seams.
 3. Validate the transfer case on mixed-surface trails and measure driveline windup and steering effort on pavement.
 4. Measure loaded stopping distance, brake heat and fade on long descents. Validate ABS and stability assistance with high and off-center loads.
 5. Add trailers with hitch forces, tongue load, trailer braking, sway and reverse maneuvers. Test detachment and multiplayer recovery.

@@ -1,3 +1,4 @@
+import { SoftGroundScene } from "./SoftGroundScene";
 import { StormWorks } from "./StormWorksScene";
 import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -174,6 +175,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
       <Waterspout />
     </group>
     <StormWorks />
+    <SoftGroundScene />
     <WorldRain rainRef={precipitation} />
     <WeatherAmbience submerged={submergedRef} thunderGain={thunderGain} />
     <StormLightning submerged={submergedRef} flash={flash} thunderGain={thunderGain} />

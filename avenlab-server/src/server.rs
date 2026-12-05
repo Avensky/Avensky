@@ -597,6 +597,14 @@ impl Server {
             return Err("The connection closed.".into());
         }
         // Chat does not serialize profiles, republish social views or touch physics.
+        if action == "roadside" {
+            let runtime = self.runtime(player).await?;
+            let mut room = runtime.lock().await;
+            if value.get("world").and_then(Value::as_u64) != Some(room.game.room_id as u64) {
+                return Err("The active world changed.".into());
+            }
+            return room.roadside(player, value.get("command").and_then(Value::as_str).unwrap_or(""));
+        }
         if action == "trail_drive" {
             let runtime = self.runtime(player).await?;
             let mut room = runtime.lock().await;

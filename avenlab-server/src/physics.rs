@@ -64,6 +64,7 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
 pub(crate) mod storm_works;
 
 pub struct PhysicsWorld {
+    pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
@@ -156,6 +157,7 @@ impl PhysicsWorld {
             crate::world::rails::expand(Arc::make_mut(&mut map).authored_layout.as_mut().unwrap());
         }
         self.map_revision.take();
+        self.soil = Default::default();
         self.clear_storm_works();
         self.land_tornado = false;
         self.drawbridges.clear();
@@ -743,6 +745,7 @@ impl PhysicsWorld {
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0,
             has_impact_barriers: false,
             land_tornado: false,
+            soil: Default::default(),
             works: Default::default(),
             map_json: Default::default(),
             map_revision: Default::default(),
@@ -1349,6 +1352,7 @@ impl PhysicsWorld {
             id.clone(),
             Vehicle {
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
+                tires: Default::default(),
                 delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:team.into(),
                 body: handle,
@@ -1485,6 +1489,7 @@ impl PhysicsWorld {
         self.support.clear_player(player_id);
         vehicle.powertrain.reconfigure(previous.resources, config.resources);
         vehicle.ram.cancel();
+        vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
         vehicle.config = config;
         if let Some(health)=self.vehicle_health.get_mut(player_id){health.set_chassis(config.hull_hp);}
@@ -2919,6 +2924,37 @@ mod tests {
                 assert!(sport.0 < 2., "{id} peak slip {}",sport.0);
             }
         }
+    }
+
+    #[test]
+    fn soft_ground_sierra_pressure_escape_and_deep_recovery() {
+        use crate::loose_surface::Surface;
+        let launch = |depth, aired| {
+            let mut w = flat_world();
+            let h = w.spawn_vehicle_for_player("driver".into(), [0.;3], "sierra","red").unwrap();
+            for (_, c) in w.colliders.iter_mut() {
+                if c.parent() != Some(h) { c.user_data = Surface::Mud as u128; }
+            }
+            let car = w.vehicles.get_mut("driver").unwrap();
+            car.powertrain.engine_requested = true;
+            car.tires.aired_down = aired;
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            let start = *w.bodies[h].translation();
+            for i in -6..=6 {
+                for j in -8..=45 {
+                    w.soil.cut([start.x + i as f32*0.5,0.32,start.z + j as f32*0.5],
+                        Surface::Mud,w.simulation_time_s,depth);
+                }
+            }
+            w.vehicles.get_mut("driver").unwrap().throttle = 1.;
+            for _ in 0..180 { w.step(SIMULATION_DT); }
+            w.bodies[h].translation().z - start.z
+        };
+        let road = launch(0.7, false);
+        let trail = launch(0.7, true);
+        let buried = launch(1., true);
+        println!("Sierra rutted mud 3s 35psi={road:.2}m 20psi={trail:.2}m buried={buried:.2}m");
+        assert!(trail > road * 1.2 && road > buried && buried < 1.);
     }
 
     #[test]

@@ -34,6 +34,7 @@ mod vehicle_debug;
 mod trail_drive;
 mod vehicle_forces;
 mod loose_surface;
+mod soft_ground;
 use avenlab_physics::tracked_drive;
 mod vehicle_setup;
 mod vehicle_state;

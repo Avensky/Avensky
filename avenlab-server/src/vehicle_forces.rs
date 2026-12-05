@@ -264,6 +264,9 @@ impl PhysicsWorld {
             vehicle.steering.fr = fr;
 
             let mut surfaces = [Surface::Firm; 4];
+            let mut resistance = [0.; 4];
+            vehicle.tires.depth = 0.;
+            vehicle.tires.sink = [0.; 4];
             let mut radii = [0.; 4];
             let mut pavement_grade = [None; 4];
             for wheel in wheels.iter_mut() {
@@ -300,6 +303,22 @@ impl PhysicsWorld {
                     continue;
                 };
 
+                if !vehicle.config.tracked {
+                    let surface = Surface::from_collider_tag(self.colliders[support].user_data);
+                    if crate::soft_ground::soft(surface) {
+                        let depth = self.soil.read(contact.hit_point.coords.into(), surface, self.simulation_time_s);
+                        let burden = crate::soft_ground::resistance(depth, vehicle.config.all_terrain_tires, vehicle.tires.aired_down);
+                        resistance[id.index()] = burden;
+                        if contact.normal_force > 100. { vehicle.tires.depth = vehicle.tires.depth.max(depth); }
+                        // Lower the effective spring support in an existing rut.
+                        // Limit travel so the original terrain collider stays usable.
+                        let sink = (burden * 0.05).min(contact.compression);
+                        vehicle.tires.sink[id.index()] = sink;
+                        contact.compression -= sink;
+                        contact.compression_ratio = contact.compression / vehicle.config.suspension_max_length;
+                        contact.normal_force = (contact.normal_force - wheel.stiffness * sink).max(0.);
+                    }
+                }
                 let scale = vehicle.config.damper_scale[usize::from(contact.suspension_vel > 0.)];
                 if scale != 1. {
                     // Keep the shared solver's road-normal velocity, bump stop
@@ -460,11 +479,20 @@ impl PhysicsWorld {
                 let support = 1. - vehicle.water_lift[index];
                 contact.mu_long *= support;
                 contact.mu_lat *= support;
+                if matches!(surface, Surface::Firm) && vehicle.tires.aired_down {
+                    let drag = -0.018 * contact.normal_force * dt * (contact.v_long / 2.).clamp(-1., 1.);
+                    impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
+                }
                 if !matches!(surface, Surface::Firm) {
                     let tire = surface.tire_response(vehicle.config.all_terrain_tires);
                     contact.mu_long *= tire.drive_grip;
                     contact.mu_lat *= tire.lateral_grip;
-                    let drag = tire.rolling_impulse(contact.v_long, contact.normal_force, dt);
+                    let rut = resistance[index];
+                    let bog = ((rut - 0.06) / 0.94).clamp(0., 1.);
+                    contact.mu_long *= 1. - 0.97 * bog;
+                    contact.mu_lat *= 1. - 0.35 * bog;
+                    let drag = tire.rolling_impulse(contact.v_long, contact.normal_force, dt)
+                        - (contact.v_long / 0.45).clamp(-1., 1.) * contact.normal_force * bog * 0.52 * dt;
                     impulses.at_points.push((Vector::from(contact.forward) * drag, Point::from(contact.hit_point)));
                 }
                 // A locked rear tire slides along the direction of travel.
@@ -615,6 +643,18 @@ impl PhysicsWorld {
                             patch.grounded, patch.normal_force, patch.v_long, patch.v_lat, locked,
                             vehicle.rotors[index].slip_speed(wheel.radius));
                         vehicle.cockpit.skid_seconds[index] = age;
+                        if crate::soft_ground::soft(surfaces[index]) {
+                            let force = ctx.engine_force * assisted.throttle.abs() / ctx.driven_wheels;
+                            let slip = vehicle.rotors[index].slip_speed(wheel.radius).abs();
+                            let excess = if patch.drive && control.brake < 0.05 && control.handbrake < 0.05 {
+                                let demand = force / (patch.mu_long * patch.normal_force).max(1.);
+                                (slip / 4.).max((demand - 1.).max(0.) * if ctx.tcs_enabled { 0.35 } else { 1. })
+                            } else { 0. };
+                            let rate = crate::soft_ground::digging(surfaces[index], patch.v_long,
+                                assisted.throttle, excess, patch.normal_force, vehicle.tires.aired_down,
+                                vehicle.config.all_terrain_tires);
+                            self.soil.cut(patch.hit_point, surfaces[index], self.simulation_time_s, rate * dt);
+                        }
                         // Loose ground can trigger the slip lamp, but cannot take a rubber decal.
                         wheel.skid_intensity = if matches!(surfaces[index], Surface::Firm) { intensity } else { 0. };
                     }
@@ -722,9 +762,12 @@ impl PhysicsWorld {
                 let strut = pos.rotation * -Vector::y();
                 let center = if let Some(hit) = &ground {
                     wheel.grounded = true;
-                    wheel.compression = hit.compression;
-                    wheel.compression_ratio = hit.compression_ratio;
-                    origin + strut * (wheel.full_droop_length() - hit.compression)
+                    let sink = vehicle.tires.sink[WheelId::from_debug(&wheel.debug_id).index()];
+                    wheel.compression = (hit.compression - sink).max(0.);
+                    wheel.compression_ratio = if sink > 0. {
+                        wheel.compression / vehicle.config.suspension_max_length
+                    } else { hit.compression_ratio };
+                    origin + strut * (wheel.full_droop_length() - wheel.compression)
                 } else {
                     wheel.grounded = false;
                     wheel.normal_force = 0.0;
@@ -881,6 +924,7 @@ mod tests {
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
             trail: Default::default(),
+            tires: Default::default(),
             delivery_pallet: false,
                 ram:crate::ram::RamState::default(),team:"red".into(),            body: handle, config: BRZ, throttle: 0.0, steer: 0.0, brake: 0.0, handbrake: 0.0,
             pitch: 0.0, yaw: 0.0, roll: 0.0, ascend: 0.0,
