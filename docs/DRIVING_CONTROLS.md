@@ -55,7 +55,14 @@ Tap the three pods above the center vents for the expanded vehicle page.
 In both transmission modes the right hand starts on the shift knob and
 stays there through turns, braking and changes of view. The left palm rolls
 on the rim as the wheel turns. The driver varies the grip while cruising and
-reaches directly from the knob to the handbrake when pulling it.
+reaches directly from the knob to the handbrake when pulling it. The
+release button travels with the handle.
+
+In the BRZ and FR-S, Automatic chooses gears for you. The driver still
+moves the stick through the H pattern and presses the clutch for shifts,
+hard braking and crawling in gear. Between presses the left foot rests
+on the pedal at the far left. The right foot handles the gas and brake.
+Reduced motion skips the shift animation.
 
 Lower the driver window and cruise straight at 15 km/h or faster. After
 about two seconds, the driver rests the left forearm on the sill while the

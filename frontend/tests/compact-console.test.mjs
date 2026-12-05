@@ -442,7 +442,13 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
         );
         const gate = document.querySelector(".shift-gate"),
           knob = by("Drag gear stick");
-        gate.getBoundingClientRect = () => ({ width: 100, height: 100 });
+        // The 4px rim surrounds the 100px slot area. The first frame must
+        // coincide with the old gear even if the outer border is visible.
+        gate.getBoundingClientRect = () => ({ width: 108, height: 108 });
+        Object.defineProperties(gate, {
+          clientWidth: { value: 100 },
+          clientHeight: { value: 100 },
+        });
         let frames;
         knob.animate = (keyframes, options) => {
           frames = keyframes;
@@ -461,8 +467,10 @@ test("compact cockpit, GPS and inspection preserve authoritative state", async (
           ),
         );
         assert.equal(frames.length, 4);
+        assert.match(frames[0].transform, /50px, 53px/);
         assert.match(frames[1].transform, /50px, 26px/);
         assert.match(frames[2].transform, /0px, 26px/);
+        assert.match(frames[3].transform, /0px, 0px/);
         assert.equal(knob.style.left, "36%");
         assert.equal(input.getState().input.cockpit_mask, before);
       },

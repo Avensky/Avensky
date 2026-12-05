@@ -47,6 +47,7 @@ on:
       - 'frontend/tests/driver-cockpit.test.mjs'
       - 'frontend/tests/brz-pedal-geometry.test.mjs'
       - 'frontend/tests/driver-shift.test.mjs'
+      - 'frontend/tests/brz-lever-hardware.test.mjs'
       - 'frontend/src/vehicles/cockpit/sideCameraBatches.ts'
       - 'frontend/src/vehicles/cockpit/sideMirrors.ts'
       - 'frontend/src/vehicles/cockpit/sidePreparation.ts'
@@ -249,6 +250,7 @@ jobs:
           tests/driver-cockpit.test.mjs
           tests/brz-pedal-geometry.test.mjs
           tests/driver-shift.test.mjs
+          tests/brz-lever-hardware.test.mjs
           tests/world-entry-orbit-presentation.test.mjs
           tests/world-entry-touch*.test.mjs
           tests/world-entry-input*.test.mjs
