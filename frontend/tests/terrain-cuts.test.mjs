@@ -7,6 +7,9 @@ import { colliderBox, excavateRoute, presetPath } from "../src/worldBuilder/gene
 import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
 import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
 import { scenicPath, carveScenicRoad } from "../src/worldBuilder/generation/scenicRoad.ts";
+import { addGrass, grassPatches } from "../src/worldBuilder/generation/grass.ts";
+import { autoRoad } from "../src/worldBuilder/generation/autoRoad.ts";
+import { elevationLines, landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 
 const base = (...objects) => ({ ...emptyLayout("test"), ground:false, repeat:false, objects });
 const options = (points,kind="road") => ({ kind,points,width:9,shoulder:1.5,height:7,depth:4,resolution:2,rails:false,waterfall:false });
@@ -135,4 +138,52 @@ test("an open forest leaves live test space for outer ridges and a railed hairpi
   const result = carveScenicRoad(open,{...options(points),rails:true});
   assert.deepEqual(result.obstructions,[]);
   assert(result.changed>0 && result.doc.objects.length<=2048);
+});
+
+
+test("the grass brush follows rotated collision triangles and survives export as one decorative piece", () => {
+  const hill=terrainPatch("land","Slope",[[[-32,0,-32],[32,8,-32]],[[-32,3,32],[32,19,32]]],"#668855");
+  hill.yaw=32;
+  const ground=surface(hill), sample=landSurvey([hill]);
+  const result=addGrass(base(hill),[0,0],0,24,"meadow",true);
+  assert.equal(result.doc.objects.length,2);
+  assert.equal(result.doc.objects[1].solid,false);
+  const saved=parseLayoutText(layoutJSON(result.doc));
+  const [{tufts}]=grassPatches(saved.objects);
+  assert.deepEqual(tufts,grassPatches(result.doc.objects)[0].tufts);
+  assert.ok(tufts.length>1500 && tufts.length<=3072);
+  for (const {x,y,z} of tufts) {
+    assert.ok(Math.abs(sample(x,z)-ground(x,z))<1e-6);
+    assert.ok(Math.abs(y-ground(x,z))<1e-6);
+  }
+  assert.equal(sample(100,100),undefined);
+  assert.throws(()=>addGrass(base(hill),[100,100],0,24,"meadow",true),/terrain/);
+});
+
+test("new cuts and water mask the same grass roots without reseeding the rest of the meadow", () => {
+  const axis=Array.from({length:17},(_,i)=>(i-8)*5);
+  const hill=patch("hill",axis,axis,0);
+  const {doc}=addGrass(base(hill),[0,0],0,48,"summer",true);
+  const before=grassPatches(doc.objects)[0].tufts;
+  const cut=carveScenicRoad(doc,options(presetPath(60,0,[0,0,-30])));
+  const after=grassPatches(cut.doc.objects)[0].tufts;
+  assert.ok(after.length>0 && after.length<before.length);
+  assert.ok(after.every(t=>Math.abs(t.x)>7.9));
+  assert.deepEqual(after.filter(t=>Math.abs(t.x)>19),before.filter(t=>Math.abs(t.x)>19));
+  const water=colliderBox("pond","excavated-water",[0,-1,0],[60,2,60],"#113366",0,false);
+  assert.equal(grassPatches([...doc.objects,water])[0].tufts.length,0);
+  assert.throws(()=>addGrass(base(hill,water),[0,0],0,24,"lawn",false),/clear ground/);
+  const copies=Array.from({length:20},(_,i)=>({...doc.objects[1],id:"brush-"+i}));
+  assert.ok(grassPatches([hill,...copies]).reduce((n,p)=>n+p.tufts.length,0)<=24576);
+});
+
+test("an edited seed 41 switchback map has space for a surveyed road and a meadow", () => {
+  const doc=alpineCircuit({seed:41,biome:"forest",levels:2,flicker:true,outerRidges:true,openForest:true,switchbacks:true});
+  assert.match(elevationLines(doc.objects),/^M/);
+  const route=autoRoad(doc,[110,-20],[110,70],0);
+  const result=addGrass(route.doc,[128,-10],0,24,"meadow",true);
+  assert.ok(route.changed>0 && route.peak<=12);
+  assert.ok(result.doc.objects.length<=2048);
+  assert.ok(result.count>0);
+  assert.doesNotThrow(()=>parseLayoutText(layoutJSON(result.doc)));
 });

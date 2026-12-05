@@ -1,3 +1,5 @@
+import { GrassCover } from "./GrassCover";
+import { isGrass } from "../generation/grass";
 import { FixtureLights } from "./PassLights";
 import { useTunnelKit } from "../tunnels/privateTunnel";
 import { fitTunnel } from "../tunnels/tunnelGeometry";
@@ -215,7 +217,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
-            !(detailed && scenicProp(o)) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
+            !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
@@ -280,6 +282,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         } : undefined}>
         <TerrainSurface item={item} wireframe={wireframe}/>
       </group>)}
+      {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {!!pines.length && <ScenicProps items={pines} pine live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
@@ -455,6 +458,7 @@ export function PieceModel({
         />
       )}
       {fences ? <FenceModel kit={fences} item={item} ghost={ghost}/> : item.terrain && (!collisionOnly || item.solid) ? <TerrainSurface item={item} wireframe={wireframe}/> :
+       selected && isGrass(item) && !wireframe ? null :
        scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece==="scenic-pine"}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
        <HarborLiner item={{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }} /> :
