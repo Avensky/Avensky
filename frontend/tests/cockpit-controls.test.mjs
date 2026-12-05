@@ -406,6 +406,42 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         assert.equal(input.getState().input.handbrake, 0);
       },
     );
+    await t.test("truck controls show confirmed shifts and keep the previous setting on refusal", async () => {
+      const { TrailControls } = await load("ui/Cockpit/TrailControls.tsx");
+      const { useVehicleTelemetryStore: telemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const { setSocialConnection, receiveSocialResult } = await load("net/socialClient.ts");
+      const requests = [];
+      setSocialConnection({ readyState: 1, send: raw => requests.push(JSON.parse(raw)) });
+      const select = label => Array.from(document.querySelectorAll("button")).find(b => b.textContent === label);
+      const reply = async data => {
+        const request = requests.shift();
+        assert.equal(request.action, "trail_drive");
+        assert.equal(request.vehicle, "sierra");
+        await act(async () => receiveSocialResult({ request_id: request.request_id, ...data }));
+        return request.setting;
+      };
+      await act(async () => root.render(null));
+      network.setState({ connected: true, room_id: 9, playerId: "driver" });
+      const vehicle = vehicleId => telemetry.setState(s => ({ data: { ...s.data, vehicleId } }));
+      vehicle("SIERRA");
+      await act(async () => root.render(h(TrailControls)));
+      await reply({ ok: true, data: { setting: { range: "Auto", lock: "Off" } } });
+      assert.ok(select("Both").disabled);
+      await act(async () => select("4L").click());
+      assert.equal(select("Auto").getAttribute("aria-pressed"), "true");
+      await reply({ ok: false, message: "Stop first" });
+      assert.match(document.body.textContent, /Stop first/);
+      await act(async () => select("4H").click());
+      const high = { range: "4H", lock: "Off" };
+      assert.deepEqual(await reply({ ok: true, data: { setting: high } }), high);
+      await act(async () => select("Rear").click());
+      const rear = { range: "4H", lock: "Rear" };
+      assert.deepEqual(await reply({ ok: true, data: { setting: rear } }), rear);
+      assert.equal(select("Rear").getAttribute("aria-pressed"), "true");
+      await act(async () => vehicle("BRZ"));
+      assert.equal(select("4H"), undefined);
+      setSocialConnection(null);
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await server.close();

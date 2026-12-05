@@ -597,6 +597,21 @@ impl Server {
             return Err("The connection closed.".into());
         }
         // Chat does not serialize profiles, republish social views or touch physics.
+        if action == "trail_drive" {
+            let runtime = self.runtime(player).await?;
+            let mut room = runtime.lock().await;
+            let id = room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref())
+                .ok_or("Spawn your truck first.")?;
+            if !matches!(id, "sierra" | "fortuner" | "landcruiser")
+                || value.get("vehicle").and_then(Value::as_str) != Some(id) {
+                return Err("Select your current off-road vehicle.".into());
+            }
+            if room.hub_walking(player) { return Err("Get back in the driver’s seat.".into()); }
+            let requested = value.get("setting").map(|v| serde_json::from_value(v.clone()))
+                .transpose().map_err(|_| "Invalid transfer case setting.")?;
+            let setting = room.physics.trail_drive(player, requested)?;
+            return Ok(json!({"setting":setting}));
+        }
         if action == "nearby_speech" {
             return self.nearby_speech(player, &value).await;
         }

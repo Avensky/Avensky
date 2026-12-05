@@ -1,3 +1,4 @@
+import { TrailControls } from "./TrailControls";
 import { setTransmissionMode, stepManualGear, supportsManualTransmission } from "../../controls/drivetrainActions";
 import { useInputStore } from "../../store/input/inputStore";
 import { cockpitCommandPending } from "../../store/input/protocol/cockpitMasks";
@@ -85,6 +86,7 @@ export function DriveControls({ compact = false }: { compact?: boolean }) {
   return (
     <section className="cockpit-drive-controls">
       {!compact && <TransmissionMode />}
+      {!compact && <TrailControls />}
       <div className="transmission-console" data-compact={compact}>
         <ParkingBrakeControl />
         <DriveGearControl />

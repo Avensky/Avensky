@@ -83,6 +83,7 @@ pub struct Vehicle {
     // Physics
     // ==========================================
     // Retain the career entitlement across in-room chassis changes.
+    pub trail: crate::trail_drive::TrailDrive,
     pub delivery_pallet: bool,
     pub body: RigidBodyHandle,  // the chassis body
     pub config: VehicleConfig,  // vehicle parameters
