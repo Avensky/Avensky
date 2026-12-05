@@ -4,6 +4,7 @@ import {
   Vector3, Vector4, WebGLRenderTarget,
   type BufferGeometry, type Object3D, type Scene, type WebGLRenderer,
 } from "three";
+import { withRearSceneView } from "../../world/rearSceneView";
 import { createRearCameraBatchMask } from "./rearCameraBatches";
 import { gatePlanarReflectionCapture } from "../../game/preview/garageFloorEffects";
 import { splitVehicleAssembly } from "../../game/preview/splitGarageSteering";
@@ -184,9 +185,9 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
       renderer.setRenderTarget(target);
       renderer.setScissorTest(false); renderer.state.buffers.depth.setMask(true);
       if (!renderer.autoClear) renderer.clear(true, true, true);
-      if (maskBatches && canCull) {
-        maskBatches(() => renderer.render(scene, camera));
-      } else renderer.render(scene, camera);
+      const draw = () => renderer.render(scene, camera);
+      if (canCull) withRearSceneView(scene, camera, () => maskBatches ? maskBatches(draw) : draw());
+      else draw();
       mirror.forceUpdate = false;
     };
     try {

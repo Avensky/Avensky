@@ -259,6 +259,78 @@ AVENSKY_BRZ_GLB="$BRZ_GLB" AVENSKY_HERO_GLB="$VESPER_GLB" \
   node --test tests/rear-camera-driver.test.mjs tests/rear-view-mirror.test.mjs
 ```
 
+### Harbor water and scenery in the rear camera
+
+In the loaded Harbor entry view, the 200 m rear camera was submitting all
+four sea tiles and 6,539 box instances. Three culls a whole instanced mesh
+using one bounding sphere. A single visible rail can keep thousands of
+offscreen pieces in the draw.
+
+The rear render now narrows two parts of the existing draws.
+
+- **Coastal water.** The shader maps grid rows onto local Z and adds waves
+  in world Y. For each tile, bound the distance to each camera plane over
+  the full width of a row. Include the sum of the absolute wave amplitudes
+  times the largest swell in the weather profile, including cyclone and
+  regional tracks (1.287 m today), plus 5 cm of numerical margin. The
+  distance bound is linear along Z. Clip the interval, round out to full
+  indexed rows and use the union across all potentially visible tiles.
+- **Opaque boxes.** Starting at the last slot, test each transformed unit
+  box against the camera planes. Project all three half-axes so sloped
+  guardrails, rotated parents and damaged slots use their live transforms.
+  Stop at the first possible hit or after 2,048 slots per batch to bound
+  CPU work. Glass, wet pavement and other shapes keep their normal draws.
+
+Both checks preserve instance order and keep gaps between visible slots.
+They change only the submitted count and the water index range. They never
+rewrite buffers, alter waves, hide street models or switch levels of detail.
+The scope restores draw limits on return or exception. An explicit shadow
+refresh or material override uses the full geometry. The forward view and
+the text-free mirror's size and capture rate are unchanged.
+
+The baseline was `039671c`. Use the stationary Harbor setup above with the
+installed BRZ and Vesper, six street LODs and a 384 × 120 target.
+
+| Per capture at Harbor entry | Original | Limited |
+| --- | ---: | ---: |
+| Rear water triangles | 51,200 | 1,440 |
+| Rear authored scenery triangles excluding water and streets | 78,468 | 50,352 |
+| All rear triangles | 143,426 | 65,550 |
+| Rear draws | 23 | 20 |
+| Main draws / triangles | 292 / 518,233 | 292 / 518,233 |
+| Main / rear street draws | 118 / 4 | 118 / 4 |
+
+For paired diagnostics, snapshot the original instance counts and index
+ranges before entering the nested render. Inside it, compare both sets of
+limits using the same camera, clock, render target and scene. Clear between
+draws, alternate which draw comes first in ABBA order, and read every float
+RGBA channel after each draw. Restore the limited state before returning
+and verify the full state after the outer render. Keep all synchronous
+readbacks outside gameplay.
+
+All 36 pairs at entry matched across 6,635,520 channels. The first four
+were warm-up. Across the remaining 32 pairs, median nested render through
+readback was 123 ms with full ranges and 84 ms with limited ranges. The
+limited draw finished sooner in 31 pairs. This includes synchronous readback
+on Chromium 158 with SwiftShader and excludes the CPU visibility test.
+These numbers do not establish a whole-frame or physical-phone speedup.
+The savings depend on where the sensor points.
+
+Harbor entry alone cannot establish water parity. Removing the sea entirely
+at the parked pose changed zero visible pixels. For a positive control, place
+the diagnostic rear camera at `[-195, 2, -315]` and aim at
+`[-150, -10, -305]` with the same projection. Removing water in that clear
+view changed 25,225 pixels. Restoring the water and limiting the draw changed
+none. Seven additional clear sensor poses including that shoreline view
+matched the original ranges. These are diagnostic camera placements with
+the stationary scene, separate from normal camera tracking.
+
+Reproduce the geometry and restoration checks from `frontend/` with
+`node --test tests/coastal-water-view.test.mjs tests/rear-scene-boxes.test.mjs tests/rear-view-mirror.test.mjs`.
+Use the installed BRZ path below for the vehicle-specific tests. The water
+test checks omitted triangles at maximum swell across 48 projected views.
+The box checks cover raised rails, damage, same-size edits and cleanup.
+
 ## Open-world policy
 
 Mode-less open-world and Free Drive rooms admit unarmed vehicles on the server.

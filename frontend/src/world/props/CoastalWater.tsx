@@ -1,6 +1,7 @@
 import { ShoreSpray } from "./ShoreSpray";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { registerCoastalWater } from "../rearSceneView";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Color, DataTexture, DoubleSide, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
   Object3D, RedFormat, RepeatWrapping, type ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from "three";
 import { useFleetPoseReader, vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
@@ -159,6 +160,7 @@ const fragmentShader = `
   }`;
 
 export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
+  const scene = useThree(state => state.scene);
   const flash = useContext(StormFlashContext);
   const mesh = useRef<InstancedMesh>(null);
   const material = useRef<ShaderMaterial>(null);
@@ -214,7 +216,8 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     if (surface.instanceColor) surface.instanceColor.needsUpdate = true;
     surface.computeBoundingSphere();
     if (surface.boundingSphere) surface.boundingSphere.radius += 1;
-  }, [tiles]);
+    return registerCoastalWater(scene, surface);
+  }, [scene, tiles]);
 
   useFrame(({ camera }) => {
     if (!material.current) return;
