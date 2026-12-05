@@ -155,10 +155,11 @@ ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.tom
 CARGO_PROFILE_TEST_OPT_LEVEL=2 ALPINE_TEST_SEED=41 cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::alpine -- --ignored --nocapture
 ```
 
-The parking fixture imports an editor export and checks the driving corridor, static tire support, both spawns, ramp access and all 64 BRZ returns. The final command runs three driving checks. The optimized test profile speeds up the full simulation.
+The parking fixture imports an editor export and checks the driving corridor, static tire support, both spawns, ramp access and all 64 BRZ returns. The final command runs four driving checks. The optimized test profile speeds up the full simulation.
 
 - The full-throttle run requires four tire contacts at every tick from the red spawn through 10 m past the uphill socket. It must enter faster than 36 m/s and exit faster than 45 m/s.
 - The paced run sends the BRZ’s pose to the same Fast lap controller used by the inspector. Only steering, throttle and braking control the car. All four tires must stay grounded at every 60 Hz sample through the viaduct and both portals. That four-contact requirement also covers the entire winding return. The test prints the first five misses with position and speed. After crossing the start stripe the car must stay within 1.2 m of the lane, reach the crest, finish the lap and leave the scenery intact.
+- The reverse test uses the switchback layout, selects the other lane at the stripe and binds the road sequence in reverse. It starts the BRZ on the other side of the bridge.
 - A separate BRZ hits the middle panel of a graded ridge rail at a launch speed of 10 m/s. The test checks the damage key, the gap and both adjacent colliders.
 
 On the earlier layout at `f2544cb`, the BRZ entered at 37.91 m/s and spent 29 ticks fully airborne on the descent. On the longer layout, seeds 0, 41 and 4294967295 entered at 37.91 m/s and exited at 49.93 m/s. All four tires stayed grounded throughout that run. The driver, suspension and tire settings are unchanged. The three paced laps kept all four tires grounded, reached 39.47 m/s and stayed within 0.15 m of the lane. The ridge eases into and out of a steady grade over 120 m. Across seeds 0 through 255 and 4294967295, the maximum sampled grade fell from 11.21% to 7.31%. At a 3.5 m lateral offset the calculated height mismatch at the bend joint stayed below 25 mm. These checks cover dry conditions with a single BRZ.
@@ -177,6 +178,22 @@ ALPINE_OUTER_RIDGES=1 ALPINE_TEST_HAIRPIN=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TE
 ```
 
 The expanded dense layouts passed on seeds 0, 41 and 4294967295. The open layout with the hairpin passed on seed 41. The BRZ kept all four contacts through each full-throttle crossing and paced lap, with a maximum lane error of 0.15 m. The fixtures also check all 64 bays and one rail impact.
+
+### Switchback pass
+
+**Generate → Alpine Circuit → Switchback pass** selects a new return route for a separate project. The solver compares 48 combinations of road position, bend radius, turn location and rise on the west bank. It samples the two triangles of each terrain cell using the same diagonal as the renderer, rejects unsupported stations and grades over 9.6%, then scores cut depth and fill per metre. Fill carries a higher penalty to favor roads set into the slope. The map preview and creation use the same selection. This first version plans the generated Alpine return between fixed endpoints. It cannot route between arbitrary points on an edited map.
+
+Three graded runs join two level 180° turns. The two end bends use 55% of the original climb to ease the downhill joints. The bank is reshaped before planting, then the normal terrain cutter clears the road and shoulders. Solid dirt embankments support the pavement above low spots. Two inner terrain columns are omitted to pay for the new terrain triangles. Forested peaks uses the open planting budget. The road, paint and fitted rails all follow the selected centerline. The existing lane builder and timer bind the full road sequence after export. Closing a required road invalidates the lap.
+
+Seed 41 with two decks, forest and outer ridges uses 1,824 of the live editor’s 2,048 objects. The plan shows 2.82 km of centerline, a 44 m crest and a 9.6% maximum grade. Directed driving lines have different lengths because they run on opposite sides of the road.
+
+Run this check with seeds 0, 41 and 4294967295.
+
+```sh
+ALPINE_SWITCHBACKS=1 ALPINE_OUTER_RIDGES=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TEST_OPT_LEVEL=2 cargo test --locked --manifest-path avenlab-server/Cargo.toml alpine -- --ignored --nocapture
+```
+
+At the original bend grade, the reverse seed 0 lap lost one tire contact for one tick on the north descent. After the road gearing update, seed 4294967295 also exposed brief contact loss on the uphill approach and final descent. Reducing lateral drift and easing the end grades kept all four tires grounded through all six paced laps with the revised gearing. Maximum lane error was 0.25 m. The same runs checked full-throttle portal crossings, a rail impact, editor admission, garage access and all 64 return poses. These are server simulation results. Check the turn views and frame pacing separately on physical phones.
 
 ### Alpine forest rendering check
 

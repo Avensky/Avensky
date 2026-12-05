@@ -220,6 +220,17 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       await createAPI();
       await click(named("Generate"));
       await click(tile("Alpine Circuit"));
+      const plan = () => document.querySelector(".ww-road-plan polygon").getAttribute("points");
+      const original = plan();
+      await act(async () => named("Switchback pass").focus());
+      await route("activate");
+      assert.notEqual(plan(),original);
+      assert.match(document.querySelector(".ww-road-plan").textContent,/2 hairpins .*9.6% max grade/);
+      assert.equal(named("Open forest").getAttribute("aria-disabled"),"true");
+      assert.equal(named("Open forest").getAttribute("aria-pressed"),"true");
+      await click(named("Switchback pass"));
+      assert.equal(plan(),original);
+      assert.equal(named("Open forest").getAttribute("aria-pressed"),"false");
       const ridge = "Outer ridges · +180 m";
       assert.equal(named(ridge).getAttribute("aria-pressed"),"false");
       await act(async () => named(ridge).focus());
