@@ -28,6 +28,8 @@ Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these 
 
 [Spiral parking structures](WORLD_DESIGN.md#spiral-parking-structures) add Airport and Downtown presets with one two-way spiral, a rooftop and optional B1 and B2. Test the ramp in both directions with two drivers and measure street, ramp and roof frame times on a phone. A separate building above the garage and independent up and down ramps remain future work.
 
+[Regional Drive](WORLD_DESIGN.md#regional-drive) connects Downtown, Airfield and Alpine in one editable Free Drive project. Next, verify the local model on mobile, refine individual building footprints and review street-facing openings before splitting the combined building mesh into district assets.
+
 [Downtown Circuit](WORLD_DESIGN.md#downtown-circuit) connects a Civic Center basement garage to a street loop, a lit tunnel and two surface crossings. Change the neighborhood mix while keeping the road network fixed. The next useful check is a two-driver garage merge with a phone recording through the tunnel and back into daylight.
 
 [Airfield Circuit](WORLD_DESIGN.md#airfield-circuit) connects the terminal straight, marina and inlet viaduct to a rooftop garage. Test the merge with two drivers and compare phone frame times at the gantry, on the roof and over the channel. Time trials and public traffic diversion remain future work.

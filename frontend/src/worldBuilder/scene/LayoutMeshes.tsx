@@ -1,3 +1,5 @@
+import { ExchangeBlock, RegionalDetail } from "./RegionalDetail";
+import { paintedParts } from "../generation/regionDetail";
 import { GrassCover } from "./GrassCover";
 import { isGrass } from "../generation/grass";
 import { FixtureLights } from "./PassLights";
@@ -181,6 +183,10 @@ export const LayoutInstances = memo(function LayoutInstances({
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]), hiddenIds);
   const detailed=!wireframe && !collisionOnly;
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
+  const regional=useMemo(()=>objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge"),[objects]);
+  const block=useMemo(()=>detailed && !lowDetail ? objects.find(o=>o.id==="regional-block" && o.piece==="district-block" && o.id!==exclude) : undefined,
+    [objects,detailed,lowDetail,exclude]);
+  const blockParts=useMemo(()=>block?block.parts.map(part=>({item:block,part})):[],[block]);
   const kit=useTunnelKit(detailed && !lowDetail && objects.some(o=>o.piece==="excavated-tunnel-roof"));
   // Fitted lining needs every floor/roof/wall span for neighbor joins. Keep
   // that complete subgroup stable when an unrelated rail is destroyed.
@@ -213,7 +219,7 @@ export const LayoutInstances = memo(function LayoutInstances({
       objects
         .filter(
           (o) =>
-            !(detailed && o.piece==="highway-lamp") &&
+            o !== block && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
@@ -225,12 +231,12 @@ export const LayoutInstances = memo(function LayoutInstances({
             (!collisionOnly || o.solid),
         )
         .flatMap((item) =>
-          item.parts
+          (regional && detailed ? paintedParts(item) : item.parts)
             .filter((part) => (!collisionOnly || part.solid !== false) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part })),
         ),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels],
+    [objects, exclude, collisionOnly, wireframe, live, detailed, fences, tunnels, regional, block],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement] = useMemo(() => {
@@ -266,6 +272,13 @@ export const LayoutInstances = memo(function LayoutInstances({
   [buildings, buildingParts, onSelect, live, detailed]);
   return (
     <>
+      {block && !hiddenIds?.has(block.id) && <ExchangeBlock item={block} onSelect={onSelect}>
+        <ShapeInstances shape="box" items={blockParts} wireframe={false} onSelect={onSelect} rearBoxes={live}/>
+      </ExchangeBlock>}
+      {regional && detailed && !lowDetail && (["city","port","ridge"] as const).map(area=>
+        <RegionalDetail key={area} area={area} objects={objects}>{trim=>
+          <LayoutInstances objects={trim} live={live} hiddenIds={hiddenIds} exclude={exclude} onSelect={area==="ridge"?undefined:onSelect}/>
+        }</RegionalDetail>)}
       {tunnels && tunnels.ends.length>0 && <mesh geometry={tunnels.geometry} name="Fitted road tunnels"
         onClick={onSelect ? e=>{
           if(e.button!==0 || e.delta>=5 || e.faceIndex==null) return;

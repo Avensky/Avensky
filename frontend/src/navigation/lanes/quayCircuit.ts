@@ -20,6 +20,22 @@ export const quayCircuit = {
  * Use its persistent piece IDs, independent of array order and district names.
  * Reconstruct consecutive IDs so losing a bend cannot shorten the lap. */
 export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
+  // Both approaches are driven out and back. Preserve the itinerary when a
+  // link is damaged or deleted so a single local lap cannot replace the tour.
+  if (layout.objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge" || o.id==="regional-block")) {
+    const range=(district:string)=>{
+      const pattern=new RegExp("^"+district+"-road-\\d+$");
+      const count=layout.objects.filter(o=>pattern.test(o.id)).length;
+      return Array.from({length:count},(_,i)=>district+"-road-"+i);
+    };
+    const city=range("downtown"), west=city.indexOf("downtown-road-151")+1;
+    return {name:"Regional Drive",start:"downtown-start",roads:[
+      ...city.slice(0,west),"regional-ridge","alpine-junction","viaduct","descent","bore","evacuation","ascent",
+      ...range("alpine"),"alpine-junction","regional-ridge","downtown-road-151",...city.slice(west),
+      "downtown-junction","regional-airport","airfield-junction",...range("airfield"),
+      "airfield-junction","regional-airport","downtown-junction","downtown-road-0",
+    ]};
+  }
   for (const [prefix,name] of [["downtown","Downtown Circuit"],["airfield","Airfield Circuit"]]) {
     const start=prefix+"-start", junction=prefix+"-junction";
     if (!layout.objects.some(o=>o.id===start || o.id===junction)) continue;

@@ -327,6 +327,25 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("Regional Drive keeps local model data out of the saved project",async()=>{
+      const original=await createAPI(),previous=layout.getState().doc;
+      await click(named("Generate"));
+      await act(async()=>tile("Regional Drive").focus());
+      await route("activate");
+      assert.equal(heading(),"Regional Drive");
+      assert.equal(named("Downtown").getAttribute("aria-pressed"),"true");
+      await click(named("Airfield"));
+      assert.equal(named("Airfield").getAttribute("aria-pressed"),"true");
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"regional-airfield");
+      assert.ok(fresh.document.cell[0]>2100 && fresh.document.cell[1]>2000);
+      assert.ok(fresh.document.authored_layout.objects.some(o=>o.id==="regional-block"));
+      assert.ok(fresh.document.authored_layout.spawns[0].position[2]<-600);
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
     await t.test("Downtown Circuit changes the neighborhood preview and saves a separate project",async()=>{
       const original=await createAPI(), previous=layout.getState().doc;
       await click(named("Generate"));

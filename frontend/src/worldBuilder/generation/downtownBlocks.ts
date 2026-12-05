@@ -50,7 +50,7 @@ function trim(o:LayoutObject,p:V3,s:V3,color:string) {
   o.parts.push({shape:"box",position:norm(p),size:norm(s),color,solid:false});
 }
 
-function building(lot:Lot) {
+export function building(lot:Lot) {
   const {x,z,id,width:w,height:h,depth:d,style}=lot;
   const facade=cladding[style];
   const o=colliderBox(id,"city-building",[x,-.12,z],[w,h,d],glass[style]);

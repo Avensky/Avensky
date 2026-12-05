@@ -59,6 +59,6 @@ jobs:
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
           tests/lake-aster.test.mjs tests/river-valley.test.mjs
-          tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-downtown.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
+          tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-downtown.test.mjs tests/world-regional.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
           tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs
