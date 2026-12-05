@@ -78,9 +78,8 @@ function StationShow({ station, career }: { station: string; career: string }) {
   const sameSong = useRadioStore(s => !request || s.credits?.id === request.song);
   const sameBond = useSocialStore(s => !request || (s.view?.relationships?.career === s.view?.profile.active_character_id
     && dedicationKind(s.view?.relationships?.contacts[request.sender]) === request.kind));
-  useEffect(() => {
-    if (!visible || reaction || !sameSong || !sameBond) setRequest(null);
-  }, [visible, reaction, sameSong, sameBond]);
+  // Drop stale requests before committing a subtitle or starting speech.
+  if (request && (!visible || reaction || !sameSong || !sameBond)) setRequest(null);
 
   useEffect(() => {
     if (!visible || reaction || !career || !line || line.text || line.ms < 26000 ||
