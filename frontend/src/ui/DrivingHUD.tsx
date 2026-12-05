@@ -81,6 +81,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
   const { recovering, scope } = useVehicleRecovery();
   const camera = useGameStore(s => s.camera);
   const nativeEnabled = useCockpitView(s => s.integrated);
+  const gaugeDisplay = useCockpitView(s => s.gaugeDisplay);
   const ctf = useMotionView((s) => Boolean(s.snapshot?.match_state));
   const battle = useCombatAllowed();
   const scoped=useCombatStore(s=>s.scope&&s.enabled);
@@ -117,6 +118,10 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
   } : liveCockpit;
   const { instruments: integratedInstruments, wheel: integratedWheel,
     stalks: integratedStalks, active: integrated } = presentation;
+  // Retain the chosen HUD through recovery. A player joining a wreck for the
+  // first time can defer the hidden instruments until the live drive resumes.
+  const showGaugeHud = !integratedInstruments ||
+    (gaugeDisplay === "on-screen" && (!recovering || remembered !== null));
   const needsTelemetry =
     groups.ignition || groups.shifter || groups.parking ||
     (!controlsOnly && (groups.wheel || groups.stalks || groups.display ||
@@ -170,7 +175,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
     >
       {!controlsOnly && (
         <div className="hud-top-left">
-          {!integratedInstruments && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
+          {showGaugeHud && <HudGroup id="gauges" title="INSTRUMENTS" className="instrument-hud">
             <Dashboard />
           </HudGroup>}
           {battle && groups.teammates && <TeammateHUD />}

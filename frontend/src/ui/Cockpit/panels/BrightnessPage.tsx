@@ -51,6 +51,7 @@ function InstrumentReadings() {
  * cannot drift into a separate mock. No vehicle command is sent here. */
 export function BrightnessPage() {
   const level = usePreferencesStore((s) => s.dashboardBrightness);
+  const gaugeDisplay = useCockpitView(s => s.gaugeDisplay);
   const integrated = useCockpitView(s => s.integrated);
   const centerConsole = useCockpitView(s => s.centerConsole);
   const vehicle = useMotionView(s => s.getMe()?.vehicle_id ?? null);
@@ -118,6 +119,14 @@ export function BrightnessPage() {
           </button>
           <HudVisibilityToggle id="gauges" label="Dashboard on driving HUD" />
         </div>
+        <p id="gauge-display-label">Gauge display</p>
+        <div className="gauge-style-buttons" role="group" aria-labelledby="gauge-display-label">
+          <button type="button" aria-pressed={gaugeDisplay === "auto"}
+            onClick={() => useCockpitView.setState({ gaugeDisplay: "auto" })}>Auto</button>
+          <button type="button" aria-pressed={gaugeDisplay === "on-screen"}
+            onClick={() => useCockpitView.setState({ gaugeDisplay: "on-screen" })}>On-screen needle gauges</button>
+        </div>
+        <p>Auto uses the vehicle’s built-in instruments when available.</p>
       </fieldset>
       <fieldset className="dashboard-preferences">
         <legend>CAMERA PLACEMENT</legend>

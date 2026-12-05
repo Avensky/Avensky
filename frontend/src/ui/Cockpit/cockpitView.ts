@@ -5,12 +5,14 @@ export type RacingGaugePlacement = "console";
 export type CenterConsoleTab = "nav" | "radio" | "car";
 type CockpitViewState = {
   integrated: boolean;
+  gaugeDisplay: "auto" | "on-screen";
   gaugePlacement: RacingGaugePlacement;
   centerConsole: boolean;
   consoleTab: CenterConsoleTab;
 };
 export const useCockpitView = create<CockpitViewState>()(persist(() => ({
   integrated: true,
+  gaugeDisplay: "auto" as const,
   gaugePlacement: "console" as RacingGaugePlacement,
   centerConsole: true,
   consoleTab: "nav" as CenterConsoleTab,
@@ -23,6 +25,7 @@ export const useCockpitView = create<CockpitViewState>()(persist(() => ({
     // gauges now sit above its restored vents; old pillar/dash choices migrate
     // without changing integration or display preferences.
     return { ...current, integrated: value.integrated !== false, gaugePlacement: "console",
+      gaugeDisplay: value.gaugeDisplay === "on-screen" ? "on-screen" : "auto",
       centerConsole: value.centerConsole !== false,
       consoleTab: value.consoleTab === "radio" || value.consoleTab === "car" ? value.consoleTab : "nav" };
   },
