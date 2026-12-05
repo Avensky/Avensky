@@ -1,0 +1,68 @@
+import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
+import { terrainIndices } from "../document/terrainGrid.ts";
+
+function* terrainFaces(objects: LayoutObject[]) {
+  for (const o of objects) {
+    if (!o.solid || !o.terrain || o.piece !== "terrain-grid") continue;
+    const angle = o.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+    const vertices = o.terrain.points.map(([x,y,z]): V3 => [
+      o.position[0] + c*x*o.size[0] + s*z*o.size[2], o.position[1] + y*o.size[1],
+      o.position[2] - s*x*o.size[0] + c*z*o.size[2],
+    ]);
+    const indices = terrainIndices(o.terrain);
+    for (let i=0; i<indices.length; i+=3) {
+      yield [vertices[indices[i]],vertices[indices[i+1]],vertices[indices[i+2]]];
+    }
+  }
+}
+
+// Intersect horizontal planes with each physical triangle. Half-open edge
+// intervals keep a contour that falls exactly on a row from doubling back.
+export function elevationLines(objects: LayoutObject[]) {
+  let lines="";
+  for (const face of terrainFaces(objects)) {
+    const ys=face.map(p=>p[1]), low=Math.min(...ys), high=Math.max(...ys);
+    for (let y=5*Math.ceil(low/5);y<high;y+=5) {
+      let segment="";
+      for (let i=0;i<3;i++) {
+        const a=face[i],b=face[(i+1)%3];
+        if ((a[1]>y)===(b[1]>y)) continue;
+        const t=(y-a[1])/(b[1]-a[1]);
+        segment+=(segment?"L":"M")+(a[0]+t*(b[0]-a[0])).toFixed(2)+","+(a[2]+t*(b[2]-a[2])).toFixed(2);
+      }
+      lines+=segment;
+    }
+  }
+  return lines;
+}
+
+// Keep lookups local even when the road planner and grass brush need thousands
+// of samples. Both use the collision diagonal, including on rotated grids.
+export function landSurvey(objects: LayoutObject[]) {
+  type Face = (x: number, z: number) => number | undefined;
+  const cells = new Map<string, Face[]>();
+  const cell = (n: number) => Math.floor(n / 32);
+  for (const [[ax,ay,az],[bx,by,bz],[cx,cy,cz]] of terrainFaces(objects)) {
+    const det = (bx-ax)*(cz-az) - (cx-ax)*(bz-az);
+    if (Math.abs(det)<1e-9) continue;
+    const face: Face = (x,z) => {
+      const v = ((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
+      const w = ((z-az)*(bx-ax)-(x-ax)*(bz-az))/det;
+      if (Math.min(v,w,1-v-w)>=-1e-7) return ay + (by-ay)*v + (cy-ay)*w;
+    };
+    for (let x=cell(Math.min(ax,bx,cx)); x<=cell(Math.max(ax,bx,cx)); x++)
+      for (let z=cell(Math.min(az,bz,cz)); z<=cell(Math.max(az,bz,cz)); z++) {
+        const key = x+","+z, faces = cells.get(key) ?? [];
+        faces.push(face);
+        cells.set(key,faces);
+      }
+  }
+  return (x: number,z: number,ground?: number) => {
+    let top = ground;
+    for (const face of cells.get(cell(x)+","+cell(z)) ?? []) {
+      const height = face(x,z);
+      if (height !== undefined && (top === undefined || height>top)) top = height;
+    }
+    return top;
+  };
+}

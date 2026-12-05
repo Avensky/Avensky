@@ -179,6 +179,22 @@ ALPINE_OUTER_RIDGES=1 ALPINE_TEST_HAIRPIN=1 ALPINE_TEST_SEED=41 CARGO_PROFILE_TE
 
 The expanded dense layouts passed on seeds 0, 41 and 4294967295. The open layout with the hairpin passed on seed 41. The BRZ kept all four contacts through each full-throttle crossing and paced lap, with a maximum lane error of 0.15 m. The fixtures also check all 64 bays and one rail impact.
 
+### Auto Road and Grass Creator
+
+**Connect → Auto Road** surveys a pair of map pins. Tap white then gold, or choose the active endpoint and adjust X and Z with the controller. Nearby open two-way road ends snap within 6 m. Turn snapping off to survey free terrain. Each operation needs pins 48–384 m apart and a resulting road at most 384 m long. Preview shows the chosen line and peak grade. Apply starts the next section at the exit.
+
+The planner tries a direct alignment, lateral curves and mirrored pairs of hairpins. It samples the current rotated collision triangles, penalizes unsupported spans, caps grade at 12% and keeps the first and last chords level. It checks water, road crossings and solid obstructions, cuts unlocked land, adds dirt shoulders where needed and checks lane continuity in both directions. The fixed section has 9 m of road and 1.5 m shoulders. Use **Hairpins only** to require a pair of turns. Long crossings, tunnels, arbitrary junctions and imported mesh clearances still require separate authoring or inspection. A route preview does not certify vehicle handling.
+
+**Generate → Grass Creator** plants a circular patch of trimmed lawn, meadow or dry grass. Choose 12, 24 or 48 m across and light or dense coverage. Each patch saves one movable, non-solid record. Roots follow the current terrain or the support floor. New pavement, structures and water mask covered roots. Grip comes from the existing ground material. One shared geometry batch uses a maximum of 3,072 candidate tufts per patch and 24,576 across the layout. More patches share that budget. No texture download or per-blade physics is required.
+
+For a repeatable check, create **Alpine Circuit** with seed 41, two decks, forest, Switchback pass, outer ridges and open forest. Survey from X 110, Z −20 to X 110, Z 70. Apply the contour road, then preview a dense 24 m meadow at X 128, Z −10. Check the shoulder from the ground before saving. Undo twice to restore the original circuit.
+
+Both tools preview the proposed document, preserve the active geographic group and commit one undo step. The full-scale [circuit and garage studies](TRACK_AND_PARKING_REFERENCES.md) are design proposals. Test the tools with the following command.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs tests/world-workspace.test.mjs)
+```
+
 ### Switchback pass
 
 **Generate → Alpine Circuit → Switchback pass** selects a new return route for a separate project. The solver compares 48 combinations of road position, bend radius, turn location and rise on the west bank. It samples the two triangles of each terrain cell using the same diagonal as the renderer, rejects unsupported stations and grades over 9.6%, then scores cut depth and fill per metre. Fill carries a higher penalty to favor roads set into the slope. The map preview and creation use the same selection. This first version plans the generated Alpine return between fixed endpoints. It cannot route between arbitrary points on an edited map.

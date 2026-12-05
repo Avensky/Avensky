@@ -293,6 +293,40 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc, before);
     });
 
+    await t.test("two-pin road and grass previews cancel, apply and undo independently", async () => {
+      await createAPI();
+      const { useValleyPreview: view } = await load("worldBuilder/state/excavationPreview.ts");
+      const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
+      const before = emptyLayout(layout.getState().doc.map_id);
+      await act(async () => layout.setState({doc:before,cursor:[0,0,0],past:[],future:[]}));
+      await click(named("Connect")); await click(tile("Auto Road"));
+      await click(named("End · gold")); await click(named("Increase End X"));
+      await click(named("Preview road"));
+      assert.equal(view.getState().preview.base,before);
+      assert.equal(view.getState().preview.points.at(-1)[0],4);
+      await click(named("Cancel preview"));
+      assert.equal(view.getState().preview,null);
+      assert.equal(layout.getState().doc,before);
+      await click(named("Preview road")); await click(named("Add road"));
+      const built=layout.getState().doc;
+      assert.ok(built.objects.some(o=>o.piece==="excavated-road"));
+      assert.equal(layout.getState().past.length,1);
+      await click(named("Generate")); await click(tile("Grass Creator"));
+      await click(named("Dry grass")); await click(named("48 m"));
+      await click(named("Preview grass"));
+      assert.equal(view.getState().preview.base,built);
+      await route("back");
+      assert.equal(view.getState().preview,null);
+      assert.equal(layout.getState().doc,built);
+      await click(named("Preview grass")); await click(named("Add grass"));
+      assert.equal(layout.getState().doc.objects.length,built.objects.length+1);
+      assert.equal(layout.getState().doc.objects.at(-1).color,"#d4b265");
+      await act(async()=>layout.getState().undo());
+      assert.deepEqual(layout.getState().doc,built);
+      await act(async()=>layout.getState().undo());
+      assert.deepEqual(layout.getState().doc,before);
+    });
+
     await t.test("grow and connect separately with independent undo steps", async () => {
       const project = await createAPI();
       await click(named("Generate")); await click(tile("City grid"));
