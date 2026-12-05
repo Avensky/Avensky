@@ -172,6 +172,37 @@ cluster texture 12 times. The mirror sweep assigned 947 styles and
 uploaded it 44 times. These counts isolate the remaining work. They
 do not measure browser layout, mirror draw calls or physical phone FPS.
 
+### Offscreen cluster paints
+
+The BRZ cluster keeps a model-space box around the entire measured face,
+including depth and a 1 mm margin. When the detail layer is hidden, test
+that box against the driver camera before painting. The first visible
+frame uses current telemetry. Partial visibility, a covered HUD, steering
+occlusion and missing bounds all keep the physical face updating.
+The compact scale still follows the projected width during a turn.
+
+Use the replay command above with `mirrors` or `mirrors-render` as its
+last argument. Copy the same script into the `c486b0e` baseline. Each
+comparison below uses 180 frames at 844 × 390 in Chromium 158 with
+SwiftShader. The first probe forces texture initialization each frame.
+The second renders the synthetic cluster mesh through Three.js so its
+normal culling and upload behavior apply.
+
+| Mirror sweep | Canvas paints | Paints fully outside | Texture uploads | Mesh draws |
+| --- | ---: | ---: | ---: | ---: |
+| Forced initialization | 44 → 27 | 18 → 0 | 44 → 27 | No mesh render |
+| Normal mesh rendering | 44 → 27 | 18 → 0 | 28 → 27 | 130 → 130 |
+
+All 144 vertices were beyond a common clip plane for 51 frames. That
+independent check excludes only those frames from the artwork comparison.
+One refresh on return explains the net saving of 17 paints. Three.js
+already deferred most hidden uploads. Both probes preserved all 309
+visible placements, including the same rounded geometry and sampled
+artwork through re-entry. Cruise, steering, the smaller head turn and the
+close-up also matched their baseline images and placements. Use matching
+canvas acceleration settings within each comparison. Browser operation
+counts do not establish a frame-rate change on a physical phone.
+
 ### Mirror refresh and visibility
 
 Each original side glass uses its own rear-facing lane camera. A projected

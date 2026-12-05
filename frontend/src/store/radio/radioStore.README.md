@@ -8,6 +8,7 @@ Owns built-in stations, local audio playback and radio feedback, including tempo
 | --- | --- | --- |
 | `track`, `title`, `artist`, `station`, `trackCount`, `trackIndex`, `playing`, `message` | Station or local playlist selection and Audio callbacks. | Per track, playback or status event. |
 | `powered`, `volume`, `muted` | Radio and volume controls. Power also updates the corresponding input flag. | Per control change. |
+| `inRange` | Game UI listener following the occupied car or reachable parked radio. Never saved. | Only on an audibility boundary. |
 | `equipmentNotice` | Temporary equipment message. | On notice, then once on a 3 s expiry timer. |
 
 [Implementation](radioStore.ts) · [All store update rates](../README.md)

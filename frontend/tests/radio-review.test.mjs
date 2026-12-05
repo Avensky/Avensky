@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
 
-test("Discovery resumes, votes never reshuffle, and obsolete requests cannot play", async () => {
+test("Discovery resumes, votes never reshuffle, and obsolete requests cannot play", async t => {
   const dom = new JSDOM("", { url: "http://localhost" });
   const saved = new Map();
   let element;
@@ -141,6 +141,106 @@ test("Discovery resumes, votes never reshuffle, and obsolete requests cannot pla
     await api.setRadioPower(false);
     assert.ok(element.paused && live.paused);
     assert.equal(element.src, "");
+
+    await t.test("walking away stops both decks and preserves the current song and listener settings", async () => {
+      const { inputRef } = await server.ssrLoadModule("/src/store/input/inputStore.ts");
+      const { PlayerFlags } = await server.ssrLoadModule("/src/store/input/protocol/inputMasks.ts");
+      const onAir = () => Boolean(inputRef.current.playerMask & PlayerFlags.RADIO);
+      await api.setRadioPower(true);
+      api.setRadioVolume(.4);
+      const track = state().credits.id;
+      live.currentTime = 42.5;
+      live.ontimeupdate();
+      reply(requests.length - 1);
+      await new Promise(resolve => setImmediate(resolve));
+      const incoming = element;
+      assert.ok(onAir() && !live.paused && !incoming.paused && incoming !== live);
+      await api.setRadioInRange(false);
+      assert.ok(live.paused && incoming.paused);
+      assert.equal(incoming.src, "");
+      assert.equal(onAir(), false);
+      assert.equal(state().playing, false);
+      assert.equal(state().powered, true);
+      assert.equal(localStorage.getItem("avenlab.radio.powered.v1"), "true");
+      api.toggleRadioMute();
+      await api.setRadioInRange(true);
+      assert.ok(onAir() && !live.paused && incoming.paused);
+      assert.equal(state().credits.id, track);
+      assert.equal(live.currentTime, 42.5);
+      assert.equal(live.volume, 0);
+      api.toggleRadioMute();
+      assert.equal(live.volume, .4);
+    });
+
+    await t.test("an incoming deck that finishes starting after departure stays silent", async () => {
+      live.ontimeupdate();
+      const incoming = element, opening = Promise.withResolvers();
+      let started = false;
+      incoming.play = () => { started = true; return opening.promise; };
+      reply(requests.length - 1);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.ok(started);
+      await api.setRadioInRange(false);
+      incoming.paused = false;
+      opening.resolve();
+      await opening.promise;
+      assert.ok(incoming.paused && live.paused);
+      await api.setRadioInRange(true);
+      assert.ok(incoming.paused && !live.paused);
+    });
+
+    await t.test("a range change respects manual pause, cancellation while away and power-off", async () => {
+      await api.toggleRadio();
+      await api.setRadioInRange(false);
+      await api.setRadioInRange(true);
+      assert.ok(live.paused && !state().playing);
+      await api.toggleRadio();
+      assert.ok(!live.paused);
+      await api.setRadioInRange(false);
+      await api.toggleRadio();
+      assert.ok(live.paused);
+      await api.setRadioInRange(true);
+      assert.ok(live.paused && !state().playing);
+      await api.toggleRadio();
+      await api.setRadioInRange(false);
+      await api.setRadioPower(false);
+      await api.setRadioInRange(true);
+      assert.ok(live.paused && !state().powered && !state().playing);
+    });
+
+    await t.test("a late play event and promise cannot leak music beyond radio range", async () => {
+      const opening = Promise.withResolvers();
+      live.play = () => opening.promise;
+      const attempt = api.tuneRadioStation(station.id, song.id);
+      await api.setRadioInRange(false);
+      live.paused = false;
+      live.onplay();
+      opening.resolve();
+      await attempt;
+      assert.ok(live.paused && !state().playing);
+      delete live.play;
+      await api.setRadioInRange(true);
+      assert.equal(state().credits.id, song.id);
+      assert.ok(!live.paused && state().playing);
+    });
+
+    await t.test("a pending preview aborts on departure and retries the same selection on return", async () => {
+      const index = requests.length;
+      const pending = api.tuneRadioStation(discovery.id, last.id);
+      await api.setRadioInRange(false);
+      assert.ok(requests[index].signal.aborted);
+      reply(index);
+      await pending;
+      assert.equal(requests.length, index + 1);
+      assert.ok(live.paused && !state().playing);
+      const resume = api.setRadioInRange(true);
+      assert.equal(requests[index + 1].url, requests[index].url);
+      reply(index + 1);
+      await resume;
+      assert.equal(state().credits.id, last.id);
+      assert.ok(!live.paused && state().playing);
+      await api.setRadioPower(false);
+    });
   } finally {
     await server?.close();
     dom.window.close();

@@ -9,6 +9,7 @@ const lola = new Map([[pack.perreo.signOn[0][1], redLight], [pack.perreo.signOn[
 // Hold the mix through the beat after each line. A blocked or missing voice
 // leaves the music alone. Neither path submits text to a remote voice service.
 export function readBroadcast(line: DjCue, volume: number, done: () => void, spanish = false) {
+  if (!useRadioStore.getState().inRange) return;
   let release: (() => void) | undefined;
   let active = true;
   const start = () => {
@@ -23,10 +24,16 @@ export function readBroadcast(line: DjCue, volume: number, done: () => void, spa
   if (source && typeof Audio !== "undefined") {
     const audio = new Audio(source);
     audio.volume = volume;
-    const unsubscribe = useRadioStore.subscribe(s => { audio.volume = s.muted ? 0 : s.volume; });
-    audio.onplaying = start;
+    const unsubscribe = useRadioStore.subscribe(s => {
+      if (!s.inRange) { active = false; audio.pause(); }
+      else audio.volume = s.muted ? 0 : s.volume;
+    });
+    audio.onplaying = () => {
+      if (active) start();
+      else audio.pause();
+    };
     audio.onended = audio.onerror = end;
-    void audio.play().catch(end);
+    void audio.play().then(() => { if (!active) audio.pause(); }, end);
     return () => {
       active = false;
       unsubscribe();
@@ -49,8 +56,17 @@ export function readBroadcast(line: DjCue, volume: number, done: () => void, spa
   speech.rate = name === "Mara" ? 0.91 : name === "Bea" ? 1.04 : name === "Cal" ? 0.97 : 1;
   speech.onstart = start;
   speech.onend = speech.onerror = end;
+  // Speech can still be queued when the listener steps away. Cancel this
+  // turn immediately, even before React cleans up the caption effect.
+  const unsubscribe = useRadioStore.subscribe(s => {
+    if (!s.inRange && active) {
+      active = false;
+      synth.cancel();
+    }
+  });
   synth.speak(speech);
   return () => {
+    unsubscribe();
     speech.onstart = speech.onend = speech.onerror = null;
     if (active && !synth.pending) synth.cancel();
     active = false;

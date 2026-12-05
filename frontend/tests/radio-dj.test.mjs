@@ -225,10 +225,43 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       assert.ok(spoken[0].text.includes(line.speaker));
       stop();
       assert.equal(cancelled, 1);
+      const queued = readBroadcast(line, .3, () => {});
+      synth.pending = true;
+      radio.setState({ inRange: false });
+      assert.equal(cancelled, 2, "leaving the radio cancels queued speech");
+      queued();
+      assert.equal(cancelled, 2, "cleanup cannot cancel another voice");
+      synth.pending = false;
+      assert.equal(readBroadcast(line, .3, () => {}), undefined);
+      radio.setState({ inRange: true });
       synth.speaking = true;
       assert.equal(readBroadcast(line, .3, () => {}), undefined);
       delete window.speechSynthesis;
       delete window.SpeechSynthesisUtterance;
+    });
+
+    await t.test("a recorded presenter stops the moment the listener walks away", async () => {
+      const previous = Object.getOwnPropertyDescriptor(globalThis, "Audio");
+      const { readBroadcast } = await load("game/dialogue/talkRadio.ts");
+      let clip;
+      try {
+        globalThis.Audio = class {
+          constructor() { clip = this; }
+          async play() { this.paused = false; }
+          pause() { this.paused = true; }
+        };
+        const line = { speaker: "Lola", text: pack.perreo.signOn[0][1] };
+        const release = readBroadcast(line, .4, () => {});
+        assert.equal(clip.paused, false);
+        radio.setState({ inRange: false });
+        assert.equal(clip.paused, true);
+        release();
+        assert.equal(readBroadcast(line, .4, () => {}), undefined);
+      } finally {
+        radio.setState({ inRange: true });
+        if (previous) Object.defineProperty(globalThis, "Audio", previous);
+        else delete globalThis.Audio;
+      }
     });
 
     await t.test("a shared call yields to menus and results, resumes, and stops on retune", async () => {
@@ -265,7 +298,7 @@ test("Harbor contacts, radio serials and confirmed results", async t => {
       }
       const caller = text();
       for (const [store, key, off, on] of [
-        [radio, "muted", true, false], [radio, "playing", false, true], [radio, "volume", 0, 0.6],
+        [radio, "inRange", false, true], [radio, "muted", true, false], [radio, "playing", false, true], [radio, "volume", 0, 0.6],
         [prefs, "dialogueSubtitles", false, true], [ui, "overlay", "missions", null],
       ]) {
         await act(async () => store.setState({ [key]: off }));

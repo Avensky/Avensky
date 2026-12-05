@@ -234,6 +234,10 @@ export function prepareBrzInstruments(root: Object3D) {
     new Vector3(min.x, max.y, z), new Vector3(max.x, max.y, z),
     new Vector3(min.x, min.y, z), new Vector3(max.x, min.y, z),
   ].map(point => root.worldToLocal(mesh.localToWorld(point)));
+  // The real face has depth. Keep its entire measured box in model space
+  // with a millimeter of margin at the viewport edge.
+  const toModel = root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  const bounds = geometry.boundingBox!.clone().applyMatrix4(toModel).expandByScalar(.001);
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
   const plate = document.createElement("canvas");
@@ -242,7 +246,7 @@ export function prepareBrzInstruments(root: Object3D) {
   let previousScales = "", previous = "", disposed = false, lastMinute = -1, clock = "";
 
   return {
-    face: { canvas, corners, material },
+    face: { canvas, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
       compact?: boolean;
       units: "mph" | "kmh"; brightness: number; highContrast: boolean;

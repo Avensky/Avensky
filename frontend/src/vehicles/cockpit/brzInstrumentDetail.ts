@@ -1,8 +1,8 @@
-import { Matrix4, type Camera, type Object3D, type Vector3 } from "three";
+import { Frustum, Matrix4, type Box3, type Camera, type Object3D, type Vector3 } from "three";
 import { cockpitBlockerRevision, projectInstrumentGlass, type CockpitRect } from "./cockpitProjection";
 import { brzWheelLift } from "./brzWheelFit";
 
-type Face = { canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
+type Face = { bounds?: Box3; canvas: HTMLCanvasElement; corners: Vector3[]; material: { color: { r: number } } };
 
 // Only the flat glass inside the bezels. Leave the physical pointer sweep,
 // wheel, dash trim and pod housings in the depth-tested scene.
@@ -61,12 +61,15 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
   const dial = cluster && glass(cluster, clusterGlass);
   const pods = gauges.map(face => glass(face, podGlass));
   const relative = new Matrix4(), previous = new Matrix4(), lens = new Matrix4();
-  const clipFromModel = new Matrix4();
+  const clipFromModel = new Matrix4(), frustum = new Frustum();
+  let clusterInView = true;
   let width = 0, height = 0, blockers = -1, compact = true;
   return {
+    get clusterInView() { return clusterInView; },
     project(model: Object3D, camera: Camera, size: { width: number; height: number },
       driverView = true, showPods = true) {
       if (!driverView) {
+        clusterInView = true;
         if (dial) dial.panel = undefined;
         for (const pod of pods) pod.panel = undefined;
         return compact;
@@ -82,6 +85,11 @@ export function prepareBrzInstrumentDetail(cluster: Face | undefined, gauges: Fa
       }
       if (dial && (changed || !dial.panel)) {
         dial.panel = projectInstrumentGlass(clipFromModel, dial.corners, size, "cluster");
+        // A clipped or HUD-covered glass overlay can still leave the real
+        // mesh visible. Defer paint only when its full bounds miss the view.
+        clusterInView = dial.panel.visible || !cluster?.bounds ||
+          frustum.setFromProjectionMatrix(clipFromModel, camera.coordinateSystem, camera.reversedDepth)
+            .intersectsBox(cluster.bounds);
         // Hysteresis keeps road movement from switching the scale artwork.
         if (dial.panel.transform) compact = dial.panel.width < (compact ? 320 : 290);
       }

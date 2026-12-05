@@ -24,7 +24,7 @@ export function RadioDjCaptions() {
 }
 
 function StationShow({ station, career }: { station: DjStation; career: string }) {
-  const tuned = useRadioStore(s => s.playing && s.powered && !s.muted && s.volume > 0);
+  const tuned = useRadioStore(s => s.inRange && s.playing && s.powered && !s.muted && s.volume > 0);
   const name = useRadioStore(s => s.station);
   const subtitles = usePreferencesStore(s => s.dialogueSubtitles);
   const voices = usePreferencesStore(s => s.characterVoices);
