@@ -79,7 +79,11 @@ function terminal() {
     const hangar=colliderBox("airfield-hangar-"+i,"hangar",[-189+56*i,-.15,100],[46,13,44],"#a8b1b4");
     hangar.name="Hangar "+(i+1);
     for(const side of [-1,1]) {
-      detail(hangar,[side*11.5,15,0],[23,4.2,46],ivory,-4*side,true);
+      // Project the eaves past the wall so the inclined end face never
+      // shares a plane with the facade when viewed from the bridge.
+      detail(hangar,[side*11.85,15,0],[23.7,4.2,46],ivory,-4*side,true);
+      detail(hangar,[side*23.1,8.5,0],[.25,2.8,43],blue);
+      for(let j=-20;j<=20;j+=5) detail(hangar,[side*23.25,5.5,j],[.32,11,.42],ivory);
       detail(hangar,[0,5.5,side*22.1],[39,11,.3],steel);
       detail(hangar,[0,11.5,side*22.25],[44,1,.4],amber);
       for(let j=-18;j<=18;j+=6) detail(hangar,[j,5.5,side*22.4],[.35,11,.3],ivory);
