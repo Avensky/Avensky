@@ -23,8 +23,8 @@ function fixture() {
     }));
     const limited = mode === 'limit', instrumented = mode !== 'plain';
     const samples = trials.flatMap(t => [
-      ...(limited ? [{ scene, camera, eligible: true, reason: 'pending', submitted: false, at: t.firstMoveAt + 1 }] : []),
-      { scene, camera, eligible: true, render: t.firstChangedFrame, submitted: true, at: t.firstMoveAt + 4, reason: 'ready' },
+      ...(limited ? [{ scene, camera, mode: 'DEFAULT', map: 'harbor_gate', eligible: true, pollMs: instrumented ? 0.2 : null, reason: 'pending', submitted: false, at: t.firstMoveAt + 1 }] : []),
+      { scene, camera, mode: 'DEFAULT', map: 'harbor_gate', eligible: true, pollMs: instrumented ? 0.2 : null, render: t.firstChangedFrame, submitted: true, at: t.firstMoveAt + 4, reason: 'ready' },
     ]);
     const settings = { windowMs: 3000, steps: 16, dx: 96 };
     const motionLabels = ['motion-wreck', 'motion-healthy'];
@@ -37,9 +37,9 @@ function fixture() {
       inputControls: { processes: { mode: 'standard-multiprocess', separateRenderer: true, separateGpu: true },
         syntheticPointerActionsEnabled: false, canvas: { bufferWidth: 422, bufferHeight: 195 } },
       roads: { wreck: roads, healthy: roads }, controls: { wreck: { frames: [home] }, healthy: { frames: [{ ...home, defeated: false }] } },
-      trials, captures, frameLimit: { mode, attempts: samples.length, submitted: 3, skipped: limited ? 3 : 0, pending: 0, maxFenceAgeMs: 1000,
+      trials, captures, frameLimit: { mode, eligibilityScope: 'visible-harbor-exterior', resumes: [], attempts: samples.length, submitted: 3, skipped: limited ? 3 : 0, pending: 0, maxFenceAgeMs: 1000,
         samples, droppedSamples: 0, failures: [], counters: { eligible: samples.length, protected: 1, issued: instrumented ? 3 : 0,
-          polls: instrumented ? 3 : 0, timeouts: limited ? 3 : 0, failOpen: 0 } },
+          polls: instrumented ? 3 : 0, timeouts: limited ? 3 : 0, failOpen: 0, clockTimeout: 0, resumed: 0 } },
       frameLimitMotionCapture: motionLabels.map(label => ({ label, point, rest: { frames: [{ ...home, bearing: 0 }] },
         capture: { end: 3500, events: [{ type: 'pointermove', at: 0, x: point.x + 8 }, { type: 'pointermove', at: 3020, x: point.x + 96 }] } })),
       presentation: {
@@ -106,11 +106,12 @@ test('rejects a different bundle, stimulus, scene reuse, invalid pose and admiss
 
 test('retains failed-open limit timings and missing queue attribution as qualified outcomes', () => {
   const d = fixture(); d[2].frameLimit.counters.failOpen = 1;
-  d[2].frameLimit.failures.push({ at: 50, reason: 'fence-age-limit' });
+  d[2].frameLimit.failures.push({ at: 50, permanent: false, reason: 'fence-age-limit' });
+  d[2].frameLimit.counters.clockTimeout = 1;
   d[2].presentation.changedFrameWebglQueue = { cases: [{ label: labels[0], frameMark: 'other', status: 'matched',
     distinctWebglHandlers: 1, batches: [{ clientToServiceFlowMs: 500 }], firstBatchPriorWork: { earlierSceneBatches: 4 } }] };
   const r = compareFrameLimit(d);
-  assert.equal(r.runs[2].limiter.status, 'failed-open');
+  assert.equal(r.runs[2].limiter.status, 'watchdog-outstanding');
   assert.equal(r.runs[2].single[0].firstBatchWaitMs, undefined);
   assert.match(frameLimitTable(r), /fence-age-limit/);
 });
@@ -129,8 +130,9 @@ test('preserves Blink-only feedback and excludes it or failed-open submissions f
 test('motion windows exclude fallback-only, mixed, and uncertain treatment, and report late final moves', () => {
   const d = fixture(), limited = d[2], probe = limited.frameLimit;
   // Fallback is active before the first scored move and no active owner resumes.
-  probe.failures = [{ at: -20, reason: 'fence-age-limit' }];
-  for (const sample of probe.samples) { sample.reason = 'fail-open'; sample.submitted = true; }
+  probe.failures = [{ at: -20, reason: 'fence-age-limit', permanent: false }];
+  probe.counters.failOpen = probe.counters.clockTimeout = 1;
+  for (const sample of probe.samples) { sample.reason = 'fallback-pending'; sample.submitted = true; }
   probe.submitted = probe.attempts; probe.skipped = 0;
   let m = compareFrameLimit(d).runs[2].continuous[0];
   assert.equal(m.window.exposure, 'fallback-only');
@@ -145,11 +147,45 @@ test('motion windows exclude fallback-only, mixed, and uncertain treatment, and 
   // If a rebound owner was already active before contact, it qualifies.
   for (const sample of probe.samples) sample.reason = 'ready';
   probe.samples[0].at = -5;
+  probe.resumes = [{ at: 0, failureAt: -20, reason: 'fence-signaled' }]; probe.counters.resumed = 1;
   assert.equal(compareFrameLimit(d).runs[2].continuous[0].window.exposure, 'active');
-  probe.failures.push({ at: 2990, reason: 'fence-submit-error' });
+  probe.failures.push({ at: 2990, permanent: true, reason: 'fence-submit-error' }); probe.counters.failOpen++;
   assert.equal(compareFrameLimit(d).runs[2].continuous[0].window.exposure, 'mixed');
   probe.droppedSamples = 1; probe.attempts++; probe.submitted++; probe.samples[0].at = 5;
   m = compareFrameLimit(d).runs[2].continuous[0];
   assert.equal(m.window.exposure, 'unverified');
   assert.equal(m.comparable, false);
+});
+
+test('a resumed limiter can provide verified cold evidence, while an inactive or unexercised control cannot', () => {
+  const d = fixture(), p = d[2].frameLimit;
+  p.failures.push({ at: -2, reason: 'fence-age-limit', permanent: false });
+  p.resumes.push({ at: 0, failureAt: -2, reason: 'scope-exit' });
+  p.counters.clockTimeout = p.counters.resumed = p.counters.failOpen = 1;
+  let r = compareFrameLimit(d);
+  assert.equal(r.runs[2].limiter.status, 'watchdogs-resumed');
+  assert.equal(r.runs[2].single[0].exercise, 'withheld');
+  assert.equal(r.coldPairs[0].nativeVsObserveMs, -100);
+  const observer = d[1].frameLimit.samples[0];
+  observer.reason = 'fallback-pending';
+  r = compareFrameLimit(d);
+  assert.equal(r.coldPairs[0].nativeVsObserveMs, null);
+  assert.equal(r.coldPairs[0].nativeVsPlainMs, -100);
+  const candidate = p.samples.shift();
+  p.attempts--; p.skipped--; p.counters.eligible--;
+  assert.equal(candidate.reason, 'pending');
+  r = compareFrameLimit(d);
+  assert.equal(r.runs[2].single[0].exposure, 'active');
+  assert.equal(r.runs[2].single[0].exercise, 'no-frame-withheld');
+  assert.equal(r.coldPairs[0].nativeVsPlainMs, null);
+});
+
+test('rejects cockpit eligibility and resumes that cannot identify a watchdog episode', () => {
+  const d = fixture();
+  d[1].frameLimit.samples[0].mode = 'FIRST_PERSON';
+  assert.throws(() => compareFrameLimit(d), /outside the Harbor exterior/);
+  d[1].frameLimit.samples[0].mode = 'DEFAULT';
+  d[1].frameLimit.resumes = [{ at: 100, failureAt: 0, reason: 'fence-signaled' }];
+  d[1].frameLimit.counters.resumed = 1;
+  assert.throws(() => compareFrameLimit(d), /transient watchdog/);
 });

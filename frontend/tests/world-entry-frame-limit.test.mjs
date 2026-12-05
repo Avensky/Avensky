@@ -22,7 +22,7 @@ function fixture(mode, hasSync = true) {
     deleteSync(sync) { assert(live.delete(sync)); calls.push('delete'); },
     isContextLost() { return this.lost; },
   };
-  const state = { eligible: true, tick: 0, mode: 'FIRST_PERSON', defeated: false, scene: 'world', camera: 'main' };
+  const state = { eligible: true, tick: 0, map: 'harbor_gate', mode: 'DEFAULT', defeated: false, scene: 'world', camera: 'main' };
   const renderer = { getRenderTarget: () => target,
     getContext() { calls.push('context'); return hasSync ? gl : {}; },
     render(world) {
@@ -81,10 +81,9 @@ test('visible world, camera-mode, camera-object and defeat transitions get their
   assert.equal(c.polls, 2); assert.equal(c.issued, 4); assert.equal(f.live.size, 1);
 });
 
-test('stalled or lost WebGL sync fails open with a receipt and releases owned handles', () => {
-  for (const reason of ['fence-age-limit', 'context-lost', 'fence-wait-failed', 'no-webgl2-sync']) {
+test('lost or unavailable WebGL sync fails open with a receipt and releases owned handles', () => {
+  for (const reason of ['context-lost', 'fence-wait-failed', 'no-webgl2-sync']) {
     const f = fixture('limit', reason !== 'no-webgl2-sync'); f.draw();
-    if (reason === 'fence-age-limit') f.setTime(1001);
     if (reason === 'context-lost') f.gl.lost = true;
     if (reason === 'fence-wait-failed') f.gl.status = 99;
     f.draw(); f.draw();
@@ -100,4 +99,49 @@ test('restoring a replaced renderer preserves other wrappers and releases an out
   f.renderer.render = outer;
   f.probe.dispose(); assert.equal(f.renderer.render, outer); assert.equal(f.live.size, 0);
   assert.equal(f.draw(), 'drawn'); assert.equal(f.probe.snapshot().attempts, 1);
+});
+
+test('cockpit, other maps, covered/loading state and offscreen draws alone create no tracked GPU work', () => {
+  const f = fixture('limit');
+  f.state.mode = 'FIRST_PERSON'; f.draw();
+  f.state.mode = 'DEFAULT'; f.state.map = 'alpine'; f.draw();
+  f.state.map = 'harbor_gate'; f.state.eligible = false; f.draw();
+  assert.deepEqual(f.calls, ['main', 'main', 'main']);
+  f.state.eligible = true; f.setTarget({}); f.draw(); f.setTarget(null); f.draw();
+  const r = f.probe.snapshot(); assert.equal(r.counters.eligible, 1);
+  assert.equal(r.samples.at(-1).reason, 'transition'); assert.equal(r.counters.issued, 1);
+});
+
+test('an aged tail allows live draws without extra fences until it signals, then ordinary admission resumes', () => {
+  for (const mode of ['observe', 'limit']) {
+    const f = fixture(mode);
+    f.draw(); f.setTime(1001); f.draw(); f.setTime(2000); f.draw();
+    let r = f.probe.snapshot();
+    assert.equal(r.failures[0].permanent, false); assert.equal(r.counters.clockTimeout, 1);
+    assert.equal(r.samples[1].reason, 'fallback-pending'); assert.equal(r.samples[2].reason, 'fallback-pending');
+    assert.equal(r.submitted, 3); assert.equal(r.counters.issued, 1); assert.equal(r.resumes.length, 0);
+    f.gl.status = f.gl.ALREADY_SIGNALED; f.draw(); f.gl.status = f.gl.TIMEOUT_EXPIRED; f.draw();
+    r = f.probe.snapshot();
+    assert.equal(r.samples[3].reason, 'ready'); assert.equal(r.resumes[0].reason, 'fence-signaled');
+    assert.equal(r.resumes[0].failureAt, r.failures[0].at); assert.equal(r.counters.resumed, 1);
+    assert.equal(r.skipped, mode === 'limit' ? 1 : 0); assert.equal(f.live.size, 1);
+  }
+});
+
+test('stale-tail fallback resets when leaving the measured exterior or submitting a required transition', () => {
+  for (const boundary of ['camera', 'scene', 'defeat', 'scope-exit']) {
+    const f = fixture('limit');
+    f.draw(); f.setTime(1001); f.draw();
+    if (boundary === 'camera') f.state.camera = 'new-camera';
+    if (boundary === 'scene') f.state.scene = 'new-scene';
+    if (boundary === 'defeat') f.state.defeated = true;
+    if (boundary === 'scope-exit') f.state.mode = 'FIRST_PERSON';
+    f.draw();
+    if (boundary === 'scope-exit') { f.state.mode = 'DEFAULT'; f.draw(); }
+    const r = f.probe.snapshot();
+    assert.equal(r.samples.at(-1).reason, 'transition'); assert.equal(r.counters.issued, 2);
+    assert.equal(r.resumes[0].reason, boundary === 'scope-exit' ? 'scope-exit' : 'transition');
+    assert.equal(r.resumes[0].failureAt, r.failures[0].at);
+    f.draw(); assert.equal(f.probe.snapshot().skipped, 1);
+  }
 });

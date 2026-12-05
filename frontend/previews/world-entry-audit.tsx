@@ -153,7 +153,7 @@ if (frameLimit && frameLimitMode) frameLimit.configure(frameLimitMode, camera =>
   const eligible = screen === "sandbox" && !isModeLoading && !overlay && connected && document.visibilityState === "visible" &&
     !document.querySelector("[data-world-cover]");
   const body = [...entity.position], p = camera.position, q = camera.quaternion;
-  return { eligible, tick, mode: game.getState().camera, defeated: entity.health.defeated, scene: latest?.scene.uuid,
+  return { eligible, map: world.getState().map?.map_id, tick, mode: game.getState().camera, defeated: entity.health.defeated, scene: latest?.scene.uuid,
     camera: camera.uuid, body, position: p.toArray(), phase: probePhase,
     lookYaw: Math.atan2(-2 * (q.x * q.z + q.w * q.y), 2 * (q.x * q.x + q.y * q.y) - 1),
     bearing: Math.atan2(p.x - body[0], p.z - body[2]) };

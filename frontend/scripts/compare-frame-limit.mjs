@@ -35,13 +35,27 @@ function admission(data, mode) {
   if (mode === 'plain') assert(c.issued === 0 && c.polls === 0, 'Plain control touched a WebGL fence');
   assert(Array.isArray(limit.samples) && Array.isArray(limit.failures), 'Missing admission receipt');
   assert.equal(limit.samples.length + limit.droppedSamples, limit.attempts, 'Incomplete admission sample accounting');
+  assert.equal(limit.eligibilityScope, 'visible-harbor-exterior', 'Expected exterior-scoped limiter');
+  assert(limit.samples.every(s => !s.eligible || s.mode === 'DEFAULT' && s.map === 'harbor_gate'),
+    'An eligible attempt was outside the Harbor exterior');
+  assert(Array.isArray(limit.resumes) && c.resumed === limit.resumes.length && c.failOpen === limit.failures.length,
+    'Incomplete watchdog history');
+  const watchdogs = limit.failures.filter(f => f.permanent === false);
+  assert.equal(c.clockTimeout, watchdogs.length);
+  const paired = new Set();
+  for (const r of limit.resumes) {
+    assert(nonnegative(r.at) && watchdogs.some(f => f.at === r.failureAt && f.at <= r.at) && !paired.has(r.failureAt),
+      'Resume needs one recorded transient watchdog suspension');
+    paired.add(r.failureAt);
+  }
   let status = 'active';
-  if (limit.failures.length || c.failOpen) status = 'failed-open';
+  if (limit.failures.some(f => f.permanent)) status = 'hard-failure-recorded';
+  else if (watchdogs.length) status = limit.resumes.length === watchdogs.length ? 'watchdogs-resumed' : 'watchdog-outstanding';
   else if (mode !== 'plain' && (!c.issued || !c.polls)) status = 'unexercised-observer';
   else if (mode === 'limit' && !limit.skipped) status = 'no-frame-withheld';
   return { mode, status, attempts: limit.attempts, eligible: c.eligible, submitted: limit.submitted,
     skipped: limit.skipped, droppedSamples: limit.droppedSamples, polls: c.polls, timeouts: c.timeouts,
-    failOpen: c.failOpen, failures: limit.failures };
+    failOpen: c.failOpen, resumed: c.resumed, hardFailures: c.failOpen - c.clockTimeout, failures: limit.failures };
 }
 
 function gesture(data, label) {
@@ -70,14 +84,18 @@ function gesture(data, label) {
       frame.scene !== home.scene || frame.camera !== home.camera) return { ...row, status: 'unverified-render' };
   row.submissionsToChange = trial.firstMoveToRenderFrames;
   row.domToRenderMs = frame.at - move.at;
-  if (!data.frameLimit.droppedSamples) {
-    const samples = data.frameLimit.samples;
-    const admit = samples.findIndex(s => s.submitted && s.scene === frame.scene && s.camera === frame.camera && s.render === frame.render);
-    if (admit >= 0) {
-      const earlier = samples.slice(0, admit).filter(s => !s.submitted && s.scene === frame.scene && s.at >= capture.start);
-      row.withheldBeforeMove = earlier.filter(s => s.at < move.at).length;
-      row.withheldAfterMove = earlier.length - row.withheldBeforeMove;
-      row.admissionAtChange = samples[admit].reason;
+  const limit = data.frameLimit;
+  const admit = unique(limit.samples, s => s.submitted && s.scene === frame.scene && s.camera === frame.camera && s.render === frame.render);
+  if (admit) {
+    row.admissionAtChange = admit.reason;
+    const period = exposure(limit, frame, capture.start, admit.at);
+    row.exposure = period.exposure;
+    row.exercise = period.exercise;
+    row.treatmentVerified = period.verified;
+    if (period.exposure !== 'unverified') {
+      row.withheldBeforeMove = limit.samples.filter(s => s.eligible && !s.submitted && s.scene === frame.scene &&
+        s.camera === frame.camera && s.at >= capture.start && s.at < move.at).length;
+      row.withheldAfterMove = period.skipped - row.withheldBeforeMove;
     }
   }
   const feedback = caseFor(data.presentation.cases, label);
@@ -104,33 +122,47 @@ function gesture(data, label) {
   return row;
 }
 
-// A timeout can disable an owner well before the gesture or immediately after
-// issuing its last fence. A later active admission proves a replacement owner.
+function exposure(limit, view, start, end) {
+  const window = limit.samples.filter(s => s.at >= start && s.at <= end);
+  const eligible = window.filter(s => s.eligible);
+  const skipped = eligible.filter(s => !s.submitted && s.reason === 'pending').length;
+  const polls = eligible.filter(s => nonnegative(s.pollMs)).length;
+  const fallback = s => s.reason === 'fallback-pending' || s.reason === 'fail-open';
+  const active = s => s.submitted ? ['ready', 'transition', 'observed-pending'].includes(s.reason) : s.reason === 'pending';
+  const failures = limit.failures.filter(f => f.at >= start && f.at <= end);
+  const result = { exposure: 'unverified', exercise: 'unverified', verified: false, attempts: window.length, eligible: eligible.length,
+    skipped, fallbackAttempts: eligible.filter(fallback).length, failures: failures.length };
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || !eligible.length ||
+      (limit.droppedSamples && limit.samples[0]?.at > start) ||
+      eligible.some(s => s.scene !== view.scene || s.camera !== view.camera || !active(s) && !fallback(s))) return result;
+
+  // A recorded resume closes a watchdog interval. A hard failure has no resume
+  // event; a subsequent active admission can demonstrate that its owner changed.
+  const unresolved = limit.failures.some(f => {
+    if (f.at >= start) return false;
+    if (!f.permanent) return !limit.resumes.some(r => r.failureAt === f.at && r.at <= start);
+    return !limit.samples.some(s => s.eligible && s.at > f.at && s.at < start &&
+      s.scene === view.scene && s.camera === view.camera && active(s));
+  });
+  if (!eligible.some(active)) result.exposure = 'fallback-only';
+  else if (unresolved || failures.length || result.fallbackAttempts) result.exposure = 'mixed';
+  else result.exposure = 'active';
+  if (limit.mode === 'plain') result.exercise = 'plain';
+  else if (limit.mode === 'observe') result.exercise = polls ? 'polled' : 'no-poll';
+  else result.exercise = skipped ? 'withheld' : 'no-frame-withheld';
+  result.verified = result.exposure === 'active' && ['plain', 'polled', 'withheld'].includes(result.exercise);
+  return result;
+}
+
 function motionWindow(limit, m, raw) {
   const moves = raw.capture.events.filter(e => e.type === 'pointermove');
   const start = moves[0]?.at, end = start + m.windowMs;
-  if (!Number.isFinite(start)) return { exposure: 'unverified' };
+  if (!Number.isFinite(start)) return { exposure: 'unverified', exercise: 'unverified', verified: false };
   const delivered = moves.filter(e => e.at >= start && e.at <= end);
-  const last = moves.at(-1);
-  const window = limit.samples.filter(s => s.at >= start && s.at <= end);
-  const eligible = window.filter(s => s.eligible);
-  const failures = limit.failures.filter(f => f.at >= start && f.at <= end);
-  const result = { exposure: 'unverified', attempts: window.length, eligible: eligible.length,
-    skipped: eligible.filter(s => !s.submitted).length, fallbackAttempts: eligible.filter(s => s.reason === 'fail-open').length,
-    failures: failures.length, movesInWindow: delivered.length, lastMoveVsEndMs: last.at - end,
+  const result = exposure(limit, m, start, end);
+  if (!(raw.capture.end >= end)) { result.exposure = 'unverified'; result.verified = false; }
+  return { ...result, movesInWindow: delivered.length, lastMoveVsEndMs: moves.at(-1).at - end,
     fullDistanceInWindow: delivered.some(e => Math.abs(e.x - (raw.point.x + m.settings.dx)) < 1) };
-  if (!eligible.length || raw.capture.end < end || (limit.droppedSamples && limit.samples[0]?.at > start) ||
-      eligible.some(s => s.scene !== m.scene || s.camera !== m.camera)) return result;
-  const active = s => s.submitted ? ['ready', 'transition', 'observed-pending'].includes(s.reason) : s.reason === 'pending';
-  if (eligible.some(s => !active(s) && s.reason !== 'fail-open')) return result;
-  const priorFailure = limit.failures.filter(f => f.at < start).at(-1);
-  const wasDisabled = priorFailure && !limit.samples.some(s => s.at > priorFailure.at && s.at < start &&
-    s.eligible && s.scene === m.scene && s.camera === m.camera && active(s));
-  const hasActive = eligible.some(active);
-  if (hasActive && (wasDisabled || failures.length || result.fallbackAttempts)) result.exposure = 'mixed';
-  else if (!hasActive) result.exposure = 'fallback-only';
-  else result.exposure = 'active';
-  return result;
 }
 
 export function compareFrameLimit(reports) {
@@ -180,7 +212,7 @@ export function compareFrameLimit(reports) {
       assert(m.attemptedMoves === motion.settings.steps && m.windowMs === motion.settings.windowMs,
         'Continuous motion attempt count or time window changed');
       const window = motionWindow(data.frameLimit, m, raw);
-      return { ...m, window, comparable: window.exposure === 'active' && m.status === 'measured' && m.feedbackComplete && m.fullDistanceDelivered && m.heldWindow && m.tickAdvance > 0 };
+      return { ...m, window, comparable: window.verified && m.status === 'measured' && m.feedbackComplete && m.fullDistanceDelivered && m.heldWindow && m.tickAdvance > 0 };
     });
     runs.push({ mode, repetition: index < 3 ? 1 : 2, limiter, single, continuous });
   }
@@ -188,33 +220,33 @@ export function compareFrameLimit(reports) {
     const group = runs.filter(r => r.repetition === repetition);
     const row = mode => group.find(r => r.mode === mode).single[0];
     const limited = row('limit');
-    const active = limited.admissionAtChange === 'ready' || limited.admissionAtChange === 'transition';
-    const delta = (control, key) => active && limited.status === 'presented' && row(control).status === 'presented' &&
+    const delta = (control, key) => limited.treatmentVerified && row(control).treatmentVerified &&
+      limited.status === 'presented' && row(control).status === 'presented' &&
       nonnegative(limited[key]) && nonnegative(row(control)[key]) ? limited[key] - row(control)[key] : null;
     return { repetition, nativeVsPlainMs: delta('plain', 'generationToFeedbackMs'),
       nativeVsObserveMs: delta('observe', 'generationToFeedbackMs'), domVsPlainMs: delta('plain', 'domToFeedbackMs'),
-      domVsObserveMs: delta('observe', 'domToFeedbackMs'), admissionAtChange: limited.admissionAtChange };
+      domVsObserveMs: delta('observe', 'domToFeedbackMs'), admissionAtChange: limited.admissionAtChange, exposure: limited.exposure, exercise: limited.exercise };
   });
   return { productionBase: reference.conditions.environment.productionBase, runs, coldPairs };
 }
 
 export function frameLimitTable({ productionBase, runs, coldPairs }) {
   const lines = ['## Harbor in-flight scene limit', '', 'Production reference `' + productionBase + '`. Six independent Chromium processes used mirrored order. Times are milliseconds.', '',
-    '| Mode / run | Eligible attempts | Submitted (all) | Withheld | Polls / timeouts | Fail-open | Admission |',
+    '| Mode / run | Eligible attempts | Submitted (all) | Withheld | Polls / timeouts | Fallbacks / watchdog resumes / hard failures | Admission history |',
     '| --- | ---: | ---: | ---: | ---: | ---: | --- |'];
   const runName = r => r.mode + ' ' + r.repetition;
   const add = cells => lines.push('| ' + cells.map(value => value ?? '—').join(' | ') + ' |');
   for (const r of runs) {
     const a = r.limiter;
-    add([runName(r), a.eligible, a.submitted, a.skipped, a.polls + ' / ' + a.timeouts, a.failOpen, [a.status, ...new Set(a.failures.map(f => f.reason))].join(' / ')]);
+    add([runName(r), a.eligible, a.submitted, a.skipped, a.polls + ' / ' + a.timeouts, [a.failOpen, a.resumed, a.hardFailures].join(' / '), [a.status, ...new Set(a.failures.map(f => f.reason))].join(' / ')]);
   }
-  lines.push('', '| Mode / run | Gesture | Result / native input | Host move round trip | Native generation → DOM | Native generation → feedback | DOM → render | DOM → feedback | Render → feedback | Withheld before / after move | Admission at change | First batch wait | Prior scene batches / scenes |',
+  lines.push('', '| Mode / run | Gesture | Result / native input | Host move round trip | Native generation → DOM | Native generation → feedback | DOM → render | DOM → feedback | Render → feedback | Withheld before / after move | Admission at change / trial exposure / exercise | First batch wait | Prior scene batches / scenes |',
     '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |');
   for (const r of runs) for (const t of r.single) add([runName(r), t.label, t.status + ' / ' + t.inputStatus,
     ms(t.hostMoveMs), ms(t.generationToDomMs), ms(t.generationToFeedbackMs), ms(t.domToRenderMs),
-    ms(t.domToFeedbackMs), ms(t.renderToFeedbackMs), count(t.withheldBeforeMove) ? t.withheldBeforeMove + ' / ' + t.withheldAfterMove : null, t.admissionAtChange, ms(t.firstBatchWaitMs),
+    ms(t.domToFeedbackMs), ms(t.renderToFeedbackMs), count(t.withheldBeforeMove) ? t.withheldBeforeMove + ' / ' + t.withheldAfterMove : null, [t.admissionAtChange, t.exposure, t.exercise].map(x => x ?? '—').join(' / '), ms(t.firstBatchWaitMs),
     count(t.priorSceneBatches) && count(t.priorScenes) ? t.priorSceneBatches + ' / ' + t.priorScenes : null]);
-  lines.push('', 'Cold crash differences are limit minus the corresponding mirrored control. Negative values mean lower measured latency. A difference requires complete originating-frame matches and an active limit at the changed submission.', '',
+  lines.push('', 'Cold crash differences are limit minus the corresponding mirrored control. Negative values mean lower measured latency. A difference requires complete originating-frame matches and verified exposure in both arms from the start of the gesture capture through the changed submission. The limit must have withheld an eligible exterior scene during that interval.', '',
     '| Repetition | Native → feedback vs plain | Native → feedback vs observe | DOM → feedback vs plain | DOM → feedback vs observe | Admission at changed render |',
     '| ---: | ---: | ---: | ---: | ---: | --- |');
   for (const p of coldPairs) add([p.repetition, ...[p.nativeVsPlainMs, p.nativeVsObserveMs, p.domVsPlainMs, p.domVsObserveMs]
@@ -222,7 +254,7 @@ export function frameLimitTable({ productionBase, runs, coldPairs }) {
   lines.push('', '| Mode / run | Motion | Result | Window exposure | Attempts / eligible / withheld | Moves in window / delivered / attempted | Last move vs window end | Host / DOM move spans | Submitted / matched frames | Missing / ambiguous feedback | Presented updates | Longest gap | Travel (rad) | Simulation ticks |',
     '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const r of runs) for (const m of r.continuous) add([runName(r), m.label, m.status,
-    m.window?.exposure ?? 'unverified',
+    [m.window?.exposure, m.window?.exercise].map(x => x ?? 'unverified').join(' / '),
     count(m.window?.attempts) ? [m.window.attempts, m.window.eligible, m.window.skipped].join(' / ') : null,
     count(m.deliveredMoves) ? [m.window?.movesInWindow ?? '—', m.deliveredMoves, m.attemptedMoves].join(' / ') : null,
     Number.isFinite(m.window?.lastMoveVsEndMs) ? m.window.lastMoveVsEndMs.toFixed(1) : null,
@@ -234,7 +266,7 @@ export function frameLimitTable({ productionBase, runs, coldPairs }) {
   lines.push('', 'The fully presented originating main frame matched ' + singles.filter(t => t.status === 'presented').length + ' of ' + singles.length +
     ' single swipes. Blink feedback alone matched ' + singles.filter(t => t.status === 'blink-feedback-only').length +
     '. Native generation through verified originating-frame feedback was available for ' + singles.filter(t => t.status === 'presented' && nonnegative(t.generationToFeedbackMs)).length +
-    '. Continuous motion yielded ' + motions.filter(m => m.comparable).length + ' of ' + motions.length + ' windows with the requested admission mode active, complete input and feedback, and advancing simulation. A positive last-move offset means the final DOM move arrived after the scored window.',
+    '. Continuous motion yielded ' + motions.filter(m => m.comparable).length + ' of ' + motions.length + ' windows with the requested admission mode active and exercised, complete input and feedback, and advancing simulation. A positive last-move offset means the final DOM move arrived after the scored window.',
     '', 'The host move round trip covers command acknowledgement and can overlap browser work. Native generation and presentation share the Chromium trace clock. Incomplete feedback limits cadence interpretation. Compare each repetition against both controls and check camera travel and simulation progression alongside latency.');
   return lines.join('\n');
 }
