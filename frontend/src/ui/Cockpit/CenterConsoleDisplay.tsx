@@ -1,4 +1,6 @@
 import { memo, type CSSProperties } from "react";
+import { rateSong, useRadioStore } from "../../store/radio/radioStore";
+import { useSocialStore } from "../../store/social/socialStore";
 import { canDrive } from "../../controls/inputRouting";
 import { useUIStore, type CockpitTab } from "../../store/menus/uiStore";
 import { useDriverCockpit } from "../../vehicles/cockpit/cockpitProjection";
@@ -18,6 +20,18 @@ const regionStyle = ({ x, y, width, height }: { x: number; y: number; width: num
   left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%`,
 });
 
+function RadioActions() {
+  const id = useRadioStore(s => s.powered && s.credits?.id);
+  const mine = useSocialStore(s => id && s.view?.radio_ratings?.[id]?.mine);
+  if (!id) return null;
+  return <>
+    <CockpitAction aria-label="Heart song" aria-pressed={mine === 1}
+      style={regionStyle(NATIVE_CONSOLE_REGIONS.heart)} onActivate={() => void rateSong(1)} />
+    <CockpitAction aria-label="Dislike song" aria-pressed={mine === -1}
+      style={regionStyle(NATIVE_CONSOLE_REGIONS.dislike)} onActivate={() => void rateSong(-1)} />
+  </>;
+}
+
 /** This layer contains no rendered instruments or screen artwork. Its invisible
  * regions follow the native screen's four measured corners. The 3D material
  * owns NAV/RADIO/CAR drawing and the selected page's live readings. */
@@ -30,6 +44,7 @@ export const CenterConsoleDisplay = memo(function CenterConsoleDisplay() {
   return <div className="native-console-controls" aria-label="Controls on the center console screen">
     <CockpitAction className="native-console-readout-action" aria-label={`Open center console ${current.label}`}
       style={regionStyle(NATIVE_CONSOLE_REGIONS.readout)} onActivate={() => open(current.page)} />
+    {tab === "radio" && <RadioActions />}
     <nav className="native-console-tabs" role="tablist" aria-label="Center console pages" onKeyDown={event => {
       if (!canDrive()) return;
       const index = tabs.findIndex(item => item.id === tab);

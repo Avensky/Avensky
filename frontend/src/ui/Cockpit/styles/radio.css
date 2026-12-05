@@ -214,3 +214,27 @@
   color: inherit;
   text-decoration: underline;
 }
+
+.radio-volume-dial .climate-knob { touch-action:none; user-select:none; }
+.radio-track-dial { margin:0 2px 0 0; }
+.radio-dial-label { position:absolute; inset:0; display:grid; place-items:center; font-size:11px; pointer-events:none; }
+.radio-volume-dial .climate-knob[data-turning=true] { box-shadow:0 0 0 2px #8dd6eb; }
+.song-votes { display:flex; gap:4px; }
+.cockpit-radio .song-votes button { display:flex; align-items:center; justify-content:center; gap:5px; padding:3px; min-width:32px; min-height:32px; color:#bcdbdf; border:0; background:transparent; }
+.cockpit-radio .song-votes button[aria-pressed=true] { color:#ff857f; }
+.cockpit-radio .song-votes button[aria-pressed=true] svg { color:#ffad87; fill:currentColor; }
+.cockpit-radio .song-votes button:first-child[aria-pressed=true] svg { color:#ff5075; }
+.radio-display .song-votes { position:absolute; bottom:5px; right:10px; }
+.cockpit-radio[data-compact=true] .radio-display .song-votes { inset:0 86px 0 auto; gap:0; }
+.cockpit-radio[data-compact=true] .radio-display .song-votes button { min-width:20px; width:20px; min-height:20px; padding:2px; }
+.cockpit-radio[data-compact=true] .radio-display:has(.song-votes) { padding-right:128px; }
+.radio-stations .song-votes,.radio-totals { grid-column:1/-1; }
+.radio-stations .song-votes button { flex:1; }
+.radio-totals { font-size:12px; }
+.radio-totals summary { cursor:pointer; padding:9px 3px; }
+.radio-totals > div { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; padding:6px 2px; border-top:1px solid #ffffff26; }
+.radio-totals > div span:first-child { overflow-wrap:anywhere; }
+
+.radio-totals button { grid-column:1/-1; justify-self:start; }
+.cockpit-panel .radio-volume-dial .climate-knob output { font-size:9px; bottom:-10px; }
+.radio-volume-dial .knob-ring { background:repeating-conic-gradient(#b4dde9 0deg 3deg, transparent 3deg 15deg); mask:radial-gradient(closest-side, transparent 77%, black 80%); }

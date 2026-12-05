@@ -16,6 +16,7 @@ export type NativeConsoleOptions = {
   health?: RacingGaugeHealth;
   units?: "mph" | "kmh";
   navigation?: NativeConsoleNavigationView;
+  rating?: number;
   radio?: {
     powered: boolean; playing: boolean; title: string; artist: string; station: string;
     track: string; muted: boolean; volume: number;
@@ -24,6 +25,8 @@ export type NativeConsoleOptions = {
 /** Screen UV (top-left origin). DOM input targets share these exact regions;
  * the source vehicle mesh supplies every visible pixel. */
 export const NATIVE_CONSOLE_REGIONS = {
+  heart: { x: 0, y: .47, width: .21, height: .29 },
+  dislike: { x: .79, y: .47, width: .21, height: .29 },
   readout: { x: 0, y: 0, width: 1, height: .76 },
   nav: { x: 0, y: .76, width: 1 / 3, height: .24 },
   radio: { x: 1 / 3, y: .76, width: 1 / 3, height: .24 },
@@ -156,6 +159,9 @@ export function prepareNativeConsole(root: Object3D) {
   }
   return {
     screenCorners,
+    // Centers of the two round 16.6 mm controls on Mesh116_black1_0.
+    tuneDial: root.worldToLocal(mesh.localToWorld(new Vector3(-.1001, .7271, -.4178))),
+    volumeDial: root.worldToLocal(mesh.localToWorld(new Vector3(.0856, .7275, -.418))),
     update(data: VehicleTelemetry, options: NativeConsoleOptions) {
       if (disposed) return;
       const readings = racingGaugeReadings(data, options.combatAllowed, options.health);
@@ -174,7 +180,7 @@ export function prepareNativeConsole(root: Object3D) {
           radio.artist || "SELECT A SOURCE",
           `${radio.playing ? "PLAYING" : "PAUSED"}  ·  ${radio.muted ? "MUTED" : `VOL ${Math.round(Math.max(0, Math.min(1, radio.volume)) * 100)}`}`]
           : ["RADIO OFF", "RADIO OFF", "TAP TO OPEN RADIO", ""];
-        key = ["radio", ...radioLines];
+        key = ["radio", ...radioLines, options.rating];
       } else {
         car = {
           resources: [
@@ -194,7 +200,11 @@ export function prepareNativeConsole(root: Object3D) {
       else if (radioLines) {
         text(radioLines[0], 512, 58, 50, "#a6cad9");
         text(radioLines[1], 512, 156, 86);
-        text(radioLines[2], 512, 246, 48, "#aebfc9");
+        text(radioLines[2], 512, 246, 48, "#aebfc9", options.rating === undefined ? 952 : 575);
+        if (options.rating !== undefined) {
+          text(options.rating === 1 ? "♥" : "♡", 108, 294, 106, options.rating === 1 ? "#ff5075" : "#b7d1da");
+          text("↓", 916, 294, 107, options.rating === -1 ? "#ff857f" : "#b7d1da");
+        }
         text(radioLines[3], 512, 323, 38, "#8dd6eb");
       } else if (car) {
         car.resources.forEach(({ label, value, color, caption }, i) => {

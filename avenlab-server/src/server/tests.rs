@@ -5,6 +5,7 @@ mod parking;
 mod alpine;
 mod character_deletion;
 mod relationships;
+mod radio;
 mod quests;
 mod hub_characters;
 

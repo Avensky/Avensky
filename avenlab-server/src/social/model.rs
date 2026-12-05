@@ -211,6 +211,8 @@ pub struct WorldInvite {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SocialData {
     #[serde(default)]
+    pub radio: super::radio::Ratings,
+    #[serde(default)]
     pub relationships: super::relationships::Harbor,
     #[serde(default)]
     pub authored: super::authoring::Authored,
@@ -286,6 +288,7 @@ impl Default for SocialData {
             completed_results: BTreeSet::new(),
             harbor_shipments: BTreeMap::new(),
             uri_encounters: BTreeMap::new(),
+            radio: Default::default(),
             relationships: Default::default(),
         }
     }

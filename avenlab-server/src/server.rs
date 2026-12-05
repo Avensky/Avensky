@@ -648,6 +648,20 @@ impl Server {
                 return Ok(json!({"activated":true}));
             }
 
+            "radio_rate" => {
+                let actor = self.actor(player).await?;
+                let track = value["track"].as_str().ok_or("Missing track.")?;
+                let vote = value["vote"].as_i64().ok_or("Missing rating.")?;
+                let mut data = self.data.lock().await;
+                data.profile(&actor)?;
+                let previous = data.clone();
+                data.radio.set(&actor, track, vote)?;
+                drop(data);
+                self.commit(previous).await?;
+                self.publish().await;
+                return Ok(json!({"track":track,"vote":vote}));
+            }
+
             "harbor_contact" => {
                 let actor = self.actor(player).await?;
                 let request: crate::social::relationships::Request =

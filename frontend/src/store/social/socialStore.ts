@@ -63,6 +63,7 @@ export type PlayerProfile = {
 };
 
 export type SocialView = {
+  radio_ratings?: import("../radio/rotation").Ratings;
   relationships?: import("../../game/social/harborRelationships").HarborBook | null;
   garage_world_id?: number | null;
   main_world_id?: number | null;

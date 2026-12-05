@@ -1186,6 +1186,22 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(radio.useRadioStore.getState().stationId, "block-party");
           assert.match(element.src, /^\/audio\/radio\/.*\.(mp3|m4a)$/);
           assert.equal(localStorage.getItem("avenlab.radio.station.v1"), "block-party");
+          const { dialMotion } = await load("ui/Cockpit/controlGeometry.ts");
+          assert.equal(dialMotion(175, -169, 0, 15).ticks, 1);
+          assert.equal(dialMotion(-175, 169, 0, 15).ticks, -1);
+          const key = (label, code) => act(async () => by(label).dispatchEvent(
+            new dom.window.KeyboardEvent("keydown", { key: code, bubbles: true, cancelable: true })));
+          const firstSong = radio.useRadioStore.getState().credits.id;
+          await key("Radio track dial", "ArrowRight");
+          assert.notEqual(radio.useRadioStore.getState().credits.id, firstSong);
+          element.currentTime = 40;
+          await key("Radio track dial", "ArrowLeft");
+          assert.equal(radio.useRadioStore.getState().credits.id, firstSong, "reverse skips instead of restarting");
+          await key("Radio volume", "End");
+          await key("Radio volume", "ArrowUp");
+          assert.equal(radio.useRadioStore.getState().volume, 1);
+          await key("Radio volume", "ArrowDown");
+          assert.equal(radio.useRadioStore.getState().volume, .95);
           const tracks = new Set();
           const size = radio.useRadioStore.getState().trackCount;
           for (let i = 0; i < size; i++) {
@@ -1201,6 +1217,33 @@ test("cockpit instruments keep input, display and audio updates independent", as
           });
           assert.notEqual(radio.useRadioStore.getState().credits.id, lastTrack);
           assert.equal(radio.useRadioStore.getState().trackIndex, 0);
+          const nextSong = radio.useRadioStore.getState().credits.id;
+          await key("Radio track dial", "ArrowLeft");
+          assert.equal(radio.useRadioStore.getState().credits.id, lastTrack);
+          await key("Radio track dial", "ArrowRight");
+          assert.equal(radio.useRadioStore.getState().credits.id, nextSong);
+          const { useSocialStore: social } = await load("store/social/socialStore.ts");
+          const client = await load("net/socialClient.ts");
+          const sent = [];
+          client.setSocialConnection({ readyState: 1, send(data) {
+            const req = JSON.parse(data);
+            sent.push(req);
+            client.receiveSocialResult({ request_id: req.request_id, ok: true, data: {} });
+          } });
+          const refresh = mine => act(async () => social.setState({ view: { profile: { id: "owner" },
+            radio_ratings: { [nextSong]: { mine, hearts: 3, dislikes: 1 } } } }));
+          await refresh(0);
+          await click("Heart song");
+          assert.equal(sent.at(-1).track, nextSong);
+          assert.equal(sent.at(-1).vote, 1);
+          await refresh(1);
+          assert.equal(by("Heart song").getAttribute("aria-pressed"), "true");
+          await click("Heart song");
+          assert.equal(sent.at(-1).vote, 0);
+          await click("Dislike song");
+          assert.equal(sent.at(-1).vote, -1);
+          assert.equal(radio.useRadioStore.getState().credits.id, nextSong);
+          client.setSocialConnection(null);
           await click("Radio source");
           assert.equal(document.querySelectorAll(".radio-credits a").length, 2);
           await act(async () => radio.loadRadioFiles(files));
