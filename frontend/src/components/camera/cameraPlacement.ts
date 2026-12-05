@@ -4,7 +4,7 @@ import { PerspectiveCamera } from "three";
  * percent of the viewport; it never moves the seat or the vehicle model. */
 export type CameraPlacement = {
   x: number; y: number; z: number; yaw: number; pitch: number;
-  fov: number; duration: number; roll?: number; frameX?: number; frameY?: number;
+  fov: number; duration: number; roll?: number; frameX?: number; frameY?: number; wheelHeight?: number;
 };
 export type CameraField = keyof CameraPlacement;
 export const CAMERA_FIELDS = {
@@ -17,6 +17,7 @@ export const CAMERA_FIELDS = {
   z: { label: "Eye forward / back", unit: "m", min: -6, max: 6, step: .01 },
   frameX: { label: "Frame left / right", unit: "%", min: -45, max: 45, step: 1 },
   frameY: { label: "Frame up / down", unit: "%", min: -35, max: 35, step: 1 },
+  wheelHeight: { label: "Steering wheel height", unit: "mm", min: -25, max: 25, step: 1 },
   duration: { label: "Approach time", unit: "s", min: 1, max: 12, step: .25 },
 } as const;
 
@@ -32,8 +33,10 @@ export function boundedCameraValue(field: CameraField, value: number, fallback =
 export function normalizeCameraPlacement(value: Partial<CameraPlacement> | null | undefined,
   fallback: CameraPlacement = BASE_CAMERA): CameraPlacement {
   const result = { ...fallback };
-  for (const field of Object.keys(CAMERA_FIELDS) as CameraField[])
+  for (const field of Object.keys(CAMERA_FIELDS) as CameraField[]) {
+    if (field === "wheelHeight" && value?.wheelHeight === undefined && fallback.wheelHeight === undefined) continue;
     result[field] = boundedCameraValue(field, value?.[field] ?? cameraValue(fallback, field), cameraValue(fallback, field));
+  }
   return result;
 }
 

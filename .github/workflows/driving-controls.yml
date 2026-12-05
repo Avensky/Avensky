@@ -110,6 +110,9 @@ on:
       - "frontend/tests/side-mirrors.test.mjs"
       - "frontend/tests/driver-view-batches.test.mjs"
       - "frontend/tests/driver-shift.test.mjs"
+      - "frontend/tests/brz-center-stack.test.mjs"
+      - "frontend/tests/brz-doors.test.mjs"
+      - "frontend/tests/brz-gauge-clearance.test.mjs"
       - "frontend/tests/driver-cockpit.test.mjs"
       - "frontend/tests/brz-column-targets.test.mjs"
       - "frontend/tests/driver-steering.test.mjs"
@@ -186,6 +189,9 @@ jobs:
           tests/side-mirrors.test.mjs
           tests/driver-view-batches.test.mjs
           tests/driver-shift.test.mjs
+          tests/brz-center-stack.test.mjs
+          tests/brz-doors.test.mjs
+          tests/brz-gauge-clearance.test.mjs
           tests/driver-cockpit.test.mjs
           tests/brz-column-targets.test.mjs
           tests/driver-steering.test.mjs

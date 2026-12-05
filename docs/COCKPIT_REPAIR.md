@@ -30,12 +30,34 @@ fuel, temperature, warning lights, center vents and three separate pods.
 the right hand leaves the wheel, follows the existing knob across neutral
 and returns. The boot flexes without moving the rest of the console. The
 left foot presses the clutch and the right foot eases off the gas or moves
-to the brake. Automatic hides the clutch and leaves both hands on the rim.
+to the brake. In manual, hard braking and crawling also animate the clutch.
+Automatic hides the clutch. In either mode, the right hand rests briefly on
+the shifter after four seconds of steady driving at 15 km/h or faster. It
+returns for a turn or a stop and can reach the handbrake for a pull. Looking
+down toward the switches when nearly stopped moves the near hand lower on
+the rim. Normal grip returns as the driver looks up, steers or accelerates. These
+poses follow driving inputs and confirmed ratios. They do not change torque,
+brake force or transmission authority.
 Stale input, changing car and leaving the driver view release the pose.
 Reduced motion skips the interpolated stroke. Other vehicles retain their
 existing cabin geometry. In the installed model check the top of the knob
 moves over 19 mm into third. Both tested driver rigs keep grip error below
 15 mm and left-hand rim error below 2 mm during the measured reach.
+
+The stock 301 mm wheel did not frame the whole cluster at any measured lift.
+The BRZ driver view uses a 361 mm wheel, 30 mm nearer the seat, with a default
+lift of 48–72 mm across the tested eye heights. The saved height trim allows
+another ±25 mm. The center lands at 23% of screen width at 844 × 390. The
+exterior wheel keeps its original dimensions. The installed wheel regression
+checks the projected gauge hull against wheel triangles at four eye heights.
+It tests straight steering and factory framing. A saved profile, hands or an
+untested outfit can still affect what the driver sees.
+
+The [driving controls](DRIVING_CONTROLS.md) list the physical controls.
+Taps and drags on the right knob share the radio power and volume store with
+the larger panel. A drag cannot end in a power press. The radio and instrument
+canvases use a fractional mip bias with anisotropic filtering for oblique
+angles. Knobs, keycaps and the clock only redraw their legends on state changes.
 
 Each original side glass uses its own rear-facing lane camera. A projected
 face must be front-facing and cover at least 1% of the viewport width and
@@ -45,7 +67,41 @@ capped at 15 Hz. Both can prime together, then share one recurring pass per
 rendered frame with alternating priority. The center keeps its own 20 Hz
 budget and remains unlabelled. No mirror starts a recursive capture.
 
-### Reproducing the forward comparison
+### Side-mirror draw audit
+
+A parked BRZ at Harbor with the installed Vesper portrait gave these results
+in software Chromium. The viewport was 844 × 390 at 0.5 DPR. Each row counts
+one side-camera refresh, including the world. Frames facing straight ahead
+had no side refresh. The normal forward pass submitted 93–95 vehicle draws
+with the new cabin controls, compared with a typical 91 in the earlier fit.
+
+| View | Draws before | Draws after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Left, clear | 79 | 52 | 160,979 | 50,366 |
+| Right, clear | 78 | 49 | 163,255 | 44,162 |
+| Left, rain | 80 | 53 | 160,979 | 50,366 |
+| Right, rain | 79 | 50 | 163,255 | 44,162 |
+
+For a repeat comparison, use the installed Harbor setup below at rest. Look
+left at +55° yaw and right at −58°, both at −10° pitch and 52° FOV. Include
+an early swipe, allow 105 more first-person frames for preparation, then
+repeat in clear weather and rain. At each visible side face, force two passes
+inside its before-render callback at the same simulation time. Alternate
+their order. For the reference, temporarily bypass the side-specific vehicle
+and driver masks by setting the side camera's view to an enabled view object
+without rebuilding the projection matrix. Restore the original view for the
+candidate and in cleanup. Count renderer submissions in each capture and
+read back all four channels of the 160 × 120 half-float target with a
+Uint16Array. The 22 paired passes agreed on all 1,689,600 channel values.
+This extra capture and readback are measurement steps only.
+
+Rigid parts use conservative clip-plane tests and reuse the original vertex
+buffers. Animated driver meshes use joint bounds. Unprepared, moved or
+unrecognized parts keep the full draw path. The first pass can therefore
+cost more than the warmed measurements. The new cabin hardware still has a
+cost in the forward view. No phone GPU time or frame-rate gain is inferred.
+
+### Earlier forward comparison at 26d2036
 
 Use the installed-asset Harbor entry setup below with the road models, a
 parked car, 844 × 390 CSS viewport, 0.5 DPR, 75° factory view and clear weather.
@@ -77,8 +133,8 @@ or physical touch latency.
 Run the checks from the repository root with the privately installed model.
 
 ```sh
-(cd frontend && AVENSKY_BRZ_GLB="$BRZ_GLB" node --test --test-concurrency=1 \
-  tests/{driver-shift,driver-view-batches,side-mirrors,cockpit-controls,wheel-console,camera-placement,camera-adjustment,cockpit-instruments,cockpit-canvas-gauges}.test.mjs)
+(cd frontend && AVENSKY_BRZ_GLB="$BRZ_GLB" AVENSKY_HERO_GLB="$HERO_GLB" node --test --test-concurrency=1 \
+  tests/{brz-center-stack,brz-doors,brz-gauge-clearance,driver-shift,driver-view-batches,side-mirrors,rear-camera-driver,world-cockpit-controls,cockpit-controls,wheel-console,camera-placement,camera-adjustment,cockpit-instruments,cockpit-canvas-gauges}.test.mjs)
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- cockpit::tests powertrain::tests
 ```
 
@@ -598,7 +654,7 @@ node --test --test-concurrency=1 \
   tests/driving-camera-runtime.test.mjs tests/starter-driver-camera.test.mjs \
   tests/starter-armament.test.mjs tests/secondary-vehicle-views.test.mjs \
   tests/city-render-budget.test.mjs
-AVENSKY_BRZ_GLB="$BRZ_GLB" node --test tests/rear-view-mirror.test.mjs
+AVENSKY_BRZ_GLB="$BRZ_GLB" AVENSKY_HERO_GLB="$HERO_GLB" node --test tests/rear-view-mirror.test.mjs
 AVENSKY_BRZ_MODEL_PATH="$BRZ_GLB" node --test \
   --test-name-pattern='installed brz' tests/static-vehicle-batches.test.mjs
 ```

@@ -1061,6 +1061,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(radio.useRadioStore.getState().title, "Two");
           const { RadioPanel } = await load("ui/Cockpit/RadioPanel.tsx");
           await render(h(RadioPanel, { compact: true }));
+          assert.ok(by("Radio power").closest(".radio-volume-dial"), "push the volume knob for power");
+          await act(async () => radio.setRadioVolume(.45));
           element.currentTime = 17;
           await click("Radio power");
           assert.equal(by("Radio power").getAttribute("aria-checked"), "false");
@@ -1106,6 +1108,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
           assert.equal(element.currentTime, 17);
           assert.equal(radio.useRadioStore.getState().playing, true);
           assert.equal(by("Radio power").getAttribute("aria-checked"), "true");
+          assert.equal(element.volume,.45,"power-on preserves the volume position");
+          assert.equal(radio.useRadioStore.getState().muted,false,"power and mute stay separate");
           assert.equal(
             localStorage.getItem("avenlab.radio.powered.v1"),
             "true",

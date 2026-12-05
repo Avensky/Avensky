@@ -11,9 +11,12 @@ const sourceResolver = registerHooks({
     return next(specifier.startsWith(".") && !path.extname(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
+let prepareBrzClusterButtons, createBrzTrip, usePreferencesStore;
 let prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT, prepareBrzInstruments, prepareNativeConsole, NATIVE_CONSOLE_REGIONS, createNativeConsoleNavigation;
 try {
   ({ prepareRacingGauges, racingGaugeReadings, RACING_GAUGE_LAYOUT } = await import("../src/vehicles/cockpit/racingGauges.ts"));
+  ({ prepareBrzClusterButtons, createBrzTrip } = await import("../src/vehicles/cockpit/brzClusterButtons.ts"));
+  ({ usePreferencesStore } = await import("../src/store/preferences/preferencesStore.ts"));
   ({ prepareBrzInstruments } = await import("../src/vehicles/cockpit/brzInstruments.ts"));
   ({ prepareNativeConsole, NATIVE_CONSOLE_REGIONS } = await import("../src/vehicles/cockpit/nativeConsole.ts"));
   ({ createNativeConsoleNavigation } = await import("../src/vehicles/cockpit/nativeConsoleNavigation.ts"));
@@ -514,4 +517,144 @@ test("physical NAV uses the installed roads, current pose and cached legal route
   const closed={...map,map_id:"harbor_gate",authored_layout:{repeat:false,objects:[]}};
   const blocked=navigation.sample(closed,pose,destination,null);
   assert.equal(blocked.route,null); assert.equal(blocked.metres,null);
+});
+
+test("both native displays keep mipmaps, sharpen their seated view and enlarge the radio tab and text", t => {
+  const canvases = canvasDocument(t), stock = stockFace(), screen = nativeScreen();
+  const cluster = prepareBrzInstruments(stock.root), radio = prepareNativeConsole(screen.root);
+  t.after(() => {
+    cluster.dispose(); radio.dispose();
+    for (const item of [stock, screen]) { item.geometry.dispose(); item.material.dispose(); }
+  });
+  const face = stock.mesh.material, stereo = screen.mesh.material[1];
+  assert.equal(face.customProgramCacheKey(), stereo.customProgramCacheKey());
+  for (const material of [face, stereo]) {
+    assert.equal(material.fog, false);
+    assert.equal(material.map.generateMipmaps, true, "head turns retain filtered text");
+    const shader = { fragmentShader: "#include <map_fragment>" };
+    material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /texture2D\(map, vMapUv, -0\.65\)/);
+  }
+  const title = "One very long radio song title ".repeat(5);
+  radio.update(live(), { ...consoleOptions, tab: "radio", radio: {
+    powered: true, playing: true, muted: false, volume: .65, station: "Highway", artist: "Sample", title,
+  }});
+  const words = canvases[2].context.text;
+  const tab = words.find(entry => entry.value === "RADIO");
+  assert.match(tab.font, /78px/);
+  assert.equal(tab.color, "#051725");
+  const visible = words.find(entry => entry.value.endsWith("…"));
+  assert.match(visible.font, /100px/);
+  assert.ok(visible.value.length < 22 && visible.value.startsWith("One very"));
+});
+
+test("a local door alert temporarily replaces the trip on the BRZ LCD and remains legible with ignition off", t => {
+  const canvases = canvasDocument(t), f = stockFace(), cluster = prepareBrzInstruments(f.root);
+  t.after(() => { cluster.dispose(); f.geometry.dispose(); f.material.dispose(); });
+  const options = { ...stockOptions, trip: "TRIP 1.23 MI" };
+  const value = () => at(canvases[0], 100, 152);
+  cluster.update(live(), options);
+  assert.equal(value(), options.trip);
+  for (const [door, alert] of [["open", "DOOR OPEN"], ["locked", "LOCKED"], ["unlocked", "UNLOCKED"], ["moving", "STOP FIRST"]]) {
+    cluster.update(live({ engineOn: false }), { ...options, door });
+    assert.equal(value(), alert);
+    assert.equal(at(canvases[0], 84, 66), undefined);
+    assert.equal(f.mesh.material.color.r, stockOptions.brightness);
+  }
+  cluster.update(live(), options);
+  assert.equal(value(), options.trip);
+  const version = f.mesh.material.map.version;
+  cluster.update(live(), options);
+  assert.equal(f.mesh.material.map.version, version, "an unchanged trip does not trigger another upload");
+});
+
+test("trip records real distance in either unit, ignores stale gaps and teleport steps, then freezes and clears", () => {
+  const trip = createBrzTrip();
+  const motion = live({ speedKph: 36, positionX: 0, positionZ: 0 });
+  trip.sample(motion, 0);
+  assert.equal(trip.read("mph"), undefined);
+  trip.cycle();
+  for (let i = 0; i <= 200; i++) trip.sample({ ...motion, positionZ: i * 5 }, i / 2);
+  assert.equal(trip.read("kmh"), "TRIP 1.00 KM");
+  assert.equal(trip.read("mph"), "TRIP 0.62 MI");
+  trip.sample({ ...motion, positionZ: 5000 }, 100.5);
+  trip.sample({ ...motion, signal: "stale" }, 101);
+  trip.sample(motion, 101.5);
+  trip.sample(motion, 148);
+  trip.sample({ ...motion, speedKph: NaN }, 148.5);
+  assert.equal(trip.read("kmh"), "TRIP 1.00 KM");
+  trip.sample(motion, 149);
+  trip.sample({ ...motion, positionZ: -5, gear: -1 }, 149.5);
+  trip.sample({ ...motion, positionZ: -10, gear: -1 }, 150);
+  trip.cycle();
+  for (let i = 0; i < 50; i++) trip.sample(motion, 150 + i / 2);
+  assert.equal(trip.read("kmh"), "END 1.01 KM");
+  trip.cycle();
+  assert.equal(trip.read("kmh"), undefined);
+  trip.cycle();
+  assert.equal(trip.read("mph"), "TRIP 0.00 MI");
+});
+
+test("the three cluster keys reuse device preferences, move on presses only, and release their single draw", t => {
+  canvasDocument(t);
+  assert.equal(prepareBrzClusterButtons(new Group()), undefined);
+  const f = stockFace(), controller = prepareBrzClusterButtons(f.root);
+  const prefs = usePreferencesStore.getState();
+  t.after(() => { controller.dispose(); f.geometry.dispose(); f.material.dispose(); usePreferencesStore.setState(prefs); });
+  const keys = f.root.getObjectByName("driver-cluster-buttons");
+  const position = keys.geometry.attributes.position, [unit, trip, dim] = controller.actions;
+  assert.equal(keys.visible, false);
+  unit.activate();
+  assert.equal(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+  const update = (now, reduced = false) => controller.update(live(), now, true, reduced);
+  update(1);
+  const base = position.getZ(0), version = position.version;
+  update(1.05);
+  assert.equal(version, position.version);
+  unit.activate(); update(1.10);
+  assert.ok(position.getZ(0) > base + .001);
+  assert.notEqual(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+  update(1.30);
+  assert.equal(position.getZ(0), base);
+  unit.activate(); update(1.32, true);
+  assert.equal(position.getZ(0), base, "reduced motion retains only the changed button face");
+  assert.equal(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+  trip.activate(); update(1.35); assert.match(controller.trip, /^TRIP /);
+  trip.activate(); update(1.4); assert.match(controller.trip, /^END /);
+  trip.activate(); update(1.45); assert.equal(controller.trip, undefined);
+  dim.activate(); assert.equal(usePreferencesStore.getState().dashboardBrightness, .65);
+  dim.activate(); assert.equal(usePreferencesStore.getState().dashboardBrightness, .35);
+  dim.activate(); assert.equal(usePreferencesStore.getState().dashboardBrightness, 1);
+  const canvas = keys.material.map.image;
+  controller.dispose(); controller.dispose();
+  assert.equal(keys.parent, null);
+  assert.equal(canvas.width, 1);
+  unit.activate();
+  assert.equal(usePreferencesStore.getState().speedUnit, prefs.speedUnit);
+});
+
+test("the installed three-key group sits over its original dashboard recesses", {
+  skip: !process.env.AVENSKY_BRZ_GLB && "Set AVENSKY_BRZ_GLB to exercise the physical switch alignment.",
+}, async t => {
+  const { readFile } = await import("node:fs/promises");
+  const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+  const { Raycaster } = await import("three");
+  const { scene } = await loadVehicleGeometry(await readFile(process.env.AVENSKY_BRZ_GLB));
+  canvasDocument(t);
+  const controller = prepareBrzClusterButtons(scene);
+  assert.ok(controller);
+  t.after(() => controller.dispose());
+  const dashboard = scene.getObjectByName("Mesh119_black1_0");
+  const mesh = scene.getObjectByName("driver-cluster-buttons");
+  controller.update(live(), 1, true, false);
+  scene.updateMatrixWorld(true);
+  const eye = new Vector3(.36, .988, -.105);
+  for (const action of controller.actions) {
+    const ray = new Raycaster(eye, action.point.clone().sub(eye).normalize());
+    const [cap] = ray.intersectObject(mesh);
+    const [recess] = ray.intersectObject(dashboard);
+    assert.ok(cap && recess && recess.distance > cap.distance && recess.distance - cap.distance < .012,
+      action.id + " is backed by the dashboard and remains nearer the driver");
+    assert.ok(cap.point.distanceTo(action.point) < .0005);
+  }
 });

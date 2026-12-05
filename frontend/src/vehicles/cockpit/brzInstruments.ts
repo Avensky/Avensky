@@ -1,5 +1,6 @@
-import { CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace, type Object3D } from "three";
+import { Float32BufferAttribute, Mesh, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
+import { brzDisplayMaterial } from "./brzDisplayMaterial";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
 import { ResourceFlags } from "../../store/telemetry/resourceMasks";
@@ -50,7 +51,7 @@ function scale(ctx: Context, ticks: readonly DialTick[], radius: number, label: 
   const ink = redline === undefined ? "#f1f5f9" : "#171a20";
   for (const { value, angle, major, medium } of ticks) {
     const color = redline !== undefined && value >= redline ? "#b51b20" : ink;
-    mark(ctx, 100, 100, angle, radius - (major ? 8 : medium ? 5 : 3), radius, major ? 1.8 : medium ? 1.2 : .65, color);
+    mark(ctx, 100, 100, angle, radius - (major ? 8 : medium ? 5 : 3), radius, major ? 2.2 : medium ? 1.45 : .85, color);
     if (major) text(ctx, String(value), 100 + label * Math.cos(angle), 100 + label * Math.sin(angle), size, color, true);
   }
 }
@@ -77,7 +78,7 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
 
   view(ctx, "speed");
   const [mph, kmh] = speedTicks(maxSpeed);
-  scale(ctx, mph, 93, 77, 12);
+  scale(ctx, mph, 93, 77, 13);
   arc(ctx, 100, 100, 64, SPEED_START, SPEED_START + SPEED_SWEEP, .5, "#8f9aa6");
   scale(ctx, kmh, 64, 53, 8);
   text(ctx, "MPH", 95, 58, 8); text(ctx, "km/h", 95, 70, 7, "#d4dbe2");
@@ -85,7 +86,7 @@ function paintScales(ctx: Context, maxSpeed: number, maxRpm: number, redline: nu
   view(ctx, "rpm");
   arc(ctx, 100, 100, 80, RPM_START - .13, RPM_END + .13, 30, "#f1f0e8");
   arc(ctx, 100, 100, 90, rpmAngle(redline, maxRpm), RPM_END, 7, "#bb2927");
-  scale(ctx, rpmTicks(maxRpm), 94, 76, 14, redline / 1000);
+  scale(ctx, rpmTicks(maxRpm), 94, 76, 15, redline / 1000);
   text(ctx, "RPM×1000", 100, 119, 10, "#cdd4da");
 
   view(ctx, "auxiliary");
@@ -140,10 +141,7 @@ export function prepareBrzInstruments(root: Object3D) {
     uv[i * 2 + 1] = (positions.getY(i) - min.y) / (max.y - min.y);
   }
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
+  const { texture, material } = brzDisplayMaterial(canvas);
   mesh.geometry = geometry; mesh.material = material;
   mesh.userData.dynamic = true;
   const plate = document.createElement("canvas");
@@ -152,11 +150,14 @@ export function prepareBrzInstruments(root: Object3D) {
   let previousScales = "", previous = "", disposed = false;
 
   return {
-    update(data: VehicleTelemetry, options: { units: "mph" | "kmh"; brightness: number; highContrast: boolean }) {
+    update(data: VehicleTelemetry, options: {
+      units: "mph" | "kmh"; brightness: number; highContrast: boolean;
+      trip?: string; door?: "open" | "locked" | "unlocked" | "moving";
+    }) {
       if (disposed) return;
       const power = displayPower(data), on = power === "on" || power === "running" || power === "cranking";
       const live = data.signal === "live" && on;
-      material.color.setScalar(instrumentBrightness(options.brightness, on, options.highContrast));
+      material.color.setScalar(instrumentBrightness(options.brightness, on || !!options.door, options.highContrast));
       const config = data.config;
       const maxSpeed = speedFaceMax(config.speedMaxKph), maxRpm = rpmFaceMax(config.maxRpm);
       const redline = config.redlineRpm ?? 7500;
@@ -173,8 +174,11 @@ export function prepareBrzInstruments(root: Object3D) {
       const gear = !live ? "—" : selector?.automatic && selector.gear === 8 ? "P" :
         data.gear === null || !Number.isInteger(data.gear) ? "—" : data.gear === -1 ? "R" : data.gear === 0 ? "N" : String(data.gear);
       const mode = !selector ? "GEAR" : selector.automatic ? "AUTO" : "MAN";
-      const minute = on ? Math.floor(Date.now() / 60000) : 0;
-      const key = [scales, on, live, speed, rpm, gear, mode, minute, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
+      if (options.door === "open") flags |= ClusterFlags.DOOR_OPEN;
+      const door = options.door ?? (flags & ClusterFlags.DOOR_OPEN ? "open" : undefined);
+      const trip = on ? options.trip : undefined;
+      const minute = on && !door && !trip ? Math.floor(Date.now() / 60000) : 0;
+      const key = [scales, on, live, speed, rpm, gear, mode, minute, door, door ? undefined : trip, fuel, temp, flags, turn, data.absEnabled, data.tcsEnabled, options.units].join("/");
       if (key === previous) return;
       previous = key;
 
@@ -208,8 +212,19 @@ export function prepareBrzInstruments(root: Object3D) {
       // The steering rim crosses the lower half of the tach from the driver
       // seat. Keep the readings above the hub and the moving needle behind
       // the LCD. Its tip stays visible across the entire printed RPM band.
-      ctx.fillStyle = on ? "#281406" : "#120c08";
-      ctx.fillRect(68, 141, 64, 22);
+      const alert = door === "open" || door === "moving";
+      ctx.fillStyle = alert ? "#500d05" : on || door ? "#211105" : "#120c08";
+      ctx.fillRect(49, 139, 102, 26);
+      if (door) {
+        const message = { open: "DOOR OPEN", moving: "STOP FIRST", locked: "LOCKED", unlocked: "UNLOCKED" }[door];
+        text(ctx, message, 100, 152, 17, alert ? "#fff6dc" : "#ffcc70", false, 98);
+      } else if (trip) {
+        text(ctx, trip, 100, 152, 15, "#ffcf79", false, 98);
+      } else if (on) {
+        const now = new Date(minute * 60000);
+        text(ctx, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, 100, 152, 19, "#ffbc56");
+      }
+      ctx.fillStyle = on ? "#211105" : "#120c08";
       ctx.save();
       ctx.beginPath(); ctx.arc(100, 100, 65, 0, 2 * Math.PI); ctx.clip();
       ctx.fillRect(52, 44, 96, 47);
@@ -218,12 +233,10 @@ export function prepareBrzInstruments(root: Object3D) {
       if (on) {
         const lcd = "#ffbc56";
         const value = speed === null ? "—" : String(Math.round(speed / (options.units === "mph" ? MPH_TO_KPH : 1)));
-        text(ctx, value, 84, 66, 36, "#ffe4a1", false, 51);
-        text(ctx, options.units === "mph" ? "MPH" : "KM/H", 84, 85, 10, lcd);
-        text(ctx, gear, 131, 66, 34, lcd, false, 27);
-        text(ctx, mode, 131, 85, 10, lcd);
-        const now = new Date(minute * 60000);
-        text(ctx, `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, 100, 152, 16, lcd);
+        text(ctx, value, 84, 66, 39, "#ffe9b4", false, 55);
+        text(ctx, options.units === "mph" ? "MPH" : "KM/H", 84, 85, 12, lcd);
+        text(ctx, gear, 131, 66, 37, lcd, false, 27);
+        text(ctx, mode, 131, 85, 11, lcd);
         if (!live) text(ctx, "SIGNAL —", 100, 131, 10, "#e5a45d");
       }
       if (turn & (VehicleFlags.BLINKER_LEFT | VehicleFlags.HAZARDS)) text(ctx, "◀", 6, 33, 19, "#76e892");

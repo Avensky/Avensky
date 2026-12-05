@@ -68,8 +68,8 @@ export function CameraAdjustmentPanel() {
           {session.mode === "orbit" && <p className="camera-adjustment-help" role="status">
             Drag to orbit and pinch or scroll to zoom. Return to Seat view to adjust the field of view.
           </p>}
-          <CameraPlacementControls profile={session.draft} onChange={changeCameraPlacement} disabled={session.mode === "orbit"} />
-          {session.mode === "seat" && <p className="camera-adjustment-help">Drag the open view to look around. Framing moves the wheel on screen without moving your seat.</p>}
+          <CameraPlacementControls steering={Boolean(touchPreset)} profile={session.draft} onChange={changeCameraPlacement} disabled={session.mode === "orbit"} />
+          {session.mode === "seat" && <p className="camera-adjustment-help">Drag the open view to look around. {touchPreset ? "Adjust wheel height in Framing." : "Framing moves the view without moving your seat."}</p>}
           {touchPreset && <div className="camera-adjustment-preset">
             <button type="button" disabled={session.mode === "orbit"} onClick={applyTouchCameraPreset}>Touch layout · landscape</button>
             <p>Levels the view and brings the wheel toward the lower left. Best used with the phone turned sideways.</p>

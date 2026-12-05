@@ -127,16 +127,20 @@ export function cockpitWardrobe(driver: Object3D) {
                   : drapeCuff(lap, garageRightElbow, garageRightWrist);
               } else {
                 vec3 delta = lap - garageRim;
-                float across = 1.0 - smoothstep(garageRadius + 0.06, garageRadius + 0.18, abs(delta.x));
-                float along = smoothstep(-0.43, -0.20, delta.z) * (1.0 - smoothstep(0.10, 0.23, delta.z));
+                // Pedal motion can carry the hem as far as the dashboard.
+                // Keep it below the rim all the way into the footwell.
+                float drape = garageLap * smoothstep(-0.43, -0.20, delta.z);
                 float ceiling = garageRim.y - garageRadius - 0.035;
-                lap.y = mix(lap.y, min(lap.y, ceiling), garageLap * across * along);
+                lap.y = mix(lap.y, min(lap.y, ceiling), drape);
+                // Fold the loose sides toward the knees, clear of the console.
+                float width = garageRadius + 0.025;
+                lap.x = mix(lap.x, garageRim.x + clamp(delta.x, -width, width), drape * 0.9);
               }
               transformed = (garageToCloth * vec4(lap, 1.0)).xyz;
             }
           `);
         };
-        material.customProgramCacheKey = () => key + "|garage-seated-drape-v4|" + ownership;
+        material.customProgramCacheKey = () => key + "|garage-seated-drape-v5|" + ownership;
         material.needsUpdate = true;
         cloth!.push({ mesh, uniforms });
       }

@@ -2,10 +2,13 @@ import { MathUtils } from "three";
 
 export type DriveInput = {
   automatic: boolean; gear: number | null; throttle: number; brake: number;
+  speedKph?: number | null; handbrake?: number; parking?: number;
   delta: number; reducedMotion: boolean;
 };
 const saturate = (x: number) => Number.isFinite(x) ? MathUtils.clamp(x, 0, 1) : 0;
 const ease = MathUtils.smoothstep;
+const approach = (value: number, target: number, step: number) =>
+  MathUtils.clamp(target, value - step, value + step);
 
 // The BRZ gate has reverse on the far left. Positive local X is the driver's
 // left, positive Z points toward the windshield. Automatic D stays put.
@@ -14,41 +17,93 @@ function gate(gear: number) {
     forward: gear === 0 ? 0 : gear % 2 ? 1 : -1 };
 }
 
-/** Only confirmed ratio changes start a stroke. This is a visual follower of
- * the server's assisted clutch. Never write eased values back into controls. */
+/** Only confirmed manual ratio changes start a shift. The pedals, cable and
+ * hands are visual followers. They never send eased values back to physics. */
 export function createDriverShift() {
-  const pose = { left: 0, forward: 0, reach: 0, clutch: 0, throttle: 0, brake: 0, brakeFoot: 0 };
+  const pose = { left: 0, forward: 0, reach: 0, clutch: 0, throttle: 0, brake: 0, brakeFoot: 0,
+    pull: 0, brakeGrip: 0 };
   let previous: number | undefined, from = gate(0), to = gate(0);
-  let elapsed = 1, startReach = 0, startClutch = 0;
-  return (input?: DriveInput) => {
+  let elapsed = 1, startReach = 0, startClutch = 0, startGrip = 0;
+  let cruising = 0, assist = 0, reaching = 0, swapping = 0;
+  let pressure = 0, hold = 0, active = false;
+  return (input?: DriveInput, steer = 0) => {
     const gear = input?.gear;
     const selected = !input?.automatic && gear != null && Number.isInteger(gear) && gear >= -1 && gear <= 6
       ? gear : undefined;
     const dt = input ? Math.min(.1, saturate(input.delta)) : 0;
+    const still = !input || input.reducedMotion;
     if (selected !== previous) {
       from = { left: pose.left, forward: pose.forward };
       to = gate(selected ?? 0);
-      startReach = pose.reach; startClutch = pose.clutch;
+      startReach = pose.reach; startClutch = pose.clutch; startGrip = pose.brakeGrip;
       elapsed = selected === undefined || previous === undefined ? 1 : 0;
       previous = selected;
     }
-    elapsed = input?.reducedMotion ? 1 : Math.min(1, elapsed + dt);
+    elapsed = still ? 1 : Math.min(1, elapsed + dt);
     // The hand arrives before the knob moves. Pass through neutral first,
     // traverse the cross-gate and then engage before returning to the rim.
-    pose.reach = MathUtils.lerp(startReach, 1, ease(elapsed, 0, .135)) * (1 - ease(elapsed, .30, .49));
     pose.forward = from.forward * (1 - ease(elapsed, .135, .18)) + to.forward * ease(elapsed, .22, .275);
     pose.left = MathUtils.lerp(from.left, to.left, ease(elapsed, .18, .22));
-    pose.clutch = MathUtils.lerp(startClutch, 1, ease(elapsed, 0, .09)) * (1 - ease(elapsed, .22, .37));
-    // Reverse input first brakes a forward ratio. Once reverse engages
-    // that same held control drives the accelerator.
-    const throttle = input?.throttle ?? 0;
+    const shifting = elapsed < .3;
+    const throttle = Number.isFinite(input?.throttle) ? input!.throttle : 0;
     const directionBrake = gear != null && gear > 0 ? saturate(-throttle) : 0;
     const brake = Math.max(saturate(input?.brake ?? 0), directionBrake);
+    const speed = input?.speedKph != null && Number.isFinite(input.speedKph) ? Math.abs(input.speedKph) : Infinity;
+    const momentary = saturate(input?.handbrake ?? 0), parking = saturate(input?.parking ?? 0);
+
+    // Stop with the clutch held in gear. Feed it back through the bite point
+    // with gas and rolling speed. Hard braking also disengages it at speed.
+    const crawl = (1 - ease(speed, 2, 9)) * (1 - .65 * ease(Math.abs(throttle), .03, .45));
+    const wantClutch = selected ? Math.max(crawl, ease(Math.max(brake, momentary), .55, .8)) : 0;
+    assist = still || !selected ? wantClutch : approach(assist, wantClutch, dt * (wantClutch > assist ? 11 : 4));
+    pose.clutch = Math.max(assist, MathUtils.lerp(startClutch, 1, ease(elapsed, 0, .09)) * (1 - ease(elapsed, .22, .37)));
+
+    // Let a short B/touch pulse survive the arm's approach. The cable remains
+    // latched after the hand lets go. A gear change has priority over the
+    // reaching gesture, without suppressing the real brake input.
+    if (!active || still) {
+      pose.pull = parking;
+      reaching = swapping = pressure = hold = 0;
+    }
+    active = Boolean(input);
+    if (still) pose.pull = Math.max(parking, momentary);
+    else {
+      pressure = Math.max(pressure, momentary);
+      const target = Math.max(pressure, parking);
+      if (!shifting && target !== pose.pull && pose.reach > .95 && pose.brakeGrip > .95) {
+        pose.pull = approach(pose.pull, target, dt * 8);
+        hold = .12;
+      }
+      if (pose.pull === target) {
+        pressure = momentary;
+        hold = Math.max(0, hold - dt);
+      }
+    }
+    const pulling = !still && (hold > 0 || momentary > 0 || pressure > 0 || pose.pull !== parking);
+    // Both transmissions can rest the right hand on the lever during long
+    // straight stretches. Return it to the wheel for corners and braking.
+    const steady = !still && !pulling && !parking && elapsed >= .49 && gear != null && gear > 0 &&
+      Number.isFinite(speed) && speed >= 15 && Math.abs(steer) < .10 && brake < .02;
+    cruising = steady ? (cruising + dt) % 11 : 0;
+    const rest = cruising >= 4 && cruising < 7;
+    if (shifting) {
+      pose.reach = MathUtils.lerp(startReach, 1, ease(elapsed, 0, .135));
+      pose.brakeGrip = startGrip * (1 - ease(elapsed, 0, .13));
+      reaching = swapping = 0;
+    } else {
+      // A brake request that interrupts a resting hand transfers directly
+      // between the two grips instead of snapping the wrist to the rim.
+      if (pulling && !pose.reach) swapping = 1;
+      reaching = approach(reaching, pulling || rest ? 1 : 0, dt / (pulling ? .14 : rest ? .38 : .21));
+      swapping = pulling ? Math.min(1, swapping + dt / .14) : reaching ? swapping : 0;
+      pose.reach = Math.max(ease(reaching, 0, 1), 1 - ease(elapsed, .30, .49));
+      pose.brakeGrip = ease(swapping, 0, 1);
+    }
+
+    // Reverse input first brakes a forward ratio. Once reverse engages
+    // that same held control drives the accelerator.
     const target = brake > .01 ? 1 : 0;
-    // Shift the shoe across before depressing either plate. Brake takes
-    // priority when two devices overlap, regardless of analog pressure.
-    pose.brakeFoot = !input || input.reducedMotion ? target :
-      MathUtils.clamp(target, pose.brakeFoot - dt * 10, pose.brakeFoot + dt * 10);
+    pose.brakeFoot = still ? target : approach(pose.brakeFoot, target, dt * 10);
     pose.brake = brake * ease(pose.brakeFoot, .8, 1);
     const gas = saturate(Math.abs(throttle)) * (1 - ease(pose.brakeFoot, 0, .2));
     pose.throttle = gas * (1 - ease(elapsed, 0, .06) + ease(elapsed, .21, .35));

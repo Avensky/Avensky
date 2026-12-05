@@ -21,10 +21,28 @@ larger readable values; unavailable or stale values show a dash.
 
 The center head unit has **NAV**, **RADIO** and **CAR**. On phones these open
 the full GPS, radio and vehicle pages. Larger projected screens can also show
-the current readout. Climate controls are omitted in this view. Map/radio and
+the current readout. Map/radio and
 steering fallbacks remain available if their physical targets leave the view.
 Instrument settings retain the integrated-view and center-console switches.
-An explicitly saved camera profile takes priority until it is reset.
+An explicitly saved camera profile takes priority. To try the current fit,
+open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
+and **Field of view**, then choose **Save view**.
+
+| Physical control | Action |
+| --- | --- |
+| Right radio knob | Press for power. Turn or drag for volume. Switching off keeps your previous volume. |
+| Left radio knob | Press to play or pause. Turn for previous or next track. |
+| Cluster buttons, top to bottom | Change mph/km/h, start/stop/clear the current trip, cycle brightness. |
+| Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
+| Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
+| Switches below the dials | A/C, recirculation, fan, front defrost and rear defrost. |
+| Driver armrest | Lower or raise either window, lock or unlock both doors. |
+| Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
+
+The doors and windows animate locally. Locking closes the doors. Pulling a
+handle while moving leaves the door shut. Use the usual **Get out** action
+to leave the car. Trip distance covers the current vehicle session and ignores
+telemetry gaps and recovery jumps.
 
 Wiper positions are **OFF**, **INT**, **LO** and **HI**. The upper momentary
 position is **MIST**; hold Wash for fluid and wiping, then release for two

@@ -31,7 +31,13 @@ import { prepareBrzSideMirrors } from "./sideMirrors";
 import { prepareDriverViewBatches } from "./driverViewBatches";
 import { prepareBrzGearLever } from "./brzGearLever";
 import { sampleDriverSteering } from "../drivers/driverSteering";
-import { withDriverHeadVisible } from "../drivers/driverEye";
+import { bindBrzActions } from "./brzActions";
+import { prepareBrzDoors } from "./brzDoors";
+import { prepareBrzClusterButtons } from "./brzClusterButtons";
+import { prepareBrzCenterStack, BRZ_RADIO_KNOBS } from "./brzCenterStack";
+import { prepareBrzRadioControls } from "./brzRadioControls";
+import { bindBrzWheelLift, resolveBrzWheelLift } from "./brzWheelPosition";
+import { readDriverEye, withDriverHeadVisible } from "../drivers/driverEye";
 import { combatHealth } from "../../ui/FuturisticHUD/resourceModel";
 
 const cluster = new Vector3(.36, .76, .44);
@@ -46,6 +52,13 @@ function prepareCockpit(model: Object3D, player: string) {
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
   const sides = prepareBrzSideMirrors(model);
+  const lift = bindBrzWheelLift(player);
+  const doors = prepareBrzDoors(model);
+  const stack = prepareBrzCenterStack(model);
+  const clusterButtons = prepareBrzClusterButtons(model);
+  const radio = stack && prepareBrzRadioControls(stack, BRZ_RADIO_KNOBS);
+  const actions = bindBrzActions([...(stack?.actions ?? []), ...(radio?.actions ?? []),
+    ...(clusterButtons?.actions ?? []), ...(doors?.actions ?? [])]);
   const lever = prepareBrzGearLever(model, player);
   const forward = prepareDriverViewBatches(model);
   const keepout = bindCockpitKeepout("mirror");
@@ -57,9 +70,10 @@ function prepareCockpit(model: Object3D, player: string) {
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+  return { lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
+      actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
       forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
@@ -74,7 +88,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
 
   // Body/actor transforms run at -20, seated pose at -10 and the camera at -1.
   // Project after those updates so each target follows this frame's image.
-  useFrame(({ camera, size, clock }) => {
+  useFrame(({ camera, size, clock }, delta) => {
     const current = rig.current;
     if (!current) return;
     const preferences = usePreferencesStore.getState();
@@ -85,12 +99,18 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
       !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
     const active = presentation.integrated && driverView;
-    current.steering?.update(sampleDriverSteering(player, "brz", useInputStore.getState().input.steer, clock.elapsedTime));
+    const lift = driverView ? resolveBrzWheelLift(player, readDriverEye(player, "brz")?.[1]) : 0;
+    current.lift.update(lift);
+    current.steering?.update(sampleDriverSteering(player, "brz", useInputStore.getState().input.steer, clock.elapsedTime), lift);
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
+    current.doors?.update(data, delta, driverView, preferences.reducedMotion);
+    current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion);
+    current.clusterButtons?.update(data, clock.elapsedTime, driverView, preferences.reducedMotion);
     const armed = combatAllowed();
     const health = combatHealth(network.connected ? network.getMe() : null);
     if (game.camera === "FIRST_PERSON") current.instruments?.update(data, {
+      trip: current.clusterButtons?.trip, door: current.doors?.status,
       units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
@@ -127,7 +147,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       ? projectCockpitKeepout(model, camera, current.consolePerimeter, size) : undefined);
     const project = (point: Vector3, radius: number, minimum?: number) => projectCockpitTarget(model, camera, point, radius, size, minimum);
     const controls = active ? {
-      wheel: current.steering && projectCockpitWheel(model, camera, current.steering.center, .153, size),
+      wheel: current.steering && projectCockpitWheel(model, camera, current.steering.center, current.steering.radius, size),
       lights: current.column?.lights && project(current.column.lights, .025),
       wipers: current.column?.wipers && project(current.column.wipers, .025),
       cruise: current.column?.cruise && project(current.column.cruise, .022),
@@ -138,7 +158,10 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       ? projectCockpitPanel(model, camera, current.console.screenCorners, size, blocked) : undefined;
     const racingGauges = active && preferences.hudGroups.gauges
       ? projectCockpitPanel(model, camera, current.gauges.gaugeCorners, size, [...blocked, ...(console ? [console] : [])]) : undefined;
-    const dials = console?.visible && current.console ? {
+    current.actions.update(model, camera, size, active && ui.overlay === null);
+    // The fitted moving knobs own their own hit areas. Fall back to the screen
+    // anchors only when the installed center stack could not be prepared.
+    const dials = !current.stack && console?.visible && current.console ? {
       tuneDial: project(current.console.tuneDial, .010, 36),
       volumeDial: project(current.console.volumeDial, .010, 36),
     } : {};

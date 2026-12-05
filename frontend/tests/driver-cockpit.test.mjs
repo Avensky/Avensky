@@ -345,3 +345,89 @@ test('missing steering parts fail closed and invalid steering returns to the aut
   assert.ok(first.position.equals(rest));
   assert.ok(first.quaternion.equals(rotation));
 });
+
+const installedBrz = process.env.AVENSKY_BRZ_GLB ?? process.env.AVENSKY_BRZ_MODEL_PATH;
+test('installed BRZ places every gauge face between the straight wheel rim and hub for the measured driver eyes',
+  { skip: !installedBrz && 'Set AVENSKY_BRZ_GLB to inspect the original wheel and cluster meshes.' }, async t => {
+    const { readFile } = await import('node:fs/promises');
+    const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+    const { applyCameraFraming } = await import('../src/components/camera/cameraPlacement.ts');
+    const { brzDriverFrameX, starterDriverCameraPreset } = await import('../src/utils/starterDriverCamera.ts');
+    const { brzWheelLift } = await import('../src/vehicles/cockpit/brzWheelFit.ts');
+    const { scene } = await loadVehicleGeometry(new Uint8Array(await readFile(installedBrz)));
+    const root = scene.getObjectByName('VEHICLE_ROOT');
+    const cluster = root.getObjectByName('Mesh127__Color_A08_5_0');
+    const parts = GARAGE_STATIONS.brz.steeringParts.map(name => root.getObjectByName(name));
+    const originals = parts.map(p => p.matrix.clone());
+    const steering = prepareBrzSteering(root);
+    const preset = starterDriverCameraPreset('FIRST_PERSON', 'brz');
+    const forward = new Vector3(...preset.targetOffset).sub(new Vector3(...preset.offset));
+    const viewport = { width: 844, height: 390 };
+    const camera = new PerspectiveCamera(75, viewport.width / viewport.height, .05, 100);
+    applyCameraFraming(camera, brzDriverFrameX(camera.aspect, camera.fov));
+    const project = mesh => {
+      const { position } = mesh.geometry.attributes;
+      return Array.from({ length: position.count }, (_, i) =>
+        new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(camera));
+    };
+    // Project each *triangle*, including spokes and the rear of the hub.
+    // Separate its footprint from the convex envelope of all 144 glass vertices.
+    const separated = (a, b, c, face) => {
+      const outside = (p, q, points) => {
+        const dx = q.x - p.x, dy = q.y - p.y;
+        const distance = v => (v.y - p.y) * dx - (v.x - p.x) * dy;
+        const top = Math.max(distance(a), distance(b), distance(c));
+        const bottom = Math.min(distance(a), distance(b), distance(c));
+        return points.every(v => distance(v) > top) || points.every(v => distance(v) < bottom);
+      };
+      return outside(a, b, face) || outside(b, c, face) || outside(c, a, face) ||
+        face.some((p, i) => outside(p, face[(i + 1) % face.length], face));
+    };
+    const overlap = face => {
+      let count = 0;
+      for (const mesh of parts) {
+        const points = project(mesh), index = mesh.geometry.index;
+        for (let i = 0; i < index.count; i += 3) {
+          const a = points[index.getX(i)], b = points[index.getX(i + 1)], c = points[index.getX(i + 2)];
+          if (!separated(a, b, c, face)) count++;
+        }
+      }
+      return count;
+    };
+    for (const eye of [[.36, .978622002, -.105361969], [.36, .98806769, -.105361969], preset.offset, [.36, 1.050718452, -.084905965]]) {
+      camera.position.copy(root.localToWorld(new Vector3(...eye)));
+      camera.lookAt(root.localToWorld(new Vector3(...eye).add(forward)));
+      camera.updateMatrixWorld(true);
+      steering.update(0, 0); scene.updateMatrixWorld(true);
+      const points = project(cluster).sort((a,b) => a.x - b.x || a.y - b.y);
+      const chain = source => {
+        const hull = [];
+        for (const p of source) {
+          while (hull.length > 1) {
+            const a = hull.at(-2), b = hull.at(-1);
+            if ((b.x - a.x) * (p.y - a.y) > (b.y - a.y) * (p.x - a.x)) break;
+            hull.pop();
+          }
+          hull.push(p);
+        }
+        return hull.slice(0, -1);
+      };
+      const face = [...chain(points), ...chain(points.toReversed())];
+      assert(face.length > 3 && face.every(p => Math.abs(p.x) < 1 && Math.abs(p.y) < 1));
+      const stock = overlap(face);
+      assert(stock > 0, 'the old rim blocks the real glass in this control');
+      const lift = brzWheelLift(eye[1]);
+      steering.update(0, lift); scene.updateMatrixWorld(true);
+      const occluding = overlap(face);
+      t.diagnostic('Eye y=' + eye[1] + ', lift=' + Math.round(lift * 1000) + 'mm, intersecting wheel triangles ' + stock + ' → ' + occluding);
+      assert.equal(occluding, 0);
+      const rect = projectCockpitWheel(root, camera, steering.center, steering.radius, viewport);
+      assert(rect.visible);
+      near((rect.x + rect.width / 2) / viewport.width, .23, 'touch rotation center at 23% of landscape width');
+      const center = root.localToWorld(steering.center.clone()).project(camera);
+      assert(face.every(point => point.y > center.y), 'the entire face is in the upper opening');
+    }
+    steering.dispose();
+    scene.updateMatrixWorld(true);
+    parts.forEach((part, i) => assert(part.matrix.equals(originals[i]), 'exit restores scale, pose and original steering pivot'));
+  });

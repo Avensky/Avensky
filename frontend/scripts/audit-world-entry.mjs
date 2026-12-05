@@ -632,7 +632,7 @@ try {
     await settle(); const cancelled = await page.evaluate(() => window.audit.state());
     assert.equal(cancelled.cameraDraft, null); assert.equal(cancelled.savedCamera, null);
     assert.equal(cancelled.cameraMode, original.cameraMode);
-    assert(!cancelled.projection.view?.enabled, 'Cancel restores the unshifted default');
+    assert.deepEqual(cancelled.projection.view, original.projection.view, 'Cancel restores the original driver framing');
     assert(Math.hypot(...cancelled.camera.map((value, i) => value - original.camera[i])) < 1e-4);
     await page.evaluate(() => window.audit.openCamera());
     await preset.click(); await page.getByRole('button', { name: 'Save view', exact: true }).click();

@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Mesh, Vector3, type Object3D } from "three";
+import { Mesh, Vector3, Quaternion, type Camera, type Object3D } from "three";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { usesFittedAnimation } from "../characters/animationFit";
@@ -24,6 +24,8 @@ import { useInputStore } from "../../store/input/inputStore";
 import { unpackCockpit } from "../../store/input/protocol/cockpitMasks";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { advanceSwitchGrip } from "../../vehicles/drivers/driverSteeringPose";
 import { sampleDriverSteering } from "../../vehicles/drivers/driverSteering";
 
 type AssetReady = (url: string, scene: Object3D | null) => void;
@@ -75,7 +77,8 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       let transitionPlayback: ReturnType<typeof createHubVehiclePerformance>;
       let seated: ReturnType<typeof prepareLocalHeroSeat>;
       let seatedVehicle: RosterEntity["vehicle_id"];
-      const focus = new Vector3();
+      const focus = new Vector3(), lookDirection = new Vector3(), carRotation = new Quaternion();
+      let switchGrip = 0;
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { speed: 0, grounded: true, presentation };
@@ -86,13 +89,13 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
           // out on this owned clone, without changing the creator's defaults.
           if (nextLook.appearance.headwear === "none" && !nextLook.requiresBonnet && model.hat) model.hat.visible = false;
         },
-        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0) {
+        update(delta: number, actor?: HubActor, gesture?: HubGesture, car?: RosterEntity, frameTime = 0, camera?: Camera) {
           const transition = useHubTransitionStore.getState().transitions[actorId];
           const rig = readHubVehicleRig(actorId);
           if (transitionPlayback && transitionPlayback.transition !== transition) {
             transitionPlayback.stop(); transitionPlayback = undefined; setHubTransitionFocus(actorId);
           }
-          if (actor || transition) { seated?.stop(); seated = undefined; }
+          if (actor || transition) { switchGrip = 0; seated?.stop(); seated = undefined; }
           if (transition && rig && actor && !transitionPlayback)
             transitionPlayback = createHubVehiclePerformance(model.root, rig, transition, actor, walking());
           model.root.visible = Boolean(actor) && (!transition || Boolean(transitionPlayback));
@@ -106,7 +109,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
             presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
             walking().update(delta, parent ? presentedActor : actor, gesture);
           } else if (!transition && car) {
-            if (seatedVehicle !== car.vehicle_id) { seated?.stop(); seated = undefined; }
+            if (seatedVehicle !== car.vehicle_id) { switchGrip = 0; seated?.stop(); seated = undefined; }
             if (!seated) {
               motion?.reset(); seated = prepareLocalHeroSeat(model.root, car.vehicle_id, model.fittedHair, actorId);
               seatedVehicle = car.vehicle_id;
@@ -117,11 +120,21 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
               const input = useInputStore.getState().input;
               const steering = sampleDriverSteering(actorId, seated.vehicle, input.steer, frameTime);
               const data = firstPerson && seated.vehicle === "brz" ? useVehicleTelemetryStore.getState().data : undefined;
-              seated.update(firstPerson, steering, data?.signal === "live" ? {
-                automatic: unpackCockpit(data.cockpitMask ?? undefined).automatic,
+              const reducedMotion = usePreferencesStore.getState().reducedMotion;
+              const speed = data?.speedKph ?? (data ? (useNetworkStore.getState().getMe()?.speed ?? Infinity) * 3.6 : Infinity);
+              if (data && camera && model.root.parent && (switchGrip || Math.abs(speed) < 4)) {
+                const facing = camera.getWorldDirection(lookDirection)
+                  .applyQuaternion(model.root.parent.getWorldQuaternion(carRotation).invert());
+                switchGrip = advanceSwitchGrip(switchGrip, facing, speed, steering, delta, reducedMotion);
+              } else switchGrip = 0;
+              const controls = data?.signal === "live" ? unpackCockpit(data.cockpitMask ?? undefined) : undefined;
+              seated.update(firstPerson, steering, data && controls ? {
+                automatic: controls.automatic,
+                speedKph: data.speedKph, handbrake: input.handbrake,
+                parking: data.parkingFraction ?? controls.parkingStrength / 3,
                 gear: data.gear, throttle: input.throttle, brake: input.brake, delta,
-                reducedMotion: usePreferencesStore.getState().reducedMotion,
-              } : undefined);
+                reducedMotion,
+              } : undefined, switchGrip);
             }
           }
           model.detachedCorset?.updateShoulders?.();
@@ -141,7 +154,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
   }, [resources, preparing, canPrepare, actorId]);
   useFrame((state, delta) => {
     const actor = readActor();
-    resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime);
+    resources?.update(delta, actor, gesture, readVehicle?.(), state.clock.elapsedTime, state.camera);
   }, -10);
   return resources?.model ? <primitive object={resources.model.root} dispose={null} /> : null;
 }

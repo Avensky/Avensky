@@ -11,6 +11,7 @@ import {
   rateSong,
   setRadioPower,
   toggleRadio,
+  toggleRadioMute,
   tuneRadioStation,
   useRadioStore,
 } from "../../store/radio/radioStore";
@@ -158,8 +159,11 @@ export function RadioPanel({
     <ScreenNotice message={radio.message} eventId={radio.messageId} />
     <ScreenNotice message={radio.equipmentNotice} />
   </>;
+  const mute = <button type="button" className="radio-power" aria-label="Radio mute"
+    aria-pressed={radio.muted} title={radio.muted ? "Unmute radio" : "Mute radio"}
+    onClick={toggleRadioMute}><RadioIcon name={radio.muted ? "muted" : "speaker"} /></button>;
   if (singleRow) return <div {...feedback} className="cockpit-radio radio-single-row" data-compact="true" data-powered={radio.powered}>
-    <button type="button" aria-label="Radio power" role="switch" aria-checked={radio.powered} title={radio.powered ? "Turn radio off" : "Turn radio on"} onClick={() => void setRadioPower(!radio.powered)}><RadioIcon name="power" /></button>
+    {mute}
     <button type="button" className="radio-track-name" ref={sourceButton} aria-label="Radio source" aria-expanded={stationsOpen} aria-controls={stationsOpen ? stationMenuId : undefined} title={radio.station} onClick={() => setStationsOpen(open => !open)}>{radio.powered ? <RadioStatus fallback={radio.title || radio.station} /> : 'RADIO OFF'}</button>
     <button type="button" aria-label="Radio play or pause" aria-pressed={radio.playing} disabled={!radio.powered} onClick={() => void toggleRadio()}><RadioIcon name={radio.playing ? 'pause' : 'play'} /></button>
     <button type="button" aria-label="Radio next track" disabled={!radio.powered || radio.trackCount < 2} onClick={() => void nextRadioTrack()}><RadioIcon name="next" /></button>
@@ -183,17 +187,10 @@ export function RadioPanel({
         </strong>
         <SongVotes summary={!compact} />
         {radio.powered && <RadioStatus fallback={radio.artist || radio.station} />}
-        <button
-          type="button"
-          className="radio-power"
-          aria-label="Radio power"
-          role="switch"
-          aria-checked={radio.powered}
-          title={radio.powered ? "Turn radio off" : "Turn radio on"}
-          onClick={() => void setRadioPower(!radio.powered)}
-        >
-          <RadioIcon name="power" />
-        </button>
+        {transportVisible ? mute :
+          <button type="button" className="radio-power" aria-label="Radio power" role="switch"
+            aria-checked={radio.powered} title={radio.powered ? "Turn radio off" : "Turn radio on"}
+            onClick={() => void setRadioPower(!radio.powered)}><RadioIcon name="power" /></button>}
         {onMissionsToggle && (
           <button
             type="button"

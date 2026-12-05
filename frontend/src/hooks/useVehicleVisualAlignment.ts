@@ -34,9 +34,10 @@ export function useVehicleVisualAlignment(
     const steering = station?.kind === "wheel" ? station.steeringParts : undefined;
     const prepared = batchStaticVehicleMeshes(root, {
       protectedObjects: wheels,
-      // The local shift lever shares a mesh with the BRZ console. Its owner
-      // needs that source intact even when batching runs before the cockpit.
-      protectedNames: localBrz ? [...(steering ?? []), "Mesh117_black1_0"] : steering,
+      // The local BRZ animates the shifter, brake and center stack in their
+      // original meshes. Other cars and garage previews retain normal batching.
+      protectedNames: localBrz ? [...(steering ?? []), "Mesh117_black1_0",
+        "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : steering,
     });
     batches.current = { root, dispose: prepared.dispose };
   }, [model, wheels, localBrz]);
