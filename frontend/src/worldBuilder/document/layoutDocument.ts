@@ -10,6 +10,7 @@ import { kitAsset, kitPieces } from "../mapKit/catalog.ts";
 import { fencePieces, isFence } from "../fences/catalog.ts";
 import { harborPieces, railDamage } from "../generation/harborPieces.ts";
 import { streetProps } from "../props/streetPropCatalog.ts";
+import { stagingSceneryPieces } from "../props/stagingScenery.ts";
 import { validateDestruction, type DestructionSettings } from "../../combat/destruction.ts";
 import {
   MODEL_ASSETS,
@@ -143,6 +144,7 @@ const RAW_PIECES: Piece[] = [
   ...kitPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "World Builder Map Kit" })),
   ...harborPieces.map((piece) => ({ ...piece, collection: piece.collection ?? "Harbor Infrastructure" })),
   ...streetProps,
+  ...stagingSceneryPieces,
   guideMarker,
   ...fencePieces,
   ...VEHICLE_ASSETS.map((a) => ({

@@ -10,6 +10,10 @@ import {
 } from "../../store/selection/selectionStore";
 import { useWorldCatalog } from "../../store/selection/worldCatalog";
 import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore";
+import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { stagingTestVehicle, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { useMotionView } from "../../store/session/networkViews";
+import { useGameStore } from "../../store/presentation/gameStore";
 
 /** Explicit apply, not pointer-move uploads. Rust validates/builds a complete
  * replacement before swapping only the editor runtime and resetting its car. */
@@ -29,6 +33,11 @@ export function EditorTestAction() {
   const target = destination?.context === context ? destination.id : savedWorldId ?? undefined;
   const chosen = targets.find(w => w.id === target);
   const liveEditor = inLiveWorld && active?.mode === "editor";
+  const currentVehicle = useMotionView(state => state.getMe()?.vehicle_id);
+  const [testVehicle, setTestVehicle] = useState<string>();
+  const availableVehicles = stagingAssetsEnabled && liveEditor
+    ? stagingTestVehicles.filter(vehicle => assetAvailable(vehicle.url)) : [];
+  const selectedVehicle = testVehicle ?? stagingTestVehicle(currentVehicle)?.id ?? "";
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -53,8 +62,9 @@ export function EditorTestAction() {
         useUIStore.getState().setScreen("mode_select");
         return;
       }
-      await applyEditorDraft(chosen?.id);
+      await applyEditorDraft(chosen?.id, availableVehicles.length ? selectedVehicle : undefined);
       if (!current()) return;
+      if (availableVehicles.length && selectedVehicle) useGameStore.setState({ camera: "DEFAULT" });
       if (await closeWorldBuilder()) {
         const ui = useUIStore.getState();
         if (ui.screen === before.screen && ui.overlay === "pause" && useWorldProjectStore.getState().activeProjectId === projectId) ui.closeOverlay();
@@ -83,6 +93,11 @@ export function EditorTestAction() {
             finally { if (mounted.current) setBusy(false); pending.current = false; }
           }}>Load saved world</button>}
       </>}
+      {availableVehicles.length > 0 && <label>Test vehicle<select value={selectedVehicle} disabled={busy}
+        onChange={event => setTestVehicle(event.target.value)}>
+        <option value="">Current hero vehicle</option>
+        {availableVehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
+      </select></label>}
       <button
         type="button"
         className="le-button"

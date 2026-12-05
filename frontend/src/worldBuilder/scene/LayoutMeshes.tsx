@@ -30,6 +30,8 @@ import {HawaiiDocked} from '../../world/props/HawaiiDocked';
 import {LouisianaDocked} from '../../world/props/LouisianaDocked';
 import {NAVAL_WAYPOINT} from '../generation/navalRoutes';
 import { streetProp } from "../props/streetPropCatalog";
+import { stagingSceneryFor } from "../props/stagingScenery";
+import { StagingSceneryMesh, StagingSceneryPlacement } from "../props/StagingSceneryMeshes";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedMesh, Matrix4, Object3D } from "three";
@@ -182,6 +184,9 @@ export const LayoutInstances = memo(function LayoutInstances({
   const props = useVisibleObjects(useMemo(() => collisionOnly || wireframe ? [] :
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]), hiddenIds);
   const detailed=!wireframe && !collisionOnly;
+  const stagedScenery = useVisibleObjects(useMemo(() => detailed
+    ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece))
+    : [], [objects, exclude, detailed]), hiddenIds);
   const lowDetail = useEditorPreferences(s=>s.detail==="low");
   const regional=useMemo(()=>objects.some(o=>o.id==="regional-airport" || o.id==="regional-ridge"),[objects]);
   const block=useMemo(()=>detailed && !lowDetail ? objects.find(o=>o.id==="regional-block" && o.piece==="district-block" && o.id!==exclude) : undefined,
@@ -222,7 +227,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             o !== block && !(detailed && o.piece==="highway-lamp") &&
             !(live && detailed && (o.piece==="pass-light" || o.piece==="pass-flicker")) &&
             !(live && (o.piece === LIFT || o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
-            (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
+            (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
             !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
@@ -359,6 +364,8 @@ export const LayoutInstances = memo(function LayoutInstances({
         </group>)}
       {buildingMeshes}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
+      {stagedScenery.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live} onSelect={onSelect}
+        fallback={<PieceModel item={item} wireframe/>}/>)}
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
         live={live}
@@ -479,7 +486,9 @@ export function PieceModel({
        item.piece==="coastal-building" && !wireframe && !collisionOnly && !ghost ?
        <HarborBuildings items={[{...item,position:[0,0,0],size:[1,1,1],yaw:0}]} fallback={parts}/> :
        item.piece===CARRIER && !collisionOnly && !wireframe && !ghost ? <BigEDocked fallback={<>{parts}</>}/> : item.piece===DESTROYER && !collisionOnly && !wireframe && !ghost ? <ArleighBurke fallback={<>{parts}</>}/> : item.piece===HAWAII_DOCKED && !collisionOnly && !wireframe && !ghost ? <HawaiiDocked fallback={<>{parts}</>}/> : item.piece===LOUISIANA_DOCKED && !collisionOnly && !wireframe && !ghost ? <LouisianaDocked fallback={<>{parts}</>}/> : streetProp(item.piece) && !collisionOnly && !wireframe && !ghost ?
-        <StreetPropPreview piece={item.piece} fallback={parts}/> : parts}
+        <StreetPropPreview piece={item.piece} fallback={parts}/> :
+       stagingSceneryFor(item.piece) && !collisionOnly && !wireframe && !ghost ?
+        <StagingSceneryMesh piece={item.piece} fallback={parts}/> : parts}
       {selected && (
         <mesh position={center} scale={extent} renderOrder={10}>
           <boxGeometry args={[1.025, 1.025, 1.025]} />

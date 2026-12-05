@@ -10,6 +10,11 @@ Overview follows persisted World → District → Block → Building groups. Are
 
 In private staging, open **World Editor → World Projects → Library → Staging models**. Choose a category and model, then select **Preview model**. For animated trees, choose a detail level and use **Pause motion** to inspect a pose. Each preview loads on demand. This view evaluates geometry, materials, and animation independently of world placement and vehicle physics.
 
+Private staging also includes the same scenery in the placement catalog. In an editable world, use **Build → Props** for street props, **Generate → Planting** for trees, or **Build → Structure** for the refinery. Search for “Staging” to find the new collections. Use the normal Add Object, place, rotate, resize, and save controls. The models use simplified collision shapes. Trees collide at the trunks, and the refinery uses separate obstacles around major machinery and buildings.
+
+To try the evaluation vehicles, use **Test → Set up test drive** and enter the editor session. Reopen World Editor, select a **Test vehicle** in **Test**, and choose **Apply & Test Drive**. Keep a team spawn clear for the longer trucks. The prototypes use the game's four-contact chassis solver and chase camera. The tractor and trailer move together as one body. The traffic pack's separate wheels rotate and steer. The patrol car and white-trailer model use rigid visuals for this pass.
+
+
 The compact upper-right Map control expands the current area's plan outside the scrolling inspector. Camera expands orbit, zoom and pan only when needed. The construction grid appears while selecting or placing an object instead of covering the open-water overview. Choose **Connect → Tunnels & Cuts** to preview a cut, inspect it with the panel hidden, then apply or cancel. Applying adds its geometry to the current scope in one undo transaction; a cut that completely removes a mountain also removes only its stale object membership.
 
 The camera fits the measured visible stage above or beside the inspector, preserving the user's orbit pose across panel and orientation changes. Saved geographic camera bookmarks retain the same framing. Save status stays in the inspector heading; other updates open a dismissible detail dialog without covering header tabs.

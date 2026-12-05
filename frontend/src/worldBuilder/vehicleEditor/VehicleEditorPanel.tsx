@@ -1,3 +1,4 @@
+import { stagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { CharacterHeaderProfile } from "../../game/characters/CharacterHeaderProfile";
 import { WeaponEditor } from "../../combat/WeaponEditor";
@@ -190,7 +191,7 @@ export function VehicleEditorPanel() {
       </div>
       {!['Weapons','Camera','Materials'].includes(tab) && <footer className="ve-actions">
         <button disabled={!reply || busy} onClick={() => void apply()}>{busy ? 'WORKING…' : 'APPLY PHYSICS'}</button>
-        <button disabled={!reply || busy || ['hawaii-rescue','louisiana'].includes(vehicle)} onClick={() => void publish()} title="Save this validated tuning as the server default for future spawns of this model">PUBLISH SERVER DEFAULT</button>
+        <button disabled={!reply || busy || ['hawaii-rescue','louisiana'].includes(vehicle) || Boolean(stagingTestVehicle(vehicle))} onClick={() => void publish()} title="Save this validated tuning as the server default for future spawns of this model">PUBLISH SERVER DEFAULT</button>
         <button disabled={!history.current.length || busy} onClick={() => { const previous = history.current.pop(); if (previous)
             setDraft(previous); }}>UNDO</button>
         <button disabled={!reply || busy} onClick={() => { setDraft(tuningOnly(reply!.current)); history.current = []; }}>REVERT DRAFT</button>

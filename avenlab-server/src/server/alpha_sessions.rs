@@ -348,7 +348,7 @@ impl Server {
                 self.select_hero(player, value["hero"].as_str().unwrap_or(""))
                     .await
             }
-            "editor_apply" => self.apply_editor_document(player, value).await,
+            "editor_apply" => self.apply_editor_document(player, value, crate::vehicle_setup::staging_tests_enabled()).await,
             "editor_document_get" => {
                 let member=self.alpha.lock().await.members.get(player).cloned()
                     .ok_or("Join the World Editor first.")?;
@@ -605,10 +605,16 @@ impl Server {
         let member = self.alpha.lock().await.members.get(player).cloned()
             .ok_or("Reserve the editor slot first.")?;
         if member.mode != Mode::Editor { return Err("Vehicle tuning is available only in World Editor.".into()); }
-        let vehicle_id = policy::hero(&member.hero)?.vehicle;
-        let factory = crate::vehicle_setup::config_for_vehicle(vehicle_id).ok_or("Unknown vehicle.")?;
         let runtime = self.runtime(player).await?;
         let mut room = runtime.lock().await;
+        let hero_vehicle = policy::hero(&member.hero)?.vehicle;
+        let current_model = room.game.entities.get(player).and_then(|entity| entity.vehicle_id.clone());
+        let vehicle_id = current_model.as_deref().unwrap_or(hero_vehicle);
+        let prototype = crate::vehicle_setup::staging_test_config(vehicle_id);
+        let factory = prototype.or_else(|| crate::vehicle_setup::config_for_vehicle(vehicle_id)).ok_or("Unknown vehicle.")?;
+        if prototype.is_some() && value["action"] == "editor_vehicle_publish" {
+            return Err("Use Apply Physics to tune this staging vehicle in its test session.".into());
+        }
         if value["action"] == "editor_vehicle_apply" || value["action"] == "editor_vehicle_publish" {
             let patch = value["tuning"].as_object().ok_or("Supply a tuning object.")?;
             let config = crate::vehicle_tuning::validated_config(factory, patch)?;
@@ -629,7 +635,7 @@ impl Server {
         Ok(json!({"vehicle":vehicle_id,"factory":factory,"current":current,
             "published_default":self.data.lock().await.vehicle_defaults.get(vehicle_id)}))
     }
-    async fn apply_editor_document(&self, player: &str, value: &Value) -> Result<Value, String> {
+    pub(super) async fn apply_editor_document(&self, player: &str, value: &Value, staging: bool) -> Result<Value, String> {
         let member = self
             .alpha
             .lock()
@@ -641,6 +647,13 @@ impl Server {
         if member.mode != Mode::Editor {
             return Err("Live physics edits require the dedicated editor world.".into());
         }
+        let test_vehicle = if let Some(id) = value.get("test_vehicle") {
+            let id = id.as_str().ok_or("Choose an installed staging test vehicle.")?;
+            if !staging { return Err("Staging test vehicles are available in private staging.".into()); }
+            let config = crate::vehicle_setup::staging_test_config(id)
+                .ok_or("Choose an installed staging test vehicle.")?;
+            Some((id, config))
+        } else { None };
         let actor = self.actor(player).await?;
         let target = if let Some(id) = value.get("world_id") {
             let id = id.as_u64().ok_or("Choose a saved world.")? as usize;
@@ -666,6 +679,10 @@ impl Server {
         }
         let file: crate::world::block_colliders::BlockColliderFile =
             serde_json::from_value(document.clone()).map_err(|_| "Invalid editor map schema.")?;
+        if !staging && file.authored_layout.as_ref().is_some_and(|layout|
+            layout.objects.iter().any(|object| object.piece.starts_with("stage-"))) {
+            return Err("These scenery pieces are available in private staging.".into());
+        }
         if file.schema_version != 2
             || file.visuals.len() > 32
             || file.roads.len() + file.buildings.len() > 512
@@ -737,8 +754,14 @@ impl Server {
         if !map_available(&file.map_id) { return Err("Unknown editor environment.".into()); }
         let mut world = world;
         world.map = file.map_id.clone();
+        let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);
         let old_runtime = self.runtime(player).await?;
-        let previous_config = old_runtime.lock().await.physics.vehicles.get(player).map(|v|v.config);
+        let previous_config = {
+            let old = old_runtime.lock().await;
+            if old.game.entities.get(player).and_then(|entity| entity.vehicle_id.as_deref()) == Some(vehicle) {
+                old.physics.vehicles.get(player).map(|state| state.config)
+            } else { None }
+        };
         let connection = self
             .connections
             .lock()
@@ -746,7 +769,6 @@ impl Server {
             .get(player)
             .cloned()
             .ok_or("Connection closed.")?;
-        let vehicle = policy::hero(&member.hero)?.vehicle;
         let saved_document=document.clone();
         let mut physics = tokio::task::spawn_blocking(move || {
             crate::physics::PhysicsWorld::from_editor_document(file)
@@ -754,14 +776,13 @@ impl Server {
         .await
         .map_err(|_| "Editor physics build failed.")?
         .map_err(|e| e.to_string())?;
-        let handle = physics.spawn_vehicle_for_player(
-            player.into(),
-            [0.0; 3],
-            vehicle,
-            member.team.as_str(),
-        )?;
+        let handle = if let Some((id, config)) = test_vehicle {
+            physics.spawn_vehicle_with_config(player.into(), id, member.team.as_str(), config)?
+        } else {
+            physics.spawn_vehicle_for_player(player.into(), [0.0; 3], vehicle, member.team.as_str())?
+        };
         if let Some(config) = previous_config { physics.configure_vehicle_for_player(player, config)?; }
-        physics.set_assigned_hero(player,&member.hero);
+        if test_vehicle.is_none() { physics.set_assigned_hero(player,&member.hero); }
         let ability=if member.hero=="tank" {"tank_barrier"}else{"guard_boost"};
         let dive_cooldown=self.ability_cooldown(player,"dive_shield").await;
         let guard_cooldown=self.ability_cooldown(player,ability).await;

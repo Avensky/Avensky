@@ -13,6 +13,7 @@ import { specialCameraPreset } from "../utils/drivingViews";
 import { starterDriverCameraPreset } from "../utils/starterDriverCamera";
 import { DriverWindshield } from "./DriverWindshield";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
+import { stagingTestVehicle } from "../vehicles/stagingTestVehicles";
 import { RotatingCamera } from "./RotatingCamera";
 import { HubCamera } from "../game/hub/HubCamera";
 import { useHubStore } from "../game/hub/hubStore";
@@ -103,6 +104,16 @@ function normalizeVehicleId(vehicleId?: string | null) {
 function cameraPresetForVehicle(
   vehicleId?: string | null,
 ): VehicleCameraPreset {
+  const testVehicle = stagingTestVehicle(vehicleId);
+  if (testVehicle) {
+    const [, height, length] = testVehicle.dimensions;
+    return {
+      ...DEFAULT_CAMERA_PRESET,
+      offset: [0, Math.max(2.8, height * 1.15), -Math.max(6.5, length * .78 + 2.0)],
+      targetOffset: [0, height * .25, Math.min(length * .2, 2.2)],
+    };
+  }
+
   const id = normalizeVehicleId(vehicleId);
 
   if (id === "toyota-ae86") return VEHICLE_CAMERA_PRESETS.ae86;

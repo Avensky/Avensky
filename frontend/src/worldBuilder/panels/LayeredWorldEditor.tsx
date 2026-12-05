@@ -50,6 +50,9 @@ import "../layoutEditor.css";
 import "../universalEditor.css";
 import "../worldWorkspace.css";
 
+import { stagingSceneryFor } from "../props/stagingScenery";
+import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
@@ -123,8 +126,12 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
   const kind = doc ? scopeChildKind(doc, validScope) : null;
-  const library = useMemo(() => PIECES.filter(piece => catalogMatches(piece, catalog) &&
-    (piece.label + " " + piece.collection).toLowerCase().includes(search.toLowerCase())), [catalog, search]);
+  const library = useMemo(() => PIECES.filter(piece => {
+    const stageAsset = stagingSceneryFor(piece.id);
+    if (stageAsset && (!stagingAssetsEnabled || !assetAvailable(stageAsset.urls[0]))) return false;
+    return catalogMatches(piece, catalog) &&
+      (piece.label + " " + piece.collection).toLowerCase().includes(search.toLowerCase());
+  }), [catalog, search]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;
