@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { useVehicleTelemetryStore } from "../../../store/telemetry/vehicleTelemetryStore";
 import { useControlRelease } from "../../../controls/useControlRelease";
 import { useInputStore } from "../../../store/input/inputStore";
 import { usePreferencesStore } from "../../../store/preferences/index";
@@ -20,14 +21,11 @@ type Pull = {
   initial: number;
   y: number;
   drag: boolean;
+  moving: boolean;
 };
 
-/** One cable control for HUD and cockpit. Only an active pull runs a 20 Hz
- * timer; the existing sender transports pressure and Rust owns the latch.
- * A completed tap from zero pulses the drift brake; a tap on a parked latch
- * releases it. Release after a hold keeps cable pressure. The metal tip also
- * releases the cable. Pose is feedback;
- * neither the button nor its artwork needs a held border or glow. */
+/** Pick the cable mode once per pull. A car slowing to a stop during a
+ * momentary pull must never silently convert it into a parking latch. */
 export function ProgressiveParking({
   strength,
   fraction = strength / 3,
@@ -43,6 +41,20 @@ export function ProgressiveParking({
 }) {
   const appearance = usePreferencesStore((s) => s.parkingBrakeStyle);
   const momentary = useInputStore((s) => s.input.handbrake);
+  const [travel, setTravel] = useState(0);
+  // Visual prediction only. The server times every physical pull.
+  useEffect(() => {
+    if (!momentary) return;
+    const start = performance.now();
+    let next: number;
+    const draw = () => {
+      const current = Math.min(momentary, parkingPressureAfterHold(0, performance.now() - start));
+      setTravel(current);
+      if (current < momentary) next = window.setTimeout(draw, 50);
+    };
+    next = window.setTimeout(draw, 0);
+    return () => window.clearTimeout(next);
+  }, [momentary]);
   const [drawn, setDrawn] = useState(fraction);
   const [contact, setContact] = useState(false);
   const value = useRef(fraction),
@@ -92,13 +104,13 @@ export function ProgressiveParking({
     change(next);
     timer.current = next < 1 ? window.setTimeout(tick, 50) : null;
   };
-  const driftPulse = () => {
+  const driftPulse = (duration = 100) => {
     if (pulse.current !== null) window.clearTimeout(pulse.current);
     useInputStore.getState().setAnalogFromSource("ebrake-pull", { handbrake: 1 });
     pulse.current = window.setTimeout(() => {
       pulse.current = null;
       useInputStore.getState().releaseInputSource("ebrake-pull");
-    }, 100);
+    }, duration);
   };
   const begin = (pointer: number | null, key: string | null, y = 0) => {
     if (disabled || pull.current) return;
@@ -107,6 +119,7 @@ export function ProgressiveParking({
     pulse.current = null;
     useInputStore.getState().releaseInputSource("ebrake-pull");
     setContact(true);
+    const moving = value.current === 0 && (useVehicleTelemetryStore.getState().data.speedKph ?? 0) > 5;
     pull.current = {
       pointer,
       key,
@@ -114,13 +127,23 @@ export function ProgressiveParking({
       began: performance.now(),
       initial: value.current,
       drag: false,
+      moving,
     };
-    // Determine tap versus hold first. A parking hold must never begin with
-    // a full-force drift burst; only a completed quick tap pulses the e-brake.
+    if (moving) {
+      useInputStore.getState().setAnalogFromSource("ebrake-pull", { handbrake: 1 });
+      return;
+    }
     timer.current = window.setTimeout(tick, PARKING_TAP_MS + 50);
   };
   const finish = (cancel = false) => {
     const held = pull.current;
+    if (held?.moving) {
+      const remaining = 60 - (performance.now() - held.began);
+      clear();
+      // Keep a very short tap visible across the next input send.
+      if (!cancel && remaining > 0) driftPulse(remaining);
+      return;
+    }
     let quickDrift = false;
     if (held && !cancel && !held.drag) {
       const elapsed = performance.now() - held.began;
@@ -134,7 +157,8 @@ export function ProgressiveParking({
     clear();
     if (quickDrift) driftPulse();
   };
-  const pose = parkingLeverPose(Math.max(drawn, momentary) * 3);
+  const visible = Math.max(drawn, momentary ? travel : 0);
+  const pose = parkingLeverPose(visible * 3);
   return (
     <section
       className="mechanical-handbrake drift-parking progressive-parking"
@@ -145,7 +169,7 @@ export function ProgressiveParking({
         {
           "--parking-angle": `${pose.angle}deg`,
           "--parking-reach": pose.reach,
-          "--parking-fraction": Math.max(drawn, momentary),
+          "--parking-fraction": visible,
         } as CSSProperties
       }
     >
@@ -164,7 +188,7 @@ export function ProgressiveParking({
         aria-label="Parking brake"
         aria-busy={pending}
         aria-pressed={drawn > 0 || momentary > 0}
-        aria-description={`${Math.round(drawn * 100)} percent; a completed quick tap pulls and releases the e-brake. Hold to increase parking pressure without a drift pulse. Tap a parked latch or press the metal tip to release it.`}
+        aria-description="Tap while turning at speed to initiate a drift. Hold to build rear brake pressure. Release while driving to let go. At parking speed a hold latches. Tap again to release."
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0 || disabled || pull.current) return;
@@ -175,7 +199,7 @@ export function ProgressiveParking({
         }}
         onPointerMove={(e) => {
           const held = pull.current;
-          if (!held || held.pointer !== e.pointerId) return;
+          if (!held || held.moving || held.pointer !== e.pointerId) return;
           const delta = held.y - e.clientY;
           if (!held.drag && Math.abs(delta) < 8) return;
           held.drag = true;

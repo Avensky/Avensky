@@ -1,3 +1,2 @@
-/** Compatibility entry for the driving brake. A hold now increases the same
- * cable latch used by the cockpit; release keeps pressure until explicitly cleared. */
+/** Shared lever chooses momentary driving or retained parking at pull start. */
 export { ProgressiveParking as DriftBrakeLever } from "./ProgressiveParking";

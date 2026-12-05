@@ -183,3 +183,69 @@ fn tornado_lifts_a_light_car_then_releases_it_but_roofs_and_mass_protect() {
     assert!(run("frs", true) < 0.1);
     assert!(run("landcruiser", false) < 0.25);
 }
+
+#[test]
+fn drift_brake_frs_turn_in() {
+    let run = |steer: f32, tap: bool, speed: f32| {
+        let mut w = PhysicsWorld::new();
+        w.select_map("road_precision").unwrap();
+        let h = w
+            .spawn_vehicle_for_player("driver".into(), [0.; 3], "frs", "red")
+            .unwrap();
+        w.colliders.insert(
+            ColliderBuilder::cuboid(65., 0.5, 80.)
+                .translation(vector![0., 24.5, 0.])
+                .collision_groups(vehicle_collision_groups(false))
+                .build(),
+        );
+        w.step(SIMULATION_DT);
+        let v = w.vehicles.get_mut("driver").unwrap();
+        v.powertrain.engine_requested = true;
+        v.cockpit.enabled = true;
+        v.vehicle_flags.insert(VehicleStateFlags::TCS);
+        w.bodies[h].set_position(
+            Isometry::translation(0., 25. + v.config.nominal_chassis_y(0.), -25.),
+            true,
+        );
+        for _ in 0..100 {
+            w.step(SIMULATION_DT);
+        }
+        w.bodies[h].set_linvel(Vector::z() * speed, true);
+        let (mut slip, mut yaw, mut pitch, mut marks) = (0.0_f32, 0.0_f32, 0.0_f32, 0);
+        for i in 0..145 {
+            let v = w.vehicles.get_mut("driver").unwrap();
+            v.throttle = 0.32;
+            v.steer = if (10..44).contains(&i) { steer } else { 0. };
+            v.handbrake = if tap && (15..21).contains(&i) { 1. } else { 0. };
+            w.step(SIMULATION_DT);
+            let v = &w.vehicles["driver"];
+            let body = &w.bodies[h];
+            let velocity = body.rotation().inverse() * body.linvel();
+            slip = slip.max(velocity.x.abs().atan2(velocity.z).to_degrees());
+            yaw = yaw.max(body.angvel().y.abs());
+            pitch = pitch.max(v.cockpit.drift.pitch);
+            if w.wheels[&h].iter().any(|wheel| wheel.skid_intensity > 0.34) {
+                marks += 1;
+            }
+        }
+        let v = &w.vehicles["driver"];
+        assert_eq!(v.cockpit.drift.pressure, 0.);
+        assert_eq!(v.cockpit.parking_force(), 0.);
+        let end = w.bodies[h].rotation().inverse() * w.bodies[h].linvel();
+        let end_slip = end.x.abs().atan2(end.z).to_degrees();
+        println!(
+            "speed={speed} end={end_slip} drift steer={steer} tap={tap} sideslip={slip} yaw={yaw} pitch={pitch} marks={marks} exit={}",
+            w.bodies[h].linvel().norm()
+        );
+        (slip, yaw, pitch, marks, end_slip)
+    };
+    let normal = run(0.34, false, 19.);
+    let entry = run(0.34, true, 19.);
+    let straight = run(0., true, 19.);
+    let fast = run(-0.34, true, 29.);
+    let digital = run(1., true, 19.);
+    assert!(entry.0 > normal.0 + 3. && entry.1 > normal.1 && entry.2 > 0. && entry.3 > 0);
+    assert!(entry.0 < 20. && entry.4 < entry.0);
+    assert!(fast.0 < 20. && digital.0 < 20.);
+    assert!(straight.0 < 1. && straight.2 == 0. && straight.3 == 0);
+}
