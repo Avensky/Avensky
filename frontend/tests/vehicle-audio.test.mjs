@@ -5,6 +5,7 @@ import {vehicleAudioProfile,hasVehicleAudioProfile} from '../src/audio/audioProf
 import {synthesizeVehicleLoop,SAMPLE_RATE} from '../src/audio/proceduralSamples.ts';
 import {projectVehicleSound,selectAudibleVehicles,createVehicleSoundProjector} from '../src/audio/vehicleSoundModel.ts';
 import {createVehicleAudioEngine} from '../src/audio/vehicleAudioEngine.ts';
+import {starterBank,starterBlend,starterWave,referenceRpm} from '../src/audio/starterRpmLayers.ts';
 import {createRecordedEngineContinuity,recordedEngineEnvelope,usesRecordedStarterEngine} from '../src/audio/recordedEngineContinuity.ts';
 import {freshVehicleAudioReceipt} from '../src/audio/vehicleAudioTiming.ts';
 import {tunnelReverbAt} from '../src/audio/audioEnvironment.ts';
@@ -127,7 +128,7 @@ function fakeAudio(){
 
 const ear={position:[0,0,0],forward:[0,0,-1],up:[0,1,0]};
 test('recorded starter policy never substitutes the Miata take for other engine families',()=>{
-  for(const id of ['ae86','brz','fr-s','gt86'])assert.equal(usesRecordedStarterEngine(id),true);
+  for(const id of ['ae86','brz','frs','fr-s','gt86'])assert.equal(usesRecordedStarterEngine(id),true);
   for(const id of ['skyline34','charger70','tank','hawaii-rescue','f16','unknown'])assert.equal(usesRecordedStarterEngine(id),false);
   assert.equal(recordedEngineEnvelope({rpm:900,load:0,engines:.8}).level,.68);
   for(const rpm of [NaN,Infinity,-100,0,650,900,3000,15000,999999]){
@@ -138,11 +139,11 @@ test('recorded starter policy never substitutes the Miata take for other engine 
   }
 });
 
-test('recorded handoff preserves one source and phase while local tires, boost and remote engine remain audible',()=>{
+test('recorded handoff preserves one engine mix and phase while local tires, boost and remote engine remain audible',()=>{
   const runtime=fakeAudio(),bridge=createRecordedEngineContinuity(),garage={},world={};
   const buffer={name:'verified-steady-idle'},input={rpm:900,load:0,engines:.8};
   const feed=bridge.update(garage,runtime,buffer,input),recorded=runtime.sources[0];
-  const recordedGain=recorded.connections[0].connections[0];
+  const recordedGain=recorded.connections[0].connections[0].connections[0];
   assert.equal(recorded.loop,true);assert.equal(recorded.starts,1);assert.equal(recorded.stops,0);
   assert.deepEqual(recordedGain.connections,[runtime.output]);
   assert.equal(bridge.transfer(garage,world),true);
@@ -153,7 +154,7 @@ test('recorded handoff preserves one source and phase while local tires, boost a
   const local={...projectVehicleSound(entity('me',{vehicle_id:'brz',rpm:4500})),slip:.7,boost:true};
   const remote={...projectVehicleSound(entity('nearby')),load:.95,rpm:6000};
   audio.update([local,remote],ear,DEFAULT_VEHICLE_AUDIO,.05,.8,{id:'me',feed});
-  assert.equal(runtime.sources.length,8,'recorded local replaces one synthetic source, keeping four per car');
+  assert.equal(runtime.sources.length,10,'only the local starter adds two reusable RPM layers');
   assert.equal(recordedGain.connections.length,1,'one destination, no overlapping direct-output copy');
   const localMixer=recordedGain.connections[0];
   assert.notEqual(localMixer,runtime.output);
@@ -161,10 +162,10 @@ test('recorded handoff preserves one source and phase while local tires, boost a
   assert.equal(panner.kind,'panner');assert.equal(panner.connections.length,2,'direct and tunnel routes remain');
   const worldMix=panner.connections[0];
   assert.equal(worldMix.gain.value,1,'an already audible engine cannot fade anew from zero');
-  const tireGain=runtime.sources[1].connections[0].connections[0];
-  const boostGain=runtime.sources[3].connections[0].connections[0];
+  const tireGain=runtime.sources[3].connections[0].connections[0];
+  const boostGain=runtime.sources[5].connections[0].connections[0];
   assert.ok(tireGain.gain.value>0);assert.ok(boostGain.gain.value>0);
-  const remoteEngine=runtime.sources[4];
+  const remoteEngine=runtime.sources[6];
   assert.equal(remoteEngine.connections.length,2,'remote engine still has idle and load branches');
   assert.ok(remoteEngine.connections[0].connections[0].gain.value>0);
   const count=runtime.nodes.length;
@@ -189,11 +190,11 @@ test('recorded cancellation, mute and suspended contexts release the owned loop 
   assert.equal(runtime.sources[0].stops,1);
   bridge.update(owner,runtime,buffer,input);
   bridge.update(owner,runtime,buffer,{...input,engines:0});
-  assert.equal(runtime.sources[1].stops,1);
+  assert.ok(runtime.sources.length===6 && runtime.sources.every(s=>s.stops===1));
   bridge.update(owner,runtime,buffer,input);
   runtime.context.state='suspended';
   assert.equal(bridge.update(owner,runtime,buffer,input),undefined);
-  assert.equal(runtime.sources[2].stops,1);
+  assert.ok(runtime.sources.length===9 && runtime.sources.every(s=>s.stops===1));
   assert.equal(bridge.owns(owner),false);
 });
 
@@ -277,4 +278,53 @@ test('the same RPM keeps pitch while lifting off softens the recording',()=>{
   assert.equal(cruise.rate,pull.rate);
   assert.ok(cruise.level<pull.level*.7 && cruise.cutoff<pull.cutoff);
   assert.ok(sample(4200,.15).rate>cruise.rate);
+});
+
+test('starter bank uses seamless firing cycles and one buffer pair per context',()=>{
+  const {context}=fakeAudio();
+  assert.equal(starterBank(context),starterBank(context));
+  assert.notEqual(starterBank(context),starterBank(fakeAudio().context));
+  for(const band of [0,1]){
+    const wave=starterWave(band);
+    assert.ok(wave.every(v=>Number.isFinite(v)&&Math.abs(v)<.5));
+    assert.ok(Math.abs(wave.reduce((a,b)=>a+b,0)/wave.length)<1e-6);
+    assert.ok(Math.abs(wave[0]-wave.at(-1))<.05);
+    const power=hz=>{
+      let re=0,im=0;
+      for(let i=0;i<wave.length;i++){
+        const phase=2*Math.PI*hz*i/24000;
+        re+=wave[i]*Math.cos(phase); im+=wave[i]*Math.sin(phase);
+      }
+      return Math.hypot(re,im)/wave.length;
+    };
+    const firing=referenceRpm[band]/30;
+    assert.ok(power(firing)>.07 && power(firing)>power(firing/2)*2);
+  }
+});
+
+test('starter layers follow RPM through shifts and respond to load without a pitch jump',()=>{
+  const runtime=fakeAudio(), bridge=createRecordedEngineContinuity(), owner={}, buffer={};
+  const update=(rpm,load)=>bridge.update(owner,runtime,buffer,{rpm,load,engines:1});
+  update(900,0);
+  const [idle,mid,high]=runtime.sources;
+  const level=s=>s.connections[0].gain.value;
+  assert.deepEqual(runtime.sources.map(level),[1,0,0]);
+  update(2854,.2);
+  const cruise=level(mid);
+  assert.ok(cruise>0 && level(high)===0 && level(idle)<.3);
+  update(2854,1);
+  assert.ok(level(mid)>cruise);
+  for(const rpm of [3632,5400,7200,4100,2642]){
+    update(rpm,1);
+    assert.ok(Math.abs(mid.playbackRate.value*2400-rpm)<1e-6);
+    assert.ok(Math.abs(high.playbackRate.value*4800-rpm)<1e-6);
+    if(rpm>=5400) assert.ok(level(mid)===0 && level(high)>0);
+  }
+  for(let rpm=650;rpm<8000;rpm+=5){
+    const a=starterBlend(rpm,.5),b=starterBlend(rpm+5,.5);
+    for(const key of ['idle','mid','high'])assert.ok(Math.abs(a[key]-b[key])<.005);
+  }
+  assert.equal(runtime.sources.length,3);
+  bridge.stop(owner);
+  assert.ok(runtime.sources.every(s=>s.stops===1 && s.disconnected));
 });
