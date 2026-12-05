@@ -139,6 +139,25 @@ World Builder and the room server fit independent panels along the same measured
 
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
+## Airfield Circuit
+
+**Generate → Airfield Circuit** creates a separate waterfront Free Drive project. Choose a three-level garage with 96 spaces or a five-level garage with 160. **Rooftop** starts both cars in the aisle facing the spiral. Follow the down arrows to the green street level, leave the garage and turn right at the T junction. **Starting grid** places both cars behind the terminal gantry, facing the checkered line.
+
+The preview traces 1.52 km along the road center. The lane through the bends is about 1.50 km. Eleven radiused corners join the terminal straight to the marina, a 9 m viaduct above the inlet, and the hangar bends. The crest and shoulders follow the same alignment as the road. Red and cream edge markings identify the inside of each bend. The parking drive is a spur. A closed spur leaves the lap open, while a missing bend or blocked junction stops circuit guidance.
+
+The terminal, static aircraft, tower, docks, moored boats, skyline and fifteen Grass Creator patches are editable. The garage keeps its individual floor groups. Water occupies the opening between terrain grids. There is no global floor above the channel. The aircraft and boats are scenery. This project adds no timed race, traffic service or change to Harbor.
+
+### Airfield checks
+
+Run the following commands with Node 24 and the frontend dependencies installed.
+
+```sh
+(cd frontend && node --test --test-concurrency=1 tests/world-airfield.test.mjs tests/world-workspace.test.mjs)
+cargo test --locked --manifest-path avenlab-server/Cargo.toml parking_spiral_airfield -- --ignored
+```
+
+The browser tests cover both garage heights and both starts, the WebSocket message budget, grass and water support, route closures, bay access and both editor driving profiles. The native fixture applies the exported map to a room, sweeps the two travel directions and both rooftop departures, checks a return to the roof and tests all 160 BRZ returns. Check the cockpit view, traffic at the merge, frame time and tire contact over the crest in a physical-device drive before accepting handling.
+
 ## Alpine Circuit and scenic roads
 
 [Generate a mountain loop](../frontend/src/worldBuilder/README.md#alpine-circuit-and-scenic-roads) in its own non-repeating Free Drive project. Seed 41 has about 2.20 km of road centerline and a 34 m crest above the bridge. The driving line is slightly shorter. A 240 m measured viaduct leads into 465 m of entrance, bore, evacuation section and exit. The skyline road closes the loop through a pit junction. A separate turn serves the garage, so the lap never requires a parking maneuver. The seed changes the return leg and planting while preserving the measured sockets and bay IDs.

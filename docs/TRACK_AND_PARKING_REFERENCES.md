@@ -1,6 +1,6 @@
 # Harbor airfield circuit and parking studies
 
-## First environment to prototype
+## Waterfront environment
 
 Build a fictional short circuit around a waterfront terminal. A driver leaving the garage should recognize the next three corners from street level, then see the same route from the roof. A family of reusable road, grass and parking pieces can make the district work in Free Drive as well as on race day.
 
@@ -40,4 +40,4 @@ These are design references. The proposals use original dimensions, routes, art 
 3. Check that the lower deck stays dry under a roof, daylight reaches open wells and a street-level car never hits an underground ceiling.
 4. Compare frame time and visible geometry at the street, inside a spiral and on the roof on a phone. Use repeated structural bays and hide floors only when they are genuinely occluded.
 
-[Spiral Plaza](WORLD_DESIGN.md#spiral-parking-structures) uses an open light well, floor colors and one two-way spiral. Try Airport for the roof view or Downtown to trace both basement levels. The airfield circuit, separate up and down spirals and a building over the garage remain proposals. Use [land surveying and grass cover](WORLD_DESIGN.md#auto-road-and-grass-creator) for approach roads and verges.
+[Spiral Plaza](WORLD_DESIGN.md#spiral-parking-structures) uses an open light well, floor colors and one two-way spiral. Try Airport for the roof view or Downtown to trace both basement levels. The [Airfield Circuit](WORLD_DESIGN.md#airfield-circuit) joins an original terminal straight to the marina and elevated inlet crossing. Downtown streets, separate up and down spirals and a building over the garage remain proposals. Use [land surveying and grass cover](WORLD_DESIGN.md#auto-road-and-grass-creator) for approach roads and verges.

@@ -475,7 +475,48 @@ async fn parking_spiral_checks_both_directions_and_every_reserved_deck() {
     let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
     assert_eq!(routes.len(), 12);
     assert!(routes.iter().all(|r| r.len() > 30));
-    let map = fixture["map"].take();
+    check_spiral_export(fixture["map"].take(), &routes, 224).await;
+}
+
+#[tokio::test]
+#[ignore = "cross-stack fixture requires Node 24"]
+async fn parking_spiral_airfield_circuit_supports_both_laps_and_rooftop_access() {
+    let mut fixture = frontend_fixture(
+        r#"
+        import {airfieldCircuit} from './src/worldBuilder/generation/airfieldCircuit.ts';
+        import {lakeMap} from './src/worldBuilder/generation/lakeAster.ts';
+        import {mapExport} from './src/worldBuilder/document/mapDocument.ts';
+        import {bindCircuit,layoutCircuit} from './src/navigation/lanes/quayCircuit.ts';
+        import {liveDrivingMap,liveCircuit} from './src/navigation/lanes/liveDrivingMap.ts';
+        import {drivingDirections} from './src/navigation/lanes/drivingDirections.ts';
+        const map = JSON.parse(mapExport(lakeMap(airfieldCircuit())));
+        const doc=map.authored_layout, graph=liveDrivingMap(map,"",0,0);
+        const lap=liveCircuit(graph).track, course=layoutCircuit(doc);
+        const reversed=doc.objects.map(o=>o.id===course.start?{...o,yaw:o.yaw+180}:o);
+        const back=bindCircuit(graph,reversed,{...course,roads:course.roads.toReversed()});
+        const bay=doc.objects.find(o=>o.id==="park-p5-W-8");
+        const [x,y,z]=bay.position, space={x,y:y-.003,z,parkingBayId:bay.id};
+        const approach={x:-40,y:0,z:-119.84};
+        const routes=[lap.points,back.points,drivingDirections(graph,approach,Math.PI/2,space)];
+        for(const {position:[x,y,z]} of doc.spawns)
+            routes.push(drivingDirections(graph,{x,y,z},0,lap.points[0]));
+        process.stdout.write(JSON.stringify({map,routes:routes.map(path=>path.map(({x,y,z})=>[x,y,z]))}));
+    "#,
+    );
+    let routes: Vec<Vec<[f32; 3]>> = serde_json::from_value(fixture["routes"].take()).unwrap();
+    assert_eq!(routes.len(), 5);
+    for lap in &routes[..2] {
+        assert!(lap.len() > 100);
+        assert_eq!(lap.first(), lap.last());
+        assert!(lap.iter().any(|p| p[1] > 8.9));
+    }
+    for route in &routes[2..] {
+        assert_eq!((route[0][1] - route.last().unwrap()[1]).abs(), 16.);
+    }
+    check_spiral_export(fixture["map"].take(), &routes, 160).await;
+}
+
+async fn check_spiral_export(map: Value, routes: &[Vec<[f32; 3]>], bays: usize) {
     let s = alpha_server();
     let (editor, _, _) = client(&s, "Editor").await;
     mode(&s, &editor, "editor", "brz").await;
@@ -488,10 +529,10 @@ async fn parking_spiral_checks_both_directions_and_every_reserved_deck() {
         for _ in 0..24 {
             room.physics.step(SIMULATION_DT);
         }
-        check_routes(&room.physics, &routes);
+        check_routes(&room.physics, routes);
     }
     cleanup(s).await;
-    check_all_brz_bays(map, 224).await;
+    check_all_brz_bays(map, bays).await;
 }
 
 fn check_routes(physics: &crate::physics::PhysicsWorld, routes: &[Vec<[f32; 3]>]) {
