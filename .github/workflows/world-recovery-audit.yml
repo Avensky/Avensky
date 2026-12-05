@@ -45,6 +45,7 @@ on:
       - 'frontend/tests/brz-doors.test.mjs'
       - 'frontend/tests/brz-gauge-clearance.test.mjs'
       - 'frontend/tests/driver-cockpit.test.mjs'
+      - 'frontend/tests/brz-pedal-geometry.test.mjs'
       - 'frontend/tests/driver-shift.test.mjs'
       - 'frontend/src/vehicles/cockpit/sideCameraBatches.ts'
       - 'frontend/src/vehicles/cockpit/sideMirrors.ts'
@@ -57,6 +58,10 @@ on:
       - 'frontend/tests/driver-head-preparation.test.mjs'
       - 'frontend/src/vehicles/drivers/driverEye.ts'
       - 'frontend/src/vehicles/drivers/localHeroSeat.ts'
+      - 'frontend/src/game/preview/garagePedalRig.ts'
+      - 'frontend/src/vehicles/cockpit/brzPedalGeometry.ts'
+      - 'frontend/src/vehicles/cockpit/brzPedalSource.ts'
+      - 'frontend/src/vehicles/drivers/driverPedals.ts'
       - 'frontend/scripts/summarize-world-recovery-audit.mjs'
       - 'frontend/scripts/summarize-weather-first-use.mjs'
       - 'frontend/tests/weather-first-use-audit.test.mjs'
@@ -242,6 +247,7 @@ jobs:
           tests/brz-doors.test.mjs
           tests/brz-gauge-clearance.test.mjs
           tests/driver-cockpit.test.mjs
+          tests/brz-pedal-geometry.test.mjs
           tests/driver-shift.test.mjs
           tests/world-entry-orbit-presentation.test.mjs
           tests/world-entry-touch*.test.mjs

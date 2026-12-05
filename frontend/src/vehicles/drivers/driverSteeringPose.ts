@@ -6,6 +6,14 @@ import { driverSteeringAngle } from "./driverSteering";
 
 const SHIFT_DIRECTION = new Vector3(-.20, -.34, .92).normalize();
 const SHIFT_NORMAL = new Vector3(.13, -.95, -.32).normalize();
+// The driver-side seal slopes from y=.829 at the elbow to .820 at
+// the wrist. Stay behind the fixed quarterlight and the mirror mount.
+const SILL_WRIST = new Vector3(.803, .874, -.058);
+const SILL_DIRECTION = new Vector3(.48, .04, .94).normalize();
+const SILL_NORMAL = new Vector3(-.18, -.98, -.12).normalize();
+const SILL_ELBOW = new Vector3(0, .883, -.266);
+const SILL_FOREARM = new Vector3(.61, .79, -.055).normalize();
+const SILL_ARC = new Vector3(.225, .06, .97).normalize();
 const ELBOW_HINGE = new Vector3(0, 0, -1);
 const FIRST_PASS = Math.PI / 6, SECOND_PASS = Math.PI / 2;
 
@@ -67,12 +75,13 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
   const radial = new Vector3(), grip = new Vector3(), direction = new Vector3();
   const wrist = new Vector3(), pole = new Vector3(), normal = new Vector3();
   const lastKnob = new Vector3();
-  let lastSteer = NaN, lastReach = 0, lastLift = 0, lastPeek = 0;
+  const upper = new Vector3(), lower = new Vector3(), origin = new Vector3(), goal = new Vector3();
+  let lastSteer = NaN, lastReach = 0, lastLift = 0, lastPeek = 0, lastWindow = 0;
   return {
-    update(steer: number, reach = 0, knob?: Vector3, lift = 0, peek = 0) {
+    update(steer: number, reach = 0, knob?: Vector3, lift = 0, peek = 0, windowRest = 0) {
       if (!knob) reach = 0;
-      if (steer === lastSteer && peek === lastPeek && lift === lastLift && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
-      lastSteer = steer; lastReach = reach; lastLift = lift; lastPeek = peek;
+      if (windowRest === lastWindow && steer === lastSteer && peek === lastPeek && lift === lastLift && reach === lastReach && (!reach || knob?.equals(lastKnob))) return;
+      lastWindow = windowRest; lastSteer = steer; lastReach = reach; lastLift = lift; lastPeek = peek;
       applyBrzWheelCenter(center, lift);
       const gripRadius = station.radius * brzWheelScale(lift) + .036;
       if (knob && reach) lastKnob.copy(knob);
@@ -91,7 +100,9 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
         // Keep the left hand on the rim while the right clears it. Follow
         // the moving knob in vehicle space, even while steering changes.
         const shift = side < 0 ? reach : 0, arc = Math.sin(Math.PI * shift);
-        const release = Math.max(pose.release * (1 - reach), arc);
+        const lean = side > 0 ? windowRest : 0;
+        const sweep = Math.sin(Math.PI * lean);
+        const release = Math.max(pose.release * (1 - reach) * (side < 0 && windowRest ? 0 : 1), arc, sweep);
         grip.copy(radial).multiplyScalar(gripRadius).add(center).addScaledVector(axis, .025 * release);
         direction.set(-side * .11, -.04, .99).applyQuaternion(turn).projectOnPlane(radial).normalize();
         normal.copy(radial).negate();
@@ -105,16 +116,45 @@ export function prepareDriverSteeringPose(root: Object3D, source: Object3D, stat
           normal.lerp(SHIFT_NORMAL, shift).normalize();
         }
         wrist.copy(grip).addScaledVector(direction, -palmReach);
+        pole.set(side * .19, -1, .39);
         source.localToWorld(wrist);
-        pole.set(side * .19, -1, .39).applyQuaternion(sourceRotation);
+        pole.applyQuaternion(sourceRotation);
         aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
+        if (lean) {
+          // Lift the elbow inside the cabin before moving it outward. A
+          // straight interpolation cuts through the door on the longer rig.
+          source.worldToLocal(shoulder.getWorldPosition(origin));
+          source.worldToLocal(elbow.getWorldPosition(upper)).sub(origin);
+          source.worldToLocal(hand.getWorldPosition(lower)).sub(origin).sub(upper);
+          const arm = upper.length(), forearm = lower.length();
+          goal.copy(SILL_ELBOW).sub(origin);
+          // A longer upper arm puts the elbow farther aft. Preserve both
+          // bone lengths by solving the elbow's reach and wrist's depth.
+          goal.z -= (arm - .245) * .85;
+          goal.x = Math.sqrt(Math.max(0, arm * arm - goal.y ** 2 - goal.z ** 2));
+          wrist.copy(origin).add(goal);
+          upper.normalize().lerp(SILL_ARC, MathUtils.smoothstep(lean, 0, .45))
+            .lerp(goal.normalize(), MathUtils.smoothstep(lean, .39, 1)).setLength(arm);
+
+          goal.copy(SILL_WRIST).sub(wrist);
+          goal.z = Math.sqrt(Math.max(0, forearm * forearm - goal.x ** 2 - goal.y ** 2));
+          lower.normalize().lerp(SILL_FOREARM, MathUtils.smoothstep(lean, .08, .51))
+            .lerp(goal.normalize(), MathUtils.smoothstep(lean, .43, .96)).setLength(forearm);
+          wrist.copy(origin).add(upper).add(lower);
+          direction.lerp(SILL_DIRECTION, lean).normalize();
+          grip.copy(wrist).addScaledVector(direction, palmReach);
+          normal.lerp(SILL_NORMAL, lean).normalize();
+          source.localToWorld(wrist);
+          pole.copy(upper).applyQuaternion(sourceRotation);
+          aimLimb(shoulder, elbow, hand, wrist, pole, shoulder instanceof Bone ? ELBOW_HINGE : undefined);
+        }
         source.localToWorld(grip);
         direction.copy(grip).sub(hand.getWorldPosition(wrist)).normalize();
         normal.applyQuaternion(sourceRotation);
         aimDriverJoint(hand, rig.middle, direction);
         alignJointNormal(hand, direction, rig.palm, normal);
         for (const { joint, axis, name, segment } of fingers)
-          joint.rotateOnAxis(axis, -release * (name === "thumb" ? .10 : [.10, .25, .30][segment]));
+          joint.rotateOnAxis(axis, -Math.max(release, 1.9 * lean) * (name === "thumb" ? .10 : [.10, .25, .30][segment]));
       }
       root.updateWorldMatrix(true, true);
       return true;

@@ -119,9 +119,14 @@ function openAssembly(root: Object3D) {
 const approach = (current: number, target: number, step: number) =>
   current + MathUtils.clamp(target - current, -step, step);
 
+// The car and the seated actor mount independently. The driver can only
+// lean out after the glass finishes lowering. Closing waits for the arm.
+const windows = new Map<string, { readonly available: boolean; occupied: boolean }>();
+export function driverWindow(player: string) { return windows.get(player); }
+
 /** First-person, local cabin hardware. Door inspection never changes seat
  * ownership, sends an exit command or alters the physical chassis collider. */
-export function prepareBrzDoors(root: Object3D) {
+export function prepareBrzDoors(root: Object3D, player?: string) {
   const checks = ["WINDOW_LEFT", "WINDOW_RIGHT", "WINDOW_LEFT_TINT", "WINDOW_RIGHT_TINT"];
   if (!checks.every(name => root.getObjectByName(name) instanceof Mesh)) return;
   const doors = sides.map((side, index) => {
@@ -133,6 +138,14 @@ export function prepareBrzDoors(root: Object3D) {
   const panel = prepareDoorSwitches(root);
   let rig: ReturnType<typeof openAssembly> | undefined;
   let active = false, parked = false, locked = false, disposed = false;
+  const driver = doors[0];
+  const sill = {
+    occupied: false,
+    get available() {
+      return active && driver.down && driver.glass === 1 && !driver.open && !driver.swing;
+    },
+  };
+  if (player) windows.set(player, sill);
   let notice: DoorStatus | undefined, noticeTime = 0;
   const alert = (value: DoorStatus) => { notice = value; noticeTime = 1.6; };
   const actions: BrzAction[] = doors.map(door => ({
@@ -182,7 +195,8 @@ export function prepareBrzDoors(root: Object3D) {
       if (!parked) door.open = false;
       if (!active) door.down = false;
       const step = reduced || !active ? 1 : dt;
-      const glass = approach(door.glass, Number(door.down), step / .72);
+      const held = active && !reduced && !index && sill.occupied;
+      const glass = approach(door.glass, Number(door.down || held), step / .72);
       if (glass !== door.glass) {
         door.glass = glass;
         for (const pane of door.panes) pane(glass);
@@ -210,6 +224,7 @@ export function prepareBrzDoors(root: Object3D) {
     dispose() {
       if (disposed) return;
       update({ signal: "offline", speedKph: null }, 0, false, true);
+      if (player && windows.get(player) === sill) windows.delete(player);
       disposed = true;
       rig?.dispose();
       panel.dispose();

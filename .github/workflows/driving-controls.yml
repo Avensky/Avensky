@@ -59,6 +59,7 @@ on:
       - "frontend/src/game/preview/garageParkingCamera.ts"
       - "frontend/src/game/preview/garageBoarding.ts"
       - "frontend/src/game/preview/garageCockpit.ts"
+      - "frontend/src/game/preview/garagePedalRig.ts"
       - "frontend/src/game/preview/prepareGarageFleetVehicle.ts"
       - "frontend/src/game/preview/garageDriveMotion.ts"
       - "frontend/src/game/preview/garageStations.ts"
@@ -109,6 +110,7 @@ on:
       - "frontend/tests/wheel-console.test.mjs"
       - "frontend/tests/side-mirrors.test.mjs"
       - "frontend/tests/driver-view-batches.test.mjs"
+      - "frontend/tests/brz-pedal-geometry.test.mjs"
       - "frontend/tests/driver-shift.test.mjs"
       - "frontend/tests/brz-center-stack.test.mjs"
       - "frontend/tests/brz-doors.test.mjs"
@@ -188,6 +190,7 @@ jobs:
           tests/wheel-console.test.mjs
           tests/side-mirrors.test.mjs
           tests/driver-view-batches.test.mjs
+          tests/brz-pedal-geometry.test.mjs
           tests/driver-shift.test.mjs
           tests/brz-center-stack.test.mjs
           tests/brz-doors.test.mjs

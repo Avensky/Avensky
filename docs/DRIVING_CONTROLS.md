@@ -39,6 +39,11 @@ and **Field of view**, then choose **Save view**.
 | Driver armrest | Lower or raise either window, lock or unlock both doors. |
 | Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
 
+Lower the driver window and cruise straight at 15 km/h or faster. After
+about two seconds, the driver rests the left forearm on the sill while the
+right hand steers. The arm returns before the glass rises. This works in
+both transmission modes with reduced motion off.
+
 The doors and windows animate locally. Locking closes the doors. Pulling a
 handle while moving leaves the door shut. Use the usual **Get out** action
 to leave the car. Trip distance covers the current vehicle session and ignores

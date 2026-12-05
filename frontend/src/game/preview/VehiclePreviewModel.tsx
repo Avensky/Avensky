@@ -33,6 +33,7 @@ import { GarageVehicleDiagnosticsScene } from "./GarageVehicleDiagnosticsScene";
 import { garageMounts, useGarageDiagnostics } from "./garageDiagnosticsStore";
 import { prepareGarageHeadlightGlass } from "./garageHeadlightGlass";
 import { GarageMaterialization } from "./GarageMaterialization";
+import { BRZ_PEDAL_MESH } from "../../vehicles/cockpit/brzPedalGeometry";
 import { batchStaticVehicleMeshes } from "../../vehicles/tools/staticVehicleBatches";
 import { BRZ_GARAGE_ENABLED, prepareBrzCabin } from "./brzCabin";
 import { fitBrzEngineBay } from "./brzEngineBay";
@@ -172,7 +173,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const batches = batchStaticVehicleMeshes(prepared.root, {
       protectedObjects: [...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
         ...(prepared.brzHardware?.objects ?? []), ...(prepared.brzCabin?.objects ?? [])],
-      protectedNames: station.kind === "wheel" ? station.steeringParts : undefined,
+      protectedNames: station.kind !== "wheel" ? undefined : station.drivingSet
+        ? [...(station.steeringParts ?? []), BRZ_PEDAL_MESH] : station.steeringParts,
       animations,
     });
     return batches.dispose;

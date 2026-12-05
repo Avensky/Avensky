@@ -4,6 +4,7 @@ type Cloth = {
   mesh: Mesh;
   uniforms: {
     garageLap: { value: number };
+    garageSill: { value: number };
     garageSleeve: { value: number };
     garageLeftElbow: { value: Vector3 };
     garageLeftWrist: { value: Vector3 };
@@ -72,7 +73,7 @@ export function cockpitWardrobe(driver: Object3D) {
         const bind = new Matrix4().copy(driver.matrixWorld).invert().multiply(mesh.matrixWorld).elements;
         const ownership = sleeveOwnership(mesh);
         const uniforms = {
-          garageLap: { value: 0 },
+          garageLap: { value: 0 }, garageSill: { value: 0 },
           garageSleeve: { value: sleeve ? 1 : 0 },
           garageLeftElbow: { value: new Vector3() }, garageLeftWrist: { value: new Vector3() },
           garageRightElbow: { value: new Vector3() }, garageRightWrist: { value: new Vector3() },
@@ -89,6 +90,7 @@ export function cockpitWardrobe(driver: Object3D) {
           Object.assign(shader.uniforms, uniforms);
           shader.vertexShader = `
             uniform float garageLap;
+            uniform float garageSill;
             uniform float garageSleeve;
             uniform vec3 garageLeftElbow;
             uniform vec3 garageLeftWrist;
@@ -125,6 +127,13 @@ export function cockpitWardrobe(driver: Object3D) {
               if (garageSleeve > 0.5) {
                 lap = garageSleeveOwner >= 0.0 ? drapeCuff(lap, garageLeftElbow, garageLeftWrist)
                   : drapeCuff(lap, garageRightElbow, garageRightWrist);
+                // Rest loose left cuffs on the BRZ's sloped window seal.
+                // Leave the upper sleeve and steering hand free to move.
+                if (garageSill > 0.0 && garageSleeveOwner >= 0.0) {
+                  float contact = garageSill * smoothstep(0.655, 0.711, lap.x);
+                  float ledge = 0.826 - 0.033 * lap.z;
+                  lap.y += contact * max(0.0, ledge - lap.y);
+                }
               } else {
                 vec3 delta = lap - garageRim;
                 // Pedal motion can carry the hem as far as the dashboard.
@@ -140,7 +149,7 @@ export function cockpitWardrobe(driver: Object3D) {
             }
           `);
         };
-        material.customProgramCacheKey = () => key + "|garage-seated-drape-v5|" + ownership;
+        material.customProgramCacheKey = () => key + "|garage-seated-drape-v6|" + ownership;
         material.needsUpdate = true;
         cloth!.push({ mesh, uniforms });
       }
@@ -160,7 +169,7 @@ export function cockpitWardrobe(driver: Object3D) {
     for (const { mesh, index } of seatedDress) mesh.morphTargetInfluences![index] = amount;
   };
   return {
-    sample(car: Object3D, rim: Vector3, radius: number, amount: number) {
+    sample(car: Object3D, rim: Vector3, radius: number, amount: number, windowRest = 0) {
       setSeatedDress(amount);
       car.updateWorldMatrix(true, false);
       inverse.copy(car.matrixWorld).invert();
@@ -171,6 +180,7 @@ export function cockpitWardrobe(driver: Object3D) {
         uniforms.garageRim.value.copy(rim);
         uniforms.garageRadius.value = radius;
         uniforms.garageLap.value = amount;
+        uniforms.garageSill.value = Math.min(1, windowRest * 2);
         if (uniforms.garageSleeve.value && leftElbow && leftWrist && rightElbow && rightWrist) {
           car.worldToLocal(leftElbow.getWorldPosition(uniforms.garageLeftElbow.value));
           car.worldToLocal(leftWrist.getWorldPosition(uniforms.garageLeftWrist.value));

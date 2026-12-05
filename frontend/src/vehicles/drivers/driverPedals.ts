@@ -1,15 +1,16 @@
 import { Quaternion, Vector3, type Object3D } from "three";
 import { aimLimb } from "../../game/characters/garageEmotes";
 import { createGaragePedalRig } from "../../game/preview/garagePedalRig";
+import { readBrzPedalSource } from "../cockpit/brzPedalSource";
 import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import type { createDriverShift } from "./driverShift";
 
 const axle = new Vector3(1, 0, 0);
 type Pose = ReturnType<ReturnType<typeof createDriverShift>>;
 
-/** The installed GLB's pedals_a1 socket is empty. Use the measured garage
- * linkage in the same vehicle-local frame as the calibrated seated hero. */
-export function prepareDriverPedals(root: Object3D, frame: Object3D) {
+/** The actor and car can arrive in either order. Keep shoe targets in the
+ * seated frame and borrow the local car's tread plates while driving. */
+export function prepareDriverPedals(root: Object3D, frame: Object3D, player: string) {
   const station = GARAGE_STATIONS.brz;
   if (station.kind !== "wheel" || !station.drivingSet) return;
   const car = frame.getWorldQuaternion(new Quaternion()), inverse = car.clone().invert();
@@ -25,27 +26,37 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D) {
       rest: [hip, knee, foot].map(joint => joint.quaternion.clone()) }];
   });
   if (legs.length !== 2) return;
-  const pedals = createGaragePedalRig(frame, new Vector3(...station.pedals), station.drivingSet);
-  const stage = frame.getObjectByName("garage-drive-pedals")!;
-  const clutch = stage.getObjectByName("garage-pedal-clutch")!;
-  stage.visible = false;
+  const layout = station.drivingSet, origin = new Vector3(...station.pedals);
+  let pedals: ReturnType<typeof createGaragePedalRig> | undefined;
+  let source: ReturnType<typeof readBrzPedalSource>;
   const ankle = new Vector3(), offset = new Vector3(), pole = new Vector3();
   const pitch = new Quaternion(), orientation = new Quaternion();
   let lastGas = -1, lastBrake = -1, lastClutch = -1, lastFoot = -1;
   const restore = ({ hip, knee, foot, rest }: typeof legs[number]) => {
     hip.quaternion.copy(rest[0]); knee.quaternion.copy(rest[1]); foot.quaternion.copy(rest[2]);
   };
+  const release = () => {
+    if (source?.release === release) source.release = undefined;
+    if (pedals) { legs.forEach(restore); pedals.dispose(); }
+    pedals = source = undefined;
+  };
   return {
     update(pose: Pose, active: boolean, manual: boolean) {
-      if (!active) {
-        if (stage.visible) legs.forEach(restore);
-        stage.visible = false;
-        return;
+      if (!active) { release(); return; }
+      const current = readBrzPedalSource(player);
+      let remount = false;
+      if (!pedals || current !== source) {
+        remount = true;
+        release();
+        source = current;
+        if (source) { source.release?.(); source.release = release; }
+        pedals = createGaragePedalRig(frame, origin, layout, source?.model);
       }
-      const leftChanged = !stage.visible || manual !== clutch.visible || lastClutch !== pose.clutch;
-      const rightChanged = !stage.visible || lastGas !== pose.throttle || lastBrake !== pose.brake || lastFoot !== pose.brakeFoot;
+      const clutch = pedals.clutchHinge;
+      const leftChanged = remount || manual !== clutch.visible || lastClutch !== pose.clutch;
+      const rightChanged = remount || lastGas !== pose.throttle || lastBrake !== pose.brake || lastFoot !== pose.brakeFoot;
       if (!leftChanged && !rightChanged) return;
-      stage.visible = true; clutch.visible = manual;
+      clutch.visible = manual;
       lastGas = pose.throttle; lastBrake = pose.brake; lastFoot = pose.brakeFoot; lastClutch = pose.clutch;
       frame.getWorldQuaternion(car);
       for (const leg of legs) {
@@ -67,6 +78,6 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D) {
         foot.quaternion.copy(knee.getWorldQuaternion(pitch).invert().multiply(orientation));
       }
     },
-    dispose() { legs.forEach(restore); pedals.dispose(); },
+    dispose: release,
   };
 }

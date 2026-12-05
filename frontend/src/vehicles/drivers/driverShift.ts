@@ -21,12 +21,13 @@ function gate(gear: number) {
  * hands are visual followers. They never send eased values back to physics. */
 export function createDriverShift() {
   const pose = { left: 0, forward: 0, reach: 0, clutch: 0, throttle: 0, brake: 0, brakeFoot: 0,
-    pull: 0, brakeGrip: 0 };
+    pull: 0, brakeGrip: 0, windowRest: 0 };
   let previous: number | undefined, from = gate(0), to = gate(0);
   let elapsed = 1, startReach = 0, startClutch = 0, startGrip = 0;
   let cruising = 0, assist = 0, reaching = 0, swapping = 0;
   let pressure = 0, hold = 0, active = false;
-  return (input?: DriveInput, steer = 0) => {
+  let sill = 0, open = false;
+  return (input?: DriveInput, steer = 0, windowOpen = false) => {
     const gear = input?.gear;
     const selected = !input?.automatic && gear != null && Number.isInteger(gear) && gear >= -1 && gear <= 6
       ? gear : undefined;
@@ -39,7 +40,9 @@ export function createDriverShift() {
       elapsed = selected === undefined || previous === undefined ? 1 : 0;
       previous = selected;
     }
-    elapsed = still ? 1 : Math.min(1, elapsed + dt);
+    // Keep the right hand steering until the left is back on the rim.
+    // Only the presentation waits. The confirmed ratio is already live.
+    elapsed = still ? 1 : Math.min(1, elapsed + (sill > 0 && elapsed < .3 ? 0 : dt));
     // The hand arrives before the knob moves. Pass through neutral first,
     // traverse the cross-gate and then engage before returning to the rim.
     pose.forward = from.forward * (1 - ease(elapsed, .135, .18)) + to.forward * ease(elapsed, .22, .275);
@@ -84,8 +87,12 @@ export function createDriverShift() {
     // straight stretches. Return it to the wheel for corners and braking.
     const steady = !still && !pulling && !parking && elapsed >= .49 && gear != null && gear > 0 &&
       Number.isFinite(speed) && speed >= 15 && Math.abs(steer) < .10 && brake < .02;
-    cruising = steady ? (cruising + dt) % 11 : 0;
-    const rest = cruising >= 4 && cruising < 7;
+    if (open !== windowOpen) { cruising = 0; open = windowOpen; }
+    cruising = steady ? (cruising + dt) % (open ? 15 : 11) : 0;
+    const lean = open && cruising >= 1.5 && cruising < 6;
+    const rest = open ? cruising >= 8 && cruising < 11 : cruising >= 4 && cruising < 7;
+    sill = still ? 0 : approach(sill, lean && !pose.reach ? 1 : 0, dt / (lean ? .62 : steady ? .48 : .20));
+    pose.windowRest = ease(sill, 0, 1);
     if (shifting) {
       pose.reach = MathUtils.lerp(startReach, 1, ease(elapsed, 0, .135));
       pose.brakeGrip = startGrip * (1 - ease(elapsed, 0, .13));
@@ -94,7 +101,7 @@ export function createDriverShift() {
       // A brake request that interrupts a resting hand transfers directly
       // between the two grips instead of snapping the wrist to the rim.
       if (pulling && !pose.reach) swapping = 1;
-      reaching = approach(reaching, pulling || rest ? 1 : 0, dt / (pulling ? .14 : rest ? .38 : .21));
+      reaching = approach(reaching, !sill && (pulling || rest) ? 1 : 0, dt / (pulling ? .14 : rest ? .38 : .21));
       swapping = pulling ? Math.min(1, swapping + dt / .14) : reaching ? swapping : 0;
       pose.reach = Math.max(ease(reaching, 0, 1), 1 - ease(elapsed, .30, .49));
       pose.brakeGrip = ease(swapping, 0, 1);

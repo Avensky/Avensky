@@ -8,6 +8,7 @@ import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
 import { releaseDriverSteering } from "./driverSteering";
 import { applyBrzWheelCenter, brzWheelScale, readBrzWheelLift } from "../cockpit/brzWheelPosition";
+import { driverWindow } from "../cockpit/brzDoors";
 import { moveBrzGearLever } from "../cockpit/brzGearLever";
 import { createDriverShift, type DriveInput } from "./driverShift";
 import { prepareDriverPedals } from "./driverPedals";
@@ -101,14 +102,16 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0) => {
     if (drive && steering && actorId && !shift) {
       shift = createDriverShift();
-      pedals = prepareDriverPedals(root, frame);
+      pedals = prepareDriverPedals(root, frame, actorId);
     }
-    const pose = shift?.(drive, steer);
+    const sill = actorId && shift ? driverWindow(actorId) : undefined;
+    const pose = shift?.(drive, steer, sill?.available);
+    if (sill) sill.occupied = Boolean(pose?.windowRest);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive), drive?.automatic === false);
-    if (steering?.update(steer, pose?.reach, grip, lift, peek) && rim && station.kind === "wheel") {
+    if (steering?.update(steer, pose?.reach, grip, lift, peek, pose?.windowRest) && rim && station.kind === "wheel") {
       applyBrzWheelCenter(rim, lift);
-      wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1);
+      wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1, pose?.windowRest);
     }
   };
   updateSteering(0);
@@ -127,7 +130,11 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
       if (stopped) return;
       stopped = true; releaseEye?.(); releaseHead?.();
       if (actorId) releaseDriverSteering(actorId, cabin.model);
-      if (shift && actorId) moveBrzGearLever(actorId, 0, 0);
+      if (shift && actorId) {
+        const sill = driverWindow(actorId);
+        if (sill) sill.occupied = false;
+        moveBrzGearLever(actorId, 0, 0);
+      }
       pedals?.dispose();
       view.restore(); steering?.dispose(); cockpit.stop(); frame.removeFromParent();
     },
