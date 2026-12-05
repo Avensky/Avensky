@@ -116,9 +116,6 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.clusterButtons?.update(data, clock.elapsedTime, driverView, preferences.reducedMotion);
     const armed = combatAllowed();
     const health = combatHealth(network.connected ? network.getMe() : null);
-    current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
-      brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
-      visible: active && preferences.hudGroups.gauges });
     if (driverView && current.console) {
       const navigation = useNavigationStore.getState();
       const map = useWorldStore.getState().map;
@@ -139,7 +136,10 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     model.worldToLocal(current.mirrorEye).toArray(current.eye);
     const refine = active && ui.overlay === null && preferences.hudGroups.gauges &&
       gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
-    const compact = current.detail.project(model, camera, size, driverView, refine && current.gauges.group.visible);
+    const compact = current.detail.project(model, camera, size, driverView, refine);
+    current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
+      brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
+      visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
     if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
       compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
       units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });

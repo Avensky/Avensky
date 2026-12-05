@@ -2,8 +2,9 @@ import {
   BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
   Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, TorusGeometry, Vector3,
-  type CanvasTexture, type Material, type Object3D,
+  type CanvasTexture, type Frustum, type Material, type Object3D,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { brzDisplayMaterial } from "./brzDisplayMaterial";
@@ -110,6 +111,39 @@ function drawFace(context: CanvasRenderingContext2D, kind: GaugeKind, percent: n
   context.fillText(percent === null ? "—" : `${percent}%`, x, 348, 310);
 }
 
+type GaugeView = {
+  readonly revision: number;
+  readonly frustum: Frustum | undefined;
+  podInView(index: number): boolean;
+};
+
+// Keep each fixed part's original culling sphere. Trim whole parts from either
+// end of the index buffer on head turns without copying or uploading vertices.
+function hardwareBatch(parts: BufferGeometry[], material: Material) {
+  let offset = 0;
+  const spans = parts.map(part => {
+    part.computeBoundingSphere();
+    const start = offset;
+    offset += part.index!.count;
+    return { start, end: offset, sphere: part.boundingSphere! };
+  });
+  const geometry = mergeGeometries(parts)!;
+  for (const part of parts) part.dispose();
+  const mesh = new Mesh(geometry, material);
+  return {
+    mesh,
+    fit(frustum?: Frustum) {
+      let first = 0, last = spans.length - 1;
+      if (frustum) {
+        while (first <= last && !frustum.intersectsSphere(spans[first].sphere)) first++;
+        while (last > first && !frustum.intersectsSphere(spans[last].sphere)) last--;
+      }
+      mesh.visible = first <= last;
+      if (mesh.visible) geometry.setDrawRange(spans[first].start, spans[last].end - spans[first].start);
+    },
+  };
+}
+
 /** Owned physical pods for the local full-detail car. Reads shared telemetry;
  * adds no input owner, subscription or timer, and never changes source vents. */
 export function prepareRacingGauges(root: Object3D) {
@@ -124,12 +158,8 @@ export function prepareRacingGauges(root: Object3D) {
   const ownMaterial = <T extends Material>(value: T) => { materials.add(value); return value; };
   const bodyMaterial = ownMaterial(new MeshStandardMaterial({ color: "#111820", roughness: .72, metalness: .18 }));
   const rimMaterial = ownMaterial(new MeshStandardMaterial({ color: "#818a91", roughness: .32, metalness: .82 }));
-  const bodyGeometry = ownGeometry(new CylinderGeometry(.048, .043, BODY_DEPTH, 48));
-  bodyGeometry.rotateX(Math.PI / 2);
-  bodyGeometry.translate(0, 0, -BODY_DEPTH / 2);
-  const rimGeometry = ownGeometry(new TorusGeometry(.0468, .002, 8, 64));
+  const shells: BufferGeometry[] = [], rims: BufferGeometry[] = [];
   const faceGeometry = ownGeometry(new CircleGeometry(FACE_RADIUS, 64));
-  const bracketGeometry = ownGeometry(new BoxGeometry(1, 1, 1));
   // A short real pointer follows the outer scale. It cannot cross the large
   // percentage in the center, even at half charge or in a hard steering turn.
   const needleGeometry = ownGeometry(new BufferGeometry());
@@ -144,15 +174,17 @@ export function prepareRacingGauges(root: Object3D) {
     pod.userData.racingGauge = kind;
     pod.position.set(x, RACING_GAUGE_LAYOUT.center[1], RACING_GAUGE_LAYOUT.center[2]);
     pod.rotation.set(RACING_GAUGE_LAYOUT.tilt, Math.PI, 0);
-    const foot = new Mesh(bracketGeometry, bodyMaterial);
-    foot.name = `racing-gauge-${kind}-foot`;
-    foot.scale.set(.042, .006, .04);
-    foot.position.set(x, RACING_GAUGE_LAYOUT.deckY[i] + .002, RACING_GAUGE_LAYOUT.footZ);
-    const stem = new Mesh(bracketGeometry, bodyMaterial);
+    pod.updateMatrix();
     const top = .865, base = RACING_GAUGE_LAYOUT.deckY[i] + .003;
-    stem.scale.set(.013, top - base, .017);
-    stem.position.set(x, (top + base) / 2, RACING_GAUGE_LAYOUT.footZ);
-    group.add(foot, stem, pod);
+    const footZ = RACING_GAUGE_LAYOUT.footZ;
+    shells.push(
+      new BoxGeometry(.042, .006, .04).translate(x, RACING_GAUGE_LAYOUT.deckY[i] + .002, footZ),
+      new BoxGeometry(.013, top - base, .017).translate(x, (top + base) / 2, footZ),
+      new CylinderGeometry(.048, .043, BODY_DEPTH, 48).rotateX(Math.PI / 2)
+        .translate(0, 0, -BODY_DEPTH / 2).applyMatrix4(pod.matrix),
+    );
+    rims.push(new TorusGeometry(.0468, .002, 8, 64).applyMatrix4(pod.matrix));
+    group.add(pod);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 512;
     canvases.push(canvas);
@@ -161,17 +193,21 @@ export function prepareRacingGauges(root: Object3D) {
     textures.push(texture);
     materials.add(faceMaterial);
     const needleMaterial = ownMaterial(new MeshBasicMaterial({ color: COLORS[kind], toneMapped: false, fog: false }));
-    const body = new Mesh(bodyGeometry, bodyMaterial);
-    const rim = new Mesh(rimGeometry, rimMaterial);
     const face = new Mesh(faceGeometry, faceMaterial);
     const needle = new Mesh(needleGeometry, needleMaterial);
     face.position.z = .001;
     needle.position.z = .0018;
     needle.name = `racing-gauge-${kind}-needle`;
     needle.visible = false;
-    pod.add(body, rim, face, needle);
-    return { kind, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
+    pod.add(face, needle);
+    return { kind, index: i, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
   });
+  const hardware = [hardwareBatch(shells, bodyMaterial), hardwareBatch(rims, rimMaterial)];
+  for (const { mesh } of hardware) {
+    ownGeometry(mesh.geometry);
+    group.add(mesh);
+  }
+  let lastView: GaugeView | undefined, revision = -1;
   root.add(group);
   group.traverse(object => { object.userData.dynamic = true; });
   root.updateWorldMatrix(true, true);
@@ -195,10 +231,15 @@ export function prepareRacingGauges(root: Object3D) {
   let illumination = -1, disposed = false;
   return {
     group, gaugeCorners, faces,
-    update(data: VehicleTelemetry, options: RacingGaugeOptions) {
+    update(data: VehicleTelemetry, options: RacingGaugeOptions, view?: GaugeView) {
       if (disposed) return;
       group.visible = options.visible !== false;
       if (!group.visible) return;
+      if (lastView !== view || revision !== (view?.revision ?? -1)) {
+        for (const batch of hardware) batch.fit(view?.frustum);
+        lastView = view;
+        revision = view?.revision ?? -1;
+      }
       const readings = racingGaugeReadings(data, options.combatAllowed, options.health);
       const nextIllumination = instrumentBrightness(options.brightness, readings.powered, !!options.highContrast);
       if (nextIllumination !== illumination) {
@@ -218,7 +259,9 @@ export function prepareRacingGauges(root: Object3D) {
         const percent = value === null ? null : Math.round(value * 100);
         const active = pod.kind === "nos" && value !== null && readings.boostActive;
         const drawing = `${percent}:${active}`;
-        if (drawing !== pod.drawing && pod.context) {
+        // Leave the last painted key intact until the face returns. Needles
+        // and brightness still follow the current reading on every frame.
+        if (drawing !== pod.drawing && pod.context && (!view || view.podInView(pod.index))) {
           pod.drawing = drawing;
           drawFace(pod.context, pod.kind, percent, active);
           pod.texture.needsUpdate = true;
