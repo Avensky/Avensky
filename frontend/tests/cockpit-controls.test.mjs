@@ -442,6 +442,74 @@ test("cockpit requests use one packed input field and preserve menu/input owners
       assert.equal(select("4H"), undefined);
       setSocialConnection(null);
     });
+    await t.test("roadside assistance keeps consent, winching and payout hints tied to dispatch", async () => {
+      const { RoadsideControls } = await load("ui/Cockpit/RoadsideControls.tsx");
+      const { useVehicleTelemetryStore: telemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const { setSocialConnection, receiveSocialResult } = await load("net/socialClient.ts");
+      const requests = [];
+      setSocialConnection({ readyState: 1, send: raw => requests.push(JSON.parse(raw)) });
+      const select = label => Array.from(document.querySelectorAll("button")).find(b => b.textContent === label);
+      const press = async label => act(async () => select(label).click());
+      const idle = { psi: 35, depth: 0, near: false, eta: null, hailed: false, phase: "idle",
+        can_assist: false, rescue_distance: null, can_call: false };
+      const reply = async (command, patch, index = 0) => {
+        const [request] = requests.splice(index, 1);
+        assert.equal(request.action, "roadside");
+        assert.equal(request.world, 12);
+        assert.equal(request.command, command);
+        assert.equal(request.target, undefined);
+        await act(async () => receiveSocialResult({ request_id: request.request_id, ok: true, data: { ...idle, ...patch } }));
+      };
+      const original = window.setInterval;
+      let refresh;
+      await act(async () => root.render(null));
+      network.setState({ connected: true, room_id: 12, playerId: "helper" });
+      telemetry.setState(s => ({ data: { ...s.data, vehicleId: "SIERRA" } }));
+      try {
+        window.setInterval = fn => { refresh = fn; return 123; };
+        await act(async () => root.render(h(RoadsideControls)));
+        await press("Tires & roadside assistance");
+        await reply("status", { phase: "unknown" });
+        assert.equal(select("Call tow"), undefined);
+        await press("Retry dispatch");
+        await reply("status", { can_assist: true, rescue_distance: 14 });
+        assert.equal(select("Call tow").disabled, true);
+        assert.match(document.body.textContent, /14 m/);
+        assert.match(document.body.textContent, /Eligible rescues earn 50 AVB/);
+        refresh();
+        await press("Assist driver");
+        await reply("assist", { phase: "helping" }, 1);
+        assert.match(document.body.textContent, /Hold the brake/);
+        refresh();
+        await reply("status", { can_call: true });
+        assert.ok(select("Release winch"), "late idle poll cannot overwrite a rescue");
+        await reply("status", { phase: "helping" });
+        await press("Release winch");
+        await reply("cancel", { depth: 0.85, can_call: true });
+        assert.equal(select("Yell for tow").disabled, true);
+        await press("Call tow");
+        await reply("call", { phase: "waiting", eta: 15, near: true });
+        assert.match(document.body.textContent, /spawn in 15s/);
+        await press("Yell for tow");
+        await reply("hail", { phase: "attaching", eta: 12, hailed: true });
+        assert.match(document.body.textContent, /Connecting the winch/);
+        refresh();
+        await reply("status", { phase: "pulling", eta: 8 });
+        assert.match(document.body.textContent, /Release the brakes/);
+        assert.equal(select("Assist driver"), undefined);
+        await press("Cancel tow");
+        await reply("cancel", {});
+        assert.equal(select("Assist driver").disabled, true);
+        await act(async () => telemetry.setState(s => ({ data: { ...s.data, vehicleId: "BRZ" } })));
+        await press("Tires & roadside assistance");
+        await reply("status", {});
+        assert.equal(select("Assist driver"), undefined);
+        assert.equal(requests.length, 0);
+      } finally {
+        window.setInterval = original;
+        setSocialConnection(null);
+      }
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await server.close();

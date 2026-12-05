@@ -46,6 +46,13 @@ pub fn timestamp() -> u64 {
         .as_secs()
 }
 
+/// Private daily receipts belong to the account, across all character slots.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct RescueDay {
+    pub utc_day: u64,
+    pub assisted: BTreeSet<String>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Profile {
     pub id: String,
@@ -59,6 +66,8 @@ pub struct Profile {
     pub friends: BTreeSet<String>,
     #[serde(default)]
     pub progression: crate::alpha::progression::Progression,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rescue_day: Option<RescueDay>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_character: Option<String>,
     /// Empty legacy rosters use the account ID. Once a roster is emptied, the
@@ -385,6 +394,7 @@ impl SocialData {
                 garage: None,
                 friends: BTreeSet::new(),
                 progression: Default::default(),
+                rescue_day: None,
                 active_character: None,
                 next_character_id: None,
                 characters: BTreeMap::new(),

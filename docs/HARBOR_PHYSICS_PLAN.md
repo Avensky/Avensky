@@ -279,9 +279,18 @@ In free roam open Cockpit → Drive → Tires & roadside assistance. Drive onto 
 
 The server records up to 4,096 half-meter cells per room keyed by position, elevation and surface. Wheel load, travel and powered slip cut the tracks. Full depth fades over four simulation minutes. The tire sinks up to 50 mm by reducing spring support. The visible marks are instanced surface shading. Terrain meshes and permanent map data stay unchanged. Nearby drivers get up to 96 marks twice per second. Congested connections can skip an update.
 
-Call while stopped in a rut for a 15-second recovery or use Yell for tow when the South Avenue patrol is within 42 m (four seconds). The amber truck follows the road loop and pauses near a disabled car or when hailed. The patrol is visual and non-colliding. The hail is a button, without microphone input. Service returns the vehicle to its checked spawn, retries occupied spawns and preserves fuel, damage and cargo. Driving out cancels the request. Competitive rounds exclude roadside assistance.
+### Roadside rescue
 
-Test with `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- soft_ground trail_drive --nocapture` and `node --test tests/soft-ground.test.mjs tests/cockpit-controls.test.mjs` in frontend. Follow up with physical winching, city-wide lane patrols and driver voice lines.
+In free roam, stop in a rut, near an active storm cleanup site or with less than 45% chassis health. Open Cockpit → Drive → Tires & roadside assistance.
+
+- **Call tow** opens a request to other drivers. A passing patrol can answer after six seconds. **Yell for tow** immediately reserves a free patrol with a clear line 7–42 m away. This is a button action.
+- **Assist driver** connects a stopped 4WD-capable vehicle 8–30 m from an open request. The helper should hold the brakes. Either driver can disconnect. If a helper releases the line the original request stays open.
+- During the four-second hookup stay stopped. Release the brakes when the pull begins. A tension-only motor targets 2.25 m/s and caps force at 24 kN. Player rigs receive the opposite impulse. A blocked cable releases. If help fails, the existing checked-spawn service retries occupied destinations at two-second intervals. It preserves fuel, damage and cargo.
+- An eligible rescue awards 50 AVB after the target has moved at least 2.5 m toward the anchor, cleared the rut for 0.6 s and received sustained pull. Both registered or staging-authenticated drivers must remain in the same free-roam world through settlement. Storm proximity alone earns nothing. Each helper account earns for up to five distinct rescued profiles per UTC day. Changing characters does not reset receipts.
+
+Five independent, non-colliding patrols cover Harbor Loop’s north and south shores, the workshop approach and the West Headland tunnel. Trucks pause near wrecks and tornado roadworks. Crews deploy cones, amber lights and a directional board. These are visual diversions for drivers. No AI traffic routing or physical roadblocks are added by the patrols. The existing tornado closure retains its collider. Player-to-player rescues also work off the patrol routes.
+
+Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue soft_ground --nocapture`. Under frontend, run `node --test tests/soft-ground.test.mjs tests/recovery-fleet.test.mjs tests/cockpit-controls.test.mjs`. Validate the approach, hookup and cancellation on two devices. Future work includes route dispatch through intersections and spoken calls.
 
 ### Next truck milestones in priority order
 
