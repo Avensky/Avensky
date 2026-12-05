@@ -144,6 +144,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
   try {
     const { advanceSwitchGrip } = await vite.ssrLoadModule('/src/vehicles/drivers/driverSteeringPose.ts');
     const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+    const { bindBrzPedalSource } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzPedalSource.ts');
     const { prepareBrzGearLever, moveBrzGearLever } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
     const { bindBrzWheelLift, applyBrzWheelCenter, brzWheelScale } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzWheelPosition.ts');
     const { GARAGE_STATIONS: {brz} } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
@@ -172,10 +173,25 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const head = point('head');
       const update = (override = {}, steer = .45) => seat.update(true, steer, { ...input, ...override });
       update({automatic: true});
+      // The actor can arrive before the detailed car. Repeating an identical
+      // frame must still exchange the fallback plates for the installed set.
+      const fallback = frame.getObjectByName('garage-drive-pedals');
+      const stock = car.getObjectByName('Mesh124_black1_0');
+      const shared = stock?.geometry;
+      const unbind = bindBrzPedalSource(sex, car);
+      update({automatic: true});
       const pedals = frame.getObjectByName('garage-drive-pedals');
+      assert.notEqual(pedals, fallback);
+      assert.equal(fallback.parent, null);
+      if (stock) assert.equal(stock.geometry.index.count, 64 * 3, 'only the footrest is static');
       const pedal = name => pedals.getObjectByName('garage-pedal-' + name);
-      const distance = (side, name) => point('ball_' + side).distanceTo(frame.worldToLocal(
-        pedal(name).children[1].localToWorld(new Vector3(0, 0, -.01))));
+      const distance = (side, name) => {
+        const face = pedal(name).children[1];
+        if (stock) assert.equal(face.name, 'brz-pedal-' + name);
+        const contact = stock ? new Vector3() : new Vector3(0, 0, -.01);
+        if (stock && name === 'throttle') contact.set(0, -.040, -.0155);
+        return point('ball_' + side).distanceTo(frame.worldToLocal(face.localToWorld(contact)));
+      };
       assert.equal(mesh.geometry, source);
       assert(!pedal('clutch').visible && pedal('throttle').rotation.x > .30);
       assert(distance('r', 'throttle') < .048, sex + ' gas ' + distance('r', 'throttle'));
@@ -256,6 +272,19 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       lift.dispose();
       assert.equal(pedals.visible, false);
       assert.deepEqual(mesh.geometry.attributes.position.array, original);
+      if (stock) assert.equal(stock.geometry, shared);
+      const rest = point('ball_r');
+      update({brake: 1, delta: .1});
+      assert(point('ball_r').distanceTo(rest) > .01);
+      const replace = bindBrzPedalSource(sex, car);
+      assert(point('ball_r').distanceTo(rest) < .00001);
+      if (stock) assert.equal(stock.geometry, shared);
+      update({brake: 1, delta: .1});
+      unbind(); // late cleanup of the old car must leave its successor intact
+      if (stock) assert.notEqual(stock.geometry, shared);
+      replace();
+      if (stock) assert.equal(stock.geometry, shared);
+      assert(point('ball_r').distanceTo(rest) < .00001);
       seat.stop(); lever.dispose();
       assert.equal(mesh.geometry, source);
       assert(!frame.getObjectByName('garage-drive-pedals'));

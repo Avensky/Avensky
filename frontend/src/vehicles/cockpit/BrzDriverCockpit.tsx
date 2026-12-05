@@ -29,6 +29,7 @@ import { createNativeConsoleNavigation } from "./nativeConsoleNavigation";
 import { prepareBrzRearViewMirror, type RearViewFrame } from "./rearViewMirror";
 import { prepareBrzSideMirrors } from "./sideMirrors";
 import { prepareDriverViewBatches } from "./driverViewBatches";
+import { bindBrzPedalSource } from "./brzPedalSource";
 import { prepareBrzGearLever } from "./brzGearLever";
 import { sampleDriverSteering } from "../drivers/driverSteering";
 import { bindBrzActions } from "./brzActions";
@@ -60,6 +61,7 @@ function prepareCockpit(model: Object3D, player: string) {
   const actions = bindBrzActions([...(stack?.actions ?? []), ...(radio?.actions ?? []),
     ...(clusterButtons?.actions ?? []), ...(doors?.actions ?? [])]);
   const lever = prepareBrzGearLever(model, player);
+  const releasePedals = bindBrzPedalSource(player, model);
   const forward = prepareDriverViewBatches(model);
   const keepout = bindCockpitKeepout("mirror");
   const gaugeKeepout = bindCockpitKeepout("racing-gauges");
@@ -74,7 +76,7 @@ function prepareCockpit(model: Object3D, player: string) {
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
       actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
-      forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
+      releasePedals(); forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
 

@@ -6,6 +6,7 @@ import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Object3D } from "three";
 import { GARAGE_STATIONS } from "../game/preview/garageStations";
+import { BRZ_PEDAL_MESH } from "../vehicles/cockpit/brzPedalGeometry";
 import { batchStaticVehicleMeshes } from "../vehicles/tools/staticVehicleBatches";
 import { snapshotEntity, useNetworkStore } from "../store/session/networkStore";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
@@ -34,9 +35,9 @@ export function useVehicleVisualAlignment(
     const steering = station?.kind === "wheel" ? station.steeringParts : undefined;
     const prepared = batchStaticVehicleMeshes(root, {
       protectedObjects: wheels,
-      // The local BRZ animates the shifter, brake and center stack in their
+      // The local BRZ animates the shifter, pedals, brake and center stack in their
       // original meshes. Other cars and garage previews retain normal batching.
-      protectedNames: localBrz ? [...(steering ?? []), "Mesh117_black1_0",
+      protectedNames: localBrz ? [...(steering ?? []), BRZ_PEDAL_MESH, "Mesh117_black1_0",
         "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : steering,
     });
     batches.current = { root, dispose: prepared.dispose };

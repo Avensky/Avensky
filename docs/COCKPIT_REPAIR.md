@@ -44,6 +44,22 @@ existing cabin geometry. In the installed model check the top of the knob
 moves over 19 mm into third. Both tested driver rigs keep grip error below
 15 mm and left-hand rim error below 2 mm during the measured reach.
 
+The GLB's empty `pedals_a1` socket sits apart from the actual hardware.
+`Mesh124_black1_0` contains the accelerator, brake, clutch and fixed footrest.
+The detailed local car and garage driving preview preserve this mesh during
+batching. While seated they move the three native plates to the calibrated
+hinges, leave the footrest fixed and restore the shared geometry on release.
+The accelerator is fitted at 60% scale to clear the carpet. Silver backing
+and dark rubber grips use a single generated 32 × 32 mask. Models without
+the verified mesh retain the simple pedal rig. No new vehicle asset is needed.
+
+With `AVENSKY_BRZ_GLB` set to the detailed car, run
+`node --test tests/brz-pedal-geometry.test.mjs tests/driver-shift.test.mjs`
+from `frontend`. The contact test checks two skeletons at five pressures on
+each plate, with a 12 mm sole offset and 1 mm tolerance. The lifecycle test
+also covers late model arrival, replacement, camera exit and automatic mode.
+These checks leave individual shoe and wardrobe fits for separate review.
+
 The stock 301 mm wheel did not frame the whole cluster at any measured lift.
 The BRZ driver view uses a 361 mm wheel, 30 mm nearer the seat, with a default
 lift of 48–72 mm across the tested eye heights. The saved height trim allows

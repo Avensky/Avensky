@@ -101,7 +101,7 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0) => {
     if (drive && steering && actorId && !shift) {
       shift = createDriverShift();
-      pedals = prepareDriverPedals(root, frame);
+      pedals = prepareDriverPedals(root, frame, actorId);
     }
     const pose = shift?.(drive, steer);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
