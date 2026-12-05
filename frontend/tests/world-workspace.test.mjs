@@ -327,6 +327,28 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual(layout.getState().doc,before);
     });
 
+    await t.test("Airfield Circuit previews the start and saves an independent Free Drive map", async () => {
+      const original=await createAPI(), previous=layout.getState().doc;
+      await click(named("Generate"));
+      await act(async()=>tile("Airfield Circuit").focus());
+      await route("activate");
+      assert.equal(heading(),"Airfield Circuit");
+      assert.equal(named("Rooftop").getAttribute("aria-pressed"),"true");
+      assert.equal(named("5 levels").getAttribute("aria-pressed"),"true");
+      const marker=()=>document.querySelector(".ww-route svg circle").getAttribute("cy");
+      assert.equal(marker(),"-42");
+      await click(named("Starting grid")); await click(named("3 levels"));
+      assert.equal(marker(),"-122");
+      assert.match(document.querySelector(".ww-route-summary").textContent,/96 spaces/);
+      assert.equal(layout.getState().doc,previous);
+      await click(named("Create separate project"));
+      const fresh=await readWorldProject(projects.getState().activeProjectId);
+      assert.equal(fresh.project.template,"airfield-3-grid");
+      assert.equal(fresh.document.authored_layout.spawns[0].position[1],0);
+      assert.ok(fresh.document.authored_layout.objects.some(o=>o.id==="airfield-start"));
+      assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
     await t.test("airport and downtown parking preserve the source project and attach in one edit", async () => {
       const original=await createAPI();
       const previous=layout.getState().doc;
