@@ -161,7 +161,7 @@ export function LandTools({base,grass}:{base:WorldLayout;grass:boolean}) {
       {grass ? <>
         <div className="ww-route-presets">{([12,24,48]).map(n=><WorldButton key={n} selected={n===width} onPress={()=>resize(n)}>{n} m</WorldButton>)}</div>
         <div className="ww-route-presets">{(Object.keys(grassStyles) as (keyof typeof grassStyles)[]).map(k=>
-          <WorldButton key={k} selected={style===k} onPress={()=>choose(k)}><span aria-hidden="true" style={{color:grassStyles[k].color}}>● </span>{grassStyles[k].label}</WorldButton>)}</div>
+          <WorldButton key={k} label={grassStyles[k].label} selected={style===k} onPress={()=>choose(k)}><span aria-hidden="true" style={{color:grassStyles[k].color}}>● </span>{grassStyles[k].label}</WorldButton>)}</div>
         <WorldButton selected={lush} onPress={()=>density(!lush)}>{lush?"Dense grass":"Light grass"}</WorldButton>
       </> : <div className="ww-route-actions">
         <WorldButton selected={!turns} onPress={()=>force(false)}>Auto route</WorldButton>
