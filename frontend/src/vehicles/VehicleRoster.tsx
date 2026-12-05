@@ -36,6 +36,9 @@ import { Tank } from "./Tank";
 import {NavalVessel} from './NavalVessel';
 import { VehiclePresentation } from "./VehicleReadiness";
 import { canonicalVehicleId } from "./vehicleIdentity";
+import { assetAvailable, stagingAssetsEnabled } from "../assets/runtimeAssets";
+import { stagingTestVehicle } from "./stagingTestVehicles";
+import { StagingTestVehicleModel } from "./StagingTestVehicleModel";
 
 function VehicleFallback({
   entity,
@@ -142,11 +145,18 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
       model = <NavalVessel entityId={entity.id} model="louisiana"/>;
       break;
 
-    default:
-      return <VehicleFallback entity={entity} />;
+    default: {
+      const testVehicle = stagingTestVehicle(vehicleId);
+      if (!stagingAssetsEnabled || !testVehicle || !assetAvailable(testVehicle.url)) {
+        return <VehicleFallback entity={entity} />;
+      }
+      model = <StagingTestVehicleModel entityId={entity.id} vehicle={testVehicle} />;
+    }
   }
 
-  const loading = <VehicleExterior entity={{...entity,vehicle_id:vehicleId}}/>;
+  const loading = stagingTestVehicle(vehicleId)
+    ? <VehicleFallback entity={entity} loading/>
+    : <VehicleExterior entity={{...entity,vehicle_id:vehicleId}}/>;
   const unavailable = <VehiclePresentation entityId={entity.id} vehicleId={vehicleId} state="failed">{loading}</VehiclePresentation>;
   return <AssetBoundary resetKey={vehicleId} fallback={unavailable}><Suspense fallback={loading}>
     <VehiclePresentation entityId={entity.id} vehicleId={vehicleId}>{model}</VehiclePresentation>

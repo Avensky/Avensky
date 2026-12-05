@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use crate::aven_tire::steering::SteeringState;
-use crate::vehicle_state::{Vehicle, VehicleStateFlags, Wheel, PhysicsWheelSnapshot};
+use crate::vehicle_state::{Vehicle, VehicleConfig, VehicleStateFlags, Wheel, PhysicsWheelSnapshot};
 use crate::powertrain::Powertrain;
 use crate::vehicle_setup::config_for_vehicle;
 use crate::state::InputPacket;
@@ -1212,10 +1212,20 @@ impl PhysicsWorld {
         vehicle_id: &str,
         team: &str,
     ) -> Result<RigidBodyHandle, String> {
-        if self.vehicles.contains_key(&id){return Err("Vehicle already spawned".into());}
         let config = config_for_vehicle(vehicle_id).ok_or_else(|| {
             format!("Unknown vehicle id '{vehicle_id}'")
         })?;
+        self.spawn_vehicle_with_config(id, vehicle_id, team, config)
+    }
+
+    pub(crate) fn spawn_vehicle_with_config(
+        &mut self,
+        id: String,
+        vehicle_id: &str,
+        team: &str,
+        config: VehicleConfig,
+    ) -> Result<RigidBodyHandle, String> {
+        if self.vehicles.contains_key(&id){return Err("Vehicle already spawned".into());}
         let [hx, hy, hz] = config.chassis_half_extents;
         // A second admission may arrive before the next physics tick. Include
         // the first new body in queries instead of spawning on its stale pose.
@@ -1248,7 +1258,7 @@ impl PhysicsWorld {
                 .iter()
                 .find(|spawn| {
                     let [candidate_x,candidate_z] = spawn.world_xz(map.cell);
-                    if map.map_id == crate::social::model::HARBOR_GATE {
+                    if map.map_id == crate::social::model::HARBOR_GATE || vehicle_id.starts_with("stage-") {
                         let road = spawn.surface_y.unwrap_or(map.surface.road_y);
                         let pose = Isometry::new(vector![candidate_x, config.spawn_height(road), candidate_z], vector![0.0, spawn.yaw, 0.0]);
                         return self.road_spawn_clear(config, pose, road);
@@ -1268,6 +1278,9 @@ impl PhysicsWorld {
                     })
                 })
                 .ok_or_else(|| {
+                    if vehicle_id.starts_with("stage-") {
+                        return "This test vehicle needs a clear spawn on supported ground. Move a team spawn into an open area.".into();
+                    }
                     if map.map_id == crate::social::model::HARBOR_GATE {
                         return "The AVENSKY TECH arrivals are occupied or obstructed. Wait for a bay to clear and try again.".into();
                     }
@@ -2658,6 +2671,41 @@ mod tests {
                 assert!((hit.hit_point.y - 0.32).abs() < 1.0e-5);
                 assert!((hit.compression - config.suspension_sag).abs() < 1.0e-5);
             }
+        }
+    }
+
+    #[test]
+    fn staging_test_vehicles_accelerate_steer_and_brake_on_an_editor_map() {
+        let entries: Vec<serde_json::Value> = serde_json::from_str(
+            include_str!("assets/staging-test-vehicles.json")
+        ).unwrap();
+        assert_eq!(entries.len(), 9);
+        for entry in entries {
+            let id = entry["id"].as_str().unwrap();
+            let mut world = flat_world();
+            // They cannot be selected through the normal garage/spawn lookup.
+            assert!(world.spawn_vehicle_for_player("player".into(), [0.0; 3], id, "red").is_err());
+            let config = crate::vehicle_setup::staging_test_config(id).unwrap();
+            let handle = world.spawn_vehicle_with_config("player".into(), id, "red", config)
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
+            let start = *world.bodies[handle].position();
+            assert_eq!(world.wheels[&handle].len(), 4);
+            for _ in 0..60 { world.step(SIMULATION_DT); }
+            world.vehicles.get_mut("player").unwrap().throttle = 1.0;
+            for _ in 0..180 { world.step(SIMULATION_DT); }
+            let speed = world.bodies[handle].linvel().norm();
+            assert!(speed > 2.0, "{id} did not accelerate: {speed}");
+            assert!((world.bodies[handle].translation() - start.translation.vector).norm() > 3.0, "{id}");
+            world.vehicles.get_mut("player").unwrap().steer = 0.48;
+            for _ in 0..45 { world.step(SIMULATION_DT); }
+            assert!(world.bodies[handle].rotation().angle_to(&start.rotation) > 0.035, "{id} did not steer");
+            let before_braking = world.bodies[handle].linvel().norm();
+            let car = world.vehicles.get_mut("player").unwrap();
+            car.throttle = 0.0;
+            car.steer = 0.0;
+            car.brake = 1.0;
+            for _ in 0..140 { world.step(SIMULATION_DT); }
+            assert!(world.bodies[handle].linvel().norm() < before_braking * 0.45, "{id} did not slow");
         }
     }
 

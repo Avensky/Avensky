@@ -12,7 +12,27 @@ import { assetGateway } from "../../deploy/staging-assets/gateway.mjs";
 import { checkDependencies, reusableVerifiedObject, verifyObject, verifyStoredObject } from "../../deploy/staging-assets/verify-release.mjs";
 import { signedObjectReader, storageKey } from "../../deploy/staging-assets/object-store.mjs";
 
+import { addPiece, emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+
+import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";
+import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+
 const path = "/models/city/a, b.glb";
+
+test("staging scenery prefabs round-trip through an editor draft and all driving assets resolve", () => {
+  const release = stagingRelease();
+  assert.deepEqual(Object.fromEntries(["prop", "tree", "industrial"].map(kind =>
+    [kind, stagingScenery.filter(piece => piece.kind === kind).length])), { prop: 246, tree: 30, industrial: 1 });
+  assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, 277);
+  let draft = emptyLayout("harbor_loop");
+  for (const piece of stagingScenery) {
+    for (const url of piece.urls) assert.ok(release.assets[url], url);
+    draft = addPiece(draft, piece.id, [0, 0, 0], 0);
+  }
+  assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, 277);
+  assert.equal(stagingTestVehicles.length, 9);
+  assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
+});
 
 test("staging automatically includes all approved private hair and fitted wardrobe assets", () => {
   const release = stagingRelease();

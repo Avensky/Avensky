@@ -817,6 +817,44 @@ async fn five_by_five_roles_respect_configured_match_budget_and_results_cannot_b
     cleanup(s).await;
 }
 #[tokio::test]
+async fn a_staging_editor_map_draft_keeps_scenery_and_spawns_the_selected_test_vehicle() {
+    let s = alpha_server();
+    let (editor, _, _) = client(&s, "Staging Editor").await;
+    let (guest, _, _) = client(&s, "Ordinary Driver").await;
+    mode(&s, &editor, "editor", "brz").await;
+    mode(&s, &guest, "sandbox", "brz").await;
+    let mut doc: Value = serde_json::from_str(include_str!("../assets/blocks/road_precision_colliders.json")).unwrap();
+    let pieces: Vec<Value> = serde_json::from_str(include_str!("../../../frontend/src/worldBuilder/props/stagingScenery.json")).unwrap();
+    let mut instances = Vec::new();
+    for (index, kind) in ["prop", "tree", "industrial"].into_iter().enumerate() {
+        let piece = pieces.iter().find(|piece| piece["kind"] == kind && piece["parts"].as_array().is_some_and(|parts| !parts.is_empty())).unwrap();
+        instances.push(json!({
+            "id":format!("staging-test-{index}"),"piece":piece["id"],"name":piece["label"],
+            "position":[650.0 + index as f32 * 220.0,0.32,400.0],"size":piece["size"],
+            "yaw":35.0,"color":"#688898","locked":false,"solid":true,"parts":piece["parts"],
+        }));
+    }
+    let layout = doc["authored_layout"].as_object_mut().unwrap();
+    layout.get_mut("objects").unwrap().as_array_mut().unwrap().extend(instances);
+    let request = json!({"action":"editor_apply","test_vehicle":"stage-van","document":doc});
+    let old = s.runtime(&editor).await.unwrap();
+    assert!(s.apply_editor_document(&guest, &request, true).await.is_err());
+    assert!(s.apply_editor_document(&editor, &request, false).await.is_err());
+    assert!(Arc::ptr_eq(&old, &s.runtime(&editor).await.unwrap()));
+    s.apply_editor_document(&editor, &request, true).await.unwrap();
+    let runtime = s.runtime(&editor).await.unwrap();
+    assert!(!Arc::ptr_eq(&old, &runtime));
+    {
+        let world = runtime.lock().await;
+        assert_eq!(world.game.entities[&editor].vehicle_id.as_deref(), Some("stage-van"));
+        assert_eq!(world.physics.vehicles[&editor].config.mass, 2750.0);
+    }
+    let tune = s.handle(&editor, json!({"action":"editor_vehicle_get"})).await.unwrap();
+    assert_eq!(tune["vehicle"], "stage-van");
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn live_editor_only_swaps_its_own_world_and_rejects_an_invalid_draft() {
     let s = alpha_server();
     let (e, _, _) = client(&s, "Editor").await;

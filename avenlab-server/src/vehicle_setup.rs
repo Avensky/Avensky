@@ -118,6 +118,57 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     Some(c)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StagingTestVehicle {
+    id: String,
+    mass: f32,
+    max_speed: f32,
+    dimensions: [f32; 3],
+    origin_y: f32,
+    clearance: f32,
+    front_axle: f32,
+    rear_axle: f32,
+    front_track: f32,
+    rear_track: f32,
+    wheel_radius: f32,
+}
+
+static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
+    std::sync::LazyLock::new(|| serde_json::from_str(include_str!("assets/staging-test-vehicles.json"))
+        .expect("valid staging vehicle catalog"));
+
+/// The regular vehicle lookup intentionally excludes these World Editor prototypes.
+pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
+    let entry = STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id)?;
+    let [width, height, length] = entry.dimensions;
+    let light = entry.mass < 2000.0;
+    let mut config = if light { GT86 } else { SIERRA };
+    config.mass = entry.mass;
+    config.max_speed = entry.max_speed;
+    config.engine_force = entry.mass * if light { 5.5 } else { 3.1 };
+    config.brake_force = entry.mass * 8.4;
+    config.front_axle_z = entry.front_axle;
+    config.rear_axle_z = entry.rear_axle;
+    config.front_track_width = entry.front_track;
+    config.rear_track_width = entry.rear_track;
+    config.wheel_radius = entry.wheel_radius;
+    config.chassis_half_extents = [width * 0.46, (height - entry.clearance) * 0.50, length * 0.49];
+    config.chassis_com_offset = [0.0; 3];
+    config.center_of_mass_height = if light { entry.origin_y * 0.8 } else { entry.origin_y * 0.85 };
+    config.wheel_y = config.wheel_radius + config.suspension_rest_length
+        + config.suspension_max_length - config.suspension_sag - entry.origin_y;
+    config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
+    config.ackermann = 0.8;
+    config.resources.utility = false;
+    config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
+    Some(config)
+}
+
+pub(crate) fn staging_tests_enabled() -> bool {
+    matches!(std::env::var("AVENLAB_ENV").as_deref(), Ok("staging" | "test"))
+}
+
 // =============================================================================
 // VEHICLE REGISTRATION
 // =============================================================================
