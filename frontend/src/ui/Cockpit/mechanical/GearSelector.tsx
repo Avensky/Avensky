@@ -1,8 +1,7 @@
 import {manualShiftPattern,manualShiftGate} from './shiftPattern';
-import {useMemo} from 'react';
 /** H/automatic selector visuals and drag intent. Rust chooses/gates actual gears;
  * slot geometry and routed knob motion live in geometry.ts. */
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type PointerEvent } from "react";
 import { selectDriveGear } from "../../../controls/drivetrainActions";
 import { usePreferencesStore } from "../../../store/preferences/preferencesStore";
 import { inNeutralLane, shiftKnobRoute } from "./geometry";
@@ -55,7 +54,7 @@ export function GearSelector({
       knob.current.style.top = `${position.y}%`;
     }
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = knob.current;
     if (!node || drag.current) return;
     const from = shown.current;
@@ -67,10 +66,12 @@ export function GearSelector({
       node.animate &&
       (from.x !== position.x || from.y !== position.y)
     ) {
-      const rect = gate.current!.getBoundingClientRect();
+      // Start before paint, using the same inner box as the percentage slots.
+      // The border and any outer HUD scaling must not add travel to the stick.
+      const { clientWidth, clientHeight } = gate.current!;
       animation.current = node.animate(
         shiftKnobRoute(from, position, automatic).map((point) => ({
-          transform: `translate(-50%, -50%) translate(${((point.x - position.x) * rect.width) / 100}px, ${((point.y - position.y) * rect.height) / 100}px)`,
+          transform: `translate(-50%, -50%) translate(${((point.x - position.x) * clientWidth) / 100}px, ${((point.y - position.y) * clientHeight) / 100}px)`,
         })),
         { duration: 260, easing: "ease-in-out" },
       );

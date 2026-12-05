@@ -59,6 +59,9 @@ export function cockpitWardrobe(driver: Object3D) {
     driver.traverse(mesh => {
       if (!(mesh instanceof Mesh)) return;
       const piece = mesh.userData.clothingPiece;
+      // Vesper's shoes share the MAT_ClothLower name with both skirts.
+      // Keep the boots on their bones when the left foot reaches the outer tread.
+      if (piece === "shoes" || mesh.name.startsWith("CLOTH_FEET")) return;
       const sleeve = mesh.name === "CLOTH_ARMS_SLEEVES" || piece === "sleeves";
       const skirt = piece === "skirt" || piece === "underskirt";
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];

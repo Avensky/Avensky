@@ -26,11 +26,23 @@ behind the top of the steering wheel. The revised dial groups speed and gear
 above the hub, leaves the outer RPM graduations clear and retains the clock,
 fuel, temperature, warning lights, center vents and three separate pods.
 
-[Manual mode](ROAD_GEARING.md) is optional. On the local first-person BRZ,
-the right hand follows the knob across neutral. The boot flexes without
-moving the rest of the console. The left foot presses the clutch and the
-right foot eases off the gas or moves to the brake. In manual, hard braking
-and crawling also animate the clutch. Automatic hides the clutch.
+[Manual mode](ROAD_GEARING.md) is optional. The BRZ and FR-S use the
+same six-speed H pattern with automatic shift assistance or manual input.
+The local driver follows the confirmed ratio. On a change the driver lifts
+off the gas and moves the left shoe from the footrest onto the clutch.
+The pedal reaches full travel before the stick leaves its slot. On a
+cross-column change, it takes 110 ms to cross neutral and the next gear
+engages at 480 ms. A straight change takes 370 ms. The clutch rises before
+the foot moves back to the rest. Hard braking and low speed in gear also
+engage the clutch. A brief brake input survives the approach to the pedal.
+
+The garage separates the knob and handbrake release mechanism so each can
+be selected in the preview. The live cockpit leaves both groups of
+triangles in `Mesh117_black1_0` for the driver animation. Splitting them
+there used to leave the knob and button stationary even as the outer grip
+moved. The lever test checks the indexed triangles after both preparation
+paths. The release button travels with the grip and the console ledge
+below it stays fixed.
 
 In both modes the right hand starts on the knob as soon as the local
 driver receives live controls. It stays on the knob through steering,
@@ -56,12 +68,14 @@ The accelerator is fitted at 60% scale to clear the carpet. Silver backing
 and dark rubber grips use a single generated 32 × 32 mask. Models without
 the verified mesh retain the simple pedal rig. No new vehicle asset is needed.
 
-With `AVENSKY_BRZ_GLB` set to the detailed car, run
-`node --test tests/brz-pedal-geometry.test.mjs tests/driver-shift.test.mjs`
-from `frontend`. The contact test checks two skeletons at five pressures on
-each plate, with a 12 mm sole offset and 1 mm tolerance. The lifecycle test
-also covers late model arrival, replacement, camera exit and automatic mode.
-These checks leave individual shoe and wardrobe fits for separate review.
+Set `AVENSKY_BRZ_GLB` to the detailed car and `AVENSKY_HERO_GLB` to the
+Vesper portrait GLB. From `frontend`, run
+`node --test tests/brz-pedal-geometry.test.mjs tests/brz-lever-hardware.test.mjs tests/driver-shift.test.mjs`.
+The tests check both skeletons, the installed shoe against the carpet and
+treads, and the return to the fixed rest. They also cover interrupted
+shifts, a change while leaning on the window, late model arrival,
+replacement and camera exit. Vesper's shop-crew shoe clears the floor
+by about 6 mm at rest. Other footwear needs separate fit checks.
 
 The stock 301 mm wheel did not frame the whole cluster at any measured lift.
 The BRZ driver view uses a 361 mm wheel, 30 mm nearer the seat, with a default

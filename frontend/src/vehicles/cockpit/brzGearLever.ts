@@ -30,6 +30,9 @@ function prepareLeverGeometry(root: Object3D, mesh: Mesh) {
       shifter.slots.push(i);
       shifter.weights.push(Math.min(1, (point.y - pivot.y) / .033));
     } else if (point.y > .442 && Math.abs(point.x - hinge.x) <= .029 && point.z > -.101 && point.z < .218) {
+      // Beyond the boot, the grip and its button start at 484 mm. The
+      // 446–449 mm ledge directly below them belongs to the fixed tunnel.
+      if (point.z > .070 && point.y < .477) continue;
       cable.slots.push(i);
       cable.weights.push(Math.min(1, (point.y - .442) / .035));
     }

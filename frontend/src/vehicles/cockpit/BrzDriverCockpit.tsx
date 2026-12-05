@@ -48,7 +48,8 @@ function prepareCockpit(model: Object3D, player: string) {
   const steering = prepareBrzSteering(model);
   const instruments = prepareBrzInstruments(model);
   const column = prepareBrzColumnTargets(model);
-  const hardware = prepareBrzHardware(model as Group);
+  // Keep both lever assemblies in the tunnel mesh animated by the local driver.
+  const hardware = prepareBrzHardware(model as Group, { splitLevers: false });
   const gauges = prepareRacingGauges(model);
   const console = prepareNativeConsole(model);
   const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces, console?.face);

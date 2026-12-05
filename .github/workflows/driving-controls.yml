@@ -117,6 +117,7 @@ on:
       - "frontend/tests/driver-view-batches.test.mjs"
       - "frontend/tests/brz-pedal-geometry.test.mjs"
       - "frontend/tests/driver-shift.test.mjs"
+      - "frontend/tests/brz-lever-hardware.test.mjs"
       - "frontend/tests/brz-center-stack.test.mjs"
       - "frontend/tests/brz-doors.test.mjs"
       - "frontend/tests/brz-gauge-clearance.test.mjs"
@@ -199,6 +200,7 @@ jobs:
           tests/driver-view-batches.test.mjs
           tests/brz-pedal-geometry.test.mjs
           tests/driver-shift.test.mjs
+          tests/brz-lever-hardware.test.mjs
           tests/brz-center-stack.test.mjs
           tests/brz-doors.test.mjs
           tests/brz-gauge-clearance.test.mjs

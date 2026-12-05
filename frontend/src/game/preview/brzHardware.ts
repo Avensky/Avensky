@@ -22,7 +22,7 @@ export type BrzHoodProp = {
   place(amount: number): void;
 };
 
-export function prepareBrzHardware(root: Group) {
+export function prepareBrzHardware(root: Group, { splitLevers = true } = {}) {
   const assemblies: NonNullable<ReturnType<typeof splitVehicleAssembly>>[] = [];
   const localPoint = (source: Mesh, point: readonly [number, number, number]) =>
     root.worldToLocal(source.localToWorld(new Vector3(...point)));
@@ -96,8 +96,13 @@ export function prepareBrzHardware(root: Group) {
     [-.364731, .816511, -.854375], [.160885, .812880, -.898458], MathUtils.degToRad(-80));
   const rightWipe = wipe(right, [-.069299, .793276, -.604906],
     [.226249, .805533, -.902343], [.674086, .813133, -.725336], -.86);
-  split(PARKING_BRAKE, "brz-parking-brake", [-.081, .446, .052]);
-  split(SHIFT_KNOB, "brz-shift-knob", [-.002, .54, -.255]);
+  // The garage needs separately selectable parts. In the driver's car the
+  // lever animator owns Mesh117, including its release button and shift cap.
+  // Splitting those triangles here would leave static copies over both boots.
+  if (splitLevers) {
+    split(PARKING_BRAKE, "brz-parking-brake", [-.081, .446, .052]);
+    split(SHIFT_KNOB, "brz-shift-knob", [-.002, .54, -.255]);
+  }
   return {
     objects: assemblies.map(item => item.root),
     prop,

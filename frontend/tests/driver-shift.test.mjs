@@ -8,38 +8,65 @@ import { createDriverShift } from '../src/vehicles/drivers/driverShift.ts';
 
 const input = { gear: 2, throttle: 1, brake: 0, delta: .05, automatic: false, reducedMotion: false };
 
-test('a manual stroke unloads the gas, passes through neutral and feeds gas back as the clutch comes up', () => {
-  for (const hz of [30, 60, 120]) {
+test('automatic assist and manual shifts cross the H with clutch down, then return the foot to its rest', () => {
+  const slots = new Map([[-1,[1.85,1]], [0,[0,0]], [1,[1,1]], [2,[1,-1]], [3,[0,1]], [4,[0,-1]], [5,[-1,1]], [6,[-1,-1]]]);
+  for (const automatic of [false,true]) for (const hz of [15,30,60,120]) {
     const shift = createDriverShift();
-    const second = shift(input);
-    assert.deepEqual([second.left, second.forward, second.reach, second.throttle], [1, -1, 1, 1]);
-    const sample = () => shift({ ...input, gear: 3, delta: 1 / hz });
-    const step = () => { for (let i = 0; i < hz / 10; ++i) sample(); };
-    step();
-    assert.equal(second.clutch, 1);
-    assert.equal(second.throttle, 0);
-    assert.equal(second.forward, -1);
-    step();
-    assert.equal(second.forward, 0);
-    assert.equal(second.reach, 1);
-    assert(second.left > 0 && second.left < 1);
-    step();
-    assert.equal(second.left, 0);
-    assert.equal(second.forward, 1);
-    assert(second.clutch > 0 && second.clutch < 1 && second.throttle > 0 && second.throttle < 1);
-    step(); step();
-    assert.deepEqual([second.clutch, second.reach, second.throttle], [0, 1, 1]);
+    const sample = gear => shift({...input, automatic, gear, speedKph: 42, delta: 1 / hz});
+    let pose = sample(2);
+    assert.deepEqual([pose.left, pose.forward, pose.reach, pose.clutchReach, pose.clutch], [1,-1,1,0,0]);
+    for (const gear of [3,4,5,6,3,2,1,0,-1,1]) {
+      const [x,z] = slots.get(gear), start = pose.left;
+      let lifted = false, pressed = false, crossed = false, released = false;
+      for (let i = 0; i < hz; i++) {
+        pose = sample(gear);
+        assert.equal(pose.reach, 1);
+        if (pose.clutchReach > 0 && pose.clutchReach < 1) {
+          assert.equal(pose.clutch, 0, 'no pedal travel while the foot moves sideways');
+          if (!pressed) lifted = true;
+          else released = true;
+        }
+        if (pose.clutch === 1) pressed = true;
+        if (pose.left !== start && pose.left !== x) {
+          assert.equal(pose.forward, 0, 'never cut diagonally through a gear');
+          assert.equal(pose.clutch, 1);
+          assert.equal(pose.throttle, 0);
+          crossed = true;
+        }
+        if (pose.forward !== 0 && Math.abs(pose.forward) < 1) {
+          assert.equal(pose.clutch, 1, 'keep clutch down through engagement');
+          assert.equal(pose.throttle, 0);
+        }
+      }
+      assert(lifted && pressed && released);
+      if (start !== x) assert(crossed, 'visible cross-gate frame at ' + hz + ' Hz');
+      assert.deepEqual([pose.left,pose.forward,pose.clutchReach,pose.clutch,pose.throttle], [x,z,0,0,1]);
+    }
   }
 });
 
-test('automatic, stale and reduced motion states cancel the stroke, and braking has priority', () => {
+test('a new ratio during a shift restarts from the moving knob without a diagonal shortcut', () => {
+  const shift = createDriverShift();
+  const sample = (gear, delta = .05) => shift({...input, gear, delta, automatic:true});
+  sample(2);
+  for (let i = 0; i < 6; i++) sample(3);
+  const before = {...sample(3,0)};
+  assert(before.left > 0 && before.left < 1 && before.forward === 0);
+  assert.deepEqual(sample(5,0),before);
+  for (let i = 0; i < 12; i++) {
+    const pose = sample(5);
+    if (pose.left !== -1) assert.equal(pose.forward,0);
+  }
+  const end = sample(5);
+  assert.deepEqual([end.left,end.forward],[-1,1]);
+});
+
+test('mode changes alone do not start a shift, and stale or reduced motion bypasses the stroke', () => {
   const shift = createDriverShift();
   const sample = (override = {}) => shift({ ...input, ...override });
   sample();
-  assert(sample({gear: 3}).reach > 0);
-  const auto = sample({gear: 4, automatic: true});
-  assert.deepEqual([auto.left, auto.forward, auto.reach], [0, 0, 1]);
-  assert.equal(sample({gear: 5, automatic: true}).clutch, 0);
+  const auto = sample({automatic: true});
+  assert.deepEqual([auto.left, auto.forward, auto.reach, auto.clutchReach], [1,-1,1,0]);
   const reverse = sample({gear: -1, reducedMotion: true});
   assert(reverse.left > 1 && reverse.forward === 1 && reverse.reach === 1);
   const neutral = sample({gear: 0, reducedMotion: true});
@@ -49,9 +76,12 @@ test('automatic, stale and reduced motion states cancel the stroke, and braking 
   assert.equal(sample({brake: .7}).brake, .7);
   assert.equal(shift().reach, 0);
   assert.equal(sample({gear: 1}).reach, 1);
-  assert.equal(sample({gear: null}).clutch, 0);
+  for (const gear of [null, NaN, 7, -2, 1.5]) {
+    const stale = sample({gear});
+    assert.deepEqual([stale.clutch, stale.clutchReach, stale.left, stale.forward], [0,0,0,0]);
+  }
   assert.equal(sample({gear: 1, automatic: true, throttle: -1, delta: .1}).brake, 1);
-  assert.equal(sample({gear: -1, automatic: true, throttle: -1, delta: .1}).throttle, 1);
+  assert.equal(sample({gear: -1, automatic: true, throttle: -1, delta: .1, reducedMotion: true}).throttle, 1);
 });
 
 test('the right hand starts on the knob and stays there through turns, braking and console looks', () => {
@@ -116,7 +146,6 @@ test('open-window cruising leaves one hand steering at every transition and yiel
   for (const hz of [30, 60, 120]) for (const automatic of [false, true]) {
     const drive = { ...input, speedKph: 40, delta: 1 / hz, automatic };
     for (const event of ['steer', 'brake', 'handbrake', 'slow', 'close', 'shift', 'stale', 'reduced']) {
-      if (automatic && event === 'shift') continue;
       const shift = createDriverShift();
       for (let i = 0; i < 3 * hz; i++) {
         const pose = shift(drive, 0, true);
@@ -151,23 +180,28 @@ test('open-window cruising leaves one hand steering at every transition and yiel
   }
 });
 
-test('hard stops, low-speed release and throttle take-up move only the assisted manual clutch', () => {
-  for (const gear of [1, 2, -1]) {
+test('hard stops, short brake pulses, crawl and throttle take-up work in either mode', () => {
+  for (const automatic of [false,true]) for (const gear of [1, 2, -1]) {
     const shift = createDriverShift();
-    const frame = (extra) => shift({ ...input, gear, throttle: 0, speedKph: 35, delta: .1, ...extra });
-    assert.equal(frame().clutch, 0);
-    const hard = frame({ brake: 1 });
-    assert.deepEqual([hard.clutch, hard.brake, hard.throttle], [1, 1, 0]);
-    assert.equal(frame({ speedKph: 2 }).clutch, 1);
-    const launch = frame({ speedKph: 2, throttle: gear < 0 ? -.9 : .9 });
-    assert(launch.clutch > 0 && launch.clutch < 1 && launch.throttle > 0);
-    for (let i = 0; i < 4; i++) frame();
-    assert.equal(frame().clutch, 0);
-    assert.equal(frame({ gear: 0, speedKph: 0 }).clutch, 1, 'shift to neutral');
-    for (let i = 0; i < 5; i++) frame({ gear: 0, speedKph: 0 });
-    assert.equal(frame({ gear: 0, speedKph: 0 }).clutch, 0, 'neutral needs no continued pedal pressure');
-    assert.equal(frame({ brake: 1, speedKph: 0, automatic: true }).clutch, 0);
-    assert.equal(frame({ speedKph: NaN, throttle: NaN }).clutch, 0);
+    const frame = (extra) => shift({ ...input, automatic, gear, throttle: 0, speedKph: 35, delta: .05, ...extra });
+    assert.equal(frame().clutchReach, 0);
+    assert.equal(frame({brake:.3}).clutchReach, 0);
+    const hard = frame({brake:1});
+    assert(hard.clutchReach > 0 && hard.clutchReach < 1);
+    for (let i = 0; i < 3; i++) frame();
+    assert.equal(hard.clutch,1,'even a brief hard stop reaches the clutch');
+    for (let i = 0; i < 12; i++) frame();
+    assert.equal(hard.clutchReach,0);
+    for (let i = 0; i < 5; i++) frame({brake:1});
+    assert.deepEqual([hard.clutch,hard.brake,hard.throttle],[1,1,0]);
+    for (let i = 0; i < 6; i++) frame({speedKph:2});
+    assert.equal(hard.clutch,1);
+    for (let i = 0; i < 4; i++) frame({speedKph:2,throttle:gear < 0 ? -.9 : .9});
+    assert(hard.clutch > 0 && hard.clutch < 1 && hard.throttle > 0);
+    for (let i = 0; i < 20; i++) frame({gear:0,speedKph:0});
+    assert.equal(hard.clutchReach, 0, 'neutral needs no continued pedal pressure');
+    assert.equal(frame({gear:0,brake:1,speedKph:0}).clutch, 0);
+    assert.equal(frame({gear:null,speedKph:NaN,throttle:NaN}).clutch, 0);
   }
 });
 
@@ -390,7 +424,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const head = point('head');
       const update = (override = {}, steer = .45) => seat.update(true, steer, { ...input, ...override });
       update({automatic: true});
-      const autoKnob = moveBrzGearLever(sex, 0, 0).clone().add(new Vector3(0, .040, -.016));
+      const autoKnob = moveBrzGearLever(sex, 1, -1).clone().add(new Vector3(0, .040, -.016));
       assert(point('middle_01_r').distanceTo(autoKnob) < .015, 'the very first live frame clears the radio');
       // The actor can arrive before the detailed car. Repeating an identical
       // frame must still exchange the fallback plates for the installed set.
@@ -404,29 +438,31 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert.equal(fallback.parent, null);
       if (stock) assert.equal(stock.geometry.index.count, 64 * 3, 'only the footrest is static');
       const pedal = name => pedals.getObjectByName('garage-pedal-' + name);
-      const distance = (side, name) => {
+      const assertContact = name => {
+        const side = name === 'clutch' ? 'l' : 'r';
         const face = pedal(name).children[1];
         if (stock) assert.equal(face.name, 'brz-pedal-' + name);
         const contact = stock ? new Vector3() : new Vector3(0, 0, -.01);
         if (stock && name === 'throttle') contact.set(0, -.040, -.0155);
-        return point('ball_' + side).distanceTo(frame.worldToLocal(face.localToWorld(contact)));
+        const distance = point('ball_' + side).distanceTo(frame.worldToLocal(face.localToWorld(contact)));
+        assert(distance > .065 && distance < .10, sex + ' ball behind ' + name + ' tread ' + distance);
       };
-      assert.equal(mesh.geometry, source);
-      assert(!pedal('clutch').visible && pedal('throttle').rotation.x > .30);
-      assert(distance('r', 'throttle') < .048, sex + ' gas ' + distance('r', 'throttle'));
+      assert.notEqual(mesh.geometry, source);
+      assert(pedal('clutch').visible && pedal('throttle').rotation.x > .30);
+      assertContact('throttle');
       update({brake: 1, delta: .1});
       assert(pedal('clutch').visible && pedal('brake').rotation.x < -.36);
-      assert(distance('r', 'brake') < .048, sex + ' brake ' + distance('r', 'brake'));
+      assertContact('brake');
       assert.notEqual(mesh.geometry, source);
       const knob = moveBrzGearLever(sex, 1, -1);
-      for (const steer of [.35, .4, .45, .5, .55, .6]) {
+      for (const steer of [.35, .4, .45, .5, .55, .6, .6, .6, .6, .6]) {
         frame.rotation.y += .1;
         update({gear: 3}, steer);
         if (steer < .45) continue;
         const error = point('middle_01_r').distanceTo(knob.clone().add(new Vector3(0, .040, -.016)));
         assert(error < .015, sex + ' lever ' + error);
         assert(Math.abs(standOff(point('middle_01_l'), rim, brz.radius) - .036) < .002);
-        assert(distance('l', 'clutch') < .048, sex + ' clutch ' + distance('l', 'clutch'));
+        assertContact('clutch');
         assert(point('head').distanceTo(head) < .0001);
       }
       // Validate actual rendered vertices, including the GLB's interleaved
@@ -448,7 +484,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       assert(button.every(i => vertex(mesh.geometry, i).y - vertex(source, i).y > .093), 'lever button moves up');
       assert(cap.every((i, j) => vertex(mesh.geometry, i).equals(gearBefore[j])), 'cable leaves gear knob alone');
       assert(Math.abs(standOff(point('middle_01_l'), raised, radius - .036) - .036) < .002);
-      assert(distance('l', 'clutch') < .048);
+      assertContact('clutch');
       assert.equal(pedal('clutch').rotation.x, -.4);
       for (let i = 0; i < 12; i++) update({gear: 3, brake: 1, speedKph: 45}, 0);
       assert(button.every(i => vertex(mesh.geometry, i).equals(vertex(source, i))), 'handbrake returns');
@@ -457,7 +493,7 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
       const capGrip = knob.clone().add(new Vector3(0, .040, -.016));
       assert(Math.abs(point('middle_01_l').distanceTo(raised) - radius) < .002);
       assert(point('middle_01_r').distanceTo(capGrip) < .015, 'right hand returns directly to the knob');
-      assert(distance('l', 'clutch') < .048 && distance('r', 'brake') < .048);
+      assertContact('clutch'); assertContact('brake');
       // The left hand can ease down for the door. A console look no longer
       // brings the right arm up from the shift knob.
       for (const [side, x] of [['l', .76], ['r', -.54]]) {
@@ -511,15 +547,13 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
         }
       }
       assert(hand.quaternion.angleTo(straight) < .001, 'return to the same steering grip');
-      // Exercise all six manual gates and the stationary automatic lever.
+      // Exercise all six confirmed gates in both modes.
       // Verify actual skeleton contact during all three holds, including the
       // far forward position where the shorter driver's reach is limited.
-      for (const ratio of [1, 2, 3, 4, 5, 6, 0]) {
-        const automatic = ratio === 0;
-        const drive = { gear: ratio || 2, automatic, speedKph: 53, delta: .1 };
+      for (const automatic of [false, true]) for (const ratio of [1, 2, 3, 4, 5, 6]) {
+        const drive = { gear: ratio, automatic, speedKph: 53, delta: .1 };
         for (let i = 0; i < 7; ++i) update({ ...drive, brake: 1 }, 0);
-        const center = moveBrzGearLever(sex, automatic ? 0 : 1 - Math.floor((ratio - 1) / 2),
-          automatic ? 0 : ratio % 2 ? 1 : -1).clone();
+        const center = moveBrzGearLever(sex, 1 - Math.floor((ratio - 1) / 2), ratio % 2 ? 1 : -1).clone();
         const wrists = [];
         for (let i = 1; i <= 170; ++i) {
           update(drive, 0);

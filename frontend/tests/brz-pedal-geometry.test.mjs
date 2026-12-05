@@ -22,7 +22,7 @@ test("missing or unrelated footwells do not claim pedal hardware", () => {
 
 const file = process.env.AVENSKY_BRZ_GLB;
 test("installed BRZ preserves every pedal triangle, tread contact and fixed footrest on both vehicle roots",
-  { skip: !file && "Set AVENSKY_BRZ_GLB to inspect the original footwell." }, async () => {
+  { skip: !file && "Set AVENSKY_BRZ_GLB to inspect the original footwell." }, async t => {
     const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
     const { scene } = await loadVehicleGeometry(new Uint8Array(await readFile(file)));
     const car = scene.getObjectByName("VEHICLE_ROOT");
@@ -103,7 +103,7 @@ test("installed BRZ preserves every pedal triangle, tread contact and fixed foot
       assert.deepEqual(original.index.array, indices);
     }
 
-    await checkSoleContacts(car);
+    await checkSoleContacts(car, t);
     assert.equal(donor.geometry, original);
 
     // A re-export may retain counts but move a group or weld two plates.
@@ -119,8 +119,8 @@ test("installed BRZ preserves every pedal triangle, tread contact and fixed foot
   });
 
 // Measure contact against the rendered triangle positions, independently of
-// the lever targets. Both fixture skeletons use the default 12 mm shoe sole.
-async function checkSoleContacts(car) {
+// the lever targets. Both boots meet the pads at their leading sole.
+async function checkSoleContacts(car, t) {
   const vite = await createServer({ appType: "custom", logLevel: "error",
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] } });
@@ -152,8 +152,13 @@ async function checkSoleContacts(car) {
             const amount = pad.parent.rotation.x / travel;
             assert.ok(amount > last && (level < 1 || Math.abs(amount - 1) < .00001));
             last = amount;
-            const pitch = amount * (name === "throttle" ? .13 : .12);
-            sole.set(0, -.012, 0).applyAxisAngle(axis, pitch).applyQuaternion(frame.quaternion);
+            if (name === "clutch" && !amount) {
+              const resting = frame.worldToLocal(ball.getWorldPosition(vertex));
+              assert.ok(resting.x > .55 && resting.z > .70, sex + " returns to the fixed left tread");
+              continue;
+            }
+            const pitch = name === "throttle" ? -.19 + .08 * amount : -.29 + .10 * amount;
+            sole.set(0, -.038, .077).applyAxisAngle(axis, pitch).applyQuaternion(frame.quaternion);
             sole.add(ball.getWorldPosition(vertex));
             const { index, attributes: { position } } = pad.geometry;
             let distance = Infinity, bottom = Infinity;
@@ -171,5 +176,90 @@ async function checkSoleContacts(car) {
         }
       } finally { seat.stop(); release(); }
     }
+    const heroFile = process.env.AVENSKY_HERO_GLB;
+    await t.test("installed shoes clear the carpet and meet the footrest and all three moving treads", {
+      skip: !heroFile && "Set AVENSKY_HERO_GLB to inspect the driver's actual soles.",
+    }, async () => {
+      const { loadVehicleGeometry } = await import("../scripts/load-vehicle-geometry.mjs");
+      const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule("/src/game/characters/villagerModel.ts");
+      const { characterLook } = await vite.ssrLoadModule("/src/game/characters/characterCatalog.ts");
+      const model = await loadVehicleGeometry(new Uint8Array(await readFile(heroFile)));
+      const hero = prepareVillager(model.scene, { female: true, animateFace: true });
+      const frame = new Group(), player = "shoe-contact";
+      let seat, release;
+      try {
+        applyVillagerLook(hero, characterLook({ id: "mara-vega", outfit: "shop-crew" }));
+        frame.add(hero.root);
+        seat = prepareLocalHeroSeat(hero.root, "brz", undefined, player);
+        release = bindBrzPedalSource(player, car);
+        const shoe = hero.root.getObjectByName("CLOTH_FEET_SHOES");
+        const rest = car.getObjectByName(BRZ_PEDAL_MESH);
+        const carpet = car.getObjectByName("Mesh118_black1_0");
+        const down = new Vector3(0, -1, 0).transformDirection(car.matrixWorld);
+        const ray = new Raycaster(car.localToWorld(new Vector3(.55, .25, .55)), down);
+        const floor = car.worldToLocal(ray.intersectObject(carpet, false)[0].point).y;
+        assert.ok(Math.abs(floor - .163) < .001);
+        const toe = new Vector3(), closest = new Vector3();
+        const input = { automatic: true, reducedMotion: false, gear: 2, throttle: 0, brake: 0, speedKph: 50, delta: 1 / 60 };
+        const step = () => { seat.update(true, 0, input); frame.updateMatrixWorld(true); };
+        step();
+        const clutch = frame.getObjectByName("brz-pedal-clutch");
+        const gas = frame.getObjectByName("brz-pedal-throttle");
+        const brake = frame.getObjectByName("brz-pedal-brake");
+        // Use the skinned shoe and the triangles themselves, independently
+        // of the joint offsets and solver targets used by the fixture above.
+        function check(pad, contact = true) {
+          const left = pad === rest || pad === clutch;
+          const { attributes: { position }, index } = pad.geometry;
+          const triangles = [];
+          for (let i = 0; i < index.count; i += 3) {
+            const face = new Triangle().setFromAttributeAndIndices(position, index.getX(i), index.getX(i+1), index.getX(i+2));
+            for (const point of [face.a, face.b, face.c]) point.applyMatrix4(pad === rest ? rest.matrix : pad.matrixWorld);
+            triangles.push(face);
+          }
+          let lowest = Infinity, gap = Infinity, forward = -Infinity;
+          for (let i = 0; i < shoe.geometry.attributes.position.count; i++) {
+            shoe.getVertexPosition(i, toe).applyMatrix4(shoe.matrixWorld);
+            if ((toe.x > .41) !== left) continue;
+            lowest = Math.min(lowest, toe.y);
+            if (!contact || toe.z < .55) continue;
+            forward = Math.max(forward, toe.z);
+            for (const face of triangles) gap = Math.min(gap, face.closestPointToPoint(toe, closest).distanceTo(toe));
+          }
+          assert.ok(Number.isFinite(lowest) && lowest > floor, "shoe stays above the carpet");
+          if (pad === rest) assert.ok(lowest - floor < .012, "heel settles near the floor");
+          if (contact) {
+            assert.ok(gap < .002, pad.name + " tread gap in mm " + gap * 1000);
+            // Intersection alone also reports zero gap when the shoe passes
+            // through a tread. Its tip must stop at the front contact plane.
+            const center = pad === rest ? new Vector3(.577, .248, .803)
+              : pad.localToWorld(pad === gas ? new Vector3(0, -.040, -.0155) : new Vector3());
+            assert.ok(Math.abs(forward - center.z) < .004, pad.name + " toe passes through tread");
+          }
+        }
+        check(rest);
+        for (const throttle of [0, .25, .5, .75, 1, 0]) {
+          input.throttle = throttle;
+          step();
+          check(gas);
+        }
+        for (const event of [{ gear: 3 }, { brake: 1, automatic: false }]) {
+          Object.assign(input, event);
+          let full = false;
+          for (let i = 0; i < 18; i++) {
+            step();
+            check(clutch, clutch.parent.rotation.x < 0);
+            if (event.brake) check(brake, i >= 5);
+            full ||= clutch.parent.rotation.x < -.39;
+          }
+          assert.ok(full, "both shifting and hard braking press the clutch");
+          input.brake = 0;
+          for (let i = 0; i < 45; i++) step();
+          assert.equal(Math.abs(clutch.parent.rotation.x), 0);
+          check(rest);
+          check(gas);
+        }
+      } finally { seat?.stop(); release?.(); hero.dispose(); }
+    });
   } finally { await vite.close(); }
 }
