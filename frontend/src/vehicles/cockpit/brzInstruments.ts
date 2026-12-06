@@ -1,6 +1,6 @@
 import { Float32BufferAttribute, Mesh, Vector3, type Object3D } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
-import { brzDisplayMaterial } from "./brzDisplayMaterial";
+import { telemetryDisplay, type DisplayCapability } from "./brzDisplayMaterial";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { ClusterFlags } from "../../store/telemetry/clusterMasks";
 import { ResourceFlags } from "../../store/telemetry/resourceMasks";
@@ -204,7 +204,7 @@ function drivingReadings(ctx: Context, data: {
 /** Replace only the authored gauge face, retaining its real geometry and trim.
  * UVs are measured from that face, so the dials remain attached through camera,
  * chassis and alignment changes. */
-export function prepareBrzInstruments(root: Object3D) {
+export function prepareBrzInstruments(root: Object3D, capability?: DisplayCapability) {
   const mesh = root.getObjectByName("Mesh127__Color_A08_5_0");
   if (!(mesh instanceof Mesh) || mesh.geometry.getAttribute("position").count !== 144) return;
   const canvas = document.createElement("canvas");
@@ -228,7 +228,8 @@ export function prepareBrzInstruments(root: Object3D) {
     uv[i * 2 + 1] = (positions.getY(i) - min.y) / (max.y - min.y);
   }
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-  const { texture, material } = brzDisplayMaterial(canvas);
+  const display = telemetryDisplay(canvas, ctx, capability);
+  const { material } = display;
   const z = (min.z + max.z) / 2;
   const corners = [
     new Vector3(min.x, max.y, z), new Vector3(max.x, max.y, z),
@@ -243,10 +244,10 @@ export function prepareBrzInstruments(root: Object3D) {
   const plate = document.createElement("canvas");
   plate.width = WIDTH; plate.height = HEIGHT;
   const backing = plate.getContext("2d");
-  let previousScales = "", previous = "", disposed = false, lastMinute = -1, clock = "";
+  let previousScales = "", disposed = false, lastMinute = -1, clock = "";
 
   return {
-    face: { canvas, corners, material, bounds },
+    face: { get canvas() { return display.canvas; }, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
       compact?: boolean;
       units: "mph" | "kmh"; brightness: number; highContrast: boolean;
@@ -286,11 +287,11 @@ export function prepareBrzInstruments(root: Object3D) {
       // moves between integer readings. All other analog inputs stay precise.
       const key = [scales, on, live, compact ? value : speed, rpm, gear, mode, sport, minute, door,
         door ? undefined : trip, fuel, temp, flags, turn, absOff, tracOff, on ? options.units : undefined].join("/");
-      if (key === previous) return;
-      previous = key;
+      const ctx = display.paint(live, key);
+      if (!ctx) return;
 
       // The printed face is static. Telemetry only repaints the moving parts
-      // and readouts, using a single texture and the existing mesh draw.
+      // and readouts on the existing mesh.
       if (!backing || scales !== previousScales) {
         if (compact) drivingPlate(backing ?? ctx, maxRpm, redline);
         else paintScales(backing ?? ctx, maxSpeed, maxRpm, redline, heat);
@@ -356,7 +357,6 @@ export function prepareBrzInstruments(root: Object3D) {
       view(ctx, "rpm");
       if (turn & VehicleFlags.BLINKER_LEFT) text(ctx, "◀", 6, 33, 19, "#76e892");
       if (turn & VehicleFlags.BLINKER_RIGHT) text(ctx, "▶", 194, 33, 19, "#76e892");
-      texture.needsUpdate = true;
     },
     dispose() {
       if (disposed) return;
@@ -364,8 +364,8 @@ export function prepareBrzInstruments(root: Object3D) {
       mesh.geometry = sourceGeometry; mesh.material = sourceMaterial;
       if (sourceDynamic === undefined) delete mesh.userData.dynamic;
       else mesh.userData.dynamic = sourceDynamic;
-      geometry.dispose(); material.dispose(); texture.dispose();
-      canvas.width = canvas.height = plate.width = plate.height = 1;
+      geometry.dispose(); material.dispose(); display.dispose();
+      plate.width = plate.height = 1;
     },
   };
 }

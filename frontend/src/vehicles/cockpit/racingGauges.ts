@@ -2,12 +2,12 @@ import {
   BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
   Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, TorusGeometry, Vector3,
-  type CanvasTexture, type Frustum, type Material, type Object3D,
+  type Frustum, type Material, type Object3D,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
 import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
-import { brzDisplayMaterial } from "./brzDisplayMaterial";
+import { telemetryDisplay, type DisplayCapability } from "./brzDisplayMaterial";
 
 export type RacingGaugePlacement = "console";
 export type RacingGaugeHealth = { hp: number; max: number } | null;
@@ -146,14 +146,12 @@ function hardwareBatch(parts: BufferGeometry[], material: Material) {
 
 /** Owned physical pods for the local full-detail car. Reads shared telemetry;
  * adds no input owner, subscription or timer, and never changes source vents. */
-export function prepareRacingGauges(root: Object3D) {
+export function prepareRacingGauges(root: Object3D, capability?: DisplayCapability) {
   const group = new Group();
   group.name = "racing-gauges";
   group.visible = false;
   const geometries = new Set<BufferGeometry>();
   const materials = new Set<Material>();
-  const textures: CanvasTexture[] = [];
-  const canvases: HTMLCanvasElement[] = [];
   const ownGeometry = <T extends BufferGeometry>(value: T) => { geometries.add(value); return value; };
   const ownMaterial = <T extends Material>(value: T) => { materials.add(value); return value; };
   const bodyMaterial = ownMaterial(new MeshStandardMaterial({ color: "#111820", roughness: .72, metalness: .18 }));
@@ -187,10 +185,8 @@ export function prepareRacingGauges(root: Object3D) {
     group.add(pod);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 512;
-    canvases.push(canvas);
-    const context = canvas.getContext("2d");
-    const { texture, material: faceMaterial } = brzDisplayMaterial(canvas);
-    textures.push(texture);
+    const display = telemetryDisplay(canvas, canvas.getContext("2d"), capability);
+    const faceMaterial = display.material;
     materials.add(faceMaterial);
     const needleMaterial = ownMaterial(new MeshBasicMaterial({ color: COLORS[kind], toneMapped: false, fog: false }));
     const face = new Mesh(faceGeometry, faceMaterial);
@@ -200,7 +196,7 @@ export function prepareRacingGauges(root: Object3D) {
     needle.name = `racing-gauge-${kind}-needle`;
     needle.visible = false;
     pod.add(face, needle);
-    return { kind, index: i, pod, canvas, context, texture, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
+    return { kind, index: i, pod, display, faceMaterial, face, needleMaterial, needle, drawing: "", fraction: null as number | null };
   });
   const hardware = [hardwareBatch(shells, bodyMaterial), hardwareBatch(rims, rimMaterial)];
   for (const { mesh } of hardware) {
@@ -213,8 +209,8 @@ export function prepareRacingGauges(root: Object3D) {
   root.updateWorldMatrix(true, true);
   // Projection metadata shares the physical face transforms. It cannot drift
   // when the model or vehicle chassis is scaled, turned or moved.
-  const faces = pods.map(({ kind, canvas, face, needle }) => ({
-    kind, canvas, face, needle, material: face.material,
+  const faces = pods.map(({ kind, display, face, needle }) => ({
+    kind, get canvas() { return display.canvas; }, face, needle, material: face.material,
     // Canvas bounds in model space, TL, TR, BL, BR, excluding the metal rim.
     corners: [
       new Vector3(-FACE_RADIUS, FACE_RADIUS, 0), new Vector3(FACE_RADIUS, FACE_RADIUS, 0),
@@ -261,10 +257,10 @@ export function prepareRacingGauges(root: Object3D) {
         const drawing = `${percent}:${active}`;
         // Leave the last painted key intact until the face returns. Needles
         // and brightness still follow the current reading on every frame.
-        if (drawing !== pod.drawing && pod.context && (!view || view.podInView(pod.index))) {
+        if (drawing !== pod.drawing && (!view || view.podInView(pod.index))) {
           pod.drawing = drawing;
-          drawFace(pod.context, pod.kind, percent, active);
-          pod.texture.needsUpdate = true;
+          const context = pod.display.paint(percent !== null, drawing);
+          if (context) drawFace(context, pod.kind, percent, active);
         }
       }
     },
@@ -273,10 +269,9 @@ export function prepareRacingGauges(root: Object3D) {
       disposed = true;
       group.removeFromParent();
       group.clear();
-      textures.forEach(texture => texture.dispose());
+      pods.forEach(pod => pod.display.dispose());
       materials.forEach(material => material.dispose());
       geometries.forEach(geometry => geometry.dispose());
-      canvases.forEach(canvas => { canvas.width = canvas.height = 1; });
     },
   };
 }

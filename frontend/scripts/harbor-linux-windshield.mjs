@@ -8,6 +8,9 @@ const windshieldFile = 'frontend/src/effects/DriverWindshield.tsx';
 const forwardFile = 'frontend/src/world/forwardBoxDraw.ts';
 const productFiles = new Map([
   ['windshield', [windshieldFile]],
+  ['brz-gauges', [forwardFile, ...[
+    'BrzDriverCockpit.tsx', 'brzDisplayMaterial.ts', 'brzInstrumentDetail.ts', 'brzInstruments.ts', 'racingGauges.ts',
+  ].map(name => 'frontend/src/vehicles/cockpit/' + name)]],
   ['forward-boxes', [forwardFile, 'frontend/src/world/rearBoxDraw.ts', 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx']],
 ]);
 const roadUrls = ['Road_Narrow_Oneway', 'Road_Wide_Twoway'].flatMap(name =>
@@ -43,7 +46,7 @@ export function compareProductBuilds(builds, refs, runs, feature) {
     const a = builds.baseline.inputs, b = builds.candidate.inputs;
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[key] !== b[key]) changedInputs.push(key);
     changedInputs.sort();
-    const scopedChange = feature === 'forward-boxes' && !introducingForward
+    const scopedChange = feature !== 'windshield' && !introducingForward
       ? changedInputs.length > 0 && changedInputs.every(file => files.includes(file))
       : same(changedInputs, files);
     if (!scopedChange || builds.baseline.bundle === builds.candidate.bundle)
@@ -58,7 +61,7 @@ export function compareProductBuilds(builds, refs, runs, feature) {
         r.fixture.sources !== build.sources || r.fixture.bundle !== build.bundle) {
       errors.push(arm + ': missing or unqualified replay for this build'); continue;
     }
-    if (feature === 'forward-boxes') {
+    if (feature !== 'windshield') {
       const roads = r.fixture.roads ?? [];
       const swift = value => typeof value === 'string' && /\bSwiftShader\b/i.test(value);
       const correctFrame = r.checks.fullReplay && r.checks.eightNeedles && r.checks.swiftshader && r.checks.compositor &&
@@ -92,7 +95,7 @@ export function compareProductBuilds(builds, refs, runs, feature) {
   return { status: qualified ? 'qualified-comparison' : 'incomplete-comparison', feature, refs, errors, changedInputs, pairs,
     compiledInputs: Object.fromEntries(files.map(file => [file, {
       baseline: builds.baseline?.inputs?.[file] ?? null, candidate: builds.candidate?.inputs?.[file] ?? null }])),
-    ...(feature === 'forward-boxes' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
+    ...(feature !== 'windshield' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
 }
 
 async function optional(path) {
@@ -104,7 +107,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const runs = {}, builds = {};
   for (const arm of arms) {
     const r = runs[arm] = JSON.parse(await optional(join(root, arm + '.json')));
-    if (r && feature === 'forward-boxes') {
+    if (r && feature !== 'windshield') {
       const report = JSON.parse(await optional(join(root, 'runs', arm, 'report.json')));
       r.vehicleLods = { near: report?.source?.['brz-near']?.sha256 ?? null, medium: report?.source?.['brz-medium']?.sha256 ?? null };
     }

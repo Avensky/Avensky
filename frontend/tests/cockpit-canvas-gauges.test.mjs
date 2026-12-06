@@ -166,6 +166,38 @@ test("racing gauges blank stale or unavailable readings without losing display p
   assert.equal(needle(rig, "hp").visible, true, "confirmed ignition ON powers instruments before the engine runs");
 });
 
+test("SwiftShader pods reuse both observed faces and retain precise needle motion across telemetry gaps", t => {
+  const canvases = canvasDocument(t), device = { enabled: true, release: new Set() };
+  const rig = prepareRacingGauges(new Group(), () => device), [nos] = rig.faces;
+  const stale = live({ signal: "stale", instrumentPower: "running" });
+  const texture = () => nos.material.map;
+  rig.update(live(), gaugeOptions);
+  const available = texture(), version = available.version, angle = nos.needle.rotation.z;
+  assert.equal(canvases.length, 3, "no speculative faces on first paint");
+  rig.update(stale, gaugeOptions);
+  const unavailable = texture(), staleVersion = unavailable.version;
+  assert.notEqual(unavailable.source, available.source);
+  assert.equal(nos.canvas, unavailable.image);
+  assert.deepEqual(words(nos.canvas), ["NOS", "—"]);
+  assert.equal(nos.needle.visible, false);
+  rig.update(live({ boostFraction: .502 }), gaugeOptions);
+  assert.equal(texture(), available);
+  assert.equal(available.version, version);
+  assert.equal(nos.canvas, available.image);
+  assert.notEqual(nos.needle.rotation.z, angle, "a sub-percent change still moves the physical needle");
+  rig.update(stale, gaugeOptions);
+  assert.equal(texture(), unavailable);
+  assert.equal(unavailable.version, staleVersion);
+  rig.update(live({ boostFraction: .2, boostActive: true }), gaugeOptions);
+  assert.equal(texture(), available);
+  assert.equal(available.version, version + 1);
+  assert.deepEqual(words(nos.canvas), ["NOS", "20%"]);
+  assert.equal(canvases.length, 6);
+  rig.dispose();
+  assert.equal(device.release.size, 0);
+  assert.ok(canvases.every(canvas => canvas.width === 1 && canvas.height === 1));
+});
+
 test("two hardware draws retain the original tilted bodies, rings and independent mounting feet", t => {
   canvasDocument(t);
   const root = new Group();
@@ -593,6 +625,38 @@ test("native resolution reuses the face canvas, follows the camera and yields to
   assert.equal(parent.children.size, 0);
 });
 
+test("native glass swaps the active texture canvas in place and preserves its current CSS and draw order", async t => {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<main></main>");
+  t.after(() => dom.window.close());
+  const doc = dom.window.document, parent = doc.querySelector("main");
+  const root = new Group(), camera = new PerspectiveCamera(60, 2, .01, 10);
+  const eye = [.36, .988, -.105], size = { width: 844, height: 390 };
+  camera.position.set(...eye); camera.lookAt(.36, .76, .44); camera.updateMatrixWorld();
+  const dial = {
+    corners: [[.49, .82], [.23, .82], [.49, .70], [.23, .70]].map(([x, y]) => new Vector3(x, y, .44)),
+    canvas: doc.createElement("canvas"), material: { color: { r: .5 } },
+  };
+  const first = dial.canvas, pod = { ...dial, canvas: doc.createElement("canvas") };
+  const detail = prepareBrzInstrumentDetail(dial, [pod]);
+  detail.project(root, camera, size, true, true);
+  detail.show(parent, eye, 0, .051);
+  const css = first.style.cssText;
+  assert.match(css, /matrix3d/); assert.match(css, /brightness/);
+  dial.canvas = doc.createElement("canvas");
+  detail.show(parent, eye, 0, .051);
+  assert.deepEqual([...parent.children], [dial.canvas, pod.canvas]);
+  assert.equal(dial.canvas.style.cssText, css);
+  assert.equal(dial.canvas.getAttribute("aria-hidden"), "true");
+  detail.show(parent, eye, .5, .051);
+  dial.canvas = first;
+  detail.show(parent, eye, 0, .051);
+  assert.deepEqual([...parent.children], [first, pod.canvas]);
+  assert.equal(first.style.display, "block");
+  detail.dispose();
+  assert.equal(parent.childElementCount, 0);
+});
+
 test("native FR-S face reuses printed scales, tracks unit, clock and scale changes independently", (t) => {
   const canvases = canvasDocument(t), fixture = stockFace();
   const instruments = prepareBrzInstruments(fixture.root);
@@ -625,6 +689,50 @@ test("native FR-S face reuses printed scales, tracks unit, clock and scale chang
   instruments.update(live({ config, speedKph: 50, resourceMask: 4 }), stockOptions);
   assert.equal(plate.context.clears, 2);
   assert.equal(words(canvas).filter(label => label === "FUEL").length, 2, "low fuel illuminates its own warning");
+});
+
+test("SwiftShader cluster checks every display dependency on cache hits and releases only inactive artwork on context loss", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  let device = { enabled: true, release: new Set() };
+  const dial = prepareBrzInstruments(fixture.root, () => device);
+  const paint = (data, options = stockOptions) => {
+    dial.update(data, options);
+    assert.equal(dial.face.canvas, fixture.mesh.material.map.image);
+    return fixture.mesh.material.map;
+  };
+  const stale = live({ signal: "stale", instrumentPower: "running" });
+  const blank = paint(stale), blankVersion = blank.version;
+  assert.equal(canvases.length, 2, "one display and its printed scales");
+  const ready = paint(live()), readyVersion = ready.version;
+  assert.notEqual(ready.source, blank.source);
+  assert.equal(paint(stale), blank);
+  assert.equal(blank.version, blankVersion);
+  assert.equal(paint(live()), ready);
+  assert.equal(ready.version, readyVersion);
+  paint(stale, { ...stockOptions, door: "open" });
+  assert.equal(blank.version, blankVersion + 1, "a stale door alert changes artwork");
+  assert.ok(words(dial.face.canvas).includes("DOOR OPEN"));
+  paint(live({ speedKph: 120 }));
+  assert.equal(ready.version, readyVersion + 1, "a new speed paints the live face");
+  assert.equal(at(dial.face.canvas, 84, 66), "75");
+  const active = dial.face.canvas;
+  device.enabled = false;
+  for (const release of device.release) release();
+  assert.equal(blank.image.width, 1);
+  assert.equal(device.release.size, 0);
+  assert.equal(dial.face.canvas, active);
+  assert.equal(active.width, 1024);
+  device = { enabled: false, release: new Set() };
+  assert.equal(paint(stale), ready, "restoring on hardware resumes the stock single texture");
+  assert.ok(words(active).includes("SIGNAL —"));
+  assert.equal(canvases.length, 3);
+  device = { enabled: true, release: new Set() };
+  const restored = paint(live());
+  assert.notEqual(restored, ready);
+  assert.equal(at(dial.face.canvas, 84, 66), "60");
+  dial.dispose();
+  assert.equal(device.release.size, 0);
+  assert.ok(canvases.every(canvas => canvas.width === 1 && canvas.height === 1));
 });
 
 test("stock FR-S instruments suppress stale/unknown needles and restore owned resources", (t) => {
