@@ -1002,6 +1002,7 @@ mod tests {
         world.vehicles.insert("test".into(), Vehicle {
             trail: Default::default(),
             brake_heat: Default::default(),
+            parking_tires: Default::default(),
             windup: Default::default(),
             tires: Default::default(),
             delivery_pallet: false,
