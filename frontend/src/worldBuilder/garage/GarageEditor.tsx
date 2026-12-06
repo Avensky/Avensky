@@ -1,5 +1,6 @@
 import { garageCategories, isShopId, MAX_GARAGE_EXTRAS, shopModel, type ShopModel } from "../../game/preview/garageShop";
 import { shopAvailable } from "../../game/preview/useShopObject";
+import { HARBOR_WORKSHOP_LAYOUT } from "../../game/preview/harborWorkshopLayout";
 import { GarageShopArtwork, GarageCategoryArtwork } from "./GarageShopArtwork";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
@@ -99,6 +100,8 @@ const titles: Partial<Record<Panel, string>> = {
   lighting: "Lighting", neon: "Neon Sign", reflections: "Reflections", theme: "Garage Theme", leave: "Leave editor?",
 };
 const catalog = garageCategories.map(group => ({ ...group, models: group.models.filter(shopAvailable) }));
+const harborWorkshopAvailable = garageObjectIds(HARBOR_WORKSHOP_LAYOUT)
+  .every(id => !isShopId(id) || shopAvailable(shopModel(id)));
 const neutralSelection = () => useGarageEditor.setState({ selected: null, cameraProp: null });
 const usable = (element: HTMLElement) => element.getAttribute("aria-disabled") !== "true" && !element.hasAttribute("disabled");
 function focusControl(element: HTMLElement | null | undefined) {
@@ -311,15 +314,15 @@ function RoomEditor() {
       setHistory({ past: [], future: [] }); editSession.current = null;
     }).catch(() => {});
   }
-  function resetLayout() {
+  function applyLayout(next: GarageRoomLayout, notice: string) {
     if (disabled) return;
-    if (GARAGE_PROP_IDS.some(id => isGaragePropOnParkedCar(id, DEFAULT_GARAGE_LAYOUT[id]))) {
-      reportPlacement("Move your parked vehicle before restoring the layout."); return;
+    if (garageObjectIds(next).some(id => isGaragePropOnParkedCar(id, garagePose(next, id)!))) {
+      reportPlacement("Move your parked vehicle before changing the layout."); return;
     }
     const previous = usePersonalGarage.getState().layout;
-    usePersonalGarage.getState().setLayout(DEFAULT_GARAGE_LAYOUT);
+    usePersonalGarage.getState().setLayout(next);
     record(previous);
-    reportPlacement("Default layout restored. Undo is available.");
+    reportPlacement(notice);
   }
   function browse(action: MenuAction) {
     const controls = Array.from(root.current?.querySelectorAll<HTMLElement>(".garage-edit-content [data-garage-focus]") ?? []).filter(usable);
@@ -442,9 +445,13 @@ function RoomEditor() {
           isShopId(id) && !shopAvailable(shopModel(id)) ? "Model unavailable" : undefined, disabled))}</div>}
       {view.panel === "Layout" && <div className="garage-edit-grid">
         {tile("arrange", "Arrange Objects", "edit", () => openPanel("Layout", "picker"))}
+        {harborWorkshopAvailable && tile("harbor-workshop", "Harbor Workshop", "harbor-workshop",
+          () => applyLayout(HARBOR_WORKSHOP_LAYOUT, "Harbor Workshop is in your draft. Save to keep it."),
+          "Preview the layout · Undo available", disabled)}
         {tile("floor", "Floor", "floor", () => openPanel("Layout", "floor"))}
         {tile("reflections", "Reflections", "reflections", () => openPanel("Layout", "reflections"))}
-        {tile("reset-layout", "Reset Layout", "layout", resetLayout, "Undo available", disabled)}
+        {tile("reset-layout", "Reset Layout", "layout",
+          () => applyLayout(DEFAULT_GARAGE_LAYOUT, "Default layout restored. Undo is available."), "Undo available", disabled)}
       </div>}
       {view.panel === "Utilities" && <div className="garage-edit-grid">
         {tile("lighting", "Lighting", "lighting", () => openPanel("Utilities", "lighting"))}

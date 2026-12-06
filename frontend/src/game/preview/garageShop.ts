@@ -1,6 +1,7 @@
 // Floor sizes in metres. The parity test checks these against the World Builder measurements
 // without pulling the entire city scenery manifest into the login scene. IDs are saved on accounts.
 export const SHOP_LIBRARY = "/models/staging-evaluation/world/street-props/exterior-props-library.glb";
+export const GARAGE_WORK_LIGHT_CODE = 186;
 export type ShopModel = { code: number; label: string; size: [number, number, number]; url: string; node?: number };
 function part(code: number, label: string, size: ShopModel["size"], file?: string): ShopModel {
   if (!file) return { code, label, size, url: SHOP_LIBRARY, node: code };
@@ -31,7 +32,7 @@ export const garageCategories = [
     part(232, "Tire Set 01", [2.2135, 1.7978, 1.373]),
     part(233, "Tire Set 02", [2.1372, 0.9147, 1.2999]),
     part(194, "Big Tire", [1.7171, 0.5265, 1.7163]),
-    part(186, "Work light", [0.9979, 2.0811, 0.8676]),
+    part(GARAGE_WORK_LIGHT_CODE, "Work light", [0.9979, 2.0811, 0.8676]),
     part(188, "Small generator", [0.8402, 0.7365, 0.5579]),
     part(201, "Generator", [0.6358, 0.5979, 0.8351]),
     part(115, "Large generator", [3.4675, 2.237, 1.6893]),
