@@ -10,6 +10,14 @@ import { waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 
+import { liveDrivingMap } from "../src/navigation/lanes/liveDrivingMap.ts";
+import { drivingDirections } from "../src/navigation/lanes/drivingDirections.ts";
+import { districtPlaces } from "../src/navigation/lanes/districtPlaces.ts";
+import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
+import { placeLandscape } from "../src/worldBuilder/generation/landscapePlacement.ts";
+import { checkLiveDistrict } from "../src/worldBuilder/generation/liveDistrict.ts";
+import { emptyLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+
 const doc = lakeAster(), source = lakeMap(doc);
 test("Lake Aster is repeatable and survives standalone export and local project reopen", () => {
   assert.deepEqual(doc,lakeAster());
@@ -54,8 +62,11 @@ test("Both directed laps close, with supported grades and dry road edges across 
       assert.equal(i,start);
       assert.equal(visited.size,route.length);
     }
-    const water = objects.filter(o => o.piece === "coastal-water-visual");
+    const water = objects.filter(o => o.piece === "excavated-water" && o.id.startsWith("aster-water-"));
     assert.equal(waterSurfaceAt(water,0,0),-6);
+    assert.equal(waterSurfaceAt(water,0,0,19),-6);
+    const beds = new Set(objects.filter(o=>o.piece==="harbor-seabed" && o.solid).map(o=>o.id));
+    assert.ok(water.every(o=>beds.has("bed-"+o.id)));
     const shelter = rainShelter(lakeMap(layout));
     const roads = objects.filter(o => o.piece === "excavated-road");
     for (const [i,r] of route.entries()) {
@@ -83,7 +94,9 @@ test("Grids are bounded, reject broken imports and leave both portal openings cl
   grid.points[0] = grid.points[1];
   assert.throws(() => parseLayout(bad),/Collapsed/);
   const patches = doc.objects.filter(o => o.terrain);
-  assert.equal(patches.length,10);
+  assert.equal(patches.filter(o=>/^aster-hills-\d+$/.test(o.id)).length,6);
+  assert(patches.some(o=>o.id.endsWith("-summits")));
+  assert(patches.some(o=>o.id==="aster-duck-pond-bank"));
   for (const patch of patches) {
     assert.equal(validateTerrain(patch.terrain),terrainIndices(patch.terrain).length/3);
     assert.equal(patch.parts.length,0);
@@ -135,4 +148,67 @@ test("Road sweep stays under the vault and above the bank through both turns", (
     assert(ground);
   }
   assert(clearance > 6.4);
+});
+
+test("Places leads both legal laps into the supported overlook bay, including an appended lake", () => {
+  const appended = placeLandscape({...emptyLayout("coastal_district"),ground:false},doc,"East");
+  for (const [layout,prefix] of [[doc,""],[appended.doc,"land-1-"]]) {
+    const world=lakeMap(layout), bay=layout.objects.find(o=>o.id===prefix+"aster-overlook");
+    const map=liveDrivingMap(world,"",null,null), [stop]=districtPlaces(map);
+    assert.equal(stop.name,"Lake Aster Overlook");
+    assert.equal(stop.category,"Parks");
+    assert.equal(stop.placeId,bay.id);
+    assert.equal(stop.parkingBayId,bay.id);
+    assert.equal(stop.roadId,prefix+"aster-road-32");
+    assert.deepEqual([stop.x,stop.y,stop.z],bay.position);
+    const floor=landSurvey(layout.objects);
+    assert.ok(Math.abs(stop.y-floor(stop.x,stop.z)-.003)<.001);
+    assert.equal(waterSurfaceAt(layout.objects,stop.x,stop.z),null);
+    for(const spawn of layout.spawns) for(const reverse of [0,Math.PI]) {
+      const [x,y,z]=spawn.position;
+      const route=drivingDirections(map,{x,y,z},spawn.yaw*Math.PI/180+reverse,stop);
+      assert.ok(route?.length>2);
+      assert.deepEqual(route.at(-1),stop);
+    }
+    const closed=liveDrivingMap(world,stop.roadId,null,null);
+    assert.equal(districtPlaces(closed).some(p=>p.placeId===bay.id),false);
+    assert.equal(drivingDirections(closed,stop,0,stop),null);
+  }
+});
+
+test("the park is cut into the bank with a continuous walk from the gravel pull-off to the bridge", () => {
+  const bay=doc.objects.find(o=>o.id==="aster-overlook"), angle=bay.yaw*Math.PI/180;
+  const at=(forward,side=0)=>[bay.position[0]+Math.sin(angle)*forward+Math.cos(angle)*side,
+    bay.position[2]+Math.cos(angle)*forward-Math.sin(angle)*side];
+  const floor=landSurvey(doc.objects);
+  const backdrop=landSurvey(doc.objects.filter(o=>!o.id.startsWith("aster-duck-pond-")));
+  const water=waterSurfaceAt(doc.objects,...at(15.6,2));
+  assert.equal(backdrop(...at(15.6,2)),undefined);
+  assert.ok(water!=null && water-floor(...at(15.6,2))>.6);
+  const bridge=doc.objects.find(o=>o.id==="aster-duck-pond-footbridge");
+  assert.equal(bridge.piece,"kit-stone_middle");
+  assert.ok(bridge.solid);
+  let last=bay.position[1];
+  for(let d=0;d<=11;d+=.25) {
+    const next=floor(...at(d));
+    assert.ok(next!==undefined && Math.abs(next-last)<.025);
+    last=next;
+  }
+  assert.ok(Math.abs(bridge.position[1]-last)<.02);
+});
+
+test("the distant skyline rises beyond the lake, the pines and spruce root on the hills, and the scene fits live",()=>{
+  const bay=doc.objects.find(o=>o.id==="aster-overlook");
+  const summits=doc.objects.filter(o=>o.id.endsWith("-summits"));
+  assert.ok(summits.length && summits.some(o=>o.position[1]+o.size[1]>120));
+  for(const ridge of summits)
+    assert.ok(Math.hypot(ridge.position[0]-bay.position[0],ridge.position[2]-bay.position[2])>275);
+  const floor=landSurvey(doc.objects);
+  const trees=doc.objects.filter(o=>o.id.startsWith("aster-pine-"));
+  assert.ok(trees.some(o=>o.piece==="stage-tree-pine-2") && trees.some(o=>o.piece==="stage-tree-spruce-2"));
+  for (const tree of trees) {
+    const [x,y,z]=tree.position;
+    assert.ok(!tree.solid && Math.abs(floor(x,z)-y-.35)<.02,tree.id);
+  }
+  assert.ok(checkLiveDistrict(doc).bytes<1024*1024);
 });

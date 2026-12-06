@@ -4,7 +4,7 @@ import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
 import type { DrivingMap, LanePoint } from "./drivingLanes.ts";
 import { locateLane } from "./laneRoute.ts";
 
-export type DistrictPlace = LanePoint & { placeId: string; roadId: string; name: string; category: string };
+export type DistrictPlace = LanePoint & { placeId: string; parkingBayId?: string; roadId: string; name: string; category: string };
 const bound = new WeakMap<DrivingMap, DistrictPlace[]>();
 const empty: DistrictPlace[] = [];
 export const districtPlaces = (map: DrivingMap | null) => (map && bound.get(map)) ?? empty;
@@ -29,7 +29,8 @@ function entrance(object: LayoutObject, marker?: LayoutObject): LanePoint {
 }
 
 export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
-  const sites = objects.filter(o => Object.hasOwn(definitions, o.id));
+  const isOverlook = (o:LayoutObject) => /^(?:land-\d+-)*aster-overlook$/.test(o.id) && o.piece==="parking-bay" && !o.solid;
+  const sites = objects.filter(o => Object.hasOwn(definitions, o.id) || isOverlook(o));
   if (!sites.length) return;
   const byId = new Map(objects.map(object => [object.id, object]));
   const roads = objects.flatMap(o => {
@@ -39,10 +40,11 @@ export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
   });
   const stops: DistrictPlace[] = [];
   for (const site of sites) {
-    const { category, entranceId, doorstep } = definitions[site.id];
+    const parking = isOverlook(site);
+    const { category, entranceId, doorstep }: PlaceDefinition = parking ? {category:"Parks"} : definitions[site.id];
     const marker = entranceId ? byId.get(entranceId) : undefined;
     if (entranceId && !marker) continue;
-    const door = entrance(site, marker);
+    const door = entrance(site, parking ? site : marker);
     if (doorstep) {
       const facade = entrance(site);
       if (Math.hypot(facade.x - door.x, facade.z - door.z) > 4 || Math.abs(facade.y - door.y) > 1) continue;
@@ -61,7 +63,8 @@ export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[]) {
     if (!roadId) continue;
     const curb = locateLane(map,door,undefined,"road",roadId);
     if (curb && Math.abs(curb.point.y-door.y)<=3 && curb.distance<=22) {
-      stops.push({...curb.point, roadId, placeId:site.id, name:site.name, category});
+      stops.push({...(parking ? door : curb.point), ...(parking && {parkingBayId:site.id}),
+        roadId, placeId:site.id, name:site.name, category});
     }
   }
   bound.set(map,stops);

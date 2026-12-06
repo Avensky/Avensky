@@ -3,8 +3,8 @@ import type {LayoutObject} from '../document/layoutDocument.ts';
 // Measured from the water datum to the top of the seabed, in metres.
 export const DOCK_DEPTH = 52;
 
-export function coastalTerrain(objects: LayoutObject[]) {
-  const waters = objects.filter(o => o.piece === 'coastal-water-visual');
+// A bounded inland lake can supply its calm water runs to create the same continuous bed.
+export function coastalTerrain(objects: LayoutObject[], waters = objects.filter(o => o.piece === 'coastal-water-visual')) {
   if (!waters.length) return;
   const beds = objects.filter(o => o.piece === 'harbor-seabed');
   const floor = Math.min(...waters.map(o => o.position[1] - DOCK_DEPTH),

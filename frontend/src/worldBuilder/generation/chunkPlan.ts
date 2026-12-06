@@ -4,12 +4,13 @@ import { scopeChildren } from "../document/layoutScopes.ts";
 import { validateValley, type ValleyRecipe } from "../document/valleyProfile.ts";
 import { colliderBox } from "./excavation.ts";
 import { lakeAster, landscapeRoad, type LakeRecipe } from "./lakeAster.ts";
+import { parkPond, type PondKind } from "./parkPond.ts";
 import { riverValley } from "./riverValley.ts";
 import { placeLandscape, sides } from "./landscapePlacement.ts";
 import { linkDistricts } from "./districtLink.ts";
 
 export type ChunkRecipe = {kind:"city";seed:number;blocks:2|3} |
-  {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
+  {kind:"pond";style:PondKind} | {kind:"lake";settings:LakeRecipe} | {kind:"river";settings:ValleyRecipe};
 export type ChunkPlan = {version:1;recipe:ChunkRecipe;side:typeof sides[number];anchor:string|null;connect:boolean};
 
 // Only accept generator parameters. No arbitrary meshes, URLs or instructions.
@@ -20,14 +21,16 @@ export function readChunkPlan(text:string):ChunkPlan {
     (p.anchor!==null && (typeof p.anchor!=="string" || !/^[\w-]{1,96}$/.test(p.anchor))))
     throw Error("Check the plan version, anchor, direction and connection.");
   const recipe=p.recipe;
-  if (recipe?.kind==="river") validateValley(recipe.settings);
+  if (recipe?.kind==="pond") {
+    if (recipe.style!=="duck" && recipe.style!=="park") throw Error("Choose a duck pond or park pond.");
+  } else if (recipe?.kind==="river") validateValley(recipe.settings);
   else {
     const seed=recipe?.kind==="lake"?recipe.settings?.seed:recipe?.seed;
     if (!Number.isSafeInteger(seed) || seed<0 || seed>4294967295) throw Error("Choose a whole seed from 0 to 4294967295.");
     if (recipe.kind==="city") {
       if (![2,3].includes(recipe.blocks)) throw Error("Choose a 2 × 2 or 3 × 3 city grid.");
     } else if (recipe.kind!=="lake" || !["sparse","dense"].includes(recipe.settings.forest) || !["hills","peaks"].includes(recipe.settings.relief))
-      throw Error("Choose a city, lake or river recipe.");
+      throw Error("Choose a city, lake, pond or river recipe.");
   }
   return p;
 }
@@ -64,6 +67,7 @@ export function cityGrid(seed:number,blocks:2|3) {
 }
 
 export function generateChunk(recipe:ChunkRecipe) {
+  if (recipe.kind==="pond") return parkPond(recipe.style);
   if (recipe.kind==="city") return cityGrid(recipe.seed,recipe.blocks);
   if (recipe.kind==="river") return riverValley(recipe.settings);
   return lakeAster(recipe.settings);

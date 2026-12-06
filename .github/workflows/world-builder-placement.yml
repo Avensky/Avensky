@@ -57,7 +57,9 @@ on:
       - 'frontend/tests/geo-*.test.mjs'
       - 'frontend/tests/authored-world-destruction.test.mjs'
       - 'frontend/tests/destroyed-assets.test.mjs'
-      - 'frontend/tests/lake-aster.test.mjs'
+      - 'frontend/tests/lake-*.test.mjs'
+      - 'frontend/tests/park-pond.test.mjs'
+      - 'frontend/tests/inland-water.test.mjs'
       - 'frontend/tests/river-valley.test.mjs'
       - '.github/workflows/world-builder-placement.yml'
 permissions:
@@ -89,7 +91,7 @@ jobs:
           tests/west-ridge-*.test.mjs tests/installed-driving-worlds.test.mjs tests/installed-world-catalog.test.mjs
           tests/world-tree-detail.test.mjs tests/terrain-surface.test.mjs tests/world-structure-trim.test.mjs
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
-          tests/lake-aster.test.mjs tests/river-valley.test.mjs
+          tests/lake-*.test.mjs tests/park-pond.test.mjs tests/inland-water.test.mjs tests/installed-lake-aster.test.mjs tests/river-valley.test.mjs
           tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-crossings.test.mjs tests/crossing-*.test.mjs tests/geo-*.test.mjs tests/weather-submerged-road.test.mjs tests/harbor-drawbridge-art.test.mjs tests/world-downtown.test.mjs tests/world-parcels.test.mjs tests/downtown-rooftop-*.test.mjs tests/world-regional.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
           tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs
