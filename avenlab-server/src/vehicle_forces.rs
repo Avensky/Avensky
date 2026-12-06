@@ -606,7 +606,9 @@ impl PhysicsWorld {
             let pickup = vehicle.config.pickup.is_some();
             let pressure = if pickup {
                 if let Some(trailer) = self.trailers.get_mut(&handle) {
-                    trailer.service_demand = service;
+                    // The trailer reads the physical pedal directly. Forward only
+                    // stronger cruise, direction-change or hill-hold pressure.
+                    trailer.service_assist = if service > vehicle.brake { service } else { 0. };
                 }
                 service * vehicle.brake_heat.effectiveness()
             } else { service };

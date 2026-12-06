@@ -18,7 +18,7 @@ pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     contacts: u8,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
-    pub(crate) service_demand: f32,
+    pub(crate) service_assist: f32,
 }
 
 impl Trailer {
@@ -143,7 +143,7 @@ impl PhysicsWorld {
                 body: handle,
                 contacts: 0,
                 brake_heat: Default::default(),
-                service_demand: 0.,
+                service_assist: 0.,
             },
         );
         self.query_pipeline.update(&self.colliders);
@@ -205,7 +205,7 @@ impl PhysicsWorld {
             let deck = &self.bodies[trailer.body];
             let forward = deck.rotation() * Vector::z();
             let up = deck.rotation() * Vector::y();
-            let service = trailer.service_demand * trailer.brake_heat.effectiveness();
+            let service = vehicle.brake.max(trailer.service_assist) * trailer.brake_heat.effectiveness();
             let cable = vehicle.handbrake.max(vehicle.cockpit.parking_force());
             let brake = service.max(cable).clamp(0., 1.);
             // Both controls share one actuator. Split simultaneous work in
