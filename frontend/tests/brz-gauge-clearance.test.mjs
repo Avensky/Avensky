@@ -14,7 +14,7 @@ function compileCloth(mesh) {
   return shader;
 }
 
-test('the seated skirt drape never pulls shoes off the outer footrest', () => {
+test('the BRZ knee fit stays on the stock skirt and lining and leaves footwear alone', () => {
   const driver = new Group();
   driver.name = 'garage-villager-female';
   function part(name, piece) {
@@ -27,31 +27,55 @@ test('the seated skirt drape never pulls shoes off the outer footrest', () => {
   }
   const stock = part('CLOTH_FEET_SHOES'), other = part('fitted-footwear', 'shoes');
   const skirt = part('CLOTH_BOTTOM_SKIRT', 'skirt');
-  cockpitWardrobe(driver).sample(new Group(), new Vector3(.36, .75, .25), .14, 1);
+  const lining = part('CLOTH_UNDER_UNDERSKIRT', 'underskirt'), otherSkirt = part('other-skirt', 'skirt');
+  const sample = seat => seat.sample(new Group(), new Vector3(.36, .75, .25), .14, 1);
+  const garage = cockpitWardrobe(driver), road = cockpitWardrobe(driver, 'brz');
+  const layers = () => [skirt, lining, otherSkirt].map(mesh => compileCloth(mesh).uniforms.garageSkirtLayer.value);
+  sample(garage);
+  assert.deepEqual(layers(), [0, 0, 0]);
+  sample(road);
+  assert.deepEqual(layers(), [1, 2, 0], 'only the two measured BRZ layers use the knee fit');
   assert.equal(compileCloth(skirt).uniforms.garageLap.value, 1);
   for (const shoe of [stock, other]) assert.equal(compileCloth(shoe).uniforms.garageLap, undefined);
+  road.stop();
+  assert.equal(compileCloth(skirt).uniforms.garageLap.value, 0);
+  sample(garage);
+  assert.deepEqual(layers(), [0, 0, 0], 'a later garage pose reuses the ordinary fold');
   driver.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
 });
 
 // SkinnedMesh.raycast cannot see vertex shader displacement. Evaluate the
 // installed outfit after skinning with the exact uniforms from the live seat.
-function hem(mesh, corrected) {
+function hem(mesh, mode = 'fitted') {
   const shader = compileCloth(mesh);
   const u = shader.uniforms;
   assert.equal(u.garageLap.value, 1);
   assert.equal(u.garageSleeve.value, 0);
   assert.match(shader.vertexShader, /float drape = garageLap \* smoothstep\(-0.43, -0.20, delta.z\);/);
   assert.match(shader.vertexShader, /lap.y = mix\(lap.y, min\(lap.y, ceiling\), drape\);/);
+  const layer = u.garageSkirtLayer.value;
+  assert.equal(layer, mesh.name === 'CLOTH_BOTTOM_SKIRT' ? 1 : 2);
+  assert.match(shader.vertexShader, /ceiling \+= knees \* max\(0.0, height - ceiling\)/);
   const rim = u.garageRim.value, radius = u.garageRadius.value, width = radius + .025;
   return Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => {
     const p = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(u.garageToCar.value);
     const dx = p.x - rim.x, dz = p.z - rim.z;
     const weight = MathUtils.smoothstep(dz, -.43, -.20);
     // Negative control reproduces the old, prematurely released folds.
-    const fade = corrected ? 1 : (1 - MathUtils.smoothstep(dz, .10, .23)) *
+    const fade = mode !== 'unrestrained' ? 1 : (1 - MathUtils.smoothstep(dz, .10, .23)) *
       (1 - MathUtils.smoothstep(Math.abs(dx), radius + .06, radius + .18));
-    p.y = MathUtils.lerp(p.y, Math.min(p.y, rim.y - radius - .035), weight * fade);
-    if (corrected) p.x = MathUtils.lerp(p.x, rim.x + MathUtils.clamp(dx, -width, width), weight * .9);
+    let ceiling = rim.y - radius - .035, doorWidth = width;
+    if (mode === 'fitted') {
+      const knees = MathUtils.smoothstep(dz, -.17, -.075) * (1 - MathUtils.smoothstep(dz, .105, .20));
+      const height = .510 + .038 * MathUtils.smoothstep(Math.abs(dx), .022, .092)
+        + .018 * MathUtils.smoothstep(dx, .062, .137);
+      ceiling += knees * Math.max(0, height - ceiling);
+      doorWidth = MathUtils.lerp(width, .237, knees);
+      const fold = Math.max(0, p.y - ceiling);
+      ceiling += .006 * fold / (.15 + fold) - (layer - 1) * .006;
+    }
+    p.y = MathUtils.lerp(p.y, Math.min(p.y, ceiling), weight * fade);
+    if (mode !== 'unrestrained') p.x = MathUtils.lerp(p.x, rim.x + MathUtils.clamp(dx, -width, doorWidth), weight * .9);
     return p;
   });
 }
@@ -68,7 +92,7 @@ function obscures(mesh, points, eye, targets) {
   });
 }
 
-test('installed Vesper hem stays below the BRZ instruments and radio during pedal travel',
+test('installed Vesper hem covers both calves and clears the BRZ instruments and radio during pedal travel',
   { skip: (!carPath || !heroPath) && 'Set AVENSKY_BRZ_GLB and AVENSKY_HERO_GLB to the installed car and portrait.' }, async () => {
     const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
     const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
@@ -109,7 +133,7 @@ test('installed Vesper hem stays below the BRZ instruments and radio during peda
         });
         parent.updateMatrixWorld(true);
         for (const mesh of cloth) {
-          const before = hem(mesh, false), after = hem(mesh, true);
+          const before = hem(mesh, 'unrestrained'), after = hem(mesh);
           blockedGauge ||= obscures(mesh, before, eye, gauges);
           blockedRadio ||= obscures(mesh, before, eye, radio);
           assert(!obscures(mesh, after, eye, gauges), mesh.name + ' obscures the instruments');
@@ -117,6 +141,53 @@ test('installed Vesper hem stays below the BRZ instruments and radio during peda
         }
       }
       assert(blockedGauge && blockedRadio, 'the old skirt displacement must reproduce both obstructions');
+
+      // Follow the top two rings of each calf from the driver's eye and
+      // from the close-up that revealed the clipping behind the handbrake.
+      const skin = hero.root.getObjectByName('BODY_OUTFIT_CUT');
+      const { position, skinIndex } = skin.geometry.attributes;
+      const calves = { l: [], r: [] };
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) < .35 || position.getY(i) > .42) continue;
+        const side = /^calf_twist_02_([lr])$/.exec(skin.skeleton.bones[skinIndex.getX(i)].name)?.[1];
+        if (side) calves[side].push(i);
+      }
+      const close = new Vector3(-.219, .805, .088);
+      const exposed = new Set();
+      let peak = 0;
+      for (const height of [0, brzWheelLift(eye.y, -25), brzWheelLift(eye.y), brzWheelLift(eye.y, 25)]) {
+        lift.update(height);
+        // Settle on the gas, pull the handbrake, then catch the feet in
+        // transit to the brake and on the way back off the clutch.
+        for (const [frames, throttle, brake, handbrake] of [
+          [40, .57, 0, 0], [24, 0, 0, 1], [42, 1, 0, 0], [4, 0, 1, 0], [20, 0, 1, 0], [32, .5, 0, 0],
+        ]) {
+          for (let i = 0; i < frames; i++) seat.update(true, 0, {
+            gear: 3, speedKph: 45, automatic: true, delta: 1/60, reducedMotion: false, throttle, brake, handbrake,
+          });
+          parent.updateMatrixWorld(true);
+          const fitted = cloth.map(mesh => hem(mesh));
+          const flat = !height && cloth.map(mesh => hem(mesh, 'flat'));
+          for (const [k, mesh] of cloth.entries()) {
+            assert(!obscures(mesh, fitted[k], eye, gauges) && !obscures(mesh, fitted[k], eye, radio));
+          }
+          for (const [side, ids] of Object.entries(calves)) {
+            assert.ok(ids.length >= 30, 'sample both upper calf rings');
+            for (const id of ids) {
+              const target = skin.getVertexPosition(id, new Vector3()).applyMatrix4(skin.matrixWorld);
+              peak = Math.max(peak, target.y);
+              if (target.y < .45) continue;
+              for (const view of [eye, close]) {
+                const covered = layers => cloth.some((mesh, k) => obscures(mesh, layers[k], view, [target]));
+                if (flat && !covered(flat)) exposed.add(side);
+                assert.ok(covered(fitted), side + ' calf exposed at wheel lift ' + height + ' and frame ' + frames);
+              }
+            }
+          }
+        }
+      }
+      assert.ok(peak > .55, 'the left leg rises as the shoe clears the clutch');
+      assert.deepEqual(exposed, new Set(['l', 'r']), 'the old flat fold must expose both calves');
     } finally {
       seat?.stop(); lift?.dispose(); hero?.dispose(); await vite.close();
     }
