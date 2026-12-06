@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareProductBuilds, compareWindshieldBuilds } from '../scripts/harbor-linux-windshield.mjs';
+import { compareProductBuilds, compareWindshieldBuilds, eighthCockpitFeedbackMs } from '../scripts/harbor-linux-windshield.mjs';
 
 const sha = n => n.toString(16).padStart(64, '0');
 const file = 'frontend/src/effects/DriverWindshield.tsx';
@@ -130,4 +130,21 @@ test('gauge comparison requires the actual gauge sources, the measured renderer 
   builds.candidate.inputs[layout] = builds.baseline.inputs[layout];
   delete builds.baseline.inputs[cockpit + 'brzDisplayMaterial.ts'];
   assert.equal(run().status, 'incomplete-comparison');
+});
+
+test('reports eighth-frame latency only for eight uniquely presented correct cockpit frames', () => {
+  const frames = Array.from({length: 8}, (_, i) => ({
+    render: 100 + i, seat: true, matched: true, ready: true, finished: true, originalNeedles: true,
+    presentation: {status: 'matched-browser-frame', frameId: 'frame-' + i, moveToBrowserPresentationMs: 500 + i * 200,
+      firstMoveMark: 'orbit:confirmed-respawn:snapshot', firstChangedFrameMark: 'orbit:confirmed-respawn:frame:' + (100 + i)},
+  }));
+  const first = {render: 100, frameId: 'frame-0', receiptToFeedbackMs: 500};
+  assert.equal(eighthCockpitFeedbackMs(frames, first), 1900);
+  assert.equal(eighthCockpitFeedbackMs(frames.slice(1), first), null);
+  assert.equal(eighthCockpitFeedbackMs(frames, {...first, receiptToFeedbackMs: 499}), null);
+  frames[3].originalNeedles = false;
+  assert.equal(eighthCockpitFeedbackMs(frames, first), null);
+  frames[3].originalNeedles = true;
+  frames[7].presentation.frameId = 'frame-6';
+  assert.equal(eighthCockpitFeedbackMs(frames, first), null);
 });

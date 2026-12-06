@@ -98,6 +98,27 @@ export function compareProductBuilds(builds, refs, runs, feature) {
     ...(feature !== 'windshield' ? { vehicleLods: control?.vehicleLods ?? null } : {}) };
 }
 
+// A sample may be superseded before display. Publish this secondary interval
+// only when all eight renders have their own browser presentation feedback.
+export function eighthCockpitFeedbackMs(frames, firstFrame) {
+  if (frames?.length !== 8 || !firstFrame || frames[0].render !== firstFrame.render ||
+      frames[0].presentation?.frameId !== firstFrame.frameId ||
+      frames[0].presentation?.moveToBrowserPresentationMs !== firstFrame.receiptToFeedbackMs) return null;
+  const ids = new Set();
+  let last = -1;
+  for (const frame of frames) {
+    const p = frame.presentation;
+    if (!frame.matched || !frame.finished || !frame.ready || !frame.seat || !frame.originalNeedles ||
+        p?.status !== 'matched-browser-frame' || p.firstMoveMark !== 'orbit:confirmed-respawn:snapshot' ||
+        p.firstChangedFrameMark !== 'orbit:confirmed-respawn:frame:' + frame.render ||
+        !p.frameId || ids.has(p.frameId) || !Number.isFinite(p.moveToBrowserPresentationMs) ||
+        p.moveToBrowserPresentationMs <= last) return null;
+    ids.add(p.frameId);
+    last = p.moveToBrowserPresentationMs;
+  }
+  return last;
+}
+
 async function optional(path) {
   try { return await readFile(path); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 }
@@ -110,6 +131,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (r && feature !== 'windshield') {
       const report = JSON.parse(await optional(join(root, 'runs', arm, 'report.json')));
       r.vehicleLods = { near: report?.source?.['brz-near']?.sha256 ?? null, medium: report?.source?.['brz-medium']?.sha256 ?? null };
+      if (feature === 'brz-gauges')
+        r.timings.receiptToEighthCockpitFeedbackMs = eighthCockpitFeedbackMs(report?.deathAudit?.originalHudRespawn?.frames, r.firstFrame);
     }
   }
   for (const version of ['baseline', 'candidate']) {
