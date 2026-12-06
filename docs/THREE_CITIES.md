@@ -17,18 +17,36 @@ Open **Actions (Shift+C) → Map → Routes**, or **Cockpit → Navigation → R
 
 The tanker and container routes use wide turns through the industrial grid. At the container quay, the marked stop sits in the eastbound lane. A dropped curb and paved apron lead from the boulevard into the forklift yard. The bus timetable gives player drivers quarter-hour departures and planned stop times of 0, 2 and 4 minutes after departure. Passenger AI and resource transfers are separate gameplay systems.
 
+## Drive the shopping and service districts
+
+Open **Map → Places** or the cockpit navigation screen to route to a public entrance. Start at **West Ridge Precinct**, follow GPS to **North Market Galleria** in Downtown, then drive to **Eastbank Bus Depot**. This crosses all three districts. Both malls have marked parking, a separate apparel storefront and a return to the street. Across the eight civic and commercial plazas there are 112 marked spaces, in addition to the underground P1 garage.
+
+| District | Destinations in Places |
+|---|---|
+| West Ridge | West Ridge Precinct |
+| Downtown | North Market Galleria, North Market Outfitters, West Arcade Hall, Arcade Apparel |
+| Eastbank | Eastbank Port Police, Eastbank Cab Dispatch, Eastbank Bus Depot, Freight Street Distribution, Foundry Refinery, Quality Fuels, Foundry Auto Repair, Eastbank Performance |
+
+The Eastbank and West Ridge viaduct approaches have lane markings and fitted shoulder rails. At the curved district entries, the sidewalk follows the road ribbon. At signalized intersections, look for opposing phases and an all-red clearance interval. In rain, exposed streets show patchy wet asphalt, with water collecting along the edges of the road.
+
+![Street-height view of North Market after rain, showing patchy wet asphalt, centre lines, storefronts and a curbside tree](images/north-market-rain-playtest.webp)
+
+This fixed-camera WebGL capture shows North Market with the bundled building and tree exteriors.
+
 ## Landmarks on the drive
 
 - **Freight Street × Eastbank Boulevard.** Four signal heads control the visual indications for the two approaches. Opposing directions share 22 seconds of green, four seconds of amber and two seconds of all-red before cross traffic moves to green.
-- **West Ridge and Eastbank.** The fountain garden is in West Ridge. A second fountain marks Works Plaza in Eastbank. Three Cities uses the foggy-day sky preset. Look for the outdoor streetlamps to brighten as a dense weather front passes. Nearby fixtures cast light onto the scene, with a two-light budget across the map. The staged maple and birch models adjust their animation speed with wind when their detailed animations are available.
+- **West Ridge and Eastbank.** The fountain garden is in West Ridge. A second fountain marks Works Plaza in Eastbank. Three Cities uses the foggy-day sky preset. Look for the outdoor streetlamps to brighten as a dense weather front passes. Nearby fixtures cast light onto the scene, with a two-light budget across the map. Maple, birch, beech, sycamore, oak and pine now line the districts. Nearby trees use the available animated rigs, with a separate middle distance for wind-responsive canopy meshes.
 - **Works Plaza underground garage.** Follow Eastbank Boulevard east from Works Plaza, turn north onto Assembly Street, then turn east into P1. The 42 m ramp descends to a floor at −5.94 m with 48 marked spaces. In the editor, find the garage under **C3-D2 → Works Plaza · underground parking P1**.
 - **Regional connections.** The ridge tunnel, Bay Bridge and North Gate underpass connect to the outer viaduct. The regional inset shows Eastbank’s connection to the center of the map and West Ridge.
 
 ## Buildings, scene kits and detail
 
-The map has 765 individually placed buildings across 31 designs. Each placement has its own damage ID and a collision envelope for its floor, exterior walls and roof. The Three Cities catalog contains 37 building designs and nine equipment and fixture designs. To move a building, open **Explore → World Editor**, select Three Cities, enter its district and block, and select the placement. Check an exposed rear or side elevation when moving a detailed imported mesh away from its original neighbors. The collision envelope covers all sides, while visible detail comes from that model’s geometry.
+The American Cities catalog supplies 768 individual building placements across 33 designs. North Market Galleria and West Arcade Hall are separately authored, closed buildings with their own damage IDs. Each placement has its own damage ID and a collision envelope for its floor, exterior walls and roof. The Three Cities catalog contains 37 building designs and nine equipment and fixture designs. To move a building, open **Explore → World Editor**, select Three Cities, enter its district and block, and select the placement. Check an exposed rear or side elevation when moving a detailed imported mesh away from its original neighbors. The collision envelope covers all sides, while visible detail comes from that model’s geometry.
 
 To use the original textured Three Cities models on this device, choose **Load detailed city models** at map selection. Pick the prepared American Cities ZIP or its extracted, registered GLBs using the regular file picker. You can load subsets in multiple passes. The bundled exterior models support driving and editing before that import. Detailed refinery, ship and exterior prop models use the staging scenery catalog. Distant placements and builds without those staged models use simplified geometry and preserve the detailed asset IDs.
+
+With **View distance → Auto**, skyline buildings extend to 4 km on desktop and 1.6 km on coarse-pointer devices. A lighter exterior represents each design at long range. The middle level can load independently, and nearby buildings can request the original geometry. Imported originals supply cached facade images for later drives on the same device. Without those files, the renderer uses the bundled exteriors. Street equipment and foliage keep separate distance budgets.
 
 In the editor, open **Build → Scene Kits**. Choose one of the 19 presets, set the anchor with **Pick on plan** or enter X/Y/Z and rotation, then select **Preview on plan → Place scene**. The preview shows the footprint and piece count. For a rooftop, enter the roof deck’s elevation as Y. Inside a building group, **Add to building** places the members in that group. Each member remains individually editable.
 
@@ -42,7 +60,7 @@ With Node 24 and the frontend dependencies installed, run these commands from th
 
 ```sh
 node scripts/sync-world-builder-map.mjs --check --preserve-extras
-node --test frontend/tests/three-cities-drive.test.mjs frontend/tests/three-cities-streaming.test.mjs frontend/tests/three-cities-detail-import.test.mjs
+node --test frontend/tests/three-cities-drive.test.mjs frontend/tests/three-cities-streaming.test.mjs frontend/tests/three-cities-shells.test.mjs frontend/tests/three-cities-detail-import.test.mjs frontend/tests/three-city-*.test.mjs
 node --test frontend/tests/city-service-routes.test.mjs frontend/tests/city-street-signals.test.mjs frontend/tests/world-scene-kits.test.mjs frontend/tests/world-fixture-lighting.test.mjs
 ```
 

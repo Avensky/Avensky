@@ -12,24 +12,31 @@ import { gust } from "../../world/landscapeWeather";
 import { pineBatches, uploadInstances } from "./pineLod";
 import { stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { NearbyTrees } from "./NearbyTrees";
-import { treeModels } from "./treeDetail";
+import { treeModels, treeSeed } from "./treeDetail";
 import { pineGeometry, pineSpray } from "./pineGeometry";
 import { streetTree } from "./streetTree";
+import { pavementFinish } from "../../world/props/pavementWeather";
 import { surfaceShader } from "./streetSurface";
-import type { DataTexture } from "three";
+import type { DataTexture, MeshStandardMaterial } from "three";
 import { naturalSurface, terrainGeometry, terrainShader } from "./terrainSurface";
 
-export function TerrainSurface({ item, wireframe, concrete, field, neighbours }: {
-  item: LayoutObject; wireframe: boolean; concrete?: DataTexture | null; field?: DataTexture | null; neighbours?: LayoutObject[];
+export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo, field, neighbours }: {
+  item: LayoutObject; wireframe: boolean; concrete?: DataTexture | null; asphalt?: DataTexture | null; rain?: MeshStandardMaterial["onBeforeCompile"]; photo?: MeshStandardMaterial; field?: DataTexture | null; neighbours?: LayoutObject[];
 }) {
   const soil = field && naturalSurface(item);
   const tracks = (soil === "sand" || soil === "dirt") && !!item.terrain?.trail && item.terrain.columns === 3;
-  const mode = concrete ? "concrete" : tracks ? "tracks" : soil ? "soil" : "plain";
+  const mode = asphalt || rain ? "asphalt" : concrete ? "concrete" : tracks ? "tracks" : soil ? "soil" : "plain";
   const geometry = useMemo(() => terrainGeometry(item, mode, neighbours), [item, mode, neighbours]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const colors = geometry.hasAttribute("color");
+  const asphaltFinish = useMemo(() => {
+    const dry = asphalt ? surfaceShader(asphalt,"asphalt",photo) : undefined;
+    return rain ? pavementFinish(rain,dry) : dry;
+  }, [asphalt,photo,rain]);
   return <mesh geometry={geometry} receiveShadow castShadow>
-    {concrete ? <meshStandardMaterial key="concrete" color={item.color} roughness={.95} side={DoubleSide}
+    {asphaltFinish ? <meshStandardMaterial key={(photo?.uuid??"asphalt")+(rain?"-rain":"")} color={item.color} roughness={.9} side={DoubleSide}
+      onBeforeCompile={asphaltFinish} customProgramCacheKey={()=>["district-asphalt",!!asphalt,!!photo,!!rain].join("-")}/> :
+      concrete ? <meshStandardMaterial key="concrete" color={item.color} roughness={.95} side={DoubleSide}
       onBeforeCompile={surfaceShader(concrete,"concrete")} customProgramCacheKey={()=>"exchange-walk"}/> :
       field && soil ? <meshStandardMaterial key={field.uuid + soil + mode} color={item.color} roughness={.95} side={DoubleSide}
         onBeforeCompile={terrainShader(field, soil, tracks)} customProgramCacheKey={() => "land-" + mode}/> :
@@ -50,15 +57,15 @@ function rockGeometry() {
   return mesh;
 }
 
-export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true, broadleaf=false, detailed=true }: {
-  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; detailed?:boolean; broadleaf?:boolean; onSelect?: (id:string) => void; local?: boolean;
+export function ScenicProps({ items, pine, onSelect, live = false, local = false, adaptive = true, broadleaf=false, detailed=true, species }: {
+  items: LayoutObject[]; pine: boolean; live?: boolean; adaptive?: boolean; detailed?:boolean; species?:string; broadleaf?:boolean; onSelect?: (id:string) => void; local?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null), far = useRef<InstancedMesh>(null);
   const batches = useRef<ReturnType<typeof pineBatches> | null>(null);
   // Interactive editor instances keep their stable source indices and full mesh.
   const split = adaptive && pine && live && !local && !onSelect && items.length>=32;
   const distant = useMemo(()=>split ? (broadleaf?streetTree(true):pineGeometry(true,true)) : null,[split,broadleaf]);
-  const geometry = useMemo(() => broadleaf ? streetTree(!adaptive) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,broadleaf,adaptive]);
+  const geometry = useMemo(() => broadleaf ? streetTree(!adaptive, species ? treeSeed(species) : undefined) : pine ? pineGeometry(live) : rockGeometry(), [pine,live,broadleaf,adaptive,species]);
   const spray = useMemo(()=>pine && !broadleaf && detailed ? pineSpray() : null,[pine,broadleaf,detailed]);
   useEffect(()=>()=>spray?.dispose(),[spray]);
   const modelsEnabled = stagingAssetsEnabled && live && pine && adaptive && detailed && !local && !onSelect;

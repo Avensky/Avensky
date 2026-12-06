@@ -90,7 +90,7 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
       const origin = world.layout?.kind === "fixed_grid" ? world.layout.origin : [0, 0];
       bindCityServiceRoutes(map, origin[0] * world.cell[0], origin[1] * world.cell[1]);
     }
-    bindDistrictPlaces(map, objects);
+    bindDistrictPlaces(map, objects, unavailable);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
     // Bind the starting gate in the same shifted coordinates as the lane graph.
     const course = layoutCircuit(layout);

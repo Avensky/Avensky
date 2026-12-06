@@ -1,6 +1,7 @@
 import { modelAsset, modelSolid } from "../../worldBuilder/models/modelCatalog.ts";
 import { laneObstacles } from "./laneObstacles.ts";
 import measured from "./highwayCenterlines.json" with { type: "json" };
+import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../../worldBuilder/roads/threeCityStreet.ts";
 import { excavationRun } from "../../worldBuilder/generation/excavationProfile.ts";
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
@@ -51,7 +52,7 @@ export function interpolate(a: LanePoint, b: LanePoint, t: number): LanePoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
 }
 
-function corridors(item: LayoutObject): Corridor[] {
+export function drivingCorridors(item: LayoutObject): Corridor[] {
   if (!item.solid)
     return [];
   const [w, h, d] = item.size;
@@ -73,9 +74,8 @@ function corridors(item: LayoutObject): Corridor[] {
   }
   // The district builder publishes its swept asphalt as paired road edges.
   // Pin the rule to its road IDs; sidewalks and plazas use the same grid format.
-  if (item.piece === "terrain-grid" && item.terrain?.surface === "firm" && item.terrain.columns === 2 &&
-      /^drivable-city-[23]-(?:gateway|avenue-\d+|street-\d+)-\d+$/.test(item.id)) {
-    const { points } = item.terrain;
+  if (districtAsphalt(item)) {
+    const { points } = item.terrain!;
     const strips: Corridor[] = [];
     let previous: LanePoint | undefined;
     let previousWidth = 0;
@@ -88,6 +88,20 @@ function corridors(item: LayoutObject): Corridor[] {
       previousWidth = width;
     }
     return strips;
+  }
+  if (downtownPavement(item)) {
+    return downtownAsphaltSlabs(item).flatMap(part => {
+      const [u, k, v] = part.position.map((n,i)=>n*item.size[i]);
+      const [width, height, depth] = part.size.map((n,i)=>n*item.size[i]);
+      const top = k+height/2;
+      const cross = Math.max(width, depth) < 1.6*Math.min(width, depth);
+      const strips: Corridor[] = [];
+      if (cross || width > depth)
+        strips.push({road:item.id, a:local(u-width/2,top,v), b:local(u+width/2,top,v), width:depth, flow:"both"});
+      if (cross || depth > width)
+        strips.push({road:item.id, a:local(u,top,v-depth/2), b:local(u,top,v+depth/2), width, flow:"both"});
+      return strips;
+    });
   }
   if (item.piece === "terrain-grid" && item.terrain?.trail && item.terrain.columns === 3) {
     const { points } = item.terrain;
@@ -176,7 +190,7 @@ function corridors(item: LayoutObject): Corridor[] {
   const samples = (measured as Record<string, number[][]>)[item.piece] ?? [a.position, b.position];
   return ribbon(samples, asset.size, Math.min(a.widthM, b.widthM));
 }
-export const hasDrivingSurface = (item: LayoutObject) => corridors(item).length > 0;
+export const hasDrivingSurface = (item: LayoutObject) => drivingCorridors(item).length > 0;
 const seam = .14, grade = .25;
 
 // Harbor Exchange ramps end at the side of the elevated slab, perpendicular
@@ -248,7 +262,7 @@ function joinTrailMouths(roads: Corridor[], objects: readonly LayoutObject[]) {
 }
 
 export function buildDrivingMap(objects: readonly LayoutObject[], closed: ReadonlySet<string> = new Set()): DrivingMap {
-  const roads = objects.filter(item => !closed.has(item.id)).flatMap(corridors).filter(r => distance(r.a, r.b) > .24 && r.width >= 2.2);
+  const roads = objects.filter(item => !closed.has(item.id)).flatMap(drivingCorridors).filter(r => distance(r.a, r.b) > .24 && r.width >= 2.2);
   joinTrailMouths(roads, objects);
   connectCornerRamps(roads);
   const roadBlocked = laneObstacles(objects, closed, .85, 1.5);

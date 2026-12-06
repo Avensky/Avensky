@@ -2,11 +2,13 @@ import { Float32BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3, type Objec
 import type { LayoutObject } from "../document/layoutDocument.ts";
 import type { StagingScenery } from "../props/stagingScenery.ts";
 
-// Nearby rigs and the static stand can share the exact same file when the
-// release only contains one level. Individual missing levels are skipped.
+// Only the close tier may fetch the original high-detail file. Missing
+// intermediate files fall through to the visible stand or its portable mesh.
 export function treeSources(definition: Pick<StagingScenery, "urls">, available: (url: string) => boolean) {
-  const urls = definition.urls.filter(available);
-  return { close: urls, coarse: [...urls].reverse() };
+  const [near, ...reduced] = definition.urls;
+  const coarse = reduced.filter(available).slice(-1);
+  const middle = reduced.length > 1 && available(reduced[0]) && reduced[0] !== coarse[0] ? [reduced[0]] : [];
+  return { close: [near, ...reduced].filter(url => url && available(url)), middle, coarse };
 }
 
 // Small spatial batches keep an entire district's foliage out of a single

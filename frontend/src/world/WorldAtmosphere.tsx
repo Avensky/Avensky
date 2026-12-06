@@ -1,3 +1,6 @@
+import { threeCityRanges } from "./threeCityStreaming";
+import { resolveCityViewDistance } from "./cityViewDistance";
+import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import { SoftGroundScene } from "./SoftGroundScene";
 import { StormWorks } from "./StormWorksScene";
 import { useContext, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
@@ -71,6 +74,11 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     ground: new Color(afterDark.groundLight), key: new Color(afterDark.keyColor),
   }), [afterDark]);
   const map = useWorldStore(s => s.map);
+  const quality = useRenderSettingsStore(s => s.cityQuality);
+  const viewDistance = useRenderSettingsStore(s => s.cityViewDistance);
+  const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
+  const skyline = map?.map_id === "american_three_cities"
+    ? threeCityRanges(resolveCityViewDistance(quality, viewDistance), viewDistance === "auto", touch).skyline : undefined;
   const layoutObjects = map?.authored_layout?.objects;
   const localFlash = useRef(new StormFlash());
   const flash = useContext(StormFlashContext) ?? localFlash;
@@ -138,7 +146,7 @@ export function WorldAtmosphere({ preset, shadows, detailedReflections }: { pres
     scene.background = submerged ? underwaterColor : skyColor;
     if (!submerged) {
       visibility.current = visibilityAt(camera.position.y, datum, weather,
-        blend(sky.fogNear, afterDark.fogNear), blend(sky.fogFar, afterDark.fogFar), weather.basin,
+        skyline ? skyline * .24 : blend(sky.fogNear, afterDark.fogNear), skyline ?? blend(sky.fogFar, afterDark.fogFar), weather.basin,
         waterfallMist(fall, x, camera.position.y, z, weather));
       scene.fog.near = visibility.current.near;
       scene.fog.far = visibility.current.far;

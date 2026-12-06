@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3,
@@ -13,11 +14,21 @@ import { generatedFrontage } from "../src/worldBuilder/generation/depotFrontages
 import { civicSignPlate, signNames, waterfrontSign } from "../src/worldBuilder/generation/waterfrontSigns.ts";
 
 test("West Ridge trees share the waterfront batches and respect builder replacements", () => {
-  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4", "scene-fountain-park-1-6"]) {
+  for (const id of ["tree-0", "new-tree-838", "west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4", "scene-fountain-park-1-6"]) {
     assert.equal(geographicTreeDefinition({id, piece:"stage-tree-birch-1"}).id, "stage-tree-birch-1");
     assert.equal(geographicTreeDefinition({id, piece:"street-tree"}), undefined);
   }
   assert.equal(geographicTreeDefinition({id:"custom-tree", piece:"stage-tree-birch-1"}), undefined);
+});
+
+test("Three Cities uses registered tree varieties in its saved planting slots", () => {
+  const map = new URL("../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json", import.meta.url);
+  const { objects } = JSON.parse(readFileSync(map, "utf8")).authored_layout;
+  const trees = objects.filter(object => object.piece.startsWith("stage-tree-"));
+  assert.ok(trees.length >= 300);
+  assert.ok(new Set(trees.map(tree => tree.piece)).size >= 7);
+  assert.ok(!objects.some(object => object.piece === "street-tree"));
+  for (const tree of trees) assert.equal(geographicTreeDefinition(tree)?.id, tree.piece, tree.id);
 });
 
 test("only fitted waterfront commercial placements receive façade textures", () => {
@@ -45,10 +56,10 @@ test("the library receives Central Library lettering only on its explicit entran
 
 test("tree rendering prefers the installed extremes and can recover from a missing close or coarse level", () => {
   const tree = { urls: ["lod0", "lod1", "lod2"] };
-  assert.deepEqual(treeSources(tree, () => true), { close: tree.urls, coarse: ["lod2", "lod1", "lod0"] });
-  assert.deepEqual(treeSources(tree, url => url === "lod1"), { close: ["lod1"], coarse: ["lod1"] });
-  assert.deepEqual(treeSources(tree, url => url !== "lod0"), { close: ["lod1", "lod2"], coarse: ["lod2", "lod1"] });
-  assert.deepEqual(treeSources(tree, () => false), { close: [], coarse: [] });
+  assert.deepEqual(treeSources(tree, () => true), { close: tree.urls, middle: ["lod1"], coarse: ["lod2"] });
+  assert.deepEqual(treeSources(tree, url => url === "lod1"), { close: ["lod1"], middle: [], coarse: ["lod1"] });
+  assert.deepEqual(treeSources(tree, url => url === "lod0"), { close: ["lod0"], middle: [], coarse: [] });
+  assert.deepEqual(treeSources(tree, () => false), { close: [], middle: [], coarse: [] });
 });
 
 test("distant tree tiles retain every owner, its authored position and its picking index", () => {

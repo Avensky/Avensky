@@ -2,9 +2,9 @@ import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 
 // Normalised broadleaf silhouette for a 2.6 m bed tree. Bark, forked limbs,
 // shaded inner leaves and the ground planting share the same instanced draw.
-export function streetTree(distant=false){
+export function streetTree(distant=false, speciesSeed=71){
   const xyz:number[]=[],colors:number[]=[],indices:number[]=[];
-  let seed=71;
+  let seed=speciesSeed;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function vertex(p:Vector3,r:number,g:number,b:number){
     xyz.push(p.x*.92,Math.max(0,p.y),p.z*.92);colors.push(r,g,b);
@@ -33,7 +33,16 @@ export function streetTree(distant=false){
     }
   }
   limb(new Vector3(),new Vector3(.02,.68,.01),.046);
-  if(distant)crown(new Vector3(0,.706,0),.5,.294);
+  if(distant){
+    // A forked outline stays recognizable in the portable street view.
+    const phase=random()*Math.PI*2;
+    for(let i=0;i<5;i++){
+      const t=phase+i*2.4, p=new Vector3(Math.cos(t)*.21,.58+i*.046,Math.sin(t)*.21);
+      limb(new Vector3(0,.34+i*.035,0),p,.018);
+      crown(p,.225+random()*.04,.14);
+    }
+    crown(new Vector3(.02,.84,0),.27,.16);
+  }
   else{
     for(let i=0;i<9;i++){
       const t=i*2.4,x=Math.cos(t)*.238,z=Math.sin(t)*.238;

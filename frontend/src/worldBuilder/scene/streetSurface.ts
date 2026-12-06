@@ -1,3 +1,4 @@
+import { districtAsphalt } from "../roads/threeCityStreet.ts";
 import { bridgeDeck, garagePart } from "./structureTrim.ts";
 import { createContext, useEffect, useMemo } from "react";
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from "three";
@@ -13,7 +14,7 @@ export const deckMaterials:Record<string,readonly number[]>={
 };
 export type Finish="asphalt"|"concrete";
 export function streetFinish(o:LayoutObject):Finish|undefined {
-  if(o.piece==="canal-lift")return "asphalt";
+  if(o.piece==="canal-lift" || districtAsphalt(o))return "asphalt";
   if(o.id.startsWith("cross-street-") && o.piece==="road")return "asphalt";
   if(bridgeDeck(o) || o.piece==="harbor-forecourt" || (o.piece==="exchange-ramp" &&
     (o.id.startsWith("overlook-") || o.id.endsWith("garage-ramp"))))return "asphalt";

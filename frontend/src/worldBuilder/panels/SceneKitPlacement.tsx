@@ -32,13 +32,12 @@ export function SceneKitPlacement({ base, parentId, enter }: {
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
   const currentBuilding = base.groups?.find(g => g.id === parentId && g.kind === "building");
+  if (review && base !== review.base) {
+    setReview(null);
+    setError("The map changed. Preview this placement again.");
+  }
   useEffect(() => {
-    if (!review) return;
-    if (base !== review.base) {
-      setReview(null);
-      setError("The map changed. Preview this placement again.");
-      return;
-    }
+    if (!review || base !== review.base) return;
     useValleyPreview.setState({ preview: review });
     const cancel = (e: Event) => { e.preventDefault(); setReview(null); };
     window.addEventListener("avenlab:cancel-authoring", cancel);

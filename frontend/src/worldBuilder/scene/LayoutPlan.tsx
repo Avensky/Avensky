@@ -307,9 +307,11 @@ export function LayoutPlan() {
     window.addEventListener("avenlab:world-camera", zoom);
     return () => window.removeEventListener("avenlab:world-camera", zoom);
   }, [source]);
-  useEffect(() => {
+  const [framedPreview, setFramedPreview] = useState(previewPieces);
+  if (framedPreview !== previewPieces) {
+    setFramedPreview(previewPieces);
     if (previewPieces?.length) setView(planFrame(previewPieces, undefined, true));
-  }, [previewPieces]);
+  }
   const magnetLock = useRef<LayoutSnapLock | null>(null);
   const magnetic = (item: LayoutObject, position: V3) => {
     const state = useLayoutStore.getState();

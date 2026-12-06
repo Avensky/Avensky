@@ -32,7 +32,7 @@ function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onS
   const tip=streetProp(items[0].piece)?.tip;
   return <><instancedMesh ref={ref} args={[source.geometry,source.material,items.length]}
     onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}
-    {items[0].piece === "downtown-signal-head" && <TrafficSignalLenses items={items} live={live}/>}</>;
+    </>;
 }
 
 function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
@@ -62,9 +62,10 @@ export function StreetPropInstances({objects,onSelect,fallback,live}:{live?:bool
     return [...byPiece.values()];
   },[objects]);
   if(!groups.length)return null;
-  return <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
+  const heads=groups.find(items=>items[0].piece==="downtown-signal-head");
+  return <><AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
     {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
-  </Suspense></AssetBoundary>;
+  </Suspense></AssetBoundary>{heads && <TrafficSignalLenses items={heads} live={live}/>}</>;
 }
 function Single({piece}:{piece:string}) {
   const mesh=usePropMesh(piece);

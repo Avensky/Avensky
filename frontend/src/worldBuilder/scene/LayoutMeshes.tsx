@@ -1,3 +1,5 @@
+import { CityRoadMarkings } from "./CityRoadMarkings";
+import { districtAsphalt, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
 import { TransitMeshes } from "./TransitMeshes";
@@ -27,6 +29,7 @@ import { GeographicTrees, GeographicTreePreview } from "./GeographicTrees";
 import { geographicTreeDefinition } from "../generation/geographicTrees";
 import { TerrainSurface, ScenicProps } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
+import { usePavementWeather } from "../../world/props/pavementWeather";
 import { rainCover } from "../../world/rainCover";
 import { useWorldStore } from "../../store/world/worldStore";
 import { HarborLiner } from "../../world/props/HarborLiner";
@@ -50,6 +53,7 @@ import {NAVAL_WAYPOINT} from '../generation/navalRoutes';
 import { streetProp } from "../props/streetPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
+import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedMesh, Matrix4, Object3D } from "three";
@@ -198,6 +202,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   objects,
   live = false,
   tilePrefix = "",
+  limitCityScenery = false,
   exclude = null,
   wireframe = false,
   collisionOnly = false,
@@ -207,6 +212,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   objects: LayoutObject[];
   live?: boolean;
   tilePrefix?: string;
+  limitCityScenery?: boolean;
   exclude?: string | null;
   wireframe?: boolean;
   collisionOnly?: boolean;
@@ -216,6 +222,9 @@ export const LayoutInstances = memo(function LayoutInstances({
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
   const props = useVisibleObjects(useMemo(() => collisionOnly || wireframe ? [] :
     objects.filter(o => o.id !== exclude && streetProp(o.piece)), [objects, exclude, collisionOnly, wireframe]), hiddenIds);
+  const geometrySignals=useMemo(()=>limitCityScenery && live && collisionOnly && !wireframe
+    ? visibleObjects.filter(o=>o.id!==exclude && o.piece==="downtown-signal-head") : [],
+    [limitCityScenery,live,collisionOnly,wireframe,visibleObjects,exclude]);
   const detailed=!wireframe && !collisionOnly;
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
     ? objects.filter(item => item.id !== exclude && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
@@ -273,7 +282,8 @@ export const LayoutInstances = memo(function LayoutInstances({
   const vehicleObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.vehicle), [objects]), hiddenIds);
   const modelObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.model), [objects]), hiddenIds);
   const propFallback = useMemo(() => props.flatMap(item => item.parts.map(part => ({item,part}))), [props]);
-  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined));
+  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined || districtAsphalt(o) || o.parts.some(p=>downtownAsphalt(o,p))));
+  const roadRain=usePavementWeather(live && detailed && terrain.some(districtAsphalt));
   const deckFinish=useMemo(()=>tile && transit.photo?surfaceShader(tile,"asphalt",transit.photo):undefined,
     [tile,transit.photo]);
   const items = useMemo(
@@ -296,11 +306,11 @@ export const LayoutInstances = memo(function LayoutInstances({
         .flatMap((item) => {
           const base=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item) : regional && detailed ? paintedParts(item) : item.parts;
           return (detailed && !lowDetail ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
-            .filter((part) => (!collisionOnly || part.solid !== false) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && item.piece==="excavated-road" && (part.color==="#e9b949" || part.color==="#e3e3d9"))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),
-    [objects, exclude, collisionOnly, wireframe, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
+    [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore],
   );
   const map = useWorldStore(s => s.map);
   const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades] = useMemo(() => {
@@ -316,9 +326,10 @@ export const LayoutInstances = memo(function LayoutInstances({
       const facade = detailed && waterfrontFinish(item, part);
       if (facade) { facades[facade].push(entry); continue; }
       if(field && item.piece==="crossing-bank" && part===item.parts[0]){banks.push(entry);continue;}
-      const finish=tile && part===item.parts[0] && streetFinish(item);
+      const downtownDeck = downtownAsphalt(item,part);
+      const finish=tile && (downtownDeck ? "asphalt" : part===item.parts[0] && streetFinish(item));
       if(finish==="concrete"){walks.push(entry);continue;}
-      if (covered && part === item.parts[0] && pavedSlabs.has(item.piece)) {
+      if (covered && (downtownDeck || (part === item.parts[0] && pavedSlabs.has(item.piece)))) {
         const { position: [x, y, z], size } = partTransform(item, part);
         if (!covered(x, y + size[1] / 2 + .1, z)) {
           (finish==="asphalt"?wetAsphalt:roads).push(entry);
@@ -343,6 +354,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   [buildings, buildingParts, onSelect, live, detailed]);
   return (
     <>
+      {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
       {!!signedBuildings.length && <WaterfrontSigns items={signedBuildings}/>}
       {!!fronts.length && <ShopFronts items={fronts} onSelect={onSelect}/>}
@@ -372,7 +384,7 @@ export const LayoutInstances = memo(function LayoutInstances({
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
         } : undefined}>
-        <TerrainSurface item={item} field={field} wireframe={wireframe} neighbours={item.terrain?.trail && field ? terrain : undefined}
+        <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={districtAsphalt(item)?tile:null} rain={districtAsphalt(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
@@ -454,8 +466,9 @@ export const LayoutInstances = memo(function LayoutInstances({
           <HarborStreet item={o} live={live}/>
         </group>)}
       {buildingMeshes}
+      {!!geometrySignals.length && <TrafficSignalLenses items={geometrySignals} live/>}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
-      {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} onSelect={onSelect}
+      {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} limitCityScenery={limitCityScenery} onSelect={onSelect}
         renderFallback={item => <PieceModel item={item} wireframe/>}/>}
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances

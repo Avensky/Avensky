@@ -9,13 +9,14 @@ import { terrainIndices } from '../src/worldBuilder/document/terrainGrid.ts';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const map = read('../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json');
 const catalog = read('../../avenlab-server/src/assets/models/tricity-buildings.json');
+const garages = read('../../avenlab-server/src/assets/models/placement-colliders.json');
 const survey = read('./fixtures/three-cities-drive.json');
 
 // Model the same supported shape families as authored_layout.rs for this installed map.
 // Keeping each authored object on its body identifies the actual surface under each wheel.
 function makeWorld() {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const assets = new Map(catalog.assets.map(asset => [asset.id, asset]));
+  const assets = new Map([...catalog.assets, ...garages.assets].map(asset => [asset.id, asset]));
   const mesh = (vertices, indices) => RAPIER.ColliderDesc.trimesh(
     Float32Array.from(vertices.flat()), Uint32Array.from(indices.flat()),
   );
@@ -184,4 +185,83 @@ test('both wheel tracks reach all three districts, the viaduct, lower crossing, 
   assert.equal(survey.roads.length, 25);
   assert.equal(survey.destinations.length, 16);
   t.diagnostic(`${samples} samples on ${world.colliders.len()} colliders`);
+});
+test('Three Cities retail parking and public service destinations have drivable approaches', async t => {
+  await RAPIER.init();
+  const world = makeWorld();
+  t.after(() => world.free());
+  // Three control points locate the street, turn-in and inside aisle in world metres.
+  const approaches = [
+    ['galleria-court', [[-110,-91],[-124,-91],[-228,-91]]],
+    ['arcade-court', [[-110,95],[-124,95],[-228,95]]],
+    ['orchard-court', [[-1220,-21.5],[-1209,-21.5],[-1155,-21.5]]],
+    ['ridge-court', [[-1090,-21.5],[-1079,-21.5],[-1025,-21.5]]],
+    ['exchange-court', [[1180,-24.5],[1191,-24.5],[1245,-24.5]]],
+    ['assembly-court', [[1310,-24.5],[1321,-24.5],[1375,-24.5]]],
+    ['library-square-parking', [[-1300,-74],[-1300,-59.8],[-1285,-59.8]]],
+    ['works-plaza-parking', [[1490,-80],[1490,-65.8],[1505,-65.8]]],
+  ];
+  const objects=new Map(map.authored_layout.objects.map(o=>[o.id,o]));
+  let stalls=0;
+  function vehiclePath(label, a, b, yaw) {
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]), steps=Math.max(1,Math.ceil(length/.75));
+    const heading=yaw ?? Math.atan2(b[0]-a[0],b[1]-a[1]), rotation={x:0,y:Math.sin(heading/2),z:0,w:Math.cos(heading/2)};
+    let priorY;
+    for(let i=0;i<=steps;i++){
+      const x=a[0]+(b[0]-a[0])*i/steps,z=a[1]+(b[1]-a[1])*i/steps;
+      const ground=world.castRayAndGetNormal(new RAPIER.Ray({x,y:1,z},{x:0,y:-1,z:0}),2,true);
+      assert.ok(ground && ground.normal.y>.96,label+' lacks road support at '+x+','+z);
+      const y=1-ground.toi;
+      assert.ok(y>-.21 && y<.20 && (priorY===undefined || Math.abs(y-priorY)<.115),label+' abrupt grade at '+x+','+z+' height '+y);
+      const obstacle=world.intersectionWithShape({x,y:y+.97,z},rotation,new RAPIER.Cuboid(.95,.6,2.15));
+      assert.ok(!obstacle,label+' body hits '+obstacle?.parent().userData.id+' at '+x+','+z);
+      priorY=y;
+    }
+  }
+  for(const [id,points] of approaches) {
+    const group=map.authored_layout.groups.find(g=>g.id===id);
+    const spaces=group.objectIds.map(key=>objects.get(key)).filter(o=>o.piece==='parking-bay');
+    assert.ok(spaces.length>=8);
+    for(let i=1;i<points.length;i++)vehiclePath(id,points[i-1],points[i]);
+    const [entryX,aisleZ]=points.at(-1), bayCenters=spaces.map(o=>o.position[0]);
+    vehiclePath(id,[entryX,aisleZ],[Math.min(...bayCenters),aisleZ]);
+    vehiclePath(id,[entryX,aisleZ],[Math.max(...bayCenters),aisleZ]);
+    for(const o of spaces) {
+      const [x,,z]=o.position;
+      assert.ok(o.size[0]>=2.74 && o.size[2]>=5.48 && !o.solid && o.parts.length);
+      vehiclePath(o.id,[x,aisleZ],[x,z],o.yaw*Math.PI/180);
+      stalls++;
+    }
+  }
+  assert.equal(stalls,112);
+  // Drive through each new curb cut to its service point using the actual
+  // garage floor/walls and staging-scenery collision from the installed map.
+  const serviceApproaches = [
+    ['Quality Fuels', [[1211,-79],[1211,-103],[1211,-118]]],
+    ['Foundry Auto Repair', [[1604,-79],[1604,-118]]],
+    ['Eastbank Performance', [[1668,-79],[1668,-118]]],
+    ['Eastbank Cab Dispatch', [[1340,30],[1340,52],[1340,65]]],
+    ['Eastbank Bus Depot', [[1471,30],[1471,52],[1471,65]]],
+    ['Freight Street Distribution', [[1310,-130],[1331,-130]]],
+    ['Foundry Refinery entrance', [[1510,-202],[1510,-216]]],
+    ['West Ridge Precinct', [[-1155,-21.5],[-1118.2,-21.5],[-1118.2,-35]]],
+    ['Eastbank Port Police', [[1375,-24.5],[1411.8,-24.5],[1411.8,-10]]],
+  ];
+  for (const [name, points] of serviceApproaches) {
+    for (let i=1; i<points.length; i++) vehiclePath(name, points[i-1], points[i]);
+  }
+  // Both outdoor pump islands also admit the stopped vehicle's center to the
+  // same footprint used by the server's authored fuel service.
+  const filling=objects.get('public-gas-canopy');
+  assert.equal(filling.piece,'fuel-station');
+  for (const laneX of [1207.1,1214.9]) {
+    vehiclePath('fuel island',[laneX,-93],[laneX,-103]);
+    assert.ok(Math.abs(laneX-filling.position[0])<=filling.size[0]*.3);
+  }
+  for (const [shop,group] of [['galleria-clothing','galleria-court'],['arcade-clothing','arcade-court']]) {
+    const plaza=map.authored_layout.groups.find(g=>g.id===group);
+    for(const id of [shop,shop+'-sign',shop+'-rack',shop+'-gate']) assert.ok(plaza.objectIds.includes(id));
+    assert.ok(objects.get(shop).model && objects.get(shop).destruction?.enabled);
+  }
+  t.diagnostic(stalls+' marked parking returns and '+serviceApproaches.length+' public service drives');
 });

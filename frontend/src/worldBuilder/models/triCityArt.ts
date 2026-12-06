@@ -57,6 +57,13 @@ export async function installCityModels(files: File[]) {
         store.put(blob, prefix + hash);
         return () => undefined;
       });
+      const model = threeCities.assets.find(a => a.lods[0].sha256 === hash);
+      if (model?.category === "buildings") {
+        // The original bytes are already in hand. Build the two independent
+        // visual levels at installation so an untouched district is recognizable.
+        const { prepareInstalledCityShell } = await import("./prepareCityShell");
+        await prepareInstalledCityShell(model.id, blob);
+      }
     }, (i, count) => {
       useCityKit.setState({message: `Verifying and saving model ${i} of ${count}…`});
     });
