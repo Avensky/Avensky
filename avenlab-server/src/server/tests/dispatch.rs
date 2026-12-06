@@ -6,6 +6,7 @@ use crate::{physics::SIMULATION_DT, tow_yard::PICKUP};
 use rapier3d::prelude::*;
 
 mod flatbed_trip;
+mod friend_transport;
 
 async fn fixture() -> (Server, String, String, usize) {
     let mut s = server(2, 6);

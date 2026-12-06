@@ -23,6 +23,7 @@ impl Server {
         let command = value["command"]
             .as_str()
             .ok_or("Choose a dispatch action.")?;
+        room.service_transports();
         let mut message = None;
         match command {
             "status" => {}
@@ -35,6 +36,16 @@ impl Server {
                 drop(room);
                 self.handle_freight(player, value).await?;
                 room = runtime.lock().await;
+            }
+            "transport_offer" | "transport_accept" | "transport_decline" | "transport_cancel" | "transport_release" => {
+                let data = self.data.lock().await;
+                let clients = self.connections.lock().await;
+                message = Some(room.transport_command(player, command, value["id"].as_str().unwrap_or(""), &clients, &data)?);
+            }
+            "parking_tow_claim" | "parking_tow_deliver" | "parking_tow_release" => {
+                let data = self.data.lock().await;
+                let clients = self.connections.lock().await;
+                message = Some(room.city_command(player, command, value["id"].as_str().unwrap_or(""), &clients, &data)?);
             }
             _ => return Err("Unknown dispatch action.".into()),
         }
@@ -55,6 +66,8 @@ impl Server {
                 profile.is_some_and(|p| p.friends.contains(&other.id)),
             )
         });
+        board["transport"] = room.transport_board(player, &clients, &data);
+        board["parking_tow"] = room.city_board(player, &clients, &data);
         board["yard"] = room.yard_view(player);
         board["freight"] = freight::view(&room, player, profile);
         // Replicate the prop via the low-rate board, keeping private tickets,

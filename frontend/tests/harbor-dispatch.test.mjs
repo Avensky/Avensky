@@ -33,6 +33,24 @@ test("the board rejects invalid dock, call and shared load state", () => {
   assert.equal(decodeDispatch({...base,yard:{...held,bay:null}}),null);
 });
 
+const peer = { id:"peer-car", name:"Riley", vehicle:"brz" };
+const offered = { id:"offer-token", other_name:"Riley", vehicle:"brz", role:"owner", stage:"offered" };
+const playerTow = (active, candidates = []) => ({ ...base, transport: {active, candidates, eligible:!active} });
+const cityCall = { id:"city-call", name:"Riley", vehicle:"brz", reason:"hydrant", x:72, z:-208, distance_m:42 };
+const cityPickup = { ...cityCall, id:"city-ticket", x:-292, z:-316, role:"driver", can_deliver:false };
+const cityTow = (calls, active = null, warning = null) => ({ ...base, parking_tow: {calls, active, warning} });
+
+test("owned-car tow offers and city parking tickets validate independently of legacy freight boards", () => {
+  for (const board of [base, playerTow(null,[peer]), playerTow(offered), cityTow([cityCall]), cityTow([],cityPickup)]) {
+    assert.equal(decodeDispatch(board),board);
+  }
+  for (const board of [playerTow({...offered,role:"spectator"}),playerTow({...offered,stage:"accepted"}),
+    playerTow(null,[{...peer,id:""}]), cityTow([{...cityCall,reason:"unknown"}]),
+    cityTow([{...cityCall,distance_m:-5}]), cityTow([],null,{reason:"hydrant",remaining_s:-1})]) {
+    assert.equal(decodeDispatch(board),null);
+  }
+});
+
 test("tow, rescue and freight share one pin, route to the gate and preserve direct on-foot bearings", () => {
   const job=mission(active), rescue={...job,calls:[mine]};
   assert.equal(dispatchTarget(job).kind,"freight");
@@ -210,6 +228,73 @@ test("Mission Log routes controller, walking and freight actions through the cur
       paid.freight.receipt = {id:rig.id,offer:flatbed.id,avb:flatbed.avb};
       await reply(paid);
       assert.match(radio.getState().current.message,/215 AVB/);
+    });
+    await t.test("Dispatch requests consent by candidate ID and both roles act only on their current ticket", async()=>{
+      await refresh(playerTow(null,[peer]));
+      const offer = row("transport_offer:peer-car");
+      assert.match(offer.textContent,/Riley.*BRZ/);
+      await click("transport_offer:peer-car");
+      assert.equal(sent.at(-1).id,peer.id);
+      await reply(playerTow({...offered,role:"driver"}));
+      assert(row("transport_cancel:offer-token"));
+      assert.equal(row("transport_accept:offer-token"),null);
+      await click("transport_cancel:offer-token");
+      await reply(playerTow(null));
+      await refresh(playerTow(offered));
+      assert.match(radio.getState().current.message,/BRZ.*decline/);
+      assert.equal(document.activeElement, row("transport_decline:offer-token"));
+      await panel("activate");
+      assert.equal(sent.at(-1).command,"transport_decline");
+      await reply(playerTow(null));
+      const retry={...offered,id:"fresh-offer"};
+      await refresh(playerTow(retry));
+      await panel("down");
+      assert.equal(document.activeElement,row("transport_accept:fresh-offer"));
+      await panel("activate");
+      assert.equal(sent.at(-1).command,"transport_accept");
+      assert.equal(sent.at(-1).id,retry.id);
+      assert(row("transport_accept:fresh-offer").disabled);
+      assert.equal(row("transport_release:fresh-offer"),null);
+      const loaded={...retry,stage:"loaded"};
+      await reply(playerTow(loaded));
+      assert.equal(radio.getState().current,null);
+      assert.match(row("transport_release:fresh-offer").textContent,/Unload my BRZ/);
+      await refresh(playerTow({...loaded,role:"driver"}));
+      assert.match(row("transport_release:fresh-offer").textContent,/Unload Riley’s BRZ/);
+      await click("transport_release:fresh-offer");
+      assert.equal(sent.at(-1).id,retry.id);
+      await reply(playerTow(null));
+    });
+    await t.test("city tow grace, pickup routing, driver handoff and owner reclaim stay distinct",async()=>{
+      await refresh(cityTow([],null,{reason:"red_curb",remaining_s:10}));
+      assert.match(radio.getState().current.message,/Red curb/);
+      await refresh(cityTow([],null,{reason:"red_curb",remaining_s:0}));
+      assert.match(radio.getState().current.title,/listed/);
+      await refresh(cityTow([cityCall]));
+      assert.equal(radio.getState().current,null);
+      assert.match(row("parking_tow_claim:city-call").textContent,/Blocking a fire hydrant/);
+      assert(row("parking_tow_claim:city-call").disabled);
+      await click("parking-gps:city-call");
+      assert.deepEqual(nav.getState().destination,{x:cityCall.x,y:0,z:cityCall.z});
+      await refresh(cityTow([{...cityCall,distance_m:12}]));
+      await click("parking_tow_claim:city-call");
+      assert.equal(sent.at(-1).id,cityCall.id);
+      await reply(cityTow([],cityPickup));
+      assert(row("parking_tow_deliver:city-ticket").disabled);
+      assert(row("parking_tow_release:city-ticket"));
+      await click("dispatch-gps");
+      assert.deepEqual(nav.getState().destination,{x:-308,y:0,z:-282});
+      await refresh(cityTow([],{...cityPickup,role:"owner"}));
+      assert.equal(row("parking_tow_release:city-ticket"),null);
+      assert.equal(row("parking_tow_deliver:city-ticket"),null);
+      assert.match(radio.getState().current.message,/free.*after delivery/);
+      await refresh(cityTow([],{...cityPickup,can_deliver:true}));
+      await click("parking_tow_deliver:city-ticket");
+      assert.equal(sent.at(-1).id,cityPickup.id);
+      await reply({...cityTow([]),yard:{...held,can_reclaim:true}});
+      assert(row("yard_reclaim"));
+      await click("yard_reclaim");
+      await reply(base);
     });
     await t.test("answer a friend, assist and release by the original call ID",async()=>{
       await refresh({...base,calls:[{...mine,mine:false}]});

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 const ABANDON_DISTANCE: f32 = 60.;
 const SECOND: u64 = SIMULATION_HZ as u64;
-const GRACE: u64 = 90 * SECOND;
+const CITY_BACKUP: u64 = 180 * SECOND;
 
 struct Hold {
     bay: usize,
@@ -21,13 +21,15 @@ struct Hold {
 
 #[derive(Default)]
 pub(crate) struct Service {
-    deadlines: HashMap<String, u64>,
+    pub(super) notices: HashMap<String, super::parking_tow::Notice>,
+    pub(super) jobs: HashMap<String, super::parking_tow::Job>,
+    zones: std::sync::OnceLock<super::parking_rules::Zones>,
     holds: HashMap<String, Hold>,
 }
 
 impl Service {
     pub(crate) fn cancel_countdown(&mut self, player: &str) {
-        self.deadlines.remove(player);
+        self.notices.remove(player);
     }
     pub(crate) fn remove(&mut self, player: &str) {
         self.cancel_countdown(player);
@@ -35,6 +37,7 @@ impl Service {
     }
     pub(crate) fn resume(&mut self, old: &str, new: &str) {
         self.cancel_countdown(old);
+        for job in self.jobs.values_mut() { job.resume(old, new); }
         if let Some(hold) = self.holds.remove(old) {
             self.holds.insert(new.into(), hold);
         }
@@ -42,7 +45,7 @@ impl Service {
 }
 
 impl WorldRuntime {
-    fn yard_enabled(&self) -> bool {
+    pub(super) fn yard_enabled(&self) -> bool {
         self.round.is_none()
             && self.physics.land_tornado
             && self.physics.active_map_id() == Some("harbor_loop")
@@ -52,8 +55,8 @@ impl WorldRuntime {
         self.yard.holds.contains_key(player)
     }
 
-    fn can_tow(&self, player: &str) -> bool {
-        if !self.yard_enabled() || self.yard_held(player) {
+    pub(super) fn can_tow(&self, player: &str) -> bool {
+        if !self.yard_enabled() || self.yard_held(player) || self.transport_busy(player) {
             return false;
         }
         let Some(feet) = self.hub_feet(player) else {
@@ -89,9 +92,9 @@ impl WorldRuntime {
         let [x, _, z] = bay.map_or(COUNTER, |i| BAYS[i]);
         let remaining = self
             .yard
-            .deadlines
+            .notices
             .get(player)
-            .map(|&until| until.saturating_sub(self.game.tick).div_ceil(SECOND));
+            .map(|n| n.deadline.saturating_sub(self.game.tick).div_ceil(SECOND));
         json!({"held":bay.is_some(), "bay":bay.map(|i|i+1), "x":x, "z":z,
             "can_reclaim":self.can_reclaim(player), "can_tow":self.can_tow(player),
             "abandon_in":remaining})
@@ -131,7 +134,7 @@ impl WorldRuntime {
         }
     }
 
-    fn tow_to_bay(&mut self, player: &str) -> Result<(), String> {
+    pub(super) fn clear_yard_bay(&mut self, player: &str) -> Result<(usize, Isometry<f32>), String> {
         let config = self.physics.vehicles[player].config;
         // Synchronize once for all candidates, including cars which entered
         // since the last tick. Walkers have no rigid body in the query set.
@@ -139,7 +142,7 @@ impl WorldRuntime {
             .bodies
             .propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
         self.physics.query_pipeline.update(&self.physics.colliders);
-        let (bay, pose) = BAYS
+        BAYS
             .iter()
             .enumerate()
             .find_map(|(i, &[x, y, z])| {
@@ -169,8 +172,17 @@ impl WorldRuntime {
                     .is_some();
                 (!occupied && !blocked).then_some((i, pose))
             })
-            .ok_or("All three recovery bays are blocked. Wait for a clear bay.")?;
+            .ok_or_else(|| "All three recovery bays are blocked. Wait for a clear bay.".to_owned())
+    }
+
+    pub(super) fn tow_to_bay(&mut self, player: &str) -> Result<(), String> {
+        let (bay, pose) = self.clear_yard_bay(player)?;
         self.physics.relocate_vehicle(player, pose);
+        self.hold_in_yard(player, bay);
+        Ok(())
+    }
+
+    pub(super) fn hold_in_yard(&mut self, player: &str, bay: usize) {
         crate::hub::park(&mut self.physics, player);
         let vehicle = self.physics.vehicles.get_mut(player).unwrap();
         vehicle.powertrain.engine_requested = false;
@@ -182,7 +194,29 @@ impl WorldRuntime {
         body.set_locked_axes(LockedAxes::all(), true);
         self.yard.cancel_countdown(player);
         self.yard.holds.insert(player.into(), Hold { bay, locks });
-        Ok(())
+    }
+
+    pub(super) fn unattended_vehicle(&self, owner: &str, notice: Option<&super::parking_tow::Notice>, survey: bool)
+        -> Option<(super::parking_rules::Reason, RigidBodyHandle, Vector<f32>)> {
+        let feet = self.hub_feet(owner)?;
+        let vehicle = self.physics.vehicles.get(owner)?;
+        let body = self.physics.bodies.get(vehicle.body)?;
+        let at = *body.translation();
+        if (feet[0]-at.x).hypot(feet[2]-at.z) <= ABANDON_DISTANCE || self.yard_held(owner)
+            || self.transport_busy(owner) || self.physics.is_defeated(owner) || vehicle.freight.is_some()
+            || vehicle.delivery_pallet || vehicle.tires.request.is_some() || self.driver_job(owner).is_some()
+            || vehicle.config.wheels != 4 || vehicle.config.tracked
+            || body.linvel().norm() >= 0.35 || body.angvel().norm() >= 0.35 { return None; }
+        if !survey {
+            let n = notice?;
+            return (n.body == vehicle.body && (at-n.at).norm() <= 1.).then_some((n.reason, vehicle.body, at));
+        }
+        let map = self.physics.active_map_definition()?;
+        let zones = self.yard.zones.get_or_init(|| super::parking_rules::Zones::from_map(map));
+        let broken = vehicle.powertrain.condition <= 0.20 || vehicle.powertrain.fuel_liters <= 0.0
+            || self.physics.vehicle_health.get(owner).is_some_and(|h| h.hp <= h.max_hp*0.20);
+        let reason = zones.reason(body.position(), vehicle.config, broken)?;
+        Some((reason, vehicle.body, at))
     }
 
     pub(crate) fn service_yard(&mut self) {
@@ -195,44 +229,29 @@ impl WorldRuntime {
                 h.spawn_protection_s = h.spawn_protection_s.max(2. * SIMULATION_DT);
             }
         }
-        // Discover new absences once a second. Check active countdowns every
-        // tick so even a brief return to the car cancels the old deadline.
         let poll = self.game.tick % SECOND == 0;
-        if !poll && self.yard.deadlines.is_empty() {
-            return;
-        }
-        let mut due = Vec::new();
+        if poll { self.service_parking_jobs(); }
+        if !poll && self.yard.notices.is_empty() { return; }
+        let mut changed = Vec::new();
         for id in self.game.clients.keys() {
-            if !poll && !self.yard.deadlines.contains_key(id) {
-                continue;
-            }
-            let away = self
-                .hub_feet(id)
-                .zip(self.physics.vehicles.get(id))
-                .is_some_and(|([x, _, z], v)| {
-                    let p = self.physics.bodies[v.body].translation();
-                    (x - p.x).hypot(z - p.z) > ABANDON_DISTANCE
-                });
-            if !away || self.yard_held(id) || self.physics.is_defeated(id) {
-                self.yard.cancel_countdown(id);
-                continue;
-            }
-            if !poll {
-                continue;
-            }
-            let deadline = self
-                .yard
-                .deadlines
-                .entry(id.clone())
-                .or_insert(self.game.tick + GRACE);
-            if *deadline <= self.game.tick {
-                due.push(id.clone());
-            }
+            let notice = self.yard.notices.get(id);
+            if !poll && notice.is_none() { continue; }
+            let reason = self.unattended_vehicle(id, notice, poll);
+            if reason.is_none() || poll { changed.push((id.clone(), reason)); }
         }
-        for id in due {
-            if self.can_tow(&id) {
-                // Occupied bays defer the tow. Returning to the car still cancels it.
-                let _ = self.tow_to_bay(&id);
+        for (owner, evidence) in changed {
+            let Some((reason, body, at)) = evidence else {
+                self.yard.cancel_countdown(&owner);
+                continue;
+            };
+            let tick = self.game.tick;
+            let n = self.yard.notices.entry(owner.clone()).or_insert_with(||
+                super::parking_tow::Notice::new(reason, body, at, tick));
+            if n.body != body || n.reason != reason || (n.at - at).norm() > 1. {
+                *n = super::parking_tow::Notice::new(reason, body, at, tick);
+            }
+            if tick >= n.deadline + CITY_BACKUP && self.can_tow(&owner) {
+                let _ = self.tow_to_bay(&owner);
             }
         }
     }
@@ -338,7 +357,7 @@ mod tests {
         r.place_test_walker("owner", COUNTER, true);
         r.service_yard();
         assert_eq!(r.yard_view("owner")["abandon_in"], 90);
-        r.game.tick += GRACE - SECOND;
+        r.game.tick += 89 * SECOND;
         r.service_yard();
         assert_eq!(r.yard_view("owner")["abandon_in"], 1);
         r.place_test_walker("owner", [110., 0.02, -289.], true);
@@ -353,7 +372,7 @@ mod tests {
             admit(&mut r, &id);
             r.place_test_walker(&id, *bay, true);
         }
-        r.game.tick += GRACE;
+        r.game.tick += 90 * SECOND + CITY_BACKUP;
         r.service_yard();
         assert_eq!(r.yard_view("owner")["abandon_in"], 0);
         assert_eq!(*r.physics.bodies[body].translation(), original);

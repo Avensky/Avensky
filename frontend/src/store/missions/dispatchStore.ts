@@ -1,3 +1,4 @@
+import { parkingReasons } from "./parkingTow";
 import { create } from "zustand";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useUIStore } from "../menus/uiStore";
@@ -34,8 +35,15 @@ let ticket = 0;
 let lastPoll = 0;
 function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   const { publish, current, dismissCurrent } = useMissionRadioStore.getState();
+  const city = next.parking_tow;
+  const was = previous?.parking_tow;
+  const tow = next.transport?.active;
+  const offerNotice = tow?.role === "owner" && tow.stage === "offered" ? `transport:${tow.id}` : null;
   // Retire obsolete directions while keeping the confirmed radio history.
   if (current?.source === "dispatch" && (
+    (current.id.startsWith("city-parking:") && !city?.warning) ||
+    (current.id.startsWith("city-pickup:") && city?.active?.id !== current.id.slice("city-pickup:".length)) ||
+    (current.id.startsWith("transport:") && current.id !== offerNotice) ||
     (current.id.startsWith("rescue:") && !next.calls.some(c => !c.mine && current.id === `rescue:${c.id}`)) ||
     (current.id.startsWith("responding:") && (!next.helper || next.pulling || next.attaching)) ||
     (current.id.startsWith("patrol:") && !next.dispatch) ||
@@ -55,13 +63,28 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
     publish({ id: `patrol:${ticket}`, source: "dispatch", kind: "update", title: "Tow truck dispatched",
       message: `Estimated arrival in ${Math.ceil(next.dispatch.eta)}s. Stay with your vehicle.` });
   }
-  if (next.yard.abandon_in !== null && previous?.yard.abandon_in == null) {
+  if (city?.warning && (city.warning.reason !== was?.warning?.reason ||
+      (city.warning.remaining_s === 0 && was?.warning?.remaining_s !== 0))) {
+    const seconds = Math.ceil(city.warning.remaining_s);
+    publish({ id: `city-parking:${ticket}`, source: "dispatch", kind: "update",
+      title: seconds ? `City tow in ${seconds}s` : "Your car is listed for towing",
+      message: `${parkingReasons[city.warning.reason]}. Return before pickup and move your car to a parking space.` });
+  }
+  if (city?.active?.role === "owner") {
+    publish({ id: `city-pickup:${city.active.id}`, source: "dispatch", kind: "update",
+      title: "Your vehicle is on a city tow", message: "Reclaim it for free from Harbor Tow Yard after delivery." });
+  }
+  if (!city && next.yard.abandon_in !== null && previous?.yard.abandon_in == null) {
     publish({ id: `abandon:${ticket}`, source: "dispatch", kind: "update", title: "Your parked car may be towed",
       message: "Return within 60 m to keep it here, or reclaim it for free at Harbor Tow Yard." });
   }
   if (next.yard.held && !previous?.yard.held) {
     publish({ id: `yard:${ticket}`, source: "dispatch", kind: "update", title: `Tow yard · Bay ${next.yard.bay}`,
       message: "Your vehicle is safe. Follow the marker to reclaim it for free." });
+  }
+  if (offerNotice && tow) {
+    publish({ id: offerNotice, source: "dispatch", kind: "briefing", title: `${tow.other_name} offered a tow`,
+      message: `Open Dispatch to allow loading your ${tow.vehicle.toUpperCase()} or decline.` });
   }
   const receipt = next.freight.receipt;
   if (previous && receipt && receipt.id !== previous.freight.receipt?.id) {
@@ -122,7 +145,7 @@ export function pollDispatch(force = false) {
   if (!key || document.hidden) return;
   const { board, target } = useDispatchStore.getState();
   const monitoring = useUIStore.getState().overlay === "missions" || target || board?.helper ||
-    board?.calling || board?.yard.abandon_in != null;
+    board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
   if (force || Date.now() - lastPoll >= (maneuvering ? 800 : monitoring ? 1800 : 7800)) void requestDispatch("status");

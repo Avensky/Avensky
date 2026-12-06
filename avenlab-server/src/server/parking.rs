@@ -287,6 +287,7 @@ impl Server {
                 }
             }
             "parking_return" => {
+                if room.transport_loaded(player) { return Err("Unload the flatbed before returning to a reserved space.".into()); }
                 let id = saved.ok_or("Reserve a space in this world first.")?;
                 let (_, pose) = room.checked_parking_pose(player, Some(id))?;
                 room.physics.relocate_vehicle(player, pose);

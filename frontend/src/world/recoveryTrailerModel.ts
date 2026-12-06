@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { recoveryParts } from "./recoveryModel.ts";
 
 // Metres relative to the deck centre in trailer.rs. Local +Z points at the Sierra.
@@ -105,12 +106,7 @@ export function recoveryTrailerModel() {
     tongue.dispose();
     part(gold,s*.208,.169,2.878,.047,.35,.22);
     part(black,s*.168,.222,2.88,.27,.032,.27,0,Math.PI/2,drum);
-    for (const z of [-1.16,1.57]) {
-      part(black,s*.73,.415,z,.626,.216,.626,0,Math.PI/2,tire);
-      part(steel,s*.848,.415,z,.385,.04,.385,0,Math.PI/2,tire);
-      part(frame,s*.87,.415,z,.26,.02,.26,0,Math.PI/2,drum);
-      part(gold,s*.73,.164,z+Math.sign(z)*.27,.25,.116,.144);
-    }
+
   }
   part(steel,0,-.1,4.03,.155,.127,.393);
   part(steel,0,-.1,4.2,.151,.134,.151,0,0,drum);
@@ -119,6 +115,17 @@ export function recoveryTrailerModel() {
   part(steel,0,.222,2.88,.176,.329,.176,0,Math.PI/2,drum);
   part(black,0,.222,2.88,.212,.204,.212,0,Math.PI/2,drum);
   part(steel,0,.32,2.56,.019,.02,.62);
+  const bareDeck = join();
+
+  // Only the contract vehicle uses these static wheels, cover and straps.
+  for (const s of [-1,1]) {
+    for (const z of [-1.16,1.57]) {
+      part(black,s*.73,.415,z,.626,.216,.626,0,Math.PI/2,tire);
+      part(steel,s*.848,.415,z,.385,.04,.385,0,Math.PI/2,tire);
+      part(frame,s*.87,.415,z,.26,.02,.26,0,Math.PI/2,drum);
+      part(gold,s*.73,.164,z+Math.sign(z)*.27,.25,.116,.144);
+    }
+  }
   const tarp = cover();
   part("#466e88",0,0,0,1,1,1,0,0,tarp);
   // Stitch down both roof panels and the weighted hem of the cover.
@@ -158,7 +165,9 @@ export function recoveryTrailerModel() {
       part(steel,s*1.023,.138,z,.116,.065,.154);
     }
   }
-  const body = join();
+  const coveredCar = join();
+  const body = mergeGeometries([bareDeck, coveredCar]);
+  coveredCar.dispose();
   dispose(); tire.dispose(); tarp.dispose();
-  return {body,wheel,receiver};
+  return {body,bareDeck,wheel,receiver};
 }

@@ -85,7 +85,7 @@ impl WorldRuntime {
         Some(json!({"id":unit, "x":x,"z":z,"eta":remaining.max(grace).ceil() as u32}))
     }
 
-    pub(super) fn driver_job(&self, player: &str) -> Option<&str> {
+    pub(crate) fn driver_job(&self, player: &str) -> Option<&str> {
         self.physics
             .vehicles
             .iter()

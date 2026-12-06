@@ -88,6 +88,20 @@ export function decodeCompactSnapshot(message: unknown) {
       if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
       entities[i].trailer=angles;
     }
+    if (isWireObject(data.server_timing) && data.server_timing.trailer_owners !== undefined) {
+      const { trailer_owners, ...timing } = data.server_timing;
+      if (!Array.isArray(trailer_owners) || trailer_owners.length > entities.length) return null;
+      for (const entry of trailer_owners) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, owner] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            typeof owner !== "string" || !owner.trim() || owner.length > 256) return null;
+        const truck = entities[row];
+        if (!truck.trailer || truck.trailer_owner !== undefined || owner === truck.id) return null;
+        truck.trailer_owner = owner;
+      }
+      data.server_timing = timing;
+    }
     return {type:'snapshot',world_id:wire.world_id,data:{...data,entities}};
   } catch { return null; }
 }

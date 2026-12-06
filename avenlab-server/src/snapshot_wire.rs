@@ -111,6 +111,7 @@ impl Compact for PhysicsEntitySnapshot<'_> {
 #[derive(Serialize)]
 struct FrameMetadata<'a>{
     #[serde(skip_serializing_if="Vec::is_empty")] trailers: Vec<(usize,[f32;3])>,
+    #[serde(skip_serializing_if="Vec::is_empty")] trailer_owners: Vec<(usize, &'a str)>,
     #[serde(flatten)] timing:&'a crate::state::ServerTiming,
     #[serde(skip_serializing_if="Option::is_none")] drawbridge:Option<&'a crate::harbor::BridgeMotion>,
     #[serde(skip_serializing_if="Option::is_none")] storm_works:Option<&'a crate::physics::storm_works::Site>,
@@ -121,8 +122,10 @@ impl Compact for PhysicsSnapshot<'_> {
         // keep the exact v3 bytes and require no extra heap allocation.
         let trailers = self.entities.iter().enumerate()
             .filter_map(|(i,e)| e.trailer.map(|angles| (i,angles))).collect();
+        let trailer_owners = self.entities.iter().enumerate()
+            .filter_map(|(i,e)| e.trailer_owner.map(|owner| (i, owner))).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{trailers,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{trailers,trailer_owners,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

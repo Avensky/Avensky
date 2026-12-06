@@ -1,3 +1,4 @@
+import { parkingReasons } from "../../store/missions/parkingTow";
 import type { MenuRow, MenuTab } from "../../components/menus/TabbedMenu";
 import { DispatchSummary } from "./DispatchSummary";
 import { dispatchDestination, inTowYard } from "../../navigation/dispatchDestination";
@@ -17,9 +18,9 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
       danger: command === "freight_cancel" || command === "rescue_release",
       disabled: busy || !enabled, action: () => { void requestDispatch(command, id); } });
   }
-  function route(position: readonly [number, number, number], label: string) {
+  function route(position: readonly [number, number, number], label: string, id = "dispatch-gps") {
     const destination = dispatchDestination(position);
-    rows.push({ id: "dispatch-gps", label: `Route to ${inTowYard(position) ? "tow yard" : label}`,
+    rows.push({ id, label: `Route to ${inTowYard(position) ? "tow yard" : label}`,
       description: inTowYard(position) ? "Enter from South Avenue. Follow the marker inside the gate." : "Set as your GPS destination.",
       value: "GPS", adjustable: false, action: () => useNavigationStore.getState().setDestination(destination) });
   }
@@ -28,6 +29,48 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
     command("yard_reclaim", `Reclaim vehicle · Bay ${yard.bay}`, "Walk to the release office or stand beside your vehicle.", yard.can_reclaim, undefined, "Free");
     route(towYard.entrance, "");
     return rows;
+  }
+  const city = board.parking_tow;
+  const impound = city?.active;
+  if (impound) {
+    if (impound.role === "driver") {
+      command("parking_tow_deliver", `Deliver ${impound.name}’s ${impound.vehicle.toUpperCase()} to the yard`,
+        "Stop at the marked handoff. Dispatch assigns the owner a recovery bay.", impound.can_deliver, impound.id);
+    }
+    route([impound.x, 0, impound.z], "Harbor Tow Yard");
+    if (impound.role === "driver") {
+      command("parking_tow_release", "Give up city tow", "Stop with room to unload the car safely.", true, impound.id);
+    }
+    return rows;
+  }
+  const transport = board.transport;
+  const tow = transport?.active;
+  if (tow) {
+    const vehicle = tow.vehicle.toUpperCase();
+    if (tow.stage === "loaded") {
+      command("transport_release", tow.role === "owner" ? `Unload my ${vehicle}` : `Unload ${tow.other_name}’s ${vehicle}`,
+        "Stop the rig with clear ground behind the flatbed.", true, tow.id);
+    } else if (tow.role === "owner") {
+      command("transport_decline", "Decline tow", `Keep your ${vehicle} here.`, true, tow.id);
+      command("transport_accept", `Allow ${tow.other_name} to tow my ${vehicle}`,
+        "Load your car onto this driver’s flatbed. You keep ownership and can request unloading.", true, tow.id);
+    } else {
+      command("transport_cancel", "Withdraw tow offer", `Cancel your offer to ${tow.other_name}.`, true, tow.id);
+    }
+    return rows;
+  }
+  if (transport?.eligible) {
+    for (const owner of transport.candidates) {
+      command("transport_offer", `Offer to tow ${owner.name}’s ${owner.vehicle.toUpperCase()}`,
+        "Ask this owner to load their car onto your Sierra’s flatbed.", true, owner.id);
+    }
+  }
+  for (const call of city?.calls ?? []) {
+    const car = `${call.name}’s ${call.vehicle.toUpperCase()}`;
+    command("parking_tow_claim", `City tow · ${car}`,
+      `${parkingReasons[call.reason]} · Stop within 16 m with clear space for the flatbed.`,
+      call.distance_m <= 16, call.id, `${Math.round(call.distance_m)} m`);
+    route([call.x, 0, call.z], car, `parking-gps:${call.id}`);
   }
   if (board.calling) {
     command("rescue_cancel", "Cancel roadside call", "Withdraw your request and release the winch.", true);

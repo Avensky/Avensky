@@ -84,6 +84,8 @@ pub(crate) fn install(map: &mut BlockColliderFile) -> anyhow::Result<()> {
             destruction: None,
         });
     }
+    let signs: Vec<LayoutObject> = serde_json::from_str(include_str!("assets/harbor-parking-signs.json"))?;
+    layout.objects.extend(signs);
     layout.groups.get_or_insert_default().push(LayoutGroup {
         id: "tow-yard-block".into(),
         name: "Harbor tow yard".into(),

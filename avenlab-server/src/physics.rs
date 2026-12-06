@@ -704,6 +704,7 @@ impl PhysicsWorld {
 
         let body_handle = vehicle.body;
 
+        if let Some(carrier) = vehicle.carried_by { self.detach_trailer(carrier); }
         self.detach_trailer(body_handle);
         self.wheels.remove(&body_handle);
         self.body_to_player.remove(&body_handle);
@@ -1040,7 +1041,7 @@ impl PhysicsWorld {
         packet: impl std::borrow::Borrow<InputPacket>,
     ) {
         let packet = packet.borrow();
-        if self.is_defeated(player_id){return;}
+        if self.is_defeated(player_id) || self.vehicles.get(player_id).is_some_and(|v| v.carried_by.is_some()) { return; }
         let mut recover = false;
         if let Some(v) = self.vehicles.get_mut(player_id) {
 
@@ -1068,7 +1069,9 @@ impl PhysicsWorld {
             recover = packet.playerMask & (1 << 5) != 0 && v.player_flags & (1 << 5) == 0;
             v.player_flags  = packet.playerMask;
         }
-        if recover { let _ = self.recover_vehicle_for_player(player_id); }
+        if recover && self.vehicles.get(player_id).is_some_and(|v| self.friend_cargo(v.body).is_none()) {
+            let _ = self.recover_vehicle_for_player(player_id);
+        }
     }
 
     /// Restore gauges only after the recorded spawn is clear and recovery succeeds.
@@ -1085,6 +1088,7 @@ impl PhysicsWorld {
     }
     pub(crate) fn place_vehicle_at_spawn(&mut self, player_id: &str) -> Result<(), String> {
         let vehicle = self.vehicles.get(player_id).ok_or("Spawn a vehicle first")?;
+        if vehicle.carried_by.is_some() { return Err("Unload the vehicle before resetting.".into()); }
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
@@ -1169,6 +1173,7 @@ impl PhysicsWorld {
     /// A recovery moves only the truck. Return the temporary contract rig
     /// before teleporting either end of a loaded joint. Bed cargo is unaffected.
     pub(crate) fn return_flatbed(&mut self, player: &str) {
+        if let Some(carrier) = self.vehicles.get(player).and_then(|v| v.carried_by) { self.detach_trailer(carrier); }
         let Some(v) = self.vehicles.get_mut(player) else { return };
         let handle = v.body;
         if !self.trailers.contains_key(&handle) { return; }
@@ -1397,6 +1402,7 @@ impl PhysicsWorld {
                 parking_tires: Default::default(),
                 windup: Default::default(),
                 tires: Default::default(),
+                carried_by: None,
                 delivery_pallet: false,
                 freight: None,
                 ram:crate::ram::RamState::default(),team:team.into(),
@@ -1546,6 +1552,7 @@ impl PhysicsWorld {
         if self.is_defeated(player_id){return Err("Wait for respawn before changing or editing a vehicle".into());}
         let current = self.vehicles.get(player_id)
             .ok_or_else(|| "Spawn a vehicle before changing cars".to_string())?;
+        if current.carried_by.is_some() || self.friend_cargo(current.body).is_some() { return Err("Unload the vehicle before changing its chassis.".into()); }
         let previous = current.config;
         let handle = current.body;
         let body = self.bodies.get(handle)
@@ -1648,6 +1655,7 @@ impl PhysicsWorld {
     pub fn service_vehicle_for_player(&mut self, player_id: &str) -> Result<(), String> {
         if self.is_defeated(player_id){return Err("Defeated vehicles cannot be serviced".into());}
         let vehicle = self.vehicles.get_mut(player_id).ok_or("Spawn a vehicle before servicing")?;
+        if vehicle.carried_by.is_some() { return Err("Unload the vehicle before servicing.".into()); }
         let body = self.bodies.get(vehicle.body).ok_or("Vehicle body unavailable")?;
         if vehicle.powertrain.engine_requested || body.linvel().norm() > 0.5 {
             return Err("Stop and switch the engine off before sandbox service".into());
@@ -1694,6 +1702,7 @@ impl PhysicsWorld {
         let tile = self.block_world.tile_size.unwrap_or([1.0, 1.0]);
         let mut at_home=std::collections::HashSet::new();
         'vehicle: for (player,vehicle) in self.vehicles.iter_mut() {
+            if vehicle.carried_by.is_some() { continue; }
             if self.vehicle_health.get(player).is_some_and(|h|h.defeated){continue;}
             let Some(body) = self.bodies.get(vehicle.body) else { continue; };
             let stopped = body.linvel().norm() <= 0.5;
@@ -1754,6 +1763,7 @@ impl PhysicsWorld {
         let fuel_before:Vec<_>=self.vehicles.values().map(|vehicle|(vehicle.body,vehicle.powertrain.fuel_liters)).collect();
         let step_started = std::time::Instant::now();
         for (player,vehicle) in self.vehicles.iter_mut(){
+            if vehicle.carried_by.is_some() { continue; }
             if self.vehicle_health.get(player).is_some_and(|h|h.defeated){continue;}
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);

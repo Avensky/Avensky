@@ -63,7 +63,7 @@ fn pedals(speed: f32, goal: f32) -> (f32, f32) {
     )
 }
 
-fn packet(seq: u32, throttle: f32, brake: f32, steer: f32) -> InputPacket {
+pub(super) fn packet(seq: u32, throttle: f32, brake: f32, steer: f32) -> InputPacket {
     InputPacket {
         r#type: "input".into(),
         seq,

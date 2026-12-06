@@ -10,22 +10,23 @@ import { RecoveryTrailerPose } from "./recoveryTrailerPose";
 
 const sides = [-1,1];
 
-// Three batches for the entire fleet. Attachment and orientation both come from
-// the simulation snapshot, so a stale dispatch poll cannot leave a ghost rig.
+// Deck cargo and articulation both come from the same snapshot. Player cars
+// continue through SocketCar/RemoteFleet with their own paint and wheel pose.
 export const RecoveryTrailer = memo(function RecoveryTrailer({ players }: { players: readonly string[] }) {
   const body = useRef<InstancedMesh>(null), wheels = useRef<InstancedMesh>(null);
+  const bareBody = useRef<InstancedMesh>(null);
   const receiver = useRef<InstancedMesh>(null);
   const poseFor = useFleetPoseReader();
   const model = useMemo(() => recoveryTrailerModel(), []);
   const rigs = useMemo(() => players.map(player => ({ player, pose: new RecoveryTrailerPose() })), [players]);
-  useEffect(() => () => { model.body.dispose(); model.wheel.dispose(); model.receiver.dispose(); }, [model]);
+  useEffect(() => () => { model.body.dispose(); model.bareDeck.dispose(); model.wheel.dispose(); model.receiver.dispose(); }, [model]);
   useFrame(({camera}) => {
-    const deck = body.current, tires = wheels.current, bars = receiver.current;
-    if (!deck || !tires || !bars) return;
+    const covered = body.current, bare = bareBody.current, tires = wheels.current, bars = receiver.current;
+    if (!covered || !bare || !tires || !bars) return;
     const local = useConnectionView.getState().playerId;
     const selecting = useUIStore.getState().overlay === "vehicle_select";
-    deck.count = tires.count = 0;
-    let deckChanged = false, wheelsChanged = false, barsChanged = false;
+    covered.count = bare.count = tires.count = bars.count = 0;
+    let coveredChanged = false, bareChanged = false, wheelsChanged = false, barsChanged = false;
     for (const {player,pose} of rigs) {
       if (selecting && player===local) continue;
       const truck = poseFor(player);
@@ -33,20 +34,27 @@ export const RecoveryTrailer = memo(function RecoveryTrailer({ players }: { play
       const [x,y,z] = truck.position, eye = camera.position;
       if (player!==local && (x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>160**2) continue;
       const matrix = pose.update(truck.position, truck.rotation, truck.trailer);
-      if (writeInstanceMatrix(bars,deck.count,pose.receiver)) barsChanged = true;
-      if (writeInstanceMatrix(deck,deck.count++,matrix)) deckChanged = true;
+      if (writeInstanceMatrix(bars,bars.count++,pose.receiver)) barsChanged = true;
+      if (truck.trailer_owner) {
+        if (writeInstanceMatrix(bare,bare.count++,matrix)) bareChanged = true;
+      } else if (writeInstanceMatrix(covered,covered.count++,matrix)) coveredChanged = true;
       for (const axle of trailerAxles) for (const side of sides) {
         if (writeInstanceMatrix(tires,tires.count++,pose.wheel(side,axle))) wheelsChanged = true;
       }
     }
-    bars.count = deck.count;
-    bars.visible = deck.visible = tires.visible = deck.count > 0;
+    covered.visible = covered.count > 0;
+    bare.visible = bare.count > 0;
+    bars.visible = tires.visible = bars.count > 0;
     if (barsChanged) bars.instanceMatrix.needsUpdate = true;
-    if (deckChanged) deck.instanceMatrix.needsUpdate = true;
+    if (coveredChanged) covered.instanceMatrix.needsUpdate = true;
+    if (bareChanged) bare.instanceMatrix.needsUpdate = true;
     if (wheelsChanged) tires.instanceMatrix.needsUpdate = true;
   });
   return <>
     <instancedMesh name="Recovery flatbeds" ref={body} args={[model.body,undefined,players.length]} count={0} frustumCulled={false}>
+      <meshStandardMaterial vertexColors roughness={.77}/>
+    </instancedMesh>
+    <instancedMesh name="Player vehicle flatbeds" ref={bareBody} args={[model.bareDeck,undefined,players.length]} count={0} frustumCulled={false}>
       <meshStandardMaterial vertexColors roughness={.77}/>
     </instancedMesh>
     <instancedMesh name="Flatbed tandem wheels" ref={wheels} args={[model.wheel,undefined,players.length*4]} count={0} frustumCulled={false}>
