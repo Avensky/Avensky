@@ -14,8 +14,8 @@ impl Server {
         });
         if !has_recipient { return; }
 
-        // Discovery validates the installed collider files. Read them once per
-        // publication on a blocking worker, outside the social/physics locks.
+        // Check the installed catalog on a blocking worker, outside the social
+        // and physics locks. Only new or changed maps need full validation.
         let Ok(maps) = tokio::task::spawn_blocking(available_maps).await else {
             return;
         };

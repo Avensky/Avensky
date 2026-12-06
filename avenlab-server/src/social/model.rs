@@ -2,25 +2,96 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
-/// Discover installed maps on demand: no environment allow-list to maintain.
-pub fn available_maps() -> Vec<String> {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/assets/blocks");
-    let mut maps = Vec::new();
-    if let Ok(files) = std::fs::read_dir(directory) {
-        for entry in files.flatten() {
-            let path = entry.path();
-            let Some(name) = path.file_name().and_then(|v| v.to_str()) else { continue; };
-            let Some(id) = name.strip_suffix("_colliders.json") else { continue; };
-            if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') { continue; }
-            if let Ok(file) = crate::world::block_colliders::load_block_collider_file(path.to_string_lossy().into_owned()) {
-                if file.schema_version == 2 && file.map_id == id { maps.push(id.to_owned()); }
-            }
-        }
-    }
-    maps.sort();
-    maps
+const MAP_DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/assets/blocks");
+
+#[derive(PartialEq)]
+struct MapFileVersion {
+    size: u64,
+    modified: std::time::SystemTime,
+    // Detect atomic replacements and in-place edits that preserve length and mtime.
+    #[cfg(unix)]
+    identity: (u64, u64, i64, i64),
 }
-pub fn map_available(id: &str) -> bool { available_maps().iter().any(|map| map == id) }
+
+impl MapFileVersion {
+    fn from_metadata(metadata: &std::fs::Metadata) -> Option<Self> {
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt;
+        Some(Self {
+            size: metadata.len(),
+            modified: metadata.modified().ok()?,
+            #[cfg(unix)]
+            identity: (metadata.dev(), metadata.ino(), metadata.ctime(), metadata.ctime_nsec()),
+        })
+    }
+}
+
+#[derive(Default)]
+struct InstalledMaps {
+    // A validated map has an explicit CTF opt-in or opt-out. None is a rejected file.
+    files: BTreeMap<String, (MapFileVersion, Option<bool>)>,
+    #[cfg(test)]
+    validations: usize,
+}
+
+impl InstalledMaps {
+    fn ctf_eligibility(&mut self, dir: &std::path::Path, id: &str) -> Option<bool> {
+        if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
+            return None;
+        }
+        let path = dir.join(format!("{id}_colliders.json"));
+        let Some(metadata) = path.metadata().ok().filter(|metadata| metadata.is_file()) else {
+            self.files.remove(id);
+            return None;
+        };
+        let version = MapFileVersion::from_metadata(&metadata);
+        if let Some((prior, ctf)) = self.files.get(id) && Some(prior) == version.as_ref() {
+            return *ctf;
+        }
+        #[cfg(test)]
+        { self.validations += 1; }
+        let validated = crate::world::block_colliders::load_block_collider_file(path.to_string_lossy().into_owned());
+        // Transient I/O errors should be retried even if timestamps have not changed.
+        if validated.as_ref().err().is_some_and(|e| e.is::<std::io::Error>()) {
+            self.files.remove(id);
+            return None;
+        }
+        let ctf = validated.ok().filter(|file| file.schema_version == 2 && file.map_id == id)
+            .map(|file| file.quickplay.is_some_and(|entry| entry.objective == "ctf"));
+        if let Some(version) = version {
+            self.files.insert(id.to_owned(), (version, ctf));
+        } else {
+            self.files.remove(id);
+        }
+        ctf
+    }
+
+    fn list(&mut self, dir: &std::path::Path, ctf_only: bool) -> Vec<String> {
+        let Ok(entries) = dir.read_dir() else { return Vec::new(); };
+        let ids: BTreeSet<String> = entries.flatten().filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            Some(name.strip_suffix("_colliders.json")?.to_owned())
+        }).collect();
+        self.files.retain(|id, _| ids.contains(id));
+        ids.into_iter().filter(|id| self.ctf_eligibility(dir, id)
+            .is_some_and(|ctf| !ctf_only || ctf)).collect()
+    }
+}
+
+fn installed_maps() -> std::sync::MutexGuard<'static, InstalledMaps> {
+    static MAPS: std::sync::LazyLock<std::sync::Mutex<InstalledMaps>> = std::sync::LazyLock::new(Default::default);
+    MAPS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn available_maps() -> Vec<String> {
+    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), false)
+}
+pub fn available_quickplay_maps() -> Vec<String> {
+    installed_maps().list(std::path::Path::new(MAP_DIRECTORY), true)
+}
+pub fn map_available(id: &str) -> bool {
+    installed_maps().ctf_eligibility(std::path::Path::new(MAP_DIRECTORY), id).is_some()
+}
 pub const CLASSIC_FLEET: &str = "harbor_canal_fleet_classic";
 const FLEET: &str = "harbor_canal_fleet";
 
@@ -437,5 +508,63 @@ impl SocialData {
             },
         );
         Ok((profile_id, Some(token)))
+    }
+}
+
+#[cfg(test)]
+mod map_catalog_tests {
+    use super::*;
+    use std::fs;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn installed_map_validation_is_reused_and_tracks_live_replacements() {
+        let dir = std::env::temp_dir().join(format!("avenlab-map-catalog-{}", id()));
+        fs::create_dir(&dir).unwrap();
+        let mut maps = InstalledMaps::default();
+        let load_fixture = |id: &str| {
+            let mut doc: Value = serde_json::from_str(include_str!("../assets/blocks/road_precision_colliders.json")).unwrap();
+            doc["map_id"] = json!(id);
+            doc["authored_layout"]["map_id"] = json!(id);
+            doc
+        };
+        let a = dir.join("alpha_colliders.json");
+        let b = dir.join("bravo_colliders.json");
+        fs::write(&a, serde_json::to_vec(&load_fixture("alpha")).unwrap()).unwrap();
+        fs::write(&b, serde_json::to_vec(&load_fixture("bravo")).unwrap()).unwrap();
+        assert_eq!(maps.ctf_eligibility(&dir, "../alpha"), None);
+        assert_eq!(maps.ctf_eligibility(&dir, "alpha"), Some(false));
+        assert_eq!(maps.validations, 1, "single-map admission reads one map");
+        assert_eq!(maps.list(&dir, false), ["alpha", "bravo"]);
+        assert!(maps.list(&dir, true).is_empty());
+        assert_eq!(maps.validations, 2, "publishing and Quickplay reuse the same validations");
+
+        let mut edited = load_fixture("alpha");
+        edited["quickplay"] = json!({"objective":"ctf"});
+        fs::write(&a, serde_json::to_vec(&edited).unwrap()).unwrap();
+        assert_eq!(maps.list(&dir, true), ["alpha"]);
+        assert_eq!(maps.validations, 3, "only the changed file is revalidated");
+        #[cfg(unix)]
+        {
+            let replacement = dir.join("replacement");
+            let original = fs::metadata(&a).unwrap();
+            edited["quickplay"]["objective"] = json!("new");
+            fs::write(&replacement, serde_json::to_vec(&edited).unwrap()).unwrap();
+            fs::File::open(&replacement).unwrap().set_modified(original.modified().unwrap()).unwrap();
+            fs::rename(replacement, &a).unwrap();
+            assert_eq!(fs::metadata(&a).unwrap().len(), original.len());
+            assert_eq!(maps.ctf_eligibility(&dir, "alpha"), Some(false), "same-size replacement with preserved mtime");
+        }
+        edited["cell"] = json!([0, 0]);
+        fs::write(&a, serde_json::to_vec(&edited).unwrap()).unwrap();
+        assert_eq!(maps.ctf_eligibility(&dir, "alpha"), None, "invalid physics cannot enter the catalog");
+
+        fs::remove_file(&b).unwrap();
+        assert!(maps.list(&dir, false).is_empty());
+        fs::write(&a, serde_json::to_vec(&load_fixture("wrong")).unwrap()).unwrap();
+        assert_eq!(maps.ctf_eligibility(&dir, "alpha"), None, "filename and internal ID must match");
+        fs::write(&b, serde_json::to_vec(&load_fixture("bravo")).unwrap()).unwrap();
+        assert_eq!(maps.list(&dir, false), ["bravo"]);
+        fs::remove_dir_all(dir).unwrap();
     }
 }

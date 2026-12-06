@@ -103,6 +103,7 @@ on:
       - "avenlab-server/src/cockpit.rs"
       - "avenlab-server/src/naval.rs"
       - "avenlab-server/src/harbor.rs"
+      - "avenlab-server/src/social/model.rs"
       - "avenlab-server/src/assets/harbor-waves.json"
       - "avenlab-server/src/assets/weather-cycle.json"
       - "avenlab-server/src/weather.rs"
@@ -264,6 +265,8 @@ jobs:
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml account_survives_a_restart
       - name: Verify the occupied-driver palette matches the browser
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml gameplay_palette_matches_the_browser_without_fitting_assets
+      - name: Verify installed map validation follows file changes
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml installed_map_validation_is_reused_and_tracks_live_replacements
       - name: Verify shared delivery claims, persistence and map revisions
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml server::tests::quests
       - name: Verify staging admission and active-session replacement
