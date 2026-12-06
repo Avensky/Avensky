@@ -41,7 +41,8 @@ jobs:
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
       - name: Drive loaded banks, diagonal crests, downhill bends and mixed-surface turns
-        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1
+        shell: bash
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1 | tee "$RUNNER_TEMP/towing-terrain.log"
       - name: Drive the complete Harbor flatbed delivery with a reconnect
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture
@@ -56,4 +57,4 @@ jobs:
       - name: Replay mixed-surface warnings with touch and gamepad controls
         run: |
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > "$RUNNER_TEMP/windup-motion.log"
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/towing-tools/node_modules/playwright/index.mjs" node frontend/scripts/audit-towing-controls.mjs "$RUNNER_TEMP/windup-motion.log"
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/towing-tools/node_modules/playwright/index.mjs" node frontend/scripts/audit-towing-controls.mjs "$RUNNER_TEMP/windup-motion.log" "$RUNNER_TEMP/towing-terrain.log"

@@ -29,12 +29,18 @@ function Fixture() {
   useEffect(() => {
     window.towingAudit = {
       // Drive the production owner-snapshot path. The test controls server state.
-      snapshot({binding = false, hot = false, frame:sample}) {
+      snapshot({binding = false, hot = false, frame:sample, thermal}) {
         if (sample) {
           entity.position = sample.slice(2,5);
           entity.rotation = sample.slice(5,9);
           entity.speed = sample[9];
           binding = sample[11];
+        }
+        if (thermal) {
+          entity.position = thermal.position;
+          entity.rotation = thermal.rotation;
+          entity.speed = thermal.speed;
+          hot = thermal.hot;
         }
         entity.resource_mask = (binding ? ResourceFlags.DRIVELINE_BIND : 0) |
           (hot ? ResourceFlags.BRAKES_HOT : 0);

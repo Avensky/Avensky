@@ -59,6 +59,7 @@ From the repository root, run the following checks with the locked dependencies 
 ```sh
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue server::tests::dispatch server::freight server::yard tow_yard pickup_test trailer:: flatbed_pose
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- flatbed_drives_from_load --ignored --nocapture
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture
 npm --prefix frontend run typecheck
 cd frontend
 node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/tow-yard-scene.test.mjs tests/recovery-trailer.test.mjs tests/flatbed-network.test.mjs tests/compact-snapshot.test.mjs tests/recovery-fleet.test.mjs tests/soft-ground.test.mjs tests/cockpit-controls.test.mjs tests/minimap-visibility.test.mjs
@@ -66,10 +67,14 @@ node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/tow-yard-s
 
 The original two truck-bed jobs were tested on a branch based on `bffe1e4`. The multi-client tests use in-process clients and prescribed speeds with physics contacts. They cover a selected friend's call, both jobs, an interrupted database write and a duplicate payout request. The UI inspection used example dispatch data in Chromium at 844 × 390 and 1280 × 720. The 3D inspection used simplified preview lighting.
 
-The flatbed integration fixture uses the installed Harbor pickup and delivery surfaces. It advances past the cross-town distance requirement in test code and moves the coupled rig to the approach. It prescribes reverse speed while the actual simulated contacts, hitch, reverse progress and final stop determine delivery. The trailer handling tests separately exercise steering, braking, sway and tongue load.
+The shorter docking fixture uses the installed Harbor pickup and delivery surfaces. It advances past the cross-town distance requirement in test code and moves the coupled rig to the approach. It prescribes reverse speed while the actual simulated contacts, hitch, reverse progress and final stop determine delivery. The trailer handling tests separately exercise steering, braking, sway and tongue load.
 
 The recovery branch based on `8f2a848` also drove the coupled rig out of LOAD on the installed map at 60 Hz. After pickup the test controls only throttle, brakes and steering. Peak articulation was 17.77° and the smallest sampled lateral gap between a rig corner and a gate post was 6.53 m. The independent brake test started at 14 m/s with a lateral disturbance and stopped in 17.98 m. The hitch reached 3.23° during that stop.
 
 The local staging build, frontend type check, lint on the changed client files and 100 targeted frontend checks passed. Run the Vite build and browser tests sequentially because the build regenerates the map catalog. The flatbed controls were inspected in Chromium at 844 × 390 and 390 × 844. The replay uses recorded physics poses, the Sierra and trailer geometry, and simplified materials and lighting.
+
+The full delivery replay starts the unhitched Sierra on LOAD. Two independent in-process clients join the public Harbor simulation. The driver hitches the loaded flatbed, then drives the entire 519.97 m route with steering, throttle and brake inputs. The observing car is within 110 m for the reconnect and handoff. The same truck, trailer and job survive the interrupted connection. Both clients receive the same three trailer angles on a fresh snapshot after reconnecting.
+
+The deck backed 7.00 m in the approach and stopped 0.05 m from the bay centerline at 0.63° from straight. The hitch peaked at 30.86° on the trip and finished at 0.82°. The observing client could see the trailer and its release. Only the owner could deliver. Repeating the owner's delivery request returned the same receipt, and the reloaded SQLite career showed one **215 AVB** credit.
 
 For live review, use two clients in one public Harbor Loop. Check call priority, joining and releasing a rescue, a missed approach and retry on each job, a full drive from LOAD through the gate to the High Bridge approach, visibility of the other truck's cargo, and owner release after leaving a parked car. Confirm phone landscape controls and controller focus during the same drive.

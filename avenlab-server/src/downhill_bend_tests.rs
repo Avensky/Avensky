@@ -136,11 +136,14 @@ fn loaded_flatbed_brakes_while_following_a_downhill_bend() {
         for [cold, hot] in [&cautious, &fast] {
             assert!(hot.stopping_distance > cold.stopping_distance * 1.10);
         }
+        // The hot approach arrives at the full-brake marker faster; these are
+        // complete driving scenarios, including their different turn-in speeds.
         // A severely faded fast run may overshoot. Require both cautious
         // runs to track the bend and stop with meaningful truck support.
         for run in cautious {
-            assert!(run.lane_error < 1.75 && run.turn_angle > 30. && run.drop > 3.5);
-            assert!(run.min_truck_support >= 2 && run.peak_hitch < 20.);
+            assert!(run.lane_error < 0.75 && run.turn_angle > 40. && run.drop > 5.);
+            assert!(run.truck_grounded > 0.99 && run.deck_grounded > 0.99);
+            assert!(run.min_truck_support >= 3 && run.peak_hitch < 15.);
         }
     }
 }

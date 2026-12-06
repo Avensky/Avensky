@@ -305,11 +305,12 @@ On a continuous 4H turn through a five-metre dirt strip, the Sierra gave a warni
 
 With the same 0.82 steering command, the Sierra crossed both surface boundaries in all four ranges. The normalized binding level stayed at zero in 2H and Auto. In 4H and 4L it reached 1.00 on the first paved section, fell to zero on dirt and crossed the warning threshold again on the second paved section.
 
-The Chromium audit replays those 4H warning transitions from the Rust motion capture through the game's driver notices. It exercises simultaneous steering and pedal touch at 390 × 844 and 844 × 390, and an emulated standard gamepad at 1280 × 720. Releasing either input method returns all four packed driving inputs to zero. Separate controlled owner snapshots exercise the hot-brake notice, persistent CAR status and rearming after cooldown. To reproduce with frontend dependencies, Playwright and Chromium installed, run these commands from the repository root.
+The Chromium audit replays those 4H warning transitions from the Rust motion capture through the game's driver notices. It exercises simultaneous steering and pedal touch at 390 × 844 and 844 × 390, and an emulated standard gamepad at 1280 × 720. Releasing either input method returns all four packed driving inputs to zero. A second capture takes its brake warning, position and speed from the mountain run during turn-in, at the parked stop and after cooling. The same browser controls exercise notice dismissal, persistent CAR status and rearming. With frontend dependencies, Playwright and Chromium installed, run these commands from the repository root.
 
 ```sh
 cargo test --locked --release --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > /tmp/sierra-windup.log
-node frontend/scripts/audit-towing-controls.mjs /tmp/sierra-windup.log
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml loaded_mountain_drive_and_second_gear -- --ignored --nocapture > /tmp/sierra-mountain.log
+node frontend/scripts/audit-towing-controls.mjs /tmp/sierra-windup.log /tmp/sierra-mountain.log
 ```
 
 ```sh
@@ -425,9 +426,14 @@ Recovery required 18 consecutive ticks with all eight tires supporting and both 
 cargo test --locked --manifest-path avenlab-server/Cargo.toml rough_tow_tests -- --include-ignored --nocapture --test-threads=1
 ```
 
+### Loaded downhill turns
+
+The server replay compares cold and severely faded brakes on the same 45 m radius bend, in both directions, with the loaded flatbed on a 16% downhill grade. At a 10 m/s approach, all truck tires remained loaded and all trailer tires retained contact. The largest centerline error was 0.44 m. After the driver applied full service braking, the coupled rig stopped in 12.79 m cold and 35.32 m hot. The hot rig was also moving faster when full braking began (11.58 versus 10.48 m/s). These results include the effect of the approach as well as brake fade.
+
+At an 18 m/s approach the cold rig stopped in 24.84 m. The severely faded rig took 67.20–68.77 m and left the intended curve by 36.59–38.41 m. Both directions briefly unloaded all four truck tires. A second replay keeps one rig coupled through a 2.7 km descent, braking on the straight, a gentler 80 m radius bend and a parked stop. It compares automatic Drive with manual second and tracks both sets of brakes through the maneuver. The [towing replays](../.github/workflows/towing-replay.yml) print the approach speeds, temperatures, path error, stopping distance and cooling time for each revision.
+
 ### Next truck milestones
 
-1. Repeat the bank test while moving and with the brakes released. Check oblique crests, lifted towing and hitch loads on uneven ground.
-2. Review the existing mixed-surface windup replay on controller and phone, including steering effort on pavement.
-3. Drive the loaded Sierra on a mountain route on controller and phone. Check the warning during braking into a bend, pedal feel and recovery after parking. Validate any future active trailer-sway or yaw assist separately.
-4. Test full-course articulated towing and reconnect on two devices. Extend transport to boats and consent-based recovery of another driver's vehicle only after validating ownership and release.
+1. Play the Harbor delivery on two physical devices. Have the observing driver watch the rig from within rendering range during the reconnect, docking maneuver and release. The automated delivery already checks the full route, replicated trailer pose and single 215 AVB payout.
+2. Play the mixed-surface turns and the mountain descent on a phone and a physical controller. Review steering and pedal feel, touch reach while turning, and whether the notices are easy to read under braking. The browser audit covers input transmission and warning transitions with emulated devices.
+3. Before extending the flatbed to another player's actual vehicle, verify consent, ownership, release and reconnect for both participants. Boat hauling and active trailer-sway intervention remain follow-on work.

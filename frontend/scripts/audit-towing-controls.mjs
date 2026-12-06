@@ -1,5 +1,6 @@
-// Run from the repository root. The optional log comes from
-// cargo test windup_motion_capture -- --ignored --nocapture.
+// Run from the repository root with the optional windup and thermal logs, in order.
+// windup_motion_capture emits TRACE rows; loaded_mountain_drive_and_second_gear
+// emits THERMAL rows at the bend, while parked, and after cooling.
 // CHROME_BIN can select a Chromium executable; PLAYWRIGHT_MODULE can select
 // an installed Playwright index.mjs. The controller and phone are emulated.
 import assert from 'node:assert/strict';
@@ -38,6 +39,23 @@ const surfaceFrames = log ? [
 ] : [null, null, null];
 if (log) assert.ok(surfaceFrames.every(Boolean),
   'expected paved binding, dirt release and paved binding in the Rust replay');
+
+const thermalLog = process.argv[3];
+const thermalRows = thermalLog ? (await readFile(thermalLog, 'utf8')).split(/\r?\n/)
+  .filter(line => line.startsWith('THERMAL ')).map(line => JSON.parse(line.slice(8))) : [];
+const thermal = Object.fromEntries(thermalRows.map(row => [row.phase, row]));
+if (thermalLog) {
+  for (const [phase, hot] of [['bend', true], ['parked', true], ['cool', false]]) {
+    const row = thermal[phase];
+    assert.ok(row, 'missing mountain replay phase ' + phase);
+    assert.equal(row.hot, hot, phase + ' warning');
+    assert.ok(row.position.length === 3 && row.position.every(Number.isFinite));
+    assert.ok(row.rotation.length === 4 && row.rotation.every(Number.isFinite));
+    assert.ok([row.speed, row.truck_c, row.deck_c].every(Number.isFinite));
+  }
+  assert.ok(thermal.bend.speed > thermal.parked.speed && thermal.parked.speed < 1);
+  assert.ok(thermal.cool.truck_c < thermal.parked.truck_c && thermal.cool.deck_c < thermal.parked.deck_c);
+}
 
 const existingBuild = process.env.TOWING_AUDIT_BUILD;
 const outDir = existingBuild ? resolve(existingBuild) : await mkdtemp(resolve(tmpdir(), 'towing-controls-'));
@@ -137,7 +155,7 @@ try {
 
     await press(false, false);
     await capture('brake into opposite turn', [0, -1, controller ? 0.65 : 1]);
-    await snapshot({ hot: true });
+    await snapshot({ hot: true, thermal: thermal.bend });
     const line = warning('Brakes hot');
     await line.waitFor();
     assert.equal(await line.getAttribute('data-channel'), 'system');
@@ -145,13 +163,14 @@ try {
     await status.waitFor();
     await release();
     await capture('parked', [0, 0, 0]);
+    await snapshot({ hot: true, thermal: thermal.parked });
     await clear();
-    await snapshot({ hot: true });
+    await snapshot({ hot: true, thermal: thermal.parked });
     assert.equal(await line.count(), 0, 'continuous heat should not repeat a dismissed notice');
     await status.waitFor();
-    await snapshot({});
+    await snapshot({ thermal: thermal.cool });
     await status.waitFor({ state: 'detached' });
-    await snapshot({ hot: true });
+    await snapshot({ hot: true, thermal: thermal.bend });
     await line.waitFor();
     assert.deepEqual(pageErrors, []);
     await page.close();
