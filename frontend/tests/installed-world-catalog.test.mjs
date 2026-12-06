@@ -23,6 +23,7 @@ test('manifest exposes only installed worlds, including original fleet and widen
  const maps=installedMapDefinitions(source);
  assert(maps.some(map=>map.id==='harbor_canal_fleet_classic'));
  assert(maps.some(map=>map.id==='harbor_canal_fleet'));
+ assert(maps.some(map=>map.id==='american_three_cities'));
  assert.equal(maps.length,source.maps.length);
  assert.equal(new Set(maps.map(map=>map.id)).size,maps.length);
 });

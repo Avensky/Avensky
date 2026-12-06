@@ -1,3 +1,4 @@
+import threeCities from "../../../../avenlab-server/src/assets/models/tricity-buildings.json" with { type: "json" };
 import transport from "../../../../avenlab-server/src/assets/models/transport.json" with { type: "json" };
 import data from "../../../../avenlab-server/src/assets/models/placement-colliders.json" with { type: "json" };
 import commercialBuildings from "../../../../avenlab-server/src/assets/models/commercial-buildings.json" with { type: "json" };
@@ -23,6 +24,7 @@ export type ModelAsset = {
   category?: "structures" | "buildings" | "garages" | "roads" | "road-rails" | "tunnels" | "props" | "city-props" | "greenery" | "prefabs";
   collection?: string;
   source?: string;
+  fallbackAsset?: string;
   description?: string;
   lods: { url: string; sha256: string; lod: number }[];
   source_scale: number;
@@ -39,9 +41,11 @@ export const transportAssets = transport.assets as unknown as ModelAsset[];
 export const MODEL_ASSETS = [
   ...(data.assets as unknown as ModelAsset[]),
   ...(commercialBuildings.assets as unknown as ModelAsset[]),
+  ...(threeCities.assets as unknown as ModelAsset[]),
   ...transportAssets,
 ];
-export const modelAsset = (id: string) => MODEL_ASSETS.find((a) => a.id === id);
+const modelsById = new Map(MODEL_ASSETS.map((asset) => [asset.id, asset]));
+export const modelAsset = (id: string) => modelsById.get(id);
 export const newModel = (asset: ModelAsset): ModelPlacement => ({
   asset: asset.id,
   source_sha256: asset.lods[0].sha256,

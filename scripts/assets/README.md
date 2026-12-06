@@ -84,6 +84,21 @@ This uploader creates **only `staging/objects/<full-sha256>`**. It sends `If-Non
 
 For readable folders, use the collection's issue/send publisher on the connected host, or organize already verified wardrobe digests using the existing copy workflow. Do not claim the general uploader created a second copy.
 
+### Publish the American Cities buildings and props
+
+The Three Cities native map uses 37 building designs and nine Industrial prop designs from the private Avensky American Cities kit. The registered [city catalog](../../frontend/scripts/staging-tricity-models.json) identifies each original GLB by its logical URL, SHA-256 and byte length. The 46 files total 106,672,072 bytes and contain their own textures.
+
+On a host with the extracted kit, run the first command from the repository root to verify the exports. On the connected publisher host, run the second to make those exact models available through the staging release. Set `city_exports` to the extracted kit's `assets` directory.
+
+```sh
+city_exports=/private/Avensky-Three-Cities/assets
+city_catalog=frontend/scripts/staging-tricity-models.json
+python3 scripts/assets/staging_upload.py --source "$city_exports" --manifest "$city_catalog"
+python3 scripts/assets/staging_upload.py --source "$city_exports" --manifest "$city_catalog" --server-identity --upload --verify-remote
+```
+
+A successful publication reports `remote SHA-256 and size verified` for all 46 files. The city catalog can deploy before these bytes reach storage. To verify delivery to the game as well, open the deployed map while signed in and check a model request under `/__staging-assets/<release>/models/buildings/tricities/` against its catalog entry.
+
 ### Publish Uri from the operator host
 
 Uri's publisher handles both the runtime digest and the named `characters/uri/` revision. Use a checkout of the approved main catalog, `frontend/scripts/staging-uri-character.json`, and place the matching export at `/private/exports/uri-dorian.v1.glb`. This route uses the host's existing writer identity through boto3's normal credential chain. If a named profile is already configured, select it with `AWS_PROFILE=avensky-lightsail` on the `issue` command. The host needs Python 3.11+, OpenSSL 3, boto3 and storage connectivity.

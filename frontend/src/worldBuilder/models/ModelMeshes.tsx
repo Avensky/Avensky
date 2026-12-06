@@ -1,8 +1,10 @@
+import { ThreeCityExterior } from "./ThreeCityExterior";
+import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
-import { assetUrl } from "../../assets/runtimeAssets";
+import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -168,10 +170,15 @@ function collisionDraws(a: ModelAsset, lining = false) {
   collisionCache.set(key, cached);
   return cached;
 }
-function GarageVisual({ item, ghost }: { item: LayoutObject; ghost: boolean }) {
-  const a = modelAsset(item.model!.asset)!,
-    gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url)),
-    draws = useMemo(() => modelDraws(gltf.scene, a), [gltf.scene, a]);
+function GarageVisual({ item, ghost, asset }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset }) {
+  const a = asset ?? modelAsset(item.model!.asset)!;
+  const gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url));
+  return <ModelDrawMeshes scene={gltf.scene} asset={a} item={item} ghost={ghost}/>;
+}
+function ModelDrawMeshes({scene, asset, item, ghost}: {
+  scene: Object3D; asset: ModelAsset; item: LayoutObject; ghost: boolean;
+}) {
+  const draws = useMemo(() => modelDraws(scene, asset), [scene, asset]);
   return (
     <group dispose={null}>
       {draws
@@ -240,6 +247,7 @@ function ModelProxy({
   ghost?: boolean;
 }) {
   const a = modelAsset(item.model!.asset)!;
+  if (a.id.startsWith("tricities-")) return <ThreeCityExterior item={item} ghost={ghost}/>;
   const lining = linedTunnel(a.id);
   return (
     <group name="garage-structural-lod" dispose={null}>
@@ -258,6 +266,37 @@ function ModelProxy({
     </group>
   );
 }
+function releaseCityDraws(scene: Object3D) {
+  visualCache.get(scene)?.forEach(draw => draw.geometry.dispose());
+  visualCache.delete(scene);
+}
+
+function TriCityVisual({item}: {item: LayoutObject}) {
+  const asset = modelAsset(item.model!.asset)!;
+  const scene = useTriCityScene(asset, releaseCityDraws);
+  const instance = useMemo(() => scene?.clone(true), [scene]);
+  if (instance && scene) {
+    if (!Object.values(item.model!.visible).every(Boolean)) {
+      return <ModelDrawMeshes scene={scene} asset={asset} item={item} ghost={false}/>;
+    }
+    return (
+      <group scale={[1 / asset.size[0], 1 / asset.size[1], 1 / asset.size[2]]} dispose={null}>
+        <group position={[-asset.origin[0], -asset.origin[1], -asset.origin[2]]}>
+          <primitive object={instance} scale={asset.source_scale} dispose={null}/>
+        </group>
+      </group>
+    );
+  }
+  const fallback = asset.fallbackAsset ? modelAsset(asset.fallbackAsset) : undefined;
+  const exterior = <ThreeCityExterior item={item}/>;
+  if (!fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
+  return (
+    <AssetBoundary fallback={exterior}>
+      <Suspense fallback={exterior}><GarageVisual asset={fallback} item={item} ghost={false}/></Suspense>
+    </AssetBoundary>
+  );
+}
+
 function TransportVisual({item}:{item:LayoutObject}) {
   const model=item.model!, a=modelAsset(model.asset)!;
   const source=useTransportScene(model.asset);
@@ -296,6 +335,7 @@ export function ModelMesh({
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   if (proxy || ghost) return <ModelProxy item={item} ghost={ghost} />;
+  if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   return (
     <AssetBoundary fallback={<ModelProxy item={item} />}>

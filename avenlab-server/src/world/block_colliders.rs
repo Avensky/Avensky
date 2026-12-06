@@ -606,6 +606,57 @@ pub fn spawn_block_building_colliders(
 mod authored_map_tests {
     use super::*;
     #[test]
+    fn three_cities_spawns_connect_to_both_districts_and_the_civic_garage() {
+        let file = load_block_collider_file(concat!(env!("CARGO_MANIFEST_DIR"),
+            "/src/assets/blocks/american_three_cities_colliders.json").to_string()).unwrap();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        spawn_block_building_colliders(&mut bodies, &mut colliders, &file, 0, 0, InteractionGroups::all());
+        let mut queries = QueryPipeline::new();
+        queries.update(&colliders);
+        let check_road = |x: f32, z: f32, from: f32, expected: f32| {
+            let ray = Ray::new(point![x, from, z], -Vector::y());
+            let (_, hit) = queries.cast_ray_and_get_normal(&bodies, &colliders,
+                &ray, 9.0, true, QueryFilter::only_fixed()).expect("missing road or garage floor");
+            let height = from - hit.time_of_impact;
+            assert!(hit.normal.y > 0.8 && (expected - height).abs() < 0.12,
+                "unexpected surface at ({x}, {z}): got {height}, expected {expected}");
+        };
+        for marker in [&file.team_spawns.red[0], &file.team_spawns.blue[0]] {
+            let [x, z] = marker.world_xz(file.cell);
+            let y = marker.surface_y.unwrap();
+            for dx in [-1.15, 1.15] {
+                for dz in [-0.8, 0.8] { check_road(x + dx, z + dz, y + 0.8, y); }
+            }
+        }
+        for [x, y, z] in [
+            [-872.5, 5.5304, 45.0], [957.5, 12.2557, 2.0], // district approaches
+            [577.9485, 18.5796, -432.6587], [-580.3391, 1.3732, 4.0555], // bridge and bore
+            [1.0, 0.02, -693.7285], [-25.0, 14.4668, -730.0], // lower road and upper viaduct
+            [-663.2321, 12.0328, 444.4688], [318.929, 15.7982, -654.1924], // hillside and merge
+            [-1480.09, 0.06, -177.1], [1700.09, 0.06, -189.1], // corner approaches
+        ] { check_road(x, z, y + 0.8, y); }
+
+        // Cast from above street level throughout the entrance to catch accidental
+        // caps over the descending ramp. At P1 the roof and floor are separate.
+        for [x, y] in [[1583.0, 0.0692], [1590.0, -0.9108], [1603.0, -2.9225],
+            [1616.0, -4.9342], [1623.0, -5.9142]] {
+            for z in [-26.5, -24.5, -22.5] { check_road(x, z, 1.2, y); }
+        }
+        check_road(1642.0, -24.5, -2.3, -5.94);
+
+        let indexed: std::collections::HashSet<_> = bodies.iter().map(|(_, body)| body.user_data).collect();
+        let mut buildings = 0;
+        for (index, object) in file.authored_layout.as_ref().unwrap().objects.iter().enumerate() {
+            if object.model.is_some() && object.destruction.as_ref().is_some_and(|d| d.enabled) {
+                assert!(indexed.contains(&((index + 1) as u128)), "missing building health ID for {}", object.id);
+                buildings += 1;
+            }
+        }
+        assert!(buildings >= 765);
+    }
+
+    #[test]
     fn endless_city_has_one_solid_carrier_and_no_water_floor() {
         let file:BlockColliderFile=serde_json::from_str(include_str!("../assets/blocks/streaming_endless_city_colliders.json")).unwrap();
         let file=validate_block_collider_file(file).unwrap();

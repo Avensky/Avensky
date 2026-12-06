@@ -1,3 +1,4 @@
+import { ThreeCityStream } from "./ThreeCityStream";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
 import {useMemo} from "react";
@@ -14,18 +15,26 @@ import parkingSigns from "../../../avenlab-server/src/assets/harbor-parking-sign
 const parkingSignIds = new Set(parkingSigns.map(sign => sign.id));
 
 // The server snapshot owns installed content. Browser drafts never enter here.
-export function AuthoredWorld({
-  layout:source, tileX, tileZ,
-  mode,
-  cell,
-  surface,
-}: {
-  layout: WorldLayout; tileX:number; tileZ:number;
+type AuthoredWorldProps = {
+  layout: WorldLayout;
+  tileX: number;
+  tileZ: number;
   mode: RenderMode | "hidden";
   cell: [number, number];
   surface: number;
-}) {
-  const layout=fittedLayout(source);
+};
+
+export function AuthoredWorld(props: AuthoredWorldProps) {
+  const layout = fittedLayout(props.layout);
+  if (layout.map_id === "american_three_cities") return (
+    <ThreeCityStream layout={layout}>
+      {visible => <WorldObjects {...props} layout={visible}/>}
+    </ThreeCityStream>
+  );
+  return <WorldObjects {...props} layout={layout}/>;
+}
+
+function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps) {
   // The default Harbor city view uses collision geometry. Curb paint is
   // non-solid, and a hydrant's collision box cannot identify a no-parking zone.
   const signs = useMemo(() => layout.map_id === "harbor_loop"

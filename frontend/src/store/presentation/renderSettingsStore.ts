@@ -67,13 +67,14 @@ type State = RenderSettings & {
   baseline: () => void;
   startSandbox: (map?: string) => void;
   harborArrival: boolean;
+  explicitEnvironmentMode: boolean;
   cityPerformancePreset: () => void;
 };
 export const useRenderSettingsStore = create<State>()(
   persist(
     (set,get) => ({
       ...BASELINE_SETTINGS,
-      harborArrival:false, lowDetail:false, savedDetail:null, beforeBenchmark:null,
+      harborArrival:false, explicitEnvironmentMode:false, lowDetail:false, savedDetail:null, beforeBenchmark:null,
       restoreFullDetail: () => {
         const {savedDetail,beforeBenchmark}=get();
         if(!savedDetail)return;
@@ -87,7 +88,7 @@ export const useRenderSettingsStore = create<State>()(
         const saved=get().savedDetail;
         // Editing a quality option explicitly resumes the user's full profile.
         if(saved && detailKeys.some(key=>key in patch))get().restoreFullDetail();
-        set("environmentMode" in patch ? { ...patch, harborArrival:false } : patch);
+        set("environmentMode" in patch ? { ...patch, harborArrival:false, explicitEnvironmentMode:true } : patch);
       },
       setVehicleMode: (id, mode) =>
         set((s) => ({
@@ -148,13 +149,14 @@ export const useRenderSettingsStore = create<State>()(
         autoVehicleAlignment: state.beforeBenchmark?.autoVehicleAlignment??state.autoVehicleAlignment,
         opaqueCityMaterials: state.beforeBenchmark?.opaqueCityMaterials??state.opaqueCityMaterials,
         environmentMode: state.environmentMode,
+        explicitEnvironmentMode: state.explicitEnvironmentMode,
         // Store the original profile in the existing, validated v1 fields.
         ...state.savedDetail, lowDetail:state.lowDetail,
       }),
       merge: (persisted, current) => {
         const data =
           persisted && typeof persisted === "object"
-            ? (persisted as Partial<RenderSettings> & {lowDetail?:boolean})
+            ? (persisted as Partial<RenderSettings> & {lowDetail?:boolean; explicitEnvironmentMode?:boolean})
             : {};
         const merged: State = { ...current, ...detailSettings(BASELINE_SETTINGS),
           lowDetail:false, savedDetail:null, beforeBenchmark:null };
@@ -163,6 +165,7 @@ export const useRenderSettingsStore = create<State>()(
           ["fast", "balanced", "original"].includes(data.cityQuality)
         )
           merged.cityQuality = data.cityQuality;
+        merged.explicitEnvironmentMode = data.explicitEnvironmentMode === true;
         if (isCityViewDistance(data.cityViewDistance))
           merged.cityViewDistance = data.cityViewDistance;
         for (const key of [
@@ -194,3 +197,13 @@ export const chunkKey = (x: number, z: number) => `${x},${z}`;
 
 export const assetKey = (x: number, z: number, visual: string) =>
   `${chunkKey(x, z)}/${visual}`;
+
+/** A first visit shows the city art while retaining the driver's saved renderer and benchmark choices. */
+export function cityEnvironmentMode(
+  mapId: string,
+  settings: Pick<State, "environmentMode" | "explicitEnvironmentMode" | "harborArrival" | "beforeBenchmark">,
+): VisualMode {
+  const detailedArrival = (mapId === "harbor_gate" && settings.harborArrival)
+    || (mapId === "american_three_cities" && !settings.explicitEnvironmentMode && !settings.beforeBenchmark);
+  return detailedArrival && settings.environmentMode === "collider" ? "glb" : settings.environmentMode;
+}

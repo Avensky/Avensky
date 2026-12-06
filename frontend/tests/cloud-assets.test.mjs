@@ -155,6 +155,20 @@ test("the 95 World Builder evaluation models are addressable in the private stag
   assert.equal(new Set(treeTiers.map(model => model.label + "/" + model.lod)).size, 84);
 });
 
+test("Three Cities placement models match their private staging release entries", () => {
+  const release = stagingRelease();
+  const runtime = { id: release.id, paths: release.assets };
+  const models = JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/models/tricity-buildings.json", import.meta.url)));
+  const lods = models.assets.flatMap(model => model.lods);
+  const published = Object.keys(release.assets).filter(url => url.startsWith("/models/buildings/tricities/"));
+  assert.equal(lods.length, 46);
+  assert.deepEqual(published.sort(), lods.map(lod => lod.url).sort());
+  for (const { url, sha256 } of lods) {
+    assert.equal(release.assets[url].sha256, sha256, url);
+    assert.equal(resolveAssetUrl(url, runtime), "/__staging-assets/" + release.id + url);
+  }
+});
+
 test("private asset catalogs accept both mapping and list formats without per-pack flags", () => {
   const first = { "/models/a.glb": { sha256: "a".repeat(64), size: 42 } };
   const second = [{ id: "foo", url: "/models/b.glb", sha256: "b".repeat(64), size: 80 }];
