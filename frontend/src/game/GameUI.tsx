@@ -18,6 +18,7 @@ import type { CharacterTab } from "./characters/CharacterPage";
 import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
 import { characterEmoteNeedsGarage } from "./characters/characterPreviewStage";
 import { HarborArrival } from "./hub/HarborArrival";
+import { TaxiHome } from "./hub/TaxiHome";
 import { HubFeedback } from "./hub/HubFeedback";
 import { GarageWorldReveal, GarageWorldReadinessDeadline } from "./preview/GarageWorldReveal";
 import { FirstFrameReady, WorldEntryReadinessDeadline } from "./modes/tools/FirstFrameReady";
@@ -54,6 +55,7 @@ import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
+const HarborPhone = lazy(() => import("./hub/HarborPhone").then(module => ({ default: module.HarborPhone })));
 const LazyWorkshop = lazy(loadGarageWorkshop);
 const HeroSelection = lazy(() => import("./alpha/HeroSelection").then(module => ({ default: module.HeroSelection })));
 
@@ -200,9 +202,11 @@ export function GameUI() {
       {overlay === "match_results" && <MatchResultsScreen />}
       {/* Menus */}
       {screen === "main" && <MainMenu />}
+      {screen === "taxi_home" && <TaxiHome />}
       {screen === "sandbox" && overlay === "pause" && <PauseMenu />}
       {screen === "sandbox" && overlay === "staging_fleet" && <StagingFleetPicker />}
       {screen === "sandbox" && overlay === "parking" && <ParkingMenu />}
+      {screen === "sandbox" && overlay === "phone" && <HarborPhone />}
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
       )}

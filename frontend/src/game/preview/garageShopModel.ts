@@ -1,6 +1,7 @@
 import { Box3, Group, Vector3, type Object3D } from "three";
 import type { useAssetGLTF } from "../../assets/useAssetGLTF";
 import type { ShopModel } from "./garageShop";
+import { garageDisplayLift } from "./garageDisplayLift.ts";
 
 type GLTF = ReturnType<typeof useAssetGLTF>;
 const libraries = new WeakMap<GLTF, Map<number, Object3D>>();
@@ -8,6 +9,7 @@ const libraries = new WeakMap<GLTF, Map<number, Object3D>>();
 // Only index an exterior library once. A copy owns its transform, while the
 // loader owns the geometry, textures and materials shared by the room and tiles.
 export function garageShopModel(gltf: GLTF, model: ShopModel) {
+  if (model.displayLift) return garageDisplayLift(gltf.scene, model);
   let source: Object3D | undefined = gltf.scene;
   if (typeof model.node === "string") {
     // Workshop bundles have stable named roots so re-exporting can reorder nodes.

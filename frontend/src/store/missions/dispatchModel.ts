@@ -30,6 +30,13 @@ type Transport = {
     id: string; role: "driver" | "owner"; stage: "offered" | "loaded"; other_name: string; vehicle: string;
   };
 };
+export const taxiStopName = { yard: "Harbor Tow Yard", overflow: "workshop overflow parking", home: "Harbor Workshop garage" } as const;
+export type TaxiRide = {
+  id: string; stage: "waiting" | "ready" | "riding" | "arrived"; destination: "yard" | "home";
+  stop: keyof typeof taxiStopName; remaining_s: number; can_board: boolean; pickup: Point; dropoff: Point;
+};
+type Taxi = { available: boolean; can_enter_home: boolean; active: TaxiRide | null };
+
 export type DispatchBoard = {
   loads: { player: string; offer: string }[]; can_call: boolean; calling: boolean;
   attaching: boolean; pulling: boolean;
@@ -38,13 +45,14 @@ export type DispatchBoard = {
     held: boolean; bay: number | null; x: number; z: number; can_reclaim: boolean;
     can_tow: boolean; abandon_in: number | null;
   };
-  freight: Freight; transport?: Transport; parking_tow?: ParkingTow; message?: string;
+  freight: Freight; taxi?: Taxi; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
 export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle"; label: string; position: Point };
 export type PatrolMarker = { position: Point; eta: number };
 export type DispatchCommand = "status" | "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release" | "rescue_assist"
   | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim"
   | "transport_offer" | "transport_accept" | "transport_decline" | "transport_cancel" | "transport_release"
+  | "taxi_request" | "taxi_board" | "taxi_cancel"
   | "parking_tow_claim" | "parking_tow_deliver" | "parking_tow_release";
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -97,9 +105,19 @@ function isParkingTow(v: unknown): v is ParkingTow {
     (warning === null || (record(warning) && reason(warning.reason) && amount(warning.remaining_s)));
 }
 
+function isTaxi(v: unknown): v is Taxi {
+  if (!record(v) || typeof v.available !== "boolean" || typeof v.can_enter_home !== "boolean") return false;
+  const ride = v.active;
+  return ride === null || (record(ride) && text(ride.id) && typeof ride.can_board === "boolean" &&
+    point(ride.pickup) && point(ride.dropoff) && amount(ride.remaining_s) &&
+    (ride.stage === "waiting" || ride.stage === "ready" || ride.stage === "riding" || ride.stage === "arrived") &&
+    (ride.destination === "home" ? ride.stop === "home" : ride.destination === "yard" && (ride.stop === "yard" || ride.stop === "overflow")));
+}
+
 export function decodeDispatch(v: unknown): DispatchBoard | null {
   if (!record(v) || !Array.isArray(v.calls) || !record(v.yard) || !isFreight(v.freight) ||
       (v.parking_tow !== undefined && !isParkingTow(v.parking_tow)) ||
+      (v.taxi !== undefined && !isTaxi(v.taxi)) ||
       (v.transport !== undefined && !isTransport(v.transport)) ||
       !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
       !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
@@ -197,7 +215,7 @@ export function reverseGuide(board: DispatchBoard, pose?: Pose, trailer?: Traile
 export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   const { yard, helper, dispatch, calls } = board;
   if (yard.held) return { title: `Recovery bay ${yard.bay}`, instruction: yard.can_reclaim
-    ? "Reclaim for free in Dispatch" : "Walk to the office or your car" };
+    ? "Reclaim for free in Dispatch" : board.taxi?.available ? "Take a taxi to the yard or walk to your car" : "Walk to the office or your car" };
   const tow = board.transport?.active;
   if (tow) {
     const vehicle = tow.vehicle.toUpperCase();

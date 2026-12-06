@@ -6,7 +6,7 @@ import { useNetworkStore } from "../session/networkStore";
 import { useSocialStore } from "../social/socialStore";
 import { useWorldStore } from "../world/worldStore";
 import { useMissionRadioStore } from "./missionRadioStore";
-import { decodeDispatch, dispatchTarget, type DispatchBoard, type DispatchTarget, type DispatchCommand, type PatrolMarker } from "./dispatchModel";
+import { taxiStopName, decodeDispatch, dispatchTarget, type DispatchBoard, type DispatchTarget, type DispatchCommand, type PatrolMarker } from "./dispatchModel";
 
 type DispatchState = {
   board: DispatchBoard | null;
@@ -42,12 +42,15 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   const waiting = recovery?.stage === "awaiting_bay";
   const overflow = waiting && recovery.overflow;
   const cityNotice = recovery?.role === "owner" ? `city-tow:${overflow ? "overflow" : recovery.stage ?? "carrying"}:${recovery.id}` : null;
+  const ride = next.taxi?.active;
+  const taxiNotice = ride && (ride.stage === "ready" || ride.stage === "arrived") ? `taxi:${ride.stage}:${ride.id}` : null;
   const tow = next.transport?.active;
   const offerNotice = tow?.role === "owner" && tow.stage === "offered" ? `transport:${tow.id}` : null;
   const firstCityCall = city && !city.warning && !recovery && !next.yard.held && !tow ? city.calls[0] : undefined;
   const callNotice = firstCityCall ? `city-call:${firstCityCall.id}` : null;
   // Retire obsolete directions while keeping the confirmed radio history.
   if (current?.source === "dispatch" && (
+    (current.id.startsWith("taxi:") && current.id !== taxiNotice) ||
     (current.id.startsWith("city-call:") && current.id !== callNotice) ||
     (current.id.startsWith("city-parking:") && !city?.warning) ||
     (current.id.startsWith("city-tow:") && current.id !== cityNotice) ||
@@ -90,11 +93,17 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   }
   if (next.yard.held && !previous?.yard.held) {
     publish({ id: `yard:${ticket}`, source: "dispatch", kind: "update", title: `Tow yard · Bay ${next.yard.bay}`,
-      message: "Your vehicle is safe. Follow the marker to reclaim it for free." });
+      message: "Call a taxi to the yard from your phone or follow the marker. Reclaim is free." });
   }
   if (offerNotice && tow) {
     publish({ id: offerNotice, source: "dispatch", kind: "briefing", title: `${tow.other_name} offered a tow`,
       message: `Open Dispatch to allow loading your ${tow.vehicle.toUpperCase()} or decline.` });
+  }
+  if (ride && taxiNotice && (ride.stage !== previous?.taxi?.active?.stage || ride.id !== previous?.taxi?.active?.id)) {
+    publish({ id: taxiNotice, source: "dispatch", kind: "update",
+      title: ride.stage === "ready" ? "Your taxi has arrived" : `Arrived at ${taxiStopName[ride.stop]}`,
+      message: ride.stage === "ready" ? "Open Taxi on your phone and choose Board taxi."
+        : ride.stop === "home" ? "Open Taxi and choose Enter home garage." : "Check Dispatch for your vehicle’s release status." });
   }
   const receipt = next.freight.receipt;
   if (previous && receipt && receipt.id !== previous.freight.receipt?.id) {
@@ -163,8 +172,9 @@ export function pollDispatch(force = false) {
   }
   if (!key || document.hidden) return;
   const { board, target } = useDispatchStore.getState();
-  const monitoring = useUIStore.getState().overlay === "missions" || target || board?.helper ||
-    board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
+  const overlay = useUIStore.getState().overlay;
+  const monitoring = overlay === "missions" || overlay === "phone" || target || board?.helper ||
+    (board?.taxi?.active && board.taxi.active.stage !== "arrived") || board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
   if (force || Date.now() - lastPoll >= (maneuvering ? 800 : monitoring ? 1800 : 7800)) void requestDispatch("status");

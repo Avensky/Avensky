@@ -1,5 +1,16 @@
 # World Builder audit — grow one connected district at a time
 
+## Installed driving worlds
+
+Choose a world in Free Drive to start at its authored spawn points. The same names appear under **World Builder → Projects → Library**, where each template opens as an editable project.
+
+| World | Starting layout |
+| --- | --- |
+| West Ridge Waterfront | West Broadway in Depot Quarter, with GPS routes to the Big E, Waterfront Gardens and West Ridge Library Square. |
+| Summit Crossing | A forested ridge loop with a two-level garage and breakaway rails. |
+| Alpine Circuit | Two mountain switchbacks join the Outer Ridges circuit. |
+| Regional Drive | Start downtown and follow the regional road network out of the city. |
+
 ## Geographic District
 
 Open **Generate → Geographic District**. **San Diego** starts with an original four-block sketch of the western edge of downtown. **Create separate project** saves the street network, sidewalks, terrain and individual block districts for editing. The old project stays intact. Team starts face opposite directions along West Broadway.
@@ -25,6 +36,20 @@ Choose **Waterfront drive → Fill blocks → Create separate project**. The six
 The default 80% Hills preset generates 1.92 km of streets. A two-client release-server replay saved the project, reopened it in the editor and drove both cars from their original West Broadway spawns to Big E and back to the depot. Each client checked both cars for wheel contact, chassis height and arrival. Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/waterfront-drive.test.mjs` from the repository root.
 
 The buildings supply editable exterior landmarks and GPS destinations. Fuel sales, appointments and emergency response remain future interactions. **Streets only** preserves the district roads for hand building. Imported GeoJSON uses its own streets and parcels.
+
+### West Ridge Library Square
+
+Choose **West Ridge Waterfront** in the Free Drive map list to start on West Broadway in the rebuilt district. In **World Builder → Projects → Library**, the same installed template creates an independent, editable project. Its 825 pieces include Depot Quarter, the Big E waterfront, and Library Square. The installed world uses the stable map ID `west_ridge_waterfront`. [Installed map source](../avenlab-server/src/assets/blocks/west_ridge_waterfront_colliders.json)
+
+Open the saved Depot Quarter–waterfront project. In **Generate → West Ridge Library Square**, review the two northern approaches and choose **Add West Ridge Library Square**. The editor opens the new West Ridge district. One **Undo** restores the draft from before the addition. **Save** keeps the square in the same project. A previously exported layout opens through **Test → Import Layout**.
+
+Harbor Ridge Drive and Pacific Ridge Approach meet at Library Square. Reading Room Lane, West Ridge Service Lane and Market Lane complete the block. From **GPS → Places**, select **West Ridge Library** to arrive beside the central walk. **Central Library** still serves downtown. The square includes a bookshop, laundromat, two smaller commercial frontages and a reading courtyard with tables and chairs.
+
+The preview checks the saved junctions, terrain and existing placements. If a hand-placed building or spawn occupies the square, the preview identifies the conflict and leaves the draft intact. A district already containing West Ridge keeps its existing square.
+
+Two BRZs starting on West Broadway completed a local release-server replay on the 825-piece waterfront save. From the Big E curb, each covered 588 m to West Ridge Library. The return covered 421 m on Harbor Ridge Drive or 882 m on Pacific Ridge Approach with Harbor barricaded. Both clients observed all four tires on the pavement across elevations from 0 to 32.06 m, with a 20 km/h target in West Ridge.
+
+The local two-client replay also checks the last stretch on foot. With test cars parked at the library curb, one driver exits and walks along the 17.84 m approach. The observer must see them grounded at the doorstep. The geometry regression checks ground support, step height and headroom across the full player width. To exercise an existing saved waterfront in the driving and walking replays, set `AVENSKY_TEST_WATERFRONT_LAYOUT` to its layout JSON and run the waterfront command above.
 
 ### Import a neighborhood
 

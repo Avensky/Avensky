@@ -1,3 +1,4 @@
+import { installedMapId } from "../../store/selection/worldCatalogCore";
 import { useInputStore } from "../../store/input/inputStore";
 import { useUIStore } from "../../store/menus/uiStore";
 import { leaveInspection } from "../../store/presentation/inspectionActions";
@@ -272,13 +273,15 @@ export async function importLegacyWorldProject(mapId: string, name?: string, aut
   const sourceText = localStorage.getItem(builderStorageKey(mapId));
   const layoutText = localStorage.getItem(layoutStorageKey(mapId));
   if (!sourceText && !layoutText) throw Error("No legacy browser draft for this map.");
-  const source = sourceText ? parseMapText(sourceText, mapId) : await readWorld(mapId);
+  const installed = installedMapId(mapId);
+  const source = sourceText ? parseMapText(sourceText, mapId)
+    : installed === mapId ? await readWorld(mapId) : await readInstalledWorld(installed);
   const layout = layoutText ? parseLayoutText(layoutText, mapId)
     : parseLayout(initialMapLayout(mapId, source.authored_layout), mapId);
   // A second caller may have finished while the source was loading.
   const migrated = (await listStoredWorldProjects()).find(project => project.legacyMapId === mapId);
   if (migrated) return migrated;
-  const record = await persistWorldProject(makeWorldProject({ name: name ?? layout.title, source, layout },
+  const record = await persistWorldProject(makeWorldProject({ name: name ?? layout.title, source, layout: { ...layout, map_id: source.map_id } },
     { id: `legacy-${mapId}`, legacyMapId: mapId }), { existingWins: true, revive: !automatic });
   await restoreLegacyWorldProjectMigration(mapId);
   return record.project;
@@ -331,6 +334,12 @@ async function readWorld(mapId: string) {
       if(result.document)return parseMapText(JSON.stringify(result.document),mapId);
     }catch{/* Older servers and disconnected previews use the bundled source. */}
   }
+  return readInstalledWorld(mapId);
+}
+
+async function readInstalledWorld(mapId: string) {
+  const embedded = bundledSources.get(mapId);
+  if (embedded) return embedded;
   const response = await fetch(`/world-builder/${mapId}_colliders.json`);
   if (!response.ok)
     throw Error(
@@ -338,7 +347,8 @@ async function readWorld(mapId: string) {
     );
   return parseMapText(await response.text(), mapId);
 }
-export async function loadSavedWorldDraft(worldId: number, map: string) {
+export async function loadSavedWorldDraft(worldId: number, requestedMap: string) {
+  const map = installedMapId(requestedMap);
   if (!Number.isSafeInteger(worldId) || worldId <= 0 || !/^[a-zA-Z0-9_-]{1,96}$/.test(map))
     throw Error("Choose a valid saved world.");
   const token = ++request;
@@ -370,7 +380,8 @@ export async function loadSavedWorldDraft(worldId: number, map: string) {
   restoreProject(record);
 }
 
-export async function switchBuilderWorld(mapId: string) {
+export async function switchBuilderWorld(requestedMap: string) {
+  const mapId = installedMapId(requestedMap);
   if (!editing()) return;
   const mapCatalog=useWorldCatalog.getState().maps;
   if (

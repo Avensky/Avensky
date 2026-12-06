@@ -57,6 +57,20 @@ impl WorldRuntime {
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
     pub fn hub_walking(&self, id: &str) -> bool { self.hub.as_ref().is_some_and(|hub| hub.walking(id)) }
     pub fn hub_feet(&self, id: &str) -> Option<[f32; 3]> { self.hub.as_ref()?.feet(id) }
+    pub(crate) fn taxi_view(&self, player: &str) -> serde_json::Value {
+        match &self.hub {
+            Some(hub) => hub.taxi_view(player, &self.physics, self.game.tick),
+            None => json!({"available": false, "can_enter_home": false, "active": null}),
+        }
+    }
+    pub(crate) fn taxi_command(&mut self, player: &str, command: &str, choice: &str) -> Result<&'static str, String> {
+        if !self.game.clients.contains_key(player) || self.round.is_some() || !self.physics.land_tornado
+            || self.physics.active_map_id() != Some("harbor_loop") {
+            return Err("Harbor Taxi serves Harbor Loop free drive.".into());
+        }
+        let hub = self.hub.as_mut().ok_or("Harbor Taxi needs a world with walking enabled.")?;
+        hub.taxi_command(player, command, choice, &self.physics, self.game.tick, self.yard.at_overflow(player)).map_err(str::to_owned)
+    }
     pub fn uri_definition(&self) -> Option<crate::uri::Definition> {
         self.hub.as_ref()?;
         if self.round.is_some() { return None; }
@@ -67,7 +81,15 @@ impl WorldRuntime {
         if self.round.is_some() { return None; }
         crate::harbor_delivery::Definition::resolve(&self.physics)
     }
+    pub(crate) fn in_taxi(&self, player: &str) -> bool {
+        self.hub.as_ref().is_some_and(|hub| hub.in_taxi(player))
+    }
+    pub(crate) fn walker_has_support(&self, player: &str, feet: [f32; 3]) -> bool {
+        self.game.clients.contains_key(player) && self.hub.as_ref().is_some_and(|hub|
+            hub.validate_reach(player, feet, &self.physics, crate::harbor_delivery::REACH).is_ok())
+    }
     pub fn validate_quest_reach(&self, id: &str, world: usize, target: [f32; 3]) -> Result<(), &'static str> {
+        if self.in_taxi(id) { return Err("Finish your taxi ride before interacting."); }
         if self.game.room_id != world || !self.game.clients.contains_key(id) {
             return Err("Join Harbor Gate before interacting.");
         }
@@ -328,6 +350,7 @@ impl WorldRuntime {
         self.physics.step(SIMULATION_DT);
         self.service_roadside();
         if let Some(hub) = &mut self.hub {
+            hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
             hub.step(&self.physics, self.game.tick);
             if (self.game.tick % 4 == 0 || self.game.hub_frame.is_none())
                 && let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id))

@@ -20,7 +20,7 @@ function addPart(site: LayoutObject, x: number, y: number, z: number, w: number,
     size: [w, round(h / site.size[1]), d], color, solid });
 }
 
-function placePiece(id: string, piece: string, at: V3, yaw = 0, scale = 1) {
+export function placePiece(id: string, piece: string, at: V3, yaw = 0, scale = 1) {
   const template = pieceById(piece)!;
   const size = template.size.map(n => n * scale) as V3;
   const item = colliderBox(id, piece, at, size, template.color, yaw, template.solid !== false);
@@ -29,7 +29,7 @@ function placePiece(id: string, piece: string, at: V3, yaw = 0, scale = 1) {
   return item;
 }
 
-function publicBuilding(site: LayoutObject, id: LandSite) {
+export function publicBuilding(site: LayoutObject, id: LandSite) {
   const h = site.size[1];
   const coat = id === "waterfront-fire" ? "#974e3b" : id === "waterfront-police" ? "#596f82" : stone;
   // The occupied envelope ends behind the entry apron. Sink the ground floor

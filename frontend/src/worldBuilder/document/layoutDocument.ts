@@ -1,3 +1,5 @@
+import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
+import {currentRidgePavement} from "../generation/westRidgePavement.ts";
 import { lampStations } from "../generation/highwayLamps.ts";
 import { fixtureDamage, guideMarker } from "../generation/fixturePieces.ts";
 import {railCount} from "../fences/railRuns.ts";
@@ -472,12 +474,15 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
     throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
   if (doc.tornadoRoute !== undefined) validateTornadoRoute(doc.tornadoRoute, ids);
-  return structuredClone(doc) as WorldLayout;
+  return currentRidgePavement(structuredClone(doc) as WorldLayout);
 }
 export function parseLayoutText(text: string, mapId?: string) {
   if (new TextEncoder().encode(text).length > MAX_LAYOUT_BYTES)
     throw Error(`Layout JSON exceeds ${MAX_LAYOUT_BYTES / (1024 * 1024)} MiB`);
-  const layout = parseLayout(JSON.parse(text), mapId);
+  const value = JSON.parse(text);
+  if (value?.map_id === CLASSIC_FLEET_MAP && mapId === installedMapId(CLASSIC_FLEET_MAP))
+    return { ...parseLayout(value, CLASSIC_FLEET_MAP), map_id: mapId };
+  const layout = parseLayout(value, mapId);
   // Older saved coastal drafts have thin banks and omit some seabed tiles.
   // Validate the upgraded copy through the normal editor limits before use.
   if (layout.repeat === false && /^(coastal_district|harbor_canal_(blue|red|fleet)|streaming_endless_city)$/.test(layout.map_id)) {
@@ -615,13 +620,13 @@ export function duplicatePiece(doc: WorldLayout, id: string, step: number) {
 export function removePiece(doc: WorldLayout, id: string) {
   if (doc.objects.find((o) => o.id === id)?.locked)
     throw Error("Unlock this piece before deleting");
-  return {
+  return currentRidgePavement({
     ...doc,
     ...(doc.tornadoRoute?.objectId === id ? { tornadoRoute: undefined } : {}),
     objects: doc.objects.filter((o) => o.id !== id),
     ...(doc.groups ? { groups: doc.groups.map(group => group.objectIds.includes(id)
       ? { ...group, objectIds: group.objectIds.filter(member => member !== id) } : group) } : {}),
-  };
+  });
 }
 // World-space part transforms are shared by the instanced renderer and tests.
 export function partTransform(

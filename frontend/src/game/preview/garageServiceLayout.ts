@@ -1,5 +1,6 @@
 import { isShopId, MAX_GARAGE_EXTRAS, shopModel, shopModels, type GarageShopId } from "./garageShop.ts";
 import { GARAGE_BAY_DOORS } from "./garageDoorLayout.ts";
+import { garageFixture } from "./garageFixtureModels.ts";
 
 export const GARAGE_PROP_IDS = ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] as const;
 export type GaragePropId = typeof GARAGE_PROP_IDS[number];
@@ -46,7 +47,8 @@ export function garageObjectIds(layout: GarageRoomLayout): GarageObjectId[] {
   return [...GARAGE_PROP_IDS, ...Object.keys(layout.extras ?? {}).filter(isShopId).sort()];
 }
 export function garageLabel(id: GarageObjectId) {
-  return isShopId(id) ? shopModel(id).label + " · " + id.split("-")[2] : GARAGE_PROP_LABELS[id];
+  return isShopId(id) ? shopModel(id).label + " · " + id.split("-")[2] :
+    garageFixture(id)?.model.label ?? GARAGE_PROP_LABELS[id];
 }
 export function garagePose(layout: GarageRoomLayout, id: GarageObjectId) {
   return isShopId(id) ? layout.extras?.[id] : layout[id];
@@ -65,7 +67,9 @@ export function garagePropFootprint(id: GarageObjectId, pose: GaragePropPose): G
     const [width, , depth] = shopModel(id).size;
     return box(pose.x, pose.z, Math.max(width, .18), Math.max(depth, .18), pose.yaw);
   }
-  const local = localFootprints[id], c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
+  const fixture = garageFixture(id);
+  const local = fixture ? box(fixture.x, fixture.z, fixture.model.size[0], fixture.model.size[2]) : localFootprints[id];
+  const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
   return { ...local, x: pose.x + c * local.x + s * local.z, z: pose.z - s * local.x + c * local.z, yaw: pose.yaw };
 }
 

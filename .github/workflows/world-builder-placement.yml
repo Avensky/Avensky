@@ -7,13 +7,11 @@ on:
       - 'frontend/src/world/CityScene.tsx'
       - 'frontend/src/store/presentation/renderSettingsStore.ts'
       - 'frontend/src/game/alpha/ModeSelection.tsx'
-      - 'frontend/src/store/selection/generated/maps.json'
       - 'frontend/scripts/staging-tricity-models.json'
       - 'frontend/tests/three-cities-*.test.mjs'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'frontend/tests/fixtures/three-cities-drive.json'
-      - 'avenlab-server/src/assets/blocks/american_three_cities_colliders.json'
       - 'avenlab-server/src/assets/models/tricity-buildings.json'
       - 'avenlab-server/src/world/authored_layout.rs'
       - 'avenlab-server/src/world/model_colliders.rs'
@@ -23,6 +21,11 @@ on:
       - 'frontend/src/navigation/lanes/**'
       - 'frontend/src/vehicles/cockpit/nativeConsoleNavigation.ts'
       - 'frontend/src/ui/Minimap/**'
+      - 'frontend/tests/west-ridge-*.test.mjs'
+      - 'frontend/tests/installed-*.test.mjs'
+      - 'frontend/src/store/selection/generated/maps.json'
+      - 'scripts/sync-world-builder-map.mjs'
+      - 'avenlab-server/src/assets/blocks/*_colliders.json'
       - 'frontend/tests/transport-lane-coverage.test.mjs'
       - 'frontend/tests/live-driving-map.test.mjs'
       - 'frontend/tests/alpine-circuit.test.mjs'
@@ -62,7 +65,7 @@ permissions:
 jobs:
   placement:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +76,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
+      - run: node scripts/sync-world-builder-map.mjs
       - run: node scripts/build-highway-lanes.mjs --check
       - run: node scripts/build-driving-map.mjs --check
       - name: Check rail fitting, district previews and project history
@@ -82,6 +86,7 @@ jobs:
           tests/transport-lane-coverage.test.mjs tests/live-driving-map.test.mjs tests/driving-lanes.test.mjs
           tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
           tests/world-rail-rebuild.test.mjs tests/coastal-district.test.mjs tests/world-coastal-trails.test.mjs
+          tests/west-ridge-*.test.mjs tests/installed-driving-worlds.test.mjs tests/installed-world-catalog.test.mjs
           tests/world-tree-detail.test.mjs tests/terrain-surface.test.mjs tests/world-structure-trim.test.mjs
           tests/world-fixture-*.test.mjs tests/world-transport.test.mjs
           tests/lake-aster.test.mjs tests/river-valley.test.mjs

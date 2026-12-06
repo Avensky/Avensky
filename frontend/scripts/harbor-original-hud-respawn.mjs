@@ -62,6 +62,42 @@ function endpoint(frames, predicate) {
     earliestVerifiedMs: verified?.presentation.moveToBrowserPresentationMs ?? null };
 }
 
+function preRenderTiming(capture, frames, endpoint, respawns) {
+  const index = frames.findIndex(f => f.render === endpoint?.firstRender);
+  const frame = frames[index], first = capture.firstLoop, loop = frame?.loop;
+  const observation = capture.dispatchReturn;
+  const result = { status: 'unresolved-pre-render', render: frame?.render ?? null, frameId: endpoint?.firstFrameId ?? null,
+    earlierMainRenders: index < 0 ? null : index, receiptTick: capture.tick, player: capture.player ?? null,
+    receiptAt: capture.receiptAt, dispatchReturn: observation ?? null, firstLoop: first ?? null, selectedLoop: loop ?? null,
+    mainSceneAt: frame?.sceneAt ?? null, nativeReceiptToMainSceneMs: frame?.presentation?.moveToRenderMarkMs ?? null,
+    intervalsMs: null, cameraStore: { status: 'unresolved-camera-store', observations: capture.cameraChanges ?? [] } };
+  const samePacket = sample => sample && Number.isFinite(sample.at) && sample.tick === capture.tick && capture.player &&
+    sample.player === capture.player && sample.respawns === respawns && sample.defeated === false && sample.mode === 'FIRST_PERSON';
+  const camera = result.cameraStore.observations;
+  if (Number.isFinite(capture.receiptAt) && samePacket(observation) && camera.length === 1 && samePacket(camera[0]) &&
+      capture.receiptAt <= camera[0].at && camera[0].at <= observation.at)
+    result.cameraStore = { ...result.cameraStore, status: 'observed-camera-store',
+      receiptToObservationMs: camera[0].at - capture.receiptAt, observationToDispatchReturnMs: observation.at - camera[0].at };
+  if (endpoint?.status !== 'matched-first-qualifying-render' || !frame?.matched ||
+      frame.presentation.frameId !== endpoint.firstFrameId || !samePacket(observation) ||
+      first?.index !== 1 || !first.returned || !Number.isSafeInteger(loop?.index) || loop.index < 1 || !loop.returned ||
+      first.scene !== frame.scene || loop.scene !== frame.scene || loop.renders?.length !== 1 || loop.renders[0] !== frame.render ||
+      frames.filter(f => f.loop?.index === loop.index).length !== 1 ||
+      (first.index === loop.index && (first.at !== loop.at || first.renders?.length !== 1 || first.renders[0] !== frame.render)))
+    return result;
+  const times = [capture.receiptAt, observation.at, first.at, loop.at, frame.sceneAt];
+  if (!times.every((v, i) => Number.isFinite(v) && v >= 0 && (i === 0 || times[i-1] <= v))) return result;
+  const total = frame.sceneAt - capture.receiptAt;
+  // The two native User Timing marks and the page values share the same endpoints.
+  // Allow 1ms for browser timer precision when comparing different clock representations.
+  if (!Number.isFinite(result.nativeReceiptToMainSceneMs) || Math.abs(result.nativeReceiptToMainSceneMs - total) > 1) return result;
+  result.status = 'matched-pre-render';
+  result.intervalsMs = { receiptToDispatchReturn: observation.at - capture.receiptAt,
+    dispatchReturnToFirstLoop: first.at - observation.at, firstLoopToSelectedLoop: loop.at - first.at,
+    selectedLoopToMainScene: frame.sceneAt - loop.at, receiptToMainScene: total };
+  return result;
+}
+
 export function summarizeOriginalHudRespawn(input, presentation = [], pipelines = [], previousWreck) {
   const { capture, before, after, seated, drivingHud, restoredHud } = input;
   const { frames, warm } = capture;
@@ -97,6 +133,7 @@ export function summarizeOriginalHudRespawn(input, presentation = [], pipelines 
     result.seatAndMirror = endpoint(results, f => f.seat && f.mirror);
     result.seatMirrorAndNeedleDom = endpoint(results, f => f.seat && f.mirror && f.originalNeedles);
   }
+  result.preRender = preRenderTiming(capture, results, result.seatMirrorAndNeedleDom, after.respawns);
   return result;
 }
 

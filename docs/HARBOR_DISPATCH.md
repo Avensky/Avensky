@@ -74,6 +74,15 @@ The owner's Dispatch screen points to the Harbor yard when the car is impounded.
 
 The room retains the player's existing vehicle through a short reconnect. Permanent impound storage across a server restart and a transferable vehicle-title inventory are outside this system.
 
+## Call a taxi
+
+On foot in Harbor Loop, open **Phone → Taxi**. The Phone button is in the upper-right corner of the screen. Press **Shift+P** on a keyboard or **D-pad Up** while on foot on a controller. **Mission Log → Taxi** also opens the service. Pick **Taxi to tow yard** or **Taxi home**. Rides are free. Stand on clear ground with room for the cab beside you. When the cab arrives after five seconds, choose **Board taxi**. It waits up to 90 seconds. You can cancel before boarding.
+
+- **Get your car back.** The yard trip takes you to the release counter. If the city holds your car in workshop overflow, the app shows **Taxi to workshop overflow** and checks the car's location again before dropping you off. Choose **Reclaim vehicle** in the Taxi tab or Dispatch, then walk to your car and get in.
+- **Go home.** The cab drops you at the Harbor Workshop garage entrance. Choose **Enter home garage** in the Taxi tab to visit your furnished private garage. Choose **Walk outside** to resume on foot in the same Harbor room. Your car stays where it was parked or impounded.
+
+Nearby players see the waiting cab. Boarding starts a timed ride, followed by an on-foot arrival on clear ground. If the stop is obstructed, the taxi waits and the rider can end the trip at pickup. A short reconnect follows the existing room lease. If a car disappears while you are away, check **Mission Log → Dispatch** for the owner's impound status and location. Municipal parking enforcement begins only after the owner gets out.
+
 ## Checks
 
 From the repository root, run the following checks with the locked dependencies installed.

@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { AnimationMixer, Vector3, type Group, type Object3D } from "three";
+import { AnimationMixer, Mesh, Vector3, type Group, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
@@ -9,11 +9,17 @@ import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
-export function SceneryVisual({ definition, url, live, phase=0 }: { definition: StagingScenery; url: string; live: boolean; phase?:number }) {
+export function SceneryVisual({ definition, url, live, phase=0, treeShadows=false }: { definition: StagingScenery; url: string; live: boolean; phase?:number; treeShadows?:boolean }) {
   const gltf = useAssetGLTF(url, false);
   const transform = useRef<Group>(null);
   const view = useMemo(() => {
-    if (definition.node === undefined) return definition.kind === "tree" ? clone(gltf.scene) : gltf.scene.clone(true);
+    if (definition.node === undefined) {
+      const view = definition.kind === "tree" ? clone(gltf.scene) : gltf.scene.clone(true);
+      if (treeShadows) view.traverse(node => {
+        if (node instanceof Mesh) { node.castShadow = true; node.receiveShadow = true; }
+      });
+      return view;
+    }
     let source: Object3D | undefined;
     gltf.scene.traverse(node => {
       if (gltf.parser.associations.get(node)?.nodes === definition.node) source = node;
@@ -24,7 +30,7 @@ export function SceneryVisual({ definition, url, live, phase=0 }: { definition: 
     instance.matrix.copy(source.matrixWorld);
     instance.matrixAutoUpdate = false;
     return instance;
-  }, [definition, gltf]);
+  }, [definition, gltf, treeShadows]);
   const mixer = useMemo(() => gltf.animations[0] ? new AnimationMixer(view) : null, [gltf, view]);
   const reduced = useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const modelPosition = useMemo(() => new Vector3(), []);

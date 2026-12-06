@@ -7,6 +7,9 @@ import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
 import { TabbedMenu } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
 import { DispatchSummary } from "../hub/DispatchSummary";
+import { useTaxiTab } from "../hub/useTaxiTab";
+import { useHubStore } from "../hub/hubStore";
+import { useNetworkStore } from "../../store/session/networkStore";
 import { useDispatchTab } from "../hub/useDispatchTab";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { HarborMissionLog } from "../hub/HarborMissionLog";
@@ -52,12 +55,17 @@ export function MissionsMenu() {
   const installed = useWorldStore(s => s.map?.map_id === "harbor_loop" && !!s.map.land_tornado);
   const dispatch = inGame && installed && !matchActive;
   const dispatchTab = useDispatchTab();
+  const taxiTab = useTaxiTab();
+  const player = useNetworkStore(s => s.playerId);
+  const onFoot = useHubStore(s => Boolean(s.actors[player]));
+  const initialTab = useUIStore(s => s.missionLogTab);
   const harborWorld = (harborMap || dispatch) && !matchActive;
   const messages = useFamilyMessageTab();
   const reader = (
     <TabbedMenu
       title={inGame?"Mission Log":"Mission board"}
       onBack={back}
+      initialTab={inGame ? initialTab : undefined}
       tabs={[
         ...(inGame ? [{id:"log",label:"Mission Log",rows:[
           ...((harbor?.target || target) ? [{id:"track",label:harbor?.title === "A Place to Start" ? "Track Uri" : "Track objective",adjustable:false,action:() => {
@@ -67,6 +75,7 @@ export function MissionsMenu() {
           ...(currentNotice ? [{ id:`dismiss-update:${currentNotice.id}`,label:"Dismiss update",description:"Keep quest progress and radio history.",adjustable:false,action:() => useMissionRadioStore.getState().dismissCurrent(currentNotice.id) }] : []),
         ],content:<LiveMissionLog dispatch={dispatch}/>}] : []),
         ...(dispatch ? [dispatchTab] : []),
+        ...(dispatch && onFoot ? [taxiTab] : []),
         ...(!matchActive ? messages : []),
         {
           id: "overview",

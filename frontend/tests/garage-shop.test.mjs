@@ -87,3 +87,24 @@ test("workshop bundles select the stable named prop and leave adjacent pieces ou
   assert.equal(copy.children[0].name, model.node);
   assert.equal(neighbor.parent, scene);
 });
+
+test("display-lift cars rest on their decks and their assembly stays within the reserved footprint", () => {
+  const source = new Group();
+  const geometry = new BoxGeometry(2.3, 1.4, 5.1);
+  const body = new Mesh(geometry);
+  source.position.set(7, -4, 3);
+  source.add(body);
+  for (const code of [1201, 1202]) {
+    const model = shopModels.get(code);
+    const lift = garageShopModel({ scene: source }, model);
+    const car = lift.getObjectByName("lift-display-car");
+    const bounds = new Box3().setFromObject(car, true);
+    assert.ok(Math.abs(bounds.min.y - 1.18) < 1e-6);
+    const size = new Box3().setFromObject(lift, true).getSize(new Vector3());
+    assert.ok(size.x <= model.size[0] + 1e-6 && size.z <= model.size[2] + 1e-6);
+    assert.ok(size.y <= model.size[1] + 1e-6);
+    assert.equal(car.children[0].geometry, geometry);
+    assert.equal(body.parent, source);
+  }
+  geometry.dispose();
+});

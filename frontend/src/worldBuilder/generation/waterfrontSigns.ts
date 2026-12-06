@@ -1,0 +1,18 @@
+import type { LayoutObject } from "../document/layoutDocument.ts";
+import { waterfrontPlaces } from "./waterfrontPlaces.ts";
+
+// Only explicitly mounted plates receive lettering. Deleting a plate in an
+// edited layout removes its lettering, including when the building is copied.
+export const civicSignPlate = "#284749";
+export const signedPlaces = [
+  "waterfront-library", "waterfront-police", "waterfront-fire",
+  "waterfront-hospital", "waterfront-clinic", "waterfront-harbor-tower",
+] as const;
+export const signNames = signedPlaces.map(id => waterfrontPlaces[id].name);
+
+export function waterfrontSign(item: LayoutObject) {
+  const row = signedPlaces.findIndex(id => id === item.piece);
+  if (row < 0) return;
+  const plate = item.parts.find(p => p.color === civicSignPlate && p.shape === "box" && p.solid === false);
+  return plate && { row, plate };
+}

@@ -7,6 +7,19 @@ on:
       - '.github/workflows/harbor-hosted-gpu.yml'
       - 'frontend/scripts/harbor-hosted-gpu.mjs'
       - 'frontend/tests/harbor-hosted-gpu.test.mjs'
+      - 'frontend/previews/world-entry-audit.tsx'
+      - 'frontend/scripts/harbor-original-hud-respawn.mjs'
+      - 'frontend/scripts/harbor-respawn-first-draw.mjs'
+      - 'frontend/scripts/harbor-present-summary.mjs'
+      - 'frontend/tests/world-entry-harbor-original-hud-respawn.test.mjs'
+      - 'frontend/tests/harbor-respawn-first-draw.test.mjs'
+      - 'frontend/tests/world-entry-harbor-present-summary.test.mjs'
+      - 'frontend/src/ui/Cockpit/mechanical/GearSelector.tsx'
+      - 'frontend/src/ui/Cockpit/styles/mechanical.css'
+      - 'frontend/src/hooks/usePhysicsInterpolator.ts'
+      - 'frontend/tests/respawn-pose-interpolation.test.mjs'
+      - 'frontend/src/vehicles/cockpit/BrzDriverCockpit.tsx'
+      - 'frontend/src/vehicles/cockpit/rearViewMirror.ts'
 
 permissions:
   contents: read
@@ -33,7 +46,10 @@ jobs:
             /frontend/scripts/harbor-hosted-gpu.mjs
             /frontend/scripts/harbor-gpu-backend.mjs
             /frontend/scripts/harbor-present-summary.mjs
+            /frontend/scripts/harbor-respawn-first-draw.mjs
             /frontend/tests/harbor-hosted-gpu.test.mjs
+            /frontend/tests/harbor-respawn-first-draw.test.mjs
+            /frontend/tests/world-entry-harbor-present-summary.test.mjs
           persist-credentials: false
 
       - uses: actions/setup-node@v4
@@ -49,7 +65,8 @@ jobs:
           binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
           echo "PLAYWRIGHT_MODULE=$playwright/index.mjs" >> "$GITHUB_ENV"
           echo "AUDIT_CHROMIUM=$binary" >> "$GITHUB_ENV"
-          node --test frontend/tests/harbor-hosted-gpu.test.mjs
+          node --test frontend/tests/harbor-hosted-gpu.test.mjs frontend/tests/harbor-respawn-first-draw.test.mjs \
+            frontend/tests/world-entry-harbor-present-summary.test.mjs
 
       - name: Probe WebGL 2 on the hosted graphics device
         id: gpu
@@ -114,6 +131,7 @@ jobs:
             test -n "$expected" && test "$expected" = "$actual" || exit 1
           done < "$RUNNER_TEMP/harbor-asset-paths"
           npm --prefix frontend ci --no-audit --no-fund
+          node --test frontend/tests/respawn-pose-interpolation.test.mjs
           root="$RUNNER_TEMP/harbor-gpu"
           assets=(
             --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
@@ -121,13 +139,28 @@ jobs:
           )
           runner=frontend/scripts/audit-world-entry.mjs
           node "$runner" "${assets[@]}" --build-only --verify-production-ref "$AUDIT_HEAD" --output "$root/candidate"
-          arms=(candidate-1)
+          arms=(candidate-1 candidate-2 candidate-3)
           if [[ -n "$PR_BASE" ]]; then
             git fetch --no-tags --depth=1 origin "$PR_BASE"
-            mirror=(frontend/src/vehicles/cockpit/{BrzDriverCockpit.tsx,rearViewMirror.ts})
-            if ! git diff --quiet "$PR_BASE" "$AUDIT_HEAD" -- "${mirror[@]}"; then
+            game_paths=(
+              frontend/src/hooks/usePhysicsInterpolator.ts
+              frontend/src/ui/Cockpit/mechanical/GearSelector.tsx
+              frontend/src/ui/Cockpit/styles/mechanical.css
+              frontend/src/vehicles/cockpit/{BrzDriverCockpit.tsx,rearViewMirror.ts}
+            )
+            if git diff --quiet "$PR_BASE" "$AUDIT_HEAD" -- "${game_paths[@]}"; then
+              echo 'Measuring three fresh browsers on the same game revision.' >> "$GITHUB_STEP_SUMMARY"
+            else
+              status=$?
+              if [[ "$status" != 1 ]]; then exit "$status"; fi
               baseline="$GITHUB_WORKSPACE/fixture/baseline"
               git worktree add --detach "$baseline" "$PR_BASE"
+              # Run exactly the candidate observer and build harness against the baseline game.
+              # The build and replay each compare compiled production inputs to the baseline commit.
+              harness=(frontend/scripts frontend/previews/world-entry-audit.tsx)
+              git -C "$baseline" restore --source="$AUDIT_HEAD" --staged --worktree -- "${harness[@]}"
+              git -C "$baseline" diff --exit-code "$AUDIT_HEAD" -- "${harness[@]}"
+              git -C "$baseline" diff --exit-code "$PR_BASE" -- frontend/src
               # Share the installation only when the dependency manifests match.
               git diff --exit-code "$PR_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
               ln -s "$PWD/frontend/node_modules" "$baseline/frontend/node_modules"
@@ -152,8 +185,8 @@ jobs:
               --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
               --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
             json="$RUNNER_TEMP/harbor-gpu-replay-$arm.json"
-            node frontend/scripts/harbor-hosted-gpu.mjs replay "$json" "$AUDIT_HEAD" "$output" "$RUNNER_TEMP/harbor-gpu-probe.json" "$game_ref" || result=1
-            node -e 'const p=require(process.argv[1]); console.log("\n###", process.argv[2], "\n", p.status, "\n\nCockpit feedback (ms):", p.run?.cockpit?.snapshotToPresentationMs ?? "unresolved")' "$json" "$arm" >> "$GITHUB_STEP_SUMMARY"
+            node frontend/scripts/harbor-hosted-gpu.mjs replay "$json" "$AUDIT_HEAD" "$output" "$RUNNER_TEMP/harbor-gpu-probe.json" \
+              "$game_ref" "$arm" >> "$GITHUB_STEP_SUMMARY" || result=1
           done
           exit "$result"
 

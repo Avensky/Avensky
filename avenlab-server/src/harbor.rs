@@ -216,7 +216,7 @@ pub const VARIANTS: [&str; 3] = ["harbor_canal_red","harbor_canal_blue","harbor_
 /// Only explicitly installed, server-validated CTF environments enter the
 /// Quickplay rotation. A deleted map disappears without editing this list.
 pub fn quickplay_maps()->Vec<String> {
-    crate::social::model::installed_ctf_maps()
+    crate::social::model::available_quickplay_maps()
 }
 pub fn queue_map(world:usize)->Option<String> {
     let choices=quickplay_maps();

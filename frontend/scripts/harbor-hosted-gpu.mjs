@@ -67,7 +67,7 @@ async function optionalJson(file) {
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 }
 
-export function assessHardwareReplay(report, touch, candidate, head, expectedGame = head) {
+export function assessHardwareReplay(report, touch, candidate, head, expectedGame = head, requireMatchingHarness = false) {
   const run = summarizePresentReplay(report, touch);
   const gpu = report?.environment?.gpu;
   const fixture = run.fixture, viewport = run.viewport, analysis = run.analysis;
@@ -88,6 +88,11 @@ export function assessHardwareReplay(report, touch, candidate, head, expectedGam
     needles: run.needleVisibility.length === 8 && run.needleVisibility.every(visible => visible === true),
     cockpit: run.cockpit?.status === 'matched-first-qualifying-render' && Number.isFinite(run.cockpit.snapshotToPresentationMs),
   };
+  if (requireMatchingHarness) {
+    const h = run.harness;
+    checks.harness = digest.test(h.compiledObserver) && h.compiledObserver === h.replayObserver &&
+      digest.test(h.buildRunner) && h.buildRunner === h.replayRunner;
+  }
   const sameFrame = analysis?.frameId != null && analysis.frameId === run.cockpit?.firstFrameId &&
     analysis.render === run.cockpit?.firstRender && Number.isFinite(analysis.snapshotToFeedbackMs);
   const swap = analysis?.status === 'matched-swap' && sameFrame;
@@ -106,7 +111,7 @@ export function assessHardwareReplay(report, touch, candidate, head, expectedGam
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [mode, target, head, first, second, expectedGame = head] = process.argv.slice(2);
+  const [mode, target, head, first, second, expectedGame = head, arm] = process.argv.slice(2);
   assert.match(head, /^[a-f0-9]{40}$/);
   assert.match(expectedGame, /^[a-f0-9]{40}$/);
   let receipt = { head, platform: process.platform, arch: process.arch, status: 'probe-error' };
@@ -115,10 +120,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else if (mode === 'replay') {
       receipt.status = 'replay-error';
       receipt = { ...receipt, ...assessHardwareReplay(await optionalJson(join(first, 'report.json')),
-        await optionalJson(join(first, 'touch-orbit.json')), await optionalJson(second), head, expectedGame) };
+        await optionalJson(join(first, 'touch-orbit.json')), await optionalJson(second), head, expectedGame, Boolean(arm)) };
       if (receipt.status === 'unqualified-replay') process.exitCode = 1;
     } else throw Error('Expected probe or replay.');
   } catch (error) { receipt.error = error.message.split('\n')[0]; process.exitCode = 1; }
   await writeFile(target, JSON.stringify(receipt, null, 2) + '\n');
-  console.log(receipt.status);
+  if (arm) {
+    const run = receipt.run, native = run?.analysis?.firstDraw;
+    console.log('\n###', arm, '\n');
+    console.log(receipt.status);
+    console.log('\nCockpit feedback (ms):', run?.cockpit?.snapshotToPresentationMs ?? 'unresolved');
+    console.log('\nPacket to first correct main scene (ms):', run?.preRender?.intervalsMs?.receiptToMainScene ?? 'unresolved');
+    console.log('\nNative first-draw analysis:', native?.status ?? 'unavailable');
+    console.log('\nRenderer-thread style or layout in that interval (ms):', native?.styleOrLayout?.wallMs ?? 'unresolved');
+    console.log('\nLargest style update has a verified gear-gate read:', native?.longestStyle?.compiledSite?.gearGateRead ?? 'unresolved');
+  } else console.log(receipt.status);
 }

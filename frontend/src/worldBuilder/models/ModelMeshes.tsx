@@ -5,6 +5,8 @@ import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { detailedCityPlacements } from "../../world/threeCityStreaming";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
+import { generatedFrontage } from "../generation/depotFrontages";
+import { depotElevation } from "./depotElevations";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -251,14 +253,24 @@ function ModelProxy({
   const a = modelAsset(item.model!.asset)!;
   if (a.id.startsWith("tricities-")) return <ThreeCityExterior item={item} ghost={ghost}/>;
   const lining = linedTunnel(a.id);
+  const design = !ghost && generatedFrontage(item);
+  const draws = collisionDraws(a, lining);
+  const walls = draws.find(d => d.role === "walls");
+  const elevation = design && walls && item.model!.visible.details ? depotElevation(walls.geometry, a, design) : undefined;
+  const colors = design
+    ? { floor: design.trim, walls: elevation ? "#ffffff" : design.wall, roof: "#8c8a80" }
+    : lining
+      ? { floor: "#484945", walls: "#85857e", roof: "#85857e" }
+      : { floor: "#42546a", walls: "#8396a7", roof: "#8396a7" };
   return (
-    <group name="garage-structural-lod" dispose={null}>
-      {collisionDraws(a, lining)
+    <group name={design ? "waterfront-commercial-elevations" : "garage-structural-lod"} dispose={null}>
+      {draws
         .filter((d) => item.model!.visible[d.role])
         .map((d) => (
-          <mesh key={d.role} geometry={d.geometry}>
+          <mesh key={d.role} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
             <meshStandardMaterial
-              color={lining ? (d.role === "floor" ? "#484945" : "#85857e") : (d.role === "floor" ? "#42546a" : "#8396a7")}
+              map={d.role === "walls" && elevation ? elevation.map : undefined}
+              color={colors[d.role]}
               side={DoubleSide}
               transparent={ghost}
               opacity={ghost ? 0.4 : 1}
@@ -336,7 +348,8 @@ export function ModelMesh({
 }) {
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
-  if (proxy || ghost) return <ModelProxy item={item} ghost={ghost} />;
+  const frontage = generatedFrontage(item);
+  if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   return (

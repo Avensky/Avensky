@@ -503,8 +503,13 @@ export function GameController() {
         const advance = -axis(pad.axes[1], preferences.controllerDeadzone);
         const look = axis(pad.axes[2], preferences.controllerDeadzone);
         if (!footArmed) {
-          footArmed = !turn && !advance && !look && ![0, 3, 10].some(pressed);
+          footArmed = !turn && !advance && !look && ![0, 3, 10, 12].some(pressed);
           releaseHubMove("gamepad");
+          return;
+        }
+        if (edges[12]) {
+          releaseHubMove("gamepad");
+          ui.setOverlay("phone");
           return;
         }
         if (edges[10]) toggleHubRun();

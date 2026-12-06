@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 pub(crate) const BAYS: [[f32; 3]; 3] = [[-328., 0., -316.], [-320., 0., -316.], [-312., 0., -316.]];
 pub(crate) const PICKUP: [f32; 3] = [-292., 0., -316.];
+pub(crate) const OVERFLOW: [f32; 3] = [-393., 0.12, -299.];
 pub(crate) const COUNTER: [f32; 3] = [-292., 0., -293.];
 
 const YARD: &str = include_str!("assets/harbor-tow-yard.json");

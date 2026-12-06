@@ -50,6 +50,7 @@ const categoryIcons = [
   "M10 9h37v40H10z M13 20h31 M13 31h31 M13 42h31 M23 15h12 M23 25h12 M23 36h12 M48 17h8v8 M14 49v5h7v-5 M36 49v5h7v-5",
   "M9 41h43l4 9H6z M14 41l17-16h14 M32 25l14-16 M12 50v5h8v-5 M44 50v5h8v-5 M24 34h14",
   "M49 11a13 13 0 0 0-16 15L12 47a4 4 0 0 0 6 6l21-21a13 13 0 0 0 15-16l-7 7-6-6z M12 27l13-13 M12 17l5 5",
+  "M10 14v40 M54 14v40 M5 54h12 M48 54h12 M10 38h44 M20 26l5-10h15l5 10 3 3v5H17v-5z M21 34v4 M43 34v4 M22 26h21",
 ];
 export function GarageCategoryArtwork({ index }: { index: number }) {
   return <span className="garage-tile-artwork" aria-hidden="true">

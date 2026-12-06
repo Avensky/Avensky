@@ -1,10 +1,18 @@
 import { workshopPropCategories } from "./garageWorkshopProps.ts";
+import { vehicleLodUrl } from "../../vehicles/assetCatalog.ts";
 
 // Floor sizes in metres. The parity test checks these against the World Builder measurements
 // without pulling the entire city scenery manifest into the login scene. IDs are saved on accounts.
 export const SHOP_LIBRARY = "/models/staging-evaluation/world/street-props/exterior-props-library.glb";
 export const GARAGE_WORK_LIGHT_CODE = 186;
-export type ShopModel = { code: number; label: string; size: [number, number, number]; url: string; node?: number | string };
+export type ShopModel = {
+  code: number;
+  label: string;
+  size: [number, number, number];
+  url: string;
+  node?: number | string;
+  displayLift?: boolean;
+};
 function part(code: number, label: string, size: ShopModel["size"], file?: string): ShopModel {
   if (!file) return { code, label, size, url: SHOP_LIBRARY, node: code };
   const url = code <= 1003 ? `/open-art/garage/${file}/${file}.gltf` : `/models/world/garage-evaluation/${file}.glb`;
@@ -116,6 +124,10 @@ export const garageCategories = [
     part(219, "Bike Rack", [2.6517, 0.7086, 0.8323]),
   ] },
   ...workshopPropCategories,
+  { label: "Display Lifts", models: [
+    { code: 1201, label: "AE86 on lift", size: [2.48, 2.55, 4.60], url: vehicleLodUrl("ae86", "near"), displayLift: true },
+    { code: 1202, label: "Camaro on lift", size: [2.58, 2.80, 5.05], url: vehicleLodUrl("camaro", "near"), displayLift: true },
+  ] satisfies ShopModel[] },
 ];
 
 export const shopModels = new Map(garageCategories.flatMap(group => group.models.map(model => [model.code, model] as const)));

@@ -14,8 +14,8 @@ impl Server {
         });
         if !has_recipient { return; }
 
-        // Discover added, replaced or deleted maps outside the social/physics locks.
-        // Unchanged files reuse their validated menu and playlist metadata.
+        // Check the installed catalog on a blocking worker, outside the social
+        // and physics locks. Only new or changed maps need full validation.
         let Ok(maps) = tokio::task::spawn_blocking(available_maps).await else {
             return;
         };

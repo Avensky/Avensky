@@ -335,3 +335,7 @@ When changing this contract, exercise the production keyboard/gamepad handlers:
 Automated handler tests and browser viewport checks are distinct from a
 physical phone/controller playtest. Report the executed checks and their
 limits with each change.
+
+### In-game phone
+
+Open **Phone** from the upper-right corner while driving or walking. **Pause → Session → Phone** also opens it with a controller while driving. **Shift+P** opens or puts away the handset. On foot, **D-pad Up** opens it. In portrait on a mobile browser, **Open phone** on the rotation screen lets you use the handset without turning the device. Within an app, **Back**, **Escape** or controller **B** returns to the phone home screen. The shared world continues while you use it.

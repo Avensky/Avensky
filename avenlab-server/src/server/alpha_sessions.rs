@@ -291,10 +291,7 @@ impl Server {
                 .ok_or("The game master has not selected a world for matchmaking.")?;
             data.worlds[&source].map.clone()
         } else {
-            value["map"]
-                .as_str()
-                .unwrap_or("streaming_endless_city")
-                .to_string()
+            installed_map_id(value["map"].as_str().unwrap_or("streaming_endless_city")).to_owned()
         };
         if !map_available(&map) {
             return Err("Choose an installed environment.".into());
@@ -353,7 +350,8 @@ impl Server {
                 let member=self.alpha.lock().await.members.get(player).cloned()
                     .ok_or("Join the World Editor first.")?;
                 if member.mode!=Mode::Editor{return Err("Saved editor maps require the editor slot.".into());}
-                let map=value["map"].as_str().ok_or("Select an installed map.")?;
+                let requested=value["map"].as_str().ok_or("Select an installed map.")?;
+                let map=installed_map_id(requested);
                 if !map_available(map){return Err("Map is not installed.".into());}
                 let actor = self.actor(player).await?;
                 let data = self.data.lock().await;
@@ -362,8 +360,8 @@ impl Server {
                     if world.map != map || !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) {
                         return Err("You cannot edit this saved world.".into());
                     }
-                    data.authored.documents.get(&world.id).or_else(|| data.saved_maps.get(map))
-                } else { data.saved_maps.get(map) };
+                    data.world_document(world.id, map)
+                } else { data.saved_maps.get(requested) };
                 Ok(json!({"map":map,"document":document}))
             },
             "editor_vehicle_get" | "editor_vehicle_apply" | "editor_vehicle_publish" => self.edit_vehicle(player, value).await,
@@ -662,7 +660,7 @@ impl Server {
             let id = id.as_u64().ok_or("Choose a saved world.")? as usize;
             let data = self.data.lock().await;
             let world = data.worlds.get(&id).ok_or("Unknown saved world.")?;
-            if !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) || value["document"]["map_id"] != world.map {
+            if !data.can_edit_world(world, &actor, self.staff.permissions(data.profile(&actor)?)) || value["document"]["map_id"].as_str().map(installed_map_id) != Some(world.map.as_str()) {
                 return Err("You cannot save this draft to that world.".into());
             }
             if self.connections.lock().await.values().any(|c| c.world_id == Some(id)) {
@@ -680,8 +678,10 @@ impl Server {
         {
             return Err("Editor document exceeds the alpha budget.".into());
         }
+        let mut saved_document = document.clone();
+        migrate_fleet_document(&mut saved_document);
         let file: crate::world::block_colliders::BlockColliderFile =
-            serde_json::from_value(document.clone()).map_err(|_| "Invalid editor map schema.")?;
+            serde_json::from_value(saved_document.clone()).map_err(|_| "Invalid editor map schema.")?;
         if !staging && file.authored_layout.as_ref().is_some_and(|layout|
             layout.objects.iter().any(|object| object.piece.starts_with("stage-"))) {
             return Err("These scenery pieces are available in private staging.".into());
@@ -772,7 +772,6 @@ impl Server {
             .get(player)
             .cloned()
             .ok_or("Connection closed.")?;
-        let saved_document=document.clone();
         let mut physics = tokio::task::spawn_blocking(move || {
             crate::physics::PhysicsWorld::from_editor_document(file)
         })
@@ -826,9 +825,11 @@ impl Server {
             if let Some(id) = target {
                 room.reconcile_parking(&mut data, id);
                 data.authored.documents.insert(id, saved_document);
+                data.authored.classic_fleet_rooms.remove(&id);
                 data.authored.approved.remove(&id);
             }
             if let Some(record)=data.worlds.get_mut(&member.world){record.map=world.map.clone();}
+            data.authored.classic_fleet_rooms.remove(&member.world);
             drop(data);
             self.commit(previous).await?;
         }

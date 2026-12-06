@@ -115,7 +115,7 @@ if (hudRespawn) {
   source.originalHudRespawnAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
 }
 if (respawnSwapTrace) {
-  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency', 'harbor-present-gl']) {
+  for (const name of ['harbor-respawn-swap-capture', 'harbor-respawn-swap', 'harbor-swap-dependency', 'harbor-present-gl', 'harbor-respawn-first-draw']) {
     const path = 'frontend/scripts/' + name + '.mjs';
     source[name] = { path, sha256: sha256(await readFile(join(checkout, path))) };
   }
@@ -235,6 +235,10 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
       if (!(await stat(path).catch(() => null))?.isFile()) continue;
       inputs[path.slice(checkout.length + 1)] = createHash('sha256').update(await readFile(path)).digest('hex');
     }
+    // Vite inlines this nested CSS import without giving it a Rollup module ID.
+    // The shifter comparison needs the gate's sizing rules alongside its component.
+    const gateStyle = 'frontend/src/ui/Cockpit/styles/mechanical.css';
+    inputs[gateStyle] = sha256(await readFile(join(checkout, gateStyle)));
     await writeFile(join(output, 'build-sources.json'), JSON.stringify(inputs, null, 2));
   } }],
   build: { lib: { entry: join(frontend, 'previews/world-entry-audit.tsx'), formats: ['es'],
@@ -891,7 +895,12 @@ try {
       if (respawnSwapCapture) {
         const { analyzeRespawnSwapTrace } = await import('./harbor-respawn-swap.mjs');
         const capture = respawnSwapCapture.receipt();
-        const analysis = await analyzeRespawnSwapTrace(join(output, capture.path), report.deathAudit.originalHudRespawn);
+        const { analyzeHarborFirstDraw } = await import('./harbor-respawn-first-draw.mjs');
+        const recovery = report.deathAudit.originalHudRespawn;
+        const tracePath = join(output, capture.path);
+        const analysis = await analyzeRespawnSwapTrace(tracePath, recovery);
+        if (capture.complete && capture.dataLossOccurred === false)
+          analysis.firstDraw = await analyzeHarborFirstDraw(tracePath, recovery, analysis);
         report.deathAudit.respawnSwapTrace = { capture, analysis };
       }
     }

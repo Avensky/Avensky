@@ -66,12 +66,11 @@ export function GearSelector({
       node.animate &&
       (from.x !== position.x || from.y !== position.y)
     ) {
-      // Start before paint, using the same inner box as the percentage slots.
-      // The border and any outer HUD scaling must not add travel to the stick.
-      const { clientWidth, clientHeight } = gate.current!;
+      // The gate is the query container. Its inner box tracks the percentage
+      // slots, including when the HUD resizes during a shift.
       animation.current = node.animate(
         shiftKnobRoute(from, position, automatic).map((point) => ({
-          transform: `translate(-50%, -50%) translate(${((point.x - position.x) * clientWidth) / 100}px, ${((point.y - position.y) * clientHeight) / 100}px)`,
+          transform: `translate(-50%, -50%) translate(${point.x - position.x}cqw, ${point.y - position.y}cqh)`,
         })),
         { duration: 260, easing: "ease-in-out" },
       );

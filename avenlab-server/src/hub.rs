@@ -1,4 +1,5 @@
 //! Staging free-drive rooms retain a parked road car and move its driver on foot.
+pub(crate) mod taxi;
 use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::{control::KinematicCharacterController, prelude::*};
 use rapier3d::na::{Quaternion, UnitQuaternion};
@@ -67,6 +68,7 @@ struct Walker {
     last_input: Option<u64>,
     jump: u32,
     transition: Option<VehicleTransition>,
+    taxi: Option<taxi::Ride>,
 }
 
 #[derive(Serialize)]
@@ -78,6 +80,8 @@ struct Actor<'a> {
     grounded: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     transition: Option<&'a VehicleTransition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    taxi: Option<taxi::CabView>,
 }
 
 #[derive(Default)]
@@ -152,8 +156,12 @@ impl Hub {
         let actor = self.walkers.get(id).ok_or("Step out of your car to interact.")?;
         if actor.transition.is_some() { return Err("Finish getting in or out of your car first."); }
         if !actor.grounded || physics.is_defeated(id) { return Err("Stand on safe ground to interact."); }
+        Self::reach_from(actor.feet, id, target, physics, reach)
+    }
+
+    fn reach_from(feet: Vector<f32>, id: &str, target: [f32; 3], physics: &PhysicsWorld, reach: f32) -> Result<(), &'static str> {
         let target = Vector::from(target);
-        let delta = actor.feet - target;
+        let delta = feet - target;
         if delta.x.hypot(delta.z) > reach || delta.y.abs() > 1.0 {
             return Err("Move closer on the same level to interact.");
         }
@@ -166,7 +174,7 @@ impl Hub {
         }
         // Chest/head-height reach permits talking across the authored workshop
         // counter while retaining obstruction by full walls and parked bodies.
-        let origin = actor.feet + Vector::y() * 1.4;
+        let origin = feet + Vector::y() * 1.4;
         let direction = target + Vector::y() * 1.4 - origin;
         let length = direction.norm();
         if length > 0.1 && physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders,
@@ -180,7 +188,7 @@ impl Hub {
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0, transition: None });
+            speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
     pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
     pub fn suspend(&mut self, id: &str) {
@@ -203,7 +211,7 @@ impl Hub {
     pub fn input(&mut self, id: &str, mut motion: Motion, tick: u64) {
         if !motion.x.is_finite() || !motion.z.is_finite() || motion.yaw.is_some_and(|yaw| !yaw.is_finite()) { return; }
         if let Some(actor) = self.walkers.get_mut(id) {
-            if actor.transition.is_some() { return; }
+            if actor.transition.is_some() || actor.taxi.as_ref().is_some_and(taxi::Ride::riding) { return; }
             motion.x = motion.x.clamp(-1.0, 1.0);
             motion.z = motion.z.clamp(-1.0, 1.0);
             motion.yaw = motion.yaw.map(|yaw| yaw.sin().atan2(yaw.cos()));
@@ -213,6 +221,7 @@ impl Hub {
     }
 
     pub fn interact(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64, physics: &mut PhysicsWorld) -> Result<(), &'static str> {
+        if self.in_taxi(id) { return Err("Finish your taxi ride first."); }
         if physics.is_defeated(id) { return Err("Wait for your car to recover."); }
         let vehicle = physics.vehicles.get(id).ok_or("Spawn your car first.")?;
         let body = physics.bodies.get(vehicle.body).ok_or("The car is unavailable.")?;
@@ -265,7 +274,7 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None });
+                speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
         }
         if animated {
@@ -283,6 +292,7 @@ impl Hub {
             actor.transition = Some(transition);
             actor.motion = Motion::default(); actor.last_input = None; actor.speed = 0.0; actor.vertical = 0.0;
         }
+        if let Some(walker) = self.walkers.get_mut(id) { walker.taxi = None; }
         park(physics, id);
         Ok(())
     }
@@ -294,6 +304,7 @@ impl Hub {
         let dt = SIMULATION_DT;
         let mut entered = Vec::new();
         for (id, walker) in &mut self.walkers {
+            if walker.taxi.as_ref().is_some_and(taxi::Ride::riding) { continue; }
             if let Some(transition) = &walker.transition {
                 if !transition_valid(physics, id, transition) {
                     walker.transition = None;
@@ -341,7 +352,7 @@ impl Hub {
     pub fn frame(&mut self, world: usize, tick: u64, connected: impl Fn(&str) -> bool) -> Option<String> {
         let actors: Vec<_> = self.walkers.iter().filter(|(id, _)| connected(id)).map(|(id, actor)| Actor {
             id, feet: [actor.feet.x, actor.feet.y, actor.feet.z], yaw: actor.yaw, speed: actor.speed, grounded: actor.grounded,
-            transition: actor.transition.as_ref(),
+            transition: actor.transition.as_ref(), taxi: actor.taxi.as_ref().and_then(taxi::Ride::cab_view),
         }).collect();
         if actors.is_empty() && self.sent_empty_frame { return None; }
         self.sent_empty_frame = actors.is_empty();
@@ -397,7 +408,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None });
+            speed: 0.0, grounded: true, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {
             hub.input("avatar", Motion { x: 0.0, z: 1.0, run: false, jump: 0, yaw: None }, tick);
             hub.step(&physics, tick);
