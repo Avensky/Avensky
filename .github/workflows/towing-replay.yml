@@ -1,0 +1,35 @@
+name: Sierra towing replays
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/towing-replay.yml'
+      - 'avenlab-server/src/server/tests/dispatch/**'
+      - 'avenlab-server/src/server/tests/dispatch.rs'
+      - 'avenlab-server/src/server/dispatch.rs'
+      - 'avenlab-server/src/server/freight.rs'
+      - 'avenlab-server/src/assets/blocks/harbor_loop_colliders.json'
+      - 'avenlab-server/src/trailer.rs'
+      - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/pickup_test.rs'
+      - 'avenlab-server/src/rough_tow_tests.rs'
+      - 'avenlab-server/src/brake_heat.rs'
+      - 'avenlab-server/src/brake_haul_tests.rs'
+      - 'avenlab-server/src/downhill_bend_tests.rs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  towing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile the authoritative game simulation
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Drive the loaded bank, oblique crest and downhill bend
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests --nocapture --include-ignored --test-threads=1
+      - name: Drive the complete Harbor flatbed delivery with a reconnect
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture

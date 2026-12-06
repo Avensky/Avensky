@@ -537,3 +537,6 @@ fn pickup_crest_recovery() {
 
 #[path = "brake_haul_tests.rs"]
 mod brake_haul_tests;
+
+#[path = "rough_tow_tests.rs"]
+mod rough_tow_tests;

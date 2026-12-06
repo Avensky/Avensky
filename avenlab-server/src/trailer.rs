@@ -17,6 +17,8 @@ const DAMPER: f32 = 5_800.;
 pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     contacts: u8,
+    #[cfg(test)]
+    pub(crate) tire_vertical_impulse: f32,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) service_assist: f32,
 }
@@ -142,6 +144,8 @@ impl PhysicsWorld {
             Trailer {
                 body: handle,
                 contacts: 0,
+                #[cfg(test)]
+                tire_vertical_impulse: 0.,
                 brake_heat: Default::default(),
                 service_assist: 0.,
             },
@@ -262,6 +266,10 @@ impl PhysicsWorld {
                 torque += (p - deck.center_of_mass()).cross(&j);
             }
             trailer.brake_heat.advance(crate::brake_heat::BrakeSet::Flatbed, service_work, speed, dt);
+            #[cfg(test)]
+            {
+                trailer.tire_vertical_impulse += impulse.y;
+            }
             self.bodies[trailer.body].apply_impulse(impulse, true);
             self.bodies[trailer.body].apply_torque_impulse(torque + yaw_impulse, true);
             self.bodies[truck].apply_torque_impulse(-yaw_impulse, true);

@@ -270,3 +270,6 @@ fn sierra_stops_with_high_offset_freight_and_abs() {
     let on = run(true);
     assert!((on - off).abs() < 8.);
 }
+
+#[path = "downhill_bend_tests.rs"]
+mod downhill_bend_tests;
