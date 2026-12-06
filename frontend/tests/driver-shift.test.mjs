@@ -825,3 +825,72 @@ test('seated drivers follow the moving BRZ lever and all three pedals while stee
     }
   } finally { await vite.close(); }
 });
+
+test('BRZ pedals keep their GPU resources across recovery and release them with the seat or car', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
+  const player = 'pedal-lifetime';
+  let seat, unbind, unbindReplacement;
+  try {
+    const { prepareLocalHeroSeat } = await vite.ssrLoadModule('/src/vehicles/drivers/localHeroSeat.ts');
+    const { bindBrzPedalSource } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzPedalSource.ts');
+    const { scene: hero } = await new GLTFLoader().parseAsync(await readFile('tests/fixtures/villager-female-rig.json', 'utf8'), '');
+    const car = await leverFixture(), stock = car.getObjectByName('Mesh124_black1_0'), original = stock?.geometry;
+    const frame = new Group(); frame.add(hero); hero.name = 'garage-villager-female';
+    seat = prepareLocalHeroSeat(hero, 'brz', undefined, player);
+    const active = () => seat.update(true, 0, { ...input, brake: 1, delta: .1 });
+    const rig = () => frame.getObjectByName('garage-drive-pedals');
+    function observeDisposals(group) {
+      const counts = new Map();
+      group.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        for (const asset of [mesh.geometry, mesh.material, mesh.material.map]) {
+          if (!asset || counts.has(asset)) continue;
+          counts.set(asset, 0);
+          asset.addEventListener('dispose', () => counts.set(asset, counts.get(asset) + 1));
+        }
+      });
+      assert(counts.size >= 8, 'observed all three tread plates, stems and their materials');
+      return expected => {
+        for (const [asset,count] of counts)
+          assert.equal(count, expected, (asset.name || asset.type) + ' disposal count');
+      };
+    }
+    function recover(existing, releases) {
+      const drivingFootrest = stock?.geometry;
+      for (const firstPerson of [false, false, true]) seat.update(firstPerson, 0); // exterior and a telemetry gap
+      assert(!existing.visible || existing.parent === null, 'inactive pedals are outside the rendered scene');
+      if (stock) assert.equal(stock.geometry, original, 'the parked car shows the complete authored pedal geometry');
+      releases(0);
+      active();
+      assert.equal(rig(), existing, 'the first driving frame reuses the same pedal rig');
+      if (stock) assert.equal(stock.geometry, drivingFootrest, 'reuse the exact driving footrest geometry');
+      assert(existing.visible && existing.parent, 'the restored rig is visible and mounted');
+      releases(0);
+    }
+
+    active(); // driver can arrive before the model
+    const fallback = rig(), fallbackReleases = observeDisposals(fallback);
+    recover(fallback, fallbackReleases);
+
+    unbind = bindBrzPedalSource(player, car);
+    active();
+    fallbackReleases(1);
+    const installed = rig(), installedReleases = observeDisposals(installed);
+    recover(installed, installedReleases);
+    if (stock) assert.notEqual(stock.geometry, original);
+    seat.update(false, 0);
+    unbindReplacement = bindBrzPedalSource(player, car);
+    installedReleases(1); // release even when a suspended source is replaced
+    active();
+    unbind(); // stale owner
+    const replacement = rig(), replacementReleases = observeDisposals(replacement);
+    assert.notEqual(replacement, installed);
+    if (stock) assert.notEqual(stock.geometry, original);
+    seat.update(false, 0);
+    seat.stop(); seat.stop(); unbindReplacement();
+    replacementReleases(1);
+    if (stock) assert.equal(stock.geometry, original);
+    assert(!rig());
+  } finally { seat?.stop(); unbind?.(); unbindReplacement?.(); await vite.close(); }
+});

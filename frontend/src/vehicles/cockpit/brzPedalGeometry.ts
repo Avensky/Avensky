@@ -126,6 +126,11 @@ export function prepareBrzPedalGeometry(root: Object3D) {
   let disposed = false;
   return {
     throttle, brake, clutch,
+    setActive(active: boolean) {
+      if (disposed) return;
+      if (active && mesh.geometry === source) mesh.geometry = geometries[3];
+      if (!active && mesh.geometry === geometries[3]) mesh.geometry = source;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
