@@ -51,12 +51,12 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const restoreCapability = () => { capability = swiftShaderContext(renderer); };
   renderer.domElement.addEventListener("webglcontextrestored", restoreCapability);
   const steering = prepareBrzSteering(model);
-  const instruments = prepareBrzInstruments(model, displayCapability);
+  const instruments = prepareBrzInstruments(model);
   const column = prepareBrzColumnTargets(model);
   // Keep both lever assemblies in the tunnel mesh animated by the local driver.
   const hardware = prepareBrzHardware(model as Group, { splitLevers: false });
-  const gauges = prepareRacingGauges(model, displayCapability);
-  const console = prepareNativeConsole(model);
+  const gauges = prepareRacingGauges(model);
+  const console = prepareNativeConsole(model, displayCapability);
   const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces, console?.face);
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
@@ -82,7 +82,7 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { inDriverCamera: false, detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+  return { detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { renderer.domElement.removeEventListener("webglcontextrestored", restoreCapability);
       detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
@@ -112,12 +112,6 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const driverView = network.playerId === player && network.connected &&
       game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
       !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
-    const inDriverCamera = game.camera === "FIRST_PERSON";
-    if (!inDriverCamera && current.inDriverCamera) {
-      current.instruments?.leaveCockpit();
-      current.gauges.leaveCockpit();
-    }
-    current.inDriverCamera = inDriverCamera;
     const active = presentation.integrated && driverView;
     const lift = driverView ? resolveBrzWheelLift(player, readDriverEye(player, "brz")?.[1]) : 0;
     current.lift.update(lift);
@@ -145,13 +139,9 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
       visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
-    // Other cameras can temporarily take over the first-person preference. Keep
-    // the physical readout current, but only grow its cache in the driver view
-    // or XR, whose stereo visibility is independent of the desktop frustum.
     if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
       compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
-      units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast },
-      driverView || gl.xr.isPresenting);
+      units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);
     current.forward.update(driverView ? camera : null);
     const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
@@ -178,13 +168,16 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       const navigation = useNavigationStore.getState();
       const map = useWorldStore.getState().map;
       const compactRadio = !detailedConsole(console);
+      const pose = useMapTelemetryStore.getState();
+      // The waiting screen consumes no map geometry. Keep the last valid
+      // routing sample through the outage and resample current inputs on return.
+      const navigationView = presentation.consoleTab === "nav" && map && Number.isFinite(pose.x) && Number.isFinite(pose.z)
+        ? current.navigation.sample(map, pose, navigation.destination, navigation.mission,
+          roadClosures(map.authored_layout, network.snapshot)) : undefined;
       current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
         radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
-          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: presentation.consoleTab === "nav"
-          ? current.navigation.sample(map,
-          useMapTelemetryStore.getState(), navigation.destination, navigation.mission,
-          roadClosures(map?.authored_layout,network.snapshot)) : undefined });
+          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView });
     }
     current.detail.showRadio(refineRadio && console?.visible ? gl.domElement.parentElement : null);
     const racingGauges = active && preferences.hudGroups.gauges

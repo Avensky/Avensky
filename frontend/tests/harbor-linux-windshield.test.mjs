@@ -119,6 +119,10 @@ test('gauge comparison requires the actual gauge sources, the measured renderer 
     builds.baseline.inputs[cockpit + name] = sha(240);
     builds.candidate.inputs[cockpit + name] = sha(241);
   }
+  for (const name of ['nativeConsole.ts', 'nativeConsoleNavigation.ts']) {
+    builds.baseline.inputs[cockpit + name] = sha(242);
+    builds.candidate.inputs[cockpit + name] = sha(242);
+  }
   const run = () => compareProductBuilds(...args, 'brz-gauges');
   assert.equal(run().status, 'qualified-comparison');
   assert.equal(run().changedInputs.length, 6);

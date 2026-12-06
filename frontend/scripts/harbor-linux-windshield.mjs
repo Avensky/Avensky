@@ -10,6 +10,7 @@ const productFiles = new Map([
   ['windshield', [windshieldFile]],
   ['brz-gauges', [forwardFile, ...[
     'BrzDriverCockpit.tsx', 'brzDisplayMaterial.ts', 'brzInstrumentDetail.ts', 'brzInstruments.ts', 'racingGauges.ts',
+    'nativeConsole.ts', 'nativeConsoleNavigation.ts',
   ].map(name => 'frontend/src/vehicles/cockpit/' + name)]],
   ['forward-boxes', [forwardFile, 'frontend/src/world/rearBoxDraw.ts', 'frontend/src/worldBuilder/scene/LayoutMeshes.tsx']],
 ]);

@@ -27,6 +27,7 @@ on:
       - 'frontend/src/effects/DriverWindshield.tsx'
       - 'frontend/src/world/forwardBoxDraw.ts'
       - 'frontend/src/vehicles/cockpit/brzDisplayMaterial.ts'
+      - 'frontend/src/vehicles/cockpit/nativeConsole.ts'
 
 permissions:
   contents: read
@@ -113,16 +114,20 @@ jobs:
             windshield=frontend/src/effects/DriverWindshield.tsx
             boxes=frontend/src/world/forwardBoxDraw.ts
             gauges=frontend/src/vehicles/cockpit/brzDisplayMaterial.ts
-            changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- "$windshield" "$boxes" "$gauges")
-            case "$changed" in
-              "$windshield") feature=windshield; test -z "$FORWARD_REF$GAUGES_REF" ;;
-              "$boxes") feature=forward-boxes; test -z "$WINDSHIELD_REF$GAUGES_REF" ;;
-              # The gauges also use the renderer detector exported by the forward-box module.
-              "$gauges"|"$gauges"$'\n'"$boxes")
-                feature=brz-gauges; test -z "$WINDSHIELD_REF$FORWARD_REF" ;;
-              '') test -z "$WINDSHIELD_REF$FORWARD_REF$GAUGES_REF"; exit 0 ;;
-              *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
-            esac
+            console=frontend/src/vehicles/cockpit/nativeConsole.ts
+            changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- "$windshield" "$boxes" "$gauges" "$console")
+            if [[ "$changed" == *"$gauges"* || "$changed" == *"$console"* ]]; then
+              # Physical cockpit displays share the renderer detector with the forward-box path.
+              [[ "$changed" != *"$windshield"* && -z "$WINDSHIELD_REF$FORWARD_REF" ]]
+              feature=brz-gauges
+            else
+              case "$changed" in
+                "$windshield") feature=windshield; test -z "$FORWARD_REF$GAUGES_REF" ;;
+                "$boxes") feature=forward-boxes; test -z "$WINDSHIELD_REF$GAUGES_REF" ;;
+                '') test -z "$WINDSHIELD_REF$FORWARD_REF$GAUGES_REF"; exit 0 ;;
+                *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
+              esac
+            fi
             printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
