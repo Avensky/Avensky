@@ -11,6 +11,12 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
   const wheelPose = useMemo(() => new Vector3(), []);
+  const fit = useMemo(() => {
+    if (!vehicle.transform) return;
+    const { origin, rawSize, size, yaw } = vehicle.transform;
+    const scale = new Vector3().fromArray(size).divide(new Vector3().fromArray(rawSize));
+    return { scale, position: new Vector3().fromArray(origin).negate().multiply(scale), yaw: MathUtils.degToRad(yaw) };
+  }, [vehicle.transform]);
   const { root, steering, rolling } = useMemo(() => {
     const root = scene.clone(true);
     root.updateMatrixWorld(true);
@@ -59,7 +65,9 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   });
   return <group ref={body} visible={false} dispose={null}>
     <group position={[0,-vehicle.originY,0]}>
-      <primitive object={root}/>
+      {fit ? <group rotation={[0, fit.yaw, 0]}>
+        <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
+      </group> : <primitive object={root}/>}
       <primitive object={steering}/>
     </group>
   </group>;

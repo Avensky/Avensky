@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use crate::aven_tire::steering::SteeringState;
-use crate::vehicle_state::{Vehicle, VehicleConfig, VehicleStateFlags, Wheel, PhysicsWheelSnapshot};
+use crate::vehicle_state::{MotionClass, Vehicle, VehicleConfig, VehicleStateFlags, Wheel, PhysicsWheelSnapshot};
 use crate::powertrain::Powertrain;
 use crate::vehicle_setup::config_for_vehicle;
 use crate::state::InputPacket;
@@ -1086,14 +1086,16 @@ impl PhysicsWorld {
         let handle = vehicle.body;
         let config = vehicle.config;
         let body = self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
-        let pose = if config.wheels == 0 && self.active_map_id() == Some("coastal_district") {
+        let pose = if config.is_vessel() && self.active_map_id() == Some("coastal_district") {
             let team = vehicle.team.clone();
             self.district_berth_pose(config, &team, handle)?.0
         } else {
             let (mut pose, road) = self.spawn_poses.get(player_id).copied()
                 .unwrap_or((*body.position(), self.active_map.as_ref().map(|map| map.surface.road_y).unwrap_or(0.0)));
-            pose.translation.y = config.nominal_chassis_y(road)
-                .max(road + config.chassis_half_extents[1] - config.chassis_com_offset[1] + 0.05);
+            pose.translation.y = if config.motion == MotionClass::Ground {
+                config.nominal_chassis_y(road)
+                    .max(road + config.chassis_half_extents[1] - config.chassis_com_offset[1] + 0.05)
+            } else { config.spawn_height(road) };
             pose
         };
         let [hx, hy, hz] = config.chassis_half_extents;
@@ -1123,7 +1125,7 @@ impl PhysicsWorld {
     /// and dynamic occupancy are checked before committing any relocation.
     pub(crate) fn place_vehicle_after_recovery(&mut self, player_id:&str) -> Result<(),String> {
         let vehicle=self.vehicles.get(player_id).ok_or("Vehicle unavailable")?;
-        if vehicle.config.wheels==0 {return self.place_vehicle_at_spawn(player_id);}
+        if vehicle.config.motion != MotionClass::Ground {return self.place_vehicle_at_spawn(player_id);}
         let handle=vehicle.body;let config=vehicle.config;
         let body=self.bodies.get(handle).ok_or("Vehicle body unavailable")?;
         let from=self.vehicle_health.get(player_id).and_then(|h|h.downed_position).unwrap_or_else(||[body.translation().x,body.translation().y,body.translation().z]);
@@ -1224,10 +1226,10 @@ impl PhysicsWorld {
         let pose=*body.position();
         self.query_pipeline.update(&self.colliders);
         if !self.vehicle_pose_clear(handle,config,pose){return Err("The disabled vehicle is obstructed. Clear the area before reviving.".into());}
-        if config.wheels==0 {
+        if config.is_vessel() {
             return self.coast.as_ref()
                 .and_then(|coast|coast.water_surface_at(pose.translation.x,pose.translation.z))
-                .filter(|surface|(pose.translation.y-surface-crate::naval::ORIGIN_ABOVE_WATER).abs()<6.0)
+                .filter(|surface|(pose.translation.y-surface-config.waterline_offset).abs()<6.0)
                 .map(|_|()).ok_or_else(||"The vessel needs water support before revival.".into());
         }
         let origin=point![pose.translation.x,pose.translation.y+1.0,pose.translation.z];
@@ -1267,8 +1269,10 @@ impl PhysicsWorld {
         // the first new body in queries instead of spawning on its stale pose.
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.wheels == 0 {
+        let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.is_vessel() {
             self.naval_spawn_pose(config, team)?
+        } else if config.is_aircraft() {
+            self.flight_spawn_pose(config)?
         } else {
             let map = self.active_map
                 .as_ref()
@@ -1340,7 +1344,7 @@ impl PhysicsWorld {
         // wheel_y locates the mount below the body origin. Subtract it exactly
         // once when solving body height; omitting it starts the springs bottomed
         // out and launches the chassis toward the actual equilibrium height.
-        let spawn_y = if config.wheels==0 {road_surface_y + crate::naval::ORIGIN_ABOVE_WATER} else {config.spawn_height(road_surface_y)};
+        let spawn_y = config.spawn_height(road_surface_y);
 
         self.spawn_poses.insert(id.to_string(), (Isometry::new(vector![spawn_x, spawn_y, spawn_z], vector![0.0, spawn_yaw, 0.0]), road_surface_y));
         // Rigid body
@@ -1366,7 +1370,7 @@ impl PhysicsWorld {
             .density(0.0)
             // Min gives the tire solver sole ownership of road grip, while a
             // grounded keel gets friction from the seabed or quay.
-            .friction(if config.wheels == 0 { 0.45 } else { 0.0 })
+            .friction(if config.is_vessel() { 0.45 } else { 0.0 })
             .friction_combine_rule(CoefficientCombineRule::Min)
             .restitution(0.0)
             .build();
@@ -1429,12 +1433,12 @@ impl PhysicsWorld {
         -> Result<Option<(Isometry<Real>, Real)>, String>
     {
         let Some(vehicle) = self.vehicles.get(player) else { return Ok(None) };
-        if self.active_map_id() != Some("coastal_district") || (vehicle.config.wheels == 0) == (config.wheels == 0) {
+        if self.active_map_id() != Some("coastal_district") || vehicle.config.is_vessel() == config.is_vessel() {
             return Ok(None);
         }
         let handle = vehicle.body;
         let team = vehicle.team.clone();
-        if config.wheels == 0 {
+        if config.is_vessel() {
             return self.district_berth_pose(config, &team, handle).map(Some);
         }
 
@@ -1564,7 +1568,7 @@ impl PhysicsWorld {
         collider.set_shape(shape);
         collider.set_translation_wrt_parent(vector![cx, cy, cz]);
         if let Some(spawn) = transfer {
-            collider.set_friction(if config.wheels == 0 { 0.45 } else { 0.0 });
+            collider.set_friction(if config.is_vessel() { 0.45 } else { 0.0 });
             self.spawn_poses.insert(player_id.into(), spawn);
             self.falling_seconds.remove(player_id);
         }
@@ -1961,9 +1965,9 @@ impl PhysicsWorld {
         // Apply suspension + traction + tire forces exactly once per substep.
         self.apply_vehicle_forces(dt);
         if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
-        // Ships have no wheels. Buoyancy, propeller thrust and rudder yaw have
-        // one independent force owner, before the same Rapier integration.
+        // Each motion class contributes its forces before the same Rapier step.
         self.apply_watercraft_forces(dt);
+        self.apply_flight_forces(dt);
         // Only multiplayer impacts can earn ultimate. Sample vehicle motion
         // before Rapier resolves a collision, so a ram that stops the attacker
         // still counts. Ordinary solo driving allocates no attribution table;
@@ -2090,7 +2094,7 @@ impl PhysicsWorld {
                 // Airborne wheel rays can reach below a jump. Use the hull itself.
                 let bottom = body.colliders().first().and_then(|h| self.colliders.get(*h))
                     .map_or(p.y, |c| c.compute_aabb().mins.y);
-                let reason = if vehicle.config.wheels==0 && coast.water_surface_at(p.x,p.z).is_some() {
+                let reason = if vehicle.config.is_vessel() && coast.water_surface_at(p.x,p.z).is_some() {
                     None // Water is support for the boat, not a death trigger.
                 } else { coast.hazard(p, bottom) };
                 if let Some(reason) = reason {

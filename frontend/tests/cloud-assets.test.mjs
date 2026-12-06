@@ -16,6 +16,7 @@ import { addPiece, emptyLayout, parseLayout, pieceById } from "../src/worldBuild
 
 import { stagingScenery } from "../src/worldBuilder/props/stagingScenery.ts";
 import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import { stagingFlightMap } from "../src/worldBuilder/generation/stagingFlightMap.ts";
 
 const path = "/models/city/a, b.glb";
 
@@ -31,7 +32,7 @@ test("staging scenery prefabs round-trip through an editor draft and all driving
   }
   assert.equal(new Set(stagingScenery.map(piece => piece.id)).size, stagingScenery.length);
   assert.equal(parseLayout(JSON.parse(JSON.stringify(draft)), "harbor_loop").objects.length, stagingScenery.length);
-  assert.equal(stagingTestVehicles.length, 9);
+  assert.equal(stagingTestVehicles.filter(vehicle => vehicle.motion === "ground").length, 9);
   assert.ok(stagingTestVehicles.every(vehicle => release.assets[vehicle.url]));
 });
 
@@ -51,6 +52,25 @@ test("aircraft and marine models use the private asset gateway and place as scen
     assert.equal(piece.source, url);
     assert.equal(piece.solid, false);
     assert.ok(piece.parts.every(part => part.solid === false));
+  }
+});
+
+test("the staging flight and marina draft supplies a launch for every test craft", () => {
+  const testCraft = stagingTestVehicles.filter(vehicle => vehicle.motion !== "ground");
+  assert.deepEqual(Object.fromEntries(["plane", "helicopter", "boat"].map(motion =>
+    [motion, testCraft.filter(vehicle => vehicle.motion === motion).length])), { plane: 3, helicopter: 2, boat: 8 });
+  assert.equal(new Set(stagingTestVehicles.map(vehicle => vehicle.id)).size, stagingTestVehicles.length);
+  const source = stagingFlightMap();
+  assert.equal(source.map_id, "harbor_loop");
+  const pieces = source.authored_layout.objects;
+  assert.equal(pieces.filter(piece => piece.solid && piece.piece === "runway").length, 1);
+  assert.ok(pieces.some(piece => piece.solid && piece.piece === "harbor-helipad"));
+  assert.deepEqual(pieces.filter(piece => !piece.solid && piece.piece === "naval-berth").map(piece => piece.id).sort(),
+    ["naval-berth-blue", "naval-berth-red"]);
+  for (const vehicle of testCraft) {
+    assert.ok(pieceById(vehicle.id));
+    assert.ok(vehicle.transform.rawSize.every(size => size > 0));
+    assert.deepEqual(vehicle.wheels, []);
   }
 });
 

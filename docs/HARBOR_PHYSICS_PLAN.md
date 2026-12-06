@@ -6,6 +6,14 @@ Prepared December 1, 2026 (America/Los_Angeles). Inspected Avensky base: `0dc34c
 
 The original plan was prepared on December 1. The December 2 update records the implemented boat dynamics and the remaining large-world and flight work. It follows the [world roadmap](WORLD_ROADMAP.md), [shared-world design](WORLD_DESIGN.md) and repository [public/private boundary](../AGENTS.md).
 
+## Private World Builder flight and marina test
+
+Create **Harbor Flight & Marina** from **World Projects → Library**. It starts with the editable Harbor Loop, a runway, the helipad, and two marine berths. In an editor test session, open **Test → Test & Save**, choose a craft, and apply the draft. The server chooses a clear launch point on the map for the selected craft.
+
+Three planes share assisted runway takeoff and landing. The two helicopters share vertical lift and hover assist. The eight boats and ships use the existing displacement solver, with model-specific launch sizes and approximate hull dimensions. The Iolla sailboat uses the same assisted helm controls. All selected craft use the editor room's authoritative Rapier bodies and controls packet.
+
+With default bindings, **W** applies throttle, **A/D** steer, **B** applies aircraft lift, and **Space** slows and descends. On a controller, the right trigger applies throttle, the left stick steers, **B/Circle** lifts, and the left trigger slows and descends. Touch aircraft use the steering control and the **Throttle**, **Lift**, and **Descend** buttons. The staging setup runs without combat. Phone performance and shared-client flight verification remain open.
+
 ## 1. Repository access and the existing boundary
 
 The actual physics repository is **[Avensky/avenlab-physics][physics-repo]**. Its identity comes from the published crate's `repository` field, independently confirmed through the GitHub connector.

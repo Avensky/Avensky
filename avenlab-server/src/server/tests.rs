@@ -855,6 +855,18 @@ async fn a_staging_editor_map_draft_keeps_scenery_and_spawns_the_selected_test_v
     }
     let tune = s.handle(&editor, json!({"action":"editor_vehicle_get"})).await.unwrap();
     assert_eq!(tune["vehicle"], "stage-van");
+    let harbor: Value = serde_json::from_str(include_str!("../assets/blocks/harbor_loop_colliders.json")).unwrap();
+    for id in ["stage-ah-64", "stage-iolla"] {
+        let request = json!({"action":"editor_apply","test_vehicle":id,"document":harbor});
+        assert!(s.apply_editor_document(&guest, &request, true).await.is_err());
+        assert!(s.apply_editor_document(&editor, &request, false).await.is_err());
+        s.apply_editor_document(&editor, &request, true).await.unwrap();
+        let slot = s.runtime(&editor).await.unwrap();
+        let room = slot.lock().await;
+        assert_eq!(room.game.entities[&editor].vehicle_id.as_deref(), Some(id));
+        assert!(!room.physics.combat_allowed());
+        assert!(room.physics.vehicles[&editor].config.motion != crate::vehicle_state::MotionClass::Ground);
+    }
     cleanup(s).await;
 }
 

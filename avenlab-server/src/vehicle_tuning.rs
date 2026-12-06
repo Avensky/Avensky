@@ -22,7 +22,7 @@ pub fn validated_config(mut c: VehicleConfig, patch: &Map<String, Value>) -> Res
         return validated_config(c,&resolved);
     }
     let tracked=c.tracked;
-    let marine=c.wheels==0;
+    let marine=c.is_vessel();
     let mass_bounds=if marine {(c.mass*0.85,c.mass*1.15)}else{(300.0,60000.0)};
     let thrust_limit=if marine {c.engine_force*1.4}else if tracked {300000.0}else{200000.0};
     for (key, value) in patch {

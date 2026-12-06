@@ -10,6 +10,7 @@ mod mechanic;
 mod harbor;
 mod weather;
 mod naval;
+mod editor_flight;
 mod team_barrier;
 mod tank_barrage;
 mod forward_assist;

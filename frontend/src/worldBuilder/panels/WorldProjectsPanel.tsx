@@ -9,6 +9,7 @@ import { finishBuilderEdits, createWorldProject, openWorldProject, removeWorldPr
 import { useWorldProjectStore } from "../state/worldProjectStore";
 import { worldProjectErrorMessage } from "../state/worldProjectErrors";
 import { harborLoopMap, HARBOR_LOOP_ID } from "../generation/harborLoop";
+import { stagingFlightMap, STAGING_FLIGHT_NAME, STAGING_FLIGHT_TEMPLATE } from "../generation/stagingFlightMap";
 import { parseMapText, type MapDocument } from "../document/mapDocument";
 import { HARBOR_LOOP_COVER, WorldEditorHeader, WorldTile, WorldButton, WorldInputHints } from "../components/WorldEditorChrome";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
@@ -30,6 +31,7 @@ export function WorldProjectsPanel() {
   const maps = useWorldCatalog(s => s.maps), catalogStatus = useWorldCatalog(s => s.status);
   const project = projects.find(p => p.id === selected);
   const templateMap = maps.find(map => map.id === template);
+  const flightTemplate = stagingAssetsEnabled && template === STAGING_FLIGHT_TEMPLATE;
   const press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs");
   useEffect(() => {
     const currentOperation = operation;
@@ -92,7 +94,8 @@ export function WorldProjectsPanel() {
   const create = () => void run(async current => {
     if (!name.trim()) throw Error("Give your world a name.");
     let source: MapDocument;
-    if (template === HARBOR_LOOP_ID) source = harborLoopMap();
+    if (flightTemplate) source = stagingFlightMap();
+    else if (template === HARBOR_LOOP_ID) source = harborLoopMap();
     else {
       if (!maps.some(map => map.id === template)) throw Error("Choose an installed world template.");
       const response = await fetch("/world-builder/" + template + "_colliders.json");
@@ -100,7 +103,7 @@ export function WorldProjectsPanel() {
       source = parseMapText(await response.text(), template);
     }
     if (!current()) return;
-    await createWorldProject({ name: name.trim(), source, template: template === HARBOR_LOOP_ID ? "harbor-loop" : "installed" });
+    await createWorldProject({ name: name.trim(), source, template: template === HARBOR_LOOP_ID || flightTemplate ? "harbor-loop" : "installed" });
   }, "Creating world…");
   const open = () => { if (project) void run(() => openWorldProject(project.id)); };
   return <main ref={root} className="game-ui menu-surface world-workspace ww-projects" aria-label="World projects" onKeyDown={keydown} {...press}>
@@ -127,16 +130,18 @@ export function WorldProjectsPanel() {
         </>}
         {page === "list" && tab === "Library" && <>
           {StagingModelLibrary && stagingAssetsEnabled && <WorldButton id="world-staging-models" onPress={() => setModelsOpen(true)}>Staging models</WorldButton>}
+          {stagingAssetsEnabled && <WorldTile title={STAGING_FLIGHT_NAME} detail="Runway, helipad and launch berths"
+            onPress={() => newProject(STAGING_FLIGHT_TEMPLATE, STAGING_FLIGHT_NAME)}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>}
           <WorldTile title="Harbor Loop" detail="3.1 km water and flight space" onPress={() => newProject()}><img src={HARBOR_LOOP_COVER} alt=""/></WorldTile>
           <div className="ww-card-grid">{maps.filter(map => map.id !== HARBOR_LOOP_ID).map(map => <WorldTile key={map.id} title={map.name} detail="Installed template" onPress={() => newProject(map.id, map.name)}><WorldPortraitCard map={map}/></WorldTile>)}</div>
           {!maps.length && <p className="ww-note">{catalogStatus || "Discovering installed templates…"}</p>}
         </>}
         {page === "create" && <form onSubmit={event => { event.preventDefault(); create(); }}>
-          {template === HARBOR_LOOP_ID
+          {template === HARBOR_LOOP_ID || flightTemplate
             ? <img className="ww-cover" src={HARBOR_LOOP_COVER} alt="Harbor Loop concept with a curved bridge, harbor, lake and hills"/>
             : templateMap && <WorldPortraitCard map={templateMap}/>}
           <label className="ww-field">World name<input autoFocus maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
-          <div className="ww-facts"><span>Template</span><strong>{template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
+          <div className="ww-facts"><span>Template</span><strong>{flightTemplate ? STAGING_FLIGHT_NAME : template === HARBOR_LOOP_ID ? "Harbor Loop" : templateMap?.name}</strong>
             {template === HARBOR_LOOP_ID && <><span>Test area</span><strong>3,072 × 3,072 m</strong><span>Starting detail</span><strong>Harbor district</strong></>}</div>
           <p className="ww-note">Creates an independent, editable device draft. {template === HARBOR_LOOP_ID ? "The cover is the selected concept; the starting map is a physical test layout." : "The preview shows the selected template's map geometry."}</p>
           <WorldButton onPress={create} disabled={!name.trim()}>Create World</WorldButton>

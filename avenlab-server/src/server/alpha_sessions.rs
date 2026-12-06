@@ -616,6 +616,9 @@ impl Server {
             return Err("Use Apply Physics to tune this staging vehicle in its test session.".into());
         }
         if value["action"] == "editor_vehicle_apply" || value["action"] == "editor_vehicle_publish" {
+            if prototype.is_some() && (factory.is_aircraft() || factory.is_vessel()) {
+                return Err("The aircraft and boats use fixed staging test profiles.".into());
+            }
             let patch = value["tuning"].as_object().ok_or("Supply a tuning object.")?;
             let config = crate::vehicle_tuning::validated_config(factory, patch)?;
             room.physics.configure_vehicle_for_player(player, config)?;
@@ -777,6 +780,7 @@ impl Server {
         .map_err(|_| "Editor physics build failed.")?
         .map_err(|e| e.to_string())?;
         let handle = if let Some((id, config)) = test_vehicle {
+            if config.is_aircraft() || config.is_vessel() { physics.set_combat_allowed(false); }
             physics.spawn_vehicle_with_config(player.into(), id, member.team.as_str(), config)?
         } else {
             physics.spawn_vehicle_for_player(player.into(), [0.0; 3], vehicle, member.team.as_str())?

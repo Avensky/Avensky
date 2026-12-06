@@ -135,7 +135,7 @@ impl PhysicsWorld {
             self.tire_sample_elapsed+=dt;
             if self.tire_sample_elapsed>=0.1 { thermal_dt=std::mem::take(&mut self.tire_sample_elapsed); }
         }
-        let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.wheels == 0)
+        let decks: Vec<_> = self.vehicles.values().filter(|v| v.config.is_vessel())
             .map(|ship| ship.body).collect();
         let deck_response = -(-7.0 * dt).exp_m1();
         // One shared event position per substep. The ordinary exposure ray and

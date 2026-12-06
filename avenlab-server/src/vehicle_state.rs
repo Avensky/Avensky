@@ -14,8 +14,23 @@ pub struct Pickup {
     pub helper_rate: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MotionClass {
+    Ground,
+    Boat,
+    Plane,
+    Helicopter,
+}
+
 #[derive(Serialize, Clone, Copy, Debug)]
 pub struct VehicleConfig {
+    #[serde(skip)]
+    pub motion: MotionClass,
+    #[serde(skip)]
+    pub waterline_offset: f32,
+    #[serde(skip)]
+    pub water_ballast_depth: f32,
     pub tracked: bool,
     #[serde(skip)]
     pub pickup: Option<Pickup>,
@@ -159,6 +174,10 @@ pub struct PhysicsWheelSnapshot {
 }
 
 impl VehicleConfig {
+    pub fn is_vessel(&self) -> bool { self.motion == MotionClass::Boat }
+
+    pub fn is_aircraft(&self) -> bool { matches!(self.motion, MotionClass::Plane | MotionClass::Helicopter) }
+
     fn geometry(&self) -> ChassisGeometry {
         ChassisGeometry {
             mass: self.mass,
@@ -176,15 +195,20 @@ impl VehicleConfig {
     }
 
     pub fn spawn_height(&self, road_y: Real) -> Real {
+        if self.is_vessel() { return road_y + self.waterline_offset; }
+        if self.is_aircraft() {
+            return road_y + self.chassis_half_extents[1] - self.chassis_com_offset[1] + 0.06;
+        }
         self.geometry().spawn_height(road_y)
     }
 
     pub fn mass_properties(&self) -> MassProperties {
-        if self.wheels == 0 {
+        if self.motion != MotionClass::Ground {
             let [x, y, z] = self.chassis_half_extents;
-            // Use the hull envelope for inertia and the design waterline for ballast.
             let inertia = (self.mass / 3.0) * vector![y*y + z*z, x*x + z*z, x*x + y*y];
-            return MassProperties::new(point![0.0, -crate::naval::ORIGIN_ABOVE_WATER, 0.0], self.mass, inertia);
+            return MassProperties::new(
+                point![0.0, -self.waterline_offset - self.water_ballast_depth, 0.0], self.mass, inertia,
+            );
         }
         let mut geometry = self.geometry();
         if let Some(pickup) = self.pickup {
