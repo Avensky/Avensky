@@ -410,8 +410,6 @@ mod tests {
         let deck = w.trailers[&truck].body;
         assert_eq!(w.bodies.len(), counts.0 + 1);
         assert_eq!(w.joints.len(), counts.2 + 2);
-        assert!((w.bodies[deck].mass() - 520.).abs() < 0.5);
-        assert_eq!(w.bodies[cargo].mass(), original_mass);
         assert!(w.attach_friend_vehicle(truck, cargo, &[]).is_err());
         assert!(w.recover_vehicle_for_player("owner").is_err());
         assert!(w.change_vehicle_for_player("driver", "frs").is_err());
@@ -420,6 +418,8 @@ mod tests {
         assert!(w.reassign_player("owner", "returning"));
         assert_eq!(w.friend_carrier(cargo), Some(truck));
         step(&mut w, 90);
+        assert!((w.bodies[deck].mass() - 520.).abs() < 0.5);
+        assert_eq!(w.bodies[cargo].mass(), original_mass);
         let config = w.vehicles["returning"].config;
         let mount = Isometry::translation(0., config.nominal_chassis_y(0.10), 0.);
         let from = *w.bodies[cargo].translation();

@@ -436,4 +436,5 @@ At an 18 m/s approach the cold rig stopped in 24.84 m. The severely faded rig to
 
 1. Play the Harbor delivery on two physical devices. Have the observing driver watch the rig from within rendering range during the reconnect, docking maneuver and release. The automated delivery already checks the full route, replicated trailer pose and single 215 AVB payout.
 2. Play the mixed-surface turns and the mountain descent on a phone and a physical controller. Review steering and pedal feel, touch reach while turning, and whether the notices are easy to read under braking. The browser audit covers input transmission and warning transitions with emulated devices.
-3. Before extending the flatbed to another player's actual vehicle, verify consent, ownership, release and reconnect for both participants. Boat hauling and active trailer-sway intervention remain follow-on work.
+3. Play the [player and municipal towing missions](HARBOR_DISPATCH.md#carry-another-drivers-car) on two devices. Check that the owner sees the correct car and driver, can decline or unload, and can find and reclaim a city-towed vehicle. Check the red curbs and fire hydrants along South and North Avenue, the warning while walking away, and the view of the actual car on the moving deck.
+4. Boat hauling and active trailer-sway intervention remain follow-on work.

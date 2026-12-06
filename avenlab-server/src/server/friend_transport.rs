@@ -117,7 +117,9 @@ impl WorldRuntime {
         let there = self.physics.bodies[car.body].translation();
         self.physics.friend_cargo_fits(car.body)
             && (there - here).norm() <= REACH
-            && self.hub_feet(target).is_none_or(|feet| (Vector::from(feet) - there).norm() <= 5.)
+            && self.hub_feet(target).is_none_or(|feet|
+                (Vector::from(feet) - there).norm() <= 5.
+                    && self.validate_quest_reach(target, self.game.room_id, feet).is_ok())
     }
 
     pub(super) fn walker_positions(&self) -> Vec<[f32; 3]> {
@@ -128,14 +130,16 @@ impl WorldRuntime {
     // the other body first. If stopped placement isn't possible, the teardown
     // removes the equipment in place while retaining the surviving vehicle.
     pub(crate) fn leave_transport(&mut self, player: &str) {
-        let truck = self.transport.0.iter()
-            .find(|j| j.involves(player) && j.expires.is_none()).map(|j| j.driver.body);
-        if let Some(truck) = truck {
+        let loaded = self.transport.0.iter()
+            .find(|j| j.involves(player) && j.expires.is_none())
+            .map(|j| (j.driver.body, j.owner.player.clone()));
+        if let Some((truck, owner)) = loaded {
             let feet = self.walker_positions();
             if self.physics.friend_cargo(truck).is_some()
                 && self.physics.release_friend_vehicle(truck, &feet).is_err() {
                 self.physics.detach_trailer(truck);
             }
+            self.clear_cargo_input(&owner);
         }
         self.transport.0.retain(|j| !j.involves(player));
     }
@@ -190,6 +194,10 @@ impl WorldRuntime {
             }
             let owner = profile(id, world, clients, data).filter(|p| p.id != actor.id)
                 .ok_or("This owner is unavailable.")?;
+            if self.transport.0.iter().any(|j| j.expires.is_some() &&
+                j.driver.matches(self, player, actor) && j.owner.matches(self, id, owner)) {
+                return Ok("Waiting for the vehicle owner's decision.");
+            }
             if self.transport.0.iter().any(|j| j.involves(player) || j.involves(id)) {
                 return Err("A driver already has an active transport offer.".into());
             }
@@ -209,7 +217,8 @@ impl WorldRuntime {
         if !owner && !driver { return Err("That transport belongs to another driver.".into()); }
         let loaded = job.expires.is_none();
         match command {
-            "transport_accept" if owner && !loaded => {
+            "transport_accept" if owner && loaded => Ok("Your car is secured to the flatbed."),
+            "transport_accept" if owner => {
                 let rig = &job.driver.player;
                 if !profile(rig, world, clients, data).is_some_and(|p| job.driver.matches(self, rig, p))
                     || !self.transport_driver(rig) || !self.transport_target(rig, player) {

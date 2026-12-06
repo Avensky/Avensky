@@ -61,6 +61,7 @@ async fn consent_haul_retains_car_and_career_through_both_reconnects_and_unload(
         let live = &mut room.physics;
         // Distinct saved condition makes a clone or a repaired replacement visible.
         live.vehicle_health.get_mut(&owner).unwrap().hp = 70.;
+        live.vehicles.get_mut(&owner).unwrap().powertrain.fuel_liters = 8.;
         (live.vehicles[&driver].body, live.vehicles[&owner].body)
     };
     let named = s.handle(&driver, status.clone()).await.unwrap();
@@ -90,6 +91,14 @@ async fn consent_haul_retains_car_and_career_through_both_reconnects_and_unload(
     let (owner, _) = restored(&s,&b["token"]).await;
     assert!(s.handle(&owner,cmd(world,"transport_accept",&interrupted)).await.is_err());
     let ticket = offer(&s,world,&driver,&owner).await;
+    assert_eq!(offer(&s,world,&driver,&owner).await, ticket);
+    {
+        // The ticket authorizes this career even if a profile record is replaced.
+        let profile = b["profile_id"].as_str().unwrap();
+        s.data.lock().await.profiles.get_mut(profile).unwrap().active_character = Some("different-career".into());
+        assert!(s.handle(&owner, cmd(world,"transport_accept",&ticket)).await.is_err());
+        s.data.lock().await.profiles.get_mut(profile).unwrap().active_character = None;
+    }
     for old in [&declined,&canceled,&interrupted] {
         assert!(s.handle(&owner,cmd(world,"transport_accept",old)).await.is_err());
     }
@@ -101,7 +110,10 @@ async fn consent_haul_retains_car_and_career_through_both_reconnects_and_unload(
     assert!(s.handle(&owner,cmd(world,"transport_accept",&ticket)).await.is_err());
     runtime.lock().await.physics.bodies[car].set_linvel(Vector::zeros(), true);
     assert_eq!(s.handle(&owner,cmd(world,"transport_accept",&ticket)).await.unwrap()["transport"]["active"]["stage"],"loaded");
-    assert!(s.handle(&owner,cmd(world,"transport_accept",&ticket)).await.is_err());
+    let loaded_deck = runtime.lock().await.physics.trailers[&truck].body;
+    let repeated = s.handle(&owner,cmd(world,"transport_accept",&ticket)).await.unwrap();
+    assert_eq!(repeated["transport"]["active"]["id"],ticket);
+    assert_eq!(runtime.lock().await.physics.trailers[&truck].body, loaded_deck);
     assert!(s.handle(&driver,cmd(world,"freight_accept","flatbed")).await.is_err());
     assert!(s.handle(&stranger,cmd(world,"transport_release",&ticket)).await.is_err());
 
@@ -169,6 +181,7 @@ async fn consent_haul_retains_car_and_career_through_both_reconnects_and_unload(
     assert_eq!(room.physics.vehicles[&owner].throttle,0.);
     assert!(!room.physics.bodies.contains(deck));
     assert!(room.physics.friend_carrier(car).is_none());
+    assert!((room.physics.vehicles[&owner].powertrain.fuel_liters - 8.).abs() < 0.05);
     assert!(room.physics.vehicle_health[&owner].hp <= 70. && room.physics.vehicle_health[&owner].hp > 0.);
     assert!(check_frame(&driver_frames,&driver,&owner,false) > delivered);
     assert!(check_frame(&owner_frames,&driver,&owner,false) > delivered);

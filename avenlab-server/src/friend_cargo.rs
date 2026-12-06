@@ -44,6 +44,7 @@ impl PhysicsWorld {
         let Some(car) = self.body_to_player.get(&cargo).and_then(|id| self.vehicles.get(id)) else { return false };
         let c = car.config;
         c.motion == MotionClass::Ground && !c.tracked && c.wheels == 4 && c.pickup.is_none()
+            && c.mass <= 1850.
             && c.chassis_half_extents[0] + c.chassis_com_offset[0].abs() <= 1.18
             && c.chassis_half_extents[2] + c.chassis_com_offset[2].abs() <= 2.70
             && self.bodies.get(cargo).is_some_and(|body| body.mass() <= 1850.)
@@ -91,6 +92,14 @@ impl PhysicsWorld {
             car.linvel().norm() >= 0.5 || car.angvel().norm() >= 0.5 ||
             (car.rotation() * Vector::y()).y < 0.85 {
             return Err("Stop within 16 m of an upright vehicle.".into());
+        }
+        let road_y = tractor.translation().y - helper.config.nominal_chassis_y(0.);
+        let ray = Ray::new(Point::from(*car.translation()), -Vector::y());
+        if (car.translation().y - config.nominal_chassis_y(road_y)).abs() > 1.5
+            || !self.query_pipeline.cast_ray_and_get_normal(&self.bodies, &self.colliders, &ray,
+                config.nominal_chassis_y(0.) + 0.65, true, QueryFilter::only_fixed().exclude_sensors())
+                .is_some_and(|(_,hit)| hit.normal.y > 0.55 && hit.time_of_impact > 0.01) {
+            return Err("Pull alongside the vehicle on the same road level.".into());
         }
         if !self.trailer_space_clear(truck, Some(cargo)) {
             return Err("Stop the Sierra on level ground with 11 m clear behind the hitch.".into());

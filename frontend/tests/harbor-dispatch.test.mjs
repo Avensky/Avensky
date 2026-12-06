@@ -37,7 +37,7 @@ const peer = { id:"peer-car", name:"Riley", vehicle:"brz" };
 const offered = { id:"offer-token", other_name:"Riley", vehicle:"brz", role:"owner", stage:"offered" };
 const playerTow = (active, candidates = []) => ({ ...base, transport: {active, candidates, eligible:!active} });
 const cityCall = { id:"city-call", name:"Riley", vehicle:"brz", reason:"hydrant", x:72, z:-208, distance_m:42 };
-const cityPickup = { ...cityCall, id:"city-ticket", x:-292, z:-316, role:"driver", can_deliver:false };
+const cityPickup = { ...cityCall, id:"city-ticket", x:-308, z:-306, role:"driver", can_deliver:false };
 const cityTow = (calls, active = null, warning = null) => ({ ...base, parking_tow: {calls, active, warning} });
 
 test("owned-car tow offers and city parking tickets validate independently of legacy freight boards", () => {

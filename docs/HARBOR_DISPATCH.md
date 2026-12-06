@@ -46,17 +46,40 @@ Allow extra stopping distance once the brakes are hot. In manual mode, selecting
 
 Stop in a rut, near storm damage or with major vehicle damage and call for a tow. A patrol can respond along the available route. The caller can also flag down a nearby truck. In a 4WD, check Dispatch for open calls. Friends sort first. Take the call, follow the marker and stop 8–30 m away with a clear line. Release the accelerator and connect the winch. The helper holds the brake and the caller releases theirs while the winch pulls. Existing rescue rewards and daily limits apply.
 
+## Carry another driver's car
+
+In Harbor Loop free drive, sign into an account or the staging portal. Stop an available Sierra within 16 m of the other car, with open space behind the truck for the deck. In **Mission Log → Dispatch**, choose that driver. The owner receives an offer naming the driver and vehicle and can decline or allow loading. Either driver can end an unaccepted offer. It also expires after 60 seconds or a lost connection.
+
+Accepting secures the owner's existing road car to a 520 kg articulated deck. Its own chassis supplies the cargo mass. Its paint, fuel, damage and authenticated career stay with it. The supported load is a four-wheel passenger vehicle within the deck dimensions and 1,850 kg limit. The owner may remain seated or stand beside the car during loading. Once secured, its controls cannot drive it off the deck. Both participants can reconnect to their original vehicles during the room's normal reconnect lease. To unload, stop the rig on supported road with clear space behind or beside it, then choose **Unload**. A blocked unload leaves the car secured so the driver can reposition.
+
+## Take a city tow call
+
+The city can list a stationary car after its owner gets out and walks more than 60 m away. Dispatch shows the owner why it is timing the car and how long they have. Returning before hookup or moving the car cancels that report. A stopped car with its driver inside is exempt. The marked workshop lot, overlook turnout and recovery yard apron protect parked vehicles. The server checks the vehicle footprint and the height of the road or lot, including where roads overlap.
+
+| Dispatch reason | Continuous stationary time with the owner away |
+| --- | ---: |
+| Blocking a through lane | 30 seconds |
+| Blocking a fire hydrant | 30 seconds |
+| Red curb | 60 seconds |
+| Broken down outside parking | 60 seconds |
+| Other unattended car outside parking | 90 seconds |
+
+Calls appear in priority order, with blocked traffic first. The installed red curbs and hydrants are on South Avenue at the workshop frontage and by the tow-yard office, and on North Avenue. For dispatch, breakdown means severe vehicle damage, drivetrain condition at or below 20%, or an empty fuel tank. Combat defeat and its respawn timer remain under the existing recovery system.
+
+A signed-in Sierra driver can route to a call, park within reach and claim it. The city authorizes only the vehicle named by the active report. Drive the loaded flatbed through the South Avenue gate, stop at the central yard intake, then hand the car over. If all three recovery bays are blocked, it stays on the deck for another attempt. To give up the assignment, return to the pickup area and unload. Unclaimed calls go to the existing city service after another three minutes. A claimed job has an eight-minute limit so a driver cannot keep another player's car indefinitely.
+
 ## Reclaim a vehicle
 
-In public rooms with walking enabled, step out of a stopped road car to send it to the yard. Staying over 60 m away on foot for 90 seconds also requests a tow. Return within range to clear the countdown. If all three bays are occupied, the tow waits. Follow the marker on foot to the counter or your assigned bay, select **Reclaim** and return to your car.
+The owner's Dispatch screen points to the Harbor yard when the car is impounded. Walk to the release counter or the assigned bay and choose **Reclaim**, then walk to your car to get in. Reclaim is free. The city and the towing player receive no ownership interest or freight payment. A driver can also request a voluntary tow to the yard from beside their stopped car.
 
-The yard holds the existing vehicle in the room. Reclaim is free, ownership stays with the driver, and there is no permanent impound or real-money charge. Roadside calls use a short winch pull. Yard transfers relocate the vehicle directly. Player-to-player towing uses the existing roadside service. The flatbed job carries only the covered contract car.
+The room retains the player's existing vehicle through a short reconnect. Permanent impound storage across a server restart and a transferable vehicle-title inventory are outside this system.
 
 ## Checks
 
 From the repository root, run the following checks with the locked dependencies installed.
 
 ```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- friend_flatbed friend_transport parking_tow parking_rules --include-ignored --nocapture
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue server::tests::dispatch server::freight server::yard tow_yard pickup_test trailer:: flatbed_pose
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- flatbed_drives_from_load --ignored --nocapture
 cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture

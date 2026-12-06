@@ -2,10 +2,11 @@
 //! A municipal call can never be created by naming somebody's car.
 use super::*;
 use super::parking_rules::Reason;
-use crate::{physics::SIMULATION_HZ, tow_yard::PICKUP};
+use crate::physics::SIMULATION_HZ;
 use rapier3d::prelude::{RigidBodyHandle, Vector};
 
 const SECOND: u64 = SIMULATION_HZ as u64;
+const INTAKE: [f32; 3] = [-308., 0., -306.];
 const MAX_HAUL: u64 = 8 * 60 * SECOND;
 
 pub(super) struct Notice {
@@ -59,7 +60,7 @@ impl WorldRuntime {
         let Some(deck) = self.physics.trailer_body(job.truck) else { return false; };
         let truck = &self.physics.bodies[job.truck];
         let p = deck.translation();
-        (p.x-PICKUP[0]).hypot(p.z-PICKUP[2]) <= 6. && (p.y-PICKUP[1]).abs() < 2.5
+        (p.x-INTAKE[0]).hypot(p.z-INTAKE[2]) <= 6. && (p.y-INTAKE[1]).abs() < 2.5
             && self.physics.friend_cargo(job.truck) == Some(job.car)
             && [truck, deck].iter().all(|b| b.linvel().norm() < 0.5 && b.angvel().norm() < 0.5)
     }
@@ -73,7 +74,7 @@ impl WorldRuntime {
         let active = self.yard.jobs.iter().find(|(_,j)| j.involves(player)).map(|(id,j)| {
             let driver = j.driver == player;
             json!({"id":id, "role":if driver {"driver"} else {"owner"}, "vehicle":j.model, "reason":j.reason,
-                "name":if driver {&j.owner_name} else {&j.driver_name}, "x":PICKUP[0], "z":PICKUP[2],
+                "name":if driver {&j.owner_name} else {&j.driver_name}, "x":INTAKE[0], "z":INTAKE[2],
                 "can_deliver":driver && self.at_city_handoff(j)})
         });
         let mut calls = Vec::new();
@@ -115,14 +116,14 @@ impl WorldRuntime {
             self.yard.cancel_countdown(&owner);
             self.yard.jobs.insert(ticket.into(), Job {owner, driver:player.into(), owner_name:owner_profile.display_name().into(),
                 driver_name:driver.display_name().into(), truck, car, model, reason, pickup:at, expires:self.game.tick+MAX_HAUL});
-            return Ok("Car secured. Bring the flatbed to LOAD at the Harbor tow yard.");
+            return Ok("Car secured. Bring the flatbed to the Harbor yard intake.");
         }
         let job = self.yard.jobs.get(ticket).filter(|j| j.driver == player && self.physics.vehicles.get(player).is_some_and(|v| v.body == j.truck))
             .cloned().ok_or("This is not your municipal assignment.")?;
         if self.physics.friend_cargo(job.truck) != Some(job.car) { return Err("The recovery rig has changed.".into()); }
         match command {
             "parking_tow_deliver" => {
-                if !self.at_city_handoff(&job) { return Err("Stop with the flatbed on LOAD inside the Harbor tow yard.".into()); }
+                if !self.at_city_handoff(&job) { return Err("Stop with the flatbed at the Harbor yard intake.".into()); }
                 let (bay, pose) = self.clear_yard_bay(&job.owner)?;
                 let feet = self.walker_positions();
                 self.physics.place_friend_vehicle_at(job.truck, pose, &feet)?;

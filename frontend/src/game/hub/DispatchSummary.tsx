@@ -24,7 +24,7 @@ export function DispatchSummary({ board }: { board: DispatchBoard }) {
       {flatbed && <p>Use small steering inputs. Finish with the whole deck inside the lines and the hitch angle at 12° or less. Stop both vehicles before delivery.</p>}
     </>}
     {receipt && <p className="mission-detail-message">Last delivery · {freight.offers.find(o => o.id === receipt.offer)?.title ?? receipt.offer} · Earned {formatAvenBits(receipt.avb)}</p>}
-    {city && !city.active && !city.warning && !tow && <p className="mission-detail-note">Use a marked parking space to leave your car. Dispatch can list unattended vehicles for a city tow.</p>}
+    {city && !city.active && !city.warning && !tow && <p className="mission-detail-note">Use a marked parking space when leaving your car. Unattended cars can be listed after 30 s at a hydrant or in traffic, 60 s at a red curb or a breakdown, and 90 s elsewhere outside legal parking.</p>}
     {!city && !tow && <p className="mission-detail-note">If you walk more than 60 m from your car for 90 seconds, the crew takes it to the yard. Only you can reclaim it.</p>}
   </section>;
 }

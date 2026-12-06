@@ -35,11 +35,11 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
   if (impound) {
     if (impound.role === "driver") {
       command("parking_tow_deliver", `Deliver ${impound.name}’s ${impound.vehicle.toUpperCase()} to the yard`,
-        "Stop at the marked handoff. Dispatch assigns the owner a recovery bay.", impound.can_deliver, impound.id);
+        "Stop with the flatbed within 6 m of the yard intake marker, west of LOAD.", impound.can_deliver, impound.id);
     }
     route([impound.x, 0, impound.z], "Harbor Tow Yard");
     if (impound.role === "driver") {
-      command("parking_tow_release", "Give up city tow", "Stop with room to unload the car safely.", true, impound.id);
+      command("parking_tow_release", "Give up city tow", "Return within 24 m of the original pickup and stop with room to unload.", true, impound.id);
     }
     return rows;
   }

@@ -350,6 +350,30 @@ mod tests {
     }
 
     #[test]
+    fn parking_tow_uses_real_vehicle_condition_and_exempts_the_marked_workshop_lot() {
+        let mut r = yard();
+        let owner = "owner";
+        r.place_test_walker(owner, COUNTER, true);
+        let vehicle = r.physics.vehicles.get_mut(owner).unwrap();
+        let config = vehicle.config;
+        vehicle.powertrain.condition = 0.15;
+        r.service_yard();
+        let n = &r.yard.notices[owner];
+        assert_eq!(n.reason, super::super::parking_rules::Reason::Breakdown);
+        assert_eq!(n.deadline - r.game.tick, 60 * SECOND);
+
+        // A damaged car in a legal lot is still its owner's parked car.
+        r.physics.relocate_vehicle(owner, Isometry::translation(-393., config.nominal_chassis_y(0.12), -299.));
+        r.game.tick += SECOND;
+        r.service_yard();
+        assert!(!r.yard.notices.contains_key(owner));
+        r.game.tick += 300 * SECOND;
+        r.service_yard();
+        assert!(!r.yard_held(owner));
+        assert!(!r.yard.notices.contains_key(owner));
+    }
+
+    #[test]
     fn yard_grace_resets_nearby_and_waits_for_an_unoccupied_bay() {
         let mut r = yard();
         let body = r.physics.vehicles["owner"].body;

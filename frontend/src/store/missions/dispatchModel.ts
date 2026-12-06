@@ -207,7 +207,7 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   if (parking?.active) return parking.active.role === "owner"
     ? { title: "Your vehicle is being towed", instruction: "Reclaim it for free at the yard after delivery." }
     : { title: `City tow · ${parking.active.vehicle.toUpperCase()}`, instruction: parking.active.can_deliver
-      ? "Hand over the car in Dispatch" : "Stop at the Harbor Tow Yard handoff." };
+      ? "Hand over the car in Dispatch" : "Stop the flatbed at the marked yard intake." };
   if (parking?.warning) {
     const seconds = Math.ceil(parking.warning.remaining_s);
     return { title: seconds ? `City tow in ${seconds}s` : "Your vehicle is listed for towing",

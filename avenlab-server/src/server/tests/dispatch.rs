@@ -6,6 +6,7 @@ use crate::{physics::SIMULATION_DT, tow_yard::PICKUP};
 use rapier3d::prelude::*;
 
 mod flatbed_trip;
+mod parking_tow;
 mod friend_transport;
 
 async fn fixture() -> (Server, String, String, usize) {

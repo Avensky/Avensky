@@ -77,7 +77,7 @@ impl Zones {
                 Use::Lane => {
                     // Generated excavation pieces may run along either local axis.
                     // The road catalog uses x as longitudinal on bridge spans and ramps.
-                    let intersects = if zone.rise_per_x != 0. || zone.half_x > zone.half_z {
+                    let intersects = if zone.rise_per_x != 0. {
                         overlaps(zone.half_x, zone.half_z * 0.64)
                     } else { overlaps(zone.half_x * 0.64, zone.half_z) };
                     if !intersects { continue; }
@@ -88,5 +88,35 @@ impl Zones {
             if candidate.priority() < reason.priority() { reason = candidate; }
         }
         Some(reason)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::physics::PhysicsWorld;
+    #[test]
+    fn installed_harbor_distinguishes_parking_traffic_red_curbs_hydrants_and_breakdowns_by_level() {
+        let mut w = PhysicsWorld::new();
+        w.select_map("harbor_loop").unwrap();
+        let map = w.active_map_definition().unwrap();
+        if let Some(path) = std::env::var_os("AVENSKY_TOW_MAP_FIXTURE") {
+            std::fs::write(path, serde_json::to_vec(map).unwrap()).unwrap();
+        }
+        let zones = Zones::from_map(map);
+        w.spawn_vehicle_for_player("owner".into(), [0.;3], "brz", "blue").unwrap();
+        let config = w.vehicles["owner"].config;
+        let classify = |x,y,z,broken| zones.reason(&Isometry::new(vector![x,config.nominal_chassis_y(y),z],
+            Vector::y()*std::f32::consts::FRAC_PI_2), config, broken);
+        assert_eq!(classify(-393.,0.12,-299.,true),None,"marked workshop lot");
+        assert_eq!(classify(-308.,0.,-306.,false),None,"yard apron");
+        assert_eq!(classify(-355.,0.,-270.,false),Some(Reason::Traffic));
+        assert_eq!(classify(-356.,0.,-280.3,false),Some(Reason::RedCurb));
+        assert_eq!(classify(-347.7,0.,-280.3,false),Some(Reason::Hydrant));
+        assert_eq!(classify(108.,0.,-290.,true),Some(Reason::Breakdown));
+        assert_eq!(classify(108.,0.,-290.,false),Some(Reason::Unattended));
+        assert_ne!(classify(-347.7,9.,-280.3,false),Some(Reason::Hydrant));
+        assert_ne!(classify(-355.,9.,-270.,false),Some(Reason::Traffic));
+        assert!(Reason::Traffic.priority() < Reason::Unattended.priority());
     }
 }

@@ -45,6 +45,8 @@ jobs:
   towing:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      AVENSKY_TOW_MAP_FIXTURE: /tmp/avensky-towing-installed-map.json
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -69,7 +71,7 @@ jobs:
           node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Check Dispatch actions, cargo appearance, and network snapshots
         working-directory: frontend
-        run: node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/flatbed-network.test.mjs tests/recovery-trailer.test.mjs
+        run: node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/flatbed-network.test.mjs tests/recovery-trailer.test.mjs tests/authored-world-destruction.test.mjs
       - name: Replay mixed-surface warnings with touch and gamepad controls
         run: |
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > "$RUNNER_TEMP/windup-motion.log"
