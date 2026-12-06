@@ -41,6 +41,14 @@ on:
       - "frontend/src/store/menus/**"
       - "frontend/src/ui/Tactical/**"
       - "frontend/src/ui/DrivingHUD.tsx"
+      - "frontend/src/ui/Dashboard/**"
+      - "frontend/src/store/telemetry/*.ts"
+      - "frontend/src/store/session/networkStore.ts"
+      - "frontend/src/store/session/vehicleConfigStore.ts"
+      - "frontend/src/net/rustSocket.ts"
+      - "frontend/src/net/snapshotDelivery.ts"
+      - "frontend/src/net/snapshotDecoder.ts"
+      - "frontend/src/net/compactSnapshot.ts"
       - "frontend/src/ui/ChatDock.tsx"
       - "frontend/src/ui/drivingHud.css"
       - "frontend/src/ui/GameplayHeader.tsx"
@@ -88,6 +96,11 @@ on:
       - "frontend/tests/camera-placement.test.mjs"
       - "frontend/tests/camera-adjustment.test.mjs"
       - "frontend/tests/recovery-camera.test.mjs"
+      - "frontend/tests/vehicle-hud.test.mjs"
+      - "frontend/tests/network-snapshot-delivery.test.mjs"
+      - "frontend/tests/snapshot-delivery.test.mjs"
+      - "frontend/tests/compact-snapshot.test.mjs"
+      - "frontend/tests/fixtures/compact-snapshot*.json"
       - "frontend/tests/vehicle-health-hud.test.mjs"
       - "frontend/tests/recovery-hud.test.mjs"
       - "frontend/tests/health-visibility.test.mjs"
@@ -178,6 +191,10 @@ jobs:
           tests/camera-placement.test.mjs
           tests/camera-adjustment.test.mjs
           tests/recovery-camera.test.mjs
+          tests/vehicle-hud.test.mjs
+          tests/network-snapshot-delivery.test.mjs
+          tests/snapshot-delivery.test.mjs
+          tests/compact-snapshot.test.mjs
           tests/vehicle-health-hud.test.mjs
           tests/recovery-hud.test.mjs
           tests/health-visibility.test.mjs

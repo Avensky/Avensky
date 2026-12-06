@@ -2,6 +2,8 @@ import { useMotionView } from "../../store/session/networkViews";
 import { memo, useEffect, useLayoutEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
+  selectDashboardTelemetry,
+  type VehicleTelemetry,
   startVehicleTelemetry,
   useVehicleTelemetryStore,
 } from "../../store/telemetry/vehicleTelemetryStore";
@@ -15,20 +17,22 @@ import { ResourceRing } from "./ResourceRings";
 import { syncStarterPulse } from "../engineDisplayState";
 import "./dashboard.css";
 
+function useInstrumentReadings<T>(select: (data: VehicleTelemetry) => T) {
+  return useVehicleTelemetryStore(useShallow((s) => select(selectDashboardTelemetry(s))));
+}
+
 // Position/yaw and unrelated controls must not redraw all three instrument faces.
 const SpeedInstrument = memo(function SpeedInstrument() {
   const tank=useMotionView(s=>s.getMe()?.vehicle_id==='tank');
   const ram=useMotionView(s=>(s.getMe()?.combat?.ram_remaining??0)>0);
-  const d = useVehicleTelemetryStore(
-      useShallow((s) => ({
-        speed: s.data.speedKph,
-        cluster: s.data.clusterMask,
-        fields: s.data.config.clusterFields,
-        maxSpeed:s.data.config.speedMaxKph,
-        condition: s.data.conditionFraction,
-      })),
-    ),
-    units = usePreferencesStore((s) => s.speedUnit);
+  const d = useInstrumentReadings((data) => ({
+    speed: data.speedKph,
+    cluster: data.clusterMask,
+    fields: data.config.clusterFields,
+    maxSpeed: data.config.speedMaxKph,
+    condition: data.conditionFraction,
+  }));
+  const units = usePreferencesStore((s) => s.speedUnit);
   return (
     <div className="dashboard-speed">
       <Speedometer
@@ -44,28 +48,26 @@ const SpeedInstrument = memo(function SpeedInstrument() {
 });
 const RpmInstrument = memo(function RpmInstrument() {
   const units = usePreferencesStore((s) => s.speedUnit);
-  const d = useVehicleTelemetryStore(
-    useShallow((s) => ({
-      rpm: s.data.rpm,
-      gear: s.data.gear,
-      // The speed needle reads full precision in SpeedInstrument. This LCD
-      // only changes when the displayed integer or selected unit changes.
-      speed: s.data.speedKph === null ? null : Math.round(
-        units === "mph" ? s.data.speedKph / MPH_TO_KPH : s.data.speedKph,
-      ),
-      engineOn: s.data.engineOn,
-      signal: s.data.signal,
-      instrumentPower: s.data.instrumentPower,
-      resourceMask: s.data.resourceMask,
-      cabinMask: s.data.cabinMask,
-      cockpitMask: s.data.cockpitMask,
-      vehicleMask: s.data.vehicleMask,
-      clusterMask: s.data.clusterMask,
-      config: s.data.config,
-      boost: s.data.boostFraction,
-      boostActive: s.data.boostActive,
-    })),
-  );
+  const d = useInstrumentReadings((data) => ({
+    rpm: data.rpm,
+    gear: data.gear,
+    // The speed needle reads full precision in SpeedInstrument. This LCD
+    // only changes when the displayed integer or selected unit changes.
+    speed: data.speedKph === null ? null : Math.round(
+      units === "mph" ? data.speedKph / MPH_TO_KPH : data.speedKph,
+    ),
+    engineOn: data.engineOn,
+    signal: data.signal,
+    instrumentPower: data.instrumentPower,
+    resourceMask: data.resourceMask,
+    cabinMask: data.cabinMask,
+    cockpitMask: data.cockpitMask,
+    vehicleMask: data.vehicleMask,
+    clusterMask: data.clusterMask,
+    config: data.config,
+    boost: data.boostFraction,
+    boostActive: data.boostActive,
+  }));
   const unit = units === "mph" ? "MPH" : "KM/H";
   const park =
     d.cockpitMask !== null &&
@@ -91,23 +93,21 @@ const RpmInstrument = memo(function RpmInstrument() {
 });
 const FuelInstrument = memo(function FuelInstrument() {
   const ultimateActive=useMotionView(s=>(s.getMe()?.barrage?.ticks_left??0)>0);
-  const d = useVehicleTelemetryStore(
-    useShallow((s) => ({
-      fuel: s.data.fuelLiters,
-      temp: s.data.tempC,
-      config: s.data.config,
-      cluster: s.data.clusterMask,
-      resourceMask: s.data.resourceMask,
-      engineOn: s.data.engineOn,
-      signal: s.data.signal,
-      instrumentPower: s.data.instrumentPower,
-      cabinMask: s.data.cabinMask,
-      abs: s.data.absEnabled,
-      tcs: s.data.tcsEnabled,
-      cockpit: s.data.cockpitMask,
-      ultimate: s.data.ultimateFraction,
-    })),
-  );
+  const d = useInstrumentReadings((data) => ({
+    fuel: data.fuelLiters,
+    temp: data.tempC,
+    config: data.config,
+    cluster: data.clusterMask,
+    resourceMask: data.resourceMask,
+    engineOn: data.engineOn,
+    signal: data.signal,
+    instrumentPower: data.instrumentPower,
+    cabinMask: data.cabinMask,
+    abs: data.absEnabled,
+    tcs: data.tcsEnabled,
+    cockpit: data.cockpitMask,
+    ultimate: data.ultimateFraction,
+  }));
   return (
     <FuelTemp
       fuel={d.fuel}
@@ -126,14 +126,12 @@ const FuelInstrument = memo(function FuelInstrument() {
   );
 });
 export default function Dashboard() {
-  const { signal, engineOn, power, held } = useVehicleTelemetryStore(
-    useShallow((s) => ({
-      signal: s.data.signal,
-      engineOn: s.data.engineOn,
-      power: displayPower(s.data),
-      held: s.data.signal === 'stale' && s.data.instrumentPower !== undefined,
-    })),
-  );
+  const { signal, engineOn, power, held } = useInstrumentReadings((data) => ({
+    signal: data.signal,
+    engineOn: data.engineOn,
+    power: displayPower(data),
+    held: data.signal === 'stale' && data.instrumentPower !== undefined,
+  }));
   const root = useRef<HTMLElement>(null);
   const level = usePreferencesStore((s) => s.dashboardBrightness);
   const highContrast = usePreferencesStore((s) => s.highContrast);
