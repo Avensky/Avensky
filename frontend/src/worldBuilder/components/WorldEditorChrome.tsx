@@ -36,12 +36,12 @@ export function WorldEditorHeader({ tabs, active, change, back, backLabel = "Bac
   </header>;
 }
 
-export function WorldButton({ children, onPress, label, disabled, selected, expanded, controls, id, className = "" }: {
+export function WorldButton({ children, onPress, label, disabled, selected, expanded, controls, describedBy, id, className = "" }: {
   children: ReactNode; onPress: () => void; label?: string; disabled?: boolean; selected?: boolean;
-  expanded?: boolean; controls?: string; id?: string; className?: string;
+  expanded?: boolean; controls?: string; describedBy?: string; id?: string; className?: string;
 }) {
   return <GameButton id={id} variant="custom" pressFeedback className={"ww-button chamfered-frame " + className}
-    aria-label={label} aria-pressed={selected} aria-expanded={expanded} aria-controls={controls}
+    aria-label={label} aria-pressed={selected} aria-expanded={expanded} aria-controls={controls} aria-describedby={describedBy}
     disabled={disabled} selected={selected} onPress={onPress}>{children}</GameButton>;
 }
 

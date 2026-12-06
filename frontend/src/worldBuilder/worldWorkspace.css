@@ -142,6 +142,10 @@
 .ww-minimap { display: flex; flex-direction: column; width: 100%; padding: 5px 8px; background: color-mix(in srgb, var(--app-raised) 70%, #18344a); color: var(--app-accent); }
 .ww-minimap > span { align-self: flex-start; font-size: .72em; text-transform: uppercase; letter-spacing: .08em; }
 .ww-minimap svg { width: 100%; height: clamp(60px, 14vh, 115px); }
+.ww-directory, .ww-directory-results, .ww-directory-results li { display: grid; gap: var(--ww-gap); }
+.ww-directory-results { list-style: none; margin: 0; padding: 0; }
+.ww-directory-result.ww-button { display: grid; justify-content: start; gap: 3px; text-align: left; }
+.ww-directory-details { display: grid; gap: 2px; font-size: .88em; font-weight: 400; overflow-wrap: anywhere; }
 .ww-object-list { display: grid; gap: 5px; max-height: 230px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .ww-object-list .ww-button { justify-content: flex-start; text-align: left; font-size: .9em; }
 .ww-selection-card { border: 1px solid var(--app-accent); padding: 9px; display: grid; gap: 8px; }

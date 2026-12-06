@@ -44,6 +44,10 @@ export type DrivingMap = {
   junctions: LanePoint[];
   lanes: DrivingLane[];
 };
+// Installed West Ridge rear alleys with surveyed dropped curbs on both ends.
+// IDs survive an editor rename; nearby retail entrances have other geometry.
+const residentialAlleys=new Set(["new-paving-500","new-paving-507","new-paving-514","new-paving-521",
+  "new-paving-531","new-paving-538","new-paving-547","new-paving-554","new-paving-563"]);
 const point = ([x, y, z]: V3): LanePoint => ({ x, y, z });
 
 export const distance = (a: LanePoint, b: LanePoint) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -74,7 +78,8 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
   }
   // The district builder publishes its swept asphalt as paired road edges.
   // Pin the rule to its road IDs; sidewalks and plazas use the same grid format.
-  if (districtAsphalt(item)) {
+  const basementRamp = item.id==="p1-ramp-0" || /^resident-(?:ash|magnolia)-ramp$/.test(item.id);
+  if (districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
     const { points } = item.terrain!;
     const strips: Corridor[] = [];
     let previous: LanePoint | undefined;
@@ -87,7 +92,29 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
       previous = center;
       previousWidth = width;
     }
+    if (item.id==="p1-ramp-0" && strips.length) {
+      const mouth = strips[0].a;
+      // The installed P1 gate apron reaches Assembly Street 12 m west of the trench.
+      strips.unshift({road:item.id, a:{x:mouth.x-12*c,y:mouth.y-.035,z:mouth.z+12*s},
+        b:mouth, width:6, flow:"both"});
+    }
     return strips;
+  }
+  if (item.piece==="road" && residentialAlleys.has(item.id)) {
+    // Both ends reach a lowered sidewalk crossing and the street center
+    // 4.75 m beyond each apron end. The alley runs along local X.
+    return [line(w/2+4.75,0,h,d)];
+  }
+  if (item.piece==="garage-apron" && item.id.startsWith("resident-visitors-")) {
+    // The first slab is the turning apron. Join its central entry to the
+    // through alley at the front of the dropped edge.
+    const slab=item.parts[0], mid=slab.position[2]*d, top=(slab.position[1]+slab.size[1]/2)*h;
+    const center=local(0,top,mid);
+    return [{road:item.id,a:local(-w/2,top,mid),b:local(w/2,top,mid),width:slab.size[2]*d,flow:"both"},
+      {road:item.id,a:local(0,top,mid+slab.size[2]*d/2+1.75),b:center,width:4.2,flow:"both"}];
+  }
+  if (item.piece==="parking-structure" && (item.id==="p1-floor" || /^resident-(?:ash|magnolia)-aisle$/.test(item.id))) {
+    return [line(w/2,0,h,6.4)];
   }
   if (downtownPavement(item)) {
     return downtownAsphaltSlabs(item).flatMap(part => {
