@@ -13,11 +13,13 @@ import { useFamilyMessageTab } from "../dialogue/useFamilyMessageTab";
 import { createGarageStationNavigation } from "../menus/garageStationNavigation";
 import { useDispatchTab } from "./useDispatchTab";
 import { useHubStore } from "./hubStore";
+import { useRideShareTab } from "./useRideShareTab";
 import { useTaxiTab } from "./useTaxiTab";
 import "./harborPhone.css";
 
 const apps = {
   taxi: { label: "Taxi", icon: "taxi" },
+  rideshare: { label: "Ride Share", icon: "vehicles" },
   dispatch: { label: "Dispatch", icon: "headset" },
   missions: { label: "Mission Log", icon: "missions" },
   messages: { label: "Messages", icon: "email" },
@@ -56,6 +58,7 @@ function AppActions({ tab }: { tab: MenuTab }) {
   </section>;
 }
 function TaxiApp() { return <AppActions tab={useTaxiTab()} />; }
+function RideShareApp() { return <AppActions tab={useRideShareTab()} />; }
 function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
 function MessagesApp() {
   const [tab] = useFamilyMessageTab();
@@ -137,7 +140,7 @@ export function HarborPhone() {
       <div className="phone-screen" key={page}>
         {page === "home" && <div className="phone-app-grid">
           {(Object.keys(apps) as App[]).map(id => {
-            const disabled = id === "taxi" ? !taxi : id === "dispatch" && !harbor;
+            const disabled = id === "taxi" ? !taxi : (id === "dispatch" || id === "rideshare") && !harbor;
             const why = disabled ? (harbor ? "Available on foot" : "Harbor Loop only") : undefined;
             return <button key={id} type="button" aria-label={apps[id].label} data-phone-app={id}
               disabled={disabled} title={why} onClick={() => open(id)}>
@@ -148,6 +151,7 @@ export function HarborPhone() {
           })}
         </div>}
         {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
+        {page === "rideshare" && (harbor ? <RideShareApp /> : <p className="phone-app-status">Ride Share is available in Harbor Loop.</p>)}
         {page === "dispatch" && (harbor ? <DispatchApp /> : <p className="phone-app-status">Dispatch is available in Harbor Loop.</p>)}
         {page === "messages" && <MessagesApp />}
       </div>

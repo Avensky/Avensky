@@ -5,6 +5,8 @@ import { useUIStore } from "../menus/uiStore";
 import { useNetworkStore } from "../session/networkStore";
 import { useSocialStore } from "../social/socialStore";
 import { useWorldStore } from "../world/worldStore";
+import { useNavigationStore, type NavigationDestination } from "../world/navigationStore";
+import { dispatchDestination, inTowYard } from "../../navigation/dispatchDestination";
 import { useMissionRadioStore } from "./missionRadioStore";
 import { taxiStopName, decodeDispatch, dispatchTarget, type DispatchBoard, type DispatchTarget, type DispatchCommand, type PatrolMarker } from "./dispatchModel";
 
@@ -33,6 +35,35 @@ function session() {
 let bound: string | null = null;
 let ticket = 0;
 let lastPoll = 0;
+let trackedRide: { id: string; destination: NavigationDestination } | null = null;
+
+// A rider's destination may change during the trip. Only advance a waypoint
+// the driver explicitly tracked and still owns. A manual pin can have the same coordinates.
+function syncRideShareRoute(board: DispatchBoard | null, selectedTrip?: string) {
+  const nav = useNavigationStore.getState();
+  const trip = board?.rideshare?.active;
+  if (selectedTrip) {
+    if (selectedTrip !== trip?.id) return;
+  } else {
+    if (!trackedRide) return;
+    if (nav.destination !== trackedRide.destination) { trackedRide = null; return; }
+    if (trip?.id !== trackedRide.id) { trackedRide = null; nav.setDestination(null); return; }
+  }
+  if (!trip) return;
+  const stop = trip.phase === "pickup" ? trip.offer.pickup : trip.offer.dropoff;
+  const [x, y, z] = stop.position;
+  const car = useNetworkStore.getState().getMe()?.position;
+  const destination = car && inTowYard(car) ? { x, y, z } : dispatchDestination(stop.position);
+  if (trackedRide?.id === trip.id && nav.destination === trackedRide.destination &&
+      nav.destination.x === destination.x && nav.destination.y === destination.y && nav.destination.z === destination.z) return;
+  trackedRide = { id: trip.id, destination };
+  nav.setDestination(destination);
+}
+
+export function trackRideShareRoute(trip: string) {
+  if (bound && bound === session()) syncRideShareRoute(useDispatchStore.getState().board, trip);
+}
+
 const announcedCityCalls = new Set<string>();
 function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   const { publish, current, dismissCurrent } = useMissionRadioStore.getState();
@@ -102,8 +133,13 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   if (ride && taxiNotice && (ride.stage !== previous?.taxi?.active?.stage || ride.id !== previous?.taxi?.active?.id)) {
     publish({ id: taxiNotice, source: "dispatch", kind: "update",
       title: ride.stage === "ready" ? "Your taxi has arrived" : `Arrived at ${taxiStopName[ride.stop]}`,
-      message: ride.stage === "ready" ? "Open Taxi on your phone and choose Board taxi."
+      message: ride.stage === "ready" ? (ride.provider === "player" ? "Open Taxi on your phone and choose Board ride." : "Open Taxi on your phone and choose Board taxi.")
         : ride.stop === "home" ? "Open Taxi and choose Enter home garage." : "Check Dispatch for your vehicle’s release status." });
+  }
+  const fare = next.rideshare?.receipt;
+  if (previous && fare && fare.id !== previous.rideshare?.receipt?.id) {
+    publish({ id: `rideshare:${fare.id}`, source: "dispatch", kind: "complete", title: "Ride complete",
+      message: `Fare received · ${fare.fare.toLocaleString()} AVB` });
   }
   const receipt = next.freight.receipt;
   if (previous && receipt && receipt.id !== previous.freight.receipt?.id) {
@@ -138,6 +174,7 @@ export async function requestDispatch(command: DispatchCommand, id?: string) {
       board, target: dispatchTarget(board), patrol: d && { position: [d.x, 0, d.z], eta: d.eta },
       error: null, message: board.message ?? null,
     });
+    syncRideShareRoute(board);
     announce(board, state.board);
   } catch (e) {
     if (ticket !== current || session() !== bound) return;
@@ -154,6 +191,7 @@ export async function requestDispatch(command: DispatchCommand, id?: string) {
 
 let reading = false;
 export function resetDispatch() {
+  syncRideShareRoute(null);
   ++ticket;
   announcedCityCalls.clear();
   reading = false;

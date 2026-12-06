@@ -1120,7 +1120,7 @@ impl PhysicsWorld {
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();}
+        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();v.rideshare=None;}
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1196,6 +1196,7 @@ impl PhysicsWorld {
         body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         let vehicle = self.vehicles.get_mut(player_id).unwrap();
+        vehicle.rideshare = None;
         vehicle.windup = Default::default();
         vehicle.parking_tires = Default::default();
         self.synchronize_queries();
@@ -1407,6 +1408,7 @@ impl PhysicsWorld {
                 carried_by: None,
                 delivery_pallet: false,
                 freight: None,
+                rideshare: None,
                 ram:crate::ram::RamState::default(),team:team.into(),
                 body: handle,
                 config,
@@ -1629,6 +1631,7 @@ impl PhysicsWorld {
         vehicle.parking_tires = Default::default();
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
+        vehicle.rideshare = None;
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }
         vehicle.config = config;
         if transfer.is_some() {
@@ -1771,6 +1774,9 @@ impl PhysicsWorld {
             if self.vehicle_health.get(player).is_some_and(|h|h.defeated){continue;}
             vehicle.ram.stun_remaining=(vehicle.ram.stun_remaining-dt.min(0.066667)).max(0.0);
             let grounded=self.wheels.get(&vehicle.body).is_some_and(|ws|ws.iter().filter(|w|w.grounded).count()>=2);
+            if let Some(shift) = &mut vehicle.rideshare {
+                shift.track(&self.bodies[vehicle.body], grounded && vehicle.tires.request.is_none(), dt);
+            }
             if let Some(job) = vehicle.freight.as_mut().filter(|job| job.loaded) {
                 let rolling = grounded && vehicle.tires.request.is_none();
                 if job.offer.flatbed() {

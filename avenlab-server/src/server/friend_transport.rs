@@ -98,7 +98,7 @@ impl WorldRuntime {
     fn available_for_transport(&self, player: &str) -> bool {
         let Some(v) = self.physics.vehicles.get(player) else { return false };
         let Some(body) = self.physics.bodies.get(v.body) else { return false };
-        self.game.clients.contains_key(player) && !self.physics.is_defeated(player)
+        self.game.clients.contains_key(player) && !self.physics.is_defeated(player) && !self.rideshare_busy(player)
             && !self.yard_held(player) && !self.parking_tow_loaded(player) && self.driver_job(player).is_none()
             && v.tires.request.is_none() && v.freight.is_none() && !v.delivery_pallet
             && self.physics.trailer_body(v.body).is_none() && self.physics.friend_carrier(v.body).is_none()

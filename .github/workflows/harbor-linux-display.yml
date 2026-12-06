@@ -3,6 +3,10 @@ name: Harbor Linux respawn display comparison
 on:
   workflow_dispatch:
     inputs:
+      include_software_compositor:
+        description: Include two experimental software-compositor runs and record any lost original gauges
+        type: boolean
+        default: false
       windshield_baseline:
         description: Baseline commit SHA for four dry-windshield replays (leave empty for six display replays)
         required: false
@@ -30,6 +34,8 @@ jobs:
       AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       GIT_LFS_SKIP_SMUDGE: '1'
       RAYON_NUM_THREADS: '2'
+      DISPLAY_ARMS: ${{ inputs.include_software_compositor && 'headless-1 x11-1 software-1 software-2 x11-2 headless-2' || 'headless-1 x11-1 x11-2 headless-2' }}
+      DISPLAY_COMPARISON: ${{ inputs.include_software_compositor && 'compare' || 'compare-controls' }}
       XVFB_ARGS: '-screen 0 1280x720x24 -dpi 96 -nolisten tcp'
     steps:
       - name: Select the Harbor BRZ, villager and road LODs
@@ -134,7 +140,7 @@ jobs:
             --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
           )
           "${runner[@]}" --build-only --verify-production-ref "$AUDIT_HEAD" --output "$root/candidate"
-          arms=(headless-1 x11-1 software-1 software-2 x11-2 headless-2)
+          read -ra arms <<< "$DISPLAY_ARMS"
           baseline="$RUNNER_TEMP/harbor-windshield-baseline"
           if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
             arms=(baseline-1 candidate-1 candidate-2 baseline-2)
@@ -192,10 +198,15 @@ jobs:
             done
             node frontend/scripts/harbor-linux-windshield.mjs "$root" "$WINDSHIELD_BASE" "$AUDIT_HEAD" || result=1
           else
-            for arm in headless-1 x11-1 software-1 software-2 x11-2 headless-2; do
-              node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || result=1
+            read -ra arms <<< "$DISPLAY_ARMS"
+            for arm in "${arms[@]}"; do
+              # Code 2 preserves a measured HUD loss. Only the comparison can accept this
+              # experimental outcome after verifying all four controls and both software runs.
+              node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
+                if [[ "$?" != 2 ]]; then result=1; fi
+              }
             done
-            node frontend/scripts/harbor-linux-display.mjs compare "$root" "$AUDIT_HEAD" || result=1
+            node frontend/scripts/harbor-linux-display.mjs "$DISPLAY_COMPARISON" "$root" "$AUDIT_HEAD" || result=1
           fi
           exit "$result"
 

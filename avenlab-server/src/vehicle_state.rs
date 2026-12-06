@@ -110,6 +110,7 @@ pub struct Vehicle {
     pub(crate) yard_custody: bool,
     pub delivery_pallet: bool,
     pub freight: Option<crate::server::freight::Job>,
+    pub(crate) rideshare: Option<crate::server::rideshare::Shift>,
     pub body: RigidBodyHandle,  // the chassis body
     pub config: VehicleConfig,  // vehicle parameters
 

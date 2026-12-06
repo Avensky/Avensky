@@ -157,3 +157,59 @@ test('independent pairs survive a blocked software arm and the separately identi
   assert.equal(c.comparisons.x11.pairs[0].emptyCanvas.control.longestReadWallMs, .8);
   assert.equal(c.comparisons.x11.pairs[0].alternativeMinusHeadlessMs.receiptToFeedbackMs, 20);
 });
+
+test('records a rejected compositor when only a later software HUD frame loses the needles', () => {
+  const runs = samples((r, t, arm) => {
+    if (arm === 'software-2') r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false;
+  });
+  assert.equal(runs['software-2'].status, 'unqualified');
+  const c = compareLinuxDisplays(runs, head);
+  assert.equal(c.status, 'rejected-software-configuration');
+  assert.deepEqual(c.rejectedSoftware['software-2'], { firstCorrectRender: 10, missingOnRenders: [14] });
+  assert.equal(c.comparisons.software.comparable, false);
+  assert.equal(c.comparisons.software.pairs[0].alternativeMinusHeadlessMs.receiptToFeedbackMs, null);
+  assert.equal(c.comparisons.x11.comparable, true);
+});
+
+test('any missing first-frame proof, broken control, mismatched input or incomplete capture still fails the experiment', () => {
+  for (const change of [
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].seat = false; },
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].mirror = false; },
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].originalNeedles = false; },
+    (r, t) => { r.environment.linuxDisplay.page.visible = false; },
+    (r, t) => { r.environment.linuxDisplay.window.width++; },
+    (r, t) => { r.deathAudit.respawnSwapTrace.capture.dataLossOccurred = true; },
+    (r, t) => { r.deathAudit.respawnSwapTrace.capture.sha256 = '46'.padStart(64, '0'); }, // x11-1
+    (r, t) => { r.source.build.bundleReceiptSha256 = 'f'.repeat(64); },
+    (r, t) => { delete r.deathAudit.originalHudRespawn.frames[7].originalNeedles; },
+  ]) {
+    const runs = samples((r, t, arm) => {
+      if (arm === 'software-2') { r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false; change(r, t); }
+    });
+    assert.equal(compareLinuxDisplays(runs, head).status, 'incomplete-comparison');
+  }
+  for (const broken of ['headless-1', 'x11-1', 'software-1']) {
+    const runs = samples((r, t, arm) => {
+      if (arm === 'software-2') r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false;
+      if (arm === broken) r.environment.linuxDisplay.page.visible = false;
+    });
+    assert.equal(compareLinuxDisplays(runs, head).status, 'incomplete-comparison');
+  }
+});
+
+test('the four-control check requires both headless and both mapped X11 trials; the explicit six-run mode still requires software', () => {
+  const runs = samples();
+  delete runs['software-1']; delete runs['software-2'];
+  const c = compareLinuxDisplays(runs, head, false);
+  assert.equal(c.status, 'qualified-comparison');
+  assert.deepEqual(c.arms, ['headless-1','x11-1','x11-2','headless-2']);
+  assert.equal(c.comparisons.software, undefined);
+  assert.equal(c.comparisons.x11.pairs.length, 2);
+  assert.equal(compareLinuxDisplays(runs, head, true).status, 'incomplete-comparison');
+  for (const arm of c.arms) {
+    const missing = { ...runs }; delete missing[arm];
+    assert.equal(compareLinuxDisplays(missing, head, false).status, 'incomplete-comparison');
+    const hud = structuredClone(runs); hud[arm].checks.eightNeedles = false; hud[arm].status = 'unqualified';
+    assert.equal(compareLinuxDisplays(hud, head, false).status, 'incomplete-comparison');
+  }
+});

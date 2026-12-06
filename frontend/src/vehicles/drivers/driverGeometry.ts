@@ -26,7 +26,7 @@ function merge(parts: BufferGeometry[]) {
   return geometry;
 }
 
-function torso(shoulder: number, waist: number, chest: number, seated = true) {
+function torso(shoulder: number, waist: number, chest: number, pose: "driver" | "passenger" | "walking") {
   // Four eight-sided rings give the three body silhouettes a waist and shoulders
   // without morph targets, joints, subdivision, or a material for every garment.
   const rings = [[.04, .15, .10, 0], [.19, waist, .085, -.015], [.38, chest, .115, -.025], [.47, shoulder, .085, -.04]];
@@ -49,19 +49,20 @@ function torso(shoulder: number, waist: number, chest: number, seated = true) {
   chestGeometry.setIndex(indices);
   chestGeometry.computeVertexNormals();
   const parts = [chestGeometry];
-  for (const side of seated ? [-1, 1] : []) {
-    const elbow: Point = [side * .20, .19, .17];
+  for (const side of pose === "walking" ? [] : [-1, 1]) {
+    const passenger = pose === "passenger";
+    const elbow: Point = [side * .20, .19, passenger ? .03 : .17];
     parts.push(limb([side * shoulder, .43, -.025], elbow, .055, .044));
-    parts.push(limb(elbow, [side * .17, .30, .39], .044, .033));
+    parts.push(limb(elbow, passenger ? [side * .095, .115, .20] : [side * .17, .30, .39], .044, .033));
   }
   return merge(parts);
 }
 
 export function createWalkingDriverGeometries() {
   return {
-    female: torso(.16, .115, .167, false),
-    male: torso(.205, .16, .20, false),
-    neutral: torso(.182, .138, .184, false),
+    female: torso(.16, .115, .167, "walking"),
+    male: torso(.205, .16, .20, "walking"),
+    neutral: torso(.182, .138, .184, "walking"),
     shortHair: hair(false),
     longHair: hair(true),
   };
@@ -80,10 +81,13 @@ function hair(long: boolean) {
 
 /** One tiny texture-free geometry set for the entire occupied fleet. A driver
  * uses five of these at most; no per-character scenes or GLB preparation. */
-export function createDriverGeometries(): Record<DriverPart, BufferGeometry> {
+export function createDriverGeometries(pose: "driver" | "passenger" = "driver"): Record<DriverPart, BufferGeometry> {
   const skin: BufferGeometry[] = [ellipsoid([0, .65, -.025], [.103, .14, .10]), limb([0, .46, -.03], [0, .56, -.03], .046)];
   skin.push(ellipsoid([0, .65, .073], [.025, .027, .026], 5, 3));
-  for (const side of [-1, 1]) skin.push(ellipsoid([side * .17, .30, .415], [.039, .035, .049], 6, 3));
+  for (const side of [-1, 1]) {
+    const hand: Point = pose === "passenger" ? [side * .095, .115, .222] : [side * .17, .30, .415];
+    skin.push(ellipsoid(hand, [.039, .035, .049], 6, 3));
+  }
   const bottom: BufferGeometry[] = [new BoxGeometry(.30, .15, .22).translate(0, .01, .025)];
   for (const side of [-1, 1]) {
     bottom.push(limb([side * .095, .005, .07], [side * .11, -.025, .36], .085, .07));
@@ -91,9 +95,9 @@ export function createDriverGeometries(): Record<DriverPart, BufferGeometry> {
   }
   return {
     skin: merge(skin),
-    female: torso(.16, .115, .167),
-    male: torso(.205, .16, .20),
-    neutral: torso(.182, .138, .184),
+    female: torso(.16, .115, .167, pose),
+    male: torso(.205, .16, .20, pose),
+    neutral: torso(.182, .138, .184, pose),
     bottom: merge(bottom),
     shortHair: hair(false),
     longHair: hair(true),

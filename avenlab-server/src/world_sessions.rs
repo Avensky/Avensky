@@ -33,7 +33,7 @@ pub struct WorldRuntime {
     round_completion: Option<CompletedRound>,
     completion_captured: bool,
     harbor_intel: crate::harbor::HarborIntel,
-    hub: Option<crate::hub::Hub>,
+    pub(crate) hub: Option<crate::hub::Hub>,
     pub(crate) transport: crate::server::friend_transport::Service,
     pub(crate) yard: crate::server::yard::Service,
 }
@@ -59,7 +59,14 @@ impl WorldRuntime {
     pub fn hub_feet(&self, id: &str) -> Option<[f32; 3]> { self.hub.as_ref()?.feet(id) }
     pub(crate) fn taxi_view(&self, player: &str) -> serde_json::Value {
         match &self.hub {
-            Some(hub) => hub.taxi_view(player, &self.physics, self.game.tick),
+            Some(hub) => {
+                let mut taxi = hub.taxi_view(player, &self.physics, self.game.tick);
+                if taxi["active"]["can_board"] == true && let Some(id) = taxi["active"]["id"].as_str()
+                    && let Some(driver) = self.player_ride_driver(player, id) {
+                    taxi["active"]["can_board"] = json!(self.at_claimed_pickup(driver, id));
+                }
+                taxi
+            }
             None => json!({"available": false, "can_enter_home": false, "active": null}),
         }
     }
@@ -68,8 +75,15 @@ impl WorldRuntime {
             || self.physics.active_map_id() != Some("harbor_loop") {
             return Err("Harbor Taxi serves Harbor Loop free drive.".into());
         }
+        if command == "taxi_board" && self.player_ride_driver(player, choice).is_some() {
+            return self.board_player_ride(player, choice);
+        }
+        let seek_driver = command == "taxi_request" && self.game.clients.keys().any(|driver|
+            driver != player && crate::server::rideshare::live_driver_available(self, driver));
         let hub = self.hub.as_mut().ok_or("Harbor Taxi needs a world with walking enabled.")?;
-        hub.taxi_command(player, command, choice, &self.physics, self.game.tick, self.yard.at_overflow(player)).map_err(str::to_owned)
+        if command == "taxi_fallback" { return hub.taxi_fallback(player, choice, self.game.tick).map_err(str::to_owned); }
+        hub.taxi_command(player, command, choice, &self.physics, self.game.tick,
+            self.yard.at_overflow(player), seek_driver).map_err(str::to_owned)
     }
     pub fn uri_definition(&self) -> Option<crate::uri::Definition> {
         self.hub.as_ref()?;
@@ -108,6 +122,7 @@ impl WorldRuntime {
     pub fn hub_interact(&mut self, id: &str, world: usize, target: Option<&str>) -> Result<bool, &'static str> {
         if world != self.game.room_id || !self.game.clients.contains_key(id) { return Err("Join the staging hub first."); }
         if self.transport_loaded(id) { return Err("Unload the transported car before changing seats."); }
+        if self.rideshare_busy(id) { return Err("Finish or cancel your fare before leaving the driver seat."); }
         if self.yard_held(id) { return Err("Reclaim your vehicle through Dispatch at the yard first."); }
         let hub = self.hub.as_mut().ok_or("Walking is available in the staging Open World.")?;
         let entity = self.game.entities.get_mut(id).ok_or("Spawn your road car first.")?;
@@ -116,6 +131,7 @@ impl WorldRuntime {
         }
         hub.interact(id, target, entity.vehicle_id.as_deref().unwrap(), self.game.tick, &mut self.physics)?;
         entity.last_packet = None;
+        if hub.walking(id) && let Some(vehicle) = self.physics.vehicles.get_mut(id) { vehicle.rideshare = None; }
         if let Some(frame) = hub.frame(self.game.room_id, self.game.tick, |id| self.game.clients.contains_key(id)) {
             self.game.hub_frame = Some(frame.into());
         }
@@ -349,6 +365,10 @@ impl WorldRuntime {
         self.service_yard();
         self.physics.step(SIMULATION_DT);
         self.service_roadside();
+        if self.game.tick % 4 == 0 && let Some(hub) = &mut self.hub {
+            hub.refresh_shared_destinations(|id| self.yard.at_overflow(id));
+        }
+        self.service_player_rides();
         if let Some(hub) = &mut self.hub {
             hub.service_taxis(&self.physics, self.game.tick, |id| self.yard.at_overflow(id));
             hub.step(&self.physics, self.game.tick);

@@ -131,6 +131,31 @@ test("taxi updates preserve older boards and require valid rider stops and posit
   }
 });
 
+const rideOffer = {
+  id: "shift-1/offer-1", live: false, party_size: 2, fare: 42,
+  pickup: { label: "Workshop", position: [-90, 0, -64] },
+  dropoff: { label: "South Gate", position: [128, 3, -100] },
+};
+const driverBoard = (shift = {}) => ({ ...base, rideshare: {
+  eligible: true, capacity: 3, on_shift: false, shift_id: null, active: null, offers: [], receipt: null, ...shift,
+} });
+const onDuty = { on_shift: true, shift_id: "shift-1" };
+const assigned = { id: "trip-1", offer: rideOffer, phase: "pickup", seats: [], boarded: 0, can_depart: false, at_pickup: false, can_pickup: false, can_dropoff: false, can_cancel: true };
+
+test("ride share decodes shift identity, real stops, and distinct passenger seats", () => {
+  assert.equal(decodeDispatch(base), base);
+  for (const change of [{ shift_id: null }, { capacity: -1 }, { offers: [{ ...rideOffer, party_size: 0 }] },
+    { offers: [{ ...rideOffer, pickup: { label: "Bad", position: [0, 0] } }] },
+    { active: { ...assigned, phase: "onboard", seats: ["rear_left", "rear_left"] } },
+    { active: { ...assigned, phase: "onboard", seats: ["rear_left", "driver"] } }]) {
+    assert.equal(decodeDispatch(driverBoard({ ...onDuty, ...change })), null);
+  }
+  const boarded = driverBoard({ ...onDuty, active: { ...assigned, phase: "onboard", boarded: 2, seats: ["rear_right", "rear_left"] } });
+  const board = { ...boarded, rideshare_cars: [{ player: "driver", seats: ["rear_right", "rear_left"] }] };
+  assert.equal(decodeDispatch(board), board);
+  assert.equal(decodeDispatch({ ...board, rideshare_cars: [{ player: "driver", seats: ["rear_right", "driver"] }] }), null);
+});
+
 test("Mission Log routes controller, walking and freight actions through the current server ticket", async t => {
   const dom=new JSDOM('<main id="root"></main>',{url:"http://localhost/",pretendToBeVisual:true});
   const old=new Map(),sent=[];
@@ -160,7 +185,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { useNavigationStore:nav }=await load("store/world/navigationStore.ts");
     const { useMissionRadioStore:radio }=await load("store/missions/missionRadioStore.ts");
     const { useHubStore:hub }=await load("game/hub/hubStore.ts");
-    const { useDispatchStore:store,requestDispatch }=await load("store/missions/dispatchStore.ts");
+    const { useDispatchStore:store,requestDispatch,trackRideShareRoute }=await load("store/missions/dispatchStore.ts");
     const { localTrailerPose }=await load("world/trailerPose.ts");
     const client=await load("net/socialClient.ts");
     client.setSocialConnection(new Socket());
@@ -393,6 +418,99 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert.equal(radio.getState().current,null);
       assert(radio.getState().history.some(event=>event.id.startsWith("yard:")));
     });
+    await t.test("a Harbor driver uses the phone to accept a pickup, seat riders and collect a confirmed fare", async () => {
+      const walker = hub.getState().actors.me;
+      await act(async () => { hub.setState({ actors: {} }); ui.getState().setOverlay("phone"); });
+      await reply(driverBoard());
+      const shell = () => document.querySelector("[data-phone-shell]");
+      const tile = shell().querySelector('[data-phone-app="rideshare"]');
+      assert(!tile.disabled);
+      assert(shell().querySelector('[data-phone-app="taxi"]').disabled);
+      await act(async () => tile.focus());
+      await panel("activate");
+      assert.match(shell().textContent, /3 passenger seats/);
+      await panel("activate");
+      assert.equal(sent.at(-1).command, "rideshare_start");
+      const liveOffer = { ...rideOffer, id: "live-player", party_size: 1, live: true };
+      const liveGroup = { ...liveOffer, id: "live-group", party_size: 3 };
+      const offers = [rideOffer, liveOffer, liveGroup, { ...rideOffer, id: "oversize", party_size: 5 }];
+      await reply(driverBoard({ ...onDuty, offers }));
+      assert.equal(row("rideshare_accept:oversize"), null);
+      assert.match(row("rideshare_accept:live-player").textContent, /Pick up a player/);
+      assert.match(row("rideshare_accept:live-group").textContent, /Pick up 3 players/);
+      assert.match(row("rideshare_accept:shift-1/offer-1").textContent, /2 riders.*Workshop.*South Gate.*42 AVB/);
+      await click("rideshare_accept:shift-1/offer-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_accept", rideOffer.id]);
+      await reply(driverBoard({ ...onDuty, active: assigned }));
+      assert(row("rideshare_pickup:trip-1").disabled);
+      await click("rideshare-route");
+      assert.deepEqual(nav.getState().destination, { x: -90, y: 0, z: -64 });
+      await refresh(driverBoard({ ...onDuty, active: { ...assigned, can_pickup: true } }));
+      await click("rideshare_pickup:trip-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_pickup", "trip-1"]);
+      const aboard = { ...assigned, phase: "onboard", boarded: 2, seats: ["rear_right", "rear_left"], can_cancel: false };
+      await reply(driverBoard({ ...onDuty, active: aboard }));
+      assert.match(shell().textContent, /Occupied seats · rear right, rear left/);
+      assert(row("rideshare_dropoff:trip-1").disabled);
+      assert(row("rideshare_cancel:trip-1").disabled);
+      assert.deepEqual(nav.getState().destination, { x: 128, y: 3, z: -100 }, "explicit pickup GPS follows boarding");
+      const alternate = { label: "Overflow", position: [42, 6, -105] };
+      await refresh(driverBoard({ ...onDuty, active: { ...aboard, offer: { ...rideOffer, dropoff: alternate } } }));
+      assert.deepEqual(nav.getState().destination, { x: 42, y: 6, z: -105 }, "a re-assigned stop updates GPS");
+      const manual = { ...nav.getState().destination };
+      await act(async () => nav.getState().setDestination(manual));
+      await refresh(driverBoard({ ...onDuty, active: aboard }));
+      assert.equal(nav.getState().destination, manual, "a hand-set waypoint at identical coordinates stays in place");
+      await refresh(driverBoard({ ...onDuty, active: { ...aboard, can_dropoff: true, can_cancel: true } }));
+      await click("rideshare_dropoff:trip-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_dropoff", "trip-1"]);
+      await reply(driverBoard({ ...onDuty, offers: [rideOffer], receipt: { id: "trip-1", fare: 42 } }));
+      assert.match(shell().textContent, /Last fare paid · 42 AVB/);
+      assert.equal(nav.getState().destination, manual, "delivery leaves a replacement waypoint alone");
+      assert(row("rideshare_accept:shift-1/offer-1"));
+      await refresh(driverBoard({ ...onDuty, active: { ...assigned, offer: liveOffer, at_pickup: true } }));
+      assert.equal(row("rideshare_pickup:trip-1"), null);
+      assert.match(shell().textContent, /Waiting for the passenger to board/);
+      await click("rideshare-route");
+      await click("rideshare_cancel:trip-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_cancel", "trip-1"]);
+      await reply(driverBoard({ ...onDuty, offers: [rideOffer] }));
+      assert.equal(nav.getState().destination, null, "cancelling clears a trip-owned route");
+      await refresh(driverBoard({ ...onDuty, offers: [liveGroup] }));
+      await click("rideshare_accept:live-group");
+      assert.equal(sent.at(-1).id, "live-group");
+      const partlyAboard = { ...assigned, offer: liveGroup, at_pickup: true, boarded: 2, seats: ["rear_right", "rear_left"] };
+      await reply(driverBoard({ ...onDuty, active: partlyAboard }));
+      assert.match(shell().textContent, /2 of 3 riders aboard/);
+      assert.match(shell().textContent, /Occupied seats · rear right, rear left/);
+      assert(row("rideshare_depart:trip-1").disabled);
+      assert.equal(row("rideshare_pickup:trip-1"), null, "individual live riders decide when to board");
+      await click("rideshare-route");
+      let routeWrites = 0;
+      const stopCounting = nav.subscribe(() => { routeWrites++; });
+      await refresh(driverBoard({ ...onDuty, active: { ...partlyAboard, can_depart: true } }));
+      await refresh(driverBoard({ ...onDuty, active: { ...partlyAboard, can_depart: true } }));
+      stopCounting();
+      assert.equal(routeWrites, 0, "new boarding information at the same stop leaves navigation subscribers idle");
+      await click("rideshare_depart:trip-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_depart", "trip-1"]);
+      const shortened = { ...aboard, offer: { ...liveGroup, party_size: 2, fare: 32 }, can_dropoff: true };
+      await reply(driverBoard({ ...onDuty, active: shortened }));
+      assert.match(shell().textContent, /2 riders · 32 AVB/);
+      assert.equal(row("rideshare_depart:trip-1"), null);
+      assert.deepEqual(nav.getState().destination, { x: 128, y: 3, z: -100 });
+      await click("rideshare_dropoff:trip-1");
+      await reply(driverBoard({ ...onDuty, receipt: { id: "trip-1", fare: 32 } }));
+      assert.equal(nav.getState().destination, null);
+      await click("rideshare_end:shift-1");
+      assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_end", "shift-1"]);
+      await reply(driverBoard());
+      await panel("back");
+      assert.equal(document.activeElement.dataset.phoneApp, "rideshare");
+      await act(async () => { hub.setState({ actors: { me: walker } }); ui.setState({ overlay: "missions", missionLogTab: "log" }); });
+      await reply(base);
+      await panel("next_tab");
+    });
     await t.test("a player on foot can call, board, reclaim and ride home from the phone",async()=>{
       const heldCar = {...base.yard, held:true, bay:2};
       const taxi = ride => taxiBoard(ride, {yard:heldCar});
@@ -484,13 +602,16 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await panel("next_tab");
     });
     await t.test("a room change retires pending commands, markers and alerts",async()=>{
-      await refresh({...base,can_call:true});
+      await refresh({...driverBoard({ ...onDuty, active: assigned }),can_call:true});
+      await act(async () => trackRideShareRoute("trip-1"));
+      assert.deepEqual(nav.getState().destination, { x: -90, y: 0, z: -64 });
       await click("rescue_call");
       const request=sent.at(-1);
       await act(async()=>world.setState({map:{map_id:"harbor_gate",map_revision:"r2"}}));
       await reply({...base,calling:true,dispatch:{id:1,x:100,z:200,eta:14}},request);
       assert.equal(store.getState().board,null);
       assert.equal(store.getState().patrol,null);
+      assert.equal(nav.getState().destination,null,"switching rooms retires only the trip-owned waypoint");
       assert.equal(radio.getState().current,null);
       assert.equal(row("rescue_call"),null);
     });
