@@ -38,6 +38,10 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const dashboardTextures = args.includes('--dashboard-textures') ? await import('./harbor-dashboard-textures.mjs') : null;
+if (dashboardTextures && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
+  throw Error('--dashboard-textures requires a dedicated SwiftShader --original-hud-respawn replay.');
+const dashboardModules = dashboardTextures?.dashboardModules();
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -340,6 +344,10 @@ const server = createServer(async (req, res) => {
     if (delay > 0 && (file === resolve(brz) || file === resolve(hero)))
       await new Promise(resolve => setTimeout(resolve, delay));
     res.setHeader('content-type', mime[extname(file)] ?? 'application/octet-stream');
+    if (dashboardModules && file.endsWith('.js')) {
+      const served = dashboardModules.transform(path, await readFile(file));
+      if (served) { res.setHeader('content-length', served.length); res.end(served); return; }
+    }
     res.setHeader('content-length', info.size);
     createReadStream(file).pipe(res);
   } catch { res.statusCode = 404; res.end('Not found'); }
@@ -550,6 +558,7 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (dashboardTextures) await page.addInitScript({ path: join(frontend, 'previews/world-entry-dashboard-textures.js') });
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');
@@ -996,6 +1005,14 @@ try {
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (dashboardTextures && captured) {
+      const observed = await page.evaluate(() => window.auditDashboardTextures());
+      const modules = dashboardModules.evidence();
+      const receipt = { head: checkoutHead, sources: source.build.sourceReceiptSha256, bundle: source.build.bundleReceiptSha256,
+        modules, ...observed };
+      await writeFile(join(output, 'dashboard-textures.json'), JSON.stringify(receipt, null, 2));
+      dashboardTextures.assertDashboardTextures(receipt, args.includes('--verify-dashboard-standby'));
+    }
     if (verifyForwardBoxes) {
       const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
       await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));
