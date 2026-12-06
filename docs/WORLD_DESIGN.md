@@ -153,7 +153,7 @@ For the photographed asphalt, covered parking decks, tunnel lining and airport s
 
 Run `node scripts/survey-exchange-frontages.mjs /path/to/Exchange-Streets.zip` to repeat the private survey. It measures the area of vertical surfaces on each local grid and projects every vertex onto the street normal. On the seven-unit pack the nearest exterior sits 7.01 m from the boulevard curb. Arcade itself has 8.65 m clear. These distances include protrusions and paving, before adding street furniture. The 17° alignment fits Arcade’s western frontage. Foundry and Mercantile have mixed wall angles. They keep their joined geometry.
 
-The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, individual fixtures, shop or building. **Furnished** plants 44–52 trees and adds stone beds, benches, lamps, bins, newspaper boxes and café seating. **Clear** leaves the sidewalks open. Both layouts keep eight marked crosswalks and the same streets. Shops have striped awnings, cornices, door hardware, names and four kinds of window display. These are procedural exteriors. The earlier commercial shop assets are separate.
+The Exchange Avenue district has seven blocks. Expand a block in the hierarchy to move its sidewalk, individual fixtures, shop or building. **Furnished** plants 44–52 trees and places the Downtown streetlights with their poles on the sidewalk and their arms over the road. Cafés and bakeries get seating, bookshops get newspaper boxes, and each retail block with a record shop gets one food cart. The original Downtown placement study has 11 tables with two chairs and two with four. Exchange uses the measured median spacing, 0.96 table widths from seat center to table center, with four seats on selected wide frontages. Benches, stone beds and bins line the other blocks. **Clear** leaves the sidewalks open. Both layouts keep eight marked crosswalks and the same streets. Shops have striped awnings, cornices, door hardware, names and four kinds of window display. These are procedural exteriors. The earlier commercial shop assets are separate.
 
 The default layout gives Crown West, Crown East, Flatiron North and Flatiron South their own pivots and collision shapes. Walk between the towers or through the new passage across Flatiron. The Crown split divides shared paving. Flatiron has masonry backing behind its exposed ends. Foundry, Mercantile and Arcade still contain adjoining buildings. Check their individual roof edges, shop entrances and walls before separating them further.
 
@@ -163,6 +163,26 @@ The default layout gives Crown West, Crown East, Flatiron North and Flatiron Sou
 - Use `Exchange-Parcels.zip` for the earlier five-unit layout with joined Crown and Flatiron. Loading it before creation also selects the older building arrangement.
 
 The detailed meshes follow their units when moved, rotated or scaled. At most two nearby groups display full textures at once. Climbing above the roofs also releases them. Detail mode adds asphalt aggregate, wheel paths, concrete joints, curbs and broadleaf street trees. Low detail keeps simplified tree crowns and basic surfaces. Distant buildings, unmatched pieces, low detail and clients without the archive use simplified geometry. **Inset walls** toggles the earlier repairs. The new Flatiron end walls stay in place. **Remove pack** restores simplified buildings. Reopen the panel to reattach the matching ZIP to an existing project after a refresh. This leaves the saved layout intact. Every client uses the same collision shapes and lanes. The exported map and the server receive no model data.
+
+### Survey and repair a private city source
+
+The Downtown props export batches ten tanks into nine mesh nodes. A drain extends below each tank’s four feet. Use the original placement index and a building export sharing the same source axes, scale and origin. From the repository root, install the frontend dependencies and run:
+
+```sh
+node frontend/scripts/survey-downtown-rooftops.mjs --props DowntownObj_Props.runtime.glb --buildings city-2x2-step1-materials.glb --same-source-frame
+```
+
+The report checks the triangles at each pad and its centre. Signed gaps use original GLB world units. Positive values measure clearance above the surface. The four-block buildings cover two tanks. All four feet on both tanks intersect the named roof. The other eight require corresponding building exports. Treat an unrecognized material, partial coverage or absent surface as an item to inspect.
+
+To seat these two individual tanks on their measured roofs, run:
+
+```sh
+node frontend/scripts/seat-downtown-tanks.mjs --props DowntownObj_Props.runtime.glb --buildings city-2x2-step1-materials.glb --same-source-frame --tank WaterTank_008 --tank WaterTank_012 --out-parent .
+```
+
+The command creates a new directory with the corrected GLB, matching placement index and before/after contact report. It requires a separately movable static mesh for each selected tank and verifies every foot against the corrected export. The original private assets stay in the artist’s workspace.
+
+For a missing host in an assembled Blender scene, install [Avensky Rooftop Survey](../scripts/blender/avensky_rooftops.py) in Blender 4.3. Select individual tank meshes or their parents. Under **Avensky → Rooftop survey**, set **Block buildings** to the actual architecture for that block, set metres per scene unit, and choose **Check selected tanks**. Read multi-tank results in the Text Editor. For an empty site, mark its available footprint with a level cube Empty centred at street height. Keep the lot clear of streets, doorways and reserved routes. Set **Clear parcel** to the Empty and **Donor building** to a collection containing a complete building with a roof. **Fit linked building on parcel** centres the donor beneath the selected tank, limits vertical scaling, checks existing architecture bounds and requires roof contact at all measured points. The host stays editable as a collection instance and supports Undo. Use the existing **Inset walls** and **Party_Walls** for incomplete building sides. An artist’s proposed host in Blender needs separately reviewed collision geometry before it becomes a drivable-map object.
 
 ## Regional Drive
 

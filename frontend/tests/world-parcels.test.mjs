@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cityParcels, parcelBlocks, parcelDefault, parcelIndex, sites, skylineParts } from "../src/worldBuilder/generation/cityParcels.ts";
-import { shopFascia } from "../src/worldBuilder/generation/exchangeStreet.ts";
+import { shopFascia, streetFurniture } from "../src/worldBuilder/generation/exchangeStreet.ts";
+import { fixturePlan } from "../src/worldBuilder/scene/fixtureLighting.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
 import { nearbyParcels, parcelFiles } from "../src/worldBuilder/scene/parcelPack.ts";
@@ -150,6 +151,51 @@ test("Furnishing stays on the walk, leaves doors clear and preserves roads, shop
       }
     }
   }
+});
+
+test("Downtown fixtures follow the shop, face their table or street and leave a through-walk",()=>{
+  const seatCounts=new Set();
+  for(const shops of [2,3,4])for(const seed of [0,41,42]){
+    for(const {pad,buildings} of parcelBlocks({...parcelDefault,shops,seed})){
+      const stores=buildings.filter(b=>b.piece==="parcel-shop");
+      if(!stores.length)continue;
+      const items=streetFurniture(pad,buildings);
+      assert.deepEqual(items,streetFurniture(pad,[...buildings].reverse()));
+      const of=piece=>items.filter(o=>o.piece===piece);
+      assert.equal(of("harbor-table").length,stores.filter(s=>/^(Café|Bakery) ·/.test(s.name)).length);
+      assert.equal(of("harbor-news").length,stores.filter(s=>s.name.startsWith("Bookshop ·")).length);
+      assert.equal(of("harbor-cart").length,Number(stores.some(s=>s.name.startsWith("Records ·"))));
+      for(const item of [...of("harbor-table"),...of("harbor-chair"),...of("harbor-news"),...of("harbor-cart")]){
+        const [x,,z]=item.position;
+        const side=Math.sign(x-pad.position[0]), curb=pad.position[0]+side*pad.size[0]/2;
+        const row=stores.filter(s=>s.yaw===side*90);
+        const shop=row.reduce((best,s)=>Math.abs(s.position[2]-z)<Math.abs(best.position[2]-z)?s:best);
+        assert.match(shop.name,item.piece==="harbor-cart"?/^Records ·/:item.piece==="harbor-news"?/^Bookshop ·/:/^(Café|Bakery) ·/);
+        const yaw=item.yaw*Math.PI/180;
+        const half=(Math.abs(Math.cos(yaw))*item.size[0]+Math.abs(Math.sin(yaw))*item.size[2])/2;
+        assert.ok(side*(curb-x)>half,item.id+" overhangs the road");
+        assert.ok(side*(x-shop.position[0])-shop.size[2]/2-half>2.25,item.id+" narrows the walk");
+      }
+      for(const table of of("harbor-table")){
+        const chairs=of("harbor-chair").filter(c=>Math.hypot(c.position[0]-table.position[0],c.position[2]-table.position[2])<1);
+        seatCounts.add(chairs.length);
+        for(const chair of chairs){
+          const dx=chair.position[0]-table.position[0], dz=chair.position[2]-table.position[2];
+          const radius=Math.hypot(dx,dz), yaw=chair.yaw*Math.PI/180;
+          assert.ok(Math.abs(radius-.696)<.002);
+          assert.ok((dx*Math.cos(yaw)-dz*Math.sin(yaw))/radius>.999,chair.id+" faces away from the table");
+        }
+      }
+      for(const lamp of of("harbor-lamp")){
+        const side=Math.sign(lamp.position[0]-pad.position[0]), curb=pad.position[0]+side*pad.size[0]/2;
+        const pole=partTransform(lamp,lamp.parts[0]), [light]=fixturePlan([lamp]);
+        assert.ok(Math.abs(side*(curb-pole.position[0])-1.35)<.001);
+        assert.ok(side*(light.position[0]-curb)>0);
+        assert.ok(lamp.destruction.enabled);
+      }
+    }
+  }
+  assert.deepEqual([...seatCounts].sort(),[2,4]);
 });
 
 import { arcadeAngle, arcadeX, parcelStreets } from "../src/worldBuilder/generation/exchangeAlignment.ts";
