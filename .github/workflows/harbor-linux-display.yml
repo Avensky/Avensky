@@ -1,6 +1,8 @@
 name: Harbor Linux respawn display comparison
 
 on:
+  push:
+    branches: ['experiments/harbor-road-early-sources-*']
   workflow_dispatch:
     inputs:
       include_software_compositor:
@@ -19,9 +21,12 @@ on:
     paths:
       - '.github/workflows/harbor-linux-display.yml'
       - 'frontend/scripts/harbor-linux-*.mjs'
+      - 'frontend/scripts/harbor-wreck-cadence.mjs'
+      - 'frontend/tests/harbor-wreck-cadence.test.mjs'
       - 'frontend/tests/harbor-linux-*.test.mjs'
       - 'frontend/src/effects/DriverWindshield.tsx'
       - 'frontend/src/world/forwardBoxDraw.ts'
+      - 'frontend/src/assets/roadTextureSources.ts'
 
 permissions:
   contents: read
@@ -32,7 +37,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -92,26 +97,43 @@ jobs:
       - name: Select the immutable baseline for the changed game feature
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          FEATURE_BRANCH: ${{ github.head_ref || github.ref_name }}
           WINDSHIELD_REF: ${{ inputs.windshield_baseline }}
           FORWARD_REF: ${{ inputs.forward_boxes_baseline }}
         run: |
           [[ -z "$WINDSHIELD_REF" || -z "$FORWARD_REF" ]]
           ref=${PR_BASE:-${WINDSHIELD_REF:-$FORWARD_REF}}
+          road_sources=false
+          if [[ "$FEATURE_BRANCH" == experiments/harbor-road-early-sources-* ]]; then
+            road_sources=true
+            if [[ -z "$ref" ]]; then ref=${FEATURE_BRANCH#experiments/harbor-road-early-sources-}; fi
+          fi
           if [[ -n "$ref" ]]; then
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
             git fetch --no-tags --depth=1 origin "$ref"
             changed=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- frontend/src/effects/DriverWindshield.tsx frontend/src/world/forwardBoxDraw.ts)
-            case "$changed" in
+            if [[ "$road_sources" == true ]]; then
+              [[ -z "$changed" ]]
+              changed_sources=$(git diff --name-only "$ref" "$AUDIT_HEAD" -- frontend/src/assets/{embeddedTextureImages,roadTextureSources}.ts)
+              [[ "$changed_sources" == $'frontend/src/assets/embeddedTextureImages.ts\nfrontend/src/assets/roadTextureSources.ts' ]]
+              feature=road-sources
+            else
+              case "$changed" in
               frontend/src/effects/DriverWindshield.tsx) feature=windshield; test -z "$FORWARD_REF" ;;
               frontend/src/world/forwardBoxDraw.ts) feature=forward-boxes; test -z "$WINDSHIELD_REF" ;;
               '') test -z "$WINDSHIELD_REF$FORWARD_REF"; exit 0 ;;
               *) echo 'A comparison requires a separately changed game feature.' >&2; exit 1 ;;
-            esac
+              esac
+            fi
             printf 'PRODUCT_BASE=%s\nPRODUCT_FEATURE=%s\n' "$ref" "$feature" >> "$GITHUB_ENV"
           fi
 
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
+
+      - name: Test wreck cadence on the road texture comparison
+        if: env.PRODUCT_FEATURE == 'road-sources'
+        run: node --test frontend/tests/harbor-wreck-cadence.test.mjs frontend/tests/road-texture-sources.test.mjs
 
       - name: Test forward and rear instance rendering
         if: env.PRODUCT_FEATURE == 'forward-boxes'
