@@ -1,0 +1,125 @@
+name: Harbor dashboard texture transfers
+
+on:
+  push:
+    branches: [diagnostics/harbor-dashboard-uploads]
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GAME_HEAD: 39a784b0460689a754f84c36f3385ac394782137
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the Harbor BRZ, villager and road LODs
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify all ten assets and install the pinned Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "$GAME_HEAD"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git diff --exit-code "$GAME_HEAD" "$GITHUB_SHA" -- frontend/src frontend/public frontend/previews/world-entry-audit.tsx frontend/package.json frontend/package-lock.json
+          git restore --source="$GITHUB_SHA" --worktree -- \
+            frontend/scripts/{audit-world-entry,harbor-dashboard-textures}.mjs frontend/previews/world-entry-dashboard-textures.js
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for asset in "${files[@]}"; do
+            oid="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+      - name: Capture the dashboard from the original seated car through its first recovery
+        run: |
+          root="$RUNNER_TEMP/harbor-dashboard"
+          mkdir -p "$root"
+          env -u DISPLAY -u WAYLAND_DISPLAY timeout -k 30s 12m node frontend/scripts/audit-world-entry.mjs \
+            --road-models --verify-production-ref "$GAME_HEAD" --output "$root" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader \
+            --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+            --original-hud-respawn --dashboard-textures --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      - name: Verify the game inputs and first restored cockpit
+        if: ${{ !cancelled() }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile, writeFile } from 'node:fs/promises';
+          import { createHash } from 'node:crypto';
+          import { join } from 'node:path';
+          import { summarizePresentReplay } from './frontend/scripts/harbor-present-summary.mjs';
+          const directory = join(process.env.RUNNER_TEMP, 'harbor-dashboard');
+          const [report, touch] = await Promise.all(['report.json', 'touch-orbit.json'].map(async name =>
+            JSON.parse(await readFile(join(directory, name), 'utf8'))));
+          const run = summarizePresentReplay(report, touch);
+          const recovery = report.deathAudit?.originalHudRespawn, f = recovery?.frames?.[0];
+          const verifiedInputs = report.source?.build?.productionParity?.verifiedInputs ?? null;
+          const input = { ...run.fixture, near: report.source['brz-near']?.sha256, medium: report.source['brz-medium']?.sha256 };
+          const executableSha256 = createHash('sha256').update(await readFile(process.env.CHROMIUM)).digest('hex');
+          const checks = {
+            source: [run.head, input.production, report.environment.buildHead].every(ref => ref === process.env.GAME_HEAD),
+            verifiedProduction: verifiedInputs > 1000,
+            assets: input.roads.length === 6 && [input.vehicle, input.driver, input.near, input.medium,
+              ...input.roads.map(road => road.sha256)].every(x => /^[0-9a-f]{64}$/.test(x ?? '')),
+            replay: run.complete === true && run.crashed === false && report.errors.length === 0,
+            renderer: run.backend === 'software' && /SwiftShader/i.test(input.glRenderer) &&
+              report.environment.gpu.chromium?.rendererKind === 'software' && /SwiftShader/i.test(report.environment.gpu.chromium.glRenderer),
+            observer: /^[0-9a-f]{64}$/.test(run.harness.compiledObserver ?? '') && /^[0-9a-f]{64}$/.test(run.harness.buildRunner ?? '') &&
+              run.harness.compiledObserver === run.harness.replayObserver && run.harness.buildRunner === run.harness.replayRunner,
+            firstSubmitted: f?.matched === true && f.seat && f.mirror && f.originalNeedles &&
+              recovery.seatMirrorAndNeedleDom.status === 'matched-first-qualifying-render' &&
+              recovery.seatMirrorAndNeedleDom.firstRender === f.render && recovery.seatMirrorAndNeedleDom.firstFrameId === f.presentation.frameId,
+            eightNeedles: recovery?.frames?.length === 8 && recovery.frames.every((v, i) => v.originalNeedles && v.render === f.render + i),
+          };
+          const result = { checks, head: run.head, observerHead: process.env.GITHUB_SHA, executableSha256, chromium: run.chromium,
+            viewport: run.viewport, input, harness: run.harness, verifiedProductionInputs: verifiedInputs,
+            firstFrame: { render: f?.render ?? null, frameId: f?.presentation?.frameId ?? null, sourceFrame: f?.pipeline?.originatingMainFrame?.sourceFrameNumber },
+            frames: run.cockpitFrames.map(v => ({ render: v.render, seat: v.seat, mirror: v.mirror, originalNeedles: v.originalNeedles })),
+            errors: report.errors.length };
+          await writeFile(join(directory, 'cockpit.json'), JSON.stringify(result, null, 2));
+          console.log(JSON.stringify(checks)); assert.ok(Object.values(checks).every(v => v === true));
+          NODE
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-dashboard-uploads-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-dashboard/cockpit.json
+            ${{ runner.temp }}/harbor-dashboard/dashboard-textures.json
+          if-no-files-found: warn
