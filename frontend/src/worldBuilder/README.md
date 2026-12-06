@@ -121,6 +121,10 @@ The same presets are available for roads, tunnels and underpasses in the excavat
 
 Open an editable project and choose **Generate → Summit Crossing**. Pick a seed, forested peaks, rolling hills or desert ridges, **32 spaces** or **64 · Two decks**, and steady lights or gentle flicker. **Create separate project** leaves the original draft intact. The generator connects a garage, river viaduct, graded tunnel and city underpass. The cross street runs independently overhead. Use **Lake Aster** for a lake circuit or **River Valley** for an editable river alignment.
 
+**Ridge loop** is selected by default. Seed 41 with **Forested peaks** makes a 1.67 km circuit. Drive under the city street, follow the dirt track through Pine Bend to Summit Overlook, then take River Descent back to the lower garage aisle. **Desert ridges** changes the return to sand through Mesa Bend, Sandstone Ridge and Dune Run. The three circles in the preview mark the stops available on GPS. The distance above the seed field measures just the return trail. Use **Test → Detailed Tools → Lanes → Run test lap** to check the full circuit. Choose **Point to point** to leave the underpass open for another extension.
+
+For an untouched original Summit Crossing, choose **Rebuild this crossing** to add the return and replant both banks in the current project. The rebuild keeps the original seed, terrain type, lighting, parking levels, bay identifiers and return poses. **Undo** restores the full previous layout. If you have customized the crossing, use **Create separate project** to keep those edits intact. Save before leaving the editor.
+
 ### Detailed transport scenery
 
 In **Connect → Transport Kits**, choose the original private `Avensky-Transit.zip` under **Detailed streets and transport**. Use Auto or High detail. The same picker is in **Build → Parking**. Installation and removal apply to the current browser and origin. The original layout remains editable, including the reserved bays, spiral ramps, road slabs, rail colliders and tunnel ceiling. Low detail, distant views and uninstalled browsers retain simplified scenery. Collision and wireframe views use the authored parts.

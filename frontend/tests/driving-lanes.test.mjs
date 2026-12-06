@@ -7,6 +7,7 @@ import { bindCircuit, layoutCircuit, quayCircuit } from "../src/navigation/lanes
 import { driveLane, pilotCourse, previewStep, startPilot } from "../src/navigation/lanes/lanePilot.ts";
 import { colliderBox, excavateRoute, presetPath } from "../src/worldBuilder/generation/excavation.ts";
 import { alpineCircuit } from "../src/worldBuilder/generation/alpineCircuit.ts";
+import { mountainPass } from "../src/worldBuilder/generation/mountainPass.ts";
 import { streetFrontage } from "../src/worldBuilder/generation/streetFrontage.ts";
 import { emptyLayout } from "../src/worldBuilder/document/layoutDocument.ts";
 import { roadAsset, newRoad } from "../src/worldBuilder/roads/roadCatalog.ts";
@@ -133,6 +134,54 @@ test("the Alpine pilot follows the complete crossing and every ridge bend back t
     ]);
     assertPilotLap(track);
     assertPilotLap(track,true);
+  }
+});
+test("Summit Ridge Loop drives every trail segment and the garage turn in both directions", () => {
+  for (const [seed,biome,levels] of [[0,"hills",1],[41,"forest",2],[0xffffffff,"desert",2]]) {
+    const doc = mountainPass({seed,biome,levels,flicker:true,ridgeLoop:true});
+    const graph = buildDrivingMap(doc.objects), course = layoutCircuit(doc);
+    assert.equal(course.name, "Summit Ridge Loop");
+    const roads = ["viaduct","descent","bore","evacuation","ascent","city-crossing",
+      "summit-bend","summit-ridge","summit-runout","garage-0-turn-E","viaduct"];
+    assert.deepEqual(course.roads, roads);
+    for (const reverse of [false,true]) {
+      const objects = reverse ? doc.objects.map(o => o.id === course.start ? {...o,yaw:o.yaw+180} : o) : doc.objects;
+      const order = reverse ? roads.toReversed() : roads;
+      const track = bindCircuit(graph, objects, {...course,roads:order});
+      assert(track && track.metres > 1600, biome);
+      if (!reverse) {
+        assert.equal(doc.spawns.length, 2);
+        for (const {position:[x,,z],yaw} of doc.spawns) {
+          assert.equal(yaw, 0);
+          assert(z < track.points[0].z);
+          assert(Math.abs(track.points[0].x - x) < 1, "garage exit must stay on the GPS side of the divider");
+        }
+        const turn = track.points.filter(p => p.x >= -7 && p.z < -210);
+        assert(turn.length >= 4);
+        assert(turn.every((p,i) => p.x <= -1.5 && (!i || p.z >= turn[i-1].z - .001)),
+          "garage return must turn forward on the outbound side of the bridge divider");
+      }
+      assert.deepEqual(track.points.at(-1), track.points[0]);
+      const route = track.lanes.map(i => graph.lanes[i].road);
+      assert.deepEqual(route.filter((r,i) => r !== route[i-1]), order);
+      for (const o of objects.filter(o => o.terrain?.trail)) {
+        assert.equal(route.filter(r => r === o.id).length, o.terrain.points.length/3-1);
+      }
+      assertPilotLap(track,true);
+    }
+  }
+});
+test("Summit Crossing stays open-ended without a return and a damaged loop cannot take a shortcut", () => {
+  const recipe = {seed:41,biome:"forest",levels:2,flicker:false};
+  assert.equal(layoutCircuit(mountainPass(recipe)), null);
+  const doc = mountainPass({...recipe,ridgeLoop:true});
+  for (const id of ["viaduct","bore","city-crossing","summit-ridge","garage-0-turn-E"]) {
+    const graph = buildDrivingMap(doc.objects, new Set([id]));
+    assert.equal(bindCircuit(graph, doc.objects, layoutCircuit(doc)), null, id);
+  }
+  for (const id of ["summit-bend","summit-start"]) {
+    const objects = doc.objects.filter(o => o.id !== id);
+    assert.equal(bindCircuit(buildDrivingMap(objects), objects, layoutCircuit({...doc,objects})), null, id);
   }
 });
 test("fast laps carry speed over the eased shoulder and brake before the bottom of the descent", () => {

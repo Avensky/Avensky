@@ -2,7 +2,7 @@ import { pieceById, emptyLayout, parseLayout, type LayoutObject, type V3, type W
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { airfieldCircuit } from "./airfieldCircuit.ts";
-import { alpineCircuit } from "./alpineCircuit.ts";
+import { alpineCircuit, alpineStart } from "./alpineCircuit.ts";
 import { downtownCircuit } from "./downtownCircuit.ts";
 import { colliderBox } from "./excavation.ts";
 import { fixtureDamage } from "./fixturePieces.ts";
@@ -179,7 +179,7 @@ export function regionalDrive(start:RegionalStart="downtown"):WorldLayout {
     {id:"regional-alpine",name:"Alpine",items:ridge},{id:"regional-approaches",name:"Connecting roads",items:links},coastalTrails()];
   for(const d of districts)d.items=regionalPacking(d.items);
   const spawns=(["red","blue"] as const).map((team,i)=>{
-    const position:V3=start==="downtown"?[-30-i*12,0,-119.84]:start==="airfield"?[30+i*12,0,airportZ+119.84]:[ridgeX+(i?2.5:-2.5),0,ridgeZ-209];
+    const position:V3=start==="downtown"?[-30-i*12,0,-119.84]:start==="airfield"?[30+i*12,0,airportZ+119.84]:alpineStart(i,ridgeX,ridgeZ);
     return {id:"spawn-"+team+"-1",team,position,yaw:start==="downtown"?90:start==="airfield"?-90:0};
   });
   if(!["downtown","airfield","alpine"].includes(start)) throw Error("Choose a regional start.");

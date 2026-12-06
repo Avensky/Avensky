@@ -9,6 +9,9 @@ import { driveLane,pilotCourse,startPilot,previewStep } from "../src/navigation/
 import { bindCircuit,layoutCircuit } from "../src/navigation/lanes/quayCircuit.ts";
 import { landSurvey } from "../src/worldBuilder/generation/landSurvey.ts";
 import { railObjects } from "../src/worldBuilder/fences/railRuns.ts";
+import { legacyRegional } from "./fixtures/legacyRegional.mjs";
+import { rebuildRegional, regionalRebuildCandidate } from "../src/worldBuilder/generation/rebuildRegional.ts";
+import { rebuildRails } from "../src/worldBuilder/fences/rebuildRails.ts";
 import { exchangeFile } from "../src/worldBuilder/scene/exchangeFile.ts";
 
 const world=(start)=>parseMapText(mapExport(regionalMap(regionalDrive(start))));
@@ -154,4 +157,41 @@ test("Streamed dressing stays visual, follows edited parents and unloads beyond 
 test("Reject oversized or mismatched local blocks before handing any data to the loader",async()=>{
   await assert.rejects(exchangeFile({size:123456789,arrayBuffer:()=>assert.fail()}),/prepared/);
   await assert.rejects(exchangeFile({size:68040508,arrayBuffer:async()=>new ArrayBuffer(5)}),/does not match/);
+});
+
+test("Rebuild released Regional Drives with either original rails or the stock rail upgrade", async () => {
+  for (const [start] of cities) {
+    const legacy = legacyRegional(start);
+    const expected = regionalDrive(start);
+    const trimmed = rebuildRails(legacy).doc;
+    assert.ok(trimmed.objects.length < legacy.objects.length);
+    for (const source of [legacy, trimmed]) {
+      source.title = "Evening mountain tour";
+      const reordered = JSON.parse(JSON.stringify(source, (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).reverse()) : value));
+      const upgraded = await rebuildRegional(reordered);
+      assert.deepEqual(upgraded, {...expected, title: source.title});
+      assert.deepEqual(reordered, source);
+      assert.equal(regionalRebuildCandidate(upgraded), false);
+      await assert.rejects(rebuildRegional(upgraded), /before the coastal trails/);
+    }
+  }
+});
+
+test("A Regional rebuild protects custom geometry, groups, settings and spawn points", async () => {
+  for (const edit of [
+    doc => { doc.objects[0].position[0] += .001; },
+    doc => { doc.objects[0].locked = true; },
+    doc => { doc.groups[0].name = "My city"; },
+    doc => { doc.spawns[0].yaw += 1; },
+    doc => { doc.repeat = true; },
+    doc => { doc.objects.pop(); },
+  ]) {
+    const edited = legacyRegional();
+    edit(edited);
+    const before = JSON.stringify(edited);
+    await assert.rejects(rebuildRegional(edited), /custom edits/);
+    assert.equal(JSON.stringify(edited), before);
+  }
 });

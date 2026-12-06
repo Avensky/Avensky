@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { legacyRegional } from "./fixtures/legacyRegional.mjs";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { createServer } from "vite";
@@ -170,6 +171,77 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(navigation.getState().scopeId, null, "opening a project starts at its world scope");
       assert.equal((await readWorldProject(south)).document.authored_layout.groups.find(group => group.id === "harbor-district").name, "South quay");
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
+    });
+
+    await t.test("Summit Crossing previews the ridge trail and saves the chosen surface and seed", async () => {
+      const original = await createAPI();
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      assert.equal(named("Ridge loop").getAttribute("aria-pressed"), "true");
+      assert.equal(named("Rebuild this crossing"), undefined);
+      assert.equal(document.querySelectorAll(".ww-road-plan circle").length, 3);
+      await click(named("Desert ridges"));
+      assert.match(document.querySelector(".ww-road-plan").textContent, /sand return/);
+      await click(named("Next seed"));
+      await click(named("32 spaces"));
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId;
+      assert.notEqual(id, original);
+      const saved = await readWorldProject(id);
+      assert.equal(saved.project.template, "summit-desert-42-1-0-ridge");
+      assert.equal(saved.document.authored_layout.objects.filter(o => o.terrain?.trail && o.terrain.surface === "sand").length, 3);
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      assert.equal(named("Rebuild this crossing"), undefined);
+    });
+
+    await t.test("Summit Crossing can rebuild a point-to-point project in one undoable edit", async () => {
+      await createAPI();
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      await click(named("Point to point"));
+      assert.equal(document.querySelector(".ww-road-plan"), null);
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId, before = layout.getState().doc;
+      assert.equal((await readWorldProject(id)).project.template, "summit-forest-41-2-0");
+      assert.ok(!before.objects.some(o => o.terrain?.trail));
+      await click(named("Generate"));
+      await click(tile("Summit Crossing"));
+      await act(async () => named("Rebuild this crossing").focus());
+      await route("activate");
+      assert.equal(heading(), "World Overview");
+      assert.equal(projects.getState().activeProjectId, id);
+      const upgraded = layout.getState().doc;
+      assert.equal(upgraded.objects.filter(o => o.terrain?.trail).length, 3);
+      assert.equal(layout.getState().past.length, 1);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc, before);
+      await click(named("Redo"));
+      assert.equal(layout.getState().doc, upgraded);
+      await back();
+      assert.deepEqual((await readWorldProject(id)).document.authored_layout, upgraded);
+    });
+
+    await t.test("a renamed original Alpine project repairs its two starts in a single undoable edit", async () => {
+      await reset();
+      const {legacyAlpineCircuit}=await load("worldBuilder/generation/alpineCircuit.ts");
+      const {lakeMap}=await load("worldBuilder/generation/lakeAster.ts");
+      const old=legacyAlpineCircuit({seed:14,biome:"desert",levels:1,flicker:false});
+      await act(async()=>actions.createWorldProject({name:"Alpine test hill",template:"alpine-desert-14-1-0",layout:old,source:lakeMap(old)}));
+      const id=projects.getState().activeProjectId, before=layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile("Alpine Circuit"));
+      await act(async()=>named("Repair Alpine starts").focus());
+      await route("activate");
+      assert.equal(heading(),"World Overview");
+      assert.equal(projects.getState().activeProjectId,id);
+      assert.deepEqual(layout.getState().doc.spawns.map(pad=>pad.position),[[-2.5,0,-209],[-2.5,0,-221]]);
+      assert.deepEqual(layout.getState().doc.objects,before.objects);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc,before);
+      await click(named("Redo"));
+      await back();
+      assert.deepEqual((await readWorldProject(id)).document.authored_layout.spawns[1].position,[-2.5,0,-221]);
     });
 
     await t.test("Alpine Circuit previews a seeded loop and saves a separate garage project", async () => {
@@ -410,6 +482,46 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.ok(doc.objects.some(o=>o.id==="parcel-flatironnorth"));
       assert.equal(doc.spawns[0].position[1],-8);
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
+    await t.test("A saved Regional Drive rebuilds in one edit and keeps the project and reserved bays",async()=>{
+      await reset();
+      const {regionalMap} = await load("worldBuilder/generation/regionalDrive.ts");
+      const original = legacyRegional("airfield");
+      const source = regionalMap(original);
+      await act(async () => actions.createWorldProject({name:"Aster region", source, template:"regional-airfield"}));
+      const id = projects.getState().activeProjectId, before = layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile("Regional Drive"));
+      await act(async () => {
+        named("Rebuild this region").focus();
+        routeMenuAction("activate");
+        for (let attempt=0; layout.getState().doc === before && attempt<60; attempt++)
+          await new Promise(resolve => setTimeout(resolve,50));
+      });
+      assert.notEqual(layout.getState().doc,before,"Regional rebuild committed");
+      assert.equal(projects.getState().activeProjectId,id);
+      assert.equal(layout.getState().past.length,1);
+      const after = layout.getState().doc;
+      const bayPoses = doc => doc.objects.filter(o => o.piece === "parking-bay").map(o => [o.id, o.position, o.yaw]);
+      const oldBays = bayPoses(before), bays = new Map(bayPoses(after).map(pose => [pose[0], pose]));
+      assert.equal(oldBays.length,64);
+      assert.equal(bays.size,192);
+      for (const [id,position,yaw] of oldBays) {
+        const [,newPosition,newYaw] = bays.get(id);
+        assert.ok(position.every((v,i) => Math.abs(v-newPosition[i]) < .00001));
+        assert.equal(yaw,newYaw);
+      }
+      assert.equal(named("Rebuild this region"),undefined);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc,before);
+      await click(named("Redo"));
+      assert.equal(layout.getState().doc,after);
+      await back();
+      await act(async () => { assert.ok(await layout.getState().save()); });
+      const saved=await readWorldProject(id);
+      assert.equal(saved.project.template,"regional-airfield");
+      assert.deepEqual(saved.document.authored_layout,after);
     });
 
     await t.test("Regional Drive keeps local model data out of the saved project",async()=>{
