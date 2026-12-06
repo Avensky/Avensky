@@ -61,9 +61,11 @@ export function layoutCircuit(layout: Pick<WorldLayout, "map_id" | "objects">) {
         "summit-bend", "summit-ridge", "summit-runout", "garage-0-turn-E", "viaduct"],
     };
   }
-  if (layout.objects.some(o=>/^inner-viaduct-ring-[0-7]$/.test(o.id))) return viaductCircuit;
-  if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction"))
+  if (!layout.objects.some(o => o.id === "alpine-start" || o.id === "alpine-junction")) {
+    if (layout.map_id==="american_three_cities" && layout.objects.some(o=>/^inner-viaduct-ring-[0-7]$/.test(o.id)))
+      return viaductCircuit;
     return layout.map_id === "harbor_gate" ? quayCircuit : null;
+  }
   const bends = layout.objects.filter(o => /^alpine-road-\d+$/.test(o.id)).length;
   return {
     name: "Alpine Circuit", start: "alpine-start",

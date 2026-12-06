@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {createServer} from 'vite';
@@ -235,6 +236,30 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     window.setInterval=oldInterval;
     await act(async()=>{root.render(null);gps.getState().setDestination(null);world.setState({map:null});pose.setState(previous);});
    }
+  });
+  await t.test('the municipal circuit flag displays the next gate and keeps a timed lap while the map is folded',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {liveDrivingMap,liveCircuit}=await load('navigation/lanes/liveDrivingMap.ts');
+   const {pilotCourse}=await load('navigation/lanes/lanePilot.ts');
+   const {updateViaductLap}=await load('ui/Minimap/viaductLapSession.ts');
+   const source=JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json',import.meta.url)));
+   const map={...source,collider_chunks:[]},track=liveCircuit(liveDrivingMap(map,"",0,0)).track;
+   const pilot=pilotCourse(track),toggle=()=>document.querySelector('[aria-label="Show Municipal Viaduct Circuit"]');
+   await act(async()=>{world.setState({map});root.render(h(Minimap,{forceExpanded:true}));});
+   await act(async()=>{toggle().focus();toggle().click();});
+   assert.equal(document.activeElement,toggle());
+   assert.match(document.querySelector('.gps-status').textContent,/Cross the checkered line/);
+   assert.ok([...document.querySelectorAll('.gps-map title')].some(n=>n.textContent==='Gate 8'));
+   await act(async()=>root.render(null));
+   let tick=0;
+   for(let s=-10;s<pilot.length+13;s+=4){
+    const p=pilot.sample((s+pilot.length)%pilot.length);
+    updateViaductLap('local:practice',map,{tick:tick+=8},{position:[p.x,p.y+.9,p.z],wheels:[{grounded:true}]});
+   }
+   await act(async()=>root.render(h(Minimap,{forceExpanded:true})));
+   await act(async()=>toggle().click());
+   assert.match(document.querySelector('.gps-status').textContent,/Gate 2\/8 next.*Lap 1 .*Best/);
+   await act(async()=>{updateViaductLap(null,null,null,null);root.render(null);});
   });
   await t.test('map opens once per deployment and round, preserving later collapse and saved size',async()=>{
    const {useHudPanelsStore:panels}=await load('store/hud/hudPanelsStore.ts'),{MinimapSessionLifecycle}=await load('ui/Minimap/MinimapSessionLifecycle.tsx'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');

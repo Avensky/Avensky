@@ -38,7 +38,9 @@ export function updateViaductLap(key:string|null,map:MapSnapshot|null|undefined,
 
 export function lapReadout(reading:LapReading,gateCount:number) {
   const sector=reading.next===null?"Cross the checkered line":reading.next===0?"Finish line next":`Gate ${reading.next+1}/${gateCount} next`;
-  const elapsed=reading.next===null?"":` · ${reading.elapsed}s`;
-  const result=reading.last===null?"":` · Lap ${reading.laps}: ${reading.last.toFixed(2)}s · Best ${reading.best!.toFixed(2)}s`;
+  const clock=(seconds:number,digits:number)=>Math.floor(seconds/60)+":"+
+    (seconds%60).toFixed(digits).padStart(digits?digits+3:2,"0");
+  const elapsed=reading.next===null?"":` · ${clock(reading.elapsed,0)}`;
+  const result=reading.last===null?"":` · Lap ${reading.laps} ${clock(reading.last,2)} · Best ${clock(reading.best!,2)}`;
   return sector+elapsed+result;
 }
