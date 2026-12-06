@@ -1,6 +1,7 @@
 use super::*;
 
 mod garage;
+mod retired_fleet;
 mod parking;
 mod alpine;
 mod water_crossings;

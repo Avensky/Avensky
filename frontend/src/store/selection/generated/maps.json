@@ -1,5 +1,10 @@
 [
   {
+    "id": "alpine_circuit",
+    "name": "Alpine Circuit",
+    "desc": "A forested racing loop climbs two switchbacks between the viaduct, mountain tunnel and two-deck pit garage."
+  },
+  {
     "id": "coastal_district",
     "name": "Coastal District",
     "desc": "Editable coastal chase world"
@@ -8,11 +13,6 @@
     "id": "harbor_canal_blue",
     "name": "Harbor Canal · blue",
     "desc": "Wider canal, three strategic crossings, independent breakaway guardrails and docked fleet."
-  },
-  {
-    "id": "harbor_canal_fleet_classic",
-    "name": "Harbor Fleet · Classic",
-    "desc": "Original committed fleet layout and narrower harbor before the wide-canal redesign."
   },
   {
     "id": "harbor_canal_fleet",
@@ -40,6 +40,11 @@
     "desc": "3.07 km open-water test envelope with a coastal overlook, anchored passenger liner, high bridge, loose-surface trails, workshop and static carrier deck. Helicopter flight controller pending."
   },
   {
+    "id": "regional_drive",
+    "name": "Regional Drive",
+    "desc": "Start downtown and drive to the airfield or alpine district on the regional tour and coastal trails."
+  },
+  {
     "id": "road_jump_lab",
     "name": "Road & Jump Lab",
     "desc": "Installed server environment"
@@ -53,6 +58,16 @@
     "id": "streaming_endless_city",
     "name": "Endless City harbor",
     "desc": "Installed server environment"
+  },
+  {
+    "id": "summit_crossing",
+    "name": "Summit Crossing",
+    "desc": "A forested viaduct, mountain tunnel and city underpass lead to a dirt ridge trail and a two-deck garage."
+  },
+  {
+    "id": "west_ridge_waterfront",
+    "name": "West Ridge Waterfront",
+    "desc": "Drive from Twin Dome Depot to the Big E museum ship and West Ridge Library Square by way of two hillside approaches."
   },
   {
     "id": "workshop_yard",

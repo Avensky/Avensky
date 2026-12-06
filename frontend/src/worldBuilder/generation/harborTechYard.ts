@@ -1,49 +1,7 @@
 import { GARAGE_BAY_DOORS } from "../../game/preview/garageDoorLayout.ts";
 import { harborGateOrigin } from "../../game/preview/harborGateApproach.ts";
-import type { LayoutObject, LayoutPart, V3, WorldLayout } from "../document/layoutDocument.ts";
-
-// Small original block lettering is part of the editable sign, not a fetched
-// font, commercial facade, or separate client-only representation of the yard.
-const glyphs: Record<string, string[]> = {
-  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-  B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-  C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-  I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-  N: ["10001", "11001", "11001", "10101", "10011", "10011", "10001"],
-  O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  P: ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-  V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-  Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-};
-
-function signParts(text: string, width: number, height: number): LayoutPart[] {
-  const parts: LayoutPart[] = [{ shape: "box", position: [0, .5, 0], size: [1, 1, 1] }];
-  const columns = text.length * 6 - 1, pitch = Math.min((width - .18) / columns, (height - .12) / 7);
-  const left = -(columns - 1) * pitch / 2;
-  for (const [letter, char] of [...text].entries()) {
-    if (char === " ") continue;
-    const glyph = glyphs[char];
-    if (!glyph) throw Error("Missing Tech Yard sign letter " + char);
-    glyph.forEach((row, y) => [...row].forEach((pixel, x) => {
-      if (pixel === "1") parts.push({ shape: "box", color: "#efe5c8", solid: false,
-        position: [(left + (letter * 6 + x) * pitch) / width, .5 + (3 - y) * pitch / height, .59],
-        size: [pitch * .91 / width, pitch * .91 / height, .18] });
-    }));
-  }
-  return parts;
-}
+import { signParts } from "./buildingSigns.ts";
+import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument.ts";
 
 /** Three public starter bays retain the canonical garage's shell and door datum.
  * Runtime vehicles and Uri are not baked props. All authority resolves these

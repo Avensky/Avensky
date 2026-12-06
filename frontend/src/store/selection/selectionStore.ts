@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { VehicleDefinition } from "./vehicleCatalog";
 import { vehicleCatalog } from "./vehicleCatalog";
 import { useWorldCatalog, type MapDefinition } from "./worldCatalog";
-import { NO_INSTALLED_MAP } from "./worldCatalogCore";
+import { installedMapId, NO_INSTALLED_MAP } from "./worldCatalogCore";
 export * from "./vehicleCatalog";
 export { mapCatalog, type MapDefinition } from "./worldCatalog";
 
@@ -58,6 +58,6 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
 useWorldCatalog.subscribe((current,previous)=>{
   if(current.maps===previous.maps)return;
   const previousId=previous.maps[useSelectionStore.getState().mapIndex]?.id;
-  const nextIndex=current.maps.findIndex(map=>map.id===previousId);
+  const nextIndex=current.maps.findIndex(map=>previousId !== undefined && map.id === installedMapId(previousId));
   useSelectionStore.setState(state=>({mapIndex:Math.max(0,nextIndex),catalogRevision:state.catalogRevision+1}));
 });

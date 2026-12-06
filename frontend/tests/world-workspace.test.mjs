@@ -585,6 +585,71 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
     });
 
+    await t.test("West Ridge previews against the open waterfront, preserves edits, and saves to the same project", async () => {
+      const unrelated = await createAPI();
+      const previous = layout.getState().doc;
+      const square = "West Ridge Library Square";
+      await click(named("Generate"));
+      assert.equal(tile(square), undefined);
+      await click(tile("Geographic District"));
+      await click(named("Waterfront drive"));
+      await click(named("Create separate project"));
+      const id = projects.getState().activeProjectId;
+      const original = layout.getState().doc;
+      await click(named("Generate"));
+      await click(tile(square));
+      assert.ok(document.querySelector('svg[aria-label="West Ridge footprint and connections to the saved waterfront"]'));
+      assert.match(document.querySelector(".ww-route").textContent, /Harbor Ridge Drive and Pacific Ridge Approach/);
+      assert.equal(layout.getState().doc, original);
+      await click(named("Cancel"));
+      assert.equal(layout.getState().doc, original);
+
+      const { previewWestRidge } = await load("worldBuilder/generation/westRidge.ts");
+      const proposedLibrary = previewWestRidge(original).layout.objects.find(item => item.id === "west-ridge-library");
+      const reservedLot = { ...proposedLibrary, id: "my-waterfront-project", name: "Workshop site" };
+      await act(async () => layout.getState().commit({ ...original, objects: [...original.objects, reservedLot] }));
+      const occupied = layout.getState().doc;
+      await click(tile(square));
+      assert.ok(document.querySelector(".ww-route [role=alert]")?.textContent);
+      assert.equal(named("Add " + square), undefined, "the editor flags an occupied footprint");
+      assert.equal(layout.getState().doc, occupied);
+      await click(named("Back to Generate"));
+      await click(named("Undo"));
+
+      await click(tile(square));
+      const edited = {
+        ...original,
+        objects: original.objects.map(item => item.id === "waterfront-library" ? { ...item, name: "Our Central Library" } : item),
+      };
+      await act(async () => layout.getState().commit(edited));
+      assert.equal(named("Add " + square), undefined, "an earlier preview cannot overwrite a later edit");
+      await click(named("Review updated layout"));
+      const before = layout.getState().doc, undoCount = layout.getState().past.length;
+      await act(async () => named("Add " + square).focus());
+      await route("activate");
+      assert.equal(navigation.getState().scopeId, "west-ridge");
+      assert.equal(projects.getState().activeProjectId, id);
+      assert.equal(layout.getState().past.length, undoCount + 1);
+      const after = layout.getState().doc;
+      assert.deepEqual(after.objects.slice(0, before.objects.length), before.objects);
+      assert.deepEqual(after.groups.slice(0, before.groups.length), before.groups);
+      assert.deepEqual(after.spawns, before.spawns);
+      await click(named("Undo"));
+      assert.equal(layout.getState().doc, before);
+      await click(named("Redo"));
+      assert.equal(layout.getState().doc, after);
+      await click(named("Save"));
+      assert.equal(layoutJSON((await readWorldProject(id)).document.authored_layout), layoutJSON(after));
+      assert.deepEqual((await readWorldProject(unrelated)).document.authored_layout, previous);
+      await act(async () => actions.returnToWorldProjects());
+      await click(tile(after.title));
+      await click(named("Open"));
+      assert.equal(projects.getState().activeProjectId, id);
+      assert.equal(layoutJSON(layout.getState().doc), layoutJSON(after));
+      await click(named("Generate"));
+      assert.equal(tile(square), undefined, "the saved addition can be installed only once");
+    });
+
     await t.test("a local street file builds its own district without shipping its private properties",async()=>{
       await createAPI();await click(named("Generate"));await click(tile("Geographic District"));
       await click(named("Import GeoJSON"));

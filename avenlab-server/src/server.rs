@@ -372,7 +372,7 @@ impl Server {
             let map = world.map.clone();
             let data = self.data.lock().await;
             let source_id = data.match_source(world_id).unwrap_or(world_id);
-            let saved_map = data.authored.documents.get(&source_id).or_else(|| data.saved_maps.get(&map)).cloned();
+            let saved_map = data.world_document(source_id, &map).cloned();
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
                 if let Some(saved) = saved_map {
@@ -466,6 +466,7 @@ impl Server {
         self.spawn_with_ride(player, map, vehicle, departure, None).await
     }
     pub async fn spawn_with_ride(&self, player: &str, map: &str, vehicle: &str, departure: Option<&str>, ride: Option<&serde_json::Value>) -> Result<(), String> {
+        let map = installed_map_id(map);
         let _operation = self.operations.lock().await;
         let current = {
             let clients = self.connections.lock().await;
@@ -723,7 +724,7 @@ impl Server {
             }
             "world_create" => {
                 let actor = self.actor(player).await?;
-                let map = string("map");
+                let map = installed_map_id(&string("map")).to_owned();
                 if !map_available(&map) {
                     return Err("Choose an available map.".into());
                 }

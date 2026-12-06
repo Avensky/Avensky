@@ -62,10 +62,21 @@ pub struct Authored {
     pub drivers: BTreeMap<String, Driver>,
     pub main_world: Option<usize>,
     pub documents: BTreeMap<usize, Value>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub classic_fleet_rooms: BTreeSet<usize>,
     pub approved: BTreeMap<usize, String>,
     pub match_sources: BTreeMap<usize, (usize, String)>,
 }
 impl SocialData {
+    pub fn world_document(&self, world: usize, map: &str) -> Option<&Value> {
+        self.authored.documents.get(&world).or_else(|| {
+            let key = if self.authored.classic_fleet_rooms.contains(&world) {
+                super::model::CLASSIC_FLEET
+            } else { map };
+            self.saved_maps.get(key)
+        })
+    }
+
     pub fn can_edit_world(&self, world: &World, actor: &str, permissions: Permissions) -> bool {
         world.mode.is_none()
             && if self.authored.main_world == Some(world.id) || world.is_garage_hub() {

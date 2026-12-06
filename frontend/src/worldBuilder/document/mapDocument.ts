@@ -1,3 +1,5 @@
+import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
+import {currentRidgePavement} from "../generation/westRidgePavement.ts";
 import type { PlanBounds } from "./planProjection.ts";
 export { planPoint, snapValue, type PlanBounds } from "./planProjection.ts";
 import { footprint, parseLayout, type WorldLayout } from "./layoutDocument.ts";
@@ -184,10 +186,22 @@ export function parseMapDocument(
   if (d.authored_layout !== undefined) parseLayout(d.authored_layout, d.map_id);
   return structuredClone({ ...d, roads, buildings }) as MapDocument;
 }
+/** Rebind a validated source without changing authored object IDs or geometry. */
+export function installedMapDocument(doc: MapDocument): MapDocument {
+  if (doc.map_id !== CLASSIC_FLEET_MAP) return doc;
+  const mapId = installedMapId(doc.map_id);
+  return { ...doc, map_id: mapId, ...(doc.authored_layout === undefined ? {} : {
+    authored_layout: { ...(doc.authored_layout as WorldLayout), map_id: mapId },
+  }) };
+}
+
 export function parseMapText(text: string, expectedMap?: string) {
   if (new TextEncoder().encode(text).length > MAX_JSON_BYTES)
     throw Error(`Map JSON exceeds ${MAX_JSON_BYTES / (1024 * 1024)} MiB`);
-  return parseMapDocument(JSON.parse(text), expectedMap);
+  const value = JSON.parse(text);
+  if (value?.map_id === CLASSIC_FLEET_MAP && expectedMap === installedMapId(CLASSIC_FLEET_MAP))
+    return installedMapDocument(parseMapDocument(value, CLASSIC_FLEET_MAP));
+  return parseMapDocument(value, expectedMap);
 }
 // Existing schema 2 records are Blender XYZ even though map metadata says Y-up.
 // Match the Rust conversion exactly once. Visual transforms are already runtime.
@@ -322,6 +336,7 @@ export function withLayoutMap(
   doc: MapDocument,
   layout: WorldLayout,
 ): MapDocument {
+  layout=currentRidgePavement(layout);
   const explicit = exportedSpawns(layout);
   const result = {
     ...doc,

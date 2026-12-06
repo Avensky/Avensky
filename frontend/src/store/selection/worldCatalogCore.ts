@@ -1,3 +1,8 @@
+export const CLASSIC_FLEET_MAP = "harbor_canal_fleet_classic";
+export function installedMapId(mapId: string): string {
+  return mapId === CLASSIC_FLEET_MAP ? "harbor_canal_fleet" : mapId;
+}
+
 /** Manifest normalization shared by the world picker and headless tests. */
 export type MapDefinition = {id:string;name:string;desc:string};
 // Zustand selectors must return the same reference while their source state
