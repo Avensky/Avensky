@@ -9,6 +9,7 @@ impl PhysicsWorld {
     pub(crate) fn flight_spawn_pose(
         &self,
         config: VehicleConfig,
+        exclude: Option<RigidBodyHandle>,
     ) -> Result<(f32, f32, f32, f32), String> {
         let map = self.active_map_definition().ok_or("No map selected")?;
         let layout = map
@@ -52,6 +53,8 @@ impl PhysicsWorld {
                     vector![x, config.spawn_height(top), z],
                     vector![0.0, yaw, 0.0],
                 );
+                let mut filter = QueryFilter::default().exclude_sensors().groups(vehicle_collision_groups(false));
+                if let Some(body) = exclude { filter = filter.exclude_rigid_body(body); }
                 let clear = self
                     .query_pipeline
                     .intersection_with_shape(
@@ -59,9 +62,7 @@ impl PhysicsWorld {
                         &self.colliders,
                         &pose,
                         &*shape,
-                        QueryFilter::default()
-                            .exclude_sensors()
-                            .groups(vehicle_collision_groups(false)),
+                        filter,
                     )
                     .is_none();
                 if !clear {

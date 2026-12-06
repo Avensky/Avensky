@@ -12,9 +12,12 @@ import {
   type SocialWorld,
 } from "../../store/social/socialStore";
 import type { SocialCommand } from "./types";
+import { availableFleet, currentStagingMarina } from "./stagingFleet";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { useGameStore } from "../../store/presentation/gameStore";
+import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 
-/** Joining reserves a slot and selects this world's authoritative map. Vehicle
- * selection remains the existing garage flow; no second spawn command owner. */
+/** Joining reserves a slot and selects the saved world's authoritative map. */
 export function WorldsPage({
   view,
   command,
@@ -68,7 +71,19 @@ export function WorldsPage({
     if (result) {
       setJoinPassword("");
       useSocialStore.setState({ entryCode: "" });
-      enterWorld(result);
+      if (!result.staging_marina) { enterWorld(result); return; }
+      const fleet = availableFleet();
+      const currentCraft = currentStagingMarina(view)?.id === result.world_id
+        ? useNetworkStore.getState().getMe()?.vehicle_id : undefined;
+      const first = fleet.find(craft => craft.id === currentCraft) ?? fleet.find(craft => craft.id === "stage-iolla") ?? fleet[0];
+      if (!first) { onStatus("The fleet models are unavailable in this release."); return; }
+      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id }, "Fleet ready");
+      if (launched) {
+        useAlphaStore.getState().chooseMode("sandbox");
+        useGameStore.setState({ camera: "DEFAULT" });
+        useRenderSettingsStore.getState().startSandbox(typeof result.map === "string" ? result.map : undefined);
+        useUIStore.getState().setScreen("sandbox");
+      }
     }
   };
   const create = async () => {
@@ -283,7 +298,7 @@ export function WorldsPage({
                     world.players >= world.max_players
                   }
                   onClick={() =>
-                    world.id === current?.id
+                    world.staging_marina ? void join(world) : world.id === current?.id
                       ? enterWorld({ map: world.map })
                       : world.mode
                         ? (useAlphaStore.getState().chooseMode(world.mode),
@@ -291,7 +306,7 @@ export function WorldsPage({
                         : void join(world)
                   }
                 >
-                  {world.id === current?.id
+                  {world.staging_marina ? "ENTER MARINA" : world.id === current?.id
                     ? "CONTINUE"
                     : world.mode
                       ? "OPEN LOBBY"
@@ -306,7 +321,7 @@ export function WorldsPage({
                     INVITE LINK
                   </button>
                 )}
-                {view.permissions?.game_master && !world.mode && world.listed && !world.locked && <>
+                {view.permissions?.game_master && !world.staging_marina && !world.mode && world.listed && !world.locked && <>
                   <button type="button" className="menu-control" aria-pressed={!!world.mode_approved}
                     onClick={() => void command("world_approve", {world_id: world.id, enabled: !world.mode_approved},
                       world.mode_approved ? "Removed from game modes" : "Approved for game modes")}>

@@ -15,6 +15,7 @@ mod hub_characters;
 
 fn server(active: usize, players: usize) -> Server {
     Server {
+        staging_marina_enabled: false,
         staff: Default::default(),
         operations: Mutex::new(()),
         accounts: None,
@@ -867,6 +868,64 @@ async fn a_staging_editor_map_draft_keeps_scenery_and_spawns_the_selected_test_v
         assert!(!room.physics.combat_allowed());
         assert!(room.physics.vehicles[&editor].config.motion != crate::vehicle_state::MotionClass::Ground);
     }
+    cleanup(s).await;
+}
+
+
+#[tokio::test]
+async fn staging_marina_is_saved_and_switches_all_craft_without_rejoining() {
+    let mut s = alpha_server();
+    s.ensure_staging_marina().await.unwrap();
+    assert!(!s.data.lock().await.worlds.values().any(World::is_staging_marina));
+    s.staging_marina_enabled = true;
+    s.ensure_staging_marina().await.unwrap();
+    s.ensure_staging_marina().await.unwrap();
+    let saved = SocialData::load(&s.path).unwrap();
+    let worlds: Vec<_> = saved.worlds.values().filter(|world| world.is_staging_marina()).collect();
+    assert_eq!(worlds.len(), 1);
+    let world = worlds[0].id;
+    assert!(saved.authored.documents[&world]["authored_layout"]["objects"].as_array().unwrap()
+        .iter().any(|piece| piece["id"] == "flight-test-runway"));
+    let (player, _, view) = client(&s, "Fleet Tester").await;
+    let worlds = serde_json::from_str::<Value>(view.borrow().as_ref().unwrap()).unwrap();
+    assert!(worlds["data"]["worlds"].as_array().unwrap().iter().any(|info| {
+        info["id"] == world && info["staging_marina"] == true && info["can_edit"] == false
+    }));
+    let unrelated = s.handle(&player, json!({"action":"world_create","name":STAGING_MARINA_NAME,"map":"harbor_loop","listed":true}))
+        .await.unwrap()["world_id"].as_u64().unwrap();
+    s.handle(&player, json!({"action":"world_join","world_id":unrelated})).await.unwrap();
+    assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":unrelated,"vehicle":"stage-iolla"})).await.is_err());
+    let joined = s.handle(&player, json!({"action":"world_join","world_id":world})).await.unwrap();
+    assert_eq!(joined["staging_marina"], true);
+    let room = s.runtime(&player).await.unwrap();
+    let profiles: Vec<Value> = serde_json::from_str(include_str!("../assets/staging-air-water-controls.json")).unwrap();
+    let mut first_handle = None;
+    for profile in profiles {
+        let craft = profile["id"].as_str().unwrap();
+        let result = s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":craft}))
+            .await.unwrap_or_else(|error| panic!("{craft}: {error}"));
+        assert_eq!(result["vehicle"], craft);
+        assert!(Arc::ptr_eq(&room, &s.runtime(&player).await.unwrap()));
+        let mut runtime = room.lock().await;
+        assert!(!runtime.physics.combat_allowed());
+        assert_eq!(runtime.game.room_id, world);
+        assert_eq!(runtime.game.entities[&player].vehicle_id.as_deref(), Some(craft));
+        let handle = runtime.physics.vehicles[&player].body;
+        assert_eq!(handle, *first_handle.get_or_insert(handle));
+        assert_eq!(*runtime.physics.bodies[handle].linvel(), rapier3d::prelude::Vector::zeros());
+        let expected_x = match profile["motion"].as_str().unwrap() {
+            "plane" => 1090.0,
+            "helicopter" => -450.0,
+            _ => 420.0,
+        };
+        assert_eq!(runtime.physics.bodies[handle].translation().x, expected_x);
+        runtime.physics.bodies[handle].set_linvel(rapier3d::prelude::Vector::repeat(5.0), true);
+    }
+    assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-van"})).await.is_err());
+    assert_eq!(room.lock().await.game.entities[&player].vehicle_id.as_deref(), Some("stage-celebrity-cruise"));
+    s.staging_marina_enabled = false;
+    assert!(s.handle(&player, json!({"action":"staging_fleet_select","world_id":world,"vehicle":"stage-iolla"})).await.is_err());
+    assert!(s.handle(&player, json!({"action":"world_join","world_id":world})).await.is_err());
     cleanup(s).await;
 }
 

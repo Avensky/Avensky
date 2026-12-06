@@ -8,6 +8,8 @@ The original plan was prepared on December 1. The December 2 update records the 
 
 ## Private World Builder flight and marina test
 
+Open **Social → Worlds → Harbor Flight & Marina → Enter Marina** on private staging to start at the marina berth. This server-saved world uses the same layout as the editor draft. Use **Pause → Fleet** to switch to any of the three planes, two helicopters, or eight boats and ships. The server moves the active craft to its launch point and keeps the player in the same session.
+
 Create **Harbor Flight & Marina** from **World Projects → Library**. It starts with the editable Harbor Loop, a runway, the helipad, and two marine berths. In an editor test session, open **Test → Test & Save**, choose a craft, and apply the draft. The server chooses a clear launch point on the map for the selected craft.
 
 Three planes share assisted runway takeoff and landing. The two helicopters share vertical lift and hover assist. The eight boats and ships use the existing displacement solver, with model-specific launch sizes and approximate hull dimensions. The Iolla sailboat uses the same assisted helm controls. All selected craft use the editor room's authoritative Rapier bodies and controls packet.

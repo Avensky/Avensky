@@ -32,6 +32,7 @@ import { VehiclePreview } from "./preview";
 import { MainMenu } from "./menus/MainMenu";
 import { ParkingMenu } from "./menus/ParkingMenu";
 import { PauseMenu } from "./menus/PauseMenu";
+import { StagingFleetPicker } from "./social/StagingFleetPicker";
 import { ModeLoadingScreen } from "./ModeLoadingScreen";
 import { SandboxSetup } from "./modes/sandbox/SandboxSetup";
 import { CockpitPanel } from "../ui/Cockpit/CockpitPanel";
@@ -200,6 +201,7 @@ export function GameUI() {
       {/* Menus */}
       {screen === "main" && <MainMenu />}
       {screen === "sandbox" && overlay === "pause" && <PauseMenu />}
+      {screen === "sandbox" && overlay === "staging_fleet" && <StagingFleetPicker />}
       {screen === "sandbox" && overlay === "parking" && <ParkingMenu />}
       {overlay === "debug_menu" && (
         <Suspense fallback={null}><DebugMenu /></Suspense>
