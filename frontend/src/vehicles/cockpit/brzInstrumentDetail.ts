@@ -17,8 +17,8 @@ function podGlass({ width, height }: CockpitRect) {
 // Present the very same texture canvas at display resolution when the 3D
 // buffer is undersampled. No extra scene pass, texture copy or hit target.
 function glass(face: Face, kind: keyof typeof instrumentGlassSize) {
-  const { canvas } = face;
-  const style = canvas.style;
+  let { canvas } = face;
+  let style = canvas.style;
   canvas.setAttribute("aria-hidden", "true");
   style.cssText = "position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;display:none";
   const size = instrumentGlassSize[kind];
@@ -35,6 +35,15 @@ function glass(face: Face, kind: keyof typeof instrumentGlassSize) {
       if (!parent || !panel?.visible || !panel.transform) {
         if (shown) { style.display = "none"; shown = false; }
         return;
+      }
+      if (canvas !== face.canvas) {
+        const next = face.canvas;
+        next.setAttribute("aria-hidden", "true");
+        next.style.cssText = style.cssText;
+        if (canvas.parentElement === parent) parent.replaceChild(next, canvas);
+        else canvas.remove();
+        canvas = next;
+        style = next.style;
       }
       if (canvas.parentElement !== parent) parent.appendChild(canvas);
       const gain = face.material.color.r;

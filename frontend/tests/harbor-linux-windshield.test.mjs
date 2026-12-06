@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareProductBuilds, compareWindshieldBuilds } from '../scripts/harbor-linux-windshield.mjs';
+import { compareProductBuilds, compareWindshieldBuilds, eighthCockpitFeedbackMs } from '../scripts/harbor-linux-windshield.mjs';
 
 const sha = n => n.toString(16).padStart(64, '0');
 const file = 'frontend/src/effects/DriverWindshield.tsx';
@@ -108,4 +108,47 @@ test('later changes to an existing forward helper can be compared without changi
   builds.candidate.inputs[file] = builds.baseline.inputs[file];
   builds.candidate.inputs[forward] = builds.baseline.inputs[forward];
   assert.equal(run().status, 'incomplete-comparison');
+});
+
+test('gauge comparison requires the actual gauge sources, the measured renderer and the original cockpit', () => {
+  const args = forwardFixture(), [builds, , runs] = args;
+  for (const path of [rear, layout]) builds.baseline.inputs[path] = builds.candidate.inputs[path];
+  builds.baseline.inputs[forward] = sha(123);
+  const cockpit = 'frontend/src/vehicles/cockpit/';
+  for (const name of ['BrzDriverCockpit.tsx', 'brzDisplayMaterial.ts', 'brzInstrumentDetail.ts', 'brzInstruments.ts', 'racingGauges.ts']) {
+    builds.baseline.inputs[cockpit + name] = sha(240);
+    builds.candidate.inputs[cockpit + name] = sha(241);
+  }
+  for (const name of ['nativeConsole.ts', 'nativeConsoleNavigation.ts']) {
+    builds.baseline.inputs[cockpit + name] = sha(242);
+    builds.candidate.inputs[cockpit + name] = sha(242);
+  }
+  const run = () => compareProductBuilds(...args, 'brz-gauges');
+  assert.equal(run().status, 'qualified-comparison');
+  assert.equal(run().changedInputs.length, 6);
+  runs['candidate-2'].needleVisibility[0] = false;
+  assert.equal(run().status, 'incomplete-comparison');
+  runs['candidate-2'].needleVisibility[0] = true;
+  builds.candidate.inputs[layout] = sha(333);
+  assert.equal(run().status, 'incomplete-comparison');
+  builds.candidate.inputs[layout] = builds.baseline.inputs[layout];
+  delete builds.baseline.inputs[cockpit + 'brzDisplayMaterial.ts'];
+  assert.equal(run().status, 'incomplete-comparison');
+});
+
+test('reports eighth-frame latency only for eight uniquely presented correct cockpit frames', () => {
+  const frames = Array.from({length: 8}, (_, i) => ({
+    render: 100 + i, seat: true, matched: true, ready: true, finished: true, originalNeedles: true,
+    presentation: {status: 'matched-browser-frame', frameId: 'frame-' + i, moveToBrowserPresentationMs: 500 + i * 200,
+      firstMoveMark: 'orbit:confirmed-respawn:snapshot', firstChangedFrameMark: 'orbit:confirmed-respawn:frame:' + (100 + i)},
+  }));
+  const first = {render: 100, frameId: 'frame-0', receiptToFeedbackMs: 500};
+  assert.equal(eighthCockpitFeedbackMs(frames, first), 1900);
+  assert.equal(eighthCockpitFeedbackMs(frames.slice(1), first), null);
+  assert.equal(eighthCockpitFeedbackMs(frames, {...first, receiptToFeedbackMs: 499}), null);
+  frames[3].originalNeedles = false;
+  assert.equal(eighthCockpitFeedbackMs(frames, first), null);
+  frames[3].originalNeedles = true;
+  frames[7].presentation.frameId = 'frame-6';
+  assert.equal(eighthCockpitFeedbackMs(frames, first), null);
 });

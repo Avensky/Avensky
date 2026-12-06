@@ -2,7 +2,8 @@ import {
   Float32BufferAttribute, Mesh, Vector3, type Object3D,
 } from "three";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
-import { brzDisplayMaterial } from "./brzDisplayMaterial";
+import { telemetryDisplay, type DisplayCapability } from "./brzDisplayMaterial";
+import type { Point } from "../../navigation/roadNavigation";
 import { instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
 import { racingGaugeReadings, type RacingGaugeHealth } from "./racingGauges";
 import type { NativeConsoleNavigationView } from "./nativeConsoleNavigation";
@@ -37,10 +38,31 @@ const WIDTH = 1024, HEIGHT = 480, CONTENT_HEIGHT = HEIGHT * .76;
 const SCREEN = { minX: -.0815363, maxX: .0682518, minY: .671834, maxY: .738714 } as const;
 const percentage = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
+function sameItems<T>(a: readonly T[], b: readonly T[], same: (left: T, right: T) => boolean) {
+  return a === b || (a.length === b.length && a.every((item, i) => same(item, b[i])));
+}
+function samePoint(a: Point | null, b: Point | null) {
+  return a === b || (a !== null && b !== null && a.x === b.x && a.z === b.z);
+}
+type ChartRect = Point & { hx: number; hz: number };
+function sameRect(a: ChartRect, b: ChartRect) {
+  return a.x === b.x && a.z === b.z && a.hx === b.hx && a.hz === b.hz;
+}
+// Immutable navigation snapshots can rebuild equivalent graph arrays on
+// reconnect. Compare the painter's ordered primitives only after the cheap
+// moving-marker, label, distance and route checks have succeeded.
+function sameNavigation(a: NativeConsoleNavigationView, b: NativeConsoleNavigationView) {
+  return a === b || (a.x === b.x && a.z === b.z && a.yaw === b.yaw && a.title === b.title && a.metres === b.metres &&
+    samePoint(a.destination, b.destination) && samePoint(a.objective, b.objective) &&
+    (a.route === b.route || (a.route !== null && b.route !== null && sameItems(a.route, b.route, samePoint))) &&
+    sameItems(a.roads, b.roads, sameRect) && sameItems(a.blocks, b.blocks, sameRect) &&
+    sameItems(a.lanes, b.lanes, (left, right) => left.mode === right.mode && samePoint(left.start, right.start) && samePoint(left.end, right.end)));
+}
+
 /** Bind only the authored head-unit screen (Mesh116's lower 36 vertices).
  * Its separate upper 12-vertex CD slot keeps the source material. UVs and input
  * corners derive from this actual screen, not a larger floating overlay plane. */
-export function prepareNativeConsole(root: Object3D) {
+export function prepareNativeConsole(root: Object3D, capability?: DisplayCapability) {
   const mesh = root.getObjectByName("Mesh116__Color_B05_1_0");
   if (!(mesh instanceof Mesh) || Array.isArray(mesh.material)) return;
   const sourceGeometry = mesh.geometry, sourceMaterial = mesh.material;
@@ -55,8 +77,9 @@ export function prepareNativeConsole(root: Object3D) {
       Math.abs(minY - SCREEN.minY) > .001 || Math.abs(maxY - SCREEN.maxY) > .001) return;
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH; canvas.height = HEIGHT;
-  const context = canvas.getContext("2d");
-  if (!context) return;
+  const initialContext = canvas.getContext("2d");
+  if (!initialContext) return;
+  let context = initialContext;
   const geometry = sourceGeometry.clone();
   const sourceUV = sourceGeometry.getAttribute("uv");
   const uv = new Float32Array(positions.count * 2);
@@ -78,7 +101,8 @@ export function prepareNativeConsole(root: Object3D) {
     }
   }
   geometry.addGroup(start, count - start, previousMaterial);
-  const { texture, material } = brzDisplayMaterial(canvas);
+  const display = telemetryDisplay(canvas, initialContext, capability);
+  const { material } = display;
   mesh.geometry = geometry; mesh.material = [sourceMaterial, material];
   mesh.userData.dynamic = true;
   root.updateWorldMatrix(true, true);
@@ -93,6 +117,8 @@ export function prepareNativeConsole(root: Object3D) {
   )));
   const screenCorners = [point(minX, maxY), point(maxX, maxY), point(minX, minY), point(maxX, minY)];
   let previous: readonly unknown[] | undefined;
+  let lastMap: { view: NativeConsoleNavigationView; units: "mph" | "kmh"; key: string } | undefined;
+  let revision = 0;
   let illumination = -1, disposed = false;
   function text(value: string, x: number, y: number, size: number, color = "#f3f7fa", maxWidth = WIDTH - 72) {
     context!.fillStyle = color; context!.font = `700 ${size}px system-ui, sans-serif`;
@@ -218,7 +244,7 @@ export function prepareNativeConsole(root: Object3D) {
   }
   return {
     screenCorners,
-    face: { canvas, material, corners: screenCorners },
+    face: { get canvas() { return display.canvas; }, material, corners: screenCorners },
     // Centers of the two round 16.6 mm controls on Mesh116_black1_0.
     tuneDial: root.worldToLocal(mesh.localToWorld(new Vector3(-.1001, .7271, -.4178))),
     volumeDial: root.worldToLocal(mesh.localToWorld(new Vector3(.0856, .7275, -.418))),
@@ -233,7 +259,12 @@ export function prepareNativeConsole(root: Object3D) {
       let car: { resources: { label: string; value: string; caption: string; color: string }[];
         engine: string; warning: boolean } | undefined;
       let key: readonly unknown[];
-      if (options.tab === "nav") key = ["nav", options.navigation?.revision, options.units ?? "mph"];
+      const view = options.navigation, units = options.units ?? "mph";
+      const waiting = options.tab === "nav" && (!view?.available || view.x === null || view.z === null);
+      const retain = !!capability?.()?.enabled;
+      if (options.tab === "nav") key = retain
+        ? waiting ? ["nav-waiting"] : ["nav", view, view?.revision, units]
+        : ["nav", view?.revision, units];
       else if (options.tab === "radio") {
         const radio = options.radio;
         const volume = Math.round(Math.max(0, Math.min(1, radio?.volume ?? 0)) * 100);
@@ -260,11 +291,24 @@ export function prepareNativeConsole(root: Object3D) {
       }
       if (previous?.length === key.length && key.every((value, index) => Object.is(value, previous?.[index]))) return;
       previous = key;
+      let paintKey: string;
+      if (retain && waiting) {
+        paintKey = "nav-waiting";
+      } else if (retain && options.tab === "nav" && view) {
+        paintKey = lastMap && lastMap.units === units && sameNavigation(lastMap.view, view)
+          ? lastMap.key : String(++revision);
+        lastMap = { view, units, key: paintKey };
+      } else {
+        lastMap = undefined;
+        paintKey = String(++revision);
+      }
+      const paint = display.paint(!waiting, paintKey);
+      if (!paint) return;
+      context = paint;
       context.fillStyle = "#080f15"; context.fillRect(0, 0, WIDTH, HEIGHT);
       if (options.tab === "nav") navigation(options.navigation, options.units ?? "mph");
       else if (radioLines && options.compactRadio) {
         compactRadioFace(radioLines, !!options.radio?.playing);
-        texture.needsUpdate = true;
         return;
       } else if (radioLines) radioFace(radioLines, options.rating);
       else if (car) {
@@ -283,7 +327,6 @@ export function prepareNativeConsole(root: Object3D) {
         text(tab.toUpperCase(), x + width / 2, CONTENT_HEIGHT + (HEIGHT - CONTENT_HEIGHT) / 2, 78,
           options.tab === tab ? "#051725" : "#effaff", width - 22);
       }
-      texture.needsUpdate = true;
     },
     dispose() {
       if (disposed) return;
@@ -291,8 +334,7 @@ export function prepareNativeConsole(root: Object3D) {
       mesh.geometry = sourceGeometry; mesh.material = sourceMaterial;
       if (sourceDynamic === undefined) delete mesh.userData.dynamic;
       else mesh.userData.dynamic = sourceDynamic;
-      geometry.dispose(); material.dispose(); texture.dispose();
-      canvas.width = canvas.height = 1;
+      geometry.dispose(); material.dispose(); display.dispose();
     },
   };
 }

@@ -46,6 +46,11 @@ test("live roads use measured opaque geometry until the visual LOD arrives", asy
       solid: true, parts: [], road };
     await root.configure({ frameloop: "never", size: { width: 844, height: 390, top: 0, left: 0 },
       gl: { render() {}, setSize() {}, setPixelRatio() {}, getPixelRatio: () => 1 } });
+    // The real scene reads the desktop pointer media query when mounting its model batches.
+    if (!globalThis.window) {
+      globalThis.window = { matchMedia: () => ({ matches: false }) };
+      t.after(() => { delete globalThis.window; });
+    }
     let store;
     async function render(props, placement = item) {
       await act(async () => { store = root.render(h(LayoutInstances, { objects: [placement], ...props })); });
