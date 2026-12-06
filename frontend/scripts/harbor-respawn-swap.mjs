@@ -43,7 +43,7 @@ export function summarizeContextActivation(events, gpu, startUs, endUs) {
 
 function unresolved(reason) { return { status: 'unresolved-swap', reason }; }
 
-export async function analyzeRespawnSwapTrace(tracePath, recovery) {
+export async function analyzeRespawnSwapTrace(tracePath, recovery, control) {
   const endpoint = recovery?.seatMirrorAndNeedleDom;
   const frame = recovery?.frames?.find(f => f.render === endpoint?.firstRender);
   if (recovery?.status !== 'captured' || endpoint?.status !== 'matched-first-qualifying-render' ||
@@ -52,6 +52,11 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
 
   const anchor = 'orbit:confirmed-respawn:snapshot';
   const trial = { label: 'confirmed-respawn', firstMoveMark: anchor, firstChangedFrameMark: frame.marker };
+  const marks = new Set([anchor, frame.marker]);
+  if (control) {
+    marks.add(control.trial.firstMoveMark);
+    marks.add(control.trial.firstChangedFrameMark);
+  }
   const events = [], pipelineEvents = [], animation = [], contexts = [], presentEvents = [];
   const driverCallsByThread = new Map();
   const raw = createReadStream(tracePath);
@@ -72,7 +77,7 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
       const retained = retainChangedFrameEvent(event);
       if (retained) pipelineEvents.push(retained);
       if (event.name === 'AnimationFrame' || event.name === 'AnimationFrame::Presentation' ||
-          (retained && (event.name === frame.marker || event.name === anchor))) animation.push(event);
+          (retained && marks.has(event.name))) animation.push(event);
     }
   } finally {
     lines.close();
@@ -80,31 +85,56 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery) {
     raw.destroy();
   }
 
+  const retained = { animation, pipelineEvents, events, contexts, presentEvents, driverCallsByThread };
+  const result = scoreSwap(retained, trial, frame.presentation, frame.pipeline, endpoint.firstFrameId, endpoint.snapshotToPresentationMs);
+  if (result.frameId) {
+    result.render = frame.render;
+    result.snapshotToFeedbackMs = frame.presentation.moveToBrowserPresentationMs;
+  }
+  // The final reference is a 16px 2D paint after the game document has been replaced.
+  // Score its own native swap so it cannot supply a missing gameplay observation.
+  if (control?.trial?.label === 'touch-empty-canvas' && control.trial.status === 'responded' &&
+      control.presentation?.frameId && control.presentation.frameId !== result.frameId) {
+    const ref = scoreSwap(retained, control.trial, control.presentation, control.pipeline,
+      control.presentation.frameId, control.presentation.moveToBrowserPresentationMs);
+    result.emptyCanvas = { status: ref.status, reason: ref.reason, frameId: ref.frameId ?? null,
+      sourceFrame: ref.sourceFrame ?? null,
+      renderToFeedbackMs: ref.frameId ? toMs(ref.feedbackUs - ref.renderUs) : null,
+      postToFinishMs: ref.postSubmit?.postToFinishMs ?? null,
+      readbackStatus: ref.postSubmit?.readback?.status ?? null,
+      driverCallsOnGpuThread: ref.postSubmit?.observedDriverCallsOnGpuThread ?? null,
+      readback: ref.postSubmit?.readback?.longestCall ?? null };
+  }
+  return result;
+}
+
+function scoreSwap(retained, trial, expectedPresentation, expected, expectedId, expectedFeedbackMs) {
+  const { animation, pipelineEvents, events, contexts, presentEvents, driverCallsByThread } = retained;
   // Rebuild the animation-frame and originating compositor identities directly
   // from the supplied trace. Similar intervals from a different run cannot qualify.
   const [presentation] = summarizeOrbitPresentation(animation, [trial]).cases;
   const [pipeline] = summarizeChangedFramePipeline(pipelineEvents, [presentation]).cases;
-  const expected = frame.pipeline, source = pipeline.originatingMainFrame;
-  if (presentation.status !== 'matched-browser-frame' || presentation.frameId !== endpoint.firstFrameId ||
-      presentation.frameId !== frame.presentation?.frameId || pipeline.frameId !== expected?.frameId ||
+  const source = pipeline.originatingMainFrame;
+  if (presentation.status !== 'matched-browser-frame' || presentation.frameId !== expectedId ||
+      presentation.frameId !== expectedPresentation?.frameId || pipeline.frameId !== expected?.frameId ||
       pipeline.status !== 'matched-pipeline' || !pipeline.complete || pipeline.animationFramesSharingFeedback !== 1 ||
       source?.status !== 'matched-originating-main-frame' || !Number.isSafeInteger(source.sourceFrameNumber) ||
       source.sourceFrameNumber !== expected?.originatingMainFrame?.sourceFrameNumber ||
       source.sourceId !== expected.originatingMainFrame.sourceId || source.sequenceNumber !== expected.originatingMainFrame.sequenceNumber ||
       pipeline.sourceId !== expected.sourceId || pipeline.sequenceNumber !== expected.sequenceNumber ||
-      presentation.moveToBrowserPresentationMs !== endpoint.snapshotToPresentationMs ||
-      presentation.moveToRenderMarkMs !== frame.presentation.moveToRenderMarkMs ||
+      presentation.moveToBrowserPresentationMs !== expectedFeedbackMs ||
+      presentation.moveToRenderMarkMs !== expectedPresentation.moveToRenderMarkMs ||
       Object.entries(pipeline.intervalsMs).some(([key, value]) => expected.intervalsMs?.[key] !== value))
     return unresolved('The capture and game report do not identify the same presented scene and compositor frame.');
 
-  const render = animation.find(e => e.name === frame.marker);
+  const render = animation.find(e => e.name === trial.firstChangedFrameMark);
   const i = pipeline.intervalsMs;
   const receiveUs = render.ts + us(i.renderToSubmit) + us(i.submitToReceive);
   const drawUs = receiveUs + us(i.receiveToStartDraw);
   const feedbackUs = drawUs + us(i.startDrawToFeedback);
   const identity = { frameId: presentation.frameId, sourceFrame: source.sourceFrameNumber, renderUs: render.ts, receiveUs, drawUs, feedbackUs };
   const swap = resolveHarborSwapDependency(events, identity);
-  const result = { ...swap, render: frame.render, ...identity, snapshotToFeedbackMs: presentation.moveToBrowserPresentationMs,
+  const result = { ...swap, ...identity,
     drawToFeedbackMs: i.startDrawToFeedback };
   if (swap.status === 'matched-swap') {
     result.postSubmit = summarizeHarborPresentGl(presentEvents, swap, feedbackUs);
