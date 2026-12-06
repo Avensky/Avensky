@@ -95,7 +95,7 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   // Other interiors keep their existing pose until their real steering meshes
   // use this same presentation angle too.
   const steering = cabin.model === "brz" ? prepareDriverSteeringPose(root, parent, station) : undefined;
-  const wardrobe = steering ? cockpitWardrobe(root) : undefined;
+  const wardrobe = steering ? cockpitWardrobe(root, cabin.model) : undefined;
   const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
   let shift: ReturnType<typeof createDriverShift> | undefined;
   let pedals: ReturnType<typeof prepareDriverPedals>;

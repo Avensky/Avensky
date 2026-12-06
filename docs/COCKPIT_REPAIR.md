@@ -438,6 +438,19 @@ the final arm pose, and each cuff keeps its original arm ownership when hands
 approach one another. The shader cannot switch a sleeve to whichever wrist
 happens to be nearer.
 
+In the BRZ, Vesper’s stock skirt and lining follow the raised knees on
+either side of the low rim. The door-side fold gives the left foot room
+to clear the clutch. The center stays low and the console-side fold keeps
+its original width. Both layers use the existing seated cloth shader.
+Other skirts, shoes and the standing outfit keep their original fit.
+
+The installed test in `frontend/tests/brz-gauge-clearance.test.mjs` checks
+the upper calf rings from the driver’s eye and the handbrake close-up.
+It samples the unraised wheel, default driving position and both trim
+limits during throttle, handbrake, braking and clutch travel. The flat
+fold exposes both calves in the control case. The fitted layers cover
+the sampled skin while leaving the gauge and radio sight lines clear.
+
 With the right hand on the knob, the left palm follows the first 22.5 degrees
 of wheel rotation. As the arm approaches its reach limit, the wrist rolls
 and the rim slides under the palm. Reversing the turn retraces that path.

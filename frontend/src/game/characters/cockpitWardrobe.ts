@@ -1,9 +1,12 @@
 import { Matrix4, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, Vector4, type Object3D } from "three";
+import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 type Cloth = {
   mesh: Mesh;
+  skirtLayer: number;
   uniforms: {
     garageLap: { value: number };
+    garageSkirtLayer: { value: number };
     garageSill: { value: number };
     garageSleeve: { value: number };
     garageLeftElbow: { value: Vector3 };
@@ -51,7 +54,7 @@ function sleeveOwnership(mesh: Mesh) {
 }
 
 /** Drape the seated skirt after skinning so its folds clear the real rim. */
-export function cockpitWardrobe(driver: Object3D) {
+export function cockpitWardrobe(driver: Object3D, vehicle?: VehicleModelId) {
   let cloth = wardrobes.get(driver);
   if (!cloth) {
     cloth = [];
@@ -76,6 +79,7 @@ export function cockpitWardrobe(driver: Object3D) {
         const bind = new Matrix4().copy(driver.matrixWorld).invert().multiply(mesh.matrixWorld).elements;
         const ownership = sleeveOwnership(mesh);
         const uniforms = {
+          garageSkirtLayer: { value: 0 },
           garageLap: { value: 0 }, garageSill: { value: 0 },
           garageSleeve: { value: sleeve ? 1 : 0 },
           garageLeftElbow: { value: new Vector3() }, garageLeftWrist: { value: new Vector3() },
@@ -93,6 +97,7 @@ export function cockpitWardrobe(driver: Object3D) {
           Object.assign(shader.uniforms, uniforms);
           shader.vertexShader = `
             uniform float garageLap;
+            uniform float garageSkirtLayer;
             uniform float garageSill;
             uniform float garageSleeve;
             uniform vec3 garageLeftElbow;
@@ -143,18 +148,33 @@ export function cockpitWardrobe(driver: Object3D) {
                 // Keep it below the rim all the way into the footwell.
                 float drape = garageLap * smoothstep(-0.43, -0.20, delta.z);
                 float ceiling = garageRim.y - garageRadius - 0.035;
-                lap.y = mix(lap.y, min(lap.y, ceiling), drape);
-                // Fold the loose sides toward the knees, clear of the console.
                 float width = garageRadius + 0.025;
-                lap.x = mix(lap.x, garageRim.x + clamp(delta.x, -width, width), drape * 0.9);
+                float doorWidth = width;
+                if (garageSkirtLayer > 0.0) {
+                  // The brake and clutch lift the knees either side of the
+                  // low rim. Keep the center low and leave the console clear.
+                  float knees = smoothstep(-0.17, -0.075, delta.z) * (1.0 - smoothstep(0.105, 0.20, delta.z));
+                  float height = 0.510 + 0.038 * smoothstep(0.022, 0.092, abs(delta.x))
+                    + 0.018 * smoothstep(0.062, 0.137, delta.x);
+                  ceiling += knees * max(0.0, height - ceiling);
+                  // Make room on the door side as the left shoe clears the clutch.
+                  doorWidth = mix(width, 0.237, knees);
+                  // Preserve a little height between folds so the panels
+                  // and lining never flatten onto the same depth.
+                  float fold = max(0.0, lap.y - ceiling);
+                  ceiling += 0.006 * fold / (0.15 + fold) - (garageSkirtLayer - 1.0) * 0.006;
+                }
+                lap.y = mix(lap.y, min(lap.y, ceiling), drape);
+                lap.x = mix(lap.x, garageRim.x + clamp(delta.x, -width, doorWidth), drape * 0.9);
               }
               transformed = (garageToCloth * vec4(lap, 1.0)).xyz;
             }
           `);
         };
-        material.customProgramCacheKey = () => key + "|garage-seated-drape-v6|" + ownership;
+        material.customProgramCacheKey = () => key + "|garage-seated-drape-v7|" + ownership;
         material.needsUpdate = true;
-        cloth!.push({ mesh, uniforms });
+        const skirtLayer = mesh.name === "CLOTH_BOTTOM_SKIRT" ? 1 : mesh.name === "CLOTH_UNDER_UNDERSKIRT" ? 2 : 0;
+        cloth!.push({ mesh, uniforms, skirtLayer });
       }
     });
     wardrobes.set(driver, cloth);
@@ -176,13 +196,14 @@ export function cockpitWardrobe(driver: Object3D) {
       setSeatedDress(amount);
       car.updateWorldMatrix(true, false);
       inverse.copy(car.matrixWorld).invert();
-      for (const { mesh, uniforms } of cloth) {
+      for (const { mesh, uniforms, skirtLayer } of cloth) {
         mesh.updateWorldMatrix(true, false);
         uniforms.garageToCar.value.multiplyMatrices(inverse, mesh.matrixWorld);
         uniforms.garageToCloth.value.copy(uniforms.garageToCar.value).invert();
         uniforms.garageRim.value.copy(rim);
         uniforms.garageRadius.value = radius;
         uniforms.garageLap.value = amount;
+        uniforms.garageSkirtLayer.value = vehicle === "brz" ? skirtLayer : 0;
         uniforms.garageSill.value = Math.min(1, windowRest * 2);
         if (uniforms.garageSleeve.value && leftElbow && leftWrist && rightElbow && rightWrist) {
           car.worldToLocal(leftElbow.getWorldPosition(uniforms.garageLeftElbow.value));
