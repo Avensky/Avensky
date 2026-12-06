@@ -7,13 +7,16 @@ export function artTransaction<T>(
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction("kits", mode);
-      tx.onabort = () => reject(tx.error);
+      let tx: IDBTransaction | undefined;
       try {
+        tx = db.transaction("kits", mode);
+        tx.onabort = () => reject(tx?.error);
         const result = work(tx.objectStore("kits"));
-        tx.oncomplete = () => resolve(result());
+        tx.oncomplete = () => {
+          try { resolve(result()); } catch (error) { reject(error); }
+        };
       } catch (error) {
-        tx.abort();
+        tx?.abort();
         reject(error);
       } finally { db.close(); }
     };
