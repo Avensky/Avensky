@@ -157,14 +157,37 @@ function comparePair(runs, mode, i, qualified) {
     readback: [control?.native?.readback.status ?? null, alternative?.native?.readback.status ?? null] };
 }
 
+// A complete experiment can reject the optional compositor for losing a later HUD frame.
+// The individual replay remains unqualified and cannot supply a paired speed difference.
+function laterSoftwareNeedleLoss(r) {
+  const required = ['fullReplay', 'fullLinuxChromium', 'launchMode', 'mappedX11', 'surface', 'source',
+    'swiftshader', 'compositor', 'workload', 'firstPresentedCockpit'];
+  const f = r?.firstFrame, needles = r?.needleVisibility;
+  if (r?.mode !== 'software' || r.status !== 'unqualified' || r.checks?.eightNeedles !== false ||
+      !required.every(key => r.checks[key] === true) || Object.entries(r.checks).some(([k, v]) => k !== 'eightNeedles' && v !== true) ||
+      !digest(r.capture?.sha256) || r.capture.complete !== true || r.capture.dataLossOccurred !== false ||
+      !positive(r.capture.eventCount) || !positive(r.capture.bytes) ||
+      !f?.frameId || !Number.isSafeInteger(f.sourceFrame) || !Number.isSafeInteger(f.render) ||
+      duration(f.receiptToFeedbackMs) === null || duration(f.receiptToRenderMs) === null ||
+      !Array.isArray(needles) || needles.length !== 8 || needles[0] !== true || !needles.every(v => typeof v === 'boolean')) return null;
+  const missingOnRenders = needles.flatMap((visible, i) => visible ? [] : [f.render + i]);
+  return missingOnRenders.length ? { firstCorrectRender: f.render, missingOnRenders } : null;
+}
+
 export function compareLinuxDisplays(runs, head) {
-  const control = runs['headless-1'], errors = [], invalid = new Set(), traces = new Map();
+  const control = runs['headless-1'], errors = [], invalid = new Set(), traces = new Map(), rejectedSoftware = {};
   const reject = (arm, reason) => { invalid.add(arm); errors.push(arm + ': ' + reason); };
   for (const arm of arms) {
     const r = runs[arm], mode = arm.split('-')[0];
-    if (r?.head !== head || r?.mode !== mode || !['qualified-native-swap', 'qualified-presentation'].includes(r?.status) ||
-        !r?.checks || !Object.values(r.checks).length || !Object.values(r.checks).every(v => v === true)) {
+    const hudLoss = mode === 'software' ? laterSoftwareNeedleLoss(r) : null;
+    const qualified = ['qualified-native-swap', 'qualified-presentation'].includes(r?.status) &&
+      r.checks?.firstPresentedCockpit === true && r.checks.eightNeedles === true && Object.values(r.checks).every(v => v === true);
+    if (r?.head !== head || r?.mode !== mode || (!qualified && !hudLoss)) {
       reject(arm, 'missing or unqualified replay'); continue;
+    }
+    if (hudLoss) {
+      invalid.add(arm);
+      rejectedSoftware[arm] = hudLoss;
     }
     const trace = r.capture?.sha256;
     if (!digest(trace)) reject(arm, 'missing capture digest');
@@ -173,8 +196,10 @@ export function compareLinuxDisplays(runs, head) {
       reject(traces.get(trace), 'capture reused in ' + arm);
     } else traces.set(trace, arm);
     if (control && !same(sharedInputs(r), sharedInputs(control))) reject(arm, 'shared browser, workload, game or viewport differs');
+    if (mode === 'software' && control && (!same(r.display?.window, control.display?.window) || !same(r.display?.screen, control.display?.screen)))
+      reject(arm, 'software compositor changed the headless window or screen');
   }
-  const qualified = !errors.length, comparisons = {};
+  const comparisons = {};
   for (const mode of modes.slice(1)) {
     const comparable = ![mode + '-1', mode + '-2', 'headless-1', 'headless-2'].some(arm => invalid.has(arm));
     const pairs = [1, 2].map(i => comparePair(runs, mode, i, comparable));
@@ -186,7 +211,9 @@ export function compareLinuxDisplays(runs, head) {
     }
     comparisons[mode] = { comparable, pairs, readbackComparison };
   }
-  return { status: qualified ? 'qualified-comparison' : 'incomplete-comparison', head, errors, comparisons,
+  const status = errors.length ? 'incomplete-comparison' : Object.keys(rejectedSoftware).length
+    ? 'rejected-software-configuration' : 'qualified-comparison';
+  return { status, head, errors, rejectedSoftware, comparisons,
     surfaces: Object.fromEntries(arms.map(arm => [arm, runs[arm]?.display ? geometry(runs[arm]) : null])),
     scope: 'Matched content viewport and game drawing buffer. Browser outer bounds can differ by display mode. Native glReadPixels arguments and output dimensions are unavailable.' };
 }
@@ -210,8 +237,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else throw Error('Expected receipt or compare');
   await writeFile(target, JSON.stringify(receipt, null, 2) + '\n');
   console.log(receipt.status);
-  if (!receipt.status.startsWith('qualified-')) {
+  if (action === 'compare' && receipt.status === 'rejected-software-configuration') {
+    console.log(JSON.stringify(receipt.rejectedSoftware));
+  } else if (!receipt.status.startsWith('qualified-')) {
     console.error(receipt.errors ?? Object.keys(receipt.checks).filter(key => !receipt.checks[key]));
-    process.exitCode = 1;
+    process.exitCode = action === 'receipt' && laterSoftwareNeedleLoss(receipt) ? 2 : 1;
   }
 }

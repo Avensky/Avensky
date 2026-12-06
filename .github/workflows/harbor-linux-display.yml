@@ -133,7 +133,11 @@ jobs:
           mkdir -p "$root"
           result=0
           for arm in headless-1 x11-1 software-1 software-2 x11-2 headless-2; do
-            node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || result=1
+            # Code 2 preserves a measured HUD loss. Only the comparison can accept this
+            # experimental outcome after verifying all four controls and both software runs.
+            node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
+              if [[ "$?" != 2 ]]; then result=1; fi
+            }
           done
           node frontend/scripts/harbor-linux-display.mjs compare "$root" "$AUDIT_HEAD" || result=1
           exit "$result"

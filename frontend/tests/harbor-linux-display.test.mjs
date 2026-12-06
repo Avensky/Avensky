@@ -157,3 +157,42 @@ test('independent pairs survive a blocked software arm and the separately identi
   assert.equal(c.comparisons.x11.pairs[0].emptyCanvas.control.longestReadWallMs, .8);
   assert.equal(c.comparisons.x11.pairs[0].alternativeMinusHeadlessMs.receiptToFeedbackMs, 20);
 });
+
+test('records a rejected compositor when only a later software HUD frame loses the needles', () => {
+  const runs = samples((r, t, arm) => {
+    if (arm === 'software-2') r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false;
+  });
+  assert.equal(runs['software-2'].status, 'unqualified');
+  const c = compareLinuxDisplays(runs, head);
+  assert.equal(c.status, 'rejected-software-configuration');
+  assert.deepEqual(c.rejectedSoftware['software-2'], { firstCorrectRender: 10, missingOnRenders: [14] });
+  assert.equal(c.comparisons.software.comparable, false);
+  assert.equal(c.comparisons.software.pairs[0].alternativeMinusHeadlessMs.receiptToFeedbackMs, null);
+  assert.equal(c.comparisons.x11.comparable, true);
+});
+
+test('any missing first-frame proof, broken control, mismatched input or incomplete capture still fails the experiment', () => {
+  for (const change of [
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].seat = false; },
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].mirror = false; },
+    (r, t) => { r.deathAudit.originalHudRespawn.frames[0].originalNeedles = false; },
+    (r, t) => { r.environment.linuxDisplay.page.visible = false; },
+    (r, t) => { r.environment.linuxDisplay.window.width++; },
+    (r, t) => { r.deathAudit.respawnSwapTrace.capture.dataLossOccurred = true; },
+    (r, t) => { r.deathAudit.respawnSwapTrace.capture.sha256 = '46'.padStart(64, '0'); }, // x11-1
+    (r, t) => { r.source.build.bundleReceiptSha256 = 'f'.repeat(64); },
+    (r, t) => { delete r.deathAudit.originalHudRespawn.frames[7].originalNeedles; },
+  ]) {
+    const runs = samples((r, t, arm) => {
+      if (arm === 'software-2') { r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false; change(r, t); }
+    });
+    assert.equal(compareLinuxDisplays(runs, head).status, 'incomplete-comparison');
+  }
+  for (const broken of ['headless-1', 'x11-1', 'software-1']) {
+    const runs = samples((r, t, arm) => {
+      if (arm === 'software-2') r.deathAudit.originalHudRespawn.frames[4].originalNeedles = false;
+      if (arm === broken) r.environment.linuxDisplay.page.visible = false;
+    });
+    assert.equal(compareLinuxDisplays(runs, head).status, 'incomplete-comparison');
+  }
+});
