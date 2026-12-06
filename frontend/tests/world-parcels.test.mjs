@@ -287,7 +287,10 @@ test("Street detail is repeatable, bounded and uses cheaper tree geometry at dis
   assert.ok(tile.some((x,i)=>i%4===2 && x>100));
   const near=streetTree(),far=streetTree(true);
   assert.ok(far.index.count<near.index.count/10);
-  for(const geo of [near,far]){
+  const birch=streetTree(true,23),maple=streetTree(true,57);
+  assert.notDeepEqual(birch.attributes.position.array,maple.attributes.position.array);
+  for(const species of [birch,maple])assert.ok(species.index.count<near.index.count/10);
+  for(const geo of [near,far,birch,maple]){
     geo.computeBoundingBox();
     assert.ok(geo.boundingBox.min.y>=0 && geo.boundingBox.max.y<=1.001);
     for(const a of Object.values(geo.attributes))assert.ok(a.array.every(Number.isFinite));
