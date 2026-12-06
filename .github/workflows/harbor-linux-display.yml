@@ -2,6 +2,11 @@ name: Harbor Linux respawn display comparison
 
 on:
   workflow_dispatch:
+    inputs:
+      include_software_compositor:
+        description: Include two experimental software-compositor runs and record any lost original gauges
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/harbor-linux-display.yml'
@@ -24,6 +29,8 @@ jobs:
       AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       GIT_LFS_SKIP_SMUDGE: '1'
       RAYON_NUM_THREADS: '2'
+      DISPLAY_ARMS: ${{ inputs.include_software_compositor && 'headless-1 x11-1 software-1 software-2 x11-2 headless-2' || 'headless-1 x11-1 x11-2 headless-2' }}
+      DISPLAY_COMPARISON: ${{ inputs.include_software_compositor && 'compare' || 'compare-controls' }}
       XVFB_ARGS: '-screen 0 1280x720x24 -dpi 96 -nolisten tcp'
     steps:
       - name: Select the Harbor BRZ, villager and road LODs
@@ -100,7 +107,7 @@ jobs:
           } finally { await server.close(); }
           NODE
 
-      - name: Run six fresh browsers against the same verified build
+      - name: Run the selected display trials against the same verified build
         run: |
           root="$RUNNER_TEMP/harbor-linux-display"
           runner=(
@@ -110,7 +117,8 @@ jobs:
           )
           "${runner[@]}" --build-only --output "$root/build"
           result=0
-          for arm in headless-1 x11-1 software-1 software-2 x11-2 headless-2; do
+          read -ra arms <<< "$DISPLAY_ARMS"
+          for arm in "${arms[@]}"; do
             mode=${arm%-*}
             output="$root/runs/$arm"
             mkdir -p "$output"
@@ -132,14 +140,15 @@ jobs:
           root="$RUNNER_TEMP/harbor-linux-display"
           mkdir -p "$root"
           result=0
-          for arm in headless-1 x11-1 software-1 software-2 x11-2 headless-2; do
+          read -ra arms <<< "$DISPLAY_ARMS"
+          for arm in "${arms[@]}"; do
             # Code 2 preserves a measured HUD loss. Only the comparison can accept this
             # experimental outcome after verifying all four controls and both software runs.
             node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
               if [[ "$?" != 2 ]]; then result=1; fi
             }
           done
-          node frontend/scripts/harbor-linux-display.mjs compare "$root" "$AUDIT_HEAD" || result=1
+          node frontend/scripts/harbor-linux-display.mjs "$DISPLAY_COMPARISON" "$root" "$AUDIT_HEAD" || result=1
           exit "$result"
 
       - name: Preserve only compact display receipts and comparison

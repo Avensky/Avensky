@@ -196,3 +196,20 @@ test('any missing first-frame proof, broken control, mismatched input or incompl
     assert.equal(compareLinuxDisplays(runs, head).status, 'incomplete-comparison');
   }
 });
+
+test('the four-control check requires both headless and both mapped X11 trials; the explicit six-run mode still requires software', () => {
+  const runs = samples();
+  delete runs['software-1']; delete runs['software-2'];
+  const c = compareLinuxDisplays(runs, head, false);
+  assert.equal(c.status, 'qualified-comparison');
+  assert.deepEqual(c.arms, ['headless-1','x11-1','x11-2','headless-2']);
+  assert.equal(c.comparisons.software, undefined);
+  assert.equal(c.comparisons.x11.pairs.length, 2);
+  assert.equal(compareLinuxDisplays(runs, head, true).status, 'incomplete-comparison');
+  for (const arm of c.arms) {
+    const missing = { ...runs }; delete missing[arm];
+    assert.equal(compareLinuxDisplays(missing, head, false).status, 'incomplete-comparison');
+    const hud = structuredClone(runs); hud[arm].checks.eightNeedles = false; hud[arm].status = 'unqualified';
+    assert.equal(compareLinuxDisplays(hud, head, false).status, 'incomplete-comparison');
+  }
+});

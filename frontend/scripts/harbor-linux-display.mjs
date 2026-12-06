@@ -174,10 +174,12 @@ function laterSoftwareNeedleLoss(r) {
   return missingOnRenders.length ? { firstCorrectRender: f.render, missingOnRenders } : null;
 }
 
-export function compareLinuxDisplays(runs, head) {
+export function compareLinuxDisplays(runs, head, includeSoftware = true) {
+  const selectedArms = includeSoftware ? arms : arms.filter(arm => !arm.startsWith('software-'));
+  const comparedModes = includeSoftware ? ['x11', 'software'] : ['x11'];
   const control = runs['headless-1'], errors = [], invalid = new Set(), traces = new Map(), rejectedSoftware = {};
   const reject = (arm, reason) => { invalid.add(arm); errors.push(arm + ': ' + reason); };
-  for (const arm of arms) {
+  for (const arm of selectedArms) {
     const r = runs[arm], mode = arm.split('-')[0];
     const hudLoss = mode === 'software' ? laterSoftwareNeedleLoss(r) : null;
     const qualified = ['qualified-native-swap', 'qualified-presentation'].includes(r?.status) &&
@@ -200,7 +202,7 @@ export function compareLinuxDisplays(runs, head) {
       reject(arm, 'software compositor changed the headless window or screen');
   }
   const comparisons = {};
-  for (const mode of modes.slice(1)) {
+  for (const mode of comparedModes) {
     const comparable = ![mode + '-1', mode + '-2', 'headless-1', 'headless-2'].some(arm => invalid.has(arm));
     const pairs = [1, 2].map(i => comparePair(runs, mode, i, comparable));
     let readbackComparison = 'unresolved';
@@ -213,8 +215,8 @@ export function compareLinuxDisplays(runs, head) {
   }
   const status = errors.length ? 'incomplete-comparison' : Object.keys(rejectedSoftware).length
     ? 'rejected-software-configuration' : 'qualified-comparison';
-  return { status, head, errors, rejectedSoftware, comparisons,
-    surfaces: Object.fromEntries(arms.map(arm => [arm, runs[arm]?.display ? geometry(runs[arm]) : null])),
+  return { status, head, arms: selectedArms, errors, rejectedSoftware, comparisons,
+    surfaces: Object.fromEntries(selectedArms.map(arm => [arm, runs[arm]?.display ? geometry(runs[arm]) : null])),
     scope: 'Matched content viewport and game drawing buffer. Browser outer bounds can differ by display mode. Native glReadPixels arguments and output dimensions are unavailable.' };
 }
 
@@ -230,10 +232,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     target = arg;
     const [report, touch] = await Promise.all(['report.json', 'touch-orbit.json'].map(file => optionalJson(join(root, file))));
     receipt = linuxDisplayReceipt(report, touch, head, mode);
-  } else if (action === 'compare') {
+  } else if (action === 'compare' || action === 'compare-controls') {
     target = join(root, 'comparison.json');
     const entries = await Promise.all(arms.map(async arm => [arm, await optionalJson(join(root, arm + '.json'))]));
-    receipt = compareLinuxDisplays(Object.fromEntries(entries), arg);
+    receipt = compareLinuxDisplays(Object.fromEntries(entries), arg, action === 'compare');
   } else throw Error('Expected receipt or compare');
   await writeFile(target, JSON.stringify(receipt, null, 2) + '\n');
   console.log(receipt.status);
