@@ -47,6 +47,11 @@ function sameItems<T>(a: readonly T[], b: readonly T[], same: (left: T, right: T
 function samePoint(a: Point | null, b: Point | null) {
   return a === b || (a !== null && b !== null && a.x === b.x && a.z === b.z);
 }
+const copyPoint = (point: Point | null) => point && { x: point.x, z: point.z };
+type PaintedNavigation = {
+  view: NativeConsoleNavigationView; revision: number; units: "mph" | "kmh"; key: string;
+  destination: Point | null; objective: Point | null;
+};
 type ChartRect = Point & { hx: number; hz: number };
 function sameRect(a: ChartRect, b: ChartRect) {
   return a.x === b.x && a.z === b.z && a.hx === b.hx && a.hz === b.hz;
@@ -54,12 +59,13 @@ function sameRect(a: ChartRect, b: ChartRect) {
 // Immutable navigation snapshots can rebuild equivalent graph arrays on
 // reconnect. Compare the painter's ordered primitives only after the cheap
 // moving-marker, label, distance and route checks have succeeded.
-function sameNavigation(a: NativeConsoleNavigationView, b: NativeConsoleNavigationView) {
-  return a === b || (a.x === b.x && a.z === b.z && a.yaw === b.yaw && a.title === b.title && a.metres === b.metres &&
-    samePoint(a.destination, b.destination) && samePoint(a.objective, b.objective) &&
+function sameNavigation(previous: PaintedNavigation, b: NativeConsoleNavigationView) {
+  const a = previous.view;
+  return a.x === b.x && a.z === b.z && a.yaw === b.yaw && a.title === b.title && a.metres === b.metres &&
+    samePoint(previous.destination, b.destination) && samePoint(previous.objective, b.objective) &&
     (a.route === b.route || (a.route !== null && b.route !== null && sameItems(a.route, b.route, samePoint))) &&
     sameItems(a.roads, b.roads, sameRect) && sameItems(a.blocks, b.blocks, sameRect) &&
-    sameItems(a.lanes, b.lanes, (left, right) => left.mode === right.mode && samePoint(left.start, right.start) && samePoint(left.end, right.end)));
+    sameItems(a.lanes, b.lanes, (left, right) => left.mode === right.mode && samePoint(left.start, right.start) && samePoint(left.end, right.end));
 }
 
 /** Bind only the authored head-unit screen (Mesh116's lower 36 vertices).
@@ -120,7 +126,7 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
   )));
   const screenCorners = [point(minX, maxY), point(maxX, maxY), point(minX, minY), point(maxX, minY)];
   let previous: readonly unknown[] | undefined;
-  let lastMap: { view: NativeConsoleNavigationView; revision: number; units: "mph" | "kmh"; key: string } | undefined;
+  let lastMap: PaintedNavigation | undefined;
   let revision = 0;
   let illumination = -1, disposed = false;
   function text(value: string, x: number, y: number, size: number, color = "#f3f7fa", maxWidth = WIDTH - 72) {
@@ -298,9 +304,12 @@ export function prepareNativeConsole(root: Object3D, capability?: DisplayCapabil
       if (retain && waiting) {
         paintKey = "nav-waiting";
       } else if (retain && options.tab === "nav" && view) {
-        paintKey = lastMap && lastMap.units === units && lastMap.revision === lastMap.view.revision && sameNavigation(lastMap.view, view)
+        paintKey = lastMap && lastMap.units === units && lastMap.revision === lastMap.view.revision && sameNavigation(lastMap, view)
           ? lastMap.key : String(++revision);
-        lastMap = { view, revision: view.revision, units, key: paintKey };
+        // Destinations can be resubmitted by reference after their coordinates
+        // change. Remember the marker positions that actually reached the canvas.
+        lastMap = { view, revision: view.revision, units, key: paintKey,
+          destination: copyPoint(view.destination), objective: copyPoint(view.objective) };
       } else {
         lastMap = undefined;
         paintKey = String(++revision);

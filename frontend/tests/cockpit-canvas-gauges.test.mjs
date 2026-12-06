@@ -819,6 +819,33 @@ test("each changed NAV drawing input repaints a retained view, including changed
   rig.dispose();
 });
 
+test("resubmitted GPS and mission markers are compared with their previously painted coordinates", t => {
+  canvasDocument(t);
+  const fixture = nativeScreen(), device = {enabled: true, release: new Set()};
+  const rig = prepareNativeConsole(fixture.root, () => device), sampler = createNativeConsoleNavigation();
+  const map = {map_id: "city", collider_chunks: []}, pose = {x: 0, y: 0, z: 0, yaw: 0};
+  const destination = {x: 11, z: 12}, mission = {title: "Pickup", objective: "Drive", target: {x: 6, z: 7}};
+  const sample = () => sampler.sample(map, pose, destination, mission);
+  const show = navigation => rig.update(live(), {...consoleOptions, tab: "nav", navigation});
+  const first = sample();
+  assert.equal(first.route, null);
+  show(first);
+  const resident = rig.face.material.map;
+  for (const marker of [destination, mission.target]) {
+    const version = resident.version;
+    show(undefined);
+    marker.x += 10;
+    const next = sample();
+    assert.equal(next.route, null);
+    assert.equal(next.destination, destination);
+    assert.equal(next.objective, mission.target);
+    show(next);
+    assert.equal(rig.face.material.map, resident);
+    assert.equal(resident.version, version + 1);
+  }
+  rig.dispose();
+});
+
 test("radio and car writes invalidate the retained live NAV page and loss releases only the inactive face", t => {
   const canvases = canvasDocument(t), fixture = nativeScreen(), device = {enabled: true, release: new Set()};
   const rig = prepareNativeConsole(fixture.root, () => device), material = fixture.mesh.material[1];
