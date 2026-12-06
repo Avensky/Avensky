@@ -149,6 +149,14 @@ test("Summit Ridge Loop drives every trail segment and the garage turn in both d
       const order = reverse ? roads.toReversed() : roads;
       const track = bindCircuit(graph, objects, {...course,roads:order});
       assert(track && track.metres > 1600, biome);
+      if (!reverse) {
+        assert.equal(doc.spawns.length, 2);
+        for (const {position:[x,,z],yaw} of doc.spawns) {
+          assert.equal(yaw, 0);
+          assert(z < track.points[0].z);
+          assert(Math.abs(track.points[0].x - x) < 1, "garage exit must stay on the GPS side of the divider");
+        }
+      }
       assert.deepEqual(track.points.at(-1), track.points[0]);
       const route = track.lanes.map(i => graph.lanes[i].road);
       assert.deepEqual(route.filter((r,i) => r !== route[i-1]), order);

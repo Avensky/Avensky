@@ -182,5 +182,7 @@ export function mountainPass(recipe:PassRecipe,legacyScatter?:(grid:V3[][],cross
   if(loop) districts.push(["ridge","Summit Ridge Loop",loop.trail]);
   return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Summit Crossing · "+seed+(loop?" · Ridge loop":""),ground:false,repeat:false,
     objects:districts.flatMap(d=>d[2]),groups:districts.map(([id,name,items])=>({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})),
-    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[1.8,0,start-17-i*12],yaw:0}))});
+    // Line up with the outbound side of the viaduct divider before the
+    // start stripe. Keep original spawn poses for saved open crossings.
+    spawns:(["red","blue"] as const).map((team,i)=>({id:"spawn-"+team+"-1",team,position:[loop?-1.8:1.8,0,start-17-i*12],yaw:0}))});
 }
