@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -123,10 +124,41 @@ def read_release(archive, commit):
     return originals
 
 
-def retain(web, manifest, releases):
+def current_archive_usage(web, include_files):
+    """Count the extracted bytes and members the receiver sees before inheritance."""
+    if web.is_symlink() or not web.is_dir():
+        raise ValueError("The current web root must be a directory")
+    size, entries = 0, 1  # tar includes the web directory itself
+    for path in web.rglob("*"):
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode):
+            size += info.st_size
+        elif not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"The current staging archive contains a non-regular member: {path}")
+        entries += 1
+    for path in include_files:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"Staging release metadata must be a regular file: {path}")
+        size += info.st_size
+        entries += 1
+    return size, entries
+
+
+def inventory_bytes(manifest, retained):
+    return (json.dumps({**manifest, "retained_releases": retained}, sort_keys=True) + "\n").encode("utf-8")
+
+
+def retain(web, manifest, releases, *, include_files=()):
     plan = {}
     retained = []
     retained_bytes = 0
+    base_bytes, base_entries = current_archive_usage(web, include_files)
+    inventory = inventory_bytes(manifest, retained)
+    base_entries += 1  # web/frontend-assets.json
+    if base_bytes + len(inventory) > MAX_ARCHIVE_BYTES or base_entries > MAX_ENTRIES:
+        raise ValueError(f"Current staging bundle exceeds the receiver limits before retention: "
+                         f"{base_bytes + len(inventory)} bytes, {base_entries} entries")
     for commit, archive in releases:
         if commit == manifest["commit"] or commit in retained:
             continue
@@ -150,9 +182,18 @@ def retain(web, manifest, releases):
         if retained_bytes + size > MAX_ASSET_BYTES:
             warning(f"skipped {commit[:12]}: retained asset budget is full")
             continue
+        candidate_inventory = inventory_bytes(manifest, [*retained, commit])
+        # The approved inherited names are direct children of the existing assets directory.
+        total_entries = base_entries + len(plan) + len(additional)
+        total_bytes = base_bytes + retained_bytes + size + len(candidate_inventory)
+        if total_bytes > MAX_ARCHIVE_BYTES or total_entries > MAX_ENTRIES:
+            warning(f"skipped {commit[:12]}: staging archive would contain "
+                    f"{total_bytes} bytes and {total_entries} entries")
+            continue
         plan.update(additional)
         retained_bytes += size
         retained.append(commit)
+        inventory = candidate_inventory
         if len(retained) == MAX_RELEASES:
             break
     for name, data in plan.items():
@@ -161,7 +202,7 @@ def retain(web, manifest, releases):
         with output.open("xb") as file:
             file.write(data)
     # This inventory always describes the new build BEFORE inheritance.
-    (web / MANIFEST).write_text(json.dumps({**manifest, "retained_releases": retained}, sort_keys=True) + "\n", encoding="utf-8")
+    (web / MANIFEST).write_bytes(inventory)
     print(f"Retained {len(plan)} chunks from {len(retained)} published staging releases ({retained_bytes} bytes)")
     return retained
 
@@ -232,13 +273,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--web", required=True, type=Path)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--include-file", dest="include_files", type=Path, action="append", default=[],
+                        help="Count a top-level metadata file that will be packaged alongside web (repeatable)")
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"))
     args = parser.parse_args()
     manifest = current_assets(args.web, args.commit)
     if not args.repository or not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repository):
         parser.error("Supply the current GitHub repository")
     with tempfile.TemporaryDirectory(prefix="staging-chunks-") as temp:
-        retain(args.web, manifest, published_archives(args.repository, Path(temp)))
+        retain(args.web, manifest, published_archives(args.repository, Path(temp)), include_files=args.include_files)
 
 
 if __name__ == "__main__":
