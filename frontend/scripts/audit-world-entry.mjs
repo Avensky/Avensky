@@ -38,6 +38,9 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const respawnAngleTrace = args.includes('--respawn-angle-trace');
+if (respawnAngleTrace && (!respawnGlCalls || displayMode !== 'headless'))
+  throw Error('--respawn-angle-trace requires --respawn-gl-calls and --linux-display headless.');
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -869,7 +872,7 @@ try {
     touchAudit = await openTouchOrbit(context, page, firstExterior, inputLatency, visualStateAudit);
     if (respawnSwapTrace) {
       const { openRespawnSwapCapture } = await import('./harbor-respawn-swap-capture.mjs');
-      respawnSwapCapture = openRespawnSwapCapture(output);
+      respawnSwapCapture = openRespawnSwapCapture(output, { angle: respawnAngleTrace });
     }
     orbitPresentation = await startOrbitPresentation(page, { inputLatency, frameDelivery: traceFramePipeline, frameGpuObserved: frameDelivery, visualStateAudit, drawSchedulerAudit, respawnSwapCapture });
     if (hostClock) preSwipeClock = await hostClock.sampleHarborHostClock(page);

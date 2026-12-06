@@ -1,0 +1,100 @@
+name: Harbor baseline ANGLE readback
+
+on:
+  push:
+    branches: [diagnostics/harbor-angle-readback]
+
+permissions:
+  contents: read
+
+jobs:
+  measured-readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GAME_HEAD: 39a784b0460689a754f84c36f3385ac394782137
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the Harbor BRZ, villager and road LODs
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify all ten assets and install the pinned Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "$GAME_HEAD"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git diff --exit-code "$GAME_HEAD" "$GITHUB_SHA" -- frontend/src frontend/public frontend/previews frontend/package.json frontend/package-lock.json
+          git restore --source="$GITHUB_SHA" --worktree -- \
+            frontend/scripts/{audit-world-entry,harbor-respawn-swap-capture,harbor-angle-readback}.mjs \
+            frontend/scripts/harbor-angle-workers.py frontend/tests/harbor-angle-readback.test.mjs
+          node --test frontend/tests/harbor-angle-readback.test.mjs
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for asset in "${files[@]}"; do
+            oid="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+      - name: Trace one cold cockpit in full Chromium
+        run: |
+          root="$RUNNER_TEMP/harbor-angle"
+          mkdir -p "$root"
+          python3 frontend/scripts/harbor-angle-workers.py "$CHROMIUM" "$root/scheduler.ndjson" &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true' EXIT
+          env -u DISPLAY -u WAYLAND_DISPLAY timeout -k 30s 12m node frontend/scripts/audit-world-entry.mjs \
+            --road-models --verify-production-ref "$GAME_HEAD" --output "$root" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader --linux-display headless \
+            --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+            --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --respawn-angle-trace \
+            --dpr 0.5 --asset-delay 1800 --no-screenshots
+
+      - name: Verify cockpit, readback and queue completion interval
+        if: ${{ !cancelled() }}
+        run: |
+          root="$RUNNER_TEMP/harbor-angle"
+          mkdir -p "$root"
+          result=0
+          node frontend/scripts/harbor-linux-display.mjs receipt "$root" "$root/cockpit.json" "$GAME_HEAD" headless || result=1
+          node frontend/scripts/harbor-angle-readback.mjs "$root" "$root/cockpit.json" "$root/scheduler.ndjson" "$root/readback.json" || result=1
+          exit "$result"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-angle-readback-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-angle/cockpit.json
+            ${{ runner.temp }}/harbor-angle/readback.json
+          if-no-files-found: warn

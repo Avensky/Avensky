@@ -10,7 +10,7 @@ const nativeCategories = [
 
 // The ordinary presentation recorder owns the CDP tracing session. In this
 // diagnostic mode, also save its unfiltered batches for exact native-flow joins.
-export function openRespawnSwapCapture(output) {
+export function openRespawnSwapCapture(output, { angle = false } = {}) {
   const directory = mkdtempSync(join(output, 'respawn-swap-'));
   const partial = join(directory, 'native.partial.ndjson');
   const complete = join(directory, 'native.ndjson');
@@ -20,11 +20,11 @@ export function openRespawnSwapCapture(output) {
   let failure = null, dataLossOccurred = null;
   return {
     startOptions(standardCategories) {
-      categories = [...new Set([...standardCategories, ...nativeCategories])];
+      categories = [...new Set([...standardCategories, ...nativeCategories, ...(angle ? ['gpu.angle'] : [])])];
       return {
         transferMode: 'ReportEvents',
         traceConfig: { includedCategories: categories, excludedCategories: ['*'],
-          recordMode: 'recordUntilFull', traceBufferSizeInKb: 262144 },
+          recordMode: 'recordUntilFull', traceBufferSizeInKb: angle ? 524288 : 262144 },
       };
     },
     collect(events) {
