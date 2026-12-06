@@ -1,15 +1,22 @@
 import { TextureLoader } from "three";
 import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 
-type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource"> & {
-  options: Pick<GLTFParser["options"], "manager">;
+import { prepareRoadTextureSources } from "./roadTextureSources.ts";
+
+type ImageParser = Pick<GLTFParser, "json" | "textureLoader" | "loadImageSource" | "associations" | "getDependency"> & {
+  options: Pick<GLTFParser["options"], "manager" | "path">;
 };
 
 /** Keep embedded GLB images in the document's img-src path. ImageBitmapLoader
  * fetches the temporary blob URL, which the retained sign-in document blocks. */
 export function embeddedTextureImages(parser: ImageParser) {
+  const road = prepareRoadTextureSources(parser);
   return {
     name: "AvenskyEmbeddedTextureImages",
+    afterRoot() {
+      road?.apply();
+      return null;
+    },
     beforeRoot() {
       if (typeof document !== "undefined" && "isImageBitmapLoader" in parser.textureLoader &&
           parser.json.images?.some((image: { bufferView?: number }) => image.bufferView !== undefined)) {
@@ -17,6 +24,14 @@ export function embeddedTextureImages(parser: ImageParser) {
         const load = parser.loadImageSource.bind(parser);
         parser.loadImageSource = (index, loader) => load(index,
           loader === parser.textureLoader && parser.json.images[index].bufferView !== undefined ? images : loader);
+      }
+      if (road) {
+        const load = parser.loadImageSource.bind(parser);
+        parser.loadImageSource = (index, loader) => {
+          const decoding = load(index, loader);
+          road.start(index, decoding);
+          return decoding;
+        };
       }
       return null;
     },
