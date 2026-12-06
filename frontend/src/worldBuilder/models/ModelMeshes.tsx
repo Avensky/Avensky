@@ -1,5 +1,8 @@
+import { ThreeCityExterior } from "./ThreeCityExterior";
+import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
+import { detailedCityPlacements } from "../../world/threeCityStreaming";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { generatedFrontage } from "../generation/depotFrontages";
@@ -48,6 +51,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
       : { root: scene.clone(true) };
   display.root.updateMatrixWorld(true);
   const out: Draw[] = [];
+  const classifyByFace = a.category === "buildings" || a.category === "city-props";
   const normalize = new Matrix4()
     .makeScale(...(a.size.map((v) => 1 / v) as [number, number, number]))
     .multiply(
@@ -82,7 +86,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
     // use the same face classification as their measured collision catalog.
     const key = name.replace(/[^a-zA-Z0-9]/g, "").toLowerCase(),
       uniform =
-        a.category === "buildings" || key === "basefull" || key === "basesol"
+        classifyByFace || key === "basefull" || key === "basesol"
           ? null
           : garageRole(name, 0, 0);
     for (const group of groups) {
@@ -125,7 +129,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
             .cross(v[2].clone().sub(v[0]))
             .normalize(),
           centerY = v.reduce((n, p) => n + p.y, 0) / 3,
-          role = a.category === "buildings"
+          role = classifyByFace
             ? buildingRole(centerY, a.origin[1], a.size[1], normal.y)
             : garageRole(name, centerY, normal.y);
         if (role === "omit") continue;
@@ -170,10 +174,15 @@ function collisionDraws(a: ModelAsset, lining = false) {
   collisionCache.set(key, cached);
   return cached;
 }
-function GarageVisual({ item, ghost }: { item: LayoutObject; ghost: boolean }) {
-  const a = modelAsset(item.model!.asset)!,
-    gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url)),
-    draws = useMemo(() => modelDraws(gltf.scene, a), [gltf.scene, a]);
+function GarageVisual({ item, ghost, asset }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset }) {
+  const a = asset ?? modelAsset(item.model!.asset)!;
+  const gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url));
+  return <ModelDrawMeshes scene={gltf.scene} asset={a} item={item} ghost={ghost}/>;
+}
+function ModelDrawMeshes({scene, asset, item, ghost}: {
+  scene: Object3D; asset: ModelAsset; item: LayoutObject; ghost: boolean;
+}) {
+  const draws = useMemo(() => modelDraws(scene, asset), [scene, asset]);
   return (
     <group dispose={null}>
       {draws
@@ -242,6 +251,7 @@ function ModelProxy({
   ghost?: boolean;
 }) {
   const a = modelAsset(item.model!.asset)!;
+  if (a.id.startsWith("tricities-")) return <ThreeCityExterior item={item} ghost={ghost}/>;
   const lining = linedTunnel(a.id);
   const design = !ghost && generatedFrontage(item);
   const draws = collisionDraws(a, lining);
@@ -270,6 +280,37 @@ function ModelProxy({
     </group>
   );
 }
+function releaseCityDraws(scene: Object3D) {
+  visualCache.get(scene)?.forEach(draw => draw.geometry.dispose());
+  visualCache.delete(scene);
+}
+
+function TriCityVisual({item}: {item: LayoutObject}) {
+  const asset = modelAsset(item.model!.asset)!;
+  const {scene, pendingLocal} = useTriCityScene(asset, releaseCityDraws);
+  const instance = useMemo(() => scene?.clone(true), [scene]);
+  if (instance && scene) {
+    if (!Object.values(item.model!.visible).every(Boolean)) {
+      return <ModelDrawMeshes scene={scene} asset={asset} item={item} ghost={false}/>;
+    }
+    return (
+      <group scale={[1 / asset.size[0], 1 / asset.size[1], 1 / asset.size[2]]} dispose={null}>
+        <group position={[-asset.origin[0], -asset.origin[1], -asset.origin[2]]}>
+          <primitive object={instance} scale={asset.source_scale} dispose={null}/>
+        </group>
+      </group>
+    );
+  }
+  const fallback = asset.fallbackAsset ? modelAsset(asset.fallbackAsset) : undefined;
+  const exterior = <ThreeCityExterior item={item}/>;
+  if (pendingLocal || !fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
+  return (
+    <AssetBoundary fallback={exterior}>
+      <Suspense fallback={exterior}><GarageVisual asset={fallback} item={item} ghost={false}/></Suspense>
+    </AssetBoundary>
+  );
+}
+
 function TransportVisual({item}:{item:LayoutObject}) {
   const model=item.model!, a=modelAsset(model.asset)!;
   const source=useTransportScene(model.asset);
@@ -309,6 +350,7 @@ export function ModelMesh({
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   const frontage = generatedFrontage(item);
   if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
   return (
     <AssetBoundary fallback={<ModelProxy item={item} />}>
@@ -355,15 +397,17 @@ export function ModelInstances({
             : quality === "fast"
               ? 1
               : 2;
-    const next = items
+    const nearest = items
       .map((o) => ({
         id: o.id,
+        asset: o.model!.asset,
         distance: structureDistance(o,local),
       }))
       .filter((o) => o.distance < range * (full.includes(o.id) ? 1.25 : 1))
-      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
-      .slice(0, limit)
-      .map((o) => o.id);
+      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
+    const next = nearest.filter((o) => !o.asset.startsWith("tricities-")).slice(0, limit).map((o) => o.id);
+    const cityModels = nearest.filter((o) => o.asset.startsWith("tricities-"));
+    next.push(...detailedCityPlacements(cityModels, quality, detail));
     if (next.join("|") !== full.join("|")) setFull(next);
   });
   return (

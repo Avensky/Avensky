@@ -5,6 +5,11 @@
     "desc": "A forested racing loop climbs two switchbacks between the viaduct, mountain tunnel and two-deck pit garage."
   },
   {
+    "id": "american_three_cities",
+    "name": "Three Cities · Downtown, West Ridge & Eastbank",
+    "desc": "Drive from West Ridge’s Library Square to Eastbank’s Works Plaza and underground garage via Downtown, the ridge tunnel and the outer viaduct."
+  },
+  {
     "id": "coastal_district",
     "name": "Coastal District",
     "desc": "Editable coastal chase world"

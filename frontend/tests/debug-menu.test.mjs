@@ -137,3 +137,41 @@ test("mobile city preset enables visual chunks and preserves HUD and interpolati
     await server.close();
   }
 });
+
+
+test("Three Cities opens with artwork and respects saved debug and benchmark modes", async () => {
+  storage.clear();
+  const server = await createServer({
+    configFile: false,
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom",
+    logLevel: "error",
+  });
+  try {
+    const { cityEnvironmentMode, useRenderSettingsStore: store } = await server.ssrLoadModule(
+      "/src/store/presentation/renderSettingsStore.ts",
+    );
+    const map = "american_three_cities";
+    const mode = () => cityEnvironmentMode(map, store.getState());
+    store.getState().startSandbox(map);
+    assert.equal(mode(), "glb");
+    assert.equal(cityEnvironmentMode("workshop_yard", store.getState()), "collider");
+    store.getState().baseline();
+    assert.equal(mode(), "collider");
+    store.getState().restoreFullDetail();
+    assert.equal(mode(), "glb");
+    store.getState().update({ environmentMode: "collider" });
+    store.getState().startSandbox(map);
+    assert.equal(mode(), "collider");
+    const saved = JSON.parse(storage.get("avenlab-display-v1")).state;
+    assert.equal(saved.explicitEnvironmentMode, true);
+    store.setState({ explicitEnvironmentMode: false });
+    storage.set("avenlab-display-v1", JSON.stringify({ state: saved, version: 2 }));
+    await store.persist.rehydrate();
+    assert.equal(mode(), "collider");
+  } finally {
+    storage.clear();
+    await server.close();
+  }
+});

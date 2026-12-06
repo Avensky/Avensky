@@ -5,6 +5,7 @@ import { useWorldStore } from "../store/world/worldStore";
 
 import {
   assetKey,
+  cityEnvironmentMode,
   chunkKey,
   useRenderSettingsStore,
 } from "../store/presentation/renderSettingsStore";
@@ -37,7 +38,7 @@ export function CityScene() {
         map.authored_layout?.objects.some(o => o.id === "tow-yard-apron") && <TowYardScene/>}
       {map?.chunks.map((chunk) => {
         const key = chunkKey(chunk.x, chunk.z);
-        const mode = settings.chunkOverrides[key] ?? (settings.harborArrival && map.map_id === "harbor_gate" && settings.environmentMode === "collider" ? "glb" : settings.environmentMode);
+        const mode = settings.chunkOverrides[key] ?? cityEnvironmentMode(map.map_id, settings);
         const boxes =
           map.collider_chunks?.find((c) => c.x === chunk.x && c.z === chunk.z)
             ?.boxes ?? [];

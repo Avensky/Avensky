@@ -27,6 +27,18 @@ test('manifest exposes the widened fleet and retires the classic template',async
  assert.equal(new Set(maps.map(map=>map.id)).size,maps.length);
 });
 
+test('the installed and generated pickers keep Three Cities and the regional driving maps', async () => {
+  const [manifest, generated] = await Promise.all([
+    readFile(new URL('../public/world-builder/catalog.json', import.meta.url), 'utf8').then(JSON.parse),
+    readFile(new URL('../src/store/selection/generated/maps.json', import.meta.url), 'utf8').then(JSON.parse),
+  ]);
+  const installed = installedMapDefinitions(manifest);
+  assert.deepEqual(generated, installed);
+  for (const id of ['alpine_circuit', 'american_three_cities', 'regional_drive', 'summit_crossing', 'west_ridge_waterfront']) {
+    assert.equal(installed.filter(map => map.id === id).length, 1, id);
+  }
+});
+
 test('map picker ignores malformed rows, unexpected files and duplicates',()=>{
  const maps=installedMapDefinitions({maps:[
    {map_id:'fleet',file:'fleet_colliders.json',name:'Fleet',desc:'Installed'},

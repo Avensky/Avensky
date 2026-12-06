@@ -292,7 +292,10 @@ impl AuthoredLayout {
             }
             if object.vehicle.is_some() { continue; }
             if let Some(model) = &object.model {
-                if let Some(handle) = model.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = model.spawn(object, bodies, colliders, origin, groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if let Some(road) = &object.road {

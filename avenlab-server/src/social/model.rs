@@ -518,6 +518,14 @@ mod map_catalog_tests {
     use serde_json::{json, Value};
 
     #[test]
+    fn three_cities_is_installed_for_free_drive() {
+        let id = "american_three_cities";
+        assert!(map_available(id));
+        assert!(available_maps().iter().any(|map| map == id));
+        assert!(!available_quickplay_maps().iter().any(|map| map == id));
+    }
+
+    #[test]
     fn installed_map_validation_is_reused_and_tracks_live_replacements() {
         let dir = std::env::temp_dir().join(format!("avenlab-map-catalog-{}", id()));
         fs::create_dir(&dir).unwrap();
