@@ -52,20 +52,35 @@ function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {
   </instancedMesh>;
 }
 
-export function StreetPropInstances({objects,onSelect,fallback,live}:{live?:boolean;objects:LayoutObject[];onSelect?:(id:string)=>void;fallback:ReactNode}) {
-  const groups=useMemo(()=>{
-    const byPiece=new Map<string,LayoutObject[]>();
-    for(const item of objects){
-      const items=byPiece.get(item.piece);
-      if(items)items.push(item);else byPiece.set(item.piece,[item]);
-    }
-    return [...byPiece.values()];
-  },[objects]);
-  if(!groups.length)return null;
-  const heads=groups.find(items=>items[0].piece==="downtown-signal-head");
-  return <><AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-    {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
-  </Suspense></AssetBoundary>{heads && <TrafficSignalLenses items={heads} live={live}/>}</>;
+/** Each source is loaded independently. A missing GLB only needs colliders for its own placements. */
+function streetPropKits(objects: readonly LayoutObject[]) {
+  const kits = new Map<string, Map<string, LayoutObject[]>>();
+  for (const item of objects) {
+    const source = streetProp(item.piece)?.source;
+    if (!source) continue;
+    let kit = kits.get(source);
+    if (!kit) kits.set(source, kit = new Map());
+    const batch = kit.get(item.piece);
+    if (batch) batch.push(item);
+    else kit.set(item.piece, [item]);
+  }
+  return kits;
+}
+
+export function StreetPropInstances({objects,onSelect,renderFallback,live}:{
+  live?:boolean; objects:LayoutObject[]; onSelect?:(id:string)=>void; renderFallback:(items:LayoutObject[])=>ReactNode;
+}) {
+  const kits=useMemo(()=>streetPropKits(objects),[objects]);
+  return <>{Array.from(kits, ([source, kit])=>{
+    const groups=[...kit.values()], heads=kit.get("downtown-signal-head");
+    const fallback=renderFallback(groups.flat());
+    return <group key={source}>
+      <AssetBoundary fallback={fallback}><Suspense fallback={fallback}>
+        {groups.map(items=><PropBatch live={live} key={items[0].piece} items={items} onSelect={onSelect}/>)}
+      </Suspense></AssetBoundary>
+      {heads && <TrafficSignalLenses items={heads} live={live}/>}
+    </group>;
+  })}</>;
 }
 function Single({piece}:{piece:string}) {
   const mesh=usePropMesh(piece);
