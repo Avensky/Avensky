@@ -1,10 +1,13 @@
-import { parseLayout, type LayoutGroup, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { parseLayout, type LayoutGroup, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { isWaterRegion } from "./waterRegions.ts";
 import { scopeBounds, scopeObjects } from "../document/layoutScopes.ts";
 import { withLayoutMap, type MapDocument } from "../document/mapDocument.ts";
 
 export const sides=["North","East","South","West"] as const;
 type Side=typeof sides[number];
 export const livePieceLimit=2048;
+export const landscapeDecoration=(o:LayoutObject)=>o.piece==="scenic-pine" || o.piece==="scenic-rock" ||
+  (!o.solid && o.piece.startsWith("stage-tree-") && /(?:^|-)aster-pine-\d+-\d+$/.test(o.id));
 
 // Reserve authored land, planned districts and spawns. The harbor's ambient ocean
 // can surround the addition. Rivers and lakes keep their own water and bed.
@@ -34,8 +37,16 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
     shift[cross]=Math.round((previous.max[cross]+previous.min[cross]-area.max[cross]-area.min[cross])/2);
   }
   // Keep water visible above a flat support plane on legacy drafts.
-  const water=source.objects.find(o=>o.piece==="coastal-water-visual");
-  if (water && base.ground!==false) shift[1]=Math.max(0,(map?.surface.road_y??0)+.2-water.position[1]);
+  const water=source.objects.find(isWaterRegion);
+  if (water && base.ground!==false) {
+    // Small basins use their terrain as the visible bed. Lift the whole
+    // garden so the host ground cannot cut through the shallows.
+    let floor=water.position[1];
+    if (water.piece==="excavated-water" && !source.objects.some(o=>o.piece==="harbor-seabed")) {
+      for (const o of source.objects) if (o.terrain && o.solid) floor=Math.min(floor,o.position[1]);
+    }
+    shift[1]=Math.max(0,(map?.surface.road_y??0)+.2-floor);
+  }
   const move=(point:V3)=>point.map((n,i)=>n+shift[i]) as V3;
   if (anchor) {
     const owned=new Set(scopeObjects(base,anchor,{recursive:true}).map(o=>o.id));
@@ -60,7 +71,7 @@ export function placeLandscape(base:WorldLayout, source:WorldLayout, side:Side, 
   const key=(key:string)=>id+"-"+key;
   // Reduce only incoming decoration when the live piece or shape budget is tight.
   // Preserve the existing project, road panels, water, terrain and tunnel geometry.
-  const decor=source.objects.filter(o=>o.piece==="scenic-pine" || o.piece==="scenic-rock");
+  const decor=source.objects.filter(landscapeDecoration);
   const omit=new Set<string>();
   const reserve=Math.max(0,base.objects.length+source.objects.length-livePieceLimit);
   const thin=(n:number)=>{

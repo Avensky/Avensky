@@ -1,8 +1,12 @@
 import type { MapSnapshot } from "../../store/world/worldStore.ts";
 import { swellHeight } from "../../world/coastalWaves.ts";
-import { partTransform, type LayoutObject } from "../document/layoutDocument.ts";
+import { partTransform, type LayoutObject, type LayoutPart } from "../document/layoutDocument.ts";
 
 export const isWaterRegion = (o: LayoutObject) => ['coastal-water-visual', 'excavated-water'].includes(o.piece);
+export function inlandWaterSurface(item: LayoutObject, part: LayoutPart) {
+  return item.piece === "excavated-water" && !item.solid && part.shape === "box" && part === item.parts[0];
+}
+
 /** Same yaw and footprint test used by the server's Coast water lookup. */
 function waterRegionAt(objects: LayoutObject[], x: number, z: number) {
   for (const o of objects) {

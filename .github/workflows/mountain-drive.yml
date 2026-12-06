@@ -6,6 +6,10 @@ on:
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'deploy/staging-access/summit-drive.test.mjs'
       - 'deploy/staging-access/waterfront-drive.test.mjs'
+      - 'deploy/staging-access/pond-walk.test.mjs'
+      - 'deploy/staging-access/lake-overlook-drive.test.mjs'
+      - 'frontend/src/worldBuilder/generation/parkPond.ts'
+      - 'avenlab-server/src/assets/blocks/lake_aster_colliders.json'
       - 'deploy/staging-access/installed-driving-worlds.test.mjs'
       - 'avenlab-server/src/assets/blocks/summit_crossing_colliders.json'
       - 'avenlab-server/src/assets/blocks/alpine_circuit_colliders.json'
@@ -58,6 +62,10 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test deploy/staging-access/installed-driving-worlds.test.mjs
+      - name: Drive to the overlook and cross the pond footbridge with a second client observing
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
+        run: node --test --test-concurrency=1 deploy/staging-access/lake-overlook-drive.test.mjs deploy/staging-access/pond-walk.test.mjs
       - name: Drive the ridge, garage ramp and full forest lap with two clients
         env:
           AVENSKY_FULL_LAP: '1'

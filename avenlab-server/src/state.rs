@@ -239,6 +239,7 @@ pub struct EntityState {
     pub team: Team,
     pub body_handle: RigidBodyHandle,
     pub last_packet: Option<InputPacket>,
+    pub last_input_tick: u64,
 }
 // ============================================================================
 // Player Input
@@ -402,10 +403,19 @@ impl SharedGameState {
     /// after cloning so receiving input never waits on a physics step or send.
     pub fn collect_input_packets(&mut self) {
         for (id, receiver) in &mut self.input_clients {
-            if !receiver.has_changed().unwrap_or(false) {continue;}
-            let packet = { receiver.borrow_and_update().clone() };
-            if let (Some(entity), Some(packet)) = (self.entities.get_mut(id), packet) {
-                entity.last_packet = Some(packet);
+            let Some(entity) = self.entities.get_mut(id) else { continue; };
+            if receiver.has_changed().unwrap_or(false) {
+                if let Some(packet) = receiver.borrow_and_update().clone() {
+                    entity.last_packet = Some(packet);
+                    entity.last_input_tick = self.tick;
+                    continue;
+                }
+                // A craft transfer can explicitly empty the drone's mailbox.
+            } else if entity.last_packet.is_none() || self.tick.saturating_sub(entity.last_input_tick) < 30 {
+                continue;
+            }
+            if entity.vehicle_id.as_deref().is_some_and(crate::vehicle_setup::is_staging_drone) {
+                entity.last_packet = None;
             }
         }
     }
@@ -433,6 +443,7 @@ impl SharedGameState {
             team: Team::Red, // overwritten later
             body_handle: RigidBodyHandle::invalid(),
             last_packet: None,
+            last_input_tick: self.tick,
         };
         self.entities.insert(id.to_string(), ent);
     }

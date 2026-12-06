@@ -7,6 +7,9 @@ import { colliderBox, excavateRoute } from "./excavation.ts";
 import { floorOverlap } from "./excavationProfile.ts";
 import { guardrailRun } from "./harborPieces.ts";
 
+import { lakeOverlook, lakeTerrain } from "./lakeOverlook.ts";
+import { placePiece } from "./waterfrontCivics.ts";
+
 export type LakeRecipe = { seed: number; relief: "hills" | "peaks"; forest: "sparse" | "dense" };
 export const lakeDefault: LakeRecipe = { seed: 17, relief: "peaks", forest: "dense" };
 const count = 144, enter = 77, leave = 95, datum = -6;
@@ -52,7 +55,8 @@ type Section = ReturnType<typeof lakeAlignment>[number];
 
 /** Rasterize the shoreline into non-overlapping water runs. Extend boundary
  * cells just under the bank, including rows with multiple inlets. */
-export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", level = datum) {
+export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", level = datum,
+    piece: "excavated-water" | "coastal-water-visual" = "coastal-water-visual") {
   const objects: LayoutObject[] = [], step = 4;
   const minZ = Math.floor(Math.min(...shore.map(p => p[2])) / step)*step;
   const maxZ = Math.max(...shore.map(p => p[2]));
@@ -78,13 +82,13 @@ export function lakeWater(shore: V3[], prefix = "aster", title = "Lake Aster", l
       else runs.push([l-1,r+1]);
     }
     for (const [l,r] of runs) {
-      const water = colliderBox(prefix+"-water-"+objects.length, "coastal-water-visual",
+      const water = colliderBox(prefix+"-water-"+objects.length, piece,
         [(l+r)/2,level-.04,z+step/2], [r-l,.04,step], "#23616b", 0, false);
       water.name = title+" · water";
       objects.push(water);
     }
   }
-  coastalTerrain(objects);
+  coastalTerrain(objects,objects.slice());
   return objects;
 }
 
@@ -179,10 +183,9 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
       at(6,y-.22),at(9,y-.22), ...outer];
   });
   rows.push(rows[0]);
-  const terrain: LayoutObject[] = [];
-  for (let i=0; i<count; i+=24)
-    terrain.push(terrainPatch("aster-hills-"+i, "Lakeshore · sector "+(i/24+1), rows.slice(i,i+25), "#608044", "terrain-grid", "grass"));
-  const water = lakeWater(route.map(r => r.shore));
+  const garden = lakeOverlook(route, rows);
+  const terrain = lakeTerrain(rows,route,high,phase);
+  const water = lakeWater(route.map(r => r.shore),"aster","Lake Aster",datum,"excavated-water");
   const roads = landscapeRoad([...route.map(r=>r.center),route[0].center], "aster",
     n => route[n].tunnel ? "Ridge tunnel" : "Lake road");
   const bore = tunnel(route, high ? 31 : 16);
@@ -195,22 +198,24 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
     }
     // Barycentric placement on actual triangles, clear of the road and bore.
     const scatter = (j: number, u: number, v: number) =>
-      mix(mix(rows[i][j],rows[i+1][j],u),rows[i][j+1],v);
+      mix(mix(rows[i][j],rows[i+1][j],u),rows[i][j===9?11:j+1],v);
     for (let k=0; k<3; k++) {
-      const j = 9 + Math.floor(trees()*7), pos = scatter(j,trees(),trees()*.9);
-      const h = 6+trees()*10, w = h*(.28+.15*trees());
-      const slope = Math.abs(rows[i][j+1][1]-rows[i][j][1]) /
-        Math.hypot(rows[i][j+1][0]-rows[i][j][0],rows[i][j+1][2]-rows[i][j][2]);
-      if (slope > 1.05 || (recipe.forest === "sparse" && k > 0)) continue;
+      const column = 9 + Math.floor(trees()*7), j = column===10 ? 9 : column;
+      const pos = scatter(j,trees(),trees()*.9);
+      const h = 8+trees()*13, species = trees() < .58 ? "pine" : "spruce";
+      const edge=rows[i][j===9?11:j+1], start=rows[i][j];
+      const slope = Math.abs(edge[1]-start[1]) / Math.hypot(edge[0]-start[0],edge[2]-start[2]);
+      if ((i>=28 && i<=36 && j<=13) || slope > 1.05 || (recipe.forest === "sparse" && k > 0)) continue;
       pos[1] -= .35;
-      const tree = colliderBox("aster-pine-"+i+"-"+k,"scenic-pine",pos,[w,h,w],
-        ["#365a32","#254731","#42683c"][(i+k)%3],i*137%360,false);
-      tree.name = "Ridge pine";
+      const tree = placePiece("aster-pine-"+i+"-"+k,"stage-tree-"+species+"-2",pos,i*137%360,h/24);
+      tree.solid=false;
+      tree.name="Ridge "+species;
       planting.push(tree);
     }
     for (const j of [2,12]) {
       if (rubble() < .32) continue;
       const p = scatter(j,rubble(),rubble()*.55), w = j===2 ? 1+rubble()*3 : 3+rubble()*7;
+      if (j===12 && i>=28 && i<=36) continue;
       p[1] -= w*.31;
       const stone = colliderBox("aster-stone-"+i+"-"+j,"scenic-rock",p,[w,w*.79,w*.88],
         ["#79796d","#656961","#858578"][i%3],i*83%360,false);
@@ -220,14 +225,14 @@ export function lakeAster(recipe: LakeRecipe = lakeDefault): WorldLayout {
   });
   const groups = [
     ["circuit","Lake road",roads.concat(rails)], ["pass","Ridge tunnel",bore],
-    ["terrain","Hills and water",terrain.concat(water)], ["forest","Pines and rock",planting],
+    ["terrain","Hills and water",terrain.concat(water)], ["forest","Pines and rock",planting], ["overlook","Lake Aster Overlook",garden],
   ] as const;
   const spawns = (["red","blue"] as const).map((team,i) => {
     const n = 10+i*3, a = route[n].center, b = route[n+1].center;
     return { id:"spawn-"+team+"-1",team,position:mix(a,b,.5),yaw:Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI };
   });
   return parseLayout({ ...emptyLayout(COASTAL_MAP_ID), title:"Lake Aster · "+recipe.seed, repeat:false, ground:false,
-    spawns, objects:[...water,...terrain,...bore,...roads,...rails,...planting],
+    spawns, objects:[...water,...terrain,...bore,...roads,...rails,...planting,...garden],
     groups:groups.map(([id,name,items]) => ({id,name,kind:"district",parentId:null,objectIds:items.map(o=>o.id)})) });
 }
 

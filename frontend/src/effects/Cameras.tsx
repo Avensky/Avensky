@@ -107,6 +107,11 @@ function cameraPresetForVehicle(
   const testVehicle = stagingTestVehicle(vehicleId);
   if (testVehicle) {
     const [, height, length] = testVehicle.dimensions;
+    if (testVehicle.motion === "drone") return {
+      ...DEFAULT_CAMERA_PRESET,
+      offset: [0, 1.35, -length * 2.8],
+      targetOffset: [0, height * .4, length * .45],
+    };
     return {
       ...DEFAULT_CAMERA_PRESET,
       offset: [0, Math.max(2.8, height * 1.15), -Math.max(6.5, length * .78 + 2.0)],

@@ -307,3 +307,7 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
     margin: 4px max(10px,3vw);
   }
 }
+
+.hero-workshop-picker .garage-fleet-choice { padding: .55rem .3rem; align-content: center; gap: .25rem; }
+.garage-fleet-class { display: flex; align-items: center; justify-content: center; gap: .25rem; color: var(--garage-menu-ink); font-size: .76rem; }
+.garage-fleet-class .menu-icon { width: 1.15rem; height: 1.15rem; }

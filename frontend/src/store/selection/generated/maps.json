@@ -45,6 +45,11 @@
     "desc": "3.07 km open-water test envelope with a coastal overlook, anchored passenger liner, high bridge, loose-surface trails, workshop and static carrier deck. Helicopter flight controller pending."
   },
   {
+    "id": "lake_aster",
+    "name": "Lake Aster",
+    "desc": "Follow the lakeshore road to Lake Aster Overlook, park beside the duck pond and cross the stone footbridge."
+  },
+  {
     "id": "regional_drive",
     "name": "Regional Drive",
     "desc": "Start downtown and drive to the airfield or alpine district on the regional tour and coastal trails."

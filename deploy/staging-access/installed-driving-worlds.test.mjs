@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { binary, observedVehicle, spawnGroundedPair, withDrivers } from "./driver-fixture.mjs";
 
-for (const map of ["summit_crossing", "alpine_circuit", "regional_drive"]) {
+for (const map of ["lake_aster", "summit_crossing", "alpine_circuit", "regional_drive"]) {
   test(`Two drivers join the installed ${map} and share its original spawn pads`, {
     skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built game server", timeout: 60000,
   }, async () => withDrivers(async connect => {

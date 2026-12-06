@@ -56,8 +56,11 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
   if (destination.serviceComplete) return null;
   const bays = parkingBays(map);
   const from = bays.find(bay => inside(bay, pose));
-  const to = destination.parkingBayId ? bays.find(bay => bay.id === destination.parkingBayId) : undefined;
-  if (destination.parkingBayId && (!to || !inside(to, destination))) return null;
+  const place = destination.placeId ? districtPlaces(map).find(p => p.placeId === destination.placeId) : undefined;
+  if (destination.placeId && (!place || place.x !== destination.x || place.y !== destination.y || place.z !== destination.z)) return null;
+  const bayId = destination.parkingBayId ?? place?.parkingBayId;
+  const to = bayId ? bays.find(bay => bay.id === bayId) : undefined;
+  if (bayId && (!to || !inside(to, destination))) return null;
   const starts = from ? approaches(map, from) : [locateLane(map, pose, heading)];
   if (destination.trailId) {
     const stop = trailStops(map).find(t=>t.trailId===destination.trailId);
@@ -83,19 +86,24 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
     }
     return result;
   }
-  const place = destination.placeId ? districtPlaces(map).find(p => p.placeId === destination.placeId) : undefined;
-  if (destination.placeId && (!place || place.x !== destination.x || place.y !== destination.y || place.z !== destination.z)) return null;
-  if (place && Math.hypot(pose.x-place.x, (pose.y ?? place.y)-place.y, pose.z-place.z)<8) return [place];
+  if (place?.parkingBayId && (!to || to.id !== place.parkingBayId)) return null;
+  if (to && place && inside(to, pose)) return [place];
+  if (place && !to && Math.hypot(pose.x-place.x, (pose.y ?? place.y)-place.y, pose.z-place.z)<8) return [place];
   const service = selectedServiceStop(map, destination);
   if (destination.serviceRouteId && !service) return null;
   if (service && besideServiceStop(destination, pose)) return [service.stop.position.point];
-  const goals = service ? [service.stop.position] : to ? approaches(map, to) : [locateLane(map, destination, undefined, "road", place?.roadId)];
+  const goals = service ? [service.stop.position] : to ? approaches(map, to).filter(p => !place || map.lanes[p.lane].road === place.roadId)
+    : [locateLane(map, destination, undefined, "road", place?.roadId)];
   for (const start of starts) {
     if (!start || start.distance > 80) continue;
     for (const goal of goals) {
       if (!goal || goal.distance > 80) continue;
       const path = pathBetween(map, start, goal, !!service?.route.articulated && (destination.stopIndex ?? 0) > 0);
-      if (path) return routePoints(map, path, start.point, goal.point);
+      if (path) {
+        const points = routePoints(map, path, start.point, goal.point);
+        if (to && place) points.push(place);
+        return points;
+      }
     }
   }
   return null;

@@ -122,6 +122,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
 #[serde(rename_all = "camelCase")]
 struct StagingTestVehicle {
     id: String,
+    fleet_group: Option<String>,
     mass: f32,
     max_speed: f32,
     dimensions: [f32; 3],
@@ -152,8 +153,15 @@ struct StagingCraft {
 static STAGING_CRAFT: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLock::new(||
     serde_json::from_str(include_str!("assets/staging-air-water-controls.json")).expect("valid staging craft catalog"));
 
+static STAGING_DRONES: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLock::new(||
+    serde_json::from_str(include_str!("assets/staging-drone-controls.json")).expect("valid staging drone catalog"));
+
+pub(crate) fn is_staging_drone(id: &str) -> bool {
+    STAGING_DRONES.iter().any(|row| row.id == id)
+}
+
 fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
-    let craft = STAGING_CRAFT.iter().find(|row| row.id == id)?;
+    let craft = STAGING_CRAFT.iter().chain(STAGING_DRONES.iter()).find(|row| row.id == id)?;
     let [width, height, length] = craft.dimensions;
     let boat = craft.motion == MotionClass::Boat;
     let half_height = if boat { (craft.draft + height * 0.14) * 0.5 } else { height * 0.22 };
@@ -203,6 +211,15 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.resources.utility = false;
     config.resources.model.final_drive = config.resources.model.effective_final_drive(config.wheel_radius, config.max_speed);
     Some(config)
+}
+
+/// Only authored fleet trucks and air/water craft may launch in the saved marina.
+pub(crate) fn staging_fleet_config(id: &str) -> Option<VehicleConfig> {
+    if STAGING_TEST_VEHICLES.iter().any(|row| row.id == id && row.fleet_group.as_deref() == Some("truck")) {
+        staging_test_config(id)
+    } else {
+        staging_craft_config(id)
+    }
 }
 
 pub(crate) fn staging_tests_enabled() -> bool {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { GameButton } from "../../components/GameButton";
 import {MenuTabButton} from "../../components/menus/MenuTabButton";
 import {
@@ -21,6 +22,7 @@ export function HeroRoster({
   onFilter,
   allowBoats = false,
   showFilters = true,
+  children,
 }: {
   selected: string | null;
   onConfirmPreview?: (hero: string) => void;
@@ -32,6 +34,7 @@ export function HeroRoster({
   onFilter: (filter: HeroFilter) => void;
   allowBoats?: boolean;
   showFilters?: boolean;
+  children?: ReactNode;
 }) {
   const inputDevice = useMenuInputDevice();
   const visibleHeroes = HEROES.filter((hero) => heroMatchesFilter(hero, filter, allowBoats));
@@ -48,7 +51,7 @@ export function HeroRoster({
           filter === "all" ? "All vehicles" : `${filter.toUpperCase()} vehicles`
         }
       >
-        {visibleHeroes.length === 0 && <span className="hero-roster-empty" role="status">{filter === "air" ? "AIR VEHICLES ARRIVING" : "NO VEHICLES IN THIS CLASS"}</span>}
+        {visibleHeroes.length === 0 && !children && <span className="hero-roster-empty" role="status">{filter === "air" ? "NO AIRCRAFT AVAILABLE IN THIS MODE" : "NO VEHICLES IN THIS CLASS"}</span>}
         {visibleHeroes.map(
           (hero) => onConfirmPreview ? (
             <GameButton key={hero.id} variant="custom" className="hero-portrait-card menu-panel-frame vehicle-choice"
@@ -86,6 +89,7 @@ export function HeroRoster({
             </button>
           ),
         )}
+        {children}
         {!onConfirmPreview && (filter === "all" || filter === "support") && ["mechanic", "logistics"].filter(id => !HEROES.some(hero => hero.id === id)).map(slot =>
           <span key={slot} className="hero-roster-vacancy" role="img" aria-label="Unassigned support vehicle" />
         )}

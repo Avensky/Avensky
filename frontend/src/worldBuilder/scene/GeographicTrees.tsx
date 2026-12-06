@@ -177,19 +177,23 @@ function SpeciesStand({ stand, definition, live, onSelect }: {
   const touch = useCoarseTreeOnTouch();
   const [ready, setReady] = useState(false);
   const middleItems = useMemo(() => ready ? stand.middle : [...stand.middle, ...stand.near], [ready, stand]);
-  const proxy = (items: LayoutObject[]) => items.length > 0 && <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
-    live={live} adaptive={false} detailed={false} species={definition.id} onSelect={onSelect}/>;
   const installed = useInstalledTreeHashes();
-  const rest = (items: LayoutObject[]) => withTreeSource(coarse, proxy(items), url =>
+  const proxy = (items: LayoutObject[], near = false) => items.length > 0 && <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
+    live={live} adaptive={near} detailed={near && !stagingAssetsEnabled} species={definition.id} onSelect={onSelect}/>;
+  // Only nearby offline trees need the forked canopy and understory. The middle
+  // stand also holds those nearby owners until their close art has mounted.
+  const middleProxy = <>{proxy(stand.middle)}{!ready && proxy(stand.near, !touch)}</>;
+  const rest = (items: LayoutObject[], fallback: ReactNode = proxy(items)) => withTreeSource(coarse, fallback, url =>
     <RestTrees items={items} definition={definition} url={url} onSelect={onSelect}/>,
-    privateStand({ items, definition, level: "coarse", live, onSelect }, installed, proxy(items)));
-  const middleFallback = privateStand({ items: middleItems, definition, level: "middle", live, onSelect }, installed, rest(middleItems));
+    privateStand({ items, definition, level: "coarse", live, onSelect }, installed, fallback));
+  const middleRest = rest(middleItems, middleProxy);
+  const middleFallback = privateStand({ items: middleItems, definition, level: "middle", live, onSelect }, installed, middleRest);
   // An available reduced file still depicts the actual planted species.
   const stagedMiddle = [...middle, ...coarse];
   const closeFallback = privateStand({ items: stand.near, definition, level: touch ? "coarse" : "close", live, onSelect, setReady }, installed, null);
   return <>
     {!!stand.rest.length && <group name="Distant trees">{rest(stand.rest)}</group>}
-    {!!middleItems.length && <group name="Mid-distance trees">{withTreeSource(stagedMiddle, rest(middleItems), url =>
+    {!!middleItems.length && <group name="Mid-distance trees">{withTreeSource(stagedMiddle, middleRest, url =>
       <RestTrees items={middleItems} definition={definition} sway={live} url={url} onSelect={onSelect}/>, middleFallback)}</group>}
     {!!stand.near.length && <group name="Close trees">{withTreeSource(touch ? coarse : close, null, url =>
       <AnimatedTrees definition={definition} items={stand.near} url={url} onSelect={onSelect} live={live} setReady={setReady}/>, closeFallback)}</group>}
@@ -236,7 +240,8 @@ export function GeographicTreePreview({ item, definition, low }: { item: LayoutO
   const touch = useCoarseTreeOnTouch();
   // The editor's selection group already supplies the placement transform.
   const local = useMemo<LayoutObject[]>(() => [{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }], [item]);
-  const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} adaptive={false} detailed={false} species={definition.id}/>;
+  const fallback = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} species={definition.id}
+    adaptive={!low && !touch} detailed={!low && !touch && !stagingAssetsEnabled}/>;
   const installed = useInstalledTreeHashes();
   return withTreeSource(low || touch ? coarse : close, fallback, url => low
     ? <RestTrees items={local} definition={definition} url={url}/>

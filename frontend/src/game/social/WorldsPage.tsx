@@ -1,5 +1,6 @@
 import { ControllerAction } from "../../components/controller";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
+import { enterStagingFleet } from "./launchGarageFleet";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useEffect, useState } from "react";
 import { AssistedInput } from "../../components/text/AssistedInput";
@@ -14,8 +15,6 @@ import {
 import type { SocialCommand } from "./types";
 import { availableFleet, currentStagingMarina } from "./stagingFleet";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { useGameStore } from "../../store/presentation/gameStore";
-import { useRenderSettingsStore } from "../../store/presentation/renderSettingsStore";
 
 /** Joining reserves a slot and selects the saved world's authoritative map. */
 export function WorldsPage({
@@ -78,12 +77,7 @@ export function WorldsPage({
       const first = fleet.find(craft => craft.id === currentCraft) ?? fleet.find(craft => craft.id === "stage-iolla") ?? fleet[0];
       if (!first) { onStatus("The fleet models are unavailable in this release."); return; }
       const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id }, "Fleet ready");
-      if (launched) {
-        useAlphaStore.getState().chooseMode("sandbox");
-        useGameStore.setState({ camera: "DEFAULT" });
-        useRenderSettingsStore.getState().startSandbox(typeof result.map === "string" ? result.map : undefined);
-        useUIStore.getState().setScreen("sandbox");
-      }
+      if (launched && typeof result.map === "string") enterStagingFleet(result.map);
     }
   };
   const create = async () => {
