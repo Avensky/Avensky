@@ -2,6 +2,7 @@ import { ThreeCityExterior } from "./ThreeCityExterior";
 import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
+import { detailedCityPlacements } from "../../world/threeCityStreaming";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { assetAvailable, assetUrl } from "../../assets/runtimeAssets";
@@ -48,6 +49,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
       : { root: scene.clone(true) };
   display.root.updateMatrixWorld(true);
   const out: Draw[] = [];
+  const classifyByFace = a.category === "buildings" || a.category === "city-props";
   const normalize = new Matrix4()
     .makeScale(...(a.size.map((v) => 1 / v) as [number, number, number]))
     .multiply(
@@ -82,7 +84,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
     // use the same face classification as their measured collision catalog.
     const key = name.replace(/[^a-zA-Z0-9]/g, "").toLowerCase(),
       uniform =
-        a.category === "buildings" || key === "basefull" || key === "basesol"
+        classifyByFace || key === "basefull" || key === "basesol"
           ? null
           : garageRole(name, 0, 0);
     for (const group of groups) {
@@ -125,7 +127,7 @@ function modelDraws(scene: Object3D, a: ModelAsset): Draw[] {
             .cross(v[2].clone().sub(v[0]))
             .normalize(),
           centerY = v.reduce((n, p) => n + p.y, 0) / 3,
-          role = a.category === "buildings"
+          role = classifyByFace
             ? buildingRole(centerY, a.origin[1], a.size[1], normal.y)
             : garageRole(name, centerY, normal.y);
         if (role === "omit") continue;
@@ -273,7 +275,7 @@ function releaseCityDraws(scene: Object3D) {
 
 function TriCityVisual({item}: {item: LayoutObject}) {
   const asset = modelAsset(item.model!.asset)!;
-  const scene = useTriCityScene(asset, releaseCityDraws);
+  const {scene, pendingLocal} = useTriCityScene(asset, releaseCityDraws);
   const instance = useMemo(() => scene?.clone(true), [scene]);
   if (instance && scene) {
     if (!Object.values(item.model!.visible).every(Boolean)) {
@@ -289,7 +291,7 @@ function TriCityVisual({item}: {item: LayoutObject}) {
   }
   const fallback = asset.fallbackAsset ? modelAsset(asset.fallbackAsset) : undefined;
   const exterior = <ThreeCityExterior item={item}/>;
-  if (!fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
+  if (pendingLocal || !fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
   return (
     <AssetBoundary fallback={exterior}>
       <Suspense fallback={exterior}><GarageVisual asset={fallback} item={item} ghost={false}/></Suspense>
@@ -382,15 +384,17 @@ export function ModelInstances({
             : quality === "fast"
               ? 1
               : 2;
-    const next = items
+    const nearest = items
       .map((o) => ({
         id: o.id,
+        asset: o.model!.asset,
         distance: structureDistance(o,local),
       }))
       .filter((o) => o.distance < range * (full.includes(o.id) ? 1.25 : 1))
-      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
-      .slice(0, limit)
-      .map((o) => o.id);
+      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
+    const next = nearest.filter((o) => !o.asset.startsWith("tricities-")).slice(0, limit).map((o) => o.id);
+    const cityModels = nearest.filter((o) => o.asset.startsWith("tricities-"));
+    next.push(...detailedCityPlacements(cityModels, quality, detail));
     if (next.join("|") !== full.join("|")) setFull(next);
   });
   return (

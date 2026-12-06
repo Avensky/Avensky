@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { indexCitySectors, nearbyCityObjects, sectorAt } from "../src/world/threeCityStreaming.ts";
+import { detailedCityPlacements, indexCitySectors, nearbyCityObjects, sectorAt } from "../src/world/threeCityStreaming.ts";
+
+import { structureDistance } from "../src/worldBuilder/scene/transitFit.ts";
 
 const map = JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json",import.meta.url)));
 const objects = map.authored_layout.objects;
@@ -38,4 +40,16 @@ test("all city shells have a closed footprint, an independent roof and a bounded
       for(const v of c.vertices) assert.ok(v.every(Number.isFinite));
     }
   }
+});
+
+test("nearby buildings retain full-detail slots even when fixtures are nearer the camera", () => {
+  const fixture = { asset: "tricities-industrial-prop-bin" };
+  const building = { asset: "tricities-ridge-library" };
+  const nearest = [...Array(5).fill(fixture), ...Array(16).fill(building)].map((o, i) => ({ ...o, id: String(i) }));
+  assert.deepEqual(detailedCityPlacements(nearest, "fast", "auto"), ["0", "5", "6", "7"]);
+  assert.equal(detailedCityPlacements(nearest, "balanced", "auto").length, 8);
+  assert.equal(detailedCityPlacements(nearest, "balanced", "high").length, 15);
+  assert.deepEqual(detailedCityPlacements(nearest, "fast", "low"), []);
+  const warehouse = { model: {asset: "tricities-industrial-freight-court"}, position: [0,0,0], size: [90,12,20], yaw: 90 };
+  assert.equal(structureDistance(warehouse, {x: 0, y: 2, z: 47}), 2);
 });

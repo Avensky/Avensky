@@ -34,3 +34,30 @@ export function nearbyCityObjects(index: ReturnType<typeof indexCitySectors>, co
   }
   return Array.from(result);
 }
+
+// Building and street-equipment slots are separate so a lamp beside the car
+// cannot evict the storefront on the opposite curb. Repeated GLBs share a scene.
+export function detailedCityPlacements(
+  nearest: ReadonlyArray<{ id: string; asset: string }>,
+  quality: "fast" | "balanced" | "original",
+  detail: "low" | "auto" | "high",
+) {
+  if (detail === "low") return [];
+  const buildings = detail === "high" ? 12 : quality === "fast" ? 3 : 6;
+  const fixtures = detail === "high" ? 3 : quality === "fast" ? 1 : 2;
+  const chosen = [];
+  let buildingCount = 0;
+  let fixtureCount = 0;
+  for (const item of nearest) {
+    if (item.asset.includes("-prop-")) {
+      if (fixtureCount >= fixtures) continue;
+      fixtureCount++;
+    } else {
+      if (buildingCount >= buildings) continue;
+      buildingCount++;
+    }
+    chosen.push(item.id);
+    if (buildingCount === buildings && fixtureCount === fixtures) break;
+  }
+  return chosen;
+}

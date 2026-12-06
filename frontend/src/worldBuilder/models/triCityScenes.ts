@@ -32,15 +32,16 @@ export function useTriCityScene(asset: ModelAsset, releaseDraws: (scene: Group) 
   const lod = asset.lods[0];
   const hash = lod.sha256;
   const installed = useInstalledCityModel(hash);
-  const source = installed ? "local:" + hash : stagingAssetsEnabled && assetAvailable(lod.url) ? "staging:" + hash : undefined;
-  const [ready, setReady] = useState<{source: string; scene: Group}>();
+  const source = installed ? "local:" + hash : installed === false && stagingAssetsEnabled && assetAvailable(lod.url) ? "staging:" + hash : undefined;
+  const [ready, setReady] = useState<{source: string; scene?: Group}>();
   useEffect(() => {
     if (!source || (retryAfter.get(source) ?? 0) > Date.now()) return;
+    retryAfter.delete(source);
     let active = true;
     let entry = pool.get(source);
     if (!entry) {
       const abort = new AbortController();
-      const scene = parseCityModel(lod, installed, abort.signal).catch(error => {
+      const scene = parseCityModel(lod, installed === true, abort.signal).catch(error => {
         if (!abort.signal.aborted) retryAfter.set(source, Date.now() + 60_000);
         throw error;
       });
@@ -50,7 +51,7 @@ export function useTriCityScene(asset: ModelAsset, releaseDraws: (scene: Group) 
     entry.users++;
     void entry.scene.then(scene => {
       if (active) setReady({source, scene});
-    }).catch(() => { /* Keep the region's native exterior if the local model can't decode. */ });
+    }).catch(() => { if (active) setReady({source}); });
     return () => {
       active = false;
       if (--entry.users) return;
@@ -62,5 +63,11 @@ export function useTriCityScene(asset: ModelAsset, releaseDraws: (scene: Group) 
       }).catch(() => {});
     };
   }, [installed, lod, source, releaseDraws]);
-  return ready && ready.source === source ? ready.scene : undefined;
+  const settled = ready && ready.source === source;
+  return {
+    scene: settled ? ready.scene : undefined,
+    // Render the native exterior while checking IndexedDB or decoding a known-local
+    // model. Loading a second commercial texture set here would double peak usage.
+    pendingLocal: installed === undefined || (installed && !settled && !retryAfter.has("local:" + hash)),
+  };
 }

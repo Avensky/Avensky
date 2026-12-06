@@ -11,8 +11,8 @@ const catalog = threeCities.assets.map(({lods}) => ({
 }));
 export const cityModelCount = catalog.length;
 
-const useCityKit = create<{ hashes: Set<string>; busy: boolean; message: string }>(() => ({
-  hashes: new Set(), busy: false, message: "",
+const useCityKit = create<{ hashes: Set<string>; ready: boolean; busy: boolean; message: string }>(() => ({
+  hashes: new Set(), ready: false, busy: false, message: "",
 }));
 
 let restored: Promise<void> | undefined;
@@ -24,13 +24,13 @@ function installedHashes() {
 }
 
 function restore() {
-  return restored ??= installedHashes().then(hashes => { useCityKit.setState({hashes}); })
-    .catch(() => { useCityKit.setState({message: "Local storage is unavailable. The map can still be played."}); });
+  return restored ??= installedHashes().then(hashes => { useCityKit.setState({hashes, ready: true}); })
+    .catch(() => { useCityKit.setState({ready: true, message: "Local storage is unavailable. The map can still be played."}); });
 }
 
 export function useInstalledCityModel(hash: string) {
   useEffect(() => { void restore(); }, []);
-  return useCityKit(state => state.hashes.has(hash));
+  return useCityKit(state => state.ready ? state.hashes.has(hash) : undefined);
 }
 
 export function readCityModel(hash: string): Promise<Blob | undefined> {

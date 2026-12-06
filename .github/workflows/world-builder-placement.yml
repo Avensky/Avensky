@@ -3,6 +3,21 @@ on:
   pull_request:
     paths:
       - 'frontend/src/worldBuilder/**'
+      - 'frontend/src/world/*hreeCity*.ts*'
+      - 'frontend/src/world/CityScene.tsx'
+      - 'frontend/src/store/presentation/renderSettingsStore.ts'
+      - 'frontend/src/game/alpha/ModeSelection.tsx'
+      - 'frontend/src/store/selection/generated/maps.json'
+      - 'frontend/scripts/staging-tricity-models.json'
+      - 'frontend/tests/three-cities-*.test.mjs'
+      - 'deploy/staging-access/three-cities-drive.test.mjs'
+      - 'deploy/staging-access/driver-fixture.mjs'
+      - 'frontend/tests/fixtures/three-cities-drive.json'
+      - 'avenlab-server/src/assets/blocks/american_three_cities_colliders.json'
+      - 'avenlab-server/src/assets/models/tricity-buildings.json'
+      - 'avenlab-server/src/world/authored_layout.rs'
+      - 'avenlab-server/src/world/model_colliders.rs'
+      - 'avenlab-server/src/world/block_colliders.rs'
       - 'frontend/src/navigation/lanes/**'
       - 'frontend/src/vehicles/cockpit/nativeConsoleNavigation.ts'
       - 'frontend/src/ui/Minimap/**'
@@ -71,3 +86,32 @@ jobs:
           tests/alpine-circuit.test.mjs tests/world-airfield.test.mjs tests/world-crossings.test.mjs tests/crossing-*.test.mjs tests/geo-*.test.mjs tests/weather-submerged-road.test.mjs tests/harbor-drawbridge-art.test.mjs tests/world-downtown.test.mjs tests/world-parcels.test.mjs tests/downtown-rooftop-*.test.mjs tests/world-regional.test.mjs tests/world-pine-lod.test.mjs tests/scenic-road.test.mjs tests/terrain-cuts.test.mjs
           tests/excavation.test.mjs tests/excavation-controls.test.mjs tests/route-mobile.test.mjs tests/minimap-visibility.test.mjs
           tests/authored-world-destruction.test.mjs tests/destroyed-assets.test.mjs tests/world-layout.test.mjs
+
+      - name: Check Three Cities road support, model installation and streaming
+        working-directory: frontend
+        run: >-
+          node --test --test-concurrency=1
+          tests/three-cities-drive.test.mjs tests/three-cities-detail-import.test.mjs
+          tests/three-cities-streaming.test.mjs
+      - name: Check Three Cities arrival and driver display preferences
+        working-directory: frontend
+        run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
+
+  three-cities-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify district spawns, individual building colliders and the P1 ramp
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - run: cargo build --locked --manifest-path avenlab-server/Cargo.toml
+      - name: Drive 16 metres from both stock district starts through real game sessions
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+        run: node --test deploy/staging-access/three-cities-drive.test.mjs
