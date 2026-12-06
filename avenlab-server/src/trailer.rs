@@ -17,6 +17,7 @@ const DAMPER: f32 = 5_800.;
 pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
     contacts: u8,
+    parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     #[cfg(test)]
     pub(crate) tire_vertical_impulse: Option<f32>,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
@@ -149,6 +150,7 @@ impl PhysicsWorld {
             Trailer {
                 body: handle,
                 contacts: 0,
+                parking_tires: Default::default(),
                 #[cfg(test)]
                 tire_vertical_impulse: None,
                 brake_heat: Default::default(),
@@ -203,6 +205,7 @@ impl PhysicsWorld {
     pub(crate) fn apply_trailer_forces(&mut self, dt: f32) {
         for (&truck, trailer) in &mut self.trailers {
             trailer.contacts = 0;
+            let previous_parking = std::mem::take(&mut trailer.parking_tires);
             let Some(vehicle) = self
                 .body_to_player
                 .get(&truck)
@@ -229,7 +232,7 @@ impl PhysicsWorld {
             let yaw_impulse = up * (-rate * damping).clamp(-3500., 3500.) * dt;
             let mut impulse = Vector::zeros();
             let mut torque = Vector::zeros();
-            for (x, z) in TIRES {
+            for (wheel, (x, z)) in TIRES.into_iter().enumerate() {
                 let ray = support_ray(deck.position(), x, z);
                 let Some((collider, hit)) = self.query_pipeline.cast_ray_and_get_normal(
                     &self.bodies,
@@ -264,7 +267,19 @@ impl PhysicsWorld {
                 let surface = Surface::from_collider_tag(self.colliders[collider].user_data);
                 let (side, drive, brake_work) = tire_impulse(surface, vx, vz, brake, load, dt);
                 service_work += brake_work * service_share;
-                let j = n * (load * dt) + right * side + along * drive;
+                let mut tangent = right * side + along * drive;
+                if vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
+                    let tire = surface.tire_response(false);
+                    let limits = [load * 0.72 * tire.drive_grip, load * 0.88 * tire.lateral_grip];
+                    if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
+                        previous_parking[wheel], collider, self.colliders[collider].position(),
+                        p, velocity, [along, right], load, limits, dt,
+                    ) {
+                        trailer.parking_tires[wheel] = Some(anchor);
+                        tangent = j;
+                    }
+                }
+                let j = n * (load * dt) + tangent;
                 impulse += j;
                 // Sum moments about the actual COM at the ground contact,
                 // including braking pitch and lateral load transfer.

@@ -16,6 +16,8 @@ on:
       - 'avenlab-server/src/server/freight.rs'
       - 'avenlab-server/src/assets/blocks/harbor_loop_colliders.json'
       - 'avenlab-server/src/trailer.rs'
+      - 'avenlab-server/src/parking_tire.rs'
+      - 'avenlab-server/src/cockpit.rs'
       - 'avenlab-server/src/vehicle_forces.rs'
       - 'avenlab-server/src/windup.rs'
       - 'avenlab-server/src/windup_test.rs'

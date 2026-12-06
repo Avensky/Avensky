@@ -35,6 +35,7 @@ mod vehicle_debug;
 mod trail_drive;
 mod windup;
 mod brake_heat;
+mod parking_tire;
 mod vehicle_forces;
 mod loose_surface;
 mod soft_ground;

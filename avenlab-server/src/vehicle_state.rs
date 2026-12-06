@@ -104,6 +104,7 @@ pub struct Vehicle {
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
+    pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     pub(crate) windup: crate::windup::Windup,
     pub delivery_pallet: bool,
     pub freight: Option<crate::server::freight::Job>,

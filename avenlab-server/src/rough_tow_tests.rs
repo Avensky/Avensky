@@ -340,3 +340,64 @@ fn moving_bank_steep_sweep() {
         }
     }
 }
+
+#[test]
+fn automatic_park_holds_a_loaded_rig_on_a_grade_and_releases_to_neutral() {
+    for grade in [-0.16_f32, 0.16] {
+        let (mut w, truck, _) = loaded_rig(false);
+        let deck = w.trailers[&truck].body;
+        let slope = Rotation::from_axis_angle(&Vector::x_axis(), grade.atan());
+        let heading = Rotation::from_axis_angle(&Vector::y_axis(), 20_f32.to_radians());
+        let start = vector![0., 85., 0.];
+        slab(&mut w, start + slope * vector![0., -0.5, 0.], slope, 60.);
+        release(&mut w, truck, start, slope * heading, 0.25);
+        let parked = [*w.bodies[truck].translation(), *w.bodies[deck].translation()];
+        let driver = w.vehicles.get_mut("driver").unwrap();
+        driver.powertrain.engine_requested = false;
+        // Automatic selector commands from the cockpit, with the cable released.
+        let selector = |gear: u32| (2 << 24) | (1 << 6) | (gear << 7);
+        driver.cockpit.receive(Some(selector(8)), 0.25, true);
+        assert_eq!(driver.cockpit.parking_force(), 1.);
+        let mut peak = 0_f32;
+        for _ in 0..600 {
+            w.step(SIMULATION_DT);
+            for (id, origin) in [truck, deck].into_iter().zip(parked) {
+                peak = peak.max((w.bodies[id].translation() - origin).norm());
+            }
+        }
+        println!("Park on grade {grade}: peak truck/deck displacement {peak:.3} m");
+        assert!(peak < 0.45 && w.trailer_grounded(truck));
+        assert!([truck, deck].into_iter().all(|id| w.bodies[id].linvel().norm() < 0.09));
+        let before = *w.bodies[truck].translation();
+        let driver = w.vehicles.get_mut("driver").unwrap();
+        driver.cockpit.receive(Some(selector(0)), 0., true);
+        assert_eq!(driver.cockpit.parking_force(), 0.);
+        for _ in 0..180 { w.step(SIMULATION_DT); }
+        let travel = slope.inverse() * (w.bodies[truck].translation() - before);
+        assert!(travel.z * grade.signum() > 1., "neutral failed to roll, {travel:?}");
+    }
+}
+
+#[test]
+fn parked_tread_follows_moving_ground_and_respects_the_grip_ellipse() {
+    use crate::parking_tire::Anchor;
+    let mut colliders = ColliderSet::new();
+    let road = colliders.insert(ColliderBuilder::cuboid(10., 0.5, 10.).build());
+    let dt = SIMULATION_DT / 2.;
+    let at = |previous, pose: Isometry<f32>, slip: Vector<f32>, velocity| {
+        let point = pose * point![1., 0.5, 2.] + slip;
+        Anchor::impulse(previous, road, &pose, point, velocity,
+            [pose.rotation * Vector::z(), pose.rotation * Vector::x()], 1000., [130., 220.], dt)
+    };
+    let (anchor, _) = at(None, Isometry::identity(), Vector::zeros(), Vector::zeros()).unwrap();
+    let moved = Isometry::from_parts(vector![4., 1., -7.].into(),
+        Rotation::from_axis_angle(&Vector::y_axis(), 0.65));
+    let (anchor, j) = at(Some(anchor), moved, Vector::zeros(), Vector::zeros()).unwrap();
+    assert!(j.norm() < 0.001, "a tire co-moving with its deck must have no restoring impulse");
+    let offset = moved.rotation * vector![0.1, 0., 0.1];
+    let (_, saturated) = at(Some(anchor), moved, offset, Vector::zeros()).unwrap();
+    let local = moved.rotation.inverse() * saturated;
+    let usage = (local.z / (130. * dt)).hypot(local.x / (220. * dt));
+    assert!((usage - 1.).abs() < 1e-4 && saturated.dot(&offset) < 0.);
+    assert!(at(Some(anchor), moved, offset, moved.rotation * Vector::z()).is_none());
+}

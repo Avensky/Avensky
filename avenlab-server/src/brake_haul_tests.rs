@@ -297,7 +297,7 @@ fn capture_mountain_brakes(w: &PhysicsWorld, truck: RigidBodyHandle, phase: &str
 #[test]
 #[ignore = "two 2.7 km mountain approaches with bend braking and parked cooling"]
 fn loaded_mountain_drive_and_second_gear() {
-    for gear in [None, Some(2)] {
+    for gear in [Some(2), None] {
         let (mut world, truck, deck) = flatbed();
         descend(&mut world, truck, deck, gear);
         let slope = Rotation::from_axis_angle(&Vector::x_axis(), GRADE.atan());
@@ -389,21 +389,35 @@ fn loaded_mountain_drive_and_second_gear() {
             capture_mountain_brakes(&world, truck, "parked");
             let park = *world.bodies[truck].translation();
             let trailer_park = *world.bodies[deck].translation();
-            let mut max_drift = 0_f32;
-            let driver = world.vehicles.get_mut("driver").unwrap();
-            driver.powertrain.engine_requested = false;
-            driver.cockpit.gear = 8; // Park on the grade.
-            driver.brake = 0.;
+            let mut cab_drift = 0_f32;
+            let mut deck_drift = 0_f32;
+            // Automatic selector command 2, gear 8 (Park). Release both pedals
+            // and the separate cable, with the ignition off in the same frame.
+            let park_request = (2 << 24) | (8 << 7) | (1 << 6);
+            let steer = world.vehicles["driver"].steer;
+            world.apply_player_input_packet("driver", crate::state::InputPacket {
+                r#type: "input".into(), seq: 1, dt: SIMULATION_DT,
+                throttle: 0., steer, brake: 0., handbrake: 0.,
+                cockpit_mask: Some(park_request), parking_brake: Some(0.), cabin_mask: None,
+                vehicleMask: VehicleStateFlags::ABS.bits(), playerMask: 0,
+                debug_mask: None, combat: None,
+            });
+            let driver = &world.vehicles["driver"];
+            assert_eq!(driver.cockpit.gear, 8);
+            assert_eq!(driver.cockpit.parking_fraction, 0.);
+            assert!(!driver.powertrain.engine_requested);
             let mut parked_ticks = 0;
             while warning(&world) && parked_ticks < 60 * 600 {
                 world.step(SIMULATION_DT);
-                max_drift = max_drift.max((world.bodies[truck].translation() - park).norm())
-                    .max((world.bodies[deck].translation() - trailer_park).norm());
+                cab_drift = cab_drift.max((world.bodies[truck].translation() - park).norm());
+                deck_drift = deck_drift.max((world.bodies[deck].translation() - trailer_park).norm());
                 parked_ticks += 1;
             }
-            println!("Mountain Drive: warning cleared after {:.1} s parked; maximum movement {max_drift:.2} m", parked_ticks as f32 * SIMULATION_DT);
-            assert!(parked_ticks > 0 && !warning(&world) && max_drift < 1.);
+            println!("Mountain Drive: parked {:.1} s, warning={}, maximum movement {cab_drift:.3} m cab / {deck_drift:.3} m deck",
+                parked_ticks as f32 * SIMULATION_DT, warning(&world));
+            assert!(parked_ticks > 0 && !warning(&world), "brakes still hot after parking");
             capture_mountain_brakes(&world, truck, "cool");
+            assert!(cab_drift < 1. && deck_drift < 1., "Park allowed the coupled rig to drift");
         }
     }
 }

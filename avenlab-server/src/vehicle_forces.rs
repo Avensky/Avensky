@@ -172,6 +172,8 @@ impl PhysicsWorld {
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             let previous_lift = std::mem::take(&mut vehicle.water_lift);
+            let previous_parking = std::mem::take(&mut vehicle.parking_tires);
+            let in_park = !disabled && !vehicle.config.tracked && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8;
             if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
             if wheels.is_empty() { continue; }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
@@ -267,6 +269,7 @@ impl PhysicsWorld {
             vehicle.steering.fr = fr;
 
             let mut surfaces = [Surface::Firm; 4];
+            let mut parking_ground = [None; 4];
             let mut resistance = [0.; 4];
             vehicle.tires.depth = 0.;
             vehicle.tires.sink = [0.; 4];
@@ -385,6 +388,7 @@ impl PhysicsWorld {
                     }
                     wheel.thermal.grip
                 } else {1.0};
+                parking_ground[id.index()] = Some(support);
                 compression[id.index()] = Some(contact.compression);
                 loads[id.index()] = contact.normal_force;
                 wheel.grounded = true;
@@ -648,6 +652,31 @@ impl PhysicsWorld {
             vehicle.powertrain.axle_slip = contacts.iter().filter(|p| p.drive && p.grounded)
                 .map(|p| vehicle.rotors[p.wheel.index()].slip_speed(radii[p.wheel.index()]))
                 .sum::<f32>() / ctx.driven_wheels;
+            // Park locks the driven wheels and engages the rear cable. Replace
+            // their rolling tire impulse at walking speed, retaining the same
+            // road frame, grip ellipse and contact point. Missed contacts release.
+            if in_park {
+                let loaded = contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.);
+                for (patch, impulse) in loaded.zip(&mut tire_impulses) {
+                    if patch.wheel.is_front() && !patch.drive { continue; }
+                    let i = patch.wheel.index();
+                    let Some(ground) = parking_ground[i] else { continue };
+                    let support = &self.colliders[ground];
+                    let point = Point::from(patch.hit_point);
+                    let road_velocity = support.parent().and_then(|id| self.bodies.get(id))
+                        .map_or_else(Vector::zeros, |b| b.velocity_at_point(&point));
+                    let axes = [Vector::from(patch.forward), Vector::from(patch.side)];
+                    let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * 0.5),
+                        patch.mu_lat * patch.normal_force];
+                    if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
+                        previous_parking[i], ground, support.position(), point,
+                        body_ro.velocity_at_point(&point) - road_velocity, axes, patch.normal_force, limits, dt,
+                    ) {
+                        vehicle.parking_tires[i] = Some(anchor);
+                        impulse.impulse = j.into();
+                    }
+                }
+            }
             let slipping_drive = traction.saturated || contacts.iter().any(|patch| patch.drive && patch.grounded
                 && patch.tire_state == crate::aven_tire::state::TireState::Slide);
             vehicle.cockpit.observe_traction(dt, traction.grounded, slipping_drive, vehicle.powertrain.running);
@@ -743,7 +772,7 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            if service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
+            if !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
                 // A near-rest brake hold only removes planar drift/yaw. It does
                 // not freeze suspension motion, pitch or roll, or affect launch.
                 body.set_linvel(vector![0.0, velocity.y, 0.0], true);
