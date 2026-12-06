@@ -356,15 +356,20 @@ impl PhysicsWorld {
                     contact.normal_force = (contact.normal_force + helper).min(2.2 * fz_ref);
                 }
 
-                // Use the existing suspension hit to follow the moving deck at the wheel.
-                if let Some(deck) = self.colliders[support].parent().filter(|h| decks.contains(h)) {
-                    let ship = &self.bodies[deck];
-                    if contact.ground_normal.dot(&(ship.rotation() * Vector::y())) > 0.7 {
-                        contact.point_vel -= ship.velocity_at_point(&contact.hit_point);
+                // On a vessel deck, or when parked on another moving road,
+                // measure tire speed relative to the support at the tire.
+                if let Some(ground) = self.colliders[support].parent() {
+                    let support_body = &self.bodies[ground];
+                    let ship_deck = decks.contains(&ground)
+                        && contact.ground_normal.dot(&(support_body.rotation() * Vector::y())) > 0.7;
+                    if ship_deck || in_park {
+                        contact.point_vel -= support_body.velocity_at_point(&contact.hit_point);
                         contact.v_long = contact.point_vel.dot(&contact.forward);
                         contact.v_lat = contact.point_vel.dot(&contact.side);
-                        if !disabled && contact.normal_force > 0.0 {
-                            vehicle.vehicle_flags.insert(VehicleStateFlags::DECK_HOLD);
+                    }
+                    if ship_deck && !disabled && contact.normal_force > 0.0 {
+                        vehicle.vehicle_flags.insert(VehicleStateFlags::DECK_HOLD);
+                        if !in_park {
                             let normal_speed = contact.point_vel.dot(&contact.ground_normal);
                             let tangent = contact.point_vel - contact.ground_normal * normal_speed;
                             impulses.at_points.push((-tangent * wheel_mass * deck_response, contact.hit_point));
@@ -663,14 +668,13 @@ impl PhysicsWorld {
                     let Some(ground) = parking_ground[i] else { continue };
                     let support = &self.colliders[ground];
                     let point = Point::from(patch.hit_point);
-                    let road_velocity = support.parent().and_then(|id| self.bodies.get(id))
-                        .map_or_else(Vector::zeros, |b| b.velocity_at_point(&point));
                     let axes = [Vector::from(patch.forward), Vector::from(patch.side)];
+                    let relative_velocity = axes[0] * patch.v_long + axes[1] * patch.v_lat;
                     let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * 0.5),
                         patch.mu_lat * patch.normal_force];
                     if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
                         previous_parking[i], ground, support.position(), point,
-                        body_ro.velocity_at_point(&point) - road_velocity, axes, patch.normal_force, limits, dt,
+                        relative_velocity, axes, patch.normal_force, limits, dt,
                     ) {
                         vehicle.parking_tires[i] = Some(anchor);
                         impulse.impulse = j.into();

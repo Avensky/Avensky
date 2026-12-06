@@ -40,7 +40,7 @@ The level-road Sierra test starts braking at 14 m/s (about 31 mph) using the sam
 
 The Sierra and the recovery flatbed each track their own service-brake heat. Sustained braking can heat either set enough to trigger **Brakes hot · Pull over to cool**. The warning appears once per heat cycle. Open **CAR** to check whether it is still active, including while parked with the ignition off.
 
-Allow extra stopping distance once the brakes are hot. In manual mode, selecting a lower gear lets the engine help slow the rig when both pedals are released. To cool the brakes while stopped, park the rig and wait for the **Service brakes** warning in CAR to clear.
+Allow extra stopping distance once the brakes are hot. In manual mode, selecting a lower gear lets the engine help slow the rig when both pedals are released. To cool the brakes, stop both the Sierra and the deck, select **P** on the automatic selector and wait for the **Service brakes** warning in CAR to clear. The separate parking-brake lever retains its own setting when the selector changes. Releasing the lever and shifting to **N** lets the rig roll on a grade.
 
 ## Help a stranded driver
 

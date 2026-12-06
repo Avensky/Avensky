@@ -1115,7 +1115,7 @@ impl PhysicsWorld {
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();}
+        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();}
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1189,7 +1189,9 @@ impl PhysicsWorld {
         body.reset_forces(true);
         body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
-        self.vehicles.get_mut(player_id).unwrap().windup = Default::default();
+        let vehicle = self.vehicles.get_mut(player_id).unwrap();
+        vehicle.windup = Default::default();
+        vehicle.parking_tires = Default::default();
         self.synchronize_queries();
         self.falling_seconds.remove(player_id);
     }

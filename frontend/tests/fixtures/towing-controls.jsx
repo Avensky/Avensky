@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect } from 'react';
+import { CockpitPanel } from '../../src/ui/Cockpit/CockpitPanel';
+import { usePreferencesStore } from '../../src/store/preferences/preferencesStore';
+import { useVehicleConfigStore } from '../../src/store/session/vehicleConfigStore';
 import { GameController } from '../../src/controls/GameController';
 import { CombatNotices } from '../../src/combat/CombatNotices';
 import Steering from '../../src/ui/Steering';
@@ -26,6 +29,7 @@ useWorldStore.setState({map:{map_id:'harbor_loop',combat_allowed:false,combat_wo
 useUIStore.setState({screen:'sandbox',overlay:null,isModeLoading:false});
 frame();
 function Fixture() {
+  const cockpit = useUIStore(s => s.overlay === 'cockpit');
   useEffect(() => {
     window.towingAudit = {
       // Drive the production owner-snapshot path. The test controls server state.
@@ -46,6 +50,29 @@ function Fixture() {
           (hot ? ResourceFlags.BRAKES_HOT : 0);
         frame();
       },
+      openParking() {
+        useVehicleConfigStore.getState().receive('driver', { max_speed: 55,
+          hud: { cockpit_controls: true, cockpit_version: 7, telemetry_mask: 127 } });
+        usePreferencesStore.getState().update({shiftLayout:'automatic'});
+        entity.cockpit_mask = 64 | (1 << 7);
+        entity.gear = 1;
+        entity.speed = 0;
+        entity.parking_brake = 0;
+        frame();
+        useUIStore.getState().openCockpit('drive');
+      },
+      driveRequest() {
+        const wire = new DataView(encodePackedInput(useInputStore.getState().input));
+        const flags = wire.getUint8(3);
+        const mask = flags & 1 ? wire.getUint32(32,true) : 0;
+        const cable = flags & 2 ? wire.getFloat32(32 + (flags & 1 ? 4 : 0),true) : null;
+        return {mask, gear:(mask >>> 7) & 15, command:(mask >>> 24) & 15, cable};
+      },
+      confirmPark(mask) {
+        entity.cockpit_mask = mask & 0x00ffffff;
+        entity.gear = 0;
+        frame();
+      },
       packet() {
         const wire = new DataView(encodePackedInput(useInputStore.getState().input));
         return [12,16,20,24].map(offset => wire.getFloat32(offset,true));
@@ -56,6 +83,6 @@ function Fixture() {
   },[]);
   return <><GameController/><main className="driving-hud"><section className="audit-controls">
     <Steering showStalks={false}/><Pedals/>
-  </section><VehicleStatusPage/><CombatNotices/></main></>;
+  </section><VehicleStatusPage/><CombatNotices/></main>{cockpit && <CockpitPanel/>}</>;
 }
 createRoot(document.querySelector('#root')).render(<Fixture/>);

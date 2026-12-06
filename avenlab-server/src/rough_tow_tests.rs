@@ -401,3 +401,35 @@ fn parked_tread_follows_moving_ground_and_respects_the_grip_ellipse() {
     assert!((usage - 1.).abs() < 1e-4 && saturated.dot(&offset) < 0.);
     assert!(at(Some(anchor), moved, offset, moved.rotation * Vector::z()).is_none());
 }
+
+#[test]
+fn parked_rig_rides_a_moving_road_without_holding_world_position() {
+    let (mut w, truck, _) = loaded_rig(false);
+    let deck = w.trailers[&truck].body;
+    let start = vector![0., 85., 0.];
+    let platform = w.bodies.insert(RigidBodyBuilder::kinematic_velocity_based().translation(start).build());
+    w.colliders.insert_with_parent(ColliderBuilder::cuboid(20., 0.5, 30.)
+        .translation(vector![0., -0.5, 0.])
+        .collision_groups(vehicle_collision_groups(false))
+        .build(), platform, &mut w.bodies);
+    release(&mut w, truck, start, Rotation::identity(), 0.);
+    let driver = w.vehicles.get_mut("driver").unwrap();
+    driver.powertrain.engine_requested = false;
+    driver.cockpit.receive(Some((2 << 24) | (1 << 6) | (8 << 7)), 0., true);
+    for _ in 0..60 { w.step(SIMULATION_DT); }
+    let offsets = [truck, deck].map(|id| w.bodies[id].translation() - w.bodies[platform].translation());
+    let mut peak = 0_f32;
+    for i in 0..240 {
+        let speed = (i as f32 * SIMULATION_DT).min(1.);
+        w.bodies[platform].set_linvel(Vector::x() * speed, true);
+        w.step(SIMULATION_DT);
+        for (id, offset) in [truck, deck].into_iter().zip(offsets) {
+            let relative = w.bodies[id].translation() - w.bodies[platform].translation();
+            peak = peak.max((relative - offset).norm());
+        }
+    }
+    println!("Moving road travel {:.2} m, peak truck/deck motion relative to road {peak:.3} m",
+        w.bodies[platform].translation().x);
+    assert!(w.bodies[platform].translation().x > 3. && peak < 0.35);
+    assert!(w.trailer_grounded(truck));
+}

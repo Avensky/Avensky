@@ -16,7 +16,7 @@ if (process.argv[2] === '--build') {
   const { config } = await loadConfigFromFile(
     { command: 'serve', mode: 'development' }, resolve(root, 'vite.config.ts'));
   await build({
-    configFile: false, root, define: config.define, logLevel: 'error', publicDir: false,
+    configFile: false, root, define: config.define, logLevel: 'error',
     // The driving controls do not mount any of the lazy-loaded worlds or menu
     // editors. An attempt to open one fails against the isolated fixture.
     plugins: [{ name: 'omit-unmounted-scenes',
@@ -93,6 +93,7 @@ try {
       const pad = { index: 0, id: 'audit standard gamepad', connected: true,
         mapping: 'standard', axes: [0, 0, 0, 0], buttons };
       Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+      window.padButton = (index, pressed) => { buttons[index] = {pressed,touched:pressed,value:Number(pressed)}; };
       window.drivePad = (steer, throttle, brake) => {
         pad.axes[0] = steer;
         for (const [index, value] of [[7, throttle], [6, brake]])
@@ -172,6 +173,51 @@ try {
     await status.waitFor({ state: 'detached' });
     await snapshot({ hot: true, thermal: thermal.bend });
     await line.waitFor();
+    await page.evaluate(() => window.towingAudit.openParking());
+    const dialog = page.getByRole('dialog');
+    const park = dialog.getByRole('button', {name:'Select park',exact:true});
+    const cable = dialog.getByRole('button', {name:'Parking brake',exact:true});
+    await park.waitFor();
+    await cable.waitFor();
+    const button = (index, pressed) => page.evaluate(([i,p]) => new Promise(resolve => {
+      window.padButton(i,p); requestAnimationFrame(()=>requestAnimationFrame(resolve));
+    }),[index,pressed]);
+    const padMove = async directions => {
+      for (const direction of directions) {
+        await button(direction,true);
+        await button(direction,false);
+      }
+    };
+    if (controller) {
+      // With the Drive tab focused, navigate through the installed cockpit.
+      await padMove([13,13,15,13]); // down, down, right, down
+      assert.ok(await park.evaluate(node=>node===document.activeElement),'D-pad reaches Park');
+      await button(0,true);
+      await button(0,false);
+    } else {
+      await park.tap();
+    }
+    await page.waitForFunction(()=>window.towingAudit.driveRequest().gear===8);
+    const parkPacket = await page.evaluate(()=>window.towingAudit.driveRequest());
+    assert.equal(parkPacket.command,2);
+    await page.evaluate(mask=>window.towingAudit.confirmPark(mask),parkPacket.mask);
+    if (controller) {
+      await padMove([13,14]); // down from the confirmed gate, left to the parking lever
+      assert.ok(await cable.evaluate(node=>node===document.activeElement),'D-pad reaches the cable');
+      await button(0,true);
+    } else {
+      await cable.scrollIntoViewIfNeeded();
+      const target = await point(cable,0.5,1);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[target]});
+    }
+    await page.waitForFunction(()=>window.towingAudit.driveRequest().cable===1,null,{timeout:3000});
+    if (controller) await button(0,false);
+    else await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    const held = await page.evaluate(()=>window.towingAudit.driveRequest());
+    assert.equal(held.command,3);
+    assert.equal(held.gear,8);
+    assert.equal(held.cable,1);
+    console.log(JSON.stringify({width,height,controller,stage:'Park and cable latch',gear:held.gear,cable:held.cable}));
     assert.deepEqual(pageErrors, []);
     await page.close();
   }
