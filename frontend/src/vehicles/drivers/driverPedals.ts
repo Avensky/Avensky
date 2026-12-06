@@ -53,25 +53,36 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
   const restore = ({ hip, knee, foot, rest }: typeof legs[number]) => {
     hip.quaternion.copy(rest[0]); knee.quaternion.copy(rest[1]); foot.quaternion.copy(rest[2]);
   };
+  let engaged = false;
   const release = () => {
     if (source?.release === release) source.release = undefined;
-    if (pedals) { legs.forEach(restore); pedals.dispose(); }
+    if (engaged) legs.forEach(restore);
+    pedals?.dispose();
     pedals = source = undefined;
+    engaged = false;
   };
   return {
     update(pose: Pose, active: boolean) {
-      if (!active) { release(); return; }
+      // A camera change or stale telemetry pauses animation while the same
+      // driver still owns the car. Show the stock mesh and retain the rig.
+      if (!active) {
+        if (engaged) {
+          legs.forEach(restore);
+          pedals?.setActive(false);
+          engaged = false;
+        }
+        return;
+      }
       const current = readBrzPedalSource(player);
-      let remount = false;
       if (!pedals || current !== source) {
-        remount = true;
         release();
         source = current;
         if (source) { source.release?.(); source.release = release; }
         pedals = createGaragePedalRig(frame, origin, layout, source?.model);
       }
-      const leftChanged = remount || lastReach !== pose.clutchReach || lastClutch !== pose.clutch;
-      const rightChanged = remount || lastGas !== pose.throttle || lastBrake !== pose.brake || lastFoot !== pose.brakeFoot;
+      const leftChanged = !engaged || lastReach !== pose.clutchReach || lastClutch !== pose.clutch;
+      const rightChanged = !engaged || lastGas !== pose.throttle || lastBrake !== pose.brake || lastFoot !== pose.brakeFoot;
+      if (!engaged) { pedals.setActive(true); engaged = true; }
       if (!leftChanged && !rightChanged) return;
       lastReach = pose.clutchReach;
       lastGas = pose.throttle; lastBrake = pose.brake; lastFoot = pose.brakeFoot; lastClutch = pose.clutch;

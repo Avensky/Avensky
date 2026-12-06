@@ -70,13 +70,19 @@ export function createGaragePedalRig(car: Object3D, origin: Vector3, layout: Gar
     return { hinge, move };
   };
   const throttle = makePedal("throttle"), brake = makePedal("brake"), clutch = makePedal("clutch");
-  return { clutchHinge: clutch.hinge, throttle: throttle.move, brake: brake.move, clutch: clutch.move, dispose() {
-    root.visible = false;
-    faces?.dispose();
-    root.removeFromParent();
-    geometries.forEach(geometry => geometry.dispose());
-    mask?.dispose();
-    material.dispose();
-    armMaterial.dispose();
-  } };
+  return { clutchHinge: clutch.hinge, throttle: throttle.move, brake: brake.move, clutch: clutch.move,
+    setActive(active: boolean) {
+      root.visible = active;
+      faces?.setActive(active);
+    },
+    dispose() {
+      root.visible = false;
+      faces?.dispose();
+      root.removeFromParent();
+      geometries.forEach(geometry => geometry.dispose());
+      mask?.dispose();
+      material.dispose();
+      armMaterial.dispose();
+    },
+  };
 }
