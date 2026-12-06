@@ -2,7 +2,7 @@ name: Harbor Linux respawn display comparison
 
 on:
   push:
-    branches: ['experiments/harbor-road-sources-*']
+    branches: ['experiments/harbor-road-early-sources-*']
   workflow_dispatch:
     inputs:
       include_software_compositor:
@@ -104,9 +104,9 @@ jobs:
           [[ -z "$WINDSHIELD_REF" || -z "$FORWARD_REF" ]]
           ref=${PR_BASE:-${WINDSHIELD_REF:-$FORWARD_REF}}
           road_sources=false
-          if [[ "$FEATURE_BRANCH" == experiments/harbor-road-sources-* ]]; then
+          if [[ "$FEATURE_BRANCH" == experiments/harbor-road-early-sources-* ]]; then
             road_sources=true
-            if [[ -z "$ref" ]]; then ref=${FEATURE_BRANCH#experiments/harbor-road-sources-}; fi
+            if [[ -z "$ref" ]]; then ref=${FEATURE_BRANCH#experiments/harbor-road-early-sources-}; fi
           fi
           if [[ -n "$ref" ]]; then
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
