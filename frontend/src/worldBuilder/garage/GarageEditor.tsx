@@ -1,6 +1,6 @@
 import { garageCategories, isShopId, MAX_GARAGE_EXTRAS, shopModel, type ShopModel } from "../../game/preview/garageShop";
 import { shopAvailable } from "../../game/preview/useShopObject";
-import { HARBOR_WORKSHOP_LAYOUT } from "../../game/preview/harborWorkshopLayout";
+import { HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT } from "../../game/preview/harborWorkshopLayout";
 import { GarageShopArtwork, GarageCategoryArtwork } from "./GarageShopArtwork";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
@@ -100,7 +100,7 @@ const titles: Partial<Record<Panel, string>> = {
   lighting: "Lighting", neon: "Neon Sign", reflections: "Reflections", theme: "Garage Theme", leave: "Leave editor?",
 };
 const catalog = garageCategories.map(group => ({ ...group, models: group.models.filter(shopAvailable) }));
-const harborWorkshopAvailable = garageObjectIds(HARBOR_WORKSHOP_LAYOUT)
+const layoutAvailable = (layout: GarageRoomLayout) => garageObjectIds(layout)
   .every(id => !isShopId(id) || shopAvailable(shopModel(id)));
 const neutralSelection = () => useGarageEditor.setState({ selected: null, cameraProp: null });
 const usable = (element: HTMLElement) => element.getAttribute("aria-disabled") !== "true" && !element.hasAttribute("disabled");
@@ -445,9 +445,12 @@ function RoomEditor() {
           isShopId(id) && !shopAvailable(shopModel(id)) ? "Model unavailable" : undefined, disabled))}</div>}
       {view.panel === "Layout" && <div className="garage-edit-grid">
         {tile("arrange", "Arrange Objects", "edit", () => openPanel("Layout", "picker"))}
-        {harborWorkshopAvailable && tile("harbor-workshop", "Harbor Workshop", "harbor-workshop",
+        {layoutAvailable(HARBOR_WORKSHOP_LAYOUT) && tile("harbor-workshop", "Harbor Workshop", "harbor-workshop",
           () => applyLayout(HARBOR_WORKSHOP_LAYOUT, "Harbor Workshop is in your draft. Save to keep it."),
           "Preview the layout · Undo available", disabled)}
+        {layoutAvailable(HARBOR_WORKSHOP_LIFTS_LAYOUT) && tile("harbor-workshop-lifts", "Harbor Workshop with Lifts", "harbor-workshop-lifts",
+          () => applyLayout(HARBOR_WORKSHOP_LIFTS_LAYOUT, "The lift layout is in your draft. Save to keep it."),
+          "AE86 and Camaro display bays", disabled)}
         {tile("floor", "Floor", "floor", () => openPanel("Layout", "floor"))}
         {tile("reflections", "Reflections", "reflections", () => openPanel("Layout", "reflections"))}
         {tile("reset-layout", "Reset Layout", "layout",

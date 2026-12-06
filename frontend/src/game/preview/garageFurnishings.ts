@@ -18,7 +18,7 @@ const timber = "#aa815f", canvas = "#aaa58e";
 const level: Triple = [0, 0, 0];
 
 /** All bolts, drawer faces and cabinet vents share static batches across the room. */
-export function buildFurnishings(portrait?: GaragePropId) {
+export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet<GaragePropId>) {
   const group = new Group();
   group.name = "garage-menu-furnishings";
   const parts: Record<Finish, Part[]> = { steel: [], round: [], glass: [], light: [], shade: [], paper: [], rubber: [] };
@@ -165,9 +165,10 @@ export function buildFurnishings(portrait?: GaragePropId) {
   const batches: { mesh: InstancedMesh; instances: Part[] }[] = [];
   // Portraits build their own resources from the same authored geometry. Keep
   // only this furnishing's local-space instances; never borrow live scene meshes.
-  if (portrait) {
+  const show = (id: GaragePropId) => (!portrait || portrait === id) && !replaced?.has(id);
+  if (portrait || replaced?.size) {
     for (const finish of Object.keys(parts) as Finish[]) {
-      parts[finish] = parts[finish].filter(part => part.owner === portrait);
+      parts[finish] = parts[finish].filter(part => show(part.owner));
     }
   }
   function batch(kind: Finish, geometry: BufferGeometry, material: Material) {
@@ -187,7 +188,8 @@ export function buildFurnishings(portrait?: GaragePropId) {
   }
   // Keep the fallback locker at the tail of the existing draw so it can be hidden independently.
   const fixedSteelCount = parts.steel.length;
-  if (!portrait || portrait === "lockers") parts.steel.push(...lockerPanels);
+  const lockerCount = show("lockers") ? lockerPanels.length : 0;
+  if (lockerCount) parts.steel.push(...lockerPanels);
   const steel = batch("steel", cube, painted);
   batch("round", tube, painted);
   batch("shade", shade, painted);
@@ -196,8 +198,8 @@ export function buildFurnishings(portrait?: GaragePropId) {
   batch("paper", paper, printed);
   batch("rubber", tire, rubber);
   const serviceTools = buildServiceTools(cube, tube, painted);
-  if (!portrait || portrait === "jack") group.add(serviceTools["car-jack"]);
-  if (!portrait || portrait === "crane") group.add(serviceTools["engine-crane"]);
+  if (show("jack")) group.add(serviceTools["car-jack"]);
+  if (show("crane")) group.add(serviceTools["engine-crane"]);
   // Keep the original batches, meshes and materials on every edit. Only the
   // instance matrices of changed furnishings are uploaded to the GPU.
   const transforms = new Map<GaragePropId, Matrix4>();
@@ -239,7 +241,7 @@ export function buildFurnishings(portrait?: GaragePropId) {
       previous = layout;
     },
     showFallback(name: EvaluationProp, visible: boolean) {
-      if (name === "cabinet") steel.count = fixedSteelCount + (visible ? lockerPanels.length : 0);
+      if (name === "cabinet") steel.count = fixedSteelCount + (visible ? lockerCount : 0);
       else serviceTools[name].visible = visible;
     },
     dispose() {
