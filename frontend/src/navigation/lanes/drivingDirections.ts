@@ -2,6 +2,7 @@ import type { NavigationDestination } from "../../store/world/navigationStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
 import { distance, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
+import { districtPlaces } from "./districtPlaces.ts";
 import { parkingBays, trailStops } from "./liveDrivingMap.ts";
 
 type Pose = { x: number; z: number; y?: number };
@@ -80,7 +81,10 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
     }
     return result;
   }
-  const goals = to ? approaches(map, to) : [locateLane(map, destination)];
+  const place = destination.placeId ? districtPlaces(map).find(p => p.placeId === destination.placeId) : undefined;
+  if (destination.placeId && (!place || place.x !== destination.x || place.y !== destination.y || place.z !== destination.z)) return null;
+  if (place && Math.hypot(pose.x-place.x, (pose.y ?? place.y)-place.y, pose.z-place.z)<8) return [place];
+  const goals = to ? approaches(map, to) : [locateLane(map, destination, undefined, "road", place?.roadId)];
   for (const start of starts) {
     if (!start || start.distance > 80) continue;
     for (const goal of goals) {

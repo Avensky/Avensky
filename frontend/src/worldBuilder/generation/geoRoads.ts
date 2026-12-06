@@ -20,8 +20,10 @@ function sidewalk(id:string,a:V3,b:V3,side:number,lo:number,hi:number){
 
 export function geoRoads(graph:StreetGraph,{height,stations}:ReturnType<typeof districtTerrain>){
   const roads:LayoutObject[]=[],walks:LayoutObject[]=[];
+  const objectsByEdge:LayoutObject[][]=[];
   let distance=0;
   for(const [index,edge] of graph.edges.entries()){
+    const roadStart=roads.length,walkStart=walks.length;
     const [x,z]=graph.nodes[edge.a],dest=graph.nodes[edge.b];
     const dx=dest[0]-x,dz=dest[1]-z,span=Math.hypot(dx,dz);
     const cuts=[0,...stations.filter(u=>u>Math.min(x,dest[0]) && u<Math.max(x,dest[0]))
@@ -60,6 +62,7 @@ export function geoRoads(graph:StreetGraph,{height,stations}:ReturnType<typeof d
         if(roads.length>350)throw Error("Too many grade changes. Choose Flat or a smaller street selection.");
       }
     }
+    objectsByEdge.push([...roads.slice(roadStart),...walks.slice(walkStart)]);
   }
   // Support the outside wheel of a turn, including the missing quadrant
   // where two centerlines meet at the edge of the district.
@@ -68,7 +71,7 @@ export function geoRoads(graph:StreetGraph,{height,stations}:ReturnType<typeof d
     pad.name="Junction apron";
     return pad;
   });
-  return {roads,walks,junctions,distance};
+  return {roads,walks,junctions,distance,objectsByEdge};
 }
 
 export function streetSegments(graph:StreetGraph):[Point,Point][]{

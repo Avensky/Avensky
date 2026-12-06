@@ -1,16 +1,19 @@
 import { buildDrivingMap, type DrivingLane } from "../../navigation/lanes/drivingLanes.ts";
 import { emptyLayout, parseLayout, type LayoutGroup, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
+import { depotId, harborStreets, waterfrontDistricts, waterfrontId, type StreetSketch } from "./depotWaterfront.ts";
+import { waterfrontPlaces } from "./waterfrontPlaces.ts";
+import { waterfrontBlock, waterfrontHarbor } from "./waterfrontCivics.ts";
 import { fillBlock } from "./geoBlocks.ts";
 import { geoRoads, streetSegments } from "./geoRoads.ts";
-import { readStreets, type Point } from "./geoStreets.ts";
+import { readStreets } from "./geoStreets.ts";
 import { districtTerrain, type Relief } from "./geoTerrain.ts";
 import { checkLiveDistrict } from "./liveDistrict.ts";
 
 // An original six-street sketch around the Santa Fe Depot. C Street runs
 // through the rail district here to make four playable blocks. These are
 // deliberately approximate design coordinates, not surveyed centerlines.
-const sketch:[string,Point,Point][]=[
+const sketch:StreetSketch[]=[
   ["Pacific Highway",[-117.17113,32.71795],[-117.17143,32.71585]],
   ["Kettner Boulevard",[-117.16925,32.71795],[-117.16925,32.71585]],
   ["India Street",[-117.16812,32.71795],[-117.16812,32.71585]],
@@ -18,11 +21,15 @@ const sketch:[string,Point,Point][]=[
   ["West C Street",[-117.17128,32.71690],[-117.16812,32.71690]],
   ["West Broadway",[-117.17143,32.71585],[-117.16812,32.71585]],
 ];
-export const depotStreets=JSON.stringify({type:"FeatureCollection",features:sketch.map(([name,a,b])=>({
-  type:"Feature",properties:{name},geometry:{type:"LineString",coordinates:[a,b]}
-}))});
+function streetSource(lines: StreetSketch[]) {
+  return JSON.stringify({type:"FeatureCollection",features:lines.map(([name,a,b])=>({
+    type:"Feature",properties:{name},geometry:{type:"LineString",coordinates:[a,b]}
+  }))});
+}
+export const depotStreets=streetSource(sketch);
+const connectedStreets=streetSource([...sketch,...harborStreets]);
 
-export type GeoRecipe={source?:string;scale:number;relief:Relief;fill:boolean;seed:number};
+export type GeoRecipe={source?:string;waterfront?:boolean;scale:number;relief:Relief;fill:boolean;seed:number};
 export const geoDefault:GeoRecipe={scale:.8,relief:"Hills",fill:true,seed:17};
 const motifs=["museum","plaza","depot","tower"] as const;
 const titles=["Gallery Row","Mariner’s Square","Depot Quarter","Pacific Crown"];
@@ -40,25 +47,48 @@ export function geographicDistrict(recipe:GeoRecipe=geoDefault){
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff || !["Flat","Hills","Valley"].includes(relief))
     throw Error("Choose a valid district profile and mix.");
   const pilot=source===undefined;
-  const graph=readStreets(source??depotStreets,scale);
+  const waterfront=pilot && recipe.waterfront===true;
+  const graph=readStreets(source??(waterfront?connectedStreets:depotStreets),scale);
   const terrain=districtTerrain(graph,relief,pilot);
-  const {roads,walks,junctions,distance}=geoRoads(graph,terrain);
-  const groups:LayoutGroup[]=[], objects:LayoutObject[]=[];
-  function area(id:string,name:string,items:LayoutObject[]){
+  const streets=geoRoads(graph,terrain);
+  const {roads,walks,junctions,distance}=streets;
+  const districts=waterfront?waterfrontDistricts(graph,streets):undefined;
+  const groups:LayoutGroup[]=districts?.groups??[], objects:LayoutObject[]=[];
+  function area(id:string,name:string,items:LayoutObject[],parentId:string|null=null){
     if(!items.length)return;
-    groups.push({id,name,parentId:null,kind:"district",objectIds:items.map(o=>o.id)});
+    groups.push({id,name,parentId,kind:parentId?"block":"district",objectIds:items.map(o=>o.id)});
     objects.push(...items);
   }
-  area("geo-streets","Street network",[...roads,...junctions]);
-  area("geo-paths","Sidewalks",walks);
-  area("geo-land",pilot?"Bay and hills":"Terrain",terrain.items);
+  if(districts){
+    // Roads, walks and aprons already have a single district owner. The
+    // continuous ground spans both districts and stays at world level.
+    objects.push(...roads,...junctions,...walks,...terrain.items);
+    if(fill){
+      const west=Math.min(...graph.nodes.map(p=>p[0]))-26;
+      const zs=graph.nodes.map(p=>p[1]);
+      area("waterfront-quay","Museum pier",waterfrontHarbor(west,Math.min(...zs),Math.max(...zs)),waterfrontId);
+    }
+  }else{
+    area("geo-streets","Street network",[...roads,...junctions]);
+    area("geo-paths","Sidewalks",walks);
+    area("geo-land",pilot?"Bay and hills":"Terrain",terrain.items);
+  }
   const obstacles=streetSegments(graph);
-  let lots=0;
-  if(fill)for(const [i,ids] of graph.blocks.entries()){
-    const block="geo-block-"+i,ring=ids.map(id=>graph.nodes[id]);
-    const items=fillBlock(block,ring,terrain.height,seed,pilot?motifs[i]:undefined,obstacles);
-    lots+=items.filter(o=>o.id.endsWith("-landmark")||o.id.includes("-lot-")).length;
-    area(block,pilot?titles[i]:"Block "+(i+1),items);
+  let lots=0,depotBlock=0,harborBlock=0;
+  if(fill)for(const ids of graph.blocks){
+    const ring=ids.map(id=>graph.nodes[id]);
+    if(districts?.isWaterfrontBlock(ids)){
+      const north=harborBlock++===0;
+      const block=north?"waterfront-north":"waterfront-south";
+      const items=waterfrontBlock(north?0:1,ring,terrain.groundHeight,seed);
+      lots+=items.filter(o=>Object.hasOwn(waterfrontPlaces,o.id)).length;
+      area(block,north?"Civic waterfront":"Harbor services",items,waterfrontId);
+    }else{
+      const i=depotBlock++,block="geo-block-"+i;
+      const items=fillBlock(block,ring,terrain.height,seed,pilot?motifs[i]:undefined,obstacles);
+      lots+=items.filter(o=>o.id.endsWith("-landmark")||o.id.includes("-lot-")).length;
+      area(block,pilot?titles[i]:"Block "+(i+1),items,districts?depotId:null);
+    }
     if(objects.length>2048)throw Error("Use Streets only or import fewer blocks to fit live testing.");
   }
   const {lanes}=buildDrivingMap(objects);
@@ -79,7 +109,7 @@ export function geographicDistrict(recipe:GeoRecipe=geoDefault){
     }
     if(clearance(blue)<=6.1)throw Error("Too little space for two starts. Choose Flat or import a longer street.");
   }
-  const title=pilot?"San Diego · Depot Quarter":"Imported district";
+  const title=waterfront?"San Diego · Depot to Waterfront":pilot?"San Diego · Depot Quarter":"Imported district";
   const layout=parseLayout({...emptyLayout(COASTAL_MAP_ID),title,ground:false,repeat:false,objects,groups,
     spawns:[red,blue]});
   const description=[pilot?"San Diego inspired":"GeoJSON",graph.origin.map(n=>n.toFixed(6)).join(", "),

@@ -208,6 +208,34 @@ test('minimap team radio shows allies and only enemies detected by living teamma
    assert.equal(document.querySelector('.gps-map polyline'),null);
    await act(async()=>{root.render(null);world.setState({map:null});});
   });
+  await t.test('the full GPS directory selects a civic curb, labels the route and restores focus',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {useNavigationStore:gps}=await load('store/world/navigationStore.ts');
+   const {geographicDistrict,geoDefault}=await load('worldBuilder/generation/geoDistrict.ts');
+   const {layout}=geographicDistrict({...geoDefault,waterfront:true});
+   const {lakeMap}=await load('worldBuilder/generation/lakeAster.ts');
+   const [x,y,z]=layout.spawns[0].position, previous=pose.getState();
+   const oldInterval=window.setInterval;window.setInterval=()=>0;
+   try {
+   await act(async()=>{
+    world.setState({map:lakeMap(layout,"Waterfront drive")});
+    root.render(h(Minimap,{forceExpanded:true}));
+   });
+   await act(async()=>pose.setState({x,y,z,yaw:layout.spawns[0].yaw}));
+   const toggle=document.querySelector('[data-map-places]');
+   await act(async()=>toggle.click());
+   const places=[...document.querySelectorAll('[data-gps-place]')];
+   assert.equal(places.length,10);assert.equal(document.activeElement,places[0]);
+   await act(async()=>places.find(p=>p.textContent.includes("Central Library")).click());
+   assert.equal(gps.getState().destination.placeId,'waterfront-library');
+   assert.match(document.querySelector('.gps-status').textContent,/Central Library/);
+   assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal(document.activeElement,toggle);
+   assert.ok(document.querySelector('.gps-map polyline'));
+   } finally {
+    window.setInterval=oldInterval;
+    await act(async()=>{root.render(null);gps.getState().setDestination(null);world.setState({map:null});pose.setState(previous);});
+   }
+  });
   await t.test('map opens once per deployment and round, preserving later collapse and saved size',async()=>{
    const {useHudPanelsStore:panels}=await load('store/hud/hudPanelsStore.ts'),{MinimapSessionLifecycle}=await load('ui/Minimap/MinimapSessionLifecycle.tsx'),{useUIStore:ui}=await load('store/menus/uiStore.ts'),{usePreferencesStore:prefs}=await load('store/preferences/preferencesStore.ts');
    const size=prefs.getState().minimapScale;

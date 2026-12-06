@@ -571,7 +571,12 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.match(summary(),/4 blocks/);
       await paste("replacing the draft");
       assert.ok(!named("Create separate project"));
+      await click(named("Waterfront drive"));
+      assert.match(summary(),/6 blocks/);
+      assert.match(document.querySelector(".ww-route").textContent,/hospital/i);
+      assert.ok(document.querySelector('svg title') && document.querySelector(".ww-route svg").textContent.includes("Big E"));
       await click(named("San Diego"));
+      assert.match(summary(),/4 blocks/);
       assert.equal(layout.getState().doc,previous);
       await click(named("Create separate project"));
       const saved=await readWorldProject(projects.getState().activeProjectId);

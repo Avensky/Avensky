@@ -12,7 +12,7 @@ export type Relief = "Flat" | "Hills" | "Valley";
 export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
   const xs=graph.nodes.map(p=>p[0]).sort((a,b)=>a-b), zs=graph.nodes.map(p=>p[1]);
   const west=xs[0]-26,east=xs.at(-1)!+26,north=Math.min(...zs)-24,south=Math.max(...zs)+24;
-  if(bay && (south-north>390 || east-west>450))throw Error("Use the bay setting with the Depot Quarter.");
+  if(bay && (south-north>390 || east-west>550))throw Error("Use the bay setting with a San Diego district.");
   const changes:{start:number;end:number;grade:number}[]=[];
   const stations=[west];
   if(relief!=="Flat"){
@@ -68,9 +68,19 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
           if(relief!=="Flat")for(let i=1;i<=9;i++)line.push([east+i*16,y+ridgeRise(i,v),v]);
           return line;
         });
-        const yard=terrainPatch("geo-garden-"+side,"Coastal park",side>0?rows:rows.reverse(),"#69824c","terrain-grid","grass");
-        items.push(yard);
-        const floor=landSurvey([yard]);
+        if(side<0)rows.reverse();
+        // A waterfront region is wider than a single 512 m piece. Share
+        // the boundary column so its adjoining park tiles have no seam.
+        const yards:LayoutObject[]=[];
+        for(let first=0;first<rows[0].length-1;){
+          let last=first+1;
+          while(last+1<rows[0].length && rows[0][last+1][0]-rows[0][first][0]<=512 && last-first<62)last++;
+          const id="geo-garden-"+side+(first?"-"+first:"");
+          yards.push(terrainPatch(id,"Coastal park",rows.map(row=>row.slice(first,last+1)),"#69824c","terrain-grid","grass"));
+          first=last;
+        }
+        items.push(...yards);
+        const floor=landSurvey(yards);
         for(let i=0;i<38;i++){
           const x=west+10+(east-west-20)*((i*23)%39)/39,v=border+side*(6+(i*37)%122);
           const tree=colliderBox("geo-park-tree-"+side+"-"+i,i%4===1?"street-tree":"scenic-pine",
@@ -117,5 +127,5 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
     }
   }
   if(bay)coastalTerrain(items);
-  return {items,height,stations:stations.slice(1,-1)};
+  return {items,height,groundHeight:deck,stations:stations.slice(1,-1)};
 }
