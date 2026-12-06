@@ -1,0 +1,167 @@
+name: Harbor Linux respawn display comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_software_compositor:
+        description: Include two experimental software-compositor runs and record any lost original gauges
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/harbor-linux-display.yml'
+      - 'frontend/scripts/harbor-linux-*.mjs'
+      - 'frontend/tests/harbor-linux-*.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-linux-display-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+      DISPLAY_ARMS: ${{ inputs.include_software_compositor && 'headless-1 x11-1 software-1 software-2 x11-2 headless-2' || 'headless-1 x11-1 x11-2 headless-2' }}
+      DISPLAY_COMPARISON: ${{ inputs.include_software_compositor && 'compare' || 'compare-controls' }}
+      XVFB_ARGS: '-screen 0 1280x720x24 -dpi 96 -nolisten tcp'
+    steps:
+      - name: Select the Harbor BRZ, villager and road LODs
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.AUDIT_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify all ten assets and install the pinned Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for asset in "${files[@]}"; do
+            oid="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          if ! (for tool in xvfb-run xauth xdpyinfo xprop xwininfo; do command -v "$tool" > /dev/null || exit 1; done); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils
+          fi
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+      - name: Test display qualification
+        run: node --test frontend/tests/harbor-linux-*.test.mjs
+
+      - name: Check the X server and mapped Chromium window before the replay
+        continue-on-error: true
+        run: |
+          xvfb-run -a -s "$XVFB_ARGS" bash -ec '
+            xdpyinfo | sed -n "/dimensions:/p; /resolution:/p; /depth of root window:/p"
+            exec node --input-type=module
+          ' <<'NODE'
+          import assert from 'node:assert/strict';
+          import { gpuLaunchOptions } from './frontend/scripts/harbor-gpu-backend.mjs';
+          import { inspectLinuxDisplay, linuxDisplayOptions } from './frontend/scripts/harbor-linux-launch.mjs';
+          const { chromium } = await import(process.env.PLAYWRIGHT + '/index.mjs');
+          const display = linuxDisplayOptions('x11');
+          const server = await chromium.launchServer({ executablePath: process.env.CHROMIUM, headless: display.headless,
+            args: [...gpuLaunchOptions('swiftshader').args, ...display.args] });
+          try {
+            const browser = await chromium.connect(server.wsEndpoint());
+            const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+            await page.goto('data:text/html,<title>Harbor X11 canary</title>');
+            const observed = await inspectLinuxDisplay('x11', browser, page, server.process().pid);
+            console.log(JSON.stringify(observed));
+            assert.equal(observed.x11Window?.mapped, true);
+            assert.equal(observed.page?.visible, true);
+          } finally { await server.close(); }
+          NODE
+
+      - name: Run the selected display trials against the same verified build
+        run: |
+          root="$RUNNER_TEMP/harbor-linux-display"
+          runner=(
+            node frontend/scripts/audit-world-entry.mjs --verify-production-ref "$AUDIT_HEAD" --road-models
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+          )
+          "${runner[@]}" --build-only --output "$root/build"
+          result=0
+          read -ra arms <<< "$DISPLAY_ARMS"
+          for arm in "${arms[@]}"; do
+            mode=${arm%-*}
+            output="$root/runs/$arm"
+            mkdir -p "$output"
+            cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+            display=(env -u DISPLAY -u WAYLAND_DISPLAY)
+            if [[ "$mode" == x11 ]]; then display=(env -u WAYLAND_DISPLAY xvfb-run -a -s "$XVFB_ARGS"); fi
+            echo "::group::Harbor respawn $arm"
+            timeout -k 30s 9m "${display[@]}" "${runner[@]}" --reuse-build --output "$output" \
+              --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader --linux-display "$mode" \
+              --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+              --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
+
+      - name: Score every arm including partial runs
+        if: ${{ !cancelled() }}
+        run: |
+          root="$RUNNER_TEMP/harbor-linux-display"
+          mkdir -p "$root"
+          result=0
+          read -ra arms <<< "$DISPLAY_ARMS"
+          for arm in "${arms[@]}"; do
+            # Code 2 preserves a measured HUD loss. Only the comparison can accept this
+            # experimental outcome after verifying all four controls and both software runs.
+            node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
+              if [[ "$?" != 2 ]]; then result=1; fi
+            }
+          done
+          node frontend/scripts/harbor-linux-display.mjs "$DISPLAY_COMPARISON" "$root" "$AUDIT_HEAD" || result=1
+          exit "$result"
+
+      - name: Preserve only compact display receipts and comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-linux-display-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-linux-display/headless-1.json
+            ${{ runner.temp }}/harbor-linux-display/x11-1.json
+            ${{ runner.temp }}/harbor-linux-display/software-1.json
+            ${{ runner.temp }}/harbor-linux-display/software-2.json
+            ${{ runner.temp }}/harbor-linux-display/x11-2.json
+            ${{ runner.temp }}/harbor-linux-display/headless-2.json
+            ${{ runner.temp }}/harbor-linux-display/comparison.json
+          if-no-files-found: warn

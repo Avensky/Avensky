@@ -14,6 +14,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Private GLBs/captures remain at caller-selected paths outside the checkout.
 const args = process.argv.slice(2);
 const gpuBackend = gpuBackendFromArgs(args);
+const linuxDisplay = args.some(arg => arg === '--linux-display' || arg.startsWith('--linux-display='))
+  ? await import('./harbor-linux-launch.mjs') : null;
+const displayMode = linuxDisplay?.linuxDisplayMode(args);
+if (displayMode && (process.platform !== 'linux' || gpuBackend !== 'swiftshader' || !args.includes('--respawn-gl-calls') ||
+    !args.includes('--touch-multiprocess') || !args.includes('--no-screenshots') || args.includes('--sync-gpu')))
+  throw Error('--linux-display requires a Linux multiprocess SwiftShader respawn driver trace without screenshots or a GPU drain.');
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const deathDiagnostics = args.includes('--death-audit');
 const observeDeath = args.includes('--observe-death-orbit');
@@ -91,6 +97,10 @@ const runnerSha256 = sha256(await readFile(fileURLToPath(import.meta.url)));
 const installedDependencies = { frontendLockSha256: sha256(await readFile(join(frontend, 'package-lock.json'))),
   threeVersion: JSON.parse(await readFile(join(frontend, 'node_modules/three/package.json'), 'utf8')).version };
 const source = { checkoutHead, runner: { path: runnerPath, sha256: runnerSha256 }, node: process.version, installedDependencies };
+if (displayMode) {
+  const path = 'frontend/scripts/harbor-linux-launch.mjs';
+  source.linuxDisplayObserver = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
 const gpuBackendPath = 'frontend/scripts/harbor-gpu-backend.mjs';
 source.gpuBackend = { path: gpuBackendPath, sha256: sha256(await readFile(join(checkout, gpuBackendPath))) };
 const observerPath = join(frontend, 'previews/world-entry-gl-probe.js');
@@ -342,10 +352,11 @@ const playwrightPackage = JSON.parse(await readFile(join(dirname(fileURLToPath(p
 assert(['playwright', 'playwright-core'].includes(playwrightPackage.name), 'The supplied module must belong to an installed Playwright package');
 const { chromium } = await import(playwrightUrl);
 const gpuLaunch = gpuLaunchOptions(gpuBackend);
-const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
+const displayLaunch = linuxDisplay?.linuxDisplayOptions(displayMode);
+const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: displayLaunch?.headless ?? true,
   ...(gpuLaunch.ignoreDefaultArgs ? { ignoreDefaultArgs: gpuLaunch.ignoreDefaultArgs } : {}),
   args: ['--no-sandbox', '--disable-dev-shm-usage', ...(inputLatency ? ['--enable-automation'] : []),
-    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args,
+    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args, ...(displayLaunch?.args ?? []),
     ...(respawnGlCalls ? ['--enable-gpu-service-tracing'] : [])] };
 // BrowserServer exposes the actual child process without private Playwright
 // properties, so native process loss is distinguishable from an app exception.
@@ -368,7 +379,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     ...(originalHudRespawn ? { originalHudRespawn: true } : {}),
     ...(respawnSwapTrace ? { respawnSwapTrace: true, respawnGlCalls } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
-  environment: 'Controlled transport and motion in headless Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
+  environment: 'Controlled transport and motion in Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, respawnSwapCapture, inputEnvironment, preSwipeClock;
 const hostClock = visualStateAudit ? await import('./harbor-host-clock.mjs') : null;
 const motionCaptures = [];
@@ -594,6 +605,8 @@ try {
   await capture('entry-first-frames');
   await page.waitForFunction(() => { const state = window.audit.state(); return state.eye && state.cockpit.console && !state.loading && state.reveals.length || state.fatal; }, null, { timeout: 180000 });
   const ready = await capture('entry-ready');
+  if (displayMode)
+    report.environment.linuxDisplay = await linuxDisplay.inspectLinuxDisplay(displayMode, browser, page, browserServer.process().pid);
   const observedGpu = await inspectGpuBackend(browser, page, gpuBackend);
   // Preserve the earlier browser evidence if the page or GPU process was lost.
   if (gpuBackend !== 'swiftshader') observedGpu.atLaunch = report.environment.gpu;
@@ -898,7 +911,12 @@ try {
         const { analyzeHarborFirstDraw } = await import('./harbor-respawn-first-draw.mjs');
         const recovery = report.deathAudit.originalHudRespawn;
         const tracePath = join(output, capture.path);
-        const analysis = await analyzeRespawnSwapTrace(tracePath, recovery);
+        const control = displayMode && reference ? {
+          trial: reference.trial,
+          presentation: presentation.cases.find(row => row.label === reference.trial.label),
+          pipeline: presentation.changedFramePipeline.cases.find(row => row.label === reference.trial.label),
+        } : undefined;
+        const analysis = await analyzeRespawnSwapTrace(tracePath, recovery, control);
         if (capture.complete && capture.dataLossOccurred === false)
           analysis.firstDraw = await analyzeHarborFirstDraw(tracePath, recovery, analysis);
         report.deathAudit.respawnSwapTrace = { capture, analysis };
