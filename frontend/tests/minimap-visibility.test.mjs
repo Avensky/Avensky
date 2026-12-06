@@ -97,6 +97,37 @@ test('minimap team radio shows allies and only enemies detected by living teamma
     window.setInterval=oldInterval;
    }
   });
+  await t.test('both map views pick up the shared breach and clear it on reset',async()=>{
+   const {useWorldStore:world}=await load('store/world/worldStore.ts');
+   const {guardrail}=await load('worldBuilder/generation/harborPieces.ts');
+   const {ConsoleNavigationGlance}=await load('ui/Minimap/Minimap.tsx');
+   const rail=guardrail("barrier",-1.75,36,1.75,36,0);
+   rail.size[0]=10.5;
+   const map={map_id:"road_precision",cell:[100,100],collider_chunks:[],authored_layout:{repeat:false,objects:[rail]}};
+   const damage=hp=>network.setState({snapshot:{tick:8,entities:[me,ally],asset_health:{"@barrier:1":hp}}});
+   const warnings=()=>document.querySelectorAll('[aria-label="Broken guardrail"]').length;
+   const previous=pose.getState(),oldInterval=window.setInterval;
+   window.setInterval=()=>0;
+   try {
+    await act(async()=>{
+     world.setState({map}); damage(2);
+     root.render(h('div',null,h(Minimap,{forceExpanded:true}),h(ConsoleNavigationGlance)));
+    });
+    await act(async()=>pose.setState({x:0,y:1,z:14,yaw:0}));
+    assert.equal(warnings(),0);
+    await act(async()=>damage(0));
+    assert.equal(warnings(),2);
+    await act(async()=>pose.setState({y:9}));
+    assert.equal(warnings(),0);
+    await act(async()=>pose.setState({y:1}));
+    assert.equal(warnings(),2);
+    await act(async()=>network.setState({snapshot:null}));
+    assert.equal(warnings(),0);
+   } finally {
+    window.setInterval=oldInterval;
+    await act(async()=>{root.render(null);world.setState({map:null});pose.setState(previous);});
+   }
+  });
   await t.test('Regional Drive cycles the three trail stops and shares the GPS route with the dash',async()=>{
    const {useWorldStore:world}=await load('store/world/worldStore.ts');
    const {useNavigationStore:nav}=await load('store/world/navigationStore.ts');

@@ -137,6 +137,10 @@ World Builder and the room server fit independent panels along the same measured
 - Bends, returns, caps, terminals, metal barriers and parking rails use the same vehicle impact rules. Structural walls, piers, decks and curbs stay in place. Explicitly disabled destruction remains disabled. A glancing touch should leave the rail standing.
 - The room tracks damage by panel ID, with a tile prefix on repeated maps. Streaming the area back in restores the gap. Debris is a brief client animation. It does not add a second physics body or persist between rooms.
 
+The dashboard and expanded map mark nearby broken guardrails with amber triangles. Both use the fitted panel coordinates, group adjacent gaps and suppress warnings more than 3 m above or below the driver. Fitted panels and lamps leave the lane graph intact. Authored obstacles and moving bridges still affect navigation.
+
+Run `AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/rail-drive.test.mjs` after a release build. Two temporary accounts drive BRZs in one local saved world. The first breaks the middle of three panels. The second reconnects while the first remains and drives through the opening. Check the visual transition and performance separately on staging devices.
+
 For acceptance, run the placement workflow and `cargo test --locked --manifest-path avenlab-server/Cargo.toml rail`. Drive into a single panel on a bend, ramp, bridge and parking deck. Check both sides of the opening in art and collider views, approach from a second client, then leave the area and return. Check that adjacent rails still stop a car, the road supports its wheels, and a parallel pass does not detach an entire run. On a repeated map, inspect the same panel in a neighboring tile. Recheck all visual detail levels on desktop and phone when replacing the source meshes.
 
 ## City Parcels

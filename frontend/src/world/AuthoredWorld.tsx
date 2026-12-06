@@ -1,4 +1,3 @@
-import {withHighwayLamps} from "../worldBuilder/generation/highwayLamps";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
 import {useMemo} from "react";
@@ -8,15 +7,8 @@ import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
 import type { RenderMode } from "../store/world/worldStore";
 import { destroyedAssetKey } from "./destroyedAssets";
 
-import {railObjects,tileDamage} from "../worldBuilder/fences/railRuns";
-const fitted=new WeakMap<WorldLayout,WorldLayout>();
-function fit(layout:WorldLayout){
-  const existing=fitted.get(layout);
-  if(existing)return existing;
-  const result={...layout,objects:withHighwayLamps(railObjects(layout.objects))};
-  fitted.set(layout,result);
-  return result;
-}
+import {tileDamage} from "../worldBuilder/fences/railRuns";
+import {fittedLayout} from "./fittedLayout";
 
 // The server snapshot owns installed content. Browser drafts never enter here.
 export function AuthoredWorld({
@@ -30,7 +22,7 @@ export function AuthoredWorld({
   cell: [number, number];
   surface: number;
 }) {
-  const layout=fit(source);
+  const layout=fittedLayout(source);
   const keys=useMotionView(s=>destroyedAssetKey(s.snapshot?.asset_health));
   const destroyed=tileDamage(keys,layout.repeat!==false,tileX,tileZ);
   const hiddenIds=useMemo(()=>new Set(destroyed ? destroyed.split("|") : []),[destroyed]);

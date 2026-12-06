@@ -295,8 +295,8 @@ jobs:
         run: |
           cargo build --locked --manifest-path avenlab-server/Cargo.toml
           AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
-      - name: Meet Uri with two connected drivers in the shared yard
-        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/tech-yard.test.mjs
+      - name: Test two drivers in the shared yard and across a broken rail
+        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
       - name: Verify game master permissions and world selection
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml game_master_
       - name: Verify character customization and server regressions

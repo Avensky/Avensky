@@ -25,7 +25,12 @@ function describe(layout: WorldLayout) {
 // command and keep both leaves unavailable until the deck has settled.
 export function roadClosures(layout?: WorldLayout, snapshot?: PhysicsSnapshot | null) {
   if (!layout) return "";
-  const damage = destroyedAssetKey(snapshot?.asset_health);
+  // Runtime panel and lamp IDs never own lanes. Keep authored obstacles
+  // in the closure key so removing a barricade can still reopen a route.
+  const keys = destroyedAssetKey(snapshot?.asset_health);
+  const damage = keys.includes("@")
+    ? keys.split("|").filter(id => !/^(?:-?\d+,-?\d+\/)?@/.test(id)).join("|")
+    : keys;
   const { lifts } = describe(layout);
   if (!lifts.length) return damage;
   const motion = snapshot?.drawbridge;
