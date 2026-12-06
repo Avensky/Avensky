@@ -602,7 +602,7 @@ impl PhysicsWorld {
             }
             vehicle.cockpit.traction_active = traction.control_active
                 || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
-            let tire_impulses = if vehicle.config.tracked {
+            let mut tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
             } else if vehicle.trail.lock != crate::trail_drive::Lock::Off {
                 crate::trail_drive::solve_locked(vehicle.trail.lock, &ctx, &assisted, &mut contacts,
@@ -611,6 +611,12 @@ impl PhysicsWorld {
                 solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
                     differential, drag).impulses
             };
+            if matches!(vehicle.trail.range, crate::trail_drive::Range::High | crate::trail_drive::Range::Low)
+                && matches!(differential, Differential::AllWheel { .. }) && !disabled && !stunned {
+                vehicle.windup.couple(&ctx, &assisted, &contacts, &surfaces, &mut tire_impulses);
+            } else {
+                vehicle.windup = Default::default();
+            }
             vehicle.powertrain.axle_slip = contacts.iter().filter(|p| p.drive && p.grounded)
                 .map(|p| vehicle.rotors[p.wheel.index()].slip_speed(radii[p.wheel.index()]))
                 .sum::<f32>() / ctx.driven_wheels;
@@ -924,6 +930,7 @@ mod tests {
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
             trail: Default::default(),
+            windup: Default::default(),
             tires: Default::default(),
             delivery_pallet: false,
             freight: None,
@@ -1079,3 +1086,6 @@ mod road_assists_test;
 #[cfg(test)]
 #[path = "pickup_test.rs"]
 mod pickup_test;
+#[cfg(test)]
+#[path = "windup_test.rs"]
+mod windup_test;

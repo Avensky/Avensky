@@ -438,6 +438,24 @@ test("cockpit requests use one packed input field and preserve menu/input owners
       const rear = { range: "4H", lock: "Rear" };
       assert.deepEqual(await reply({ ok: true, data: { setting: rear } }), rear);
       assert.equal(select("Rear").getAttribute("aria-pressed"), "true");
+      const reading = (resourceMask, signal = "live") => act(async () => {
+        telemetry.setState(s => ({ data: { ...s.data, signal, resourceMask } }));
+      });
+      await reading(512);
+      assert.match(document.querySelector('[role="status"]').textContent, /4WD binding.*release the throttle/);
+      assert.match(document.body.textContent, /Select Auto for paved roads/);
+      await reading(512, "stale");
+      assert.doesNotMatch(document.body.textContent, /4WD binding/);
+      await reading(512);
+      await reading(0);
+      assert.match(document.querySelector('[role="status"]').textContent, /loose surfaces/);
+      await reading(512);
+      assert.equal(requests.length, 0, "telemetry does not poll or shift the transfer case");
+      await act(async () => select("Auto").click());
+      const auto = { range: "Auto", lock: "Off" };
+      assert.deepEqual(await reply({ ok: true, data: { setting: auto } }), auto);
+      assert.doesNotMatch(document.body.textContent, /4WD binding/, "confirmed Auto supersedes the last 4H sample");
+      await reading(0);
       await act(async () => vehicle("BRZ"));
       assert.equal(select("4H"), undefined);
       setSocialConnection(null);

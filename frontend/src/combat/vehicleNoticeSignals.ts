@@ -7,6 +7,7 @@ const warnings:[number,string][]=[
   [ResourceFlags.LOW_FUEL,'Low fuel'],[ResourceFlags.STARVED,'Fuel empty'],
   [ResourceFlags.HOT,'Engine hot'],[ResourceFlags.THERMAL_RECOVERY,'Engine cooling'],
   [ResourceFlags.DAMAGED,'Engine damaged'],[ResourceFlags.BLINK_STRESS,'Blink strain'],
+  [ResourceFlags.DRIVELINE_BIND,'4WD binding · Stop and select Auto'],
 ];
 export type NoticeIntent={text:string;tone:NoticeTone;channel?:NoticeChannel};
 export function vehicleNoticeSignals(me:PhysicsEntitySnapshot,boostHeld:boolean,onDeck:boolean,armed=true){

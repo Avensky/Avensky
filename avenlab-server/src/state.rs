@@ -38,6 +38,7 @@ use crate::powertrain::HudCalibration;
 
 // Server-owned resource_mask bit for the match Change Hero action.
 const CAN_CHANGE_HERO: u16 = 1 << 8;
+const DRIVELINE_BIND: u16 = 1 << 9;
 // ============================================================================
 // Network Payloads (What the Frontend Sees)
 // ============================================================================
@@ -673,6 +674,7 @@ impl SharedGameState {
                 ultimate_fraction: physics.barrages.get(&ent.id).map_or(vehicle.powertrain.ultimate_fraction, |b| b.fraction_remaining()),
                 boost_fraction: vehicle.powertrain.boost_fraction(vehicle.config.resources),
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
+                    | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
                     | if self.match_state.as_ref().is_some_and(|m| m.phase != crate::ctf::CtfPhase::Ended)
                         && physics.can_change_hero_at_spawn(player_id) { CAN_CHANGE_HERO } else { 0 },
                 cockpit_mask: vehicle.cockpit.snapshot(),
@@ -786,6 +788,89 @@ mod tests {
         } else {
             let expected:serde_json::Value=serde_json::from_str(include_str!("../../frontend/tests/fixtures/compact-snapshot-v3.json")).unwrap();
             assert_eq!(fixture,expected,"Regenerate the cross-language wire fixture after a deliberate schema/config change");
+        }
+    }
+
+    #[test]
+    fn windup_warning_crosses_both_snapshot_formats_and_clears_with_auto() {
+        use crate::physics::{SIMULATION_DT, vehicle_collision_groups};
+        use crate::trail_drive::{Lock, Range, TrailDrive};
+        use rapier3d::prelude::*;
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let w = &mut room.physics;
+        let h = w.vehicles["driver"].body;
+        let y = w.vehicles["driver"].config.nominal_chassis_y(25.);
+        w.colliders.insert(
+            ColliderBuilder::cuboid(35., 0.5, 35.)
+                .translation(vector![0., 24.5, 0.])
+                .collision_groups(vehicle_collision_groups(false))
+                .build(),
+        );
+        let check = |w: &PhysicsWorld, expected: bool| {
+            let snap = room.game.build_snapshot(w);
+            let wire: serde_json::Value =
+                serde_json::from_str(&crate::snapshot_wire::encode(9, &snap)).unwrap();
+            let mask = snap.entities[0].resource_mask;
+            assert_eq!(mask & DRIVELINE_BIND != 0, expected);
+            assert_eq!(wire["data"][3][0][16], mask);
+        };
+        for lock in [Lock::Off, Lock::Rear, Lock::Both] {
+            w.relocate_vehicle("driver", Isometry::translation(0., y, 0.));
+            w.trail_drive(
+                "driver",
+                Some(TrailDrive {
+                    range: Range::High,
+                    lock,
+                }),
+            )
+            .unwrap();
+            check(w, false);
+            {
+                let v = w.vehicles.get_mut("driver").unwrap();
+                v.brake = 1.;
+                v.powertrain.engine_requested = true;
+                v.steer = 0.;
+            }
+            for _ in 0..75 {
+                w.step(SIMULATION_DT);
+            }
+            w.vehicles.get_mut("driver").unwrap().brake = 0.;
+            w.bodies[h].set_linvel(Vector::z() * 3.5, true);
+            let mut peak = 0_f32;
+            for tick in 0..125 {
+                let speed = w.bodies[h].linvel().norm();
+                let v = w.vehicles.get_mut("driver").unwrap();
+                v.steer = 1.;
+                v.throttle = ((3.5 - speed) * 1.5).clamp(0., 0.55);
+                w.step(SIMULATION_DT);
+                peak = peak.max(w.vehicles["driver"].windup.level());
+                if tick >= 90 {
+                    assert!(
+                        w.vehicles["driver"].windup.warning(),
+                        "warning dropped at tick {tick} with {lock:?} lock"
+                    );
+                }
+            }
+            let vehicle = &w.vehicles["driver"];
+            println!(
+                "LOCK {lock:?} peak={peak:.3} final={:.3} speed={:.2} brake={} actual={}",
+                vehicle.windup.level(),
+                w.bodies[h].linvel().norm(),
+                vehicle.brake,
+                vehicle.windup.warning()
+            );
+            check(w, true);
+            // Release the pedal and stop to permit a shift out of any locker mode.
+            w.vehicles.get_mut("driver").unwrap().throttle = 0.;
+            w.bodies[h].set_linvel(Vector::zeros(), true);
+            w.trail_drive("driver", Some(TrailDrive::default()))
+                .unwrap();
+            check(w, false);
         }
     }
 
