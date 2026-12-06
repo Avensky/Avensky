@@ -55,7 +55,7 @@ function lettering(items: LayoutObject[], widths: number[], local: boolean) {
 }
 
 export function WaterfrontSigns({ items, local = false }: { items: LayoutObject[]; local?: boolean }) {
-  const sheet = useMemo(signSheet, []);
+  const sheet = useMemo(() => signSheet(), []);
   const geometry = useMemo(() => sheet && lettering(items, sheet.widths, local), [items, sheet, local]);
   useEffect(() => () => sheet?.texture.dispose(), [sheet]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
