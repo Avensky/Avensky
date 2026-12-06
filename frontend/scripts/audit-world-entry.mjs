@@ -29,6 +29,9 @@ const multiprocess = args.includes('--touch-multiprocess');
 const routeChallenge = args.includes('--input-route-challenge');
 const frameDelivery = args.includes('--frame-delivery');
 const framePipelineOnly = args.includes('--frame-pipeline-only');
+const originalHudRespawn = args.includes('--original-hud-respawn');
+if (originalHudRespawn && (!framePipelineOnly || args.includes('--frame-limit')))
+  throw Error('--original-hud-respawn requires the standard --frame-pipeline-only replay.');
 const visualStateAudit = args.includes('--visual-state-audit');
 const drawSchedulerAudit = args.includes('--draw-scheduler-audit');
 if (drawSchedulerAudit && (!visualStateAudit || routeChallenge))
@@ -101,6 +104,11 @@ if (frameLimit) {
   source.frameLimitObserver = { path: limitPath, sha256: sha256(limitScript) };
   const path = 'frontend/scripts/frame-limit-motion.mjs';
   source.frameLimitMotion = { path, sha256: sha256(await readFile(join(checkout, path))) };
+}
+const hudRespawn = originalHudRespawn ? await import('./harbor-original-hud-respawn.mjs') : null;
+if (hudRespawn) {
+  const path = 'frontend/scripts/harbor-original-hud-respawn.mjs';
+  source.originalHudRespawnAnalysis = { path, sha256: sha256(await readFile(join(checkout, path))) };
 }
 const frameGpuPath = 'frontend/previews/world-entry-frame-gpu.js';
 const frameGpuScript = frameDelivery ? await readFile(join(checkout, frameGpuPath), 'utf8') : null;
@@ -342,6 +350,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     coldFirstRecoveryOnly: coldRecovery, touchOrbit, firstExterior, inputLatency, multiprocess, routeChallenge, visualStateAudit,
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
+    ...(originalHudRespawn ? { originalHudRespawn: true } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
   environment: 'Controlled transport and motion in headless Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment, preSwipeClock;
@@ -486,6 +495,7 @@ try {
   if (deathDiagnostics) query.set('death_audit', '1');
   if (frameCadence) query.set('frame_cadence', '1');
   if (touchOrbit) query.set('touch_orbit', '1');
+  if (originalHudRespawn) query.set('original_hud_respawn', '1');
   if (frameLimit) query.set('frame_limit', frameLimit);
   if (frameCadence || touchOrbit || weatherFirstUse || verifyPreparedWeather) query.set('weather_first_use', '1');
   const address = `http://127.0.0.1:${server.address().port}/?${query}`;
@@ -719,6 +729,8 @@ try {
   if (deathDiagnostics) await page.evaluate(() => window.audit.mark('alive-before-impact'));
   await page.evaluate(() => window.audit.fullSpeed());
   await settle(deathDiagnostics ? 12 : 4); const fast = await capture('full-speed-first-person');
+  const drivingHud = originalHudRespawn ? await page.evaluate(() => window.audit.originalHudState()) : null;
+  let measuredRespawn;
   if (nativeTrace) await nativeTrace.start();
   if (frameCadence) await cadenceWindow('cadence-driving', 'FIRST_PERSON', false);
   assert(fast.canDrive && !fast.health.defeated, 'the driving scene is live before the impact');
@@ -855,7 +867,12 @@ try {
     }
     const trials = reference ? [...data.trials, reference.trial] : data.trials;
     const captures = reference ? [...data.captures, reference.capture] : data.captures;
-    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null);
+    const marks = measuredRespawn ? hudRespawn.respawnFrameMarks(measuredRespawn.capture.frames) : [];
+    const presentation = await orbitPresentation.finish(trials, captures, frameLimit ? motionCaptures : null, marks, measuredRespawn?.capture.previousWreck);
+    if (measuredRespawn) {
+      const native = presentation.originalHudRespawn;
+      report.deathAudit.originalHudRespawn = hudRespawn.summarizeOriginalHudRespawn(measuredRespawn, native?.cases, native?.pipelines, native?.previousWreck);
+    }
     if (hostClock) presentation.hostClock = hostClock.summarizeHarborHostClock(
       preSwipeClock, postSwipeClock, data.trials, data.captures, presentation.cases);
     const routes = presentation.inputLatency?.routes;
@@ -920,7 +937,8 @@ try {
     assert.equal(waiting.recoveryLabel, 'Waiting for safe spawn');
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
-    await page.evaluate(() => window.audit.respawn());
+    const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (!originalHudRespawn) await page.evaluate(() => window.audit.respawn());
     await settle();
     const revived = cycle === 1 ? await capture('impact-recovered-first-person') : await page.evaluate(() => window.audit.state());
     assertLiveCockpit(revived, 'recovery ' + cycle);
@@ -929,6 +947,9 @@ try {
     assert.deepEqual(revived.body, [-57.2, .43, -270], 'recovery uses the confirmed safe pose');
     assert(revived.renders > defeated.renders, 'the actual renderer continues across defeat and recovery');
     restored = revived;
+    if (captured) measuredRespawn = { capture: captured, before: hudRespawn.respawnBoundary(waiting),
+      after: hudRespawn.respawnBoundary(revived), seated: hudRespawn.respawnBoundary(fast), drivingHud,
+      restoredHud: await page.evaluate(() => window.audit.originalHudState()) };
     if (touchAudit && !wreckTouchOnly) {
       await touchAudit.healthy();
       await captureMotion('healthy');
