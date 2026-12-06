@@ -30,6 +30,8 @@ import { FenceInstaller } from "../fences/FenceLibrary";
 import { isFence } from "../fences/catalog";
 import { RiverValleyTools } from "./RiverValleyTools";
 import { valleyMap } from "../generation/riverValley";
+import { ThreeCityDirectory } from "./ThreeCityDirectory";
+import { THREE_CITIES_WORLD } from "../models/triCityArt";
 import { PondGenerator } from "./PondGenerator";
 import { parkPond } from "../generation/parkPond";
 import { LakeGenerator } from "./LakeGenerator";
@@ -69,7 +71,7 @@ import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets
 const PiecePreview = lazy(() => import("./PiecePreview"));
 const TABS = ["World", "Generate", "Connect", "Build", "Test"] as const;
 type Section = typeof TABS[number];
-type Panel = "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
+type Panel = "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -425,16 +427,25 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     </div>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
+        {panel === "directory" && doc && <ThreeCityDirectory doc={doc} selected={s.selected} frame={id => {
+          const target = doc.objects.find(object => object.id === id);
+          if (!target) return;
+          const owner = doc.groups?.find(group => group.objectIds.includes(id));
+          useWorldEditorNavigation.setState({scopeId: owner?.id ?? null, restoreCamera:false});
+          useLayoutStore.setState({selected:id, selectedSpawn:null, placing:null, tool:"select", navigation:"orbit", cursor:target.position});
+          focus(true);
+        }}/>}
         {panel === "home" && section === "World" && <>
           {doc && !validScope && <RoadPlan doc={doc}/>}
           {doc && (!validScope || currentScope?.kind==="district") && <div className="ww-card-grid">
             <WorldButton className="ww-primary" onPress={()=>switchSection("Generate")}>Grow world</WorldButton>
             {scopeChildren(doc,null).length>1 && <WorldButton onPress={()=>{switchSection("Connect");setPanel("links");}}>Connect districts</WorldButton>}
           </div>}
+          {doc?.map_id===THREE_CITIES_WORLD && <WorldButton onPress={() => setPanel("directory")}>Building directory</WorldButton>}
           {kind && <h3>{plural(kind)}</h3>}
           <div className="ww-card-grid">{children.map(group => <WorldTile key={group.id} id={"world-scope-" + group.id} title={group.name} detail={group.kind} onPress={() => enter(group.id)}>
             <WorldGeometryPicture objects={doc ? scopeObjects(doc, group.id, { recursive: true }) : []} label={group.name}/>

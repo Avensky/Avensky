@@ -42,6 +42,20 @@ This fixed-camera, street-level WebGL capture uses test lighting on wet pavement
 - **Works Plaza underground garage.** Follow Eastbank Boulevard east from Works Plaza, turn north onto Assembly Street, then turn east into P1. The 42 m ramp descends to a floor at −5.94 m with 48 marked spaces. In the editor, find the garage under **C3-D2 → Works Plaza · underground parking P1**.
 - **Regional connections.** The ridge tunnel, Bay Bridge and North Gate underpass connect to the outer viaduct. The regional driving map shows both district connections. Its insets locate the Downtown shopping courts and the Eastbank garage ramp.
 
+## Building directory, food and parking
+
+Open **Explore → World Editor**, select **Three Cities**, then open **Building Directory** in the World panel. Search by name, address, use, district or parking requirement. Select an entry to frame it. **Housing** shows West Ridge homes. **Player properties** also includes Library Square Studios and Eastbank Workshop. A property with a built assignment offers **Frame assigned bay**. **Street food** lists the five outdoor carts separately from the buildings.
+
+The [complete directory](three-cities-building-directory.csv) lists all 779 buildings, 16 facilities and five outdoor food pitches, with each site's stable placement ID, location, assigned use and parking needs. Sites served by an existing public parking court list its name and marked capacity. Rows with a built underground bay also identify the garage entrance and individual bay. The use source distinguishes the imported design's catalog use from a use assigned for this world. A parking requirement describes the intended use of a site. The assigned-garage and bay columns record physical spaces on the map.
+
+| Location | Installed facilities |
+| --- | --- |
+| West Ridge | All 54 residences have their own marked underground bay. The catalog explicitly identifies 23 houses and 15 apartment buildings. Eight Willow Court and eight Garden Row placements are designated as housing. Library Square Studios also has an underground bay. Ash Street P1 and Magnolia Street P1 use existing alley entrances. Nine surface visitor lots have four marked spaces each, including a wider bay with an access aisle. |
+| Eastbank | The player-business site Eastbank Workshop uses a marked bay inside the existing Works Plaza P1. |
+| Downtown and the neighborhoods | Harbor Exchange Bank and the municipal courthouse use office buildings. West Ridge Savings, Eastbank Credit Union and Eastbank Court Services provide neighborhood branches. The directory lists 39 restaurants, 102 cafés and five outdoor food carts. |
+
+Examples to search include **Avensky Municipal Courthouse** (B4-4-08), **Harbor Exchange Bank** (B4-5-03), and **Works Plaza Hot Dogs** (C3-C2). Player-property designations allocate space on the map. Account ownership, leases and access permissions are separate gameplay systems.
+
 ## Buildings, scene kits and detail
 
 The American Cities catalog supplies 768 individual building placements across 33 designs. North Market Galleria and West Arcade Hall are separately authored, closed buildings with their own damage IDs. Each placement has its own damage ID and a collision envelope for its floor, exterior walls and roof. The Three Cities catalog contains 37 building designs and nine equipment and fixture designs. To move a building, open **Explore → World Editor**, select Three Cities, enter its district and block, and select the placement. The detailed models for all 37 designs matched the catalog’s SHA-256 hashes. Four exterior views of each model revealed no entire side lost to backface culling. The pack’s separate wall survey hit geometry along 45,050 of 45,076 sampled directions. The Arcade, Comedy Club and Flatiron had localized misses, including a few at street level on Flatiron’s negative-X side. Inspect that frontage when opening a new alley beside it.
@@ -76,3 +90,5 @@ With the Rust toolchain installed, run `cargo test --release --locked --manifest
 cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
 AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/three-cities-drive.test.mjs
 ```
+
+Verify the directory with `node scripts/build-three-city-properties.mjs --check`. The residential ramp test runs two BRZs through the installed Ash Street and Magnolia Street geometry in opposite directions. Run `node --test deploy/staging-access/three-cities-basement-drive.test.mjs` with the same server binary.

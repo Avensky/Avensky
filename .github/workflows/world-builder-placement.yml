@@ -16,6 +16,9 @@ on:
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
+      - 'deploy/staging-access/three-cities-basement-drive.test.mjs'
+      - 'scripts/build-three-city-properties.mjs'
+      - 'docs/three-cities-building-directory.csv'
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'frontend/tests/fixtures/three-cities-drive.json'
       - 'avenlab-server/src/assets/models/tricity-buildings.json'
@@ -84,6 +87,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
+      - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/sync-world-builder-map.mjs
       - run: node scripts/build-highway-lanes.mjs --check
       - run: node scripts/build-driving-map.mjs --check
@@ -106,9 +110,8 @@ jobs:
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
-          tests/three-cities-drive.test.mjs tests/three-cities-detail-import.test.mjs
-          tests/three-cities-streaming.test.mjs tests/three-cities-shells.test.mjs tests/three-city-*.test.mjs tests/city-service-routes.test.mjs
-          tests/city-street-signals.test.mjs tests/world-scene-kits.test.mjs
+          tests/three-cities-*.test.mjs
+          tests/three-city-*.test.mjs tests/city-service-routes.test.mjs tests/city-street-signals.test.mjs tests/world-scene-kits.test.mjs
       - name: Check Three Cities arrival and driver display preferences
         working-directory: frontend
         run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
@@ -130,4 +133,4 @@ jobs:
       - name: Drive 16 metres from both stock district starts through real game sessions
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
-        run: node --test deploy/staging-access/three-cities-drive.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs

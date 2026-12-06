@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import { legacyRegional } from "./fixtures/legacyRegional.mjs";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
@@ -171,6 +172,83 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(navigation.getState().scopeId, null, "opening a project starts at its world scope");
       assert.equal((await readWorldProject(south)).document.authored_layout.groups.find(group => group.id === "harbor-district").name, "South quay");
       assert.equal((await readWorldProject(north)).project.mapId, (await readWorldProject(south)).project.mapId);
+    });
+
+    await t.test("Three Cities directory filters buildings and food stalls and frames their actual parking", async () => {
+      await createAPI();
+      assert.equal(named("Building directory"), undefined);
+      const installed = JSON.parse(await readFile(new URL("../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json", import.meta.url), "utf8")).authored_layout;
+      const { threeCityBuildings } = await load("worldBuilder/generation/threeCityBuildings.ts");
+      const { threeCityStreetFood } = await load("worldBuilder/generation/threeCityStreetFood.ts");
+      const { residentBayId } = await load("worldBuilder/generation/threeCityParking.ts");
+      const buildings = threeCityBuildings(installed);
+      const home = buildings.find(b => b.residential && installed.objects.some(o => o.id===residentBayId(b.id)));
+      const stall = threeCityStreetFood(installed.objects)[0];
+      const mall = buildings.find(b=>b.id==="galleria-court-hall");
+      const parkingGroup = installed.groups.find(g=>g.id===mall?.parkingGroupId);
+      assert.ok(home && stall && mall && parkingGroup);
+      const ids = new Set([...buildings.filter(b=>b.kind==="building" && !b.residential).slice(0,12).map(b=>b.id),
+        home.id, residentBayId(home.id), stall.id, ...parkingGroup.objectIds]);
+      for (const o of installed.objects) {
+        if ((o.id.startsWith("resident-") && !o.id.startsWith("resident-bay-")) || o.id.startsWith("p1-")) ids.add(o.id);
+      }
+      const fixture = {...installed, objects:installed.objects.filter(o=>ids.has(o.id)),
+        groups:installed.groups.map(g=>({...g, objectIds:g.objectIds.filter(id=>ids.has(id))}))};
+      await act(async () => layout.setState({doc:fixture, saved:fixture, past:[], future:[]}));
+      await click(named("Building directory"));
+      assert.equal(heading(), "Building directory");
+      const status = () => document.querySelector(".ww-directory [role=status]").textContent;
+      const records = threeCityBuildings(fixture);
+      const count = records.filter(b=>b.kind==="building").length;
+      assert.equal(status(), `1–10 of ${count} buildings`);
+      await click(named("Next page"));
+      assert.equal(status(), `11–${Math.min(count,20)} of ${count} buildings`);
+      await type(document.querySelector('.ww-directory input'), mall.name);
+      assert.equal(document.querySelector(".ww-directory-result").getAttribute("aria-label"), "Frame "+mall.name);
+      await click(named("Frame "+mall.name));
+      assert.ok(document.querySelector(".ww-directory-result").textContent.includes("24 marked bays"));
+      await click(named("Frame shared lot"));
+      assert.equal(layout.getState().selected, parkingGroup.id+"-lot");
+      await type(document.querySelector('.ww-directory input'), "");
+      await click(named("Facilities"));
+      const facility = records.find(b=>b.kind==="facility");
+      assert.ok(facility);
+      await type(document.querySelector('.ww-directory input'), facility.name);
+      await click(named("Frame "+facility.name));
+      assert.equal(layout.getState().selected, facility.id);
+      await type(document.querySelector('.ww-directory input'), "");
+      await click(named("Housing"));
+      assert.equal(status(), "1–1 of 1 building");
+      const result = document.querySelector(".ww-directory-result");
+      assert.ok(result.textContent.includes(home.parking[0]));
+      assert.ok(result.textContent.includes("Assigned bay"));
+      await click(named("Frame "+home.name));
+      assert.equal(layout.getState().selected, home.id);
+      assert.equal(layout.getState().focus, "selected");
+      assert.ok(fixture.groups.find(g=>g.id===navigation.getState().scopeId).objectIds.includes(home.id));
+      await click(named("Frame assigned bay"));
+      assert.equal(layout.getState().selected, residentBayId(home.id));
+      await click(named("Street food"));
+      assert.equal(status(), "1–1 of 1 stall");
+      await type(document.querySelector('.ww-directory input'), "no such kiosk");
+      assert.equal(status(), "No matching stalls.");
+      await type(document.querySelector('.ww-directory input'), stall.name);
+      await click(named("Frame "+stall.name));
+      assert.equal(layout.getState().selected, stall.id);
+      assert.equal(layout.getState().doc, fixture, "framing a site never dirties the world");
+      await back();
+      assert.notEqual(heading(), "Building directory");
+
+      const withoutRamp = {...fixture, objects:fixture.objects.filter(o=>!o.id.includes("ramp") && o.id!==parkingGroup.id+"-lot")};
+      await act(async () => layout.setState({doc:withoutRamp}));
+      await click(named("Building directory"));
+      await click(named("Housing"));
+      assert.ok(document.querySelector(".ww-directory-result").textContent.includes(home.parking[0]));
+      assert.ok(document.querySelector(".ww-directory-result").textContent.includes("Needs a parking assignment"));
+      assert.equal(named("Frame assigned bay"), undefined);
+      await click(named("All buildings"));
+      await type(document.querySelector('.ww-directory input'), mall.name);
+      assert.ok(!document.querySelector(".ww-directory-result").textContent.includes("Shared lot"));
     });
 
     await t.test("Summit Crossing previews the ridge trail and saves the chosen surface and seed", async () => {

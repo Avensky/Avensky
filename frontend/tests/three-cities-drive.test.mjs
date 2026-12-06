@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { cityServiceRoutes } from '../src/navigation/lanes/cityServiceRoutes.ts';
+import { threeCityBuildings } from '../src/worldBuilder/generation/threeCityBuildings.ts';
+import { installThreeCityParking, threeCityParkingAssignment } from '../src/worldBuilder/generation/threeCityParking.ts';
 import { liveDrivingMap } from '../src/navigation/lanes/liveDrivingMap.ts';
+import { drivingDirections } from '../src/navigation/lanes/drivingDirections.ts';
+import { installThreeCityStreetFood } from '../src/worldBuilder/generation/threeCityStreetFood.ts';
+import { cityServiceRoutes } from '../src/navigation/lanes/cityServiceRoutes.ts';
 import { terrainIndices } from '../src/worldBuilder/document/terrainGrid.ts';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -14,13 +18,13 @@ const survey = read('./fixtures/three-cities-drive.json');
 
 // Model the same supported shape families as authored_layout.rs for this installed map.
 // Keeping each authored object on its body identifies the actual surface under each wheel.
-function makeWorld() {
+function makeWorld(layout = map.authored_layout) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const assets = new Map([...catalog.assets, ...garages.assets].map(asset => [asset.id, asset]));
   const mesh = (vertices, indices) => RAPIER.ColliderDesc.trimesh(
     Float32Array.from(vertices.flat()), Uint32Array.from(indices.flat()),
   );
-  for (const object of map.authored_layout.objects.filter(o => o.solid)) {
+  for (const object of layout.objects.filter(o => o.solid)) {
     const halfYaw = object.yaw * Math.PI / 360;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()
       .setTranslation(...object.position)
@@ -186,6 +190,146 @@ test('both wheel tracks reach all three districts, the viaduct, lower crossing, 
   assert.equal(survey.destinations.length, 16);
   t.diagnostic(`${samples} samples on ${world.colliders.len()} colliders`);
 });
+
+test('street-food pitches keep the full cart off the road and a continuous 1.5 m walking strip open', async t => {
+  await RAPIER.init();
+  const layout = installThreeCityStreetFood(map.authored_layout);
+  const world = makeWorld(layout);
+  t.after(() => world.free());
+  const pitches = [
+    ['food-cart-north-market-dogs','city-paving-223'],
+    ['food-cart-west-shops-grill','city-paving-362'],
+    ['food-cart-garden-grill','city-paving-343'],
+    ['food-cart-library-square-lunch','new-paving-522'],
+    ['food-cart-works-plaza-dogs','new-paving-583'],
+  ];
+  const identity = {x:0,y:0,z:0,w:1};
+  function intersections(center,halfSize) {
+    const colliders=[];
+    const shape=new RAPIER.Cuboid(halfSize[0],halfSize[1],halfSize[2]);
+    world.intersectionsWithShape({x:center[0],y:center[1],z:center[2]},identity,shape,collider=>{
+      colliders.push(collider.parent().userData);
+      return true;
+    });
+    return colliders;
+  }
+  for (const [cartId,walkId] of pitches) {
+    const cart=layout.objects.find(o=>o.id===cartId), walk=layout.objects.find(o=>o.id===walkId);
+    assert.ok(cart && walk && cart.solid && walk.solid);
+    const angle=cart.yaw*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+    const cartSize=[c*cart.size[0]+s*cart.size[2],cart.size[1],s*cart.size[0]+c*cart.size[2]];
+    const top=walk.position[1]+walk.size[1];
+    assert.ok(Math.abs(top-cart.position[1])<.005);
+    for (const axis of [0,2]) {
+      assert.ok(Math.abs(cart.position[axis]-walk.position[axis])+cartSize[axis]/2<=walk.size[axis]/2,
+        cartId+" extends beyond its designated sidewalk");
+    }
+    // Test the complete footprint down to road level, including all four corners.
+    const underCart=intersections([cart.position[0],top-.1,cart.position[2]], [cartSize[0]/2,.15,cartSize[2]/2]);
+    assert.ok(underCart.some(o=>o.id===walkId));
+    assert.ok(underCart.every(o=>!['road','intersection','excavated-road'].includes(o.piece)),cartId+" overlaps driving pavement");
+
+    const along=walk.size[0]>walk.size[2]?0:2, across=2-along;
+    const towardCenter = Math.sign(walk.position[across]-cart.position[across]);
+    const center=[...cart.position], radius=[0,.85,0];
+    center[across]+=towardCenter*(cartSize[across]/2+.80);
+    assert.ok(Math.abs(center[across]-walk.position[across])+.75<=walk.size[across]/2,cartId+" narrows the sidewalk");
+    center[1]=top+.90;
+    radius[across]=.75;
+    radius[along]=cartSize[along]/2+1;
+    const blocked=intersections(center,radius);
+    assert.equal(blocked.length,0,`${cartId}: pedestrian strip blocked by ${blocked.map(o=>o.id).join(', ')}`);
+    for (const side of [-1,1]) for (const end of [-1,0,1]) {
+      const point=[...center];
+      point[along]+=end*radius[along];
+      point[across]+=side*.74;
+      const hit=world.castRay(new RAPIER.Ray({x:point[0],y:top+.25,z:point[2]}, {x:0,y:-1,z:0}),.3,true);
+      assert.ok(hit && Math.abs(hit.toi-.25)<.02,`${cartId}: unsupported walking strip`);
+    }
+  }
+});
+
+test('all player properties have a supported underground bay, clear headroom and a drivable GPS approach', async t=>{
+  await RAPIER.init();
+  const layout=map.authored_layout, world=makeWorld(layout);
+  t.after(()=>world.free());
+  const properties=threeCityBuildings(layout).filter(b=>b.playerProperty);
+  const garage=liveDrivingMap(map,"",0,0);
+  const identity={x:0,y:0,z:0,w:1};
+  function clear(x,y,z,width,length,height,label) {
+    const hits=[];
+    world.intersectionsWithShape({x,y:y+.16+height/2,z},identity,new RAPIER.Cuboid(width/2,height/2,length/2),
+      collider=>{hits.push(collider.parent().userData.id);return true;});
+    assert.deepEqual(hits,[],label+" touches "+hits.join(","));
+  }
+  function support(x,z,floor,ceiling,label) {
+    const hit=world.castRayAndGetNormal(new RAPIER.Ray({x,y:ceiling,z},{x:0,y:-1,z:0}),10,true);
+    assert.ok(hit && Math.abs(ceiling-hit.toi-floor)<.10 && hit.normal.y>.94,
+      label+": wanted "+floor+" got "+(hit&&ceiling-hit.toi)+" from "+hit?.collider.parent().userData.id);
+  }
+  assert.equal(properties.length,56);
+  const seen=new Set();
+  for(const building of properties) {
+    const assignment=threeCityParkingAssignment(layout.objects,building.id);
+    assert.ok(assignment,building.id);
+    const {bayId,position:[x,y,z]}=assignment;
+    assert.ok(!seen.has(bayId));seen.add(bayId);
+    assert.ok(y < -4);
+    for(const dx of [-.8,.8]) for(const dz of [-1.7,1.7]) support(x+dx,z+dz,y,y+1.8,bayId);
+    clear(x,y,z,1.9,4.8,2.6,bayId);
+    const spawn=layout.spawns.find(s=>s.team===(building.blockId.startsWith("C3-")?"blue":"red"));
+    const [sx,sy,sz]=spawn.position;
+    const route=drivingDirections(garage,{x:sx,y:sy,z:sz},spawn.yaw*Math.PI/180,{x,y,z,parkingBayId:bayId});
+    assert.ok(route?.length>5,"Missing legal street-to-basement route to "+bayId);
+    assert.ok(route.some(p=>p.y>=0) && route.at(-1).y< -4);
+  }
+  for(const [street,alley] of [[-1480,-21.5],[-1090,81.5]]) {
+    for(let at=26;at<=69.75;at+=.25) {
+      const y=at<29?.095-(at-26)*.05:at<67?-.055-(at-29)*(4.045/38):-4.10-(at-67)*.05;
+      for(const dz of [-2.35,-.7,.7,2.35]) {
+        // Start above street level to detect any leftover lid over the opening.
+        support(street+at,alley-7.5+dz,y,1.2,"Ramp "+street);
+      }
+      clear(street+at,y,alley-7.5,1.2,4.8,2.2,"Ramp "+street);
+    }
+  }
+  const visitorLots=layout.objects.filter(o=>o.id.startsWith("resident-visitors-"));
+  assert.equal(visitorLots.length,9);
+  for(const lot of visitorLots) {
+    const [x,,z]=lot.position, block=lot.id.replace("resident-visitors-","");
+    const visitors=layout.objects.filter(o=>o.piece==="parking-bay" && o.id.startsWith("visitor-bay-"+block+"-"));
+    assert.equal(visitors.length,4,lot.id);
+    assert.equal(visitors.filter(o=>o.size[0]>=3.6).length,1);
+    const spawn=layout.spawns.find(s=>s.team==="red"), [sx,sy,sz]=spawn.position;
+    for(const bay of visitors){
+      const [vx,vy,vz]=bay.position;
+      for (const dx of [-.82,.82]) for (const dz of [-1.7,1.7]) support(vx+dx,vz+dz,vy,1.2,bay.id);
+      clear(vx,vy,vz,2.1,5.1,2.1,bay.id);
+      const route=drivingDirections(garage,{x:sx,y:sy,z:sz},spawn.yaw*Math.PI/180,
+        {x:vx,y:vy,z:vz,parkingBayId:bay.id});
+      assert.ok(route?.length>3,"Missing visitor route to "+bay.id);
+    }
+    // The approach immediately behind the stripes also stays open.
+    clear(x,.085,z+2.0,12,3,2.1,lot.id+" apron");
+  }
+  t.diagnostic("56 physical bays, 36 visitor spaces, both directions of the two new P1 ramps");
+});
+
+test('missing or moved parking pieces cannot offer assignments, and partially installed garages are rejected',()=>{
+  const base=map.authored_layout, properties=threeCityBuildings(base).filter(b=>b.playerProperty);
+  const ash=properties.find(b=>threeCityParkingAssignment(base.objects,b.id)?.garage==="Ash Street P1");
+  const bayId=threeCityParkingAssignment(base.objects,ash.id).bayId;
+  const gone=id=>base.objects.filter(o=>o.id!==id);
+  assert.equal(threeCityParkingAssignment(gone("resident-ash-ramp"),ash.id),null);
+  assert.equal(threeCityParkingAssignment(gone(bayId),ash.id),null);
+  for(const id of ["resident-ash-ramp",bayId]){
+    const moved=base.objects.map(o=>o.id===id?{...o,position:[o.position[0],o.position[1]+3,o.position[2]]}:o);
+    assert.equal(threeCityParkingAssignment(moved,ash.id),null);
+  }
+  assert.throws(()=>installThreeCityParking({...base,objects:gone("resident-ash-aisle")}),/Incomplete Three Cities/);
+  assert.equal(installThreeCityParking(base),base);
+});
+
 test('Three Cities retail parking and public service destinations have drivable approaches', async t => {
   await RAPIER.init();
   const world = makeWorld();
