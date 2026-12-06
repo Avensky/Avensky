@@ -1,7 +1,9 @@
 import { modelAsset, modelSolid } from "../../worldBuilder/models/modelCatalog.ts";
+import { bindDeckPanel, laneDeck, onDeck, type DeckPanel } from "./viaductLaneSurface.ts";
 import { laneObstacles } from "./laneObstacles.ts";
 import measured from "./highwayCenterlines.json" with { type: "json" };
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../../worldBuilder/roads/threeCityStreet.ts";
+import { viaductRoadForPiece } from "../../worldBuilder/generation/threeCityViaductIds.ts";
 import { excavationRun } from "../../worldBuilder/generation/excavationProfile.ts";
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
@@ -20,6 +22,7 @@ type Corridor = {
   width: number;
   flow: Flow;
   mode?: Transport;
+  deck?: DeckPanel;
   ramp?: boolean;
   slabWidth?: number;
   apron?: { center: LanePoint; entry?: LanePoint };
@@ -79,18 +82,25 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
   // The district builder publishes its swept asphalt as paired road edges.
   // Pin the rule to its road IDs; sidewalks and plazas use the same grid format.
   const basementRamp = item.id==="p1-ramp-0" || /^resident-(?:ash|magnolia)-ramp$/.test(item.id);
-  if (districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
+  // The viaduct mesh folds its outer columns into raised parapets. Columns
+  // one and two are the actual carriageway edges, including on the slopes.
+  const viaduct = item.piece === "terrain-grid" && item.terrain?.columns === 4 && item.terrain.surface === "firm" &&
+    viaductRoadForPiece(item.id) !== undefined;
+  if (viaduct || districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
     const { points } = item.terrain!;
     const strips: Corridor[] = [];
     let previous: LanePoint | undefined;
     let previousWidth = 0;
-    for (let i = 0; i + 1 < points.length; i += 2) {
+    let edges: [LanePoint, LanePoint] | undefined;
+    for (let i = viaduct ? 1 : 0; i + 1 < points.length; i += item.terrain!.columns) {
       const [u, height, v] = points[i], [u2, height2, v2] = points[i + 1];
       const a = local(u * w, height * h, v * d), b = local(u2 * w, height2 * h, v2 * d);
-      const center = interpolate(a, b, .5), width = distance(a, b);
-      if (previous) strips.push({ road: item.id, a: previous, b: center, width: Math.min(width, previousWidth), flow: "both" });
+      const center = interpolate(a, b, .5), width = Math.hypot(b.x-a.x, b.z-a.z);
+      if (previous) strips.push({ road: item.id, a: previous, b: center, width: Math.min(width, previousWidth),
+        flow: "both", ...(viaduct && edges && {deck: [...edges, a, b] as DeckPanel}) });
       previous = center;
       previousWidth = width;
+      edges = [a,b];
     }
     if (item.id==="p1-ramp-0" && strips.length) {
       const mouth = strips[0].a;
@@ -357,8 +367,11 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
       }
     }
   }
+  // A ground intersection can join surfaces within the seam tolerance at
+  // different heights. Keep each approach on its own asphalt until the turn.
+  const deckJunctions = new Set(cuts.flatMap((nodes,i) => roads[i].deck ? nodes.map(cut => cut.node) : []));
   const lanes: DrivingLane[] = [], exits: number[][] = junctions.map(() => []);
-  function lane(road: Corridor, from: number, to: number) {
+  function lane(road: Corridor, from: number, to: number, outer = false) {
     const a = junctions[from], b = junctions[to], length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < .2)
       return;
@@ -367,9 +380,17 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     // back and aim the returning car at the viaduct's center divider.
     const apron = road.apron?.entry ? road.apron : undefined;
     const entering = apron?.entry && distance(a, apron.entry) < seam;
-    const offset = road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, entering ? .55 : 2.5) : 0;
+    const offset = road.deck ? road.width * (outer ? 3/8 : 1/8) : road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, entering ? .55 : 2.5) : 0;
     const rightX = -(b.z - a.z) * offset / length, rightZ = (b.x - a.x) * offset / length;
-    const shift = (p: LanePoint) => ({ ...p, x: p.x + rightX, z: p.z + rightZ });
+    const shift = (p: LanePoint) => {
+      let y = p.y;
+      if (deckJunctions.has(from) || deckJunctions.has(to)) {
+        const dx = road.b.x-road.a.x, dz = road.b.z-road.a.z;
+        const t = ((p.x-road.a.x)*dx + (p.z-road.a.z)*dz)/(dx*dx+dz*dz);
+        y = road.a.y+t*(road.b.y-road.a.y);
+      }
+      return onDeck({x:p.x+rightX, y, z:p.z+rightZ},road.deck);
+    };
     // Reserve asphalt on either side of the junction for the steering arc.
     const trim = Math.min(7, length * .30) / length;
     const inset = (p: LanePoint) => apron
@@ -379,16 +400,22 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     if ((road.mode === "trolley" ? railBlocked : roadBlocked)(start, end, road.road))
       return;
     exits[from].push(lanes.length);
-    lanes.push({ mode: road.mode ?? "road", road: road.road, from, to, start, end, length: distance(start, end), next: [] });
+    const entry: DrivingLane = { mode: road.mode ?? "road", road: road.road, from, to, start, end, length: distance(start, end), next: [] };
+    if (road.deck) bindDeckPanel(entry,road.deck);
+    lanes.push(entry);
   }
   roads.forEach((road, i) => {
     const ordered = cuts[i].sort((a, b) => a.t - b.t);
     for (let k = 1; k < ordered.length; k++) {
       const a = ordered[k - 1].node, b = ordered[k].node;
-      if (road.flow !== "reverse")
+      if (road.flow !== "reverse") {
         lane(road, a, b);
-      if (road.flow !== "forward")
+        if (road.deck) lane(road, a, b, true);
+      }
+      if (road.flow !== "forward") {
         lane(road, b, a);
+        if (road.deck) lane(road, b, a, true);
+      }
     }
   });
   for (const l of lanes)
@@ -415,6 +442,6 @@ export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {
   return Array.from({ length: steps }, (_, i) => {
     const t = (i + 1) / steps;
     const p = interpolate(a.end, c, t), q = interpolate(c, d, t), r = interpolate(d, b.start, t);
-    return interpolate(interpolate(p, q, t), interpolate(q, r, t), t);
+    return onDeck(interpolate(interpolate(p, q, t), interpolate(q, r, t), t),laneDeck(a),laneDeck(b));
   });
 }

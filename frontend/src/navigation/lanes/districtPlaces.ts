@@ -44,16 +44,16 @@ function entrance(object: LayoutObject, marker?: LayoutObject): LanePoint {
   return {x:x+Math.sin(yaw)*object.size[2]/2, y, z:z+Math.cos(yaw)*object.size[2]/2};
 }
 
-export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[], unavailable?: ReadonlySet<string>) {
+export function bindDistrictPlaces(map: DrivingMap, objects: LayoutObject[], unavailable?: ReadonlySet<string>, additional: DistrictPlace[] = []) {
   const isOverlook = (o: LayoutObject) => /^(?:land-\d+-)*aster-overlook$/.test(o.id) && o.piece === "parking-bay" && !o.solid;
   const sites = objects.filter(o => !unavailable?.has(o.id) && (Object.hasOwn(definitions, o.id) || isOverlook(o)));
-  if (!sites.length) return;
+  if (!sites.length && !additional.length) return;
   const byId = new Map(objects.map(object => [object.id, object]));
   const waterfrontRoads = objects.filter(o=>o.piece==="excavated-road").flatMap(drivingCorridors);
   const cityRoads = sites.some(site=>Object.hasOwn(cityServicePlaces, site.id))
     ? objects.filter(o=>districtAsphalt(o) || downtownPavement(o)).flatMap(drivingCorridors)
     : [];
-  const stops: DistrictPlace[] = [];
+  const stops: DistrictPlace[] = [...additional];
   for (const site of sites) {
     const parking = isOverlook(site);
     const { category, entranceId, doorstep }: PlaceDefinition = parking ? {category:"Parks"} : definitions[site.id];

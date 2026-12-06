@@ -326,7 +326,12 @@ impl AuthoredLayout {
                     && object.id.strip_prefix("drivable-city-").and_then(|id| id.split_once('-'))
                         .is_some_and(|(city, route)| matches!(city, "2" | "3") &&
                             ["avenue-", "street-", "gateway-"].iter().any(|prefix| route.starts_with(prefix)));
-                let tag = if city_ribbon { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
+                let racing_deck = matches!(grid.surface, Some(GridSurface::Firm)) && grid.columns == 4
+                    && object.id.strip_prefix("inner-viaduct-").is_some_and(|road| matches!(road,
+                        "ring-0" | "ring-1" | "ring-2" | "ring-3" | "ring-4" | "ring-5" | "ring-6" | "ring-7" |
+                        "chord-0" | "chord-1" | "chord-2" | "west-approach" | "east-approach-0" |
+                        "east-approach-1" | "gardens-approach"));
+                let tag = if city_ribbon || racing_deck { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let collider = ColliderBuilder::new(mesh).collision_groups(groups).friction(1.2)
                     .user_data(tag).build();
                 colliders.insert_with_parent(collider, handle, bodies);
@@ -547,6 +552,26 @@ mod tests {
             let pavement = !matches!(piece, "highway-guardrail" | "bridge-pier" | "excavated-tunnel-roof");
             assert_eq!(colliders[body.colliders()[0]].user_data == PAVEMENT_TAG, pavement, "{piece}");
             assert_ne!(colliders[body.colliders()[1]].user_data, PAVEMENT_TAG, "{piece} trim");
+        }
+    }
+    #[test]
+    fn wet_grip_follows_the_racing_decks() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+        let mut doc = sample();
+        let deck = &mut doc.objects[0];
+        deck.piece = "terrain-grid".into();
+        deck.parts.clear();
+        deck.terrain = Some(TerrainGrid { surface: Some(GridSurface::Firm), trail: None, columns: 4,
+            points: vec![[-0.5, 0.1, -0.5], [-0.47, 0., -0.5], [0.47, 0., -0.5], [0.5, 0.1, -0.5],
+                         [-0.5, 0.1, 0.5], [-0.47, 0., 0.5], [0.47, 0., 0.5], [0.5, 0.1, 0.5]] });
+        for (id, wet) in [("inner-viaduct-chord-0", true), ("inner-viaduct-ring-7", true),
+                          ("inner-viaduct-gardens-approach", true), ("inner-viaduct-piers-0", false)] {
+            doc.objects[0].id = id.into();
+            let mut bodies = RigidBodySet::new();
+            let mut colliders = ColliderSet::new();
+            let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+            let contact = bodies[handles[0]].colliders()[0];
+            assert_eq!(colliders[contact].user_data == PAVEMENT_TAG, wet, "{id}");
         }
     }
     #[test]

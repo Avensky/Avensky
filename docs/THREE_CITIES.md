@@ -72,6 +72,26 @@ Use **Copy from this map** in the Scene selector to reuse an eligible group from
 
 The authored district streets include curved sidewalk strips that follow the road edge. In plan view, align a shelter’s long side with the curb and leave clearance through the bend and across driveway entrances. The preset rotates the arrangement as a unit. Changing the placement angle and previewing it lets you fit each frontage.
 
+## Municipal Racing Viaduct
+
+![Driving map with the inner municipal racing circuit, Downtown express crossing, three surface approaches and Eastbank industrial stops](images/three-cities-municipal-viaduct.webp)
+
+The 4.21 km municipal circuit follows the inside of the existing regional viaduct. Two lanes run in each direction. The 1.34 km Downtown Cross-City Express connects its east and west junctions above Main Street. Including the three approach roads, the network adds about 6.90 km of roadway. The banked bends have concrete edge barriers and road markings. Rain changes the asphalt grip on the driving surface.
+
+For a timed lap, tap the flag on the HUD minimap or choose **Circuit** on the expanded map. Drive forward across the checkered start line on the eastern arc and follow the seven remaining sector lines back to the finish. Timing continues with the map folded. The display shows the next gate, last lap and session best. Taking the Downtown express crossing skips gates and invalidates that attempt.
+
+| Approach | Street entrance |
+| --- | --- |
+| West Ridge | Willow Promenade at Ridge Street. This is the steepest climb, reaching a 21.8% grade. |
+| Downtown Gardens | Gardens Approach at the southern end of Downtown. |
+| Eastbank | Shipyard Promenade at Dock Street. Eastbank Boulevard, Railway Avenue, Freight Street, Harbor Street and Foundry Crescent lead to industrial frontages. |
+
+Choose **Cross-city industry deliveries** in the driving map for the 17-stop run. It starts at Downtown Freight Yard and takes the viaduct to Eastbank Container Quay. Each industry can also be selected independently in the HUD or cockpit.
+
+For the underground drive, leave the viaduct at West Ridge and select **Ridge Tunnel · Downtown portal**. From Downtown Gardens, select **Ridge Tunnel · West Ridge portal** for the reverse trip. The existing 137 m bore has continuous pavement, a vault, rock cover and two open portals. The new Downtown express crossing is elevated.
+
+In the World Builder prop palette, search **viaduct**, **tunnel opening**, or **curved bridge 12m**. The version picker distinguishes pieces that share source art from alternatives with different geometry. The same searchable records are available as JSON through `node scripts/world-prop-catalog.mjs "tunnel opening"`. Rankings use the available asset, collider, driving-surface and level-of-detail evidence. Measured module dimensions help determine which pieces fit a particular road.
+
 ## Verification
 
 With Node 24 and the frontend dependencies installed, run these commands from the repository root.

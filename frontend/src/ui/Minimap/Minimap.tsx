@@ -1,3 +1,4 @@
+import { useViaductLap, lapReadout } from "./viaductLapSession";
 import { cityServiceRoutes, selectedServiceStop, serviceDestination } from "../../navigation/lanes/cityServiceRoutes";
 import { districtPlaces } from "../../navigation/lanes/districtPlaces";
 import { destroyedAssetKey } from "../../world/destroyedAssets";
@@ -157,6 +158,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const nextTrail=trails.length ? trails[(trails.findIndex(t=>t===activeTrail)+1)%trails.length] : undefined;
   const openRoads=useMemo(()=>directed?.lanes.some(l=>l.mode==="road")??false,[directed]);
   const itinerary=liveCircuit(directed), circuit=itinerary?.track;
+  const lapReading=useViaductLap(), timing=showCircuit ? circuit?.timing : undefined;
   const courseLine=useMemo(()=>circuit?linePoints(circuit.points):"",[circuit]);
   const networkLines=useMemo(()=>{
     const paths={road:[] as string[],trolley:[] as string[]};
@@ -276,7 +278,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     else if(!key)setNotice("SELECT A ROAD");
   }
   const nearby = !destination && x!==null && z!==null ? trails.find(t=>Math.hypot(t.x-x,t.z-z)<130) : undefined;
-  const idlePrompt = modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
+  const idlePrompt = !timing && modern && circular && map && hasRoads && x !== null && !destination && !notice && !nearby;
   return (
     <>
       <div className="map-viewport" data-circular={circular}>
@@ -317,7 +319,9 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           {!circular && places.map(p=><circle key={p.placeId} cx={p.x} cy={p.z} r={range/140}
             fill="#c1edcc" stroke="#1e4636" strokeWidth={range/360} pointerEvents="none"><title>{p.name}</title></circle>)}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
-            <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
+            {timing?.gates.slice(1).map((g,i)=><circle key={i} cx={g.point.x} cy={g.point.z} r={range/170}
+              fill={lapReading.next===i+1?"#ffdf78":"#edb568"}><title>Gate {i+2}</title></circle>)}
+            <circle cx={circuit.timing?.gates[0].point.x??circuit.points[0].x} cy={circuit.timing?.gates[0].point.z??circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
           {activeService && !circular && <g pointerEvents="none" aria-label={activeService.name}>
             <polyline points={serviceLine} fill="none" stroke="#e4ae60" strokeWidth={range/170} strokeLinejoin="round"/>
             {activeService.stops.map(({name, position})=><circle key={name} cx={position.point.x} cy={position.point.z}
@@ -444,7 +448,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         </button>
       </div>
       {!idlePrompt && <output className="gps-status" data-trails={trails.length ? "true" : undefined}>
-        {notice ||
+        {notice || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"
             : !hasRoads

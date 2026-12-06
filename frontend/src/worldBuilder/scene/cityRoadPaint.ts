@@ -1,5 +1,6 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 
+import { viaductPaint } from "./threeCityViaductPaint.ts";
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../roads/threeCityStreet.ts";
 
 type Row = [V3,V3];
@@ -72,7 +73,7 @@ function crossing(a: Segment,b: Segment): [number,number]|undefined {
 
 /** Non-colliding top faces in metres, shared by the editor and live game. */
 export function cityRoadPaint(objects: LayoutObject[]) {
-  const yellow: number[]=[],white: number[]=[];
+  const {yellow,white,concrete}=viaductPaint(objects);
   const roads=roadSegments(objects);
   // The strips stream in city sectors. Limit crossing tests to shared cells,
   // including both widths, so rebuilding a sector never scans every pair.
@@ -153,5 +154,5 @@ export function cityRoadPaint(objects: LayoutObject[]) {
       quad(white,at(-.2,.32),at(-.2,end),at(.2,.32),at(.2,end));
     }
   }
-  return {white,yellow};
+  return {white,yellow,concrete};
 }

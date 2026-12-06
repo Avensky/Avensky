@@ -17,6 +17,8 @@ on:
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
       - 'deploy/staging-access/three-cities-basement-drive.test.mjs'
+      - 'deploy/staging-access/three-cities-viaduct-drive.test.mjs'
+      - 'scripts/world-prop-catalog.mjs'
       - 'scripts/build-three-city-properties.mjs'
       - 'docs/three-cities-building-directory.csv'
       - 'deploy/staging-access/driver-fixture.mjs'
@@ -96,7 +98,7 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/transport-lane-coverage.test.mjs tests/live-driving-map.test.mjs tests/driving-lanes.test.mjs
-          tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs
+          tests/world-fence-placement.test.mjs tests/world-rail-runs.test.mjs tests/world-workspace.test.mjs tests/world-prop-catalog.test.mjs
           tests/world-rail-rebuild.test.mjs tests/coastal-district.test.mjs tests/world-coastal-trails.test.mjs
           tests/west-ridge-*.test.mjs tests/installed-driving-worlds.test.mjs tests/installed-world-catalog.test.mjs
           tests/world-tree-detail.test.mjs tests/terrain-surface.test.mjs tests/world-structure-trim.test.mjs
@@ -130,7 +132,7 @@ jobs:
       - name: Verify district spawns, individual building colliders and the P1 ramp
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
       - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
-      - name: Drive 16 metres from both stock district starts through real game sessions
+      - name: Drive the district starts, underground ramps and four-lane viaduct with two players
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
-        run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/three-cities-drive.test.mjs deploy/staging-access/three-cities-basement-drive.test.mjs deploy/staging-access/three-cities-viaduct-drive.test.mjs

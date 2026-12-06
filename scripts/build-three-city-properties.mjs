@@ -4,6 +4,7 @@ import {threeCityBuildings} from "../frontend/src/worldBuilder/generation/threeC
 import {installThreeCityParking, threeCityParkingAssignment} from "../frontend/src/worldBuilder/generation/threeCityParking.ts";
 import {installThreeCityStreetFood, threeCityStreetFood} from "../frontend/src/worldBuilder/generation/threeCityStreetFood.ts";
 
+import {installThreeCityViaduct} from "../frontend/src/worldBuilder/generation/threeCityViaduct.ts";
 import {threeCityParkingLots} from "../frontend/src/worldBuilder/generation/threeCityParkingLots.ts";
 
 const mapPath = new URL("../avenlab-server/src/assets/blocks/american_three_cities_colliders.json", import.meta.url);
@@ -16,7 +17,7 @@ const map = JSON.parse(sourceArg ? await readFile(sourceArg.slice("--source=".le
 const oldLayout = map.authored_layout;
 const names = new Map(threeCityBuildings(oldLayout).filter(b=>b.kind==="building").map(b => [b.id,b.name]));
 const titled = {...oldLayout, objects:oldLayout.objects.map(o => names.has(o.id) ? {...o,name:names.get(o.id)} : o)};
-const layout = installThreeCityStreetFood(installThreeCityParking(titled));
+const layout = installThreeCityViaduct(installThreeCityStreetFood(installThreeCityParking(titled)));
 map.authored_layout = layout;
 parseMapDocument(map);
 

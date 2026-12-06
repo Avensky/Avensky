@@ -65,6 +65,10 @@ import "../layoutEditor.css";
 import "../universalEditor.css";
 import "../worldWorkspace.css";
 
+import { useInstalledTransportPieces } from "../models/transportArt";
+import { PieceCatalogPage } from "./PieceCatalogPage";
+import { PropAlternatives } from "./PropAlternatives";
+import { searchWorldProps, worldProp } from "../props/worldPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 
@@ -84,6 +88,11 @@ function download(name: string, contents: string) {
   const link = document.createElement("a"); link.href = url; link.download = name; link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
+function paletteAvailable(id: string) {
+  const stage = stagingSceneryFor(id);
+  return !stage || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
+}
 function catalogMatches(piece: Piece, category: Catalog) {
   const text = (piece.id + " " + piece.label + " " + piece.collection).toLowerCase();
   if (category === "transport") return !!piece.model?.asset.startsWith("wb-");
@@ -93,7 +102,8 @@ function catalogMatches(piece: Piece, category: Catalog) {
   if (category === "strips") return piece.id === "terrain-sand" || piece.id === "terrain-mud";
   if (category === "terrain") return /mountain|hill|ground|floor|terrain/.test(text);
   if (category === "water") return /canal|waterfall|water/.test(text);
-  if (category === "bridges") return piece.collection==="BridgeSet" ? piece.category!=="tunnels" : /bridge|viaduct|ramp/.test(text);
+  if (category === "bridges") return worldProp(piece.id)?.family.startsWith("bridge-") || /ramp/.test(text) && piece.category === "jumps";
+  if (category === "props") return piece.category === "props" || piece.category === "city-props";
   if (category === "buildings") return ["buildings", "garages", "prefabs"].includes(piece.category);
   if (category === "structures") return piece.category === "structures" || /wall|floor|roof|stairs/.test(text);
   if (category === "boats") return piece.category === "boats" || /carrier|destroyer|naval/.test(text);
@@ -142,12 +152,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
   const kind = doc ? scopeChildKind(doc, validScope) : null;
-  const library = useMemo(() => PIECES.filter(piece => {
-    const stageAsset = stagingSceneryFor(piece.id);
-    if (stageAsset && (!stagingAssetsEnabled || !assetAvailable(stageAsset.urls[0]))) return false;
-    return catalogMatches(piece, catalog) &&
-      (piece.label + " " + piece.collection).toLowerCase().includes(search.toLowerCase());
-  }), [catalog, search]);
+  const installed = useInstalledTransportPieces();
+  const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
+    installed, include: entry => paletteAvailable(entry.id) && catalogMatches(palettePieces.get(entry.id)!, catalog),
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed]);
   const cancelImport = useCallback(() => { importSequence.current++; }, []);
   useEffect(() => {
     const generation = persistenceGeneration;
@@ -521,11 +529,12 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
           {["parking","transport","bridges"].includes(catalog) && <TransportInstaller/>}
           {catalog==="road-rails" && <FenceInstaller/>}
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
-          <div className="ww-card-grid">{library.map(piece => <WorldTile key={piece.id} title={piece.label} detail={piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>)}</div>
+          <PieceCatalogPage key={JSON.stringify([catalog, search])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
           {!library.length && <p className="ww-note">No pieces match.</p>}
         </>}
         {s.placing && panel === "catalog" && <div className="ww-placement-controls">
           <div className="ww-object-heading">{pieceById(s.placing) && <PrefabPortrait piece={pieceById(s.placing)!}/>}<h3>{pieceById(s.placing)?.label}</h3></div>
+          <PropAlternatives id={s.placing} installed={installed.has(s.placing)} available={paletteAvailable} choose={choose}/>
           <WorldTransformControls key={s.placing} placement/>
           <p className="ww-note">Position the preview, then place it. Each placed object can be undone.</p>
         </div>}

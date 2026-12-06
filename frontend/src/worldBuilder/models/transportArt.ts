@@ -1,5 +1,5 @@
 import {stripFixedRails} from "../fences/railGeometry";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useTransit, type Family } from "../scene/transitPack";
 import { deckMaterials } from "../scene/streetSurface";
@@ -52,6 +52,13 @@ export async function installTransport(file:File|null) {
 export function useTransportKit() {
   useEffect(()=>{void restore();},[]);
   return useTransportStatus();
+}
+// Ranking the palette should not initiate a read of either local archive.
+export function useInstalledTransportPieces() {
+  const kit = useTransportStatus(state => state.kit);
+  const transit = useTransit(state => state.files);
+  return useMemo(() => new Set([...Object.keys(kit ?? {}), ...Object.keys(transit ?? {})]
+    .map(id => "prefab-" + id)), [kit, transit]);
 }
 // Share a single parse across visible copies. Release high-detail meshes when
 // the final copy leaves the near-camera budget.

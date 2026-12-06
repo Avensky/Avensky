@@ -460,9 +460,40 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
       const before = emptyLayout(layout.getState().doc.map_id);
       await act(async () => layout.setState({doc:before,cursor:[0,0,0],past:[],future:[]}));
+      await click(named("Build")); await click(tile("All Pieces"));
+      const resultIds = () => [...document.querySelectorAll('[aria-label="Piece search results"] .ww-tile')].map(tile => tile.getAttribute("aria-label"));
+      const initialPieces = resultIds();
+      assert.equal(initialPieces.length, 24);
+      await click(named("Next pieces"));
+      assert.equal(resultIds().length, 24);
+      assert.notDeepEqual(resultIds(), initialPieces);
+      await click(named("Previous pieces"));
+      assert.deepEqual(resultIds(), initialPieces);
+      await click(named("Next pieces"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "prefab-wb-highway-entrancec3");
+      assert.deepEqual(resultIds(), ["Entrance C3"]);
+      assert.ok(!named("Next pieces"));
       await click(named("Connect")); await click(tile("Tunnel Pieces"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "Entrance A");
       assert.ok(tile("Highway · Entrance A"));
       assert.ok(tile("Tunnel System · Entrance A"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "tunnel opening");
+      await click(tile("Highway · Entrance C"));
+      await click(document.querySelector(".ww-placement-controls summary"));
+      const versionPicker = label => [...document.querySelectorAll(".ww-placement-controls label")]
+        .find(element => element.querySelector("span")?.textContent === label).querySelector("select");
+      const same = versionPicker("Same source art");
+      assert.ok([...same.options].some(option => option.value === "prefab-wb-highway-entrancec3"));
+      const alternative = versionPicker("Similar pieces with different art");
+      await act(async () => {
+        alternative.value = "prefab-wb-tunnelsystem-entrancea";
+        alternative.dispatchEvent(new dom.window.Event("change", {bubbles: true}));
+      });
+      assert.equal(layout.getState().placing, "prefab-wb-tunnelsystem-entrancea");
+      assert.deepEqual(layout.getState().doc, before);
+      await click(named("Cancel placement"));
+      await type(document.querySelector('[aria-label="Search world pieces"]'), "");
+
       await click(named("Tunnel model packs"));
       assert.match(document.body.textContent,/Avensky-Structures\.zip/);
       await click(named("Hide model packs"));
@@ -485,7 +516,12 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         assert.ok(!tile(label));
       }
       await click(named("All families"));
-      assert.equal(document.querySelectorAll(".ww-card-grid .ww-tile").length,47);
+      assert.equal(resultIds().length, 24);
+      const firstPage = resultIds();
+      await click(named("Next pieces"));
+      const lastPage = resultIds();
+      assert.equal(lastPage.length, 23);
+      assert.equal(new Set([...firstPage, ...lastPage]).size, 47);
       for (let i = 0; i < 4; i++) await click(named("Undo"));
       assert.deepEqual(layout.getState().doc,before);
     });

@@ -1,8 +1,13 @@
 import type { LayoutObject, LayoutPart } from "../document/layoutDocument.ts";
 
+import { viaductRoadForPiece } from "../generation/threeCityViaductIds.ts";
+
 export const districtAsphalt = (item: LayoutObject) =>
   item.piece === "terrain-grid" && item.terrain?.columns === 2 && item.terrain.surface === "firm" &&
   /^drivable-city-[23]-(?:gateway|avenue-\d+|street-\d+)-\d+$/.test(item.id);
+
+export const cityAsphaltTerrain = (item: LayoutObject) => districtAsphalt(item) ||
+  (item.terrain?.columns===4 && item.terrain.surface==="firm" && Boolean(viaductRoadForPiece(item.id)));
 
 export const downtownPavement = (item: LayoutObject) =>
   item.piece === "road" && /^(?:pavement|city-paving)-\d+$/.test(item.id);
