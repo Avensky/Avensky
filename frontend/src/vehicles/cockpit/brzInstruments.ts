@@ -247,6 +247,7 @@ export function prepareBrzInstruments(root: Object3D, capability?: DisplayCapabi
   let previousScales = "", disposed = false, lastMinute = -1, clock = "";
 
   return {
+    leaveCockpit: display.leaveCockpit,
     face: { get canvas() { return display.canvas; }, corners, material, bounds },
     update(data: VehicleTelemetry, options: {
       compact?: boolean;

@@ -82,7 +82,7 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
     stalks: Boolean(column), console: Boolean(console) });
-  return { detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+  return { inDriverCamera: false, detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { renderer.domElement.removeEventListener("webglcontextrestored", restoreCapability);
       detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
@@ -112,6 +112,12 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const driverView = network.playerId === player && network.connected &&
       game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
       !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
+    const inDriverCamera = game.camera === "FIRST_PERSON";
+    if (!inDriverCamera && current.inDriverCamera) {
+      current.instruments?.leaveCockpit();
+      current.gauges.leaveCockpit();
+    }
+    current.inDriverCamera = inDriverCamera;
     const active = presentation.integrated && driverView;
     const lift = driverView ? resolveBrzWheelLift(player, readDriverEye(player, "brz")?.[1]) : 0;
     current.lift.update(lift);

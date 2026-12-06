@@ -227,6 +227,7 @@ export function prepareRacingGauges(root: Object3D, capability?: DisplayCapabili
   let illumination = -1, disposed = false;
   return {
     group, gaugeCorners, faces,
+    leaveCockpit() { for (const pod of pods) pod.display.leaveCockpit(); },
     update(data: VehicleTelemetry, options: RacingGaugeOptions, view?: GaugeView) {
       if (disposed) return;
       group.visible = options.visible !== false;
