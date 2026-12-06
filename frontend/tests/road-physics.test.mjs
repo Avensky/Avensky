@@ -15,6 +15,7 @@ import {
   roleSolid,
 } from "../src/worldBuilder/roads/roadCatalog.ts";
 import {
+  MAX_LAYOUT_PARTS,
   addPiece,
   emptyLayout,
   footprint,
@@ -130,11 +131,11 @@ test("visibility, decorative surfaces and render LOD are independent and imports
     ...budget.objects[0],
     id: `junction-${i}`,
   }));
-  assert.doesNotThrow(() => parseLayout(budget)); // Current shared budget is 16,384 shapes.
+  assert.doesNotThrow(() => parseLayout(budget));
   const dense = addPiece(emptyLayout("test"), "floor", [0, 0, 0]);
   dense.objects[0].parts = Array.from({ length: 512 }, () => dense.objects[0].parts[0]);
-  dense.objects = Array.from({ length: 33 }, (_, i) => ({ ...dense.objects[0], id: `dense-${i}` }));
-  assert.throws(() => parseLayout(dense), /16384/);
+  dense.objects = Array.from({ length: Math.floor(MAX_LAYOUT_PARTS / dense.objects[0].parts.length) + 1 }, (_, i) => ({ ...dense.objects[0], id: `dense-${i}` }));
+  assert.throws(() => parseLayout(dense), new RegExp(`${MAX_LAYOUT_PARTS} shapes`));
 });
 
 test("opposing carriageways align the asphalt and remove only adjacent local sidewalks", () => {
