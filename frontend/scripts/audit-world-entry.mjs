@@ -558,7 +558,10 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
-  if (dashboardTextures) await page.addInitScript({ path: join(frontend, 'previews/world-entry-dashboard-textures.js') });
+  if (dashboardTextures) {
+    const probe = await readFile(join(frontend, 'previews/world-entry-dashboard-textures.js'), 'utf8');
+    await page.addInitScript({content: 'globalThis.auditDashboardNaturalPixels=' + args.includes('--dashboard-natural-pixels') + ';\n' + probe});
+  }
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');

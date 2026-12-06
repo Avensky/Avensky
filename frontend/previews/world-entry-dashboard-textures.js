@@ -1,6 +1,6 @@
 (() => {
   const renderers=[], keys=new Map(), faces=new WeakMap(), objects=new WeakMap(), last=new WeakMap();
-  const warmMaps=new WeakMap(), liveByMaterial=new WeakMap(), prewarms=[];
+  const warmMaps=new WeakMap(), liveByMaterial=new WeakMap(), prewarms=[], pixelComparisons=[];
   let receiptAt=null;
   const draws=[], transfers=[], paints=[], photos=[], available=new Set(), hashes=[];
   let stage='initial', ordinal=0, wreck=0, restored=0, render=0, nextId=0, outstanding=0;
@@ -36,6 +36,7 @@
   };
   function canvasPixels(canvas,row,role='sampled') {
     const phase=stage==='confirmed-respawn'&&ordinal===1?'first-restored':stage;
+    if(globalThis.auditDashboardNaturalPixels&&phase!=='first-restored')return;
     const tag=[row.name,row.key,phase,role].join('/');
     if(available.has(tag)||photos.length>=120||phase!=='first-restored'&&(photos.length>=80||outstanding>=5))return;
     available.add(tag);
@@ -45,6 +46,7 @@
       const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
       outstanding++; hashes.push(hash(data).then(digest=>{photo.rgbaSha256=digest},err=>{photo.reason=String(err)})
         .finally(()=>outstanding--));
+      return data;
     } catch(err){photo.reason=String(err)}
   }
   (window.__THREE_DEVTOOLS__??=new EventTarget()).addEventListener('observe',({detail:renderer})=>{
@@ -93,12 +95,32 @@
         active=previous;
         row.handle=id(renderer.properties.get(map).__webglTexture);
         row.boundUnits=[...bound].filter(entry=>entry[1]===row.handle).map(entry=>entry[0]-gl.TEXTURE0);
-        if(screen){canvasPixels(canvas,row);if(warm&&stage==='confirmed-respawn'&&ordinal===1)canvasPixels(live,row,'authoritative');}
+        if(screen){
+          const sampled=canvasPixels(canvas,row);
+          if(warm&&stage==='confirmed-respawn'&&ordinal===1){
+            const reference=canvasPixels(live,row,'authoritative');
+            if(sampled&&reference&&sampled.length===reference.length){
+              const bins=[0,0,0,0], box=[canvas.width,canvas.height,-1,-1];
+              let changedPixels=0,maxChannelDelta=0,absSum=0;
+              for(let i=0;i<sampled.length;i+=4){
+                let largest=0;
+                for(let c=0;c<4;c++){const delta=Math.abs(sampled[i+c]-reference[i+c]);absSum+=delta;largest=Math.max(largest,delta);}
+                if(!largest)continue;
+                const x=(i/4)%canvas.width,y=Math.floor(i/4/canvas.width);
+                changedPixels++;maxChannelDelta=Math.max(maxChannelDelta,largest);
+                bins[Math.min(3,Math.floor(y*4/canvas.height))]++;
+                box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);
+              }
+              pixelComparisons.push({name:row.name,width:canvas.width,height:canvas.height,changedPixels,maxChannelDelta,
+                meanAbsChannelDelta:absSum/sampled.length,changedByVerticalQuarter:bins,changedBounds:changedPixels?box:null});
+            }
+          }
+        }
       }
     };
   });
   window.auditDashboardTextures=async()=>{
     await Promise.all(hashes);
-    return {rendererCount:renderers.length,receiptAt,prewarms,keys:[...keys.values()],paints,draws,transfers,photos};
+    return {naturalPixels:!!globalThis.auditDashboardNaturalPixels,pixelComparisons,rendererCount:renderers.length,receiptAt,prewarms,keys:[...keys.values()],paints,draws,transfers,photos};
   };
 })();

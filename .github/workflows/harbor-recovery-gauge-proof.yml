@@ -73,7 +73,7 @@ jobs:
             --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
             --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader \
             --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
-            --original-hud-respawn --dashboard-textures --verify-dashboard-standby --dpr 0.5 --asset-delay 1800 --no-screenshots
+            --original-hud-respawn --dashboard-textures --verify-dashboard-standby --dashboard-natural-pixels --dpr 0.5 --asset-delay 1800 --no-screenshots
 
       - name: Verify the game inputs and first restored cockpit
         if: ${{ !cancelled() }}
