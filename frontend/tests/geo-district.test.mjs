@@ -87,3 +87,44 @@ test("short graded imports leave room for both starts and a wide single block ca
   assert.ok(Math.min(...junctions.map(p=>p.y)) < -2);
   assert.ok(Math.max(...junctions.map(p=>p.y)) < .01);
 });
+
+test("Depot and Waterfront share three two-way gateways after exporting and reopening the connected project",()=>{
+  for(const relief of ["Flat","Hills","Valley"])for(const scale of [.65,.8,.95]){
+    const district=geographicDistrict({...geoDefault,waterfront:true,relief,scale});
+    assert.equal(district.graph.blocks.length,6);
+    const {lanes}=validate(district);
+    const reopened=parseMapText(mapExport(lakeMap(district.layout,district.description))).authored_layout;
+    const {objects,groups}=reopened;
+    const [depot,waterfront]=groups.filter(group=>group.kind==="district");
+    assert.deepEqual([depot.id,waterfront.id],["geo-depot-quarter","geo-waterfront"]);
+    assert.ok(objects.some(o=>o.id==="geo-block-2-landmark" && o.name==="Twin Dome Depot"));
+    assert.ok(objects.some(o=>o.id==="geo-block-3-landmark" && o.name==="Pacific Crown"));
+    const gateways=objects.filter(o=>o.piece==="harbor-forecourt" && o.name.endsWith(" gateway"));
+    assert.deepEqual(gateways.map(o=>o.name).sort(),
+      ["Broadway Pier Approach gateway","Harbor Gardens Way gateway","Pier C Street gateway"]);
+    for(const gate of gateways){
+      const roads=objects.filter(o=>o.piece==="excavated-road" && [excavationRun(o).a,excavationRun(o).b]
+        .some(([x,y,z])=>Math.hypot(x-gate.position[0],y-(gate.position[1]+.52),z-gate.position[2])<.01));
+      assert.ok(roads.some(o=>depot.objectIds.includes(o.id)),gate.name);
+      assert.ok(roads.some(o=>waterfront.objectIds.includes(o.id)),gate.name);
+    }
+
+    // A lane count alone cannot distinguish two isolated loops. Traverse the
+    // actual directed turns from every lane, including the far side of the quay.
+    for(const first of lanes.keys()){
+      const visited=new Set([first]);
+      for(const i of visited)for(const next of lanes[i].next)visited.add(next);
+      assert.equal(visited.size,lanes.length);
+    }
+  }
+});
+
+test("connected streets can be saved unfurnished and a local GeoJSON always retains its own footprint",()=>{
+  const empty=geographicDistrict({...geoDefault,waterfront:true,fill:false});
+  assert.equal(empty.lots,0);
+  assert.equal(empty.layout.groups.length,2);
+  assert.equal(empty.graph.blocks.length,6);
+  assert.ok(!empty.layout.objects.some(o=>o.id==="waterfront-big-e"));
+  const recipe={...geoDefault,source:depotStreets};
+  assert.deepEqual(geographicDistrict({...recipe,waterfront:true}),geographicDistrict(recipe));
+});

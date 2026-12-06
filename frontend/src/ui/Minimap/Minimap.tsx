@@ -1,3 +1,4 @@
+import { districtPlaces } from "../../navigation/lanes/districtPlaces";
 import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { railGaps, nearbyGaps } from "../../navigation/lanes/railGaps";
 import { liveCircuit, liveDrivingMap, roadClosures, trailStops } from "../../navigation/lanes/liveDrivingMap";
@@ -99,6 +100,12 @@ const MissionReadout = memo(function MissionReadout() {
   );
 });
 function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean;tacticalMap?:boolean }) {
+  const [placesOpen,setPlacesOpen] = useState(false);
+  const placesButton = useRef<HTMLButtonElement>(null);
+  const directory = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (placesOpen) directory.current?.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true});
+  },[placesOpen]);
   const [showCircuit,setShowCircuit]=useState(false);
   const height=useMapTelemetryStore(s=>s.y);
   const press=useRef<{id:number;x:number;y:number;maxTravel:number;time:number;session:string|null;point:{x:number;z:number};cancelled:boolean}|null>(null);
@@ -110,8 +117,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
     if(!tacticalMap)return;
     function move(e:Event){
       const action=(e as CustomEvent<string>).detail;
-      if (action==="down" && cursor.v>=.96 && trailButton.current) {
-        trailButton.current.focus({preventScroll:true});
+      if (action==="down" && cursor.v>=.96 && (placesButton.current || trailButton.current)) {
+        (placesButton.current ?? trailButton.current)?.focus({preventScroll:true});
         return;
       }
       setCursor(p=>({u:Math.max(.04,Math.min(.96,p.u+(action==="right" ? .06 : action==="left" ? -.06 : 0))),v:Math.max(.04,Math.min(.96,p.v+(action==="down" ? .06 : action==="up" ? -.06 : 0)))}));}
@@ -138,6 +145,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const damage = useMotionView(s => destroyedAssetKey(s.snapshot?.asset_health));
   const gaps = useMemo(() => railGaps(map, damage), [map, damage]);
   const directed=liveDrivingMap(map,closed,x,z);
+  const places = districtPlaces(directed);
+  const activePlace = destination?.placeId ? places.find(p=>p.placeId===destination.placeId) : undefined;
   const trails=useMemo(()=>trailStops(directed),[directed]);
   const activeTrail=trails.find(t=>t.trailId===destination?.trailId);
   const nextTrail=trails.length ? trails[(trails.findIndex(t=>t===activeTrail)+1)%trails.length] : undefined;
@@ -166,7 +175,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
   const hasRoads=directed ? openRoads : graph.roads.length>0;
-  const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId;
+  const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId && !destination.placeId;
   const directions = useMemo(() => directed && destination && x !== null && z !== null ?
     drivingDirections(directed, { x, z, y: height ?? undefined }, yaw === null ? undefined : yaw * Math.PI / 180, destination)
     : null, [directed, destination, x, z, height, yaw]);
@@ -206,8 +215,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const overview = useMemo(() => {
     if (circular || harbor) return null;
     const lap = showCircuit && circuit;
-    const points = lap ? lap.points : activeTrail && x !== null && z !== null
-      ? [...(directions ?? []), ...trails, {x,z}] : null;
+    const points = lap ? lap.points : (activeTrail || activePlace) && x !== null && z !== null
+      ? [...(directions ?? []), ...(activePlace ? [activePlace] : trails), {x,z}] : null;
     if (!points?.length) return null;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
     for (const point of points) {
@@ -215,7 +224,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
       top = Math.min(top,point.z); bottom = Math.max(bottom,point.z);
     }
     return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(150,Math.max(right-left,bottom-top)*1.15)};
-  }, [showCircuit,circuit,circular,harbor,activeTrail,directions,trails,x,z]);
+  }, [showCircuit,circuit,circular,harbor,activeTrail,activePlace,directions,trails,x,z]);
   const range = overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
     px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
@@ -293,6 +302,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
             {trails.map(t=><circle key={t.trailId} cx={t.x} cy={t.z} fill="#ffdb93" stroke="#513820" strokeWidth={range/260} r={range/78}>
               <title>{t.name}</title></circle>)}
           </g>}
+          {!circular && places.map(p=><circle key={p.placeId} cx={p.x} cy={p.z} r={range/140}
+            fill="#c1edcc" stroke="#1e4636" strokeWidth={range/360} pointerEvents="none"><title>{p.name}</title></circle>)}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
             <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
           {route && (
@@ -356,7 +367,18 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />}
       </div>
       {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
+      {!circular && placesOpen && places.length>0 && <div className="gps-place-list" ref={directory} role="group" aria-label="District places"
+        onKeyDown={e=>{if (e.key==="Escape") {e.preventDefault();e.stopPropagation();setPlacesOpen(false);placesButton.current?.focus();}}}>
+        {places.map(place=><button key={place.placeId} type="button" data-gps-place aria-pressed={activePlace?.placeId===place.placeId}
+          onClick={()=>{
+            if (tacticalMap && !tacticalInputAllowed()) return;
+            set(place); setNotice(""); setShowCircuit(false); setLapRange(undefined); setPlacesOpen(false);
+            placesButton.current?.focus({preventScroll:true});
+          }}><small>{place.category}</small>{place.name}</button>)}
+      </div>}
       <div className="gps-controls">
+        {!circular && places.length>0 && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
+          onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>Places</button>}
         {dispatch && !circular && <YardNavigation />}
         {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {!circular && nextTrail && <button type="button" ref={trailButton} data-map-trails
@@ -405,7 +427,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               : x === null
                 ? "GPS UNAVAILABLE"
                 : destination
-                  ? activeTrail ? activeTrail.name+" · "+units : units
+                  ? activePlace ? activePlace.name+" · "+units : activeTrail ? activeTrail.name+" · "+units : units
                   : nearby ? nearby.name+" · "+nearby.surface.toUpperCase() : trails.length && !circular ? "TRAILS · DIRT & SAND" : "SELECT DESTINATION")}
       </output>}
     </>

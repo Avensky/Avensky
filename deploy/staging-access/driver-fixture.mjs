@@ -150,3 +150,35 @@ export async function withDrivers(run) {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+export async function spawnGroundedPair(drivers, world_id, map) {
+  for(const driver of drivers){
+    await driver.ok("world_join",{world_id});
+    const result=driver.wait(p=>["spawn_ready","spawn_error"].includes(p.type));
+    driver.send({type:"spawn_request",map,vehicle:"brz",mode:"sandbox"});
+    const ready=await result;
+    assert.equal(ready.type,"spawn_ready",ready.message);
+    await driver.wait(p=>p.type==="snapshot" && driver.vehicle());
+  }
+  await Promise.all(drivers.map(observer => {
+    let firstGroundedTick;
+    // Wait in simulation ticks: a slow server can still be settling the second
+    // car long after a fixed delay has expired on the socket client.
+    return observer.wait(packet => {
+      if (packet.type !== "snapshot") return false;
+      const {entities, tick} = packet.data;
+      const grounded = drivers.every(driver => entities.find(entity => entity.id === driver.self())
+        ?.wheels.filter(wheel => wheel.grounded).length === 4);
+      if (!grounded) { firstGroundedTick = undefined; return false; }
+      firstGroundedTick ??= tick;
+      return tick - firstGroundedTick >= 15;
+    }, 15000);
+  }));
+  return drivers;
+}
+
+export function observedVehicle(observer, driver) {
+  const car = observer.latest.get("snapshot").data.entities.find(entity => entity.id === driver.self());
+  assert.ok(car, "Both vehicles must remain present on both sockets");
+  return car;
+}

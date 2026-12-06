@@ -4,6 +4,7 @@ import { destroyedAssetKey } from "../../world/destroyedAssets.ts";
 import { bridgeAngle } from "../../world/props/bridgeMotion.ts";
 import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLanes.ts";
+import { bindDistrictPlaces } from "./districtPlaces.ts";
 import { bindCircuit, layoutCircuit, type LaneCircuit } from "./quayCircuit.ts";
 
 const metadata = new WeakMap<WorldLayout, { lifts: string[]; network: boolean }>();
@@ -84,6 +85,7 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
   const map = buildDrivingMap(objects, unavailable);
   bindTrails(map, objects);
   if (!repeats) {
+    bindDistrictPlaces(map, objects);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
     // Bind the starting gate in the same shifted coordinates as the lane graph.
     const course = layoutCircuit(layout);
