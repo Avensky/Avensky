@@ -716,6 +716,30 @@ test("the cluster keeps painting during a camera takeover and only uses faces al
   assert.equal(canvases.length, 3);
 });
 
+test("leaving the driver camera releases only the inactive face and reuses resident storage on return", t => {
+  const canvases = canvasDocument(t), fixture = stockFace();
+  const device = { enabled: true, release: new Set() };
+  const dial = prepareBrzInstruments(fixture.root, () => device);
+  t.after(() => { dial.dispose(); fixture.geometry.dispose(); fixture.material.dispose(); });
+  const stale = live({ signal: "stale", instrumentPower: "running" });
+  dial.update(live(), stockOptions);
+  const original = dial.face.canvas;
+  dial.update(stale, stockOptions);
+  const resident = fixture.mesh.material.map;
+  assert.notEqual(resident.image, original);
+  dial.leaveCockpit();
+  assert.equal(original.width, 1);
+  assert.equal(dial.face.canvas, resident.image);
+  assert.equal(device.release.size, 0);
+  dial.update(live(), stockOptions);
+  assert.equal(fixture.mesh.material.map, resident);
+  assert.equal(canvases.length, 3);
+  assert.equal(at(dial.face.canvas, 84, 66), "60");
+  dial.update(stale, stockOptions);
+  assert.notEqual(fixture.mesh.material.map, resident);
+  assert.equal(canvases.length, 4);
+});
+
 test("SwiftShader cluster checks every display dependency on cache hits and releases only inactive artwork on context loss", t => {
   const canvases = canvasDocument(t), fixture = stockFace();
   let device = { enabled: true, release: new Set() };

@@ -1,6 +1,8 @@
 name: Harbor Linux respawn display comparison
 
 on:
+  push:
+    branches: ['audit/brz-gauge-residency-20261206']
   workflow_dispatch:
     inputs:
       include_software_compositor:
@@ -37,7 +39,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -99,7 +101,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           WINDSHIELD_REF: ${{ inputs.windshield_baseline }}
           FORWARD_REF: ${{ inputs.forward_boxes_baseline }}
-          GAUGES_REF: ${{ inputs.gauges_baseline }}
+          GAUGES_REF: ${{ github.event_name == 'push' && 'b73a87616a2556ca7b610601892e0cb88f7d6a75' || inputs.gauges_baseline }}
         run: |
           requested=()
           for ref in "$WINDSHIELD_REF" "$FORWARD_REF" "$GAUGES_REF"; do

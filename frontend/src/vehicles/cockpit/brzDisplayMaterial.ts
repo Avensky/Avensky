@@ -57,6 +57,11 @@ export function telemetryDisplay(canvas: HTMLCanvasElement, context: CanvasRende
   return {
     material,
     get canvas() { return current.canvas; },
+    leaveCockpit() {
+      releaseAlternate();
+      // The existing sampled image can take the first reading on return.
+      first.available = undefined;
+    },
     paint(available: boolean, key: string, allowNewFace = true) {
       const device = capability?.();
       current = first;
