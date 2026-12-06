@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { zipSync } from "fflate";
+import { cityTreeFiles, installedTreeChoices, installedTreeSources, neighborhoodShade } from "../src/worldBuilder/models/cityTreeFiles.ts";
 import { verifyCityFiles } from "../src/worldBuilder/models/triCityImport.ts";
 
 const building = new TextEncoder().encode("first fixture building");
@@ -56,4 +57,31 @@ test("ignores unregistered archive payloads and rejects inconsistent member leng
   await assert.rejects(verifyCityFiles([file("wrong.zip", bytes)], catalog, async () => assert.fail("invalid member")), /original American Cities ZIP/);
   const unrelated = zipSync({"preview/town.html": tree, "metadata/Tree.glb": tree});
   await assert.rejects(verifyCityFiles([file("unrelated.zip", unrelated)], catalog, async () => assert.fail("unrelated member")), /No matching/);
+});
+
+
+test("discovers the optional source canopy inside reusable foliage while ignoring unrelated copies", async () => {
+  const name = neighborhoodShade.name;
+  const bytes = zipSync({["kit/examples/" + name]: building, ["kit/reusable-props/foliage/" + name]: tree});
+  const saved = [];
+  await verifyCityFiles([file("subset.zip", bytes)], [{name, hash:hash(tree)}], async (digest, blob) =>
+    saved.push([digest, new Uint8Array(await blob.arrayBuffer())]));
+  assert.deepEqual(saved, [[hash(tree), tree]]);
+});
+
+test("partial private kits keep full birch rigs in the close ring and use shade only for broadleaf slots", () => {
+  const [rig, rest, compact, shade] = cityTreeFiles;
+  const all = new Set(cityTreeFiles.map(file => file.hash));
+  assert.deepEqual(installedTreeChoices("stage-tree-birch-3", "close", all), [rig,rest,compact]);
+  assert.deepEqual(installedTreeChoices("stage-tree-birch-3", "middle", all), [rest,compact]);
+  assert.deepEqual(installedTreeChoices("stage-tree-birch-3", "coarse", all), [compact,rest]);
+  for (const level of ["middle","coarse"]) assert.deepEqual(installedTreeChoices("stage-tree-birch-1",level,new Set([rig.hash])), []);
+  for (const piece of ["beech-2","maple-2","oak-1","sycamore"]) {
+    assert.deepEqual(installedTreeChoices("stage-tree-" + piece, "coarse", all), [shade]);
+    assert.deepEqual(installedTreeSources("stage-tree-" + piece, "coarse", new Set([shade.hash])), [{file:shade,card:true}]);
+    assert.deepEqual(installedTreeSources("stage-tree-" + piece, "middle", new Set([shade.hash])), [{file:shade,card:false}]);
+    assert.deepEqual(installedTreeChoices("stage-tree-" + piece, "middle", new Set([rest.hash])), []);
+  }
+  assert.deepEqual(installedTreeChoices("stage-tree-pine-2", "close", all), []);
+  assert.deepEqual(installedTreeChoices("stage-tree-maple-2", "close", new Set()), []);
 });

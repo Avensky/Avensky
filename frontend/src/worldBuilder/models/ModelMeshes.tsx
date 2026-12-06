@@ -1,8 +1,10 @@
-import { ThreeCityExterior } from "./ThreeCityExterior";
+import { CityExteriorBatch } from "./CityExteriorBatch";
+import { rememberCityShell, useCityShell } from "./cityShellArt";
+import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
-import { detailedCityPlacements } from "../../world/threeCityStreaming";
+import { detailedCityPlacements, isCityBuilding, threeCityRanges } from "../../world/threeCityStreaming";
 import { structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { generatedFrontage } from "../generation/depotFrontages";
@@ -14,9 +16,11 @@ import {
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
+  Frustum,
   Group,
   Matrix4,
   Mesh,
+  Sphere,
   Vector3,
   type Material,
   type Object3D,
@@ -174,9 +178,12 @@ function collisionDraws(a: ModelAsset, lining = false) {
   collisionCache.set(key, cached);
   return cached;
 }
-function GarageVisual({ item, ghost, asset }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset }) {
+function GarageVisual({ item, ghost, asset, shellKey }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset; shellKey?: string }) {
   const a = asset ?? modelAsset(item.model!.asset)!;
   const gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url));
+  useEffect(() => {
+    if (shellKey) void rememberCityShell(a, gltf.scene, shellKey);
+  }, [a, gltf.scene, shellKey]);
   return <ModelDrawMeshes scene={gltf.scene} asset={a} item={item} ghost={ghost}/>;
 }
 function ModelDrawMeshes({scene, asset, item, ghost}: {
@@ -243,6 +250,11 @@ export function ModelCollision({
     </group>
   );
 }
+function ThreeCityExterior({item,ghost=false}:{item:LayoutObject;ghost?:boolean}) {
+  const model=item.model!,asset=modelAsset(model.asset)!;
+  return <mesh name={asset.label} geometry={exterior(asset,model.visible)} material={cityExteriorMaterial(ghost)} receiveShadow dispose={null}/>;
+}
+
 function ModelProxy({
   item,
   ghost = false,
@@ -289,6 +301,7 @@ function TriCityVisual({item}: {item: LayoutObject}) {
   const asset = modelAsset(item.model!.asset)!;
   const {scene, pendingLocal} = useTriCityScene(asset, releaseCityDraws);
   const instance = useMemo(() => scene?.clone(true), [scene]);
+  const shell = useCityShell(Object.values(item.model!.visible).every(Boolean) ? asset.lods[0].sha256 : undefined);
   if (instance && scene) {
     if (!Object.values(item.model!.visible).every(Boolean)) {
       return <ModelDrawMeshes scene={scene} asset={asset} item={item} ghost={false}/>;
@@ -302,11 +315,12 @@ function TriCityVisual({item}: {item: LayoutObject}) {
     );
   }
   const fallback = asset.fallbackAsset ? modelAsset(asset.fallbackAsset) : undefined;
-  const exterior = <ThreeCityExterior item={item}/>;
-  if (pendingLocal || !fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
+  const exterior = shell ? <mesh geometry={shell.geometry} material={shell.material} receiveShadow dispose={null}/>
+    : <ThreeCityExterior item={item}/>;
+  if (shell || pendingLocal || !fallback || !assetAvailable(fallback.lods[0].url)) return exterior;
   return (
     <AssetBoundary fallback={exterior}>
-      <Suspense fallback={exterior}><GarageVisual asset={fallback} item={item} ghost={false}/></Suspense>
+      <Suspense fallback={exterior}><GarageVisual asset={fallback} shellKey={fallback.lods[0].sha256} item={item} ghost={false}/></Suspense>
     </AssetBoundary>
   );
 }
@@ -378,12 +392,30 @@ export function ModelInstances({
     frame = useRef(0),
     point = useMemo(() => new Vector3(), []),
     [full, setFull] = useState<string[]>([]),
+    [middle, setMiddle] = useState<string[]>([]),
+    touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []),
     detail = useEditorPreferences((s) => s.detail),
     quality = useRenderSettingsStore((s) => s.cityQuality);
   const items = useMemo(
     () => objects.filter((o) => o.model && o.id !== exclude),
     [objects, exclude],
   );
+  const frustum = useMemo(() => new Frustum(), []), projection = useMemo(() => new Matrix4(), []);
+  const sphere = useMemo(() => new Sphere(), []);
+  const middleSet = useMemo(() => new Set(middle), [middle]);
+  const fullSet = useMemo(() => new Set(full), [full]);
+  const { singles, batches } = useMemo(() => {
+    const groups = new Map<string, LayoutObject[]>(), singles: LayoutObject[] = [];
+    for (const item of items) {
+      const model = item.model!;
+      if (collisionOnly || !isCityBuilding(model.asset) || fullSet.has(item.id)) { singles.push(item); continue; }
+      const mask = [model.visible.floor,model.visible.walls,model.visible.roof,model.visible.details].map(Number).join("");
+      const key = model.asset + ":" + Number(middleSet.has(item.id)) + ":" + mask;
+      const group = groups.get(key);
+      if (group) group.push(item); else groups.set(key, [item]);
+    }
+    return { singles, batches: Array.from(groups) };
+  }, [items, collisionOnly, fullSet, middleSet]);
   useFrame(({ camera }) => {
     if (!root.current || collisionOnly || (!demand && frame.current++ % 15))
       return;
@@ -397,22 +429,34 @@ export function ModelInstances({
             : quality === "fast"
               ? 1
               : 2;
-    const nearest = items
-      .map((o) => ({
-        id: o.id,
-        asset: o.model!.asset,
-        distance: structureDistance(o,local),
-      }))
-      .filter((o) => o.distance < range * (full.includes(o.id) ? 1.25 : 1))
-      .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
-    const next = nearest.filter((o) => !o.asset.startsWith("tricities-")).slice(0, limit).map((o) => o.id);
-    const cityModels = nearest.filter((o) => o.asset.startsWith("tricities-"));
-    next.push(...detailedCityPlacements(cityModels, quality, detail));
+    const middleRadius = threeCityRanges(Infinity, true, touch).middle;
+    const nextMiddle: string[] = [];
+    const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const item of items) {
+      const id = item.id, asset = item.model!.asset, building = isCityBuilding(asset);
+      const distance = structureDistance(item, local);
+      if (detail !== "low" && building && distance < middleRadius * (middleSet.has(id) ? 1.12 : 1)) nextMiddle.push(id);
+      const fullRadius = building && !touch ? (detail === "high" ? 360 : 220) : range;
+      if (distance >= fullRadius * (fullSet.has(id) ? 1.25 : 1)) continue;
+      const [x,y,z] = item.position;
+      sphere.set(sphere.center.set(x, y + item.size[1] / 2, z), Math.hypot(...item.size) / 2);
+      sphere.applyMatrix4(root.current.matrixWorld);
+      nearest.push({ id, asset, distance: distance - (fullSet.has(id) ? 6 : 0), onScreen: frustum.intersectsSphere(sphere) });
+    }
+    if (nextMiddle.length !== middle.length || nextMiddle.some(id => !middleSet.has(id))) setMiddle(nextMiddle);
+    nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
+    const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
+    // Keep the city in front of the driver refining even while parked next to
+    // several nearer buildings behind the camera.
+    const city = nearest.filter(o => o.asset.startsWith("tricities-"));
+    next.push(...detailedCityPlacements([...city.filter(o => o.onScreen), ...city.filter(o => !o.onScreen)], quality, detail));
     if (next.join("|") !== full.join("|")) setFull(next);
   });
   return (
     <group ref={root}>
-      {items.map((item) => (
+      {batches.map(([key, owners]) => <CityExteriorBatch key={key} items={owners} middle={middleSet.has(owners[0].id)} onSelect={onSelect}/>)}
+      {singles.map((item) => (
         <group
           key={item.id}
           name={`prefab-${item.id}`}
@@ -434,7 +478,7 @@ export function ModelInstances({
             item={item}
             wireframe={wireframe}
             collisionOnly={collisionOnly}
-            proxy={!full.includes(item.id)}
+            proxy={!fullSet.has(item.id)}
           />
         </group>
       ))}

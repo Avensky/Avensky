@@ -49,14 +49,23 @@ function shoulderColors(trail: LayoutObject, neighbours: LayoutObject[]) {
   return colors;
 }
 
-export function terrainGeometry(item: LayoutObject, mode: "concrete" | "plain" | "soil" | "tracks", neighbours: LayoutObject[] = []) {
+export function terrainGeometry(item: LayoutObject, mode: "asphalt" | "concrete" | "plain" | "soil" | "tracks", neighbours: LayoutObject[] = []) {
   const grid = item.terrain!, mesh = new BufferGeometry();
   // Compute slope in metres before normalization for the editor transform.
   const positions = new Float32BufferAttribute(grid.points.flatMap(p => p.map((v,i) => v * item.size[i])), 3);
   mesh.setAttribute("position", positions);
   mesh.setIndex(terrainIndices(grid));
   mesh.computeVertexNormals();
-  if (mode === "concrete") {
+  if (mode === "asphalt" && grid.columns === 2) {
+    // Distances to both banks interpolate across each pair on a curved road.
+    const banks = [];
+    for (let left = 0; left < positions.count; left += 2) {
+      const right = left + 1;
+      const width = Math.hypot(positions.getX(right)-positions.getX(left), positions.getZ(right)-positions.getZ(left));
+      banks.push(0,width,width,0);
+    }
+    mesh.setAttribute("streetBanks", new Float32BufferAttribute(banks,2));
+  } else if (mode === "concrete") {
     // Signed distances interpolate linearly over each trapezoid, so the
     // curb retains its width on the slanted side and after a resize.
     const points=grid.points.map(([x,,z])=>[x*item.size[0],z*item.size[2]]);

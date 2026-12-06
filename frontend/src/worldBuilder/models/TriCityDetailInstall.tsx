@@ -1,11 +1,13 @@
 import streetMap from "../../assets/worlds/three-cities-street-map.webp";
 import { useId, useRef } from "react";
+import { cityTreeFiles } from "./cityTreeFiles";
 import { cityModelCount, installCityModels, useCityKitStatus } from "./triCityArt";
 
 export function TriCityDetailInstall() {
   const picker = useRef<HTMLInputElement>(null);
   const description = useId();
   const { hashes, busy, message } = useCityKitStatus();
+  const trees = cityTreeFiles.filter(tree => hashes.has(tree.hash)).length;
   return (
     <div className="tri-city-detail">
       <button type="button" className="menu-control" data-selection-action disabled={busy}
@@ -20,7 +22,7 @@ export function TriCityDetailInstall() {
           void installCityModels(files);
         }}/>
       <p id={description} className="alpha-status" role="status">
-        {message || `${hashes.size} of ${cityModelCount} detailed models on this device. Choose Avensky-American-Cities.zip or extracted GLBs.`}
+        {message || `${hashes.size - trees} of ${cityModelCount} city models and ${trees} of ${cityTreeFiles.length} tree files on this device. Choose Avensky-American-Cities.zip or individual GLBs.`}
       </p>
     </div>
   );

@@ -3,7 +3,7 @@ import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace }
 import type { LayoutObject } from "../document/layoutDocument";
 import { signNames, waterfrontSign } from "../generation/waterfrontSigns";
 
-const sheetWidth = 1024, sheetHeight = 512, rowHeight = 80;
+const sheetWidth = 1024, rowHeight = 80, sheetHeight = 2 ** Math.ceil(Math.log2(signNames.length * rowHeight));
 function signSheet() {
   const canvas = document.createElement("canvas");
   canvas.width = sheetWidth;

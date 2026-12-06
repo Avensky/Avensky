@@ -31,6 +31,7 @@ import {
   type LayoutSnapLock,
 } from "../roads/layoutSnapping";
 import { roadAsset, roleSolid, roleVisible } from "../roads/roadCatalog";
+import { useValleyPreview } from "../state/excavationPreview";
 import { useBuilderStore } from "../state/builderStore";
 import { scopeBounds, scopeObjects } from "../document/layoutScopes";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
@@ -264,6 +265,7 @@ export function LayoutPlan() {
     cursor = useLayoutStore((s) => s.cursor),
     tool = useLayoutStore((s) => s.tool),
     grid = useLayoutStore((s) => s.snap);
+  const previewPieces = useValleyPreview(s => s.preview?.base === doc ? s.preview?.addedPieces : undefined);
   const stormStrip = doc?.tornadoRoute && doc.objects.find(o => o.id === doc.tornadoRoute?.objectId);
   const navigation = useLayoutStore(s=>s.navigation);
   const requestedScope = useWorldEditorNavigation(s => s.scopeId);
@@ -305,6 +307,11 @@ export function LayoutPlan() {
     window.addEventListener("avenlab:world-camera", zoom);
     return () => window.removeEventListener("avenlab:world-camera", zoom);
   }, [source]);
+  const [framedPreview, setFramedPreview] = useState(previewPieces);
+  if (framedPreview !== previewPieces) {
+    setFramedPreview(previewPieces);
+    if (previewPieces?.length) setView(planFrame(previewPieces, undefined, true));
+  }
   const magnetLock = useRef<LayoutSnapLock | null>(null);
   const magnetic = (item: LayoutObject, position: V3) => {
     const state = useLayoutStore.getState();
@@ -435,6 +442,9 @@ export function LayoutPlan() {
         }
         if (e.button !== 0) return;
         e.preventDefault();
+        if (previewPieces || !window.dispatchEvent(new CustomEvent("avenlab:pick-scene-site", {
+          cancelable: true, detail: [snap(p[0], grid), snap(p[1], grid)],
+        }))) return;
         if (placing) {
           layoutAction(() =>
             useLayoutStore
@@ -618,6 +628,13 @@ export function LayoutPlan() {
         .map((item) => (
           <PieceFootprint key={item.id} item={item} collisionOnly={wireframe} />
         ))}
+      {previewPieces && <g aria-label="Scene placement preview" pointerEvents="none">
+        {previewPieces.map(item => <g key={item.id}>
+          <PieceFootprint item={item} ghost/>
+          <polygon points={pointsFor(item)} fill="none" stroke={palette.accent}
+            strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
+        </g>)}
+      </g>}
       <g ref={selection}>
         {items
           .filter((o) => o.id === selected)

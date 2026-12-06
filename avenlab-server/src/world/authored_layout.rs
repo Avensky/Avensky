@@ -7,6 +7,8 @@ use super::road_colliders::RoadPlacement;
 use super::model_colliders::ModelPlacement;
 use super::background_vehicles::VehiclePlacement;
 
+pub(super) const MAX_LAYOUT_SHAPES: usize = 20_480;
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AuthoredLayout {
     pub format: String,
@@ -173,7 +175,7 @@ impl AuthoredLayout {
         anyhow::ensure!(self.map_id == map_id && identifier(&self.map_id, 96), "Authored layout map ID mismatch");
         anyhow::ensure!(!self.title.trim().is_empty() && self.title.chars().count() <= 80, "Invalid layout title");
         // Match the editor budget, including independent destructible rail panels.
-        anyhow::ensure!(self.objects.len() <= 3072, "Authored layout exceeds 3072 pieces");
+        anyhow::ensure!(self.objects.len() <= 3584, "Authored layout exceeds 3584 pieces");
         if let Some(spawns) = &self.spawns {
             let mut ids = HashSet::new();
             for team in ["red", "blue"] {
@@ -206,7 +208,7 @@ impl AuthoredLayout {
                 anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
                     && object.parts.is_empty(), "Invalid terrain piece");
                 count += grid.validate()?;
-                anyhow::ensure!(count <= 16384, "Terrain exceeds layout shape budget");
+                anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Terrain exceeds layout shape budget");
                 continue;
             }
             if kit.is_some() {
@@ -241,7 +243,7 @@ impl AuthoredLayout {
         let panels = super::rails::count(self);
         anyhow::ensure!(panels <= 4096, "Layout exceeds 4096 fitted guardrail panels");
         count += panels;
-        anyhow::ensure!(count <= 16384, "Authored layout exceeds 16384 shapes");
+        anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Authored layout exceeds {MAX_LAYOUT_SHAPES} shapes");
         self.validate_groups(&ids)?;
         Ok(())
     }
@@ -320,14 +322,22 @@ impl AuthoredLayout {
                 let [w,h,d] = object.size;
                 let vertices = grid.points.iter().map(|&[x,y,z]| point![x*w,y*h,z*d]).collect();
                 let mesh = SharedShape::trimesh_with_flags(vertices, grid.triangles(), TriMeshFlags::FIX_INTERNAL_EDGES);
+                let city_ribbon = matches!(grid.surface, Some(GridSurface::Firm)) && grid.columns == 2
+                    && object.id.strip_prefix("drivable-city-").and_then(|id| id.split_once('-'))
+                        .is_some_and(|(city, route)| matches!(city, "2" | "3") &&
+                            ["avenue-", "street-", "gateway-"].iter().any(|prefix| route.starts_with(prefix)));
+                let tag = if city_ribbon { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let collider = ColliderBuilder::new(mesh).collision_groups(groups).friction(1.2)
-                    .user_data(surface as u128).build();
+                    .user_data(tag).build();
                 colliders.insert_with_parent(collider, handle, bodies);
             }
             for (i, part) in object.parts.iter().enumerate().filter(|(_,p)| p.solid) {
-                // Only the first part is the running surface. Parapets, support
-                // columns and trim share its body but must keep their own grip.
-                let pavement = i == 0 && part.is_pavement(&object.piece);
+                // Imported Downtown blocks group perpendicular streets with their sidewalks.
+                let downtown_slab = object.piece == "road"
+                    && ["pavement-", "city-paving-"].iter().any(|prefix| object.id.strip_prefix(prefix)
+                        .is_some_and(|suffix| suffix.parse::<usize>().is_ok()))
+                    && part.color.as_deref().unwrap_or(&object.color) == "#505457";
+                let pavement = (i == 0 || downtown_slab) && part.is_pavement(&object.piece);
                 let tag = if pavement { crate::weather::pavement::PAVEMENT_TAG } else { surface as u128 };
                 let shape = part.collider(object).expect("authored layout validated before spawning")
                     .translation(vector![part.position[0] * object.size[0], part.position[1] * object.size[1], part.position[2] * object.size[2]])
@@ -537,6 +547,37 @@ mod tests {
             let pavement = !matches!(piece, "highway-guardrail" | "bridge-pier" | "excavated-tunnel-roof");
             assert_eq!(colliders[body.colliders()[0]].user_data == PAVEMENT_TAG, pavement, "{piece}");
             assert_ne!(colliders[body.colliders()[1]].user_data, PAVEMENT_TAG, "{piece} trim");
+        }
+    }
+    #[test]
+    fn three_city_wet_grip_reaches_curved_roads_and_secondary_downtown_slabs() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+        use super::super::block_colliders::BlockColliderFile;
+
+        let map: BlockColliderFile = serde_json::from_str(include_str!(
+            "../assets/blocks/american_three_cities_colliders.json"
+        )).unwrap();
+        let mut doc = map.authored_layout.unwrap();
+        let locations: &[(&str, &[bool])] = &[
+            ("drivable-city-2-gateway-0", &[true]),
+            ("drivable-city-3-gateway-0", &[true]),
+            ("drivable-city-2-avenue-1-0", &[true]),
+            ("drivable-city-3-street-1-0", &[true]),
+            ("pavement-8", &[true, true, true]),
+            ("pavement-69", &[true, false, false]),
+            ("sidewalk-curve-0-0", &[false]),
+        ];
+        doc.objects.retain(|o| locations.iter().any(|&(id, _)| o.id == id));
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let handles = doc.spawn(&mut bodies, &mut colliders, [0.; 3], InteractionGroups::all());
+        assert_eq!(handles.len(), locations.len());
+        for handle in handles {
+            let body = &bodies[handle];
+            let id = &doc.objects[body.user_data as usize - 1].id;
+            let expected = locations.iter().find(|&&(name, _)| name == id).unwrap().1;
+            let actual: Vec<_> = body.colliders().iter().map(|&c| colliders[c].user_data == PAVEMENT_TAG).collect();
+            assert_eq!(actual.as_slice(), expected, "{id}");
         }
     }
     #[test]

@@ -2,6 +2,11 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { useFrame } from "@react-three/fiber";
 import { AnimationMixer, Mesh, Vector3, type Group, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
+import { useNetworkStore } from "../../store/session/networkStore";
+import { weatherAt } from "../../world/weather";
+import { isCityScenery, nearScenery, treeWindPlayback } from "./sceneryDetail";
+import { SceneryProxy } from "./SceneryProxy";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
@@ -9,8 +14,14 @@ import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import type { LayoutObject } from "../document/layoutDocument";
 import { stagingSceneryFor, type StagingScenery } from "./stagingScenery";
 
-export function SceneryVisual({ definition, url, live, phase=0, treeShadows=false }: { definition: StagingScenery; url: string; live: boolean; phase?:number; treeShadows?:boolean }) {
+type VisualProps = { definition: StagingScenery; live: boolean; phase?: number; treeShadows?: boolean };
+type ParsedScenery = Pick<ReturnType<typeof useAssetGLTF>, "scene" | "animations"> &
+  Partial<Pick<ReturnType<typeof useAssetGLTF>, "parser">>;
+export function SceneryVisual({ url, ...visual }: VisualProps & { url: string }) {
   const gltf = useAssetGLTF(url, false);
+  return <SceneryVisualFromScene {...visual} gltf={gltf}/>;
+}
+export function SceneryVisualFromScene({ definition, gltf, live, phase=0, treeShadows=false }: VisualProps & { gltf: ParsedScenery }) {
   const transform = useRef<Group>(null);
   const view = useMemo(() => {
     if (definition.node === undefined) {
@@ -22,7 +33,7 @@ export function SceneryVisual({ definition, url, live, phase=0, treeShadows=fals
     }
     let source: Object3D | undefined;
     gltf.scene.traverse(node => {
-      if (gltf.parser.associations.get(node)?.nodes === definition.node) source = node;
+      if (gltf.parser?.associations.get(node)?.nodes === definition.node) source = node;
     });
     if (!source) throw new Error("Missing street-prop group " + definition.node);
     source.updateWorldMatrix(true, false);
@@ -34,6 +45,7 @@ export function SceneryVisual({ definition, url, live, phase=0, treeShadows=fals
   const mixer = useMemo(() => gltf.animations[0] ? new AnimationMixer(view) : null, [gltf, view]);
   const reduced = useMemo(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)"),[]);
   const modelPosition = useMemo(() => new Vector3(), []);
+  const wind = useRef({ next: -Infinity, speed: 1 });
   const scale = useMemo(() => new Vector3(1, 1, 1).divide(new Vector3().fromArray(definition.rawSize)), [definition]);
   const offset = useMemo(() => new Vector3().fromArray(definition.origin).negate().multiply(scale), [definition, scale]);
   useEffect(() => {
@@ -52,12 +64,18 @@ export function SceneryVisual({ definition, url, live, phase=0, treeShadows=fals
       });
     };
   }, [gltf.animations, mixer, view, phase, definition.kind]);
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     if (!mixer || !transform.current) return;
     if (definition.kind==="tree" && (reduced?.matches || usePreferencesStore.getState().reducedMotion)) return;
-    if (!live || transform.current.getWorldPosition(modelPosition).distanceToSquared(camera.position) < 90 ** 2) {
-      mixer.update(Math.min(delta, .06));
+    const root = transform.current.parent ?? transform.current;
+    root.getWorldPosition(modelPosition);
+    if (live && modelPosition.distanceToSquared(camera.position) > 90 ** 2) return;
+    if (live && definition.kind === "tree" && clock.elapsedTime >= wind.current.next) {
+      const seconds = vehiclePresentationSeconds(useNetworkStore.getState().snapshot);
+      wind.current.speed = treeWindPlayback(weatherAt(seconds, modelPosition.x, modelPosition.z).windMps);
+      wind.current.next = clock.elapsedTime + .5;
     }
+    mixer.update(Math.min(delta, .06) * (live ? wind.current.speed : 1));
   });
   return <group ref={transform} position={offset} scale={scale} dispose={null}><primitive object={view}/></group>;
 }
@@ -88,13 +106,36 @@ export function StagingSceneryMesh({ piece, live = false, fallback }: { piece: s
   </AssetBoundary></group>;
 }
 
-export function StagingSceneryPlacement({ item, live, onSelect, fallback }: {
-  item: LayoutObject; live: boolean; onSelect?: (id: string) => void; fallback: ReactNode;
+function StagingSceneryPlacement({ item, live, onSelect, detailed, fallback }: {
+  item: LayoutObject; live: boolean; onSelect?: (id: string) => void; detailed: boolean; fallback: ReactNode;
 }) {
   return <group position={item.position} rotation={[0, item.yaw*Math.PI/180, 0]} scale={item.size}
     onClick={onSelect ? event => {
       if (event.button === 0 && event.delta < 5) { event.stopPropagation(); onSelect(item.id); }
     } : undefined}>
-    <StagingSceneryMesh piece={item.piece} live={live} fallback={fallback}/>
+    {detailed ? <StagingSceneryMesh piece={item.piece} live={live} fallback={fallback}/>
+      : fallback}
   </group>;
+}
+
+export function StagingSceneryPlacements({ items, live, low, limitCityScenery, onSelect, renderFallback }: {
+  items: LayoutObject[]; live: boolean; low: boolean; limitCityScenery: boolean; onSelect?: (id: string) => void; renderFallback: (item: LayoutObject) => ReactNode;
+}) {
+  const root = useRef<Group>(null);
+  const eye = useMemo(() => new Vector3(), []);
+  const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
+  const previous = useRef({ items, low, checked: -Infinity, eye: new Vector3(Infinity, 0, 0) });
+  useFrame(({ camera, clock }) => {
+    if (!limitCityScenery || !root.current || low || !stagingAssetsEnabled || !items.length) return;
+    if (previous.current.items === items && previous.current.low === low && clock.elapsedTime < previous.current.checked + .2) return;
+    previous.current.checked = clock.elapsedTime;
+    root.current.worldToLocal(camera.getWorldPosition(eye));
+    if (previous.current.items === items && previous.current.low === low && previous.current.eye.distanceToSquared(eye) < 1) return;
+    previous.current = { items, low, checked: clock.elapsedTime, eye: previous.current.eye.copy(eye) };
+    const next = new Set(items.filter(item => isCityScenery(item.piece) && nearScenery(item, eye, near.has(item.id))).map(item => item.id));
+    if (next.size !== near.size || [...next].some(id => !near.has(id))) setNear(next);
+  });
+  return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live}
+    detailed={!limitCityScenery || !isCityScenery(item.piece) || (!low && near.has(item.id))} onSelect={onSelect}
+    fallback={limitCityScenery && isCityScenery(item.piece) ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }

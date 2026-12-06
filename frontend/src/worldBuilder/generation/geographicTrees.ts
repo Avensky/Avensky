@@ -7,7 +7,8 @@ const waterfrontTree = /^(?:waterfront-gardens-tree|geo-block-\d+-curb|geo-bay-t
 // These saved planting slots are suitable for batching. Respect a builder's
 // choice of species, including a replacement with a non-tree piece.
 export function geographicTreeDefinition(item: LayoutObject) {
-  if (!waterfrontTree.test(item.id) && !landscapeTree.test(item.id)) return;
+  if (!waterfrontTree.test(item.id) && !landscapeTree.test(item.id) &&
+      !/^(?:new-)?tree-\d+$/.test(item.id) && !item.id.startsWith("scene-")) return;
   const definition = stagingSceneryFor(item.piece);
   return definition?.kind === "tree" ? definition : undefined;
 }

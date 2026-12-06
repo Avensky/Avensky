@@ -2,8 +2,7 @@ import {
   BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
   MeshStandardMaterial, SRGBColorSpace,
 } from "three";
-import type { LayoutObject } from "../document/layoutDocument";
-import { modelAsset, type ModelAsset, type ModelMask } from "./modelCatalog";
+import type { ModelAsset, ModelMask } from "./modelCatalog";
 
 type Point = [number, number, number];
 const tile = 128;
@@ -13,7 +12,7 @@ let ghostMaterial: MeshStandardMaterial | undefined;
 
 // Sixteen original, repeatable bays share one atlas and one draw per exterior.
 // A bay is a real-world window spacing, so narrow alley faces retain their scale.
-function material(ghost: boolean) {
+export function cityExteriorMaterial(ghost: boolean) {
   if (ghost) return ghostMaterial ??= new MeshStandardMaterial({
     color: "#67c5ff", transparent: true, opacity: .4, depthWrite: false, side: DoubleSide,
   });
@@ -38,10 +37,11 @@ function material(ghost: boolean) {
         rect(0,y,128,1,"#aa9e94");
         for (let x = row % 2 * 13; x < 128; x += 26) rect(x,y,1,8,"#ab9c92");
       }
-      const x = shop || industrial ? 8 : 26;
-      const y = shop ? 28 : 23;
+      const curtain = i === 7;
+      const x = curtain ? 2 : shop || industrial ? 8 : 26;
+      const y = curtain ? 4 : shop ? 28 : 23;
       const width = 128 - 2*x;
-      const height = door ? 105 : shop ? 82 : 68;
+      const height = curtain ? 113 : door ? 105 : shop ? 82 : 68;
       rect(x-4,y-4,width+8,height+8,"#a59081");
       rect(x-1,y-1,width+2,height+2,"#302f30");
       const glass=ctx.createLinearGradient(0,y,width,height+y);
@@ -71,8 +71,9 @@ function material(ghost: boolean) {
   return facadeMaterial;
 }
 
-function exterior(asset: ModelAsset, mask: ModelMask) {
-  const key = asset.id + [mask.floor,mask.walls,mask.roof,mask.details].map(Number).join("");
+const farMaterials = new Map<string, MeshStandardMaterial>();
+export function exterior(asset: ModelAsset, mask: ModelMask, far = false) {
+  const key = (far ? "far:" : "middle:") + asset.id + [mask.floor,mask.walls,mask.roof,mask.details].map(Number).join("");
   const existing = geometryCache.get(key);
   if (existing) return existing;
   const positions: number[] = [], colors: number[] = [], uv: number[] = [];
@@ -130,24 +131,47 @@ function exterior(asset: ModelAsset, mask: ModelMask) {
     const home=id.includes("ridge-") && !id.includes("library");
     const salt=Array.from(id).reduce((n,c)=>(31*n+c.charCodeAt(0))>>>0,0);
     const tint=(factory ? ["#b99781","#b9a99a","#ad9284"] : ["#d2c0b6","#dbd4c8","#cab9ad","#c1c3bf"])[salt%(factory?3:4)];
+    const glazing = id.endsWith("-office") || id.endsWith("-corneroffice") || id.endsWith("-retailtower");
+    const color = id.includes("yellow-brick") ? "#d3b96b" : id.includes("brick-commercial") || id.includes("foundry")
+      ? "#b47860" : glazing ? "#c6d1ce" : tint;
     const eave=home ? .76 : .96;
+    const farAtlas = far && !farMaterials.has(id) ? document.createElement("canvas") : undefined;
+    if (farAtlas) {
+      farAtlas.width = farAtlas.height = 2 * tile;
+      farAtlas.getContext("2d")!.scale(.5, .5);
+      const source = cityExteriorMaterial(false).map!.image as HTMLCanvasElement;
+      farAtlas.getContext("2d")!.drawImage(source, 0, 0);
+    }
     const peak:Point=[0,1,0];
     const floors=Math.min(15,Math.max(1,Math.round(h*eave/(factory?4.2:3.3))));
     footprint.forEach((a,i)=>{
       const b=footprint[(i+1)%footprint.length];
       const at=(u:number,y:number):Point=>[a[0]+(b[0]-a[0])*u,y,a[2]+(b[2]-a[2])*u];
-      if(mask.walls) {
+      if(mask.walls || farAtlas) {
         const bays=Math.min(18,Math.max(1,Math.round(Math.hypot((b[0]-a[0])*w,(b[2]-a[2])*d)/(factory?4.2:3.1))));
         for(let row=0;row<floors;row++) for(let col=0;col<bays;col++) {
           const door=row===0 && col===Math.floor(bays/2) && i%2===0;
-          const detail=factory ? (door?10:8+(col+row)%2) : door?2 : row===0 && !home?1 : (col+i+row)%5===0?3:4;
-          quad(at((col+1)/bays,row/floors*eave),at(col/bays,row/floors*eave),at(col/bays,(row+1)/floors*eave),at((col+1)/bays,(row+1)/floors*eave),mask.details?detail:15,tint);
+          const detail=glazing && row > 0 ? 7 : factory ? (door?10:8+(col+row)%2) : door?2 : row===0 && !home?1 : (col+i+row)%5===0?3:4;
+          if (!far) quad(at((col+1)/bays,row/floors*eave),at(col/bays,row/floors*eave),at(col/bays,(row+1)/floors*eave),at((col+1)/bays,(row+1)/floors*eave),mask.details?detail:15,color);
+          if (farAtlas) {
+            // Bake whole elevations from the very same bays used at street level.
+            const source = cityExteriorMaterial(false).map!.image as HTMLCanvasElement;
+            const x = (i % 4 + 1 - (col + 1) / bays) * tile, y = (Math.floor(i / 4) + 1 - (row + 1) / floors) * tile;
+            farAtlas.getContext("2d")!.drawImage(source, detail % 4 * tile + 2, Math.floor(detail / 4) * tile + 2,
+              tile - 4, tile - 4, x, y, tile / bays + .15, tile / floors + .15);
+          }
         }
-        if(!home) quad(at(1,eave),at(0,eave),at(0,1),at(1,1),14,tint);
+        if (mask.walls && far) quad(at(1,0),at(0,0),at(0,eave),at(1,eave), mask.details ? i : 15, color);
+        if(mask.walls && !home) quad(at(1,eave),at(0,eave),at(0,1),at(1,1),14,color);
       }
       if(mask.roof) triangle(at(1,home?eave:1),at(0,home?eave:1),peak,home?13:12,"#bcb4a8",[1,0,2]);
       if(mask.floor) triangle([0,0,0],a,b,15,"#746d66",[0,1,2]);
     });
+    if (farAtlas) {
+      const map = new CanvasTexture(farAtlas);
+      map.colorSpace = SRGBColorSpace;
+      farMaterials.set(id, new MeshStandardMaterial({map, vertexColors:true, side:DoubleSide, roughness:.86}));
+    }
   }
   const geometry=new BufferGeometry();
   geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
@@ -158,7 +182,6 @@ function exterior(asset: ModelAsset, mask: ModelMask) {
   return geometry;
 }
 
-export function ThreeCityExterior({item,ghost=false}:{item:LayoutObject;ghost?:boolean}) {
-  const model=item.model!,asset=modelAsset(model.asset)!;
-  return <mesh name={asset.label} geometry={exterior(asset,model.visible)} material={material(ghost)} receiveShadow dispose={null}/>;
+export function farExteriorMaterial(asset: ModelAsset) {
+  return farMaterials.get(asset.id) ?? cityExteriorMaterial(false);
 }

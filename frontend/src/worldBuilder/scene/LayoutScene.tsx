@@ -463,6 +463,7 @@ export default function LayoutScene() {
       {doc && (
         <LayoutInstances
           objects={display}
+          limitCityScenery={doc.map_id === "american_three_cities"}
           exclude={placing || preview ? null : selected}
           onSelect={placing || preview ? undefined : select}
           wireframe={wireframe}

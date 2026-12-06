@@ -1,3 +1,4 @@
+import { retailHalls } from "../worldBuilder/generation/retailHalls.ts";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument.ts";
 
 export const SECTOR_SIZE = 160;
@@ -46,6 +47,7 @@ export function detailedCityPlacements(
   const buildings = detail === "high" ? 12 : quality === "fast" ? 3 : 6;
   const fixtures = detail === "high" ? 3 : quality === "fast" ? 1 : 2;
   const chosen = [];
+  const designs = new Set<string>();
   let buildingCount = 0;
   let fixtureCount = 0;
   for (const item of nearest) {
@@ -53,11 +55,43 @@ export function detailedCityPlacements(
       if (fixtureCount >= fixtures) continue;
       fixtureCount++;
     } else {
-      if (buildingCount >= buildings) continue;
+      if (buildingCount >= buildings * 3 || (!designs.has(item.asset) && designs.size >= buildings)) continue;
+      designs.add(item.asset);
       buildingCount++;
     }
     chosen.push(item.id);
-    if (buildingCount === buildings && fixtureCount === fixtures) break;
+    if (buildingCount === buildings * 3 && fixtureCount === fixtures) break;
   }
   return chosen;
+}
+
+export const isCityBuilding = (asset?: string) =>
+  Boolean(asset?.startsWith("tricities-") && !asset.includes("-prop-"));
+
+const nativeLandmarks = new Set<string>(retailHalls.map(hall => hall.id));
+export const isCitySkyline = (item: LayoutObject) => isCityBuilding(item.model?.asset) || nativeLandmarks.has(item.piece);
+
+// Auto extends the cheap skyline independently of sidewalks, equipment and the
+// full-art budget. A player's explicit distance remains a hard upper bound.
+export function threeCityRanges(local: number, auto: boolean, touch: boolean) {
+  const skyline = !Number.isFinite(local) ? 6400 : auto ? (touch ? 1600 : 4000) : local;
+  const middle = Math.min(skyline, touch ? 340 : 650);
+  return { skyline, middle, clip: skyline + SECTOR_SIZE * 2 };
+}
+
+export function visibleCityDistrict(
+  localIndex: ReturnType<typeof indexCitySectors>, buildings: LayoutObject[],
+  col: number, row: number, local: number, skyline: number,
+) {
+  const visible = new Set(nearbyCityObjects(localIndex, col, row, local));
+  // Distance from the camera's entire cell to a building's bounding circle.
+  // Only the skyline gets this extended reach, and its outer edge is in fog.
+  const x = (col + .5) * SECTOR_SIZE, z = (row + .5) * SECTOR_SIZE;
+  for (const building of buildings) {
+    const dx = Math.max(0, Math.abs(x - building.position[0]) - SECTOR_SIZE / 2);
+    const dz = Math.max(0, Math.abs(z - building.position[2]) - SECTOR_SIZE / 2);
+    const radius = skyline + Math.hypot(building.size[0], building.size[2]) / 2;
+    if (dx * dx + dz * dz <= radius * radius) visible.add(building);
+  }
+  return Array.from(visible);
 }

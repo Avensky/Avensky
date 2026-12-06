@@ -1,3 +1,4 @@
+import { cityServiceRoutes, selectedServiceStop, serviceDestination } from "../../navigation/lanes/cityServiceRoutes";
 import { districtPlaces } from "../../navigation/lanes/districtPlaces";
 import { destroyedAssetKey } from "../../world/destroyedAssets";
 import { railGaps, nearbyGaps } from "../../navigation/lanes/railGaps";
@@ -146,6 +147,10 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const gaps = useMemo(() => railGaps(map, damage), [map, damage]);
   const directed=liveDrivingMap(map,closed,x,z);
   const places = districtPlaces(directed);
+  const services = cityServiceRoutes(directed);
+  const {route: activeService, stop: serviceStop} = selectedServiceStop(directed, destination) ?? {};
+  const serviceLine = useMemo(() => activeService ? linePoints(activeService.points) : "", [activeService]);
+  const hasDirectory = places.length > 0 || services.length > 0;
   const activePlace = destination?.placeId ? places.find(p=>p.placeId===destination.placeId) : undefined;
   const trails=useMemo(()=>trailStops(directed),[directed]);
   const activeTrail=trails.find(t=>t.trailId===destination?.trailId);
@@ -175,7 +180,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
   const showBuildings=modern && circular && !lowDetail;
   const buildings = useMemo(() => showBuildings ? boxes.filter(box => box.kind === "building") : [], [boxes,showBuildings]);
   const hasRoads=directed ? openRoads : graph.roads.length>0;
-  const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId && !destination.placeId;
+  const navigating = destination !== null && !directed && !destination.parkingBayId && !destination.trailId && !destination.placeId && !destination.serviceRouteId;
   const directions = useMemo(() => directed && destination && x !== null && z !== null ?
     drivingDirections(directed, { x, z, y: height ?? undefined }, yaw === null ? undefined : yaw * Math.PI / 180, destination)
     : null, [directed, destination, x, z, height, yaw]);
@@ -210,12 +215,19 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           : metres >= 1000
             ? `${(metres / 1000).toFixed(1)} KM`
             : `${Math.round(metres)} M`;
+  const serviceStatus = activeService && serviceStop && destination?.stopIndex !== undefined
+    ? destination.serviceComplete ? activeService.name + " · ROUTE COMPLETE" : [
+        serviceStop.name, (destination.stopIndex + 1) + "/" + activeService.stops.length,
+        activeService.minutes && "+" + activeService.minutes[destination.stopIndex] + " min",
+        units === "ARRIVED" ? "STOP AT CURB" : units,
+      ].filter(Boolean).join(" · ")
+    : undefined;
   // Frame the whole selected drive on the full map. The dash keeps its
   // own driver-centred view even when a distant trail has been selected.
   const overview = useMemo(() => {
     if (circular || harbor) return null;
     const lap = showCircuit && circuit;
-    const points = lap ? lap.points : (activeTrail || activePlace) && x !== null && z !== null
+    const points = lap ? lap.points : activeService ? activeService.points : (activeTrail || activePlace) && x !== null && z !== null
       ? [...(directions ?? []), ...(activePlace ? [activePlace] : trails), {x,z}] : null;
     if (!points?.length) return null;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
@@ -224,7 +236,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
       top = Math.min(top,point.z); bottom = Math.max(bottom,point.z);
     }
     return {x: (left+right)/2, z: (top+bottom)/2, range: Math.max(150,Math.max(right-left,bottom-top)*1.15)};
-  }, [showCircuit,circuit,circular,harbor,activeTrail,activePlace,directions,trails,x,z]);
+  }, [showCircuit,circuit,circular,harbor,activeService,activeTrail,activePlace,directions,trails,x,z]);
   const range = overview ? lapRange ?? overview.range : driverRange,
     setRange = overview ? setLapRange : setDriverRange,
     px = overview?.x ?? (harbor && !circular ? 0 : x ?? 0),
@@ -306,6 +318,11 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
             fill="#c1edcc" stroke="#1e4636" strokeWidth={range/360} pointerEvents="none"><title>{p.name}</title></circle>)}
           {showCircuit && circuit && <g pointerEvents="none"><polyline points={courseLine} fill="none" stroke="#efb568" strokeWidth={range/140}/>
             <circle cx={circuit.points[0].x} cy={circuit.points[0].z} r={range/110} fill="white"><title>{circuit.name} starting grid</title></circle></g>}
+          {activeService && !circular && <g pointerEvents="none" aria-label={activeService.name}>
+            <polyline points={serviceLine} fill="none" stroke="#e4ae60" strokeWidth={range/170} strokeLinejoin="round"/>
+            {activeService.stops.map(({name, position})=><circle key={name} cx={position.point.x} cy={position.point.z}
+              r={range/120} fill="#ffdb93" stroke="#513820" strokeWidth={range/360}><title>{name}</title></circle>)}
+          </g>}
           {route && (
             <polyline
               points={route.points}
@@ -367,8 +384,16 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
         {dispatch ? <DispatchReadout x={x} z={z} miles={mile}><MissionReadout /></DispatchReadout> : <MissionReadout />}
       </div>
       {harbor && !gate && !circular && <small className="harbor-chart-key">F · FUEL ·  R · REPAIR ·  DARK SECTORS · UNSURVEYED</small>}
-      {!circular && placesOpen && places.length>0 && <div className="gps-place-list" ref={directory} role="group" aria-label="District places"
+      {!circular && placesOpen && hasDirectory && <div className="gps-place-list" ref={directory} role="group" aria-label="District places and routes"
         onKeyDown={e=>{if (e.key==="Escape") {e.preventDefault();e.stopPropagation();setPlacesOpen(false);placesButton.current?.focus();}}}>
+        {services.map(route=><button key={route.id} type="button" data-gps-place aria-pressed={activeService?.id===route.id}
+          onClick={()=>{
+            if (tacticalMap && !tacticalInputAllowed()) return;
+            set(serviceDestination(route, 0)); setNotice(""); setShowCircuit(false); setLapRange(undefined); setPlacesOpen(false);
+            placesButton.current?.focus({preventScroll:true});
+          }}><small>{route.vehicle}</small>{route.name}
+          {route.minutes && <small>Planned every 15 min · :00, :15, :30, :45</small>}
+        </button>)}
         {places.map(place=><button key={place.placeId} type="button" data-gps-place aria-pressed={activePlace?.placeId===place.placeId}
           onClick={()=>{
             if (tacticalMap && !tacticalInputAllowed()) return;
@@ -377,8 +402,8 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
           }}><small>{place.category}</small>{place.name}</button>)}
       </div>}
       <div className="gps-controls">
-        {!circular && places.length>0 && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
-          onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>Places</button>}
+        {!circular && hasDirectory && <button type="button" ref={placesButton} data-map-places aria-expanded={placesOpen}
+          onClick={()=>{if (!tacticalMap || tacticalInputAllowed()) setPlacesOpen(!placesOpen);}}>{services.length ? (places.length ? "Places & routes" : "Routes") : "Places"}</button>}
         {dispatch && !circular && <YardNavigation />}
         {itinerary && <button type="button" aria-label={"Show "+itinerary.name} title={circuit?itinerary.name:"Circuit closed"} aria-pressed={showCircuit && !!circuit} disabled={!circuit} onClick={()=>{setLapRange(undefined);setShowCircuit(!showCircuit);}}>{circular?"⚑":"Circuit"}</button>}
         {!circular && nextTrail && <button type="button" ref={trailButton} data-map-trails
@@ -427,7 +452,7 @@ function MapContent({ circular = false,tacticalMap=false }: { circular?: boolean
               : x === null
                 ? "GPS UNAVAILABLE"
                 : destination
-                  ? activePlace ? activePlace.name+" · "+units : activeTrail ? activeTrail.name+" · "+units : units
+                  ? serviceStatus ?? (activePlace ? activePlace.name+" · "+units : activeTrail ? activeTrail.name+" · "+units : units)
                   : nearby ? nearby.name+" · "+nearby.surface.toUpperCase() : trails.length && !circular ? "TRAILS · DIRT & SAND" : "SELECT DESTINATION")}
       </output>}
     </>

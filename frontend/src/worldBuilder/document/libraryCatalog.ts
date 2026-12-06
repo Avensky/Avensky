@@ -1,3 +1,5 @@
+import { apparelRack, districtSignPieces } from "../generation/districtShopfronts.ts";
+import { retailPieces } from "../generation/retailHalls.ts";
 import {modelAsset,newModel} from "../models/modelCatalog.ts";
 export const glassDamage = {enabled:true, hp:3, smallArms:1, cannon:1, bomb:1, rubble:'clear' as const};
 export const isServiceGarage = (id: string) => ["fuel-station","repair-shop","service-center"].includes(id);
@@ -204,6 +206,8 @@ const arrow: LayoutPart[] = [
   box([0, 0.5, -0.4], [0.2, 1, 0.14], undefined, false),
 ];
 export const EXTRA_PIECES: Piece[] = [
+  ...retailPieces,
+  ...districtSignPieces, apparelRack,
   {
     id: "terrain-grass", label: "Grass verge", category: "blocks", collection: "Off-road terrain",
     description: "A grassy run-off area. Rain reduces grip further.",

@@ -1,21 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
-  Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
+  Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3,
 } from "three";
-import { restTreePrimitives, treeSources, treeTiles } from "../src/worldBuilder/scene/geographicTreeLod.ts";
+import { restTreePrimitives, treeFrame, treeSources, treeTiles } from "../src/worldBuilder/scene/geographicTreeLod.ts";
 
+import { treeWindPlayback } from "../src/worldBuilder/props/sceneryDetail.ts";
+import { frontDelay, weatherAt } from "../src/world/weather.ts";
 import { geographicTreeDefinition } from "../src/worldBuilder/generation/geographicTrees.ts";
 import { generatedFrontage } from "../src/worldBuilder/generation/depotFrontages.ts";
 import { civicSignPlate, signNames, waterfrontSign } from "../src/worldBuilder/generation/waterfrontSigns.ts";
 
-test("West Ridge, pond and Lake Aster trees share the geographic batches and respect builder replacements", () => {
-  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4", "aster-pine-23-4", "land-2-aster-pine-10-1", "duck-pond-tree-0", "land-2-land-1-park-pond-tree-3"]) {
+test("city, waterfront, pond and lake trees share the geographic batches and respect builder replacements", () => {
+  for (const id of [
+    "tree-0", "new-tree-838", "scene-fountain-park-1-6",
+    "west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4",
+    "aster-pine-23-4", "land-2-aster-pine-10-1", "duck-pond-tree-0", "land-2-land-1-park-pond-tree-3",
+  ]) {
     assert.equal(geographicTreeDefinition({id, piece:"stage-tree-birch-1"}).id, "stage-tree-birch-1");
     assert.equal(geographicTreeDefinition({id, piece:"street-tree"}), undefined);
   }
   assert.equal(geographicTreeDefinition({id:"custom-tree", piece:"stage-tree-birch-1"}), undefined);
+});
+
+test("Three Cities uses registered tree varieties in its saved planting slots", () => {
+  const map = new URL("../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json", import.meta.url);
+  const { objects } = JSON.parse(readFileSync(map, "utf8")).authored_layout;
+  const trees = objects.filter(object => object.piece.startsWith("stage-tree-"));
+  assert.ok(trees.length >= 300);
+  assert.ok(new Set(trees.map(tree => tree.piece)).size >= 7);
+  assert.ok(!objects.some(object => object.piece === "street-tree"));
+  for (const tree of trees) assert.equal(geographicTreeDefinition(tree)?.id, tree.piece, tree.id);
 });
 
 test("only fitted waterfront commercial placements receive façade textures", () => {
@@ -43,10 +60,10 @@ test("the library receives Central Library lettering only on its explicit entran
 
 test("tree rendering prefers the installed extremes and can recover from a missing close or coarse level", () => {
   const tree = { urls: ["lod0", "lod1", "lod2"] };
-  assert.deepEqual(treeSources(tree, () => true), { close: tree.urls, coarse: ["lod2", "lod1", "lod0"] });
-  assert.deepEqual(treeSources(tree, url => url === "lod1"), { close: ["lod1"], coarse: ["lod1"] });
-  assert.deepEqual(treeSources(tree, url => url !== "lod0"), { close: ["lod1", "lod2"], coarse: ["lod2", "lod1"] });
-  assert.deepEqual(treeSources(tree, () => false), { close: [], coarse: [] });
+  assert.deepEqual(treeSources(tree, () => true), { close: tree.urls, middle: ["lod1"], coarse: ["lod2"] });
+  assert.deepEqual(treeSources(tree, url => url === "lod1"), { close: ["lod1"], middle: [], coarse: ["lod1"] });
+  assert.deepEqual(treeSources(tree, url => url === "lod0"), { close: ["lod0"], middle: [], coarse: [] });
+  assert.deepEqual(treeSources(tree, () => false), { close: [], middle: [], coarse: [] });
 });
 
 test("distant tree tiles retain every owner, its authored position and its picking index", () => {
@@ -88,4 +105,32 @@ test("static tree instances snapshot each skinned primitive in the animated mode
   assert.equal(canopy.geometry.hasAttribute("skinWeight"), false);
   assert.equal(shape.hasAttribute("skinWeight"), true);
   assert.deepEqual(read(shape,"position").toArray(), [1,0,0]);
+});
+
+test("nearby tree animations follow local weather with bounded playback", () => {
+  const x = 1505, z = 40, delay = frontDelay(x, z);
+  const calm = weatherAt(delay + 10, x, z);
+  const storm = weatherAt(delay + 135, x, z);
+  assert.equal(calm.phase, "clear");
+  assert.equal(storm.phase, "storm");
+  assert.ok(treeWindPlayback(storm.windMps) > treeWindPlayback(calm.windMps));
+  assert.equal(treeWindPlayback(100), 2.2);
+  assert.equal(treeWindPlayback(0), .4);
+});
+
+
+test("restored kit trees fit the authored volume using their own transformed, grounded GLB bounds", () => {
+  const scene = new Group(), parent = new Group();
+  parent.scale.set(2,3,4); parent.position.set(-7,12,-2);
+  const tree = new Mesh(new BoxGeometry(3,4,5));
+  tree.position.set(2,3,6);
+  parent.add(tree); scene.add(parent);
+  const frame = treeFrame(scene);
+  assert.deepEqual(frame.origin, [-3,15,22]);
+  assert.deepEqual(frame.rawSize, [6,12,20]);
+  const [{geometry}] = restTreePrimitives(scene, frame);
+  geometry.computeBoundingBox();
+  assert.deepEqual(geometry.boundingBox.min.toArray(), [-.5,0,-.5]);
+  assert.deepEqual(geometry.boundingBox.max.toArray(), [.5,1,.5]);
+  assert.throws(() => treeFrame(new Group()), /bounds/);
 });

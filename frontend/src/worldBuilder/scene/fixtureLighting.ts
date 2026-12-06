@@ -40,11 +40,12 @@ export function fixturePlan(objects: LayoutObject[], prefix = "", exclude: strin
     const source = (strip && posts.get(fixtureFeed(item.id) ?? "")) || item;
     const maxHp = source.destruction?.hp ?? fixtureDamage(source.piece)?.hp ?? 1;
     return [{ ...face, id: item.id, source: source.id, key: prefix+source.id,
+      outdoor: ["harbor-lamp", "highway-lamp", "lamp"].includes(item.piece),
       maxHp, phase: phase(prefix+source.id), flicker: item.piece === "pass-flicker" }];
   });
 }
-type Face = ReturnType<typeof fixturePlan>[number];
-export function brightness(face: Face, hp: number, seconds: number, reduced: boolean) {
+export type FixtureFace = ReturnType<typeof fixturePlan>[number];
+export function brightness(face: FixtureFace, hp: number, seconds: number, reduced: boolean) {
   if (hp <= 0) return .012; // Leave a dark physical housing on an unpowered strip.
   const damage = Math.max(0, 1 - hp / face.maxHp);
   const base = 1 - .55*damage;

@@ -1,12 +1,14 @@
-import { Float32BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
+import { Box3, Float32BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import type { LayoutObject } from "../document/layoutDocument.ts";
 import type { StagingScenery } from "../props/stagingScenery.ts";
 
-// Nearby rigs and the static stand can share the exact same file when the
-// release only contains one level. Individual missing levels are skipped.
+// Only the close tier may fetch the original high-detail file. Missing
+// intermediate files fall through to the visible stand or its portable mesh.
 export function treeSources(definition: Pick<StagingScenery, "urls">, available: (url: string) => boolean) {
-  const urls = definition.urls.filter(available);
-  return { close: urls, coarse: [...urls].reverse() };
+  const [near, ...reduced] = definition.urls;
+  const coarse = reduced.filter(available).slice(-1);
+  const middle = reduced.length > 1 && available(reduced[0]) && reduced[0] !== coarse[0] ? [reduced[0]] : [];
+  return { close: [near, ...reduced].filter(url => url && available(url)), middle, coarse };
 }
 
 // Small spatial batches keep an entire district's foliage out of a single
@@ -21,6 +23,18 @@ export function treeTiles(items: LayoutObject[]) {
     else tiles.set(key, [item]);
   }
   return tiles;
+}
+
+// Kit models and staging species use different axes, scales and root offsets.
+// Precise world bounds include the GLB root and the skinned bind pose.
+export function treeFrame(scene: Object3D): Pick<StagingScenery, "origin" | "rawSize"> {
+  scene.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(scene, true);
+  const center = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
+  if (box.isEmpty() || !size.toArray().every(value => Number.isFinite(value) && value > 0)) {
+    throw Error("Installed tree bounds unavailable");
+  }
+  return { origin: [center.x, box.min.y, center.z], rawSize: size.toArray() };
 }
 
 // Freeze the actual source pose once per GLB. Mesh.getVertexPosition includes

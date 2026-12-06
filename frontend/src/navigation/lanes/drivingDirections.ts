@@ -2,6 +2,7 @@ import type { NavigationDestination } from "../../store/world/navigationStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
 import { distance, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
+import { besideServiceStop, eastbankTruckTurn, selectedServiceStop } from "./cityServiceRoutes.ts";
 import { districtPlaces } from "./districtPlaces.ts";
 import { parkingBays, trailStops } from "./liveDrivingMap.ts";
 
@@ -10,13 +11,13 @@ const routes = new WeakMap<DrivingMap, Map<string, number[] | null>>();
 
 // The HUD and dashboard sample frequently. Only recompute shortest paths
 // when the legal graph or endpoint lanes change, including a passed turn.
-function pathBetween(map: DrivingMap, start: LanePosition, end: LanePosition) {
+function pathBetween(map: DrivingMap, start: LanePosition, end: LanePosition, articulated = false) {
   let paths = routes.get(map);
   if (!paths) routes.set(map, paths = new Map());
-  const key = [start.lane, end.lane, start.lane === end.lane && start.t > end.t].join("/");
+  const key = [articulated, start.lane, end.lane, start.lane === end.lane && start.t > end.t].join("/");
   if (!paths.has(key)) {
     if (paths.size >= 16) paths.clear();
-    paths.set(key, lanePath(map, start, end));
+    paths.set(key, lanePath(map, start, end, articulated ? eastbankTruckTurn : undefined));
   }
   return paths.get(key);
 }
@@ -52,6 +53,7 @@ function approaches(map: DrivingMap, bay: LayoutObject) {
 }
 
 export function drivingDirections(map: DrivingMap, pose: Pose, heading: number | undefined, destination: NavigationDestination) {
+  if (destination.serviceComplete) return null;
   const bays = parkingBays(map);
   const from = bays.find(bay => inside(bay, pose));
   const place = destination.placeId ? districtPlaces(map).find(p => p.placeId === destination.placeId) : undefined;
@@ -84,15 +86,19 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
     }
     return result;
   }
-  if (place?.parkingBayId && (!to || to.id!==place.parkingBayId)) return null;
-  if (to && place && inside(to,pose)) return [place];
+  if (place?.parkingBayId && (!to || to.id !== place.parkingBayId)) return null;
+  if (to && place && inside(to, pose)) return [place];
   if (place && !to && Math.hypot(pose.x-place.x, (pose.y ?? place.y)-place.y, pose.z-place.z)<8) return [place];
-  const goals = to ? approaches(map, to).filter(p=>!place || map.lanes[p.lane].road===place.roadId) : [locateLane(map, destination, undefined, "road", place?.roadId)];
+  const service = selectedServiceStop(map, destination);
+  if (destination.serviceRouteId && !service) return null;
+  if (service && besideServiceStop(destination, pose)) return [service.stop.position.point];
+  const goals = service ? [service.stop.position] : to ? approaches(map, to).filter(p => !place || map.lanes[p.lane].road === place.roadId)
+    : [locateLane(map, destination, undefined, "road", place?.roadId)];
   for (const start of starts) {
     if (!start || start.distance > 80) continue;
     for (const goal of goals) {
       if (!goal || goal.distance > 80) continue;
-      const path = pathBetween(map, start, goal);
+      const path = pathBetween(map, start, goal, !!service?.route.articulated && (destination.stopIndex ?? 0) > 0);
       if (path) {
         const points = routePoints(map, path, start.point, goal.point);
         if (to && place) points.push(place);

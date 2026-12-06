@@ -24,16 +24,16 @@ export function treeSeed(id:string) {
 
 // Use a retention bonus as well as a wider exit radius to prevent clone churn
 // at the edge of a dense stand. Indices are always in authored order.
-export function nearestTrees(items: LayoutObject[], eye: Vector3, previous: number[]) {
+export function nearestTrees(items: LayoutObject[], eye: Vector3, previous: number[], radius=46, retention=9, limit=8) {
   const candidates: { i:number; distance:number }[] = [];
   for (let i=0;i<items.length;i++) {
     const {position:[x,y,z],size:[,h]} = items[i];
     const d2 = (eye.x-x)**2+(eye.y-y-h*.35)**2+(eye.z-z)**2;
-    if (d2>55**2) continue;
-    const distance = Math.sqrt(d2)-(previous.includes(i)?9:0);
-    if (distance<46) candidates.push({i,distance});
+    if (d2>(radius+retention)**2) continue;
+    const distance = Math.sqrt(d2)-(previous.includes(i)?retention:0);
+    if (distance<radius) candidates.push({i,distance});
   }
-  return candidates.sort((a,b)=>a.distance-b.distance).slice(0,8).map(c=>c.i).sort((a,b)=>a-b);
+  return candidates.sort((a,b)=>a.distance-b.distance).slice(0,limit).map(c=>c.i).sort((a,b)=>a-b);
 }
 
 // Only mounted, successfully loaded models replace an instance. Keep the

@@ -27,3 +27,6 @@
 .ww-route-curves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .ww-route-curves .ww-button{padding:6px;font-size:.85rem}
 .ww-route-curves button[aria-pressed="true"]{color:var(--app-accent);border-color:currentColor}
+
+.ww-scene-kit :is(input, select) { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 7px; font: inherit; color: var(--app-text); background: var(--app-raised); border: 1px solid var(--app-line); }
+.ww-scene-kit :is(input, select):focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }

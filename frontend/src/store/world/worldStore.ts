@@ -181,7 +181,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   setMap: (map) => {
     const previous = get().map;
     const gps = useNavigationStore.getState();
-    if (gps.destination?.parkingBayId && (!map || map.map_revision !== previous?.map_revision ||
+    if ((gps.destination?.parkingBayId || gps.destination?.serviceRouteId) && (!map || map.map_revision !== previous?.map_revision ||
       map.combat_world_id !== previous?.combat_world_id || map.map_id !== previous?.map_id)) {
       gps.setDestination(null);
     }

@@ -27,7 +27,7 @@ type AuthoredWorldProps = {
 export function AuthoredWorld(props: AuthoredWorldProps) {
   const layout = fittedLayout(props.layout);
   if (layout.map_id === "american_three_cities") return (
-    <ThreeCityStream layout={layout}>
+    <ThreeCityStream layout={layout} showSkyline={props.mode === "glb"}>
       {visible => <WorldObjects {...props} layout={visible}/>}
     </ThreeCityStream>
   );
@@ -57,7 +57,7 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
           </mesh>
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
-      <LayoutInstances live
+      <LayoutInstances live limitCityScenery={layout.map_id === "american_three_cities"}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : layout.objects}
         hiddenIds={hiddenIds}

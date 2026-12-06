@@ -121,6 +121,7 @@ export type Piece = {
   collection?: string;
   source?: string;
   description: string;
+  destruction?: DestructionSettings;
   size: V3;
   color: string;
   parts: LayoutPart[];
@@ -307,6 +308,25 @@ const RAW_PIECES: Piece[] = [
     parts: [box()],
   },
   {
+    id: "utility-pole",
+    label: "Distribution pole",
+    category: "props",
+    collection: "Street Utilities",
+    description: "10 m timber pole with a three-insulator crossarm and service transformer.",
+    size: [.92, 10, 2.8],
+    color: "#75634f",
+    parts: [
+      box([0, .49, 0], [.33, .98, .11]),
+      box([0, .927, 0], [.23, .022, 1], "#675443", false),
+      ...[-.44, 0, .44].flatMap(z => [
+        box([0, .949, z], [.11, .029, .034], "#79847e", false),
+        box([0, .968, z], [.19, .018, .062], "#adc3b9", false),
+      ]),
+      box([.29, .75, 0], [.51, .094, .18], "#80908c", false),
+      box([.29, .801, 0], [.56, .01, .2], "#626e70", false),
+    ],
+  },
+  {
     id: "lamp",
     label: "Street light",
     category: "props",
@@ -323,8 +343,8 @@ const RAW_PIECES: Piece[] = [
 export const PIECES: Piece[] = RAW_PIECES.map((piece) => ({ ...piece, collection: piece.collection ?? "AvenLab Core" }));
 // Harbor railings are independent, destructible modules rather than one long
 // collider. Leave headroom for their generated spans and for player edits.
-export const MAX_LAYOUT_OBJECTS = 3072,
-  MAX_LAYOUT_PARTS = 16384,
+export const MAX_LAYOUT_OBJECTS = 3584,
+  MAX_LAYOUT_PARTS = 20480,
   MAX_LAYOUT_BYTES = 8 * 1024 * 1024;
 export const pieceById = (id: string) =>
   PIECES.find((piece) => piece.id === id);
@@ -511,6 +531,28 @@ export const initialMapLayout = (mapId: string, source?: unknown): unknown =>
     title: mapId.replaceAll("_", " "),
     base: "overlay",
   };
+/** Construct the same independent object for catalog placement and multi-piece edits. */
+export function makePieceObject(piece: Piece, id: string, name: string, position: V3, yaw: number): LayoutObject {
+  const damage = piece.destruction ? { ...piece.destruction } : fixtureDamage(piece.id);
+  return {
+    id,
+    name,
+    piece: piece.id,
+    position,
+    size: [...piece.size],
+    yaw: degrees(yaw),
+    color: piece.color,
+    locked: false,
+    solid: piece.solid !== false,
+    parts: structuredClone(piece.parts),
+    ...(damage ? { destruction: damage } : {}),
+    ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
+    ...(isFence(piece.id)||piece.id==="downtown-metal-barrier"?{destruction:{...railDamage}}:{}),
+    ...(piece.road ? { road: structuredClone(piece.road) } : {}),
+    ...(piece.model ? { model: structuredClone(piece.model) } : {}),
+    ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),
+  };
+}
 export function addPiece(
   doc: WorldLayout,
   pieceId: string,
@@ -519,7 +561,6 @@ export function addPiece(
 ): WorldLayout {
   const piece = pieceById(pieceId);
   if (!piece) throw Error("Choose a piece from the library");
-  const damage = fixtureDamage(pieceId);
   const ids = new Set(doc.objects.map((o) => o.id));
   let n = 1;
   while (ids.has(`${pieceId}-${n}`)) n++;
@@ -530,24 +571,7 @@ export function addPiece(
       : {}),
     objects: [
       ...doc.objects,
-      {
-        id: `${pieceId}-${n}`,
-        name: `${piece.label} ${n}`,
-        piece: pieceId,
-        position,
-        size: [...piece.size],
-        yaw: degrees(yaw),
-        color: piece.color,
-        locked: false,
-        solid: piece.solid !== false,
-        parts: structuredClone(piece.parts),
-        ...(damage ? { destruction: damage } : {}),
-        ...(piece.id==="breakaway-glass"?{destruction:{...glassDamage}}:{}),
-        ...(isFence(piece.id)||piece.id==="downtown-metal-barrier"?{destruction:{...railDamage}}:{}),
-        ...(piece.road ? { road: structuredClone(piece.road) } : {}),
-        ...(piece.model ? { model: structuredClone(piece.model) } : {}),
-        ...(piece.vehicle ? { vehicle: structuredClone(piece.vehicle) } : {}),
-      },
+      makePieceObject(piece, `${pieceId}-${n}`, `${piece.label} ${n}`, position, yaw),
     ],
   });
 }

@@ -1,4 +1,6 @@
 import type { LayoutObject } from "../document/layoutDocument.ts";
+import { districtShopfronts } from "./districtShopfronts.ts";
+import { retailHalls } from "./retailHalls.ts";
 import { waterfrontPlaces } from "./waterfrontPlaces.ts";
 
 // Only explicitly mounted plates receive lettering. Deleting a plate in an
@@ -8,10 +10,11 @@ export const signedPlaces = [
   "waterfront-library", "waterfront-police", "waterfront-fire",
   "waterfront-hospital", "waterfront-clinic", "waterfront-harbor-tower",
 ] as const;
-export const signNames = signedPlaces.map(id => waterfrontPlaces[id].name);
+const platePieces = [...signedPlaces, ...retailHalls.map(h => h.id), ...districtShopfronts.map(([id]) => "sign-" + id)];
+export const signNames = [...signedPlaces.map(id => waterfrontPlaces[id].name), ...retailHalls.map(h => h.name), ...districtShopfronts.map(([,name]) => name)];
 
 export function waterfrontSign(item: LayoutObject) {
-  const row = signedPlaces.findIndex(id => id === item.piece);
+  const row = platePieces.findIndex(id => id === item.piece);
   if (row < 0) return;
   const plate = item.parts.find(p => p.color === civicSignPlate && p.shape === "box" && p.solid === false);
   return plate && { row, plate };
