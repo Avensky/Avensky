@@ -273,6 +273,8 @@ jobs:
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml bridge_traffic
+      - name: Verify geographic district lanes and both team spawns on hills and in a valley
+        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
       - name: Verify trolley clearance under the viaduct and through the east bluff
         run: cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_exchange_has_drivable_bores
       - name: Verify gear selection, downshift protection and assisted clutch engagement

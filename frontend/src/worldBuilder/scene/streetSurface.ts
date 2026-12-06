@@ -20,10 +20,10 @@ export function streetFinish(o:LayoutObject):Finish|undefined {
   if(/^(?:plaza-\d+-)?park-drive$/.test(o.id) && o.piece==="road")return "asphalt";
   if(o.piece==="garage-apron" || o.piece==="garage-turn" || o.piece==="garage-ramp-turn" ||
     (o.piece==="road" && garagePart(o.id) && o.id.endsWith("-aisle")))return "asphalt";
-  if(o.piece==="sidewalk" && (o.id.startsWith("quay-walk-") || o.id==="marina-quay"))return "concrete";
+  if(o.piece==="sidewalk" && (o.id.startsWith("geo-") || o.id.startsWith("quay-walk-") || o.id==="marina-quay"))return "concrete";
   if(o.id==="gate-apron" && o.piece==="apron")return "concrete";
   if((o.piece==="road" || o.piece==="intersection" || o.piece==="excavated-road") &&
-    /^(parcel|downtown|avenue|airfield|crossing|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
+    /^(geo|parcel|downtown|avenue|airfield|crossing|alpine|regional|arcade|city|promenade)-/.test(o.id))return "asphalt";
   if((o.piece==="sidewalk" && o.id.startsWith("parcel-")) || (o.id.startsWith("exchange-block-") && (o.piece==="sidewalk" || o.terrain)))return "concrete";
 }
 
