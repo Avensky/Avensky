@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
@@ -134,6 +135,7 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
   dom.window.HTMLElement.prototype.attachEvent = () => {};
   dom.window.HTMLElement.prototype.detachEvent = () => {};
   const server = await createServer({
+    root: fileURLToPath(new URL("../", import.meta.url)),
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
     logLevel: "error",
@@ -183,6 +185,39 @@ test("layout UI places, edits, locks, undoes, saves and routes controller action
     };
     const route = action => act(async () => routeMenuAction(action));
     const details = async () => { await click(button("Test")); await click(button("Detailed Tools")); };
+    const startDoc = layout.getState().doc;
+    await click(button("Build"));
+    await click(button("Scene Kits"));
+    await click(button("Pick on plan"));
+    const scenePlan = by("Map plan");
+    const [left, top, width, height] = scenePlan.getAttribute("viewBox").split(" ").map(Number);
+    scenePlan.getBoundingClientRect = () => ({ left: 0, top: 0, width, height });
+    await act(async () => scenePlan.dispatchEvent(new window.MouseEvent("pointerdown", {
+      bubbles: true, cancelable: true, button: 0, clientX: 24 - left, clientY: -18 - top,
+    })));
+    await click(button("Preview on plan"));
+    assert.equal(layout.getState().doc, startDoc);
+    assert.ok(by("Scene placement preview"));
+    await click(button("Adjust placement"));
+    assert.ok(!by("Scene placement preview"));
+    await click(button("Preview on plan"));
+    await click(button("Place scene"));
+    const group = layout.getState().doc.groups.at(-1);
+    assert.equal(group.name, "Fountain garden");
+    assert.equal(group.objectIds.length, 8);
+    assert.equal(layout.getState().doc.objects[0].position[0], 24);
+    assert.equal(layout.getState().doc.objects[0].position[2], -18);
+    await click(by("Undo")); assert.deepEqual(layout.getState().doc, startDoc);
+    await click(by("Redo")); assert.equal(layout.getState().doc.groups.at(-1).id, group.id);
+    await click(button("Build"));
+    await click(button("Scene Kits"));
+    const scenes = document.querySelector(".ww-route select");
+    await act(async () => { scenes.value = "group:" + group.id; scenes.dispatchEvent(new window.Event("change", { bubbles: true })); });
+    await click(button("Preview on plan"));
+    await click(button("Place copy"));
+    assert.equal(layout.getState().doc.objects.length, 16);
+    await click(by("Undo"));
+    await click(by("Undo"));
     const revision=layout.getState().cameraRevision;
     await click(by("Fit current area"));assert.equal(layout.getState().cameraRevision,revision+1);
     await details();

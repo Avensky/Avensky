@@ -17,6 +17,7 @@ import { CityStreaming } from "./CityStreaming";
 import { AuthoredWorld } from "./AuthoredWorld";
 
 import { WorldAtmosphere } from "./WorldAtmosphere";
+import { StreetLampLighting } from "./StreetLampLighting";
 import { TireSpray } from "./TireSpray";
 import { TowYardScene } from "./TowYardScene";
 
@@ -31,6 +32,7 @@ export function CityScene() {
   // Only the explicit diagnostics switch subscribes to per-tick block data.
   return (
     <StormFlashContext.Provider value={flash}>
+    <StreetLampLighting>
     <group name="city-scene">
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
       {map && <TireSpray key={map.map_id} />}
@@ -96,6 +98,7 @@ export function CityScene() {
       )}
       {hasDebugFlag(debugMask, DebugFlags.BLOCKS) && <BlockDiagnostics />}
     </group>
+    </StreetLampLighting>
     </StormFlashContext.Provider>
   );
 }

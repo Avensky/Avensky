@@ -49,7 +49,7 @@ import {LouisianaDocked} from '../../world/props/LouisianaDocked';
 import {NAVAL_WAYPOINT} from '../generation/navalRoutes';
 import { streetProp } from "../props/streetPropCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
-import { StagingSceneryMesh, StagingSceneryPlacement } from "../props/StagingSceneryMeshes";
+import { StagingSceneryMesh, StagingSceneryPlacements } from "../props/StagingSceneryMeshes";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedMesh, Matrix4, Object3D } from "three";
@@ -455,8 +455,8 @@ export const LayoutInstances = memo(function LayoutInstances({
         </group>)}
       {buildingMeshes}
       <StreetPropInstances live={live} objects={props} onSelect={onSelect} fallback={<ShapeInstances items={propFallback} rearBoxes={live && detailed} shape="box" wireframe={false} onSelect={onSelect}/>}/>
-      {stagedScenery.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live} onSelect={onSelect}
-        fallback={<PieceModel item={item} wireframe/>}/>)}
+      {stagedScenery.length > 0 && <StagingSceneryPlacements items={stagedScenery} live={live} low={lowDetail} onSelect={onSelect}
+        renderFallback={item => <PieceModel item={item} wireframe/>}/>}
       <KitInstances live={live} hiddenIds={hiddenIds} objects={kitObjects} exclude={exclude} collisionOnly={collisionOnly} wireframe={wireframe} onSelect={onSelect}/>
       <RoadInstances
         live={live}

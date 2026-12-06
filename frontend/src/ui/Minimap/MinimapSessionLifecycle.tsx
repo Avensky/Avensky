@@ -1,3 +1,6 @@
+import { useNavigationStore } from "../../store/world/navigationStore";
+import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
+import { atServiceStop, nextServiceDestination } from "../../navigation/lanes/cityServiceRoutes";
 import {surveyPosition} from "./surveyedCells";
 import {useWorldStore} from "../../store/world/worldStore";
 import { useMotionView } from "../../store/session/networkViews";
@@ -16,6 +19,13 @@ export function MinimapSessionLifecycle(){
    const key=deployed&&match?.phase!=='ended'?`${network.playerId}:${me.room_id}:${match?.match_id??'practice'}:${match?.phase==='running'?'round':'world'}`:null;
    const map=useWorldStore.getState().map;
    surveyPosition(deployed&&map?network.playerId+":"+me.room_id+":"+network.team+":"+map.map_id:null,map,me?.position);
+   const gps = useNavigationStore.getState(), target = gps.destination;
+   if (deployed && key && map && target?.serviceRouteId && !target.serviceComplete &&
+       atServiceStop(target, me.position, me.speed)) {
+     const graph = liveDrivingMap(map, roadClosures(map.authored_layout, network.snapshot), me.position[0], me.position[2]);
+     const next = nextServiceDestination(graph, target);
+     if (next) gps.setDestination(next);
+   }
    useHudPanelsStore.getState().openMapForSession(key);
   };
   sync();const network=useMotionView.subscribe(sync),ui=useUIStore.subscribe(sync);

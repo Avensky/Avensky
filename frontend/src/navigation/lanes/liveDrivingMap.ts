@@ -4,6 +4,7 @@ import { destroyedAssetKey } from "../../world/destroyedAssets.ts";
 import { bridgeAngle } from "../../world/props/bridgeMotion.ts";
 import type { LayoutObject, WorldLayout } from "../../worldBuilder/document/layoutDocument";
 import { buildDrivingMap, hasDrivingSurface, type DrivingMap } from "./drivingLanes.ts";
+import { bindCityServiceRoutes } from "./cityServiceRoutes.ts";
 import { bindDistrictPlaces } from "./districtPlaces.ts";
 import { bindCircuit, layoutCircuit, type LaneCircuit } from "./quayCircuit.ts";
 
@@ -85,6 +86,10 @@ export function liveDrivingMap(world: MapSnapshot | null, closed: string, x: num
   const map = buildDrivingMap(objects, unavailable);
   bindTrails(map, objects);
   if (!repeats) {
+    if (world.map_id === "american_three_cities") {
+      const origin = world.layout?.kind === "fixed_grid" ? world.layout.origin : [0, 0];
+      bindCityServiceRoutes(map, origin[0] * world.cell[0], origin[1] * world.cell[1]);
+    }
     bindDistrictPlaces(map, objects);
     parking.set(map, objects.filter(o => o.piece === "parking-bay" && !o.solid));
     // Bind the starting gate in the same shifted coordinates as the lane graph.

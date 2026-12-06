@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { detailedCityPlacements, indexCitySectors, nearbyCityObjects, sectorAt } from "../src/world/threeCityStreaming.ts";
 
+import { isCityScenery, nearScenery } from "../src/worldBuilder/props/sceneryDetail.ts";
 import { structureDistance } from "../src/worldBuilder/scene/transitFit.ts";
 
 const map = JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/american_three_cities_colliders.json",import.meta.url)));
@@ -52,4 +53,17 @@ test("nearby buildings retain full-detail slots even when fixtures are nearer th
   assert.deepEqual(detailedCityPlacements(nearest, "fast", "low"), []);
   const warehouse = { model: {asset: "tricities-industrial-freight-court"}, position: [0,0,0], size: [90,12,20], yaw: 90 };
   assert.equal(structureDistance(warehouse, {x: 0, y: 2, z: 47}), 2);
+});
+
+test("long industrial lots stream at their gates and release after the driver leaves", () => {
+  const lot = { piece: "stage-refinery", position: [10, 5, 0], size: [400, 20, 40], yaw: 90 };
+  const gate = { x: 10, y: 6, z: 350 };
+  assert.ok(nearScenery(lot, gate, false));
+  assert.equal(nearScenery(lot, { ...gate, x: 395, z: 0 }, false), false);
+  assert.equal(nearScenery(lot, { ...gate, z: 380 }, false), false);
+  assert.ok(nearScenery(lot, { ...gate, z: 380 }, true));
+  assert.equal(nearScenery(lot, { ...gate, z: 400 }, true), false);
+  assert.equal(isCityScenery("stage-tree-maple-2"), false);
+  assert.ok(isCityScenery("stage-container-ship"));
+  assert.ok(isCityScenery("stage-prop-139"));
 });

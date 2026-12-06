@@ -6,12 +6,14 @@ import {
 } from "three";
 import { restTreePrimitives, treeSources, treeTiles } from "../src/worldBuilder/scene/geographicTreeLod.ts";
 
+import { treeWindPlayback } from "../src/worldBuilder/props/sceneryDetail.ts";
+import { frontDelay, weatherAt } from "../src/world/weather.ts";
 import { geographicTreeDefinition } from "../src/worldBuilder/generation/geographicTrees.ts";
 import { generatedFrontage } from "../src/worldBuilder/generation/depotFrontages.ts";
 import { civicSignPlate, signNames, waterfrontSign } from "../src/worldBuilder/generation/waterfrontSigns.ts";
 
 test("West Ridge trees share the waterfront batches and respect builder replacements", () => {
-  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4"]) {
+  for (const id of ["west-ridge-tree-west-0", "west-ridge-tree-east-1", "west-ridge-park-tree-35", "waterfront-gardens-tree-4", "scene-fountain-park-1-6"]) {
     assert.equal(geographicTreeDefinition({id, piece:"stage-tree-birch-1"}).id, "stage-tree-birch-1");
     assert.equal(geographicTreeDefinition({id, piece:"street-tree"}), undefined);
   }
@@ -88,4 +90,15 @@ test("static tree instances snapshot each skinned primitive in the animated mode
   assert.equal(canopy.geometry.hasAttribute("skinWeight"), false);
   assert.equal(shape.hasAttribute("skinWeight"), true);
   assert.deepEqual(read(shape,"position").toArray(), [1,0,0]);
+});
+
+test("nearby tree animations follow local weather with bounded playback", () => {
+  const x = 1505, z = 40, delay = frontDelay(x, z);
+  const calm = weatherAt(delay + 10, x, z);
+  const storm = weatherAt(delay + 135, x, z);
+  assert.equal(calm.phase, "clear");
+  assert.equal(storm.phase, "storm");
+  assert.ok(treeWindPlayback(storm.windMps) > treeWindPlayback(calm.windMps));
+  assert.equal(treeWindPlayback(100), 2.2);
+  assert.equal(treeWindPlayback(0), .4);
 });

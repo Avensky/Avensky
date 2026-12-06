@@ -26,7 +26,7 @@ export function portraitSource(piece: Piece): PortraitSource | null {
   }
   const prop = streetProp(piece.id);
   return prop
-    ? { url: "/models/roads/Downtown_Roadworks.glb", node: prop.node }
+    ? { url: prop.source!, node: prop.node }
     : null;
 }
 

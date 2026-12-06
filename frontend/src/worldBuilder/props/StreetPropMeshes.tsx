@@ -3,6 +3,7 @@ import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { InstancedMesh, MathUtils, Mesh, Object3D } from "three";
 import type { LayoutObject } from "../document/layoutDocument";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
+import { TrafficSignalLenses } from "./TrafficSignalLenses";
 import { streetProp } from "./streetPropCatalog";
 
 const kit = "/models/roads/Downtown_Roadworks.glb";
@@ -30,7 +31,8 @@ function PropBatch({items,onSelect,live}:{live?:boolean;items:LayoutObject[];onS
   },[items]);
   const tip=streetProp(items[0].piece)?.tip;
   return <><instancedMesh ref={ref} args={[source.geometry,source.material,items.length]}
-    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}</>;
+    onClick={onSelect ? e=>{if(e.button===0 && e.delta<5 && e.instanceId!==undefined){e.stopPropagation();onSelect(items[e.instanceId].id);}} : undefined}/>{!live && tip && <LampFaces items={items} tip={tip}/>}
+    {items[0].piece === "downtown-signal-head" && <TrafficSignalLenses items={items} live={live}/>}</>;
 }
 
 function LampFaces({items,tip}:{items:LayoutObject[];tip:number[]}) {

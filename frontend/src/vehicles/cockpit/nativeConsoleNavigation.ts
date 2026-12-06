@@ -1,3 +1,4 @@
+import { selectedServiceStop } from "../../navigation/lanes/cityServiceRoutes.ts";
 import { buildRoadGraph, nearestRoad, pathDistance, roadRoute, type Point, type Road } from "../../navigation/roadNavigation.ts";
 import { liveDrivingMap, trailStops } from "../../navigation/lanes/liveDrivingMap.ts";
 import { districtPlaces } from "../../navigation/lanes/districtPlaces.ts";
@@ -63,7 +64,7 @@ export function createNativeConsoleNavigation() {
         if (directed) {
           route = drivingDirections(directed, { x, z, y: pose.y ?? undefined },
             yaw === null ? undefined : yaw * Math.PI / 180, destination);
-        } else if (!destination.parkingBayId && !destination.trailId && !destination.placeId) {
+        } else if (!destination.parkingBayId && !destination.trailId && !destination.placeId && !destination.serviceRouteId) {
           const start = nearestRoad(graph, { x, z }), end = nearestRoad(graph, destination);
           if (start && end && start.distance <= 80 && end.distance <= 80) {
             const middle = roadRoute(graph, start.index, end.index);
@@ -74,7 +75,7 @@ export function createNativeConsoleNavigation() {
       view = {
         revision: view.revision + 1, available: !!map, x, z, yaw, roads: graph.roads,
         lanes: directed?.lanes ?? [], blocks, destination, objective: mission?.target ?? null,
-        title: mission?.title || (destination?.placeId && districtPlaces(directed).find(p=>p.placeId===destination.placeId)?.name)
+        title: mission?.title || (destination?.serviceComplete && "ROUTE COMPLETE") || selectedServiceStop(directed, destination)?.stop.name || (destination?.placeId && districtPlaces(directed).find(p=>p.placeId===destination.placeId)?.name)
           || (destination?.trailId && trailStops(directed).find(t=>t.trailId===destination.trailId)?.name) || (destination ? "GPS DESTINATION" : "FREE DRIVE"),
         route, metres: route ? pathDistance(route) : null,
       };

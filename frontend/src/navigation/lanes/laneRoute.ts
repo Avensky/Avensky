@@ -40,7 +40,8 @@ export function locateLane(map: DrivingMap, p: {
 /** Dijkstra on legal exits only. A destination behind the driver on the same
  * one-way lane requires a legal lap back to that lane. */
 
-export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t">, end: Pick<LanePosition, "lane" | "t">): number[] | null {
+export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t">, end: Pick<LanePosition, "lane" | "t">,
+  allowTurn?: (from: DrivingLane, to: DrivingLane) => boolean): number[] | null {
   if (start.lane === end.lane && start.t <= end.t)
     return [start.lane];
   const cost = new Map<number, number>(), parent = new Map<number, number>(), open = new Set<number>();
@@ -53,7 +54,7 @@ export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t"
   }
   const first = map.lanes[start.lane];
   for (const n of first.next)
-    visit(-1, n, distance(first.end, map.lanes[n].start));
+    if (!allowTurn || allowTurn(first, map.lanes[n])) visit(-1, n, distance(first.end, map.lanes[n].start));
   while (open.size) {
     let current = -1, best = Infinity;
     for (const n of open)
@@ -70,7 +71,7 @@ export function lanePath(map: DrivingMap, start: Pick<LanePosition, "lane" | "t"
     open.delete(current);
     const l = map.lanes[current];
     for (const n of l.next)
-      visit(current, n, best + l.length + distance(l.end, map.lanes[n].start));
+      if (!allowTurn || allowTurn(l, map.lanes[n])) visit(current, n, best + l.length + distance(l.end, map.lanes[n].start));
   }
   return null;
 }

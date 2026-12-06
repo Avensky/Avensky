@@ -71,6 +71,24 @@ function corridors(item: LayoutObject): Corridor[] {
       return { road: item.id, a: points[i], b, width: clearance, flow: "both" };
     });
   }
+  // The district builder publishes its swept asphalt as paired road edges.
+  // Pin the rule to its road IDs; sidewalks and plazas use the same grid format.
+  if (item.piece === "terrain-grid" && item.terrain?.surface === "firm" && item.terrain.columns === 2 &&
+      /^drivable-city-[23]-(?:gateway|avenue-\d+|street-\d+)-\d+$/.test(item.id)) {
+    const { points } = item.terrain;
+    const strips: Corridor[] = [];
+    let previous: LanePoint | undefined;
+    let previousWidth = 0;
+    for (let i = 0; i + 1 < points.length; i += 2) {
+      const [u, height, v] = points[i], [u2, height2, v2] = points[i + 1];
+      const a = local(u * w, height * h, v * d), b = local(u2 * w, height2 * h, v2 * d);
+      const center = interpolate(a, b, .5), width = distance(a, b);
+      if (previous) strips.push({ road: item.id, a: previous, b: center, width: Math.min(width, previousWidth), flow: "both" });
+      previous = center;
+      previousWidth = width;
+    }
+    return strips;
+  }
   if (item.piece === "terrain-grid" && item.terrain?.trail && item.terrain.columns === 3) {
     const { points } = item.terrain;
     const at = (i: number) => local(points[i][0]*w, points[i][1]*h, points[i][2]*d);

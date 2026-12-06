@@ -102,9 +102,13 @@ export function nearbyTransit(slots:TransitSlot[],path:V3[],camera:V3,active:Rea
 // A 240 m bridge starts 120 m from its pivot. At the approach, rank the
 // actual deck ahead of small details such as the garage pillars behind it.
 export function structureDistance(item:LayoutObject,p:{x:number;y:number;z:number}){
-  const dx=p.x-item.position[0],dy=p.y-item.position[1],dz=p.z-item.position[2];
   const asset = item.model?.asset;
-  if (!asset?.startsWith("wb-") && !asset?.startsWith("tricities-")) return Math.hypot(dx,dy,dz);
+  if (!asset?.startsWith("wb-") && !asset?.startsWith("tricities-")) return Math.hypot(p.x-item.position[0],p.y-item.position[1],p.z-item.position[2]);
+  return footprintDistance(item, p);
+}
+
+export function footprintDistance(item:LayoutObject,p:{x:number;y:number;z:number}){
+  const dx=p.x-item.position[0],dy=p.y-item.position[1],dz=p.z-item.position[2];
   const a=item.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-item.size[0]/2),
     Math.max(0,-dy,dy-item.size[1]),Math.max(0,Math.abs(dx*s+dz*c)-item.size[2]/2));

@@ -9,6 +9,11 @@ on:
       - 'frontend/src/game/alpha/ModeSelection.tsx'
       - 'frontend/scripts/staging-tricity-models.json'
       - 'frontend/tests/three-cities-*.test.mjs'
+      - 'frontend/tests/city-service-routes.test.mjs'
+      - 'frontend/tests/city-street-signals.test.mjs'
+      - 'frontend/tests/world-scene-kits.test.mjs'
+      - 'frontend/src/world/streetLampBatch.ts'
+      - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
       - 'deploy/staging-access/driver-fixture.mjs'
       - 'frontend/tests/fixtures/three-cities-drive.json'
@@ -99,7 +104,8 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/three-cities-drive.test.mjs tests/three-cities-detail-import.test.mjs
-          tests/three-cities-streaming.test.mjs
+          tests/three-cities-streaming.test.mjs tests/city-service-routes.test.mjs
+          tests/city-street-signals.test.mjs tests/world-scene-kits.test.mjs
       - name: Check Three Cities arrival and driver display preferences
         working-directory: frontend
         run: node --test --test-name-pattern='Three Cities opens' tests/debug-menu.test.mjs
