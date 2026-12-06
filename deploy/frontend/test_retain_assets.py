@@ -126,6 +126,76 @@ class RetainedChunksTest(unittest.TestCase):
             self.assertFalse((web / DRIVE).exists())
             self.assertFalse((web / SHARED).exists())
 
+    def test_full_bundle_budget_includes_public_files_metadata_and_exact_inventory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            (web / "radio.mp3").write_bytes(b"x" * 4096)
+            metadata = [root / "bundle.json", root / "asset-release.json"]
+            for path in metadata:
+                path.write_bytes(b"x" * 500)
+            smaller = "c" * 40
+            inventory = (json.dumps({**manifest, "retained_releases": [smaller]}, sort_keys=True) + "\n").encode()
+            base = sum(path.stat().st_size for path in [web / "index.html", web / ENTRY, web / "radio.mp3", *metadata])
+            limit = base + len(inventory) + 9
+            larger_release = archive(root / "larger.tar.gz", files={DRIVE: b"123456789", SHARED: b"0"})
+            fitting_release = archive(root / "smaller.tar.gz", commit=smaller, files={DRIVE: b"123456789"})
+            with patch.object(chunks, "MAX_ARCHIVE_BYTES", limit), patch.object(chunks, "warning") as warn:
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, larger_release), (smaller, fitting_release)],
+                                               include_files=metadata), [smaller])
+            warn.assert_called_once()
+            self.assertFalse((web / SHARED).exists())
+            self.assertEqual((web / chunks.MANIFEST).read_bytes(), inventory)
+            final = root / "final.tar.gz"
+            with tarfile.open(final, "w:gz") as output:
+                output.add(web, arcname="web")
+                for path in metadata:
+                    output.add(path, arcname=path.name)
+            with tarfile.open(final) as source:
+                self.assertEqual(sum(member.size for member in source), limit)
+
+    def test_entry_limit_counts_directories_and_metadata_and_only_unique_new_chunks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web, manifest = current(root)
+            (web / "images/empty").mkdir(parents=True)
+            metadata = root / "bundle.json"
+            metadata.write_bytes(b"{}")
+            # web, index, assets, entry, images, empty, metadata and the new inventory.
+            base_entries = 8
+            prior = archive(root / "old.tar.gz", files={DRIVE: b"old", SHARED: b"shared"})
+            smaller = "c" * 40
+            fitting = archive(root / "fit.tar.gz", commit=smaller, files={DRIVE: b"old", ENTRY: b"new entry"})
+            with patch.object(chunks, "MAX_ENTRIES", base_entries + 1), patch.object(chunks, "warning") as warn:
+                self.assertEqual(chunks.retain(web, manifest, [(OLD, prior), (smaller, fitting)],
+                                               include_files=[metadata]), [smaller])
+            warn.assert_called_once()
+            self.assertFalse((web / SHARED).exists())
+            self.assertEqual((web / DRIVE).read_bytes(), b"old")
+
+    def test_oversized_current_build_fails_before_fetching_history(self):
+        def unexpected_history():
+            self.fail("Mandatory staging bundle must be checked before release history")
+            yield
+
+        for limit, value in (("MAX_ARCHIVE_BYTES", 10), ("MAX_ENTRIES", 4)):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as temp:
+                web, manifest = current(Path(temp))
+                with patch.object(chunks, limit, value), self.assertRaisesRegex(ValueError, "before retention"):
+                    chunks.retain(web, manifest, unexpected_history())
+                self.assertFalse((web / chunks.MANIFEST).exists())
+
+    def test_public_and_metadata_symlinks_are_rejected_before_retention(self):
+        for in_web in (True, False):
+            with self.subTest(in_web=in_web), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                web, manifest = current(root)
+                linked = (web if in_web else root) / "alias"
+                linked.symlink_to(web / "index.html")
+                with self.assertRaisesRegex(ValueError, "regular"):
+                    chunks.retain(web, manifest, [], include_files=[] if in_web else [linked])
+                self.assertFalse((web / chunks.MANIFEST).exists())
+
     def test_current_asset_validation_is_never_softened_by_optional_history(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

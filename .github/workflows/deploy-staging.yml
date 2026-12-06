@@ -38,12 +38,7 @@ jobs:
           VITE_RUST_WS_URL: wss://api-staging.avensky.com/ws/
           VITE_PLAYER_ONBOARDING: ${{ vars.STAGING_PLAYER_ONBOARDING }}
           VITE_OPEN_WORLD_ID: ${{ vars.STAGING_OPEN_WORLD_ID }}
-      - name: Preserve recently published frontend chunks
-        timeout-minutes: 6
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 deploy/frontend/retain_assets.py --web frontend/dist-staging --commit "$GITHUB_SHA"
-      - name: Package the staging frontend
+      - name: Prepare the staging release
         run: |
           test -s frontend/dist-staging/index.html
           diff --recursive frontend/public/world-builder frontend/dist-staging/world-builder
@@ -60,7 +55,25 @@ jobs:
               assetRelease: release.id,
               frontendAssets: "frontend-assets.json",
             }));'
+      - name: Preserve recently published frontend chunks
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 deploy/frontend/retain_assets.py --web snapshot/web --commit "$GITHUB_SHA" \
+            --include-file snapshot/bundle.json --include-file snapshot/asset-release.json
+      - name: Package and check the staging frontend
+        run: |
           tar --create --gzip --file staging.tar.gz -C snapshot bundle.json asset-release.json web
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import sys
+          import tempfile
+          sys.path.insert(0, "deploy/frontend")
+          from publish import unpack
+          with tempfile.TemporaryDirectory() as directory, open("staging.tar.gz", "rb") as archive:
+              unpack(archive, Path(directory), staging=True)
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
           name: staging-frontend
