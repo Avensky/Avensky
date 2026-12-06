@@ -33,7 +33,22 @@ type Transport = {
 export const taxiStopName = { yard: "Harbor Tow Yard", overflow: "workshop overflow parking", home: "Harbor Workshop garage" } as const;
 export type TaxiRide = {
   id: string; stage: "waiting" | "ready" | "riding" | "arrived"; destination: "yard" | "home";
-  stop: keyof typeof taxiStopName; remaining_s: number; can_board: boolean; pickup: Point; dropoff: Point;
+  stop: keyof typeof taxiStopName; provider?: "city" | "player" | "seeking"; seat?: RideShareSeat | null; driver_name?: string; vehicle?: string | null; remaining_s: number; can_board: boolean; pickup: Point; dropoff: Point;
+};
+export const rideShareSeatNames = {
+  rear_right: "rear right", rear_left: "rear left", rear_center: "rear center",
+  third_row_right: "third row right", third_row_left: "third row left", front_passenger: "front passenger",
+} as const;
+export type RideShareSeat = keyof typeof rideShareSeatNames;
+type RideShareStop = { label: string; position: Point };
+export type RideShareOffer = { id: string; live: boolean; party_size: number; pickup: RideShareStop; dropoff: RideShareStop; fare: number };
+type RideShare = {
+  eligible: boolean; capacity: number; on_shift: boolean; shift_id: string | null; offers: RideShareOffer[];
+  active: null | {
+    id: string; offer: RideShareOffer; phase: "pickup" | "onboard"; boarded: number; seats: RideShareSeat[];
+    at_pickup: boolean; can_depart: boolean; can_pickup: boolean; can_dropoff: boolean; can_cancel: boolean;
+  };
+  receipt: null | { id: string; fare: number };
 };
 type Taxi = { available: boolean; can_enter_home: boolean; active: TaxiRide | null };
 
@@ -45,14 +60,16 @@ export type DispatchBoard = {
     held: boolean; bay: number | null; x: number; z: number; can_reclaim: boolean;
     can_tow: boolean; abandon_in: number | null;
   };
-  freight: Freight; taxi?: Taxi; transport?: Transport; parking_tow?: ParkingTow; message?: string;
+  rideshare_cars?: { player: string; seats: RideShareSeat[] }[];
+  freight: Freight; taxi?: Taxi; rideshare?: RideShare; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
-export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle"; label: string; position: Point };
+export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle" | "rideshare"; label: string; position: Point };
 export type PatrolMarker = { position: Point; eta: number };
 export type DispatchCommand = "status" | "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release" | "rescue_assist"
   | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim"
   | "transport_offer" | "transport_accept" | "transport_decline" | "transport_cancel" | "transport_release"
-  | "taxi_request" | "taxi_board" | "taxi_cancel"
+  | "taxi_request" | "taxi_board" | "taxi_cancel" | "taxi_fallback"
+  | "rideshare_start" | "rideshare_end" | "rideshare_accept" | "rideshare_pickup" | "rideshare_depart" | "rideshare_dropoff" | "rideshare_cancel"
   | "parking_tow_claim" | "parking_tow_deliver" | "parking_tow_release";
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -110,14 +127,50 @@ function isTaxi(v: unknown): v is Taxi {
   const ride = v.active;
   return ride === null || (record(ride) && text(ride.id) && typeof ride.can_board === "boolean" &&
     point(ride.pickup) && point(ride.dropoff) && amount(ride.remaining_s) &&
+    (ride.driver_name === undefined || text(ride.driver_name)) && (ride.vehicle == null || text(ride.vehicle)) &&
+    (ride.provider === undefined || ride.provider === "city" || ride.provider === "player" || ride.provider === "seeking") &&
+    (ride.seat == null || typeof ride.seat === "string" && Object.hasOwn(rideShareSeatNames, ride.seat)) &&
     (ride.stage === "waiting" || ride.stage === "ready" || ride.stage === "riding" || ride.stage === "arrived") &&
     (ride.destination === "home" ? ride.stop === "home" : ride.destination === "yard" && (ride.stop === "yard" || ride.stop === "overflow")));
+}
+
+function isRideShareOffer(v: unknown): v is RideShareOffer {
+  const stop = (value: unknown) => record(value) && text(value.label) && point(value.position);
+  return record(v) && text(v.id) && typeof v.live === "boolean" && amount(v.party_size) && Number.isSafeInteger(v.party_size) && v.party_size > 0 &&
+    stop(v.pickup) && stop(v.dropoff) && amount(v.fare) && Number.isSafeInteger(v.fare);
+}
+
+function isSeatList(v: unknown): v is RideShareSeat[] {
+  return Array.isArray(v) && v.every(seat => typeof seat === "string" && Object.hasOwn(rideShareSeatNames, seat)) &&
+    new Set(v).size === v.length;
+}
+
+function isRideShare(v: unknown): v is RideShare {
+  if (!record(v) || typeof v.eligible !== "boolean" || typeof v.on_shift !== "boolean" ||
+      !amount(v.capacity) || !Number.isSafeInteger(v.capacity) || !(v.on_shift ? text(v.shift_id) : v.shift_id === null) ||
+      !Array.isArray(v.offers) || !v.offers.every(isRideShareOffer)) return false;
+  const { active, receipt } = v;
+  if (receipt !== null && !(record(receipt) && text(receipt.id) && amount(receipt.fare) && Number.isSafeInteger(receipt.fare))) return false;
+  if (active === null) return true;
+  if (!v.on_shift || !record(active) || !text(active.id) || !isRideShareOffer(active.offer) || !isSeatList(active.seats) ||
+      typeof active.at_pickup !== "boolean" || typeof active.can_depart !== "boolean" || typeof active.can_pickup !== "boolean" ||
+      typeof active.can_dropoff !== "boolean" || typeof active.can_cancel !== "boolean" ||
+      active.boarded !== active.seats.length || active.boarded > active.offer.party_size) return false;
+  if (active.phase === "pickup") {
+    if (active.can_dropoff) return false;
+    return active.offer.live ? !active.can_pickup && (!active.can_depart || active.boarded > 0)
+      : active.boarded === 0 && !active.can_depart;
+  }
+  return active.phase === "onboard" && !active.can_pickup && !active.can_depart && active.boarded > 0;
 }
 
 export function decodeDispatch(v: unknown): DispatchBoard | null {
   if (!record(v) || !Array.isArray(v.calls) || !record(v.yard) || !isFreight(v.freight) ||
       (v.parking_tow !== undefined && !isParkingTow(v.parking_tow)) ||
       (v.taxi !== undefined && !isTaxi(v.taxi)) ||
+      (v.rideshare !== undefined && !isRideShare(v.rideshare)) ||
+      (v.rideshare_cars !== undefined && !(Array.isArray(v.rideshare_cars) &&
+        v.rideshare_cars.every(car => record(car) && text(car.player) && isSeatList(car.seats)))) ||
       (v.transport !== undefined && !isTransport(v.transport)) ||
       !(v.dispatch === null || isPatrol(v.dispatch)) || typeof v.can_rescue !== "boolean" ||
       !(v.helper === null || text(v.helper)) || !(v.message == null || text(v.message))) return null;
@@ -141,6 +194,12 @@ export function dispatchTarget(board: DispatchBoard): DispatchTarget | null {
   if (impound?.stage === "awaiting_bay") return { kind: "vehicle", label: impound.overflow ? "Workshop parking overflow" : `Your ${impound.vehicle.toUpperCase()}`,
     position: [impound.x, impound.y, impound.z] };
   if (impound) return { kind: "yard", label: "City tow · Harbor Tow Yard", position: [impound.x, 0, impound.z] };
+  const ride = board.rideshare?.active;
+  if (ride) {
+    const pickup = ride.phase === "pickup";
+    const stop = pickup ? ride.offer.pickup : ride.offer.dropoff;
+    return { kind: "rideshare", label: `${pickup ? "Pickup" : "Drop-off"} · ${stop.label}`, position: stop.position };
+  }
   const call = calls.find(c => c.mine);
   if (call) return { kind: "rescue", label: call.name, position: [call.x, 0, call.z] };
   const job = freight.active;
@@ -252,6 +311,14 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   const mine = calls.find(c => c.mine);
   if (mine) return { title: `Rescue · ${mine.name}`, instruction: mine.attached
     ? "Hold the brake to anchor" : "Stop 8–30 m away to winch" };
+  const ride = board.rideshare?.active;
+  if (ride) {
+    const pickup = ride.phase === "pickup";
+    const stop = pickup ? ride.offer.pickup : ride.offer.dropoff;
+    return { title: `${pickup ? "Pickup" : "Drop-off"} · ${stop.label}`,
+      instruction: pickup ? (ride.offer.live ? "Pull up and wait for your rider to board." : "Stop and board the group in Ride Share.")
+        : "Stop and complete the trip in Ride Share." };
+  }
   const details = freightDetails(board);
   if (!details) return null;
   const { job, offer } = details;

@@ -235,3 +235,156 @@ async fn harbor_taxi_keeps_the_rider_until_the_destination_has_safe_ground() {
     assert_eq!(arrived["taxi"]["active"]["id"], ride["id"]);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn on_shift_driver_takes_a_consenting_player_to_the_yard_and_gets_paid_once() {
+    let (s, rider, _, driver, world) = taxi_fixture().await;
+    // Both ends of this route are on the same full-size recovery apron.
+    park(&s, &driver, [-326., 0., -296.], std::f32::consts::FRAC_PI_2).await;
+    stand(&s, &rider, [-326., 0.025, -293.2], true).await;
+    s.handle(&driver, cmd(world,"rideshare_start","")).await.unwrap();
+    let call = s.handle(&rider, cmd(world,"taxi_request","yard")).await.unwrap();
+    let booking = call["taxi"]["active"]["id"].as_str().unwrap();
+    assert_eq!(call["taxi"]["active"]["provider"],"seeking");
+    let board = s.handle(&driver, cmd(world,"status","")).await.unwrap();
+    let offer = board["rideshare"]["offers"].as_array().unwrap().iter().find(|o|o["live"] == true).unwrap();
+    assert_eq!(offer["id"],booking);
+    let accepted = s.handle(&driver,cmd(world,"rideshare_accept",booking)).await.unwrap();
+    let ticket = accepted["rideshare"]["active"]["id"].as_str().unwrap();
+    assert!(s.handle(&driver,cmd(world,"rideshare_pickup",ticket)).await.is_err());
+    advance(&s,&rider,0).await;
+    let waiting = s.handle(&rider,cmd(world,"status","")).await.unwrap();
+    assert_eq!(waiting["taxi"]["active"]["can_board"],true,"{waiting}");
+    let seated = s.handle(&rider,cmd(world,"taxi_board",booking)).await.unwrap();
+    assert_eq!(seated["taxi"]["active"]["seat"],"rear_right");
+    assert_eq!(seated["taxi"]["active"]["provider"],"player");
+    assert_eq!(seated["taxi"]["active"]["stage"],"riding");
+    let boarded = s.handle(&driver,cmd(world,"status","")).await.unwrap();
+    assert_eq!(boarded["rideshare"]["active"]["phase"],"onboard");
+    assert!(s.handle(&driver,cmd(world,"rideshare_dropoff",ticket)).await.is_err());
+    travel(&s,&driver,Vector::x()*8.,34.).await;
+    advance(&s,&rider,0).await;
+    let rt = s.runtime(&driver).await.unwrap();
+    assert!((rt.lock().await.hub_feet(&rider).unwrap()[0] + 292.).abs() < 4.);
+    let done = s.handle(&driver,cmd(world,"rideshare_dropoff",ticket)).await.unwrap();
+    assert_eq!(done["rideshare"]["receipt"]["fare"],offer["fare"]);
+    assert_eq!(s.handle(&driver,cmd(world,"rideshare_dropoff",ticket)).await.unwrap()["rideshare"]["receipt"],done["rideshare"]["receipt"]);
+    let arrived = s.handle(&rider,cmd(world,"status","")).await.unwrap();
+    assert_eq!(arrived["taxi"]["active"]["stage"],"arrived");
+    let room = rt.lock().await;
+    let original = room.physics.bodies[room.physics.vehicles[&rider].body].translation();
+    assert!((original.x + 340.).abs() < 0.5,"the rider's car stays parked");
+    drop(room);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn ride_share_cancellation_and_driver_disconnect_restore_the_existing_city_booking() {
+    let (s, rider, _, driver, world) = taxi_fixture().await;
+    stand(&s,&rider,PICKUP_FEET,true).await;
+    s.handle(&driver,cmd(world,"rideshare_start","")).await.unwrap();
+    let call = s.handle(&rider,cmd(world,"taxi_request","home")).await.unwrap();
+    let booking = call["taxi"]["active"]["id"].as_str().unwrap();
+    let claim = s.handle(&driver,cmd(world,"rideshare_accept",booking)).await.unwrap();
+    let fare = claim["rideshare"]["active"]["id"].as_str().unwrap();
+    assert!(s.handle(&rider,cmd(world,"taxi_board",booking)).await.is_err());
+    assert!(s.handle(&rider,cmd(world,"taxi_fallback","old")).await.is_err());
+    let city = s.handle(&rider,cmd(world,"taxi_fallback",booking)).await.unwrap();
+    assert_eq!(city["taxi"]["active"]["provider"],"city");
+    assert!(s.handle(&driver,cmd(world,"rideshare_dropoff",fare)).await.is_err());
+    s.handle(&rider,cmd(world,"taxi_cancel",booking)).await.unwrap();
+    let retry = s.handle(&rider,cmd(world,"taxi_request","home")).await.unwrap();
+    let replacement = retry["taxi"]["active"]["id"].as_str().unwrap();
+    assert_ne!(replacement,booking);
+    s.handle(&driver,cmd(world,"rideshare_accept",replacement)).await.unwrap();
+    let rt=s.runtime(&rider).await.unwrap();
+    rt.lock().await.detach(&driver);
+    advance(&s,&rider,0).await;
+    let recovered=s.handle(&rider,cmd(world,"status","")).await.unwrap();
+    assert_eq!(recovered["taxi"]["active"]["id"],replacement);
+    assert_eq!(recovered["taxi"]["active"]["provider"],"city");
+    advance(&s,&rider,6).await;
+    assert_eq!(s.handle(&rider,cmd(world,"status","")).await.unwrap()["taxi"]["active"]["stage"],"ready");
+    cleanup(s).await;
+}
+
+struct Pool {
+    s: Server, first: String, second: String, driver: String, world: usize,
+    first_id: String, second_id: String, ticket: String, group: Value,
+}
+
+async fn waiting_pool() -> Pool {
+    let (s, first, _, driver, world) = taxi_fixture().await;
+    let (second, _, _) = client(&s,"Second passenger").await;
+    s.spawn(&second,"harbor_loop","cx30").await.unwrap();
+    park(&s,&second,[-354.,0.,-270.],0.).await;
+    park(&s,&driver,[-326.,0.,-296.],std::f32::consts::FRAC_PI_2).await;
+    stand(&s,&first,[-326.,0.025,-293.2],true).await;
+    stand(&s,&second,[-324.5,0.025,-293.1],true).await;
+    s.handle(&driver,cmd(world,"rideshare_start","")).await.unwrap();
+    let first_call = s.handle(&first,cmd(world,"taxi_request","yard")).await.unwrap();
+    let second_call = s.handle(&second,cmd(world,"taxi_request","yard")).await.unwrap();
+    let first_id = first_call["taxi"]["active"]["id"].as_str().unwrap();
+    let second_id = second_call["taxi"]["active"]["id"].as_str().unwrap();
+    let board = s.handle(&driver,cmd(world,"status","")).await.unwrap();
+    let group = board["rideshare"]["offers"].as_array().unwrap().iter()
+        .find(|o| o["live"] == true && o["party_size"] == 2).expect("a pooled ride to the same counter");
+    let claim = s.handle(&driver,cmd(world,"rideshare_accept",group["id"].as_str().unwrap())).await.unwrap();
+    let ticket = claim["rideshare"]["active"]["id"].as_str().unwrap();
+    advance(&s,&first,0).await;
+    Pool { s, first, second, driver, world, first_id:first_id.into(), second_id:second_id.into(), ticket:ticket.into(), group:group.clone() }
+}
+
+#[tokio::test]
+async fn pooled_players_choose_to_board_and_leave_in_distinct_seats_at_the_same_stop() {
+    let Pool { s,first,second,driver,world,first_id,second_id,ticket,group } = waiting_pool().await;
+    let one = s.handle(&second,cmd(world,"taxi_board",&second_id)).await.unwrap();
+    assert_eq!(one["taxi"]["active"]["seat"],"rear_right");
+    assert_eq!(one["taxi"]["active"]["vehicle"],"sierra");
+    let partial = s.handle(&driver,cmd(world,"status","")).await.unwrap();
+    assert_eq!(partial["rideshare"]["active"]["boarded"],1);
+    assert!(s.handle(&second,cmd(world,"taxi_board",&first_id)).await.is_err());
+    let two = s.handle(&first,cmd(world,"taxi_board",&first_id)).await.unwrap();
+    assert_eq!(two["taxi"]["active"]["seat"],"rear_left");
+    let full = s.handle(&driver,cmd(world,"status","")).await.unwrap();
+    assert_eq!(full["rideshare"]["active"]["phase"],"onboard");
+    travel(&s,&driver,Vector::x()*8.,34.).await;
+    advance(&s,&first,0).await;
+    let done = s.handle(&driver,cmd(world,"rideshare_dropoff",&ticket)).await.unwrap();
+    assert_eq!(done["rideshare"]["receipt"]["fare"],group["fare"]);
+    let rt = s.runtime(&driver).await.unwrap();
+    for rider in [&first,&second] {
+        assert_eq!(s.handle(rider,cmd(world,"status","")).await.unwrap()["taxi"]["active"]["stage"],"arrived");
+    }
+    let room=rt.lock().await;
+    let a = Vector::from(room.hub_feet(&first).unwrap());
+    let b = Vector::from(room.hub_feet(&second).unwrap());
+    assert!((a-b).norm() >= 0.85,"each pedestrian gets a clear landing");
+    drop(room);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn departing_with_one_rider_releases_the_other_and_pays_only_the_completed_seat() {
+    let Pool { s,first,second,driver,world,first_id,second_id,ticket,group } = waiting_pool().await;
+    assert!(s.handle(&driver,cmd(world,"rideshare_depart",&ticket)).await.is_err());
+    s.handle(&first,cmd(world,"taxi_board",&first_id)).await.unwrap();
+    let departed=s.handle(&driver,cmd(world,"rideshare_depart",&ticket)).await.unwrap();
+    assert_eq!(departed["rideshare"]["active"]["phase"],"onboard");
+    assert_eq!(departed["rideshare"]["active"]["offer"]["party_size"],1);
+    let expected = group["fare"].as_u64().unwrap() - 5;
+    assert_eq!(departed["rideshare"]["active"]["offer"]["fare"],expected);
+    let fallback = s.handle(&second,cmd(world,"status","")).await.unwrap();
+    assert_eq!(fallback["taxi"]["active"]["id"],second_id);
+    assert_eq!(fallback["taxi"]["active"]["provider"],"city");
+    assert_eq!(fallback["taxi"]["active"]["stage"],"waiting");
+    assert!(s.handle(&second,cmd(world,"taxi_board",&second_id)).await.is_err());
+    travel(&s,&driver,Vector::x()*8.,34.).await;
+    advance(&s,&first,6).await;
+    assert_eq!(s.handle(&second,cmd(world,"status","")).await.unwrap()["taxi"]["active"]["stage"],"ready");
+    for _ in 0..2 {
+        let done = s.handle(&driver,cmd(world,"rideshare_dropoff",&ticket)).await.unwrap();
+        assert_eq!(done["rideshare"]["receipt"]["fare"],expected);
+    }
+    cleanup(s).await;
+}

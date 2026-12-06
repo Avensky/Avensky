@@ -1,14 +1,23 @@
 import type { MenuRow, MenuTab } from "../../components/menus/TabbedMenu";
 import { useUIStore } from "../../store/menus/uiStore";
-import { type DispatchCommand, type TaxiRide, taxiStopName } from "../../store/missions/dispatchModel";
+import { type DispatchCommand, type TaxiRide, rideShareSeatNames, taxiStopName } from "../../store/missions/dispatchModel";
 import { pollDispatch, requestDispatch, useDispatchStore } from "../../store/missions/dispatchStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
 
 function rideStatus(ride: TaxiRide): string {
   const stop = taxiStopName[ride.stop];
   const seconds = Math.ceil(ride.remaining_s);
+  if (ride.provider === "seeking") return `Looking for an on-shift driver. Harbor Taxi takes over in ${seconds}s.`;
+  if (ride.provider === "player") {
+    const driver = ride.driver_name || "Your driver";
+    const car = ride.vehicle ? ` Look for the ${ride.vehicle.toUpperCase()}.` : "";
+    if (ride.stage === "waiting") return `${driver} is on the way to take you to ${stop}.${car}`;
+    if (ride.stage === "ready") return ride.can_board ? `${driver} is here.${car} Board when you’re ready.` : `Meet ${driver} at the pickup.${car}`;
+    if (ride.stage === "riding") return `Riding with ${ride.driver_name || "a player"} to ${stop}${ride.seat ? ` · ${rideShareSeatNames[ride.seat]} seat` : ""}.`;
+  }
   switch (ride.stage) {
-    case "waiting": return `Pickup in ${seconds}s. Wait where you called. Destination · ${stop}.`;
+    case "waiting": return seconds ? `Pickup in ${seconds}s. Wait where you called. Destination · ${stop}.`
+      : "Walk to a clear curb so Harbor Taxi can pull up beside you.";
     case "ready": return ride.can_board
       ? `Your taxi to ${stop} is here. Board within ${seconds}s.`
       : `Your taxi is waiting for ${seconds}s. Return to your pickup point to board.`;
@@ -29,16 +38,19 @@ export function useTaxiTab(): MenuTab {
   }
 
   if (ride?.stage === "ready") {
-    command("taxi_board", "Board taxi", ride.id, ride.can_board);
+    command("taxi_board", ride.provider === "player" ? "Board ride" : "Board taxi", ride.id, ride.can_board);
     if (!ride.can_board) {
       const [x, y, z] = ride.pickup;
       rows.push({ id: "taxi-pickup-route", label: "Route to pickup", action: () => useNavigationStore.getState().setDestination({ x, y, z }) });
     }
   }
+  if (ride && (ride.provider === "seeking" || ride.provider === "player") && ride.stage !== "arrived") {
+    command("taxi_fallback", ride.stage === "riding" ? "Finish trip with Harbor Taxi" : "Use Harbor Taxi now", ride.id);
+  }
   if (ride?.stage === "waiting" || ride?.stage === "ready") {
     command("taxi_cancel", "Cancel pickup", ride.id);
   } else if (ride?.stage === "riding") {
-    if (ride.remaining_s === 0) command("taxi_cancel", "End ride", ride.id);
+    if (ride.provider !== "player" && ride.remaining_s === 0) command("taxi_cancel", "End ride", ride.id);
   } else if (taxi && board) {
     if (taxi.can_enter_home) {
       rows.push({ id: "taxi-enter-home", label: "Enter home garage", disabled: !!pending,

@@ -21,10 +21,10 @@ export function updateDriverPalette(palette: DriverPalette, appearance: DriverAp
 
 /** At most eight draws across the room, independent of vehicle/wardrobe count.
  * Standard instance colors retain broad clothing colors without custom shaders. */
-export function createDriverBatch(capacity: number) {
+export function createDriverBatch(capacity: number, pose: "driver" | "passenger" = "driver") {
   const root = new Group();
-  root.name = "gameplay-driver-lod3";
-  const geometry = createDriverGeometries();
+  root.name = `gameplay-${pose}-lod3`;
+  const geometry = createDriverGeometries(pose);
   const material = new MeshLambertMaterial({ color: 0xffffff });
   material.name = "gameplay-driver-flat-colors";
   const batches = {} as Record<DriverPart, InstancedMesh>;

@@ -894,6 +894,7 @@ mod matches;
 mod revival;
 mod rescue_rewards;
 pub(crate) mod freight;
+pub(crate) mod rideshare;
 mod parking_rules;
 mod parking_tow;
 pub(crate) mod yard;

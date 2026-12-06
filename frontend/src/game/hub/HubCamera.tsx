@@ -1,7 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Raycaster, Vector2, Vector3, type Group, type Object3D } from "three";
-import { useNetworkStore, type PhysicsEntitySnapshot } from "../../store/session/networkStore";
+import { snapshotEntity, useNetworkStore, type PhysicsEntitySnapshot } from "../../store/session/networkStore";
+import { useFleetPoseReader } from "../../hooks/usePhysicsInterpolator";
+import { modelOffset } from "../../vehicles/tools/roadLamps";
+import { createPassengerCameraFocus } from "./hubPassengerCamera";
 import { canDrive } from "../../controls/inputRouting";
 import { advanceHubCameraYaw, setHubCameraLooking, setHubCameraYaw, turnHubCamera } from "./hubControls";
 import { supportsHubWalking, updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
@@ -31,6 +34,8 @@ export function HubCamera({ player }: { player: string }) {
   const { gl, camera, scene } = useThree();
   const aim = useRef(new Vector3()), eye = useRef(new Vector3()), targetPosition = useRef(new Vector3());
   const lookOffset = useRef(new Vector3());
+  const passengerFocus = useMemo(createPassengerCameraFocus, []);
+  const readPose = useFleetPoseReader();
   const obstruction = useRef<HubCameraObstruction | null>(null);
   if (obstruction.current === null) obstruction.current = new HubCameraObstruction();
   const ray = useRef(new Raycaster()), ndc = useRef(new Vector2());
@@ -104,23 +109,38 @@ export function HubCamera({ player }: { player: string }) {
     const hub = useHubStore.getState(), actor = hub.actors[player];
     if (!actor) { started.current = false; return; }
     const transitionFocus = readHubTransitionFocus(player);
-    const focus = transitionFocus ?? actor.feet, focusHeight = transitionFocus ? -.2 : 1.04;
+    const taxi = actor.taxi;
+    const driver = taxi?.stage === "riding" ? taxi.driver : undefined;
+    const carrier = driver && snapshotEntity(useNetworkStore.getState().snapshot, driver);
+    const pose = driver && readPose(driver);
+    const passenger = carrier && pose && taxi?.seat
+      ? passengerFocus(carrier.vehicle_id, taxi.seat, pose, modelOffset(carrier, lookOffset.current)) : undefined;
+    const focus = passenger?.position ?? targetPosition.current.fromArray(transitionFocus ?? actor.feet)
+      .addScaledVector(camera.up, transitionFocus ? -.2 : 1.04);
+    const heading = passenger?.yaw ?? actor.yaw;
     if (!started.current || world.current !== hub.world) {
-      setHubCameraYaw(actor.yaw);
+      setHubCameraYaw(heading);
       started.current = true;
       world.current = hub.world;
-      aim.current.fromArray(focus).addScaledVector(camera.up, focusHeight);
-      eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(actor.yaw) * 4.8, 2.0, -Math.cos(actor.yaw) * 4.8));
+      aim.current.copy(focus);
+      eye.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(heading) * 4.8, 2.0, -Math.cos(heading) * 4.8));
     }
-    const yaw = advanceHubCameraYaw(actor.yaw, delta);
+    const yaw = advanceHubCameraYaw(heading, delta);
     const speed = 1 - Math.exp(-delta * 12);
-    aim.current.lerp(targetPosition.current.fromArray(focus).addScaledVector(camera.up, focusHeight), speed);
-    eye.current.lerp(targetPosition.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(yaw) * 4.8, 2.0, -Math.cos(yaw) * 4.8)), speed);
-    obstruction.current!.constrain(aim.current, eye.current, scene.children);
+    // The shared vehicle pose already interpolates road motion. A second
+    // walking-camera filter would put a passenger metres behind at speed.
+    const follow = passenger ? 1 : speed;
+    aim.current.lerp(focus, follow);
+    eye.current.lerp(targetPosition.current.copy(aim.current).add(lookOffset.current.set(-Math.sin(yaw) * 4.8, 2.0, -Math.cos(yaw) * 4.8)), follow);
+    obstruction.current!.constrain(aim.current, eye.current, scene.children, undefined, driver);
     camera.position.copy(eye.current);
     camera.lookAt(aim.current);
     camera.updateMatrixWorld(true);
     recordAppliedPlayerCamera(camera, clock.elapsedTime, player, undefined, "walking");
+    if (taxi?.stage === "riding") {
+      if (marker.current) marker.current.visible = false;
+      return;
+    }
 
     const vehicles = useNetworkStore.getState().snapshot?.entities ?? [];
     const target = hub.selected?.kind === "vehicle" ? hub.selected : hub.selected ? null : hub.nearby;

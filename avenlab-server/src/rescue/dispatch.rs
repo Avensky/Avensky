@@ -93,7 +93,7 @@ impl WorldRuntime {
     }
 
     pub(super) fn capable(&self, player: &str) -> bool {
-        self.driver_ready(player)
+        self.driver_ready(player) && !self.rideshare_busy(player)
             && self.physics.vehicles.get(player).is_some_and(|v| {
                 matches!(
                     v.config.differential,

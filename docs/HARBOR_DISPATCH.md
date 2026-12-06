@@ -76,12 +76,27 @@ The room retains the player's existing vehicle through a short reconnect. Perman
 
 ## Call a taxi
 
-On foot in Harbor Loop, open **Phone → Taxi**. The Phone button is in the upper-right corner of the screen. Press **Shift+P** on a keyboard or **D-pad Up** while on foot on a controller. **Mission Log → Taxi** also opens the service. Pick **Taxi to tow yard** or **Taxi home**. Rides are free. Stand on clear ground with room for the cab beside you. When the cab arrives after five seconds, choose **Board taxi**. It waits up to 90 seconds. You can cancel before boarding.
+On foot in Harbor Loop, open **Phone → Taxi**. The Phone button is in the upper-right corner of the screen. Press **Shift+P** on a keyboard or **D-pad Up** while on foot on a controller. **Mission Log → Taxi** also opens the service. Pick **Taxi to tow yard** or **Taxi home**. Rides are free. Stand on clear ground with room for the cab beside you. When a driver is on shift, they can accept your call. Your phone identifies the driver and car. Wait beside the stopped car and choose **Board ride**. You can choose **Use Harbor Taxi now**, or wait up to 30 seconds for an unclaimed request to switch to the city service. The city cab arrives after another five seconds and waits up to 90 seconds for **Board taxi**. With no driver on shift, the city cab starts immediately.
 
 - **Get your car back.** The yard trip takes you to the release counter. If the city holds your car in workshop overflow, the app shows **Taxi to workshop overflow** and checks the car's location again before dropping you off. Choose **Reclaim vehicle** in the Taxi tab or Dispatch, then walk to your car and get in.
 - **Go home.** The cab drops you at the Harbor Workshop garage entrance. Choose **Enter home garage** in the Taxi tab to visit your furnished private garage. Choose **Walk outside** to resume on foot in the same Harbor room. Your car stays where it was parked or impounded.
 
-Nearby players see the waiting cab. Boarding starts a timed ride, followed by an on-foot arrival on clear ground. If the stop is obstructed, the taxi waits and the rider can end the trip at pickup. A short reconnect follows the existing room lease. If a car disappears while you are away, check **Mission Log → Dispatch** for the owner's impound status and location. Municipal parking enforcement begins only after the owner gets out.
+Nearby players see the waiting city cab. A city ride uses a timer. With a player driver, the passenger travels in the moving car and gets out on clear ground when the driver completes the fare. If the stop is obstructed, the taxi waits and the rider can end the trip at pickup. A short reconnect follows the existing room lease. If a car disappears while you are away, check **Mission Log → Dispatch** for the owner's impound status and location. Municipal parking enforcement begins only after the owner gets out.
+
+## Take a Ride Share shift
+
+In a listed, passwordless **Harbor Loop** free-drive room, take the wheel of a passenger vehicle and open **Phone → Ride Share → Start driver shift**. Choose an offer to see the party size, stops and fare. NPC groups are available when driving solo. Live calls from the same room appear when other players request a taxi. Players waiting together for the same stop can share one fare up to the car’s seat limit.
+
+Choose **Route to pickup** for GPS, park on level ground and release the accelerator. Choose **Pick up riders** for an NPC party. Each human passenger chooses **Board ride** from their own phone. Once everyone boards, follow the drop-off marker. To leave with part of a live group, use **Depart with …** while parked. The city cab serves the missing riders. Stop at the destination and choose **Drop off riders** for the fare. The program pays the driver in AvenBits, and the passenger rides for free. Stay on shift for another trip or choose **End shift**.
+
+| Example vehicle | Passenger seats | Boarding order |
+| --- | ---: | --- |
+| Supra | 1 | Front passenger |
+| BRZ | 3 | Rear right, rear left, front passenger |
+| CX-30 or Sierra | 4 | Rear right, rear left, rear center, front passenger |
+| Fortuner or Land Cruiser | 6 | Three in the second row, two in the third, then front passenger |
+
+The driver’s seat is reserved. The program quotes the fare before acceptance and pays for a completed trip once. Ending a trip early pays no fare. A stranded passenger can choose **Finish trip with Harbor Taxi**. If the driver disconnects, the city service takes over the existing booking.
 
 ## Checks
 
