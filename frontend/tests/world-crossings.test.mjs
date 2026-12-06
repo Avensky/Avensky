@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { crossingDefault, crossingProfile, waterCrossings } from "../src/worldBuilder/generation/waterCrossings.ts";
+import { crossingDefault, crossingProfile, landscapeCrossing, openCrossing, waterCrossings } from "../src/worldBuilder/generation/waterCrossings.ts";
+import { structureParts } from "../src/worldBuilder/scene/structureTrim.ts";
+import { grassPatches } from "../src/worldBuilder/generation/grass.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { cameraWater, waterSurfaceAt } from "../src/worldBuilder/generation/waterRegions.ts";
@@ -70,4 +72,58 @@ test("an approaching driver can turn back before the signals and detour on eithe
     assert.ok(route(closed+"|crossing-deck-4").some(p=>p.y< -73));
     assert.ok(route(closed+"|crossing-bore").some(p=>p.y>39));
   }
+});
+
+test("shorelines keep the shipping lane open and fit even the largest live editor request",()=>{
+  for(const shore of ["Open","Marina","Wooded"]){
+    const map=world({...crossingDefault,depth:72,grade:6,airDraft:60,shore});
+    assert.ok(Buffer.byteLength(JSON.stringify({action:"editor_apply",document:map}))<1024*1024);
+    const {groups,objects}=map.authored_layout;
+    assert.equal(openCrossing(map.authored_layout),shore==="Open");
+    assert.equal(groups.some(g=>g.id==="marina"),shore==="Marina");
+    if(shore==="Open")continue;
+    const ids=new Set(groups.find(g=>g.id==="waterfront").objectIds);
+    const coast=objects.filter(o=>ids.has(o.id));
+    for(const o of coast.filter(o=>o.solid)){
+      assert.ok(Math.abs(o.position[0])-o.size[0]/2>=32-1e-5,o.id);
+    }
+    assert.equal(coast.filter(o=>o.piece==="bridge-house").length,2);
+    assert.equal(coast.some(o=>o.name==="Tidal rocks"),shore==="Wooded");
+    const walls=coast.filter(o=>o.piece==="quay-wall");
+    assert.ok(walls.length>=6);
+    for(const wall of walls){
+      const parts=structureParts(wall,wall.parts);
+      assert.ok(parts.includes(wall.parts.at(-1)));
+      if(Math.abs(wall.position[2])>0)assert.ok(parts.length>20);
+      else assert.deepEqual(parts,wall.parts);
+    }
+    const grass=grassPatches(objects);
+    assert.equal(grass.length,16);
+    assert.ok(grass.every(p=>p.tufts.length>0));
+    assert.ok(grass.flatMap(p=>p.tufts).length<=24576);
+  }
+});
+
+test("upgrading an open crossing preserves unrelated edits and refuses to overwrite changed banks",()=>{
+  const base=world({...crossingDefault,shore:"Open",depth:72,start:"Tunnel"}).authored_layout;
+  base.title="My bay";
+  base.spawns[0].position[0]+=2;
+  base.objects.find(o=>o.id==="crossing-cover").name="Original lid";
+  const original=structuredClone(base);
+  for(const shore of ["Marina","Wooded"]){
+    const result=landscapeCrossing(base,shore);
+    assert.deepEqual(base,original);
+    assert.equal(result.title,base.title);
+    assert.deepEqual(result.spawns,base.spawns);
+    const oldBanks=new Set(base.groups.find(g=>g.id==="shore").objectIds);
+    const byId=new Map(result.objects.map(o=>[o.id,o]));
+    for(const o of base.objects)if(!oldBanks.has(o.id))assert.deepEqual(byId.get(o.id),o);
+    assert.throws(()=>landscapeCrossing(result,shore));
+  }
+  for(const [id,reason] of [["crossing-bank-0",/banks/],["crossing-water-0",/water/],["crossing-turn-2",/roads/]]){
+    const edited=structuredClone(base);
+    edited.objects.find(o=>o.id===id).position[2]++;
+    assert.throws(()=>landscapeCrossing(edited,"Marina"),reason);
+  }
+  assert.throws(()=>waterCrossings({...crossingDefault,shore:"unknown"}));
 });

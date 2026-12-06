@@ -446,9 +446,36 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
       assert.equal(layout.getState().doc,previous);
       await click(named("Create separate project"));
       const fresh=await readWorldProject(projects.getState().activeProjectId);
-      assert.equal(fresh.project.template,"crossings-72-60-6-Tunnel");
+      assert.equal(fresh.project.template,"crossings-72-60-6-Tunnel-Marina");
+      assert.ok(fresh.document.authored_layout.groups.some(g=>g.id==="marina"));
       assert.equal(fresh.document.authored_layout.spawns[0].position[2],422.25);
       assert.deepEqual((await readWorldProject(original)).document.authored_layout,previous);
+    });
+
+    await t.test("an open crossing can preview, cancel, apply and undo its shoreline in place",async()=>{
+      const {useValleyPreview}=await load("worldBuilder/state/excavationPreview.ts");
+      await createAPI();
+      await click(named("Generate"));await click(tile("Water Crossings"));
+      const picture=()=>document.querySelector(".ww-route svg").innerHTML;
+      const marina=picture();
+      await click(named("Open"));
+      assert.notEqual(picture(),marina);
+      await click(named("72 m"));await click(named("Tunnel"));await click(named("Create separate project"));
+      const id=projects.getState().activeProjectId,before=layout.getState().doc;
+      await click(named("Generate"));await click(tile("Water Crossings"));
+      await click(named("Wooded"));await click(named("Preview shoreline"));
+      assert.equal(useValleyPreview.getState().preview.base,before);
+      assert.equal(layout.getState().doc,before);
+      await click(named("Cancel shoreline preview"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      await click(named("Preview shoreline"));await click(named("Apply shoreline"));
+      assert.equal(useValleyPreview.getState().preview,null);
+      const after=layout.getState().doc;
+      assert.equal(projects.getState().activeProjectId,id);
+      assert.deepEqual(after.spawns,before.spawns);
+      assert.ok(after.groups.some(g=>g.id==="headlands") && !after.groups.some(g=>g.id==="marina"));
+      await act(async()=>layout.getState().undo());
+      assert.deepEqual(layout.getState().doc,before);
     });
 
     await t.test("Downtown Circuit changes the neighborhood preview and saves a separate project",async()=>{

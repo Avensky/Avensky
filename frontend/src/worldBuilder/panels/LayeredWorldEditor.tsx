@@ -542,11 +542,11 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
             return true;
           });
         }}/>}
-        {panel==="crossings" && doc && <CrossingGenerator create={recipe=>{
+        {panel==="crossings" && doc && <CrossingGenerator base={doc} enter={enter} create={recipe=>{
           void navigate(async()=>{
             const layout=waterCrossings(recipe);
             await createWorldProject({name:layout.title,source:lakeMap(layout,"Drawbridge, ship channel and underwater tunnel"),
-              layout,template:["crossings",recipe.depth,recipe.airDraft,recipe.grade,recipe.start].join("-")});
+              layout,template:["crossings",recipe.depth,recipe.airDraft,recipe.grade,recipe.start,recipe.shore??"Marina"].join("-")});
             return true;
           });
         }}/>}

@@ -4,6 +4,14 @@
 
 Open **Generate → Water Crossings** and choose a starting road. The generator saves a separate Coastal District project with a 64 m channel and three linked roads. The diagram exaggerates elevation. Rebuild after changing the design dimensions. Moving individual pieces by hand does not recalculate the crossing.
 
+Choose a shoreline before creating the project.
+
+- **Marina** adds a paved harbor walk, keeper houses, coastal ridges and 12 moored yachts. On the west bank, continue past the tunnel junction and turn toward the water on Marina Drive. The return loop meets a quay. A sloped gangway leads to the floating pontoon and nine finger docks. The optional Transit archive adds detailed yacht models. The yachts are scenery and leave both shipping berths free.
+- **Wooded** keeps the keeper houses and replaces the long walks with rocky slopes, meadows and pine groves.
+- **Open** keeps the original flat banks. For an earlier Water Crossings project with intact banks, choose **Marina** or **Wooded** and select **Preview shoreline**. Inspect the result in 3D, then cancel or apply. Applying keeps the original road profile and start points. One Undo restores the old banks. Check any custom placements before applying. If the original banks were edited, use **Create separate project**.
+
+All three shorelines share the same crossings.
+
 - **Lift** has two 32 m leaves. A simulated vessel on a collision course requests a lift when it lacks 0.5 m of clearance. The signals turn red and lane routing closes before the leaves rise. The mechanism waits for cars on the deck. After the stern clears, the automatic lift holds for six seconds before lowering. A manually raised bridge stays up. All leaves in a map share the same motion. A static docked model cannot request an opening.
 - **Overpass** provides 45 or 64 m under the lowest girder at mean water level for the 41 or 60 m vessel setting. Both options include a 4 m allowance. The approaches lengthen to stay within the selected 6%, 8% or 10% grade. The piers stand on land.
 - **Tunnel** descends through inland portals beneath 54 or 72 m of water. The central roof sits 3 m below the bottom of the solid bed. A continuous road and roof keep the camera and vehicle dry beneath the navigable water. Deleting the roof exposes the road to the water hazard.

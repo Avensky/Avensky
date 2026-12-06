@@ -36,6 +36,15 @@ fn water_crossings_keep_the_channel_navigable_and_both_approaches_dry() {
             assert_eq!(coast.hazard(&at, y), None, "dry road at {at:?}");
         }
     }
+    // Walk from Marina Drive down the graded gangway to the east finger.
+    for (x, y) in [(-282., 0.), (-251., -0.12 - 6.72 / 88.), (-208., -3.48),
+                   (-165., -6.84 + 6.72 / 88.), (-161., -6.84), (-147., -6.84)] {
+        let ray = Ray::new(point![x, y + 1., 644.], -Vector::y());
+        let support = world.query_pipeline.cast_ray(
+            &world.bodies, &world.colliders, &ray, 2., true, QueryFilter::default(),
+        ).map(|(_, d)| d);
+        assert!(support.is_some_and(|d| (d - 1.).abs() < 0.015), "marina at {x}: {support:?}");
+    }
     assert_eq!(coast.hazard(&vector![0., -9., 420.], -10.), Some("water"));
     assert_eq!(coast.water_surface_at(0., 420.), Some(-8.));
     for x in [-18., 0., 18.] {
