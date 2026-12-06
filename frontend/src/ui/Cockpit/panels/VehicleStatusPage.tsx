@@ -22,6 +22,7 @@ export function VehicleStatusPage() {
     health.hp !== null && health.max !== null ? { hp: health.hp, max: health.max } : null);
   const live = readings.powered && data.signal === "live";
   const brakesHot = data.signal === "live" && Boolean(data.resourceMask & ResourceFlags.BRAKES_HOT);
+  const swayBraking = data.signal === "live" && Boolean(data.resourceMask & ResourceFlags.TRAILER_SWAY_BRAKING);
   const temperature = readings.temperature === null ? "—" : `${Math.round(readings.temperature)}°C`;
   return <section className="cockpit-car-status" aria-labelledby="cockpit-car-status-title">
     <h2 id="cockpit-car-status-title">CAR</h2>
@@ -33,6 +34,7 @@ export function VehicleStatusPage() {
       <div><dt>ULT</dt><dd>{percent(readings.ult)}</dd><small>{armedRoom ? "Ultimate buildup" : "Unavailable in this room"}</small></div>
       <div data-warning={readings.temperature !== null && readings.temperature >= data.config.overheatC}><dt>Engine temperature</dt><dd>{temperature}</dd><small>Coolant temperature</small></div>
       {brakesHot && <div data-warning="true"><dt>Service brakes</dt><dd>Hot</dd><small>Allow extra stopping distance. Pull over to cool.</small></div>}
+      {swayBraking && <div><dt>Trailer sway control</dt><dd>Braking</dd><small>Steadying the trailer with its wheel brakes.</small></div>}
       {armedRoom && <div><dt>Car condition</dt><dd>{percent(live ? data.conditionFraction : null)}</dd><small>Mechanical condition · separate from combat HP</small></div>}
     </dl>
   </section>;

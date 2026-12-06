@@ -7,6 +7,13 @@ use rapier3d::prelude::*;
 
 #[path = "friend_cargo.rs"]
 mod friend_cargo;
+#[cfg(test)]
+#[path = "sway_tests.rs"]
+mod sway_tests;
+
+#[path = "trailer_sway.rs"]
+mod trailer_sway;
+use trailer_sway::SwayControl;
 
 const TRUCK_BALL: [f32; 3] = [0., -0.54, -3.14];
 const COUPLER: [f32; 3] = [0., -0.10, 4.20];
@@ -16,6 +23,8 @@ const TIRES: [(f32, f32); 4] = [(-0.99, -0.95), (0.99, -0.95), (-0.99, 0.05), (0
 const REACH: f32 = 0.745;
 const SPRING: f32 = 40_000.;
 const DAMPER: f32 = 5_800.;
+// Distance from the truck origin to the ball, then the ball to the tandem center.
+const RIG_TURN_ARM: f32 = -TRUCK_BALL[2] + COUPLER[2] - (TIRES[0].1 + TIRES[2].1) * 0.5;
 
 pub(crate) struct Trailer {
     pub(crate) body: RigidBodyHandle,
@@ -26,6 +35,10 @@ pub(crate) struct Trailer {
     pub(crate) tire_vertical_impulse: Option<f32>,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) service_assist: f32,
+    sway: SwayControl,
+    sway_braking: bool,
+    #[cfg(test)]
+    sway_disabled: bool,
 }
 
 #[cfg(test)]
@@ -34,6 +47,11 @@ pub(crate) fn shell_in_contact(body: &RigidBody, narrow_phase: &NarrowPhase) -> 
 }
 
 impl Trailer {
+    /// An automatic sway correction added service braking at a loaded tire.
+    pub(crate) fn sway_braking(&self) -> bool {
+        self.sway_braking
+    }
+
     pub(crate) fn grounded(&self) -> bool {
         self.contacts == 4
     }
@@ -65,6 +83,16 @@ fn tire_impulse(surface: Surface, vx: f32, vz: f32, brake: f32, load: f32, dt: f
         longitudinal * scaled * tire.drive_grip + tire.rolling_impulse(vz, load, dt),
         -brake_demand * scaled * tire.drive_grip * vz,
     )
+}
+
+struct WheelContact {
+    collider: ColliderHandle,
+    point: Point<f32>,
+    normal: Vector<f32>,
+    velocity: Vector<f32>,
+    right: Vector<f32>,
+    along: Vector<f32>,
+    load: f32,
 }
 
 impl PhysicsWorld {
@@ -170,6 +198,10 @@ impl PhysicsWorld {
                 tire_vertical_impulse: None,
                 brake_heat: Default::default(),
                 service_assist: 0.,
+                sway: Default::default(),
+                sway_braking: false,
+                #[cfg(test)]
+                sway_disabled: false,
             },
         );
         self.query_pipeline.update(&self.colliders);
@@ -226,6 +258,7 @@ impl PhysicsWorld {
     pub(crate) fn apply_trailer_forces(&mut self, dt: f32) {
         for (&truck, trailer) in &mut self.trailers {
             trailer.contacts = 0;
+            trailer.sway_braking = false;
             let previous_parking = std::mem::take(&mut trailer.parking_tires);
             let Some(vehicle) = self
                 .body_to_player
@@ -238,12 +271,9 @@ impl PhysicsWorld {
             let deck = &self.bodies[trailer.body];
             let forward = deck.rotation() * Vector::z();
             let up = deck.rotation() * Vector::y();
-            let service = vehicle.brake.max(trailer.service_assist) * trailer.brake_heat.effectiveness();
+            let effectiveness = trailer.brake_heat.effectiveness();
+            let pedal = vehicle.brake.max(trailer.service_assist) * effectiveness;
             let cable = vehicle.handbrake.max(vehicle.cockpit.parking_force());
-            let brake = service.max(cable).clamp(0., 1.);
-            // Both controls share one actuator. Split simultaneous work in
-            // proportion to demand so their overlap cannot double the energy.
-            let service_share = if brake > 0. { service / (service + cable) } else { 0. };
             let mut service_work = 0.;
             let speed = deck.linvel().dot(&forward).abs();
             // A viscous coupler dissipates relative yaw at road speed without
@@ -253,41 +283,77 @@ impl PhysicsWorld {
             let yaw_impulse = up * (-rate * damping).clamp(-3500., 3500.) * dt;
             let mut impulse = Vector::zeros();
             let mut torque = Vector::zeros();
-            for (wheel, (x, z)) in TIRES.into_iter().enumerate() {
+            let mut forward_sum = 0.;
+            let mut side_sum = 0.;
+            let mut load_sum = 0.;
+            let contacts = TIRES.map(|(x, z)| {
                 let ray = support_ray(deck.position(), x, z);
-                let Some((collider, hit)) = self.query_pipeline.cast_ray_and_get_normal(
+                let (collider, hit) = self.query_pipeline.cast_ray_and_get_normal(
                     &self.bodies,
                     &self.colliders,
                     &ray,
                     REACH,
                     true,
                     QueryFilter::exclude_dynamic().exclude_sensors(),
-                ) else {
-                    continue;
-                };
-                let n = hit.normal;
-                if n.dot(&up) < 0.6 || hit.time_of_impact <= 0. {
-                    continue;
+                )?;
+                let normal = hit.normal;
+                if normal.dot(&up) < 0.6 || hit.time_of_impact <= 0. {
+                    return None;
                 }
-                let p = ray.point_at(hit.time_of_impact);
+                let point = ray.point_at(hit.time_of_impact);
                 let road_velocity = self.colliders[collider]
                     .parent()
                     .and_then(|h| self.bodies.get(h))
-                    .map_or_else(Vector::zeros, |r| r.velocity_at_point(&p));
-                let velocity = deck.velocity_at_point(&p) - road_velocity;
-                let load = (SPRING * (REACH - hit.time_of_impact) - DAMPER * velocity.dot(&n))
+                    .map_or_else(Vector::zeros, |r| r.velocity_at_point(&point));
+                let velocity = deck.velocity_at_point(&point) - road_velocity;
+                let load = (SPRING * (REACH - hit.time_of_impact) - DAMPER * velocity.dot(&normal))
                     .clamp(0., 20_000.);
                 if load <= 0. {
-                    continue;
+                    return None;
                 }
+                let right = normal.cross(&forward).normalize();
+                let along = right.cross(&normal);
+                forward_sum += load * velocity.dot(&along);
+                side_sum += load * velocity.dot(&right);
+                load_sum += load;
                 trailer.contacts += 1;
-                let right = n.cross(&forward).normalize();
-                let along = right.cross(&n);
+                Some(WheelContact { collider, point, normal, velocity, right, along, load })
+            });
+            if trailer.contacts >= 2 {
+                let travel_speed = forward_sum / load_sum;
+                let dir = tractor.rotation().inverse() * forward;
+                // The trailer normally points inside the cab's previous path
+                // in a bend. Account for that articulation during recovery.
+                let cab_rate = tractor.angvel().dot(&up);
+                let turn_lag = (RIG_TURN_ARM * cab_rate).atan2(travel_speed.max(1.));
+                let angle_error = dir.x.atan2(dir.z) + turn_lag;
+                trailer.sway.update(travel_speed, side_sum / load_sum, rate, angle_error, dt);
+            } else {
+                trailer.sway = SwayControl::default();
+            }
+            #[cfg(test)]
+            if trailer.sway_disabled {
+                trailer.sway = SwayControl::default();
+            }
+            for (wheel, contact) in contacts.into_iter().enumerate() {
+                let Some(WheelContact { collider, point: p, normal: n, velocity, right, along, load }) = contact else {
+                    continue;
+                };
                 let vz = velocity.dot(&along);
                 let vx = velocity.dot(&right);
+                let sway = trailer.sway.wheel_demand(TIRES[wheel].0) * effectiveness;
+                // Intervention only adds brake authority. A stronger cable or
+                // service request retains both its existing force and heat share.
+                let correcting = vz > 0. && sway > pedal.max(cable);
+                let service = if correcting { sway } else { pedal };
+                let brake = service.max(cable).clamp(0., 1.);
+                // The driver, sway controller and grade assist share the same
+                // electric actuator. Only the electric share heats the brakes.
+                let service_share = if brake > 0. { service / (service + cable) } else { 0. };
                 let surface = Surface::from_collider_tag(self.colliders[collider].user_data);
                 let (side, drive, brake_work) = tire_impulse(surface, vx, vz, brake, load, dt);
                 service_work += brake_work * service_share;
+                trailer.sway_braking |= correcting && brake_work > 0.;
                 let mut tangent = right * side + along * drive;
                 if vehicle.cockpit.enabled && vehicle.cockpit.gear == 8 {
                     let tire = surface.tire_response(false);
@@ -349,13 +415,13 @@ mod tests {
         }
     }
 
-    fn step(w: &mut PhysicsWorld, ticks: usize) {
+    pub(super) fn step(w: &mut PhysicsWorld, ticks: usize) {
         for _ in 0..ticks {
             w.step(SIMULATION_DT);
         }
     }
 
-    fn flat_road() -> (PhysicsWorld, RigidBodyHandle) {
+    pub(super) fn flat_road() -> (PhysicsWorld, RigidBodyHandle) {
         flat_road_for("sierra")
     }
 
@@ -385,7 +451,7 @@ mod tests {
         (w, h)
     }
 
-    fn friend_rig() -> (PhysicsWorld, RigidBodyHandle, RigidBodyHandle) {
+    pub(super) fn friend_rig() -> (PhysicsWorld, RigidBodyHandle, RigidBodyHandle) {
         let (mut world, truck) = flat_road();
         let cargo = world.spawn_vehicle_for_player("owner".into(), [0.;3], "frs", "blue").unwrap();
         let car = world.vehicles.get_mut("owner").unwrap();
@@ -506,6 +572,44 @@ mod tests {
     }
 
     #[test]
+    fn full_pedal_or_cable_retains_its_force_and_heat_during_a_swing() {
+        let run = |pedal, cable, disabled| {
+            let (mut world, truck) = flat_road();
+            world.attach_trailer(truck).unwrap();
+            step(&mut world, 60);
+            let deck = world.trailers[&truck].body;
+            world.trailers.get_mut(&truck).unwrap().sway_disabled = disabled;
+            let driver = world.vehicles.get_mut("driver").unwrap();
+            driver.brake = pedal;
+            driver.handbrake = cable;
+            for body in [truck, deck] {
+                world.bodies[body].set_linvel(Vector::z() * 18., true);
+            }
+            let tail = world.bodies[deck].position() * point![0., 0., -2.5];
+            world.bodies[deck].apply_impulse_at_point(Vector::x() * 3500., tail, true);
+            let mut detected = false;
+            for _ in 0..30 {
+                step(&mut world, 1);
+                detected |= world.trailers[&truck].sway.demand.abs() > 0.1;
+                assert!(!world.trailers[&truck].sway_braking());
+            }
+            assert_ne!(detected, disabled);
+            (*world.bodies[deck].translation(), world.trailers[&truck].brake_heat.temperature_c())
+        };
+        for (pedal, cable) in [(1., 0.), (0., 1.)] {
+            let (passive_position, passive_c) = run(pedal, cable, true);
+            let (active_position, active_c) = run(pedal, cable, false);
+            assert!((passive_position - active_position).norm() < 0.005);
+            assert!((passive_c - active_c).abs() < 0.005);
+            if pedal == 0. {
+                assert!((active_c - 25.).abs() < 0.01);
+            } else {
+                assert!(active_c > 26.);
+            }
+        }
+    }
+
+    #[test]
     fn ordinary_road_car_keeps_its_cold_braking_response() {
         let stop = |inject_heat| {
             let (mut world, handle) = flat_road_for("frs");
@@ -523,7 +627,7 @@ mod tests {
         assert!(cold < 13. && (cold - stop(true)).abs() < 0.01);
     }
 
-    fn hitch_error(w: &PhysicsWorld, h: RigidBodyHandle) -> f32 {
+    pub(super) fn hitch_error(w: &PhysicsWorld, h: RigidBodyHandle) -> f32 {
         let ball = w.bodies[h].position() * Point::from(TRUCK_BALL);
         let socket = w.trailer_body(h).unwrap().position() * Point::from(COUPLER);
         (ball - socket).norm()

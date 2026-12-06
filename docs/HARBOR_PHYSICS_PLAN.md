@@ -345,6 +345,19 @@ Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml -- rescue sof
 
 Snapshots carry three relative angles for each hitched truck. The compact format keeps its existing tuple length and sends only visible row indices. The browser interpolates the hitch on the truck timeline and batches the deck, tires and receiver. Trailer tire spin follows distance. Visual trailer hubs currently stay at nominal ride height. The trailer reads loose-surface grip but does not cut additional ruts.
 
+### Active sway braking on the recovery flatbed
+
+The server samples the forward and sideways velocity of the loaded trailer tires relative to the road. When sideways slip and relative yaw indicate that the tail is swinging, it applies the electric brakes on the side of the deck that opposes the swing. It accounts for the hitch angle expected in the current turn and releases as the deck settles. The assist requires at least two loaded tires and contact on the side that must brake to oppose the swing. It ramps in between 9 and 12 m/s of forward travel. Driver braking, tire grip and brake fade limit the correction. Only service-brake work at tire contacts heats the trailer brakes. CAR shows **Trailer sway control · Braking** when the assist adds braking beyond the driver's command.
+
+The [paired server replay](../avenlab-server/src/sway_tests.rs) coasts a coupled Sierra on level, dry pavement at an initial 19 m/s (68 km/h) and applies a 3,500 N·s sideways impulse at the tail. It repeats the same hit from the left and right with passive hitch damping alone and with the electric assist enabled. Rounded results for both hit directions agree.
+
+| Load | First swing, passive → assisted | Swing back past center, passive → assisted | Sierra speed after 2.5 s, passive → assisted |
+| --- | ---: | ---: | ---: |
+| Covered contract car | 10.23° → 9.88° | 2.22° → 1.43° | 18.15 → 17.10 m/s |
+| Player-owned FR-S on the deck | 9.77° → 9.35° | 2.15° → 1.32° | 18.07 → 17.07 m/s |
+
+The assist reduced the rebound by 36% with the contract car and 39% with the player’s FR-S. At 15 m/s, a separate 2,450 N·s hit on the contract rig produced a rebound of 0.69° with passive damping and 0.44° with the assist. The deck brakes warmed from 25°C to about 35°C. The same server checks include an ordinary forward bend, reverse docking, airborne release and driver brake override. The physical-device check remains open.
+
 ### Sierra bank and crest measurements
 
 Use the extended fixtures to reproduce the branch measurements based on `8f2a848`.
@@ -437,4 +450,4 @@ At an 18 m/s approach the cold rig stopped in 24.84 m. The severely faded rig to
 1. Play the Harbor delivery on two physical devices. Have the observing driver watch the rig from within rendering range during the reconnect, docking maneuver and release. The automated delivery already checks the full route, replicated trailer pose and single 215 AVB payout.
 2. Play the mixed-surface turns and the mountain descent on a phone and a physical controller. Review steering and pedal feel, touch reach while turning, and whether the notices are easy to read under braking. The browser audit covers input transmission and warning transitions with emulated devices.
 3. Play the [player and municipal towing missions](HARBOR_DISPATCH.md#carry-another-drivers-car) on two devices. Check that the owner sees the correct car and driver, can decline or unload, and can find and reclaim a city-towed vehicle. Check the red curbs and fire hydrants along South and North Avenue, the warning while walking away, and the view of the actual car on the moving deck.
-4. Boat hauling and active trailer-sway intervention remain follow-on work.
+4. Check the recovery flatbed’s sway correction in a physical-device Harbor drive. Boat hauling remains the next separate trailer implementation.

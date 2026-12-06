@@ -40,6 +40,7 @@ use crate::powertrain::HudCalibration;
 const CAN_CHANGE_HERO: u16 = 1 << 8;
 const DRIVELINE_BIND: u16 = 1 << 9;
 const BRAKES_HOT: u16 = 1 << 10;
+const TRAILER_SWAY_BRAKING: u16 = 1 << 11;
 // ============================================================================
 // Network Payloads (What the Frontend Sees)
 // ============================================================================
@@ -706,6 +707,7 @@ impl SharedGameState {
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
                     | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
                     | if brakes_hot { BRAKES_HOT } else { 0 }
+                    | if trailer.is_some_and(|rig| rig.sway_braking()) { TRAILER_SWAY_BRAKING } else { 0 }
                     | if self.match_state.as_ref().is_some_and(|m| m.phase != crate::ctf::CtfPhase::Ended)
                         && physics.can_change_hero_at_spawn(player_id) { CAN_CHANGE_HERO } else { 0 },
                 cockpit_mask: vehicle.cockpit.snapshot(),
@@ -797,6 +799,48 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn sway_braking_reports_added_wheel_braking_in_both_snapshot_formats() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        let (tx, _rx) = crate::outbox::channel();
+        let (frames, _fr) = watch::channel(None);
+        let (_, input) = watch::channel(None);
+        room.join("driver", tx, frames, input, None, 10);
+        room.spawn("driver", "sierra").unwrap();
+        let truck = room.physics.vehicles["driver"].body;
+        let check = |physics: &PhysicsWorld, active: bool| {
+            let snapshot = room.game.build_snapshot(physics);
+            let legacy = serde_json::to_value(&snapshot).unwrap();
+            let compact: serde_json::Value =
+                serde_json::from_str(&crate::snapshot_wire::encode(9, &snapshot)).unwrap();
+            let mask = legacy["entities"][0]["resource_mask"].as_u64().unwrap();
+            assert_eq!(mask & u64::from(TRAILER_SWAY_BRAKING) != 0, active);
+            assert_eq!(compact["data"][3][0][16], mask);
+        };
+        check(&room.physics, false);
+        room.physics.attach_trailer(truck).unwrap();
+        let deck = room.physics.trailers[&truck].body;
+        for _ in 0..60 {
+            room.physics.step(SIMULATION_DT);
+        }
+        check(&room.physics, false);
+
+        // The flatbed moves forward while its tail slides left and yaws right.
+        let rotation = *room.physics.bodies[deck].rotation();
+        room.physics.bodies[deck].set_linvel(rotation * vector![-3., 0., 16.], true);
+        room.physics.bodies[deck].set_angvel(rotation * Vector::y(), true);
+        room.physics.vehicles.get_mut("driver").unwrap().brake = 0.;
+        room.physics.apply_trailer_forces(SIMULATION_DT / 2.);
+        check(&room.physics, true);
+
+        // Full driver braking already uses the actuator on every wheel.
+        room.physics.vehicles.get_mut("driver").unwrap().brake = 1.;
+        room.physics.apply_trailer_forces(SIMULATION_DT / 2.);
+        check(&room.physics, false);
+        room.physics.detach_trailer(truck);
+        check(&room.physics, false);
     }
 
     #[test]

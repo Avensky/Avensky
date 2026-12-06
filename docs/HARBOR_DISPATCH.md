@@ -26,6 +26,10 @@ The tow yard supplies a 520 kg tandem-axle flatbed carrying a secured 1,250 kg c
 
 Stop the rig before choosing **Unhitch and cancel**. This returns the contract equipment without payment. A reset, yard relocation, defeat, chassis swap or truck removal also returns the coupled rig. A short reconnect that preserves the same truck keeps its joint. Bed cargo retains the earlier recovery rules.
 
+### When the trailer starts to swing
+
+Above about 32 km/h (20 mph) going forward, the Sierra recovery flatbed can apply its own brakes when the rear tires slide sideways and the deck swings relative to the truck. It brakes the wheels on one side to reduce the swing back across the truck’s path. This works with the contract car and with another driver’s car secured to the deck. Open **CAR** to see **Trailer sway control · Braking** during a correction. At docking speeds and in reverse, the driver controls the maneuver.
+
 ### How weight changes the drive
 
 The level-road Sierra test starts braking at 14 m/s (about 31 mph) using the same inputs and road surface for every load. The cable reel adds 4.9 m of stopping distance in this simulation. The rear suspension also compresses further under load.
