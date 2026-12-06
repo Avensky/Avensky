@@ -109,3 +109,37 @@ test('later changes to an existing forward helper can be compared without changi
   builds.candidate.inputs[forward] = builds.baseline.inputs[forward];
   assert.equal(run().status, 'incomplete-comparison');
 });
+
+
+test('passive dashboard requires both scoped TSX/CSS changes, a first presented wreck and eight recovery samples', () => {
+  const args = forwardFixture(), [builds, , runs] = args;
+  for(const name of [forward,layout])builds.baseline.inputs[name]=builds.candidate.inputs[name];
+  for(const [i, name] of ['frontend/src/ui/DrivingHUD.tsx','frontend/src/ui/drivingHud.css'].entries()) {
+    builds.baseline.inputs[name]=sha(288+i); builds.candidate.inputs[name]=sha(290+i);
+  }
+  builds.baseline.css=sha(400);builds.candidate.css=sha(401);
+  builds.baseline.passiveHudSelector=false; builds.candidate.passiveHudSelector=true;
+  builds.baseline.inputs[rear] = builds.candidate.inputs[rear];
+  for (const r of Object.values(runs)) {
+    r.recoveryFrames = Array.from({ length: 8 }, (_, i) => ({ render: 30 + i, seat: true, originalNeedles: true, mirror: true, matched: true }));
+    r.styleEvidence={elementCount:25,styleAndLayoutMs:3};
+    r.wreckCadence = { status: 'measured-wreck-cadence', firstPresented: true, impactToFirstPresentationMs: 500,
+      submissions: 7, submissionGaps: { intervals: 6 } };
+    r.native = { status: 'matched-swap', postStatus: 'matched-present', readback: { status: 'observed-in-matched-swap', count: 1 } };
+    Object.assign(r.timings, { readbackWallToFinishMs: 12, readbackThreadCpuToFinishMs: 1 });
+  }
+  const score = args => compareProductBuilds(...args, 'passive-hud');
+  assert.equal(score(args).status, 'qualified-comparison');
+  for (const mutate of [
+    b => { b.baseline.css = b.candidate.css; },
+    b => { b.candidate.passiveHudSelector = false; },
+    b => { b.baseline.inputs['frontend/src/ui/drivingHud.css'] = b.candidate.inputs['frontend/src/ui/drivingHud.css']; },
+    b => { b.candidate.inputs[rear] = sha(444); },
+    (b, ref, r) => { r['candidate-1'].wreckCadence.firstPresented = false; },
+    (b, ref, r) => { r['candidate-2'].recoveryFrames[0].mirror = false; },
+    (b, ref, r) => { r['baseline-2'].native.readback.count = 0; },
+  ]) {
+    const invalid = structuredClone(args); mutate(...invalid);
+    assert.equal(score(invalid).status, 'incomplete-comparison');
+  }
+});

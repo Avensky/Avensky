@@ -21,6 +21,12 @@
   .wheel-ignition-station, .center-combat-dock, .drive-dock,
   .harbor-bridge-control, .inspection-panel, .editor-drive-bar
 ) { display: none; }
+/* The mounted, passive dashboard stays laid out inside its out-of-flow container.
+   Its inert parent releases hit testing and focus while the wreck is displayed. */
+.driving-hud[data-recovering="true"][data-driving-layout] .hud-top-left[inert] > .instrument-hud {
+  display: block;
+  opacity: 0;
+}
 .hud-group {
   min-width: 0;
   pointer-events: auto;

@@ -250,8 +250,8 @@ await build({ configFile: false, root: frontend, mode: 'staging', define, logLev
     }
     // Vite inlines this nested CSS import without giving it a Rollup module ID.
     // The shifter comparison needs the gate's sizing rules alongside its component.
-    const gateStyle = 'frontend/src/ui/Cockpit/styles/mechanical.css';
-    inputs[gateStyle] = sha256(await readFile(join(checkout, gateStyle)));
+    for (const path of ['frontend/src/ui/Cockpit/styles/mechanical.css', 'frontend/src/ui/drivingHud.css'])
+      inputs[path] = sha256(await readFile(join(checkout, path)));
     await writeFile(join(output, 'build-sources.json'), JSON.stringify(inputs, null, 2));
   } }],
   build: { lib: { entry: join(frontend, 'previews/world-entry-audit.tsx'), formats: ['es'],
