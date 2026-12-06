@@ -10,13 +10,24 @@ use rapier3d::prelude::*;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-const ABANDON_DISTANCE: f32 = 60.;
 const SECOND: u64 = SIMULATION_HZ as u64;
 const CITY_BACKUP: u64 = 180 * SECOND;
 
+pub(super) const OVERFLOW: [f32;3] = [-393., 0.12, -299.];
+
+enum Location {
+    Bay(usize),
+    Waiting {
+        ticket: String, vehicle: String, reason: super::parking_rules::Reason, since: u64,
+        overflow: bool,
+    },
+}
+
 struct Hold {
-    bay: usize,
+    body: RigidBodyHandle,
+    location: Location,
     locks: LockedAxes,
+    enabled: bool,
 }
 
 #[derive(Default)]
@@ -80,15 +91,26 @@ impl WorldRuntime {
         let Some(hold) = self.yard.holds.get(player) else {
             return false;
         };
-        self.yard_enabled()
-            && [COUNTER, BAYS[hold.bay]].into_iter().any(|point| {
-                self.validate_quest_reach(player, self.game.room_id, point)
-                    .is_ok()
-            })
+        if !self.yard_enabled() || !self.physics.vehicles.get(player).is_some_and(|v| v.body == hold.body) { return false; }
+        let point = match hold.location {
+            Location::Bay(bay) => BAYS[bay],
+            Location::Waiting { overflow: true, .. } => OVERFLOW,
+            Location::Waiting { .. } => return false,
+        };
+        [COUNTER, point].into_iter().any(|target| self.validate_quest_reach(player, self.game.room_id, target).is_ok())
+    }
+
+    pub(super) fn pending_city_view(&self, player: &str) -> Option<Value> {
+        let hold = self.yard.holds.get(player)?;
+        let Location::Waiting {ticket,vehicle,reason,overflow,..} = &hold.location else {return None};
+        let p = self.physics.bodies.get(hold.body)?.translation();
+        Some(json!({"id":ticket,"role":"owner","stage":"awaiting_bay","vehicle":vehicle,
+            "reason":reason,"name":"Harbor Recovery","x":p.x,"y":p.y,"z":p.z,"overflow":overflow,
+            "can_deliver":false,"can_reclaim":self.can_reclaim(player)}))
     }
 
     pub(crate) fn yard_view(&self, player: &str) -> Value {
-        let bay = self.yard.holds.get(player).map(|hold| hold.bay);
+        let bay = self.yard.holds.get(player).and_then(|hold| match hold.location { Location::Bay(i) => Some(i), _ => None });
         let [x, _, z] = bay.map_or(COUNTER, |i| BAYS[i]);
         let remaining = self
             .yard
@@ -121,13 +143,10 @@ impl WorldRuntime {
                         "Stand at the release counter or beside your own car in its bay.".into(),
                     );
                 }
-                let v = self
-                    .physics
-                    .vehicles
-                    .get(player)
-                    .ok_or("Your vehicle is unavailable.")?;
                 let hold = self.yard.holds.remove(player).unwrap();
-                self.physics.bodies[v.body].set_locked_axes(hold.locks, true);
+                self.physics.vehicles.get_mut(player).unwrap().yard_custody = false;
+                self.physics.bodies[hold.body].set_locked_axes(hold.locks, true);
+                self.physics.bodies[hold.body].set_enabled(hold.enabled);
                 Ok("Released at no charge. Walk to your car to get in.")
             }
             _ => Err("Unknown yard command.".into()),
@@ -135,44 +154,26 @@ impl WorldRuntime {
     }
 
     pub(super) fn clear_yard_bay(&mut self, player: &str) -> Result<(usize, Isometry<f32>), String> {
-        let config = self.physics.vehicles[player].config;
-        // Synchronize once for all candidates, including cars which entered
-        // since the last tick. Walkers have no rigid body in the query set.
-        self.physics
-            .bodies
-            .propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
+        self.physics.bodies.propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
         self.physics.query_pipeline.update(&self.physics.colliders);
-        BAYS
-            .iter()
-            .enumerate()
-            .find_map(|(i, &[x, y, z])| {
-                let pose = Isometry::translation(x, config.nominal_chassis_y(y), z);
-                if !self.physics.road_spawn_clear(config, pose, y) {
-                    return None;
-                }
-                let occupied = self
-                    .game
-                    .entities
-                    .keys()
-                    .filter_map(|id| self.hub_feet(id))
-                    .any(|[px, py, pz]| {
-                        (px - x).abs() < 2. && (pz - z).abs() < 3.8 && (py - y).abs() < 2.5
-                    });
-                // Include disabled vehicles whose collision groups ignore active cars.
-                let blocked = self
-                    .physics
-                    .query_pipeline
-                    .intersection_with_shape(
-                        &self.physics.bodies,
-                        &self.physics.colliders,
-                        &Isometry::translation(x, y + 1.9, z),
-                        &Cuboid::new(vector![1.6, 1.8, 3.6]),
-                        QueryFilter::default().exclude_sensors(),
-                    )
-                    .is_some();
-                (!occupied && !blocked).then_some((i, pose))
-            })
+        BAYS.iter().enumerate().find_map(|(i, &p)| {
+            if self.yard.holds.values().any(|h| matches!(h.location, Location::Bay(b) if b == i)) { return None; }
+            self.checked_yard_space(player,p).map(|pose|(i,pose))
+        })
             .ok_or_else(|| "All three recovery bays are blocked. Wait for a clear bay.".to_owned())
+    }
+
+    fn checked_yard_space(&self, player: &str, [x,y,z]: [f32;3]) -> Option<Isometry<f32>> {
+        let config = self.physics.vehicles.get(player)?.config;
+        let pose = Isometry::translation(x, config.nominal_chassis_y(y), z);
+        if !self.physics.road_spawn_clear(config, pose, y) { return None; }
+        let occupied = self.game.entities.keys().filter_map(|id| self.hub_feet(id))
+            .any(|[px,py,pz]| (px-x).abs()<2. && (pz-z).abs()<3.8 && (py-y).abs()<2.5);
+        // Include disabled wrecks as well as ordinary collision groups.
+        let blocked = self.physics.query_pipeline.intersection_with_shape(&self.physics.bodies, &self.physics.colliders,
+            &Isometry::translation(x, y+1.9, z), &Cuboid::new(vector![1.6,1.8,3.6]),
+            QueryFilter::default().exclude_sensors()).is_some();
+        (!occupied && !blocked).then_some(pose)
     }
 
     pub(super) fn tow_to_bay(&mut self, player: &str) -> Result<(), String> {
@@ -182,18 +183,71 @@ impl WorldRuntime {
         Ok(())
     }
 
-    pub(super) fn hold_in_yard(&mut self, player: &str, bay: usize) {
+    fn take_custody(&mut self, player: &str, location: Location) {
         crate::hub::park(&mut self.physics, player);
         let vehicle = self.physics.vehicles.get_mut(player).unwrap();
+        vehicle.yard_custody = true;
         vehicle.powertrain.engine_requested = false;
-        vehicle
-            .vehicle_flags
-            .remove(crate::vehicle_state::VehicleStateFlags::ENGINE_ON);
+        vehicle.vehicle_flags.remove(crate::vehicle_state::VehicleStateFlags::ENGINE_ON);
         let body = &mut self.physics.bodies[vehicle.body];
+        // Capture the original state exactly once. Transferring from temporary
+        // storage to a bay must not record the custody locks as the owner's.
         let locks = body.locked_axes();
+        let enabled = body.is_enabled();
+        body.set_linvel(Vector::zeros(), true);
+        body.set_angvel(Vector::zeros(), true);
+        body.reset_forces(true);
+        body.reset_torques(true);
         body.set_locked_axes(LockedAxes::all(), true);
+        body.set_enabled(!matches!(location, Location::Waiting {overflow:false,..}) && enabled);
+        let handle = vehicle.body;
         self.yard.cancel_countdown(player);
-        self.yard.holds.insert(player.into(), Hold { bay, locks });
+        self.yard.holds.insert(player.into(), Hold {body:handle,location,locks,enabled});
+    }
+
+    pub(super) fn hold_in_yard(&mut self, player: &str, bay: usize) {
+        self.take_custody(player, Location::Bay(bay));
+    }
+
+    pub(super) fn await_city_bay(&mut self, player: &str, ticket: &str, model: String, reason: super::parking_rules::Reason) {
+        self.take_custody(player, Location::Waiting {
+            ticket:ticket.into(), vehicle:model, reason, since:self.game.tick, overflow:false,
+        });
+    }
+
+    pub(super) fn advance_waiting_bays(&mut self) {
+        let mut waiting: Vec<_> = self.yard.holds.iter().filter_map(|(owner,h)| match h.location {
+            Location::Waiting {since,..} => Some((since,owner.clone())), _ => None,
+        }).collect();
+        waiting.sort_unstable();
+        for (_,owner) in waiting { self.advance_waiting_bay(&owner); }
+    }
+
+    pub(super) fn advance_waiting_bay(&mut self, owner:&str) {
+        let Some(hold) = self.yard.holds.get(owner) else {return};
+        let Location::Waiting {overflow,..} = hold.location else {return};
+        let body = hold.body;
+        let enabled = hold.enabled;
+        if !self.physics.vehicles.get(owner).is_some_and(|v| v.body == body) {
+            self.yard.holds.remove(owner);
+            return;
+        }
+        let bay = self.clear_yard_bay(owner).ok();
+        let at = match bay {
+            Some((_,at)) => at,
+            None if !overflow && !self.yard.holds.values().any(|h| matches!(h.location, Location::Waiting {overflow:true,..})) =>
+                match self.checked_yard_space(owner, OVERFLOW) {Some(at) => at, None => return},
+            None => return,
+        };
+        self.physics.relocate_vehicle(owner, at);
+        self.physics.bodies[body].set_enabled(enabled);
+        // Synchronize after re-enabling so another waiting car in this same
+        // service tick cannot claim the newly occupied space.
+        self.physics.bodies.propagate_modified_body_positions_to_colliders(&mut self.physics.colliders);
+        self.physics.query_pipeline.update(&self.physics.colliders);
+        let h = self.yard.holds.get_mut(owner).unwrap();
+        if let Some((i,_)) = bay { h.location = Location::Bay(i); }
+        else if let Location::Waiting {overflow,..} = &mut h.location { *overflow = true; }
     }
 
     pub(super) fn unattended_vehicle(&self, owner: &str, notice: Option<&super::parking_tow::Notice>, survey: bool)
@@ -202,21 +256,23 @@ impl WorldRuntime {
         let vehicle = self.physics.vehicles.get(owner)?;
         let body = self.physics.bodies.get(vehicle.body)?;
         let at = *body.translation();
-        if (feet[0]-at.x).hypot(feet[2]-at.z) <= ABANDON_DISTANCE || self.yard_held(owner)
+        let distance = (feet[0]-at.x).hypot(feet[2]-at.z);
+        if distance <= 8. || self.yard_held(owner)
             || self.transport_busy(owner) || self.physics.is_defeated(owner) || vehicle.freight.is_some()
             || vehicle.delivery_pallet || vehicle.tires.request.is_some() || self.driver_job(owner).is_some()
             || vehicle.config.wheels != 4 || vehicle.config.tracked
             || body.linvel().norm() >= 0.35 || body.angvel().norm() >= 0.35 { return None; }
         if !survey {
             let n = notice?;
-            return (n.body == vehicle.body && (at-n.at).norm() <= 1.).then_some((n.reason, vehicle.body, at));
+            return (n.body == vehicle.body && distance > n.reason.unattended_distance() && (at-n.at).norm() <= 1.)
+                .then_some((n.reason, vehicle.body, at));
         }
         let map = self.physics.active_map_definition()?;
         let zones = self.yard.zones.get_or_init(|| super::parking_rules::Zones::from_map(map));
-        let broken = vehicle.powertrain.condition <= 0.20 || vehicle.powertrain.fuel_liters <= 0.0
+        let broken = vehicle.powertrain.condition <= 0.20
             || self.physics.vehicle_health.get(owner).is_some_and(|h| h.hp <= h.max_hp*0.20);
         let reason = zones.reason(body.position(), vehicle.config, broken)?;
-        Some((reason, vehicle.body, at))
+        (distance > reason.unattended_distance()).then_some((reason, vehicle.body, at))
     }
 
     pub(crate) fn service_yard(&mut self) {
@@ -230,7 +286,8 @@ impl WorldRuntime {
             }
         }
         let poll = self.game.tick % SECOND == 0;
-        if poll { self.service_parking_jobs(); }
+        if poll || !self.yard.jobs.is_empty() { self.service_parking_jobs(); }
+        if poll { self.advance_waiting_bays(); }
         if !poll && self.yard.notices.is_empty() { return; }
         let mut changed = Vec::new();
         for id in self.game.clients.keys() {

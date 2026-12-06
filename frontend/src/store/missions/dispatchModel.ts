@@ -1,4 +1,4 @@
-import { parkingReasons, type ParkingTow } from "./parkingTow.ts";
+import { parkingReasons, parkingReturnInstruction, type ParkingTow } from "./parkingTow.ts";
 
 type Point = [number, number, number];
 export type Patrol = { id: number; x: number; z: number; eta: number };
@@ -40,7 +40,7 @@ export type DispatchBoard = {
   };
   freight: Freight; transport?: Transport; parking_tow?: ParkingTow; message?: string;
 };
-export type DispatchTarget = { kind: "rescue" | "freight" | "yard"; label: string; position: Point };
+export type DispatchTarget = { kind: "rescue" | "freight" | "yard" | "vehicle"; label: string; position: Point };
 export type PatrolMarker = { position: Point; eta: number };
 export type DispatchCommand = "status" | "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release" | "rescue_assist"
   | "freight_accept" | "freight_load" | "freight_deliver" | "freight_cancel" | "yard_tow" | "yard_reclaim"
@@ -90,7 +90,10 @@ function isParkingTow(v: unknown): v is ParkingTow {
   const { active, warning } = v;
   return v.calls.every(c => record(c) && vehicle(c) && amount(c.distance_m)) &&
     (active === null || (record(active) && vehicle(active) && (active.role === "driver" || active.role === "owner") &&
-      typeof active.can_deliver === "boolean")) &&
+      typeof active.can_deliver === "boolean" && (active.y === undefined || Number.isFinite(active.y)) &&
+      (active.stage === undefined || (active.stage === "awaiting_bay" && active.role === "owner" && !active.can_deliver &&
+        Number.isFinite(active.y) && typeof active.overflow === "boolean" && typeof active.can_reclaim === "boolean" &&
+        (active.overflow || !active.can_reclaim))))) &&
     (warning === null || (record(warning) && reason(warning.reason) && amount(warning.remaining_s)));
 }
 
@@ -117,6 +120,8 @@ export function dispatchTarget(board: DispatchBoard): DispatchTarget | null {
   const { yard, freight, calls } = board;
   if (yard.held) return { kind: "yard", label: `Recovery bay ${yard.bay}`, position: [yard.x, 0, yard.z] };
   const impound = board.parking_tow?.active;
+  if (impound?.stage === "awaiting_bay") return { kind: "vehicle", label: impound.overflow ? "Workshop parking overflow" : `Your ${impound.vehicle.toUpperCase()}`,
+    position: [impound.x, impound.y, impound.z] };
   if (impound) return { kind: "yard", label: "City tow · Harbor Tow Yard", position: [impound.x, 0, impound.z] };
   const call = calls.find(c => c.mine);
   if (call) return { kind: "rescue", label: call.name, position: [call.x, 0, call.z] };
@@ -204,6 +209,12 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
       : { title: `Tow offered to ${tow.other_name}`, instruction: "Stay stopped while the owner decides." };
   }
   const parking = board.parking_tow;
+  if (parking?.active?.stage === "awaiting_bay") {
+    const car = parking.active.vehicle.toUpperCase();
+    return parking.active.overflow
+      ? { title: `Your ${car} is at workshop overflow`, instruction: "Reclaim it for free beside the car or at the yard counter." }
+      : { title: `Your ${car} is awaiting a bay`, instruction: "The marker shows your car. Dispatch will notify you when space opens." };
+  }
   if (parking?.active) return parking.active.role === "owner"
     ? { title: "Your vehicle is being towed", instruction: "Reclaim it for free at the yard after delivery." }
     : { title: `City tow · ${parking.active.vehicle.toUpperCase()}`, instruction: parking.active.can_deliver
@@ -211,7 +222,7 @@ export function dispatchGuide(board: DispatchBoard): DispatchGuide | null {
   if (parking?.warning) {
     const seconds = Math.ceil(parking.warning.remaining_s);
     return { title: seconds ? `City tow in ${seconds}s` : "Your vehicle is listed for towing",
-      instruction: `${parkingReasons[parking.warning.reason]} · Return before pickup and park in a legal space.` };
+      instruction: `${parkingReasons[parking.warning.reason]} · ${parkingReturnInstruction(parking.warning.reason)}` };
   }
   if (!parking && yard.abandon_in !== null) return { title: yard.abandon_in ? `Tow in ${Math.ceil(yard.abandon_in)}s` : "Waiting for an open bay",
     instruction: "Return within 60 m of your car" };

@@ -296,7 +296,7 @@ impl WorldRuntime {
         self.game.collect_input_packets();
         let mut debug = DebugFlags::NONE;
         for entity in self.game.entities.values_mut() {
-            if self.physics.friend_carrier(entity.body_handle).is_some() {
+            if self.physics.vehicles.get(&entity.id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) {
                 entity.last_packet = None;
                 continue;
             }

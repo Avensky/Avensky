@@ -32,6 +32,15 @@ function rowsFor(board: DispatchBoard, busy: boolean) {
   }
   const city = board.parking_tow;
   const impound = city?.active;
+  if (impound?.stage === "awaiting_bay") {
+    if (impound.overflow) {
+      command("yard_reclaim", "Reclaim my vehicle", "Stand beside your car at the workshop or at the yard counter.", impound.can_reclaim, undefined, "Free");
+    }
+    const destination = { x: impound.x, y: impound.y, z: impound.z };
+    rows.push({ id: "dispatch-gps", label: impound.overflow ? "Route to workshop parking overflow" : `Locate my ${impound.vehicle.toUpperCase()}`, value: "GPS", adjustable: false,
+      action: () => useNavigationStore.getState().setDestination(destination) });
+    return rows;
+  }
   if (impound) {
     if (impound.role === "driver") {
       command("parking_tow_deliver", `Deliver ${impound.name}’s ${impound.vehicle.toUpperCase()} to the yard`,

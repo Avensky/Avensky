@@ -1,4 +1,4 @@
-import { parkingReasons } from "./parkingTow";
+import { parkingReasons, parkingReturnInstruction } from "./parkingTow";
 import { create } from "zustand";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useUIStore } from "../menus/uiStore";
@@ -33,16 +33,24 @@ function session() {
 let bound: string | null = null;
 let ticket = 0;
 let lastPoll = 0;
+const announcedCityCalls = new Set<string>();
 function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   const { publish, current, dismissCurrent } = useMissionRadioStore.getState();
   const city = next.parking_tow;
   const was = previous?.parking_tow;
+  const recovery = city?.active;
+  const waiting = recovery?.stage === "awaiting_bay";
+  const overflow = waiting && recovery.overflow;
+  const cityNotice = recovery?.role === "owner" ? `city-tow:${overflow ? "overflow" : recovery.stage ?? "carrying"}:${recovery.id}` : null;
   const tow = next.transport?.active;
   const offerNotice = tow?.role === "owner" && tow.stage === "offered" ? `transport:${tow.id}` : null;
+  const firstCityCall = city && !city.warning && !recovery && !next.yard.held && !tow ? city.calls[0] : undefined;
+  const callNotice = firstCityCall ? `city-call:${firstCityCall.id}` : null;
   // Retire obsolete directions while keeping the confirmed radio history.
   if (current?.source === "dispatch" && (
+    (current.id.startsWith("city-call:") && current.id !== callNotice) ||
     (current.id.startsWith("city-parking:") && !city?.warning) ||
-    (current.id.startsWith("city-pickup:") && city?.active?.id !== current.id.slice("city-pickup:".length)) ||
+    (current.id.startsWith("city-tow:") && current.id !== cityNotice) ||
     (current.id.startsWith("transport:") && current.id !== offerNotice) ||
     (current.id.startsWith("rescue:") && !next.calls.some(c => !c.mine && current.id === `rescue:${c.id}`)) ||
     (current.id.startsWith("responding:") && (!next.helper || next.pulling || next.attaching)) ||
@@ -68,11 +76,13 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
     const seconds = Math.ceil(city.warning.remaining_s);
     publish({ id: `city-parking:${ticket}`, source: "dispatch", kind: "update",
       title: seconds ? `City tow in ${seconds}s` : "Your car is listed for towing",
-      message: `${parkingReasons[city.warning.reason]}. Return before pickup and move your car to a parking space.` });
+      message: `${parkingReasons[city.warning.reason]}. ${parkingReturnInstruction(city.warning.reason)}` });
   }
-  if (city?.active?.role === "owner") {
-    publish({ id: `city-pickup:${city.active.id}`, source: "dispatch", kind: "update",
-      title: "Your vehicle is on a city tow", message: "Reclaim it for free from Harbor Tow Yard after delivery." });
+  if (cityNotice && recovery) {
+    const update = overflow ? { title: "Your car is at workshop overflow", message: "Reclaim it beside the car or at the yard counter." } :
+      waiting ? { title: "Waiting for a recovery bay", message: `Locate your ${recovery.vehicle.toUpperCase()} in Dispatch until space opens.` } :
+        { title: "Your vehicle is on a city tow", message: "Reclaim it for free from Harbor Tow Yard after delivery." };
+    publish({ id: cityNotice, source: "dispatch", kind: "update", ...update });
   }
   if (!city && next.yard.abandon_in !== null && previous?.yard.abandon_in == null) {
     publish({ id: `abandon:${ticket}`, source: "dispatch", kind: "update", title: "Your parked car may be towed",
@@ -90,6 +100,14 @@ function announce(next: DispatchBoard, previous: DispatchBoard | null) {
   if (previous && receipt && receipt.id !== previous.freight.receipt?.id) {
     publish({ id: `freight:${receipt.id}`, source: "dispatch", kind: "complete", title: "Freight delivered",
       message: `Payment received · ${receipt.avb.toLocaleString()} AVB` });
+  }
+  // Dispatch sorts calls by hazard priority and distance. Let any current
+  // owner or mission bulletin finish before announcing a roadside job.
+  if (firstCityCall && callNotice && !announcedCityCalls.has(firstCityCall.id) && !useMissionRadioStore.getState().current) {
+    announcedCityCalls.add(firstCityCall.id);
+    publish({ id: callNotice, source: "dispatch", kind: "briefing",
+      title: `City tow · ${parkingReasons[firstCityCall.reason]}`,
+      message: `${firstCityCall.vehicle.toUpperCase()} pickup. Open Mission Log, then Dispatch, for the route.` });
   }
 }
 
@@ -128,6 +146,7 @@ export async function requestDispatch(command: DispatchCommand, id?: string) {
 let reading = false;
 export function resetDispatch() {
   ++ticket;
+  announcedCityCalls.clear();
   reading = false;
   bound = null;
   useDispatchStore.setState(initial);

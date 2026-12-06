@@ -38,15 +38,20 @@ const offered = { id:"offer-token", other_name:"Riley", vehicle:"brz", role:"own
 const playerTow = (active, candidates = []) => ({ ...base, transport: {active, candidates, eligible:!active} });
 const cityCall = { id:"city-call", name:"Riley", vehicle:"brz", reason:"hydrant", x:72, z:-208, distance_m:42 };
 const cityPickup = { ...cityCall, id:"city-ticket", x:-308, z:-306, role:"driver", can_deliver:false };
+const waitingBay = {...cityPickup,stage:"awaiting_bay",role:"owner",can_deliver:false,can_reclaim:false,overflow:false,x:38,y:12,z:-28};
 const cityTow = (calls, active = null, warning = null) => ({ ...base, parking_tow: {calls, active, warning} });
 
 test("owned-car tow offers and city parking tickets validate independently of legacy freight boards", () => {
-  for (const board of [base, playerTow(null,[peer]), playerTow(offered), cityTow([cityCall]), cityTow([],cityPickup)]) {
+  for (const board of [base, playerTow(null,[peer]), playerTow(offered), cityTow([cityCall]), cityTow([],cityPickup),cityTow([],waitingBay)]) {
     assert.equal(decodeDispatch(board),board);
+  }
+  for (const reason of ["hydrant","red_curb","traffic","breakdown","unattended"]) {
+    const warned=cityTow([],null,{reason,remaining_s:12});
+    assert.match(dispatchGuide(warned).instruction, reason === "unattended" ? /within 60 m/ : /within 8 m/);
   }
   for (const board of [playerTow({...offered,role:"spectator"}),playerTow({...offered,stage:"accepted"}),
     playerTow(null,[{...peer,id:""}]), cityTow([{...cityCall,reason:"unknown"}]),
-    cityTow([{...cityCall,distance_m:-5}]), cityTow([],null,{reason:"hydrant",remaining_s:-1})]) {
+    cityTow([{...cityCall,distance_m:-5}]),cityTow([],{...waitingBay,y:NaN}),cityTow([],{...waitingBay,can_reclaim:true}), cityTow([],null,{reason:"hydrant",remaining_s:-1})]) {
     assert.equal(decodeDispatch(board),null);
   }
 });
@@ -128,6 +133,7 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { MissionsMenu }=await load("game/menus/MissionsMenu.tsx");
     const { DispatchLifecycle }=await load("game/hub/DispatchLifecycle.tsx");
     const { MissionApps }=await load("ui/Cockpit/MissionApps.tsx");
+    const { djReaction }=await load("store/radio/djProgram.ts");
     const { useUIStore:ui }=await load("store/menus/uiStore.ts");
     const { useWorldStore:world }=await load("store/world/worldStore.ts");
     const { useNetworkStore:net }=await load("store/session/networkStore.ts");
@@ -267,11 +273,25 @@ test("Mission Log routes controller, walking and freight actions through the cur
     });
     await t.test("city tow grace, pickup routing, driver handoff and owner reclaim stay distinct",async()=>{
       await refresh(cityTow([],null,{reason:"red_curb",remaining_s:10}));
-      assert.match(radio.getState().current.message,/Red curb/);
+      assert.match(radio.getState().current.message,/Red curb.*within 8 m/);
       await refresh(cityTow([],null,{reason:"red_curb",remaining_s:0}));
       assert.match(radio.getState().current.title,/listed/);
       await refresh(cityTow([cityCall]));
+      const first = radio.getState().current;
+      assert.equal(first.id, "city-call:city-call");
+      assert.match(first.title, /fire hydrant/);
+      assert.match(djReaction("open-line", first).text, /Mission Log.*Dispatch/);
+      assert.equal(djReaction("soft-landing", first), null);
+      await act(async()=>radio.getState().dismissCurrent(first.id));
+      await refresh(cityTow([cityCall]));
       assert.equal(radio.getState().current,null);
+      const urgent = {...cityCall,id:"through-lane",reason:"traffic"};
+      await refresh(cityTow([urgent,cityCall],null,{reason:"red_curb",remaining_s:10}));
+      assert.match(radio.getState().current.id,/^city-parking:/);
+      await refresh(cityTow([urgent,cityCall]));
+      assert.match(radio.getState().current.title,/Blocking traffic/);
+      await refresh(cityTow([cityCall]));
+      assert.equal(radio.getState().current,null,"a previously announced call moving back to first stays quiet");
       assert.match(row("parking_tow_claim:city-call").textContent,/Blocking a fire hydrant/);
       assert(row("parking_tow_claim:city-call").disabled);
       await click("parking-gps:city-call");
@@ -295,6 +315,34 @@ test("Mission Log routes controller, walking and freight actions through the cur
       assert(row("yard_reclaim"));
       await click("yard_reclaim");
       await reply(base);
+    });
+    await t.test("pending city recovery shows the actual car and only offers reclaim at checked locations",async()=>{
+      await refresh(cityTow([],waitingBay));
+      assert.match(radio.getState().current.message,/Locate your BRZ/);
+      assert.equal(row("yard_reclaim"),null);
+      assert.equal(row("parking_tow_release:city-ticket"),null);
+      assert.match(row("dispatch-gps").textContent,/Locate my BRZ/);
+      assert.deepEqual(store.getState().target,{kind:"vehicle",label:"Your BRZ",position:[38,12,-28]});
+      await click("dispatch-gps");
+      assert.deepEqual(nav.getState().destination,{x:38,y:12,z:-28});
+      const overflow = {...waitingBay,name:"Harbor Recovery",overflow:true,x:-392,y:.72,z:-300};
+      await refresh(cityTow([],overflow));
+      assert.match(radio.getState().current.title,/workshop overflow/);
+      assert(row("yard_reclaim").disabled);
+      assert.match(row("dispatch-gps").textContent,/workshop parking overflow/);
+      await click("dispatch-gps");
+      assert.deepEqual(nav.getState().destination,{x:-392,y:.72,z:-300});
+      await refresh(cityTow([],{...overflow,can_reclaim:true}));
+      await click("yard_reclaim");
+      assert.equal(sent.at(-1).command,"yard_reclaim");
+      await reply(base);
+      assert.equal(store.getState().target,null);
+      assert.equal(radio.getState().current,null);
+      await refresh(cityTow([],waitingBay));
+      await refresh({...cityTow([]),yard:{...held,can_reclaim:true}});
+      assert.equal(store.getState().target.kind,"yard");
+      assert.match(row("yard_reclaim").textContent,/Bay 2/);
+      await click("yard_reclaim"); await reply(base);
     });
     await t.test("answer a friend, assist and release by the original call ID",async()=>{
       await refresh({...base,calls:[{...mine,mine:false}]});

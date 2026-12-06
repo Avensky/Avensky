@@ -124,7 +124,7 @@ impl PhysicsWorld {
         let draft_cars:Vec<_>=self.wheels.iter().filter_map(|(handle,wheels)|{
             let id=self.body_to_player.get(handle)?;
             let car=self.vehicles.get(id)?;let body=self.bodies.get(*handle)?;
-            if car.carried_by.is_some()||car.config.tracked||wheels.is_empty()||self.vehicle_health.get(id).is_some_and(|h|h.defeated){return None;}
+            if car.yard_custody||car.carried_by.is_some()||car.config.tracked||wheels.is_empty()||self.vehicle_health.get(id).is_some_and(|h|h.defeated){return None;}
             let forward=body.rotation()*Vector::z();
             if body.linvel().dot(&forward)<12.0{return None;}
             Some((*handle,*body.translation(),forward,car.config.chassis_half_extents[2]))
@@ -152,7 +152,7 @@ impl PhysicsWorld {
         for (&handle, wheels) in self.wheels.iter_mut() {
             let Some(body_ro) = self.bodies.get(handle) else { continue };
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
-            if self.vehicles.get(player_id).is_some_and(|v| v.carried_by.is_some()) { continue; }
+            if self.vehicles.get(player_id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) { continue; }
             let mut drafting=0.0_f32;
             if let Some((_,position,forward,half))=draft_cars.iter().find(|c|c.0==handle){
                 for (leader,target,direction,leader_half) in &draft_cars {
@@ -1025,7 +1025,8 @@ mod tests {
             parking_tires: Default::default(),
             windup: Default::default(),
             tires: Default::default(),
-            carried_by: None,
+            yard_custody: false,
+                carried_by: None,
             delivery_pallet: false,
             freight: None,
                 ram:crate::ram::RamState::default(),team:"red".into(),            body: handle, config: BRZ, throttle: 0.0, steer: 0.0, brake: 0.0, handbrake: 0.0,

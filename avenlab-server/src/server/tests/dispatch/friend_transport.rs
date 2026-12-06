@@ -10,7 +10,7 @@ async fn account(s: &Server, login: &str, car: &str) -> (String, Value, Frames) 
     let (tx, rx) = watch::channel(None);
     s.connections.lock().await.get_mut(&player).unwrap().frame = tx.into();
     let identity = s.handle(&player, json!({"action":"account_register","login":login,
-        "name":login,"password":"independent towing test account"})).await.unwrap();
+        "name":login,"password":crate::social::model::id()})).await.unwrap();
     s.spawn(&player, "harbor_loop", car).await.unwrap();
     (player, identity, rx)
 }

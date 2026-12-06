@@ -43,7 +43,7 @@ test("authored destruction updates existing slots without rebuilding the world",
   const fixtureRelease = { id: "authored-batch-fixture", paths: {} };
   for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document,
     localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true,
-    __authoredBatchAssetRelease: fixtureRelease, ProgressEvent: dom.window.ProgressEvent,
+    __authoredBatchAssetRelease: fixtureRelease,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) })) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -302,6 +302,9 @@ test("authored destruction updates existing slots without rebuilding the world",
         mesh.name = "Parking fixture " + index; mesh.position.fromArray(definition.origin);
         art.add(mesh); associations.set(mesh,{nodes:index});
       }
+      // Vite SSR imports the same ESM vectors used by the game component.
+      // Pair its Group with them for this render (the outer CPU fixture uses CJS Three).
+      extend({ Group: (await import("three")).Group });
       const key = [GLTFLoader, assetUrl(url)];
       preload(async () => [{scene:art, animations:[], parser:{associations}}], key);
       await Promise.resolve();
@@ -343,7 +346,7 @@ test("authored destruction updates existing slots without rebuilding the world",
           }
         }
       } finally {
-        clear(key); delete fixtureRelease.paths[url];
+        extend({ Group: THREE.Group }); clear(key); delete fixtureRelease.paths[url];
         art.traverse(n => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } });
         await act(async () => world.getState().setMap(null));
       }

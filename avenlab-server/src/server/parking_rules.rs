@@ -11,6 +11,10 @@ impl Reason {
     pub(super) fn seconds(self) -> u64 {
         match self { Self::Traffic | Self::Hydrant => 30, Self::RedCurb | Self::Breakdown => 60, Self::Unattended => 90 }
     }
+    pub(super) fn unattended_distance(self) -> f32 {
+        if self == Self::Unattended { 60. } else { 8. }
+    }
+
     pub(super) fn priority(self) -> u8 {
         match self { Self::Traffic => 0, Self::Hydrant => 1, Self::RedCurb => 2, Self::Breakdown => 3, Self::Unattended => 4 }
     }
@@ -26,9 +30,22 @@ impl Zones {
         let [ax, az] = map.authored_anchor();
         let origin = vector![ax as f32 * map.cell[0], 0., az as f32 * map.cell[1]];
         for obj in map.authored_layout.iter().flat_map(|layout| &layout.objects) {
+            if obj.id == "tow-yard-apron" {
+                // Keep the signposted recovery bays legal. The painted central
+                // approach still has to stay clear for a loaded truck to enter.
+                for [x,y,z] in crate::tow_yard::BAYS {
+                    zones.push(Zone {kind: Use::Parking, pose:Isometry::translation(x,y,z),
+                        half_x:2.67, half_z:5.15, rise_per_x:0.});
+                }
+                let [cx,_,cz] = obj.position;
+                let half_length = obj.size[2] * 0.25;
+                zones.push(Zone {kind: Use::Lane, pose:Isometry::translation(cx, 0., cz+half_length),
+                    half_x:7.55, half_z:half_length+2., rise_per_x:0.});
+                continue;
+            }
             let kind = match obj.piece.as_str() {
                 "parking-bay" => Use::Parking,
-                "harbor-forecourt" if matches!(obj.id.as_str(), "workshop-apron" | "overlook-turnout" | "tow-yard-apron") => Use::Parking,
+                "harbor-forecourt" if matches!(obj.id.as_str(), "workshop-apron" | "overlook-turnout") => Use::Parking,
                 "stage-prop-152" => Use::Hydrant,
                 "road-marking" if obj.id.starts_with("no-parking-curb-") => Use::Red,
                 "excavated-road" | "exchange-ramp" => Use::Lane,
@@ -109,7 +126,8 @@ mod tests {
         let classify = |x,y,z,broken| zones.reason(&Isometry::new(vector![x,config.nominal_chassis_y(y),z],
             Vector::y()*std::f32::consts::FRAC_PI_2), config, broken);
         assert_eq!(classify(-393.,0.12,-299.,true),None,"marked workshop lot");
-        assert_eq!(classify(-308.,0.,-306.,false),None,"yard apron");
+        assert_eq!(classify(-328.,0.,-316.,false),None,"marked recovery bay");
+        assert_eq!(classify(-308.,0.,-299.,false),Some(Reason::Traffic),"yard entrance lane");
         assert_eq!(classify(-355.,0.,-270.,false),Some(Reason::Traffic));
         assert_eq!(classify(-356.,0.,-280.3,false),Some(Reason::RedCurb));
         assert_eq!(classify(-347.7,0.,-280.3,false),Some(Reason::Hydrant));

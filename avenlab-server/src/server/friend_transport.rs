@@ -71,7 +71,7 @@ pub(super) fn profile<'a>(player: &str, world: usize, clients: &HashMap<String, 
     (client.staging_session.is_some() || record.account.is_some()).then_some(record)
 }
 
-fn free_drive(room: &WorldRuntime, data: &SocialData) -> bool {
+pub(super) fn free_drive(room: &WorldRuntime, data: &SocialData) -> bool {
     room.round.is_none() && room.physics.land_tornado && room.physics.active_map_id() == Some("harbor_loop")
         && data.worlds.get(&room.game.room_id).is_some_and(|w| matches!(w.mode, None | Some(crate::alpha::Mode::Sandbox)))
 }

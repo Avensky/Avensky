@@ -77,8 +77,9 @@ impl WorldRuntime {
                 "name":if driver {&j.owner_name} else {&j.driver_name}, "x":INTAKE[0], "z":INTAKE[2],
                 "can_deliver":driver && self.at_city_handoff(j)})
         });
+        let active = active.or_else(|| self.pending_city_view(player));
         let mut calls = Vec::new();
-        if self.city_truck(player) && friend_transport::profile(player, current, clients, data).is_some() {
+        if friend_transport::free_drive(self, data) && self.city_truck(player) && friend_transport::profile(player, current, clients, data).is_some() {
             let here = self.physics.bodies[self.physics.vehicles[player].body].translation();
             for (owner,n) in &self.yard.notices {
                 if owner == player || n.deadline > self.game.tick || !self.game.clients.contains_key(owner)
@@ -86,7 +87,7 @@ impl WorldRuntime {
                 let distance = (n.at-here).norm();
                 let model = self.game.entities.get(owner).and_then(|e| e.vehicle_id.as_deref());
                 calls.push((n.reason.priority(), distance, &n.id, json!({"id":n.id,"name":name(owner),"vehicle":model,
-                    "reason":n.reason,"x":n.at.x,"z":n.at.z,"distance_m":distance.round() as u32})));
+                    "reason":n.reason,"x":n.at.x,"z":n.at.z,"distance_m":distance})));
             }
             calls.sort_by(|a,b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)).then_with(|| a.2.cmp(b.2)));
         }
@@ -95,6 +96,7 @@ impl WorldRuntime {
 
     pub(super) fn city_command(&mut self, player: &str, command: &str, ticket: &str,
         clients: &HashMap<String, Connection>, data: &SocialData) -> Result<&'static str, String> {
+        if !friend_transport::free_drive(self, data) { return Err("Municipal tow calls require Harbor Loop free drive.".into()); }
         let driver = friend_transport::profile(player, self.game.room_id, clients, data)
             .ok_or("Sign in to take municipal tow assignments.")?;
         if command == "parking_tow_claim" {
@@ -142,23 +144,15 @@ impl WorldRuntime {
         }
     }
 
-    // A missed lease or an abandoned job must never give the carrier a permanent hold.
-    // If official bays are full, prefer an ordinary checked unload, then the existing
-    // in-place physics teardown (the owner's own rigid body survives).
+    // Finish against the owner's same live vehicle, even if a wreck already
+    // removed the deck. A departing owner will have their body removed by the
+    // room. A surviving owner always receives a bay or a tracked city hold.
     fn end_city_job(&mut self, ticket: &str, owner_departing: bool) {
         let Some(job) = self.yard.jobs.remove(ticket) else { return; };
-        if self.physics.friend_cargo(job.truck) != Some(job.car) { return; }
-        if !owner_departing && self.physics.vehicles.get(&job.owner).is_some_and(|v| v.body == job.car) {
-            if let Ok((bay,pose)) = self.clear_yard_bay(&job.owner) {
-                self.physics.detach_trailer(job.truck);
-                self.physics.relocate_vehicle(&job.owner, pose);
-                self.hold_in_yard(&job.owner, bay);
-                return;
-            }
-        }
-        if self.physics.release_friend_vehicle(job.truck,&self.walker_positions()).is_err() {
-            self.physics.detach_trailer(job.truck);
-        }
+        if self.physics.friend_cargo(job.truck) == Some(job.car) { self.physics.detach_trailer(job.truck); }
+        if owner_departing || !self.physics.vehicles.get(&job.owner).is_some_and(|v| v.body == job.car) { return; }
+        self.await_city_bay(&job.owner, ticket, job.model, job.reason);
+        self.advance_waiting_bay(&job.owner);
     }
 
     pub(super) fn service_parking_jobs(&mut self) {

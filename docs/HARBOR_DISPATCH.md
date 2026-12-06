@@ -54,7 +54,7 @@ Accepting secures the owner's existing road car to a 520 kg articulated deck. It
 
 ## Take a city tow call
 
-The city can list a stationary car after its owner gets out and walks more than 60 m away. Dispatch shows the owner why it is timing the car and how long they have. Returning before hookup or moving the car cancels that report. A stopped car with its driver inside is exempt. The marked workshop lot, overlook turnout and recovery yard apron protect parked vehicles. The server checks the vehicle footprint and the height of the road or lot, including where roads overlap.
+In a public Harbor Loop room with walking enabled, the city can list a stationary car after its owner gets out. A blocked traffic lane, hydrant, red curb or breakdown starts its timer when the owner walks more than 8 m away. An ordinary unattended car outside parking requires more than 60 m of separation. Dispatch shows the owner why it is timing the car and how long they have. Returning before hookup or moving the car cancels that report. A stopped car with its driver inside is exempt. The marked workshop lot, overlook turnout and painted recovery bays protect parked vehicles. The through lane between the tow-yard gate and the intake must remain clear. The server checks the vehicle footprint and the height of the road or lot, including where roads overlap.
 
 | Dispatch reason | Continuous stationary time with the owner away |
 | --- | ---: |
@@ -64,9 +64,9 @@ The city can list a stationary car after its owner gets out and walks more than 
 | Broken down outside parking | 60 seconds |
 | Other unattended car outside parking | 90 seconds |
 
-Calls appear in priority order, with blocked traffic first. The installed red curbs and hydrants are on South Avenue at the workshop frontage and by the tow-yard office, and on North Avenue. For dispatch, breakdown means severe vehicle damage, drivetrain condition at or below 20%, or an empty fuel tank. Combat defeat and its respawn timer remain under the existing recovery system.
+Calls appear in priority order, with blocked traffic first. An available Sierra driver gets a Dispatch radio briefing when a new call reaches the top of the list. The installed red curbs and hydrants are on South Avenue at the workshop frontage and by the tow-yard office, and on North Avenue. For dispatch, breakdown means no more than 20% hull health or mechanical condition in a vehicle still present on the road. Cars already in a combat or fuel-exhaustion respawn follow their existing recovery timer.
 
-A signed-in Sierra driver can route to a call, park within reach and claim it. The city authorizes only the vehicle named by the active report. Drive the loaded flatbed through the South Avenue gate, stop at the central yard intake, then hand the car over. If all three recovery bays are blocked, it stays on the deck for another attempt. To give up the assignment, return to the pickup area and unload. Unclaimed calls go to the existing city service after another three minutes. A claimed job has an eight-minute limit so a driver cannot keep another player's car indefinitely.
+A signed-in Sierra driver can route to a call, park within reach and claim it. The city authorizes only the vehicle named by the active report. Drive the loaded flatbed through the South Avenue gate, stop at the central yard intake, then hand the car over. If all three recovery bays are blocked, it stays on the deck for another attempt. To give up the assignment, return to the pickup area and unload. Unclaimed calls go to the existing city service after another three minutes. A claimed job has an eight-minute limit. If the carrier leaves or times out while the bays are full, the city retains the same car. Dispatch marks its location and checks for space once per second. An open marked space at the workshop serves as overflow. The owner can reclaim there or wait for an official bay. While every checked space is blocked, the city suspends the vehicle's collisions and movement so it cannot obstruct the road.
 
 ## Reclaim a vehicle
 
