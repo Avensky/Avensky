@@ -193,6 +193,31 @@ test('rear-camera capture keeps the last image and restores every renderer/head 
   }
 });
 
+test('a compact center capture preserves rear traffic detail and the live capture cadence', async () => {
+  const { source, geometry, scene, controller, camera, rearCamera } = surfaceFixture();
+  const { readSecondaryVehicleViews } = await vite.ssrLoadModule('/src/vehicles/drivers/secondaryVehicleViews.ts');
+  const { mirror } = controller, sizes = [];
+  const renderer = fakeRenderer(() => {
+    const { width, height } = mirror.getRenderTarget();
+    sizes.push([width, height]);
+  });
+  try {
+    const frame = { active: true, compact: true, eye: measured.eye, elapsedSeconds: 1 };
+    controller.update(frame, true);
+    mirror.onBeforeRender(renderer, scene, camera);
+    controller.update({ ...frame, elapsedSeconds: 1.01 }, true);
+    mirror.onBeforeRender(renderer, scene, camera);
+    assert.deepEqual(sizes, [[256, 80]]);
+    assert(readSecondaryVehicleViews().some(view => view.camera === rearCamera && view.width === 384 && view.height === 120));
+    controller.update({ ...frame, elapsedSeconds: 1.02 }, false);
+    assert.equal(mirror.getRenderTarget().width, 256, 'keep the last image until the larger capture');
+    mirror.onBeforeRender(renderer, scene, camera);
+    assert.deepEqual(sizes, [[256, 80], [384, 120]]);
+  } finally {
+    controller.dispose(); geometry.dispose(); source.material.dispose();
+  }
+});
+
 test('the exterior pass trims registered scenery and preserves shadow and override draws', async () => {
   const { registerRearBoxes } = await vite.ssrLoadModule('/src/world/rearSceneView.ts');
   const { scene, root, controller, camera, geometry, source } = surfaceFixture();
@@ -426,6 +451,35 @@ test('installed BRZ: rear sensor sees the actual following car, frame fits lands
           assert(wheel.x < 0 && wheel.x > -.8 && wheel.y > -1, 'physical wheel remains reachable on the left');
         }
       }
+      const size = { width: 844, height: 390 }, eye = measured.preparedEye;
+      const main = new PerspectiveCamera(75, size.width / size.height, .1, 2000);
+      main.position.copy(root.localToWorld(v(eye)));
+      main.lookAt(root.localToWorld(v(eye).add(new Vector3(0, -.258819, .965926))));
+      applyCameraFraming(main, brzDriverFrameX(main.aspect, main.fov));
+      main.updateMatrixWorld(true);
+      const renderer = fakeRenderer(() => {});
+      let time = 2;
+      const measure = (pixelRatio, compact = true) => {
+        const rect = controller.update({ active: true, elapsedSeconds: ++time, compact, eye }, { camera: main, size, pixelRatio });
+        controller.mirror.onBeforeRender(renderer, scene, main);
+        return { rect, width: controller.mirror.getRenderTarget().width };
+      };
+      const initial = measure(.5);
+      assert(initial.rect.visible && initial.rect.x > 0 && initial.rect.y > 0);
+      assert.equal(initial.width, 256);
+      const limit = Math.min(256 / initial.rect.width, 80 / initial.rect.height);
+      assert.equal(measure(limit / 1.35).width, 256);
+      assert.equal(measure(limit / 1.29).width, 384, 'enlarging the mirror increases the source resolution');
+      assert.equal(measure(limit / 1.35).width, 384, 'a small movement avoids reallocating again');
+      assert.equal(measure(limit / 1.41).width, 256);
+      assert.equal(measure(0).width, 384, 'stereo or unavailable pixel measurements use the full compact target');
+      assert.equal(measure(.5, false).width, 512);
+      const { fullWidth, fullHeight, offsetX, offsetY } = main.view;
+      main.setViewOffset(size.width, size.height, size.width * offsetX / fullWidth + initial.rect.x + initial.rect.width / 2,
+        size.height * offsetY / fullHeight, size.width, size.height);
+      const clipped = measure(.5);
+      assert(clipped.rect.visible && clipped.rect.x < 1e-6, JSON.stringify(clipped.rect));
+      assert.equal(clipped.width, 384);
       controller.update({ active: false, elapsedSeconds: 2, compact: false, eye: measured.eye });
       assert(controller.arm.quaternion.equals(new Quaternion())); assert(controller.housing.quaternion.equals(new Quaternion()));
       assert.equal(source.visible, saved.visible, 'remote/inactive views retain authored glass');

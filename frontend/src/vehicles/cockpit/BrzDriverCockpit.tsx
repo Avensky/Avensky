@@ -139,11 +139,9 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     current.forward.update(driverView ? camera : null);
     const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
       eye: current.eye, withDriverVisible: (render, rear) => withDriverHeadVisible(player, render, rear) };
-    current.mirror?.update(view);
+    const mirrorRect = current.mirror?.update(view, { camera, size, pixelRatio: gl.xr.isPresenting ? 0 : gl.getPixelRatio() });
     current.sides.update(camera, view, size);
-    current.mirror?.mirror.updateWorldMatrix(true, false);
-    current.keepout.update(driverView && current.mirror
-      ? projectCockpitKeepout(current.mirror.mirror, camera, current.mirror.frameCorners, size) : undefined);
+    current.keepout.update(mirrorRect);
     current.gaugeKeepout.update(active && preferences.hudGroups.gauges
       ? projectCockpitKeepout(model, camera, current.gaugePerimeter, size) : undefined);
     current.consoleKeepout.update(driverView && current.consolePerimeter

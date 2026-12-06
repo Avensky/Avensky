@@ -1,0 +1,118 @@
+name: Harbor hosted GPU capability and respawn
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/harbor-hosted-gpu.yml'
+      - 'frontend/scripts/harbor-hosted-gpu.mjs'
+      - 'frontend/tests/harbor-hosted-gpu.test.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-hosted-gpu-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      AUDIT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: probe
+          ref: ${{ env.AUDIT_HEAD }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /frontend/scripts/harbor-hosted-gpu.mjs
+            /frontend/scripts/harbor-gpu-backend.mjs
+            /frontend/scripts/harbor-present-summary.mjs
+            /frontend/tests/harbor-hosted-gpu.test.mjs
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install the pinned Chromium and test the GPU qualification
+        working-directory: probe
+        run: |
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install chromium
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          echo "PLAYWRIGHT_MODULE=$playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "AUDIT_CHROMIUM=$binary" >> "$GITHUB_ENV"
+          node --test frontend/tests/harbor-hosted-gpu.test.mjs
+
+      - name: Probe WebGL 2 on the hosted graphics device
+        id: gpu
+        working-directory: probe
+        run: |
+          json="$RUNNER_TEMP/harbor-gpu-probe.json"
+          node frontend/scripts/harbor-hosted-gpu.mjs probe "$json" "$AUDIT_HEAD" "$PLAYWRIGHT_MODULE" "$AUDIT_CHROMIUM"
+          status="$(node -p 'require(process.argv[1]).status' "$json")"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          node -e 'const p=require(process.argv[1]); console.log("Hosted GPU preflight: **"+p.status+"**", "\n\nWebGL 2 renderer:", p.probeCanvas?.renderer ?? "unavailable", "\n\nChromium GPU renderer:", p.gpuProcess?.glRenderer || "unavailable")' "$json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Select only the BRZ fixture assets
+        if: steps.gpu.outputs.status == 'hardware-candidate'
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/harbor-asset-paths"
+
+      - uses: actions/checkout@v4
+        if: steps.gpu.outputs.status == 'hardware-candidate'
+        with:
+          path: game
+          ref: ${{ env.AUDIT_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - name: Verify the fixture and run the original HUD respawn on hardware
+        if: steps.gpu.outputs.status == 'hardware-candidate'
+        working-directory: game
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
+          while IFS= read -r asset; do
+            git lfs checkout "$asset"
+            expected="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            actual="$(shasum -a 256 "$asset" | awk '{ print $1 }')"
+            test -n "$expected" && test "$expected" = "$actual" || exit 1
+          done < "$RUNNER_TEMP/harbor-asset-paths"
+          npm --prefix frontend ci --no-audit --no-fund
+          root="$RUNNER_TEMP/harbor-hardware-replay"
+          result=0
+          node frontend/scripts/audit-world-entry.mjs --verify-production-ref "$AUDIT_HEAD" --output "$root" \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --playwright-module "$PLAYWRIGHT_MODULE" --chromium "$AUDIT_CHROMIUM" --gpu-backend hardware \
+            --road-models --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess \
+            --frame-pipeline-only --original-hud-respawn --respawn-swap-trace --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
+          json="$RUNNER_TEMP/harbor-gpu-replay.json"
+          node frontend/scripts/harbor-hosted-gpu.mjs replay "$json" "$AUDIT_HEAD" "$root" "$RUNNER_TEMP/harbor-gpu-probe.json" || result=1
+          node -e 'const p=require(process.argv[1]); console.log("\n\nHarbor respawn:", p.status, "\n\nCockpit feedback (ms):", p.run?.cockpit?.snapshotToPresentationMs ?? "unresolved")' "$json" >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+      - name: Preserve compact capability and replay receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-hosted-gpu-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-gpu-probe.json
+            ${{ runner.temp }}/harbor-gpu-replay.json
+          if-no-files-found: warn
+          retention-days: 7
