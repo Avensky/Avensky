@@ -35,43 +35,63 @@ async function imageDigest(parser: RoadParser, view: number) {
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }
 
-/** Called by GLTFLoader before exposing the loaded scene to its consumers. The independent
- * texture wrappers retain their transforms, names and disposal events. Three owns per-context
- * GPU reference counts for the common Source and re-uploads it after context restoration. */
-export async function shareRoadTextureSources(parser: RoadParser) {
+type DecodedRoadImage = {
+  source: Texture["source"];
+  image: HTMLImageElement;
+  url: string;
+};
+
+function shareTexture(texture: Texture, digest: string, incoming: DecodedRoadImage) {
+  const { source, image, url } = incoming;
+  if (texture.source !== source || source.data !== image || !source.dataReady || texture.mipmaps?.length ||
+      !image.complete || image.src !== url || !url.startsWith("blob:") || !image.naturalWidth || !image.naturalHeight) return;
+  const key = [digest, image.naturalWidth, image.naturalHeight,
+    texture.wrapS, texture.wrapT, texture.magFilter, texture.minFilter, texture.anisotropy,
+    texture.internalFormat, texture.format, texture.type, texture.generateMipmaps, texture.premultiplyAlpha,
+    texture.flipY, texture.unpackAlignment, texture.colorSpace].join("/");
+  const entry = sources.get(key), existing = entry?.source.deref(), original = entry?.image.deref();
+  if (existing?.dataReady && original && existing.data === original && original.complete &&
+      original.src === entry!.url && original.naturalWidth === image.naturalWidth &&
+      original.naturalHeight === image.naturalHeight) {
+    texture.source = existing;
+    return;
+  }
+  // Cap the weak pool across asset-release updates in long-lived editing sessions.
+  if (sources.size >= 72) sources.delete(sources.keys().next().value!);
+  sources.set(key, {source: new WeakRef(source), image: new WeakRef(image), url});
+}
+
+/** Hash only requested road images, in parallel with their original decode. GLTFLoader's
+ * ready callback never waits for a digest. Once the scene is ready its sources stay fixed. */
+export function prepareRoadTextureSources(parser: RoadParser) {
   if (!/\/models\/roads\/Road_(?:Narrow_Oneway|Wide_Twoway)\/$/.test(parser.options.path) ||
       typeof HTMLImageElement === "undefined" || typeof WeakRef === "undefined" || !globalThis.crypto?.subtle) return;
-  const hashes = new Map<number, Promise<string | undefined>>();
-  await Promise.all(Array.from(parser.associations, async ([texture, association]) => {
-    if (!(texture instanceof Texture) || texture.constructor !== Texture || association.textures === undefined) return;
-    const definition = parser.json.textures?.[association.textures];
-    const index = definition?.extensions?.EXT_texture_webp?.source;
-    const image = parser.json.images?.[index], decoded = texture.image;
-    if (image?.mimeType !== "image/webp" || !images.has(image.name) || !Number.isInteger(image.bufferView) ||
-        !parser.json.bufferViews?.[image.bufferView] || !(decoded instanceof HTMLImageElement) ||
-        !decoded.complete || !decoded.naturalWidth || !decoded.naturalHeight || !decoded.src.startsWith("blob:") ||
-        !texture.source.dataReady || texture.mipmaps?.length) return;
-    const incoming = texture.source, url = decoded.src;
-    let pending = hashes.get(image.bufferView);
-    if (!pending) {
-      pending = imageDigest(parser, image.bufferView).catch(() => undefined);
-      hashes.set(image.bufferView, pending);
-    }
-    const digest = await pending;
-    if (!digest || texture.source !== incoming || incoming.data !== decoded || decoded.src !== url || !decoded.complete) return;
-    const key = [digest, decoded.naturalWidth, decoded.naturalHeight,
-      texture.wrapS, texture.wrapT, texture.magFilter, texture.minFilter, texture.anisotropy,
-      texture.internalFormat, texture.format, texture.type, texture.generateMipmaps, texture.premultiplyAlpha,
-      texture.flipY, texture.unpackAlignment, texture.colorSpace].join("/");
-    const entry = sources.get(key), existing = entry?.source.deref(), original = entry?.image.deref();
-    if (existing?.dataReady && original && existing.data === original && original.complete &&
-        original.src === entry!.url && original.naturalWidth === decoded.naturalWidth &&
-        original.naturalHeight === decoded.naturalHeight) {
-      texture.source = existing;
-      return;
-    }
-    // Retain only weak references. Cap keys across repeated asset-release updates in a long-lived editor.
-    if (sources.size >= 72) sources.delete(sources.keys().next().value!);
-    sources.set(key, {source: new WeakRef(incoming), image: new WeakRef(decoded), url});
-  }));
+  const requested = new Map<number, { digest?: string; decoded?: DecodedRoadImage }>();
+  let closed = false;
+  return {
+    start(index: number, decoding: Promise<Texture>) {
+      const image = parser.json.images?.[index];
+      if (closed || requested.has(index) || image?.mimeType !== "image/webp" || !images.has(image.name) ||
+          !Number.isInteger(image.bufferView) || !parser.json.bufferViews?.[image.bufferView]) return;
+      const record: { digest?: string; decoded?: DecodedRoadImage } = {};
+      requested.set(index, record);
+      decoding.then(texture => {
+        const original = texture.image;
+        if (!closed && original instanceof HTMLImageElement) {
+          record.decoded = {source: texture.source, image: original, url: original.src};
+        }
+      }, () => {});
+      return imageDigest(parser, image.bufferView).then(digest => { record.digest = digest; }, () => {});
+    },
+    apply() {
+      closed = true;
+      for (const [texture, association] of parser.associations) {
+        if (!(texture instanceof Texture) || texture.constructor !== Texture || association.textures === undefined) continue;
+        const index = parser.json.textures?.[association.textures]?.extensions?.EXT_texture_webp?.source;
+        const record = requested.get(index);
+        if (record?.digest && record.decoded) shareTexture(texture, record.digest, record.decoded);
+      }
+      requested.clear();
+    },
+  };
 }

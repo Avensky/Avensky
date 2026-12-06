@@ -3,7 +3,16 @@ import test from 'node:test';
 import { NoColorSpace, SRGBColorSpace, Texture } from 'three';
 import { WebGLTextures } from 'three/src/renderers/webgl/WebGLTextures.js';
 import { WebGLProperties } from 'three/src/renderers/webgl/WebGLProperties.js';
-import { shareRoadTextureSources } from '../src/assets/roadTextureSources.ts';
+import { prepareRoadTextureSources } from '../src/assets/roadTextureSources.ts';
+import { embeddedTextureImages } from '../src/assets/embeddedTextureImages.ts';
+
+async function shareRoadTextureSources(parser) {
+  const pool = prepareRoadTextureSources(parser);
+  if (!pool) return;
+  const texture = parser.associations.keys().next().value;
+  await pool.start(0, Promise.resolve(texture));
+  pool.apply();
+}
 
 class RoadImage {
   constructor(id) { this.src = 'blob:' + id; }
@@ -93,9 +102,63 @@ test('a changed source or decoded image URL cannot become the source of a new im
     const incoming=next.source;await shareRoadTextureSources(parser(next,tag));
     assert.equal(next.source,incoming);assert.notEqual(next.source,first.source);
   }
-  const waiting=texture('incoming'), changed=parser(waiting,155), read=changed.getDependency;
-  changed.getDependency=async()=>{waiting.image.src='blob:changed-during-digest';return read();};
-  await shareRoadTextureSources(changed);
+  const waiting=texture('incoming'), changed=parser(waiting,155);
+  const pool=prepareRoadTextureSources(changed);
+  await pool.start(0,Promise.resolve(waiting));
+  waiting.image.src='blob:changed-before-ready';
+  pool.apply();
   const clean=texture('clean');await shareRoadTextureSources(parser(clean,155));
   assert.notEqual(clean.source,waiting.source);
+});
+
+test('scene readiness skips a late digest permanently and starts only requested images once', async t => {
+  const original = globalThis.HTMLImageElement; globalThis.HTMLImageElement = RoadImage;
+  t.after(() => { if(original)globalThis.HTMLImageElement=original;else delete globalThis.HTMLImageElement; });
+  const reference=texture('ready'), late=texture('late');
+  await shareRoadTextureSources(parser(reference,223));
+  const input=parser(late,223), read=input.getDependency;
+  input.json.images.push({...input.json.images[0],name:'asphalt_01_R',bufferView:1});
+  input.json.bufferViews.push({});
+  let release;
+  const stalled=new Promise(resolve=>{release=resolve;});
+  const reads=[];
+  input.getDependency=async(type,index)=>{reads.push([type,index]);await stalled;return read();};
+  const pool=prepareRoadTextureSources(input), originalSource=late.source;
+  const decoding=Promise.resolve(late);
+  const sha=pool.start(0,decoding);
+  pool.start(0,decoding);
+  await decoding;
+  assert.equal(pool.apply(),undefined);
+  assert.equal(late.source,originalSource);
+  assert.deepEqual(reads,[['bufferView',0]]);
+  release();
+  await sha;
+  pool.apply();
+  assert.equal(late.source,originalSource);
+  assert.notEqual(late.source,reference.source);
+  pool.start(1,decoding);
+  assert.deepEqual(reads,[['bufferView',0]]);
+});
+
+test('the loader returns its original decode promise and synchronously finishes while SHA is stalled', async t=>{
+  const original=globalThis.HTMLImageElement;globalThis.HTMLImageElement=RoadImage;
+  t.after(()=>{if(original)globalThis.HTMLImageElement=original;else delete globalThis.HTMLImageElement;});
+  const sample=texture('nativePromise'), input=parser(sample,197), decode=Promise.resolve(sample);
+  input.textureLoader={};
+  let loads=0, reads=0, finish;
+  const stalled=new Promise(resolve=>{finish=resolve;});
+  input.loadImageSource=(index,loader)=>{
+    assert.equal(index,0);assert.equal(loader,input.textureLoader);loads++;
+    return decode;
+  };
+  const read=input.getDependency;
+  input.getDependency=async()=>{reads++;await stalled;return read();};
+  const plugin=embeddedTextureImages(input);
+  assert.equal(plugin.beforeRoot(),null);
+  assert.equal(input.loadImageSource(0,input.textureLoader),decode);
+  assert.equal(loads,1);assert.equal(reads,1);
+  const source=sample.source;
+  assert.equal(plugin.afterRoot(),null);
+  finish();
+  assert.equal(await decode,sample);assert.equal(sample.source,source);
 });
