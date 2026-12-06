@@ -152,7 +152,12 @@ export async function openTouchOrbit(context, page, firstExterior, measureRoundT
         const ready = firstExterior ? window.auditTouch.waitForFirstExterior() : null;
         window.audit.mark('fatal-impact-destruction');
         const impactAt = performance.now();
+        if (window.readRoadCrashReadiness) {
+          performance.mark('orbit:road-crash:dispatch');
+          window.auditRoadCrashBoundary?.('impact-dispatch-start');
+        }
         window.audit.impact(true);
+        window.auditRoadCrashBoundary?.('impact-dispatch-end');
         return { impactAt, readyFrame: ready ? await ready : null };
       }, { label, firstExterior });
     } else {

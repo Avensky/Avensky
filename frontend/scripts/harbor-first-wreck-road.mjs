@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { createReadStream } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { summarizeOrbitPresentation } from './orbit-presentation.mjs';
+import { retainChangedFrameEvent, summarizeChangedFramePipeline } from './changed-frame-pipeline.mjs';
+import { isHarborSwapDependencyEvent } from './harbor-swap-dependency.mjs';
+import { retainHarborPresentEvent } from './harbor-present-gl.mjs';
+import { scoreSwap } from './harbor-respawn-swap.mjs';
+const [dir,out] = process.argv.slice(2);
+const read = async n => JSON.parse(await readFile(join(dir, n+'.json'),'utf8'));
+const [report,touch,page,qualification] = await Promise.all([read('report'), read('touch-orbit'), read('road-crash-page'),read('road-cockpit')]);
+const impact = touch.captures.find(c => c.label === 'touch-first-impact');
+const first = impact.frames.find(f => f.connected && f.defeated && f.mode === 'DEFAULT' && !f.covered && !f.loading && !f.overlay);
+const capture = report.deathAudit.respawnSwapTrace.capture;
+assert(first?.mark && capture.complete && capture.dataLossOccurred===false);
+const trial = {label:'first-visible-wreck', firstMoveMark:'orbit:touch-first-impact:begin', firstChangedFrameMark:first.mark};
+const events=[],pipelineEvents=[],animation=[],contexts=[],presentEvents=[],tasks=[];
+const driverCallsByThread=new Map(), marker='orbit:road-crash:dispatch';
+const marks=new Set([trial.firstMoveMark,trial.firstChangedFrameMark,marker]);
+const input=createReadStream(join(dir,capture.path)), hash=createHash('sha256');
+input.on('data', b=>hash.update(b));
+for await(const line of createInterface({input,crlfDelay:Infinity})) {
+  const e=JSON.parse(line), retained=retainChangedFrameEvent(e);
+  if(retained) pipelineEvents.push(retained);
+  if(isHarborSwapDependencyEvent(e)) events.push(e);
+  if(retainHarborPresentEvent(e)) presentEvents.push(e);
+  if(e.name==='GLContextEGL::MakeCurrent'&&e.ph==='X') contexts.push(e);
+  if(e.ph==='X' && e.cat?.split(',').includes('gpu') && /^Trace(?:E?GL)API::/.test(e.name)) {
+    const k=e.pid+'/'+e.tid; driverCallsByThread.set(k,(driverCallsByThread.get(k)??0)+1);
+  }
+  if(e.name==='AnimationFrame'||e.name==='AnimationFrame::Presentation'||(retained&&marks.has(e.name))) animation.push(e);
+  if(e.name==='RunTask'&&e.ph==='X'&&e.dur>30000)tasks.push({pid:e.pid,tid:e.tid,ts:e.ts,dur:e.dur,tdur:e.tdur});
+}
+assert.equal(hash.digest('hex'), capture.sha256);
+const [presentation]=summarizeOrbitPresentation(animation,[trial]).cases;
+const [pipeline]=summarizeChangedFramePipeline(pipelineEvents,[presentation]).cases;
+const swap=scoreSwap({animation,pipelineEvents,events,contexts,presentEvents,driverCallsByThread},trial,presentation,pipeline,presentation.frameId,presentation.moveToBrowserPresentationMs);
+const dispatch=animation.filter(e=>e.name===marker);
+assert.equal(dispatch.length,1);
+const pageDispatch=page.dispatchMark, origin=dispatch[0].ts-pageDispatch*1000;
+assert(Number.isFinite(origin)&&Math.abs(pageDispatch-impact.impactAt)<1);
+const at=us=>Number.isFinite(us)?+( (us-origin)/1000 ).toFixed(3):null;
+const axis={impactAt:impact.impactAt,dispatchMark:pageDispatch,firstVisibleMainRender:first.at,renderUsToPageMs:at(swap.renderUs),vizReceived:at(swap.receiveUs),vizStartedDraw:at(swap.drawUs),presented:at(swap.feedbackUs),displaySwapSent:at(swap.sendUs),gpuTaskStart:at(swap.taskStartUs),swapCall:at(swap.swapCallUs),postSubmit:at(swap.postUs),finish:at(swap.finishUs)};
+const mainTasks=tasks.filter(t=>t.pid===dispatch[0].pid&&t.tid===dispatch[0].tid&&t.ts+t.dur>=dispatch[0].ts-1e6&&t.ts<=dispatch[0].ts+5e6).map(t=>({start:at(t.ts),end:at(t.ts+t.dur),cpuMs:t.tdur/1000}));
+const result={game:report.environment.buildHead,chromium:qualification.chromium,source:qualification.fixture.sources,capture:capture.sha256,firstRender:first.render,frame:presentation,axis,pipeline,swap,page,mainTasks};
+await writeFile(out,JSON.stringify(result,null,2));
+assert.equal(presentation.status,'matched-browser-frame');
+assert.equal(pipeline.status,'matched-pipeline');
+assert(Math.abs(first.at-axis.renderUsToPageMs)<1);
+assert.equal(swap.status,'matched-swap');
+assert.equal(swap.postSubmit?.status,'matched-present');

@@ -38,6 +38,7 @@ const framePipelineOnly = args.includes('--frame-pipeline-only');
 const originalHudRespawn = args.includes('--original-hud-respawn');
 const respawnSwapTrace = args.includes('--respawn-swap-trace');
 const respawnGlCalls = args.includes('--respawn-gl-calls');
+const roadCrash = args.includes('--road-crash-cost');
 const verifyForwardBoxes = args.includes('--verify-forward-boxes');
 if (verifyForwardBoxes && (!originalHudRespawn || respawnSwapTrace || gpuBackend !== 'swiftshader'))
   throw Error('--verify-forward-boxes requires a separate SwiftShader --original-hud-respawn replay without --respawn-swap-trace.');
@@ -240,7 +241,7 @@ const define = { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_R
 if (!args.includes('--reuse-build')) {
 const { build } = await import('vite');
 await build({ configFile: false, root: frontend, mode: 'staging', define, logLevel: 'warn',
-  plugins: [{ name: 'audit-source-receipt', async generateBundle() {
+  plugins: [...(roadCrash ? [(await import('./road-phase-parser.mjs')).roadPhaseParser(process.env.ROAD_PHASE_MODE)] : []), { name: 'audit-source-receipt', async generateBundle() {
     const inputs = {};
     for (const id of this.getModuleIds()) {
       const path = id.split('?')[0];
@@ -550,6 +551,7 @@ try {
   }
   const page = await context.newPage();
   activePage = page;
+  if (roadCrash) await page.addInitScript({path:join(checkout,'frontend/previews/road-crash-readiness.js')});
   if (verifyForwardBoxes) {
     const path = 'frontend/previews/world-entry-forward-boxes.js';
     const script = await readFile(join(checkout, path), 'utf8');
@@ -996,6 +998,10 @@ try {
     if (deathDiagnostics) orbitState(waiting, 'zero recovery timer ' + cycle);
     if (deathDiagnostics) await page.evaluate(phase => window.audit.mark(phase), 'confirmed-recovery-' + cycle);
     const captured = originalHudRespawn ? await page.evaluate(() => window.audit.captureOriginalHudRespawn()) : null;
+    if (roadCrash && captured) {
+      const observed=await page.evaluate(() => ({...window.readRoadCrashReadiness(), dispatchMark: performance.getEntriesByName('orbit:road-crash:dispatch')[0]?.startTime}));
+      await writeFile(join(output,'road-crash-page.json'),JSON.stringify(observed,null,2));
+    }
     if (verifyForwardBoxes) {
       const receipt = await page.evaluate(() => window.auditForwardBoxPixels());
       await writeFile(join(output, 'forward-box-pixels.json'), JSON.stringify(receipt, null, 2));

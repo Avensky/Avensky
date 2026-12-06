@@ -1,0 +1,116 @@
+name: Harbor first exterior road readiness
+on:
+  push:
+    branches: [diagnostics/harbor-first-crash-road]
+permissions:
+  contents: read
+jobs:
+  first-wreck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AUDIT_HEAD: ${{ github.sha }}
+      PRODUCT_CANDIDATE: 1094af1b83ab1c5aa3f73fc609dcba7a4c44fc2a
+      PRODUCT_BASE: d7c4d5bbef25567af09c964816e8ad58937370a0
+      GIT_LFS_SKIP_SMUDGE: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - name: Select the Harbor BRZ, villager and road LODs
+        run: |
+          files=(
+            frontend/public/models/vehicles/land/sports-cars/brz/{model,lod-near,lod-medium}.glb
+            frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
+            frontend/public/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD{0,1,2}.glb
+            frontend/public/models/roads/Road_Wide_Twoway/Road_Wide_Twoway_LOD{0,1,2}.glb
+          )
+          (IFS=,; git config --global lfs.fetchinclude "${files[*]}")
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.AUDIT_HEAD }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify all ten assets and install the pinned Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "$AUDIT_HEAD"
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          test "${#files[@]}" = 10
+          git lfs checkout "${files[@]}"
+          for asset in "${files[@]}"; do
+            oid="$(git show "HEAD:$asset" | sed -n 's/^oid sha256://p')"
+            [[ "$oid" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$oid" "$asset" | sha256sum --check --status
+          done
+          npm --prefix frontend ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/visual-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          playwright="$RUNNER_TEMP/visual-tools/node_modules/playwright"
+          node "$playwright/cli.js" install --with-deps chromium
+          if ! (for tool in xvfb-run xauth xdpyinfo xprop xwininfo; do command -v "$tool" > /dev/null || exit 1; done); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils
+          fi
+          binary="$(node -e 'console.log(require(process.argv[1]).chromium.executablePath())' "$playwright")"
+          test -x "$binary"
+          "$binary" --version
+          printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
+
+      - name: Compare stock and pooled first exterior on one host
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/harbor-road-crash"
+          mkdir -p "$root"
+          IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+          runner=(node frontend/scripts/audit-world-entry.mjs --road-models
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb)
+          for arm in baseline candidate; do
+            if [[ "$arm" == baseline ]]; then game="$PRODUCT_BASE"; else game="$PRODUCT_CANDIDATE"; fi
+            git fetch --depth=1 --no-tags origin "$game"
+            dir="$root/checkouts/$arm"
+            git worktree add --detach "$dir" "$game"
+            harness=(frontend/scripts frontend/previews/road-crash-readiness.js)
+            git -C "$dir" restore --source="$AUDIT_HEAD" --staged --worktree -- "${harness[@]}"
+            git -C "$dir" diff --exit-code "$game" -- frontend/src frontend/package.json frontend/package-lock.json frontend/previews/world-entry-audit.tsx
+            git -C "$dir" diff --exit-code "$AUDIT_HEAD" -- "${harness[@]}"
+            ln -s "$PWD/frontend/node_modules" "$dir/frontend/node_modules"
+            for f in "${files[@]}"; do
+              test "$(git rev-parse "$game:$f")" = "$(git rev-parse "$AUDIT_HEAD:$f")"
+              cp "$f" "$dir/$f"
+            done
+            mode=candidate; if [[ "$arm" == baseline ]]; then mode=stock; fi
+            (cd "$dir" && ROAD_PHASE_MODE="$mode" "${runner[@]}" --road-crash-cost --build-only --verify-production-ref "$game" --output "$root/$arm")
+          done
+          result=0
+          for trial in baseline-1 candidate-1 candidate-2 baseline-2; do
+            arm=${trial%-*}
+            if [[ "$arm" == baseline ]]; then game="$PRODUCT_BASE"; else game="$PRODUCT_CANDIDATE"; fi
+            dir="$root/checkouts/$arm"; out="$root/runs/$trial"; mkdir -p "$out"
+            cp -al "$root/$arm"/{web,build-sources.json,build-output.json,build-provenance.json} "$out/"
+            (cd "$dir" && env -u DISPLAY -u WAYLAND_DISPLAY timeout -k 30s 9m "${runner[@]}" \
+              --reuse-build --verify-production-ref "$game" --output "$out" \
+              --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader --linux-display headless \
+              --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+              --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --road-crash-cost --dpr 0.5 --asset-delay 1800 --no-screenshots) || result=1
+            if [[ -s "$out/road-crash-page.json" ]]; then cp "$out/road-crash-page.json" "$root/$trial-page.json"; fi
+            node frontend/scripts/harbor-linux-display.mjs receipt "$out" "$out/road-cockpit.json" "$game" headless || result=1
+            cp "$out/road-cockpit.json" "$root/$trial-cockpit.json" || result=1
+            node frontend/scripts/harbor-first-wreck-road.mjs "$out" "$root/$trial-crash.json" || result=1
+            rm -f "$out"/*.ndjson "$out"/*.ndjson.gz
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-road-crash-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/harbor-road-crash/*-crash.json
+            ${{ runner.temp }}/harbor-road-crash/*-page.json
+            ${{ runner.temp }}/harbor-road-crash/*-cockpit.json
+          if-no-files-found: warn

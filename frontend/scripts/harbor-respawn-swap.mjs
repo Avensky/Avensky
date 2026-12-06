@@ -108,7 +108,7 @@ export async function analyzeRespawnSwapTrace(tracePath, recovery, control) {
   return result;
 }
 
-function scoreSwap(retained, trial, expectedPresentation, expected, expectedId, expectedFeedbackMs) {
+export function scoreSwap(retained, trial, expectedPresentation, expected, expectedId, expectedFeedbackMs) {
   const { animation, pipelineEvents, events, contexts, presentEvents, driverCallsByThread } = retained;
   // Rebuild the animation-frame and originating compositor identities directly
   // from the supplied trace. Similar intervals from a different run cannot qualify.
