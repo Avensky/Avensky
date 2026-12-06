@@ -6,7 +6,9 @@ import type { CharacterChoice } from "../characters/characterCatalog";
 import { decodeHubCharacters, hubActorId, MAX_HUB_CHARACTERS } from "./hubCharacters";
 import { decodeHubTransition, finishHubTransitionPreparation, receiveHubTransitions, resetHubTransitions, useHubTransitionStore, type HubVehicleTransition } from "./hubTransitionStore";
 
-export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; transition?: HubVehicleTransition };
+import { decodeTaxiPickup, type TaxiPickup } from "./taxiPickup";
+
+export type HubActor = { id: string; feet: [number, number, number]; yaw: number; speed: number; grounded: boolean; transition?: HubVehicleTransition; taxi?: TaxiPickup };
 export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
 type HubState = {
@@ -55,8 +57,9 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
       typeof entry.grounded !== "boolean" || Object.hasOwn(rows, entry.id)) return;
     const transition = entry.transition === undefined ? undefined : decodeHubTransition(entry.transition, tick);
     if (entry.transition !== undefined && !transition) return;
+    const taxi = decodeTaxiPickup(entry.taxi);
     rows[entry.id] = { id: entry.id, feet: [...entry.feet] as [number, number, number], yaw: entry.yaw,
-      speed: entry.speed, grounded: entry.grounded, ...(transition ? { transition } : {}) };
+      speed: entry.speed, grounded: entry.grounded, ...(transition ? { transition } : {}), ...(taxi ? { taxi } : {}) };
     if (transition) transitions[entry.id] = transition;
   }
   receiveHubTransitions(world, tick, transitions);

@@ -27,6 +27,9 @@ impl Server {
         let mut message = None;
         match command {
             "status" => {}
+            "taxi_request" | "taxi_board" | "taxi_cancel" => {
+                message = Some(room.taxi_command(player, command, value["id"].as_str().unwrap_or(""))?);
+            }
             "yard_tow" | "yard_reclaim" => message = Some(room.yard_command(player, command)?),
             "rescue_call" | "rescue_cancel" | "rescue_accept" | "rescue_release"
             | "rescue_assist" => {
@@ -69,6 +72,7 @@ impl Server {
         board["transport"] = room.transport_board(player, &clients, &data);
         board["parking_tow"] = room.city_board(player, &clients, &data);
         board["yard"] = room.yard_view(player);
+        board["taxi"] = room.taxi_view(player);
         board["freight"] = freight::view(&room, player, profile);
         // Replicate the prop via the low-rate board, keeping private tickets,
         // receipt history and career IDs out of other drivers' responses.

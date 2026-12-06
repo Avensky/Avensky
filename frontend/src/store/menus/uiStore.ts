@@ -14,6 +14,7 @@ export { isDrivingScreen } from "./types";
 export const useUIStore = create<UIState>()((set, get, api) => ({
   ...createMenuActions(set, get, api),
   missionLogParent: null,
+  missionLogTab: "log",
   settingsTab: "display",
   settingsParent: null,
   openSettings: (settingsTab = "display") =>
@@ -77,10 +78,10 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       return;
     set({ overlay: marina ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
-  setOverlay: (overlay) => {
+  setOverlay: (overlay, tab = "log") => {
     if(overlay==="missions"){
       const parent=get().overlay;
-      set({overlay,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"?parent:null});
+      set({overlay,missionLogTab:tab,missionLogParent:parent==="cockpit"||parent==="pause"||parent==="tactical"?parent:null});
       return;
     }
     if (overlay === "debug_menu") {

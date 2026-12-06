@@ -18,6 +18,7 @@ import type { CharacterTab } from "./characters/CharacterPage";
 import { useCharacterPreviewStore } from "./characters/characterPreviewStore";
 import { characterEmoteNeedsGarage } from "./characters/characterPreviewStage";
 import { HarborArrival } from "./hub/HarborArrival";
+import { TaxiHome } from "./hub/TaxiHome";
 import { HubFeedback } from "./hub/HubFeedback";
 import { GarageWorldReveal, GarageWorldReadinessDeadline } from "./preview/GarageWorldReveal";
 import { FirstFrameReady, WorldEntryReadinessDeadline } from "./modes/tools/FirstFrameReady";
@@ -200,6 +201,7 @@ export function GameUI() {
       {overlay === "match_results" && <MatchResultsScreen />}
       {/* Menus */}
       {screen === "main" && <MainMenu />}
+      {screen === "taxi_home" && <TaxiHome />}
       {screen === "sandbox" && overlay === "pause" && <PauseMenu />}
       {screen === "sandbox" && overlay === "staging_fleet" && <StagingFleetPicker />}
       {screen === "sandbox" && overlay === "parking" && <ParkingMenu />}

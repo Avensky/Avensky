@@ -10,6 +10,7 @@ import type { DriverAppearance } from "../characters/driverAppearance";
 import { useUriStore } from "./uriPrologueStore";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useBoundUri } from "./uriPrologueBinding";
+import { TaxiPickupCars } from "./TaxiPickupCar";
 import { HubCharacter } from "./HubCharacter";
 import { hubCharacterChoice, hubCharacterLook } from "./hubCharacterLook";
 import type { HubGesture } from "./hubCharacterMotion";
@@ -49,7 +50,8 @@ export function HubAvatar({ id, pose, appearance, look: authoredLook, gesture, d
     const state = readActor();
     if (!root.current) return;
     const vehicle = !state && readVehicle() ? readPose(id) : undefined;
-    root.current.visible = Boolean(state || vehicle);
+    root.current.visible = Boolean(state || vehicle) && state?.taxi?.stage !== "riding";
+    if (state?.taxi?.stage === "riding") { posed.current = false; return; }
     if (vehicle && drivingCar) {
       root.current.position.fromArray(vehicle.position); root.current.quaternion.fromArray(vehicle.rotation);
       modelOffset(drivingCar, offset.current);
@@ -82,7 +84,7 @@ export function HubAvatars() {
   const reduced = usePreferencesStore(s => s.reducedMotion);
   const uri = useBoundUri();
   const shown = preparingId && !ids.includes(preparingId) ? [...ids, preparingId] : ids;
-  return shown.map(id => <HubAvatar key={id} id={id}
+  return <><TaxiPickupCars />{shown.map(id => <HubAvatar key={id} id={id}
     drivingCar={id === preparingId ? preparingCar : undefined}
-    gesture={uri && !reduced && toss?.event.player_id === id ? { kind: "catch", startedAt: toss.startedAt } : undefined} />);
+    gesture={uri && !reduced && toss?.event.player_id === id ? { kind: "catch", startedAt: toss.startedAt } : undefined} />)}</>;
 }

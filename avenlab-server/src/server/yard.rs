@@ -13,7 +13,7 @@ use std::collections::HashMap;
 const SECOND: u64 = SIMULATION_HZ as u64;
 const CITY_BACKUP: u64 = 180 * SECOND;
 
-pub(super) const OVERFLOW: [f32;3] = [-393., 0.12, -299.];
+pub(super) use crate::tow_yard::OVERFLOW;
 
 enum Location {
     Bay(usize),
@@ -39,6 +39,9 @@ pub(crate) struct Service {
 }
 
 impl Service {
+    pub(crate) fn at_overflow(&self, player: &str) -> bool {
+        self.holds.get(player).is_some_and(|hold| matches!(hold.location, Location::Waiting { overflow: true, .. }))
+    }
     pub(crate) fn cancel_countdown(&mut self, player: &str) {
         self.notices.remove(player);
     }
@@ -82,9 +85,7 @@ impl WorldRuntime {
             && v.tires.request.is_none()
             && body.linvel().norm() < 0.5
             && body.angvel().norm() < 0.5
-            && self
-                .validate_quest_reach(player, self.game.room_id, feet)
-                .is_ok()
+            && self.walker_has_support(player, feet)
     }
 
     fn can_reclaim(&self, player: &str) -> bool {
@@ -118,7 +119,7 @@ impl WorldRuntime {
             .get(player)
             .map(|n| n.deadline.saturating_sub(self.game.tick).div_ceil(SECOND));
         json!({"held":bay.is_some(), "bay":bay.map(|i|i+1), "x":x, "z":z,
-            "can_reclaim":self.can_reclaim(player), "can_tow":self.can_tow(player),
+            "can_reclaim":self.can_reclaim(player), "can_tow":!self.in_taxi(player) && self.can_tow(player),
             "abandon_in":remaining})
     }
 
@@ -129,7 +130,7 @@ impl WorldRuntime {
     ) -> Result<&'static str, String> {
         match command {
             "yard_tow" => {
-                if !self.can_tow(player) {
+                if self.in_taxi(player) || !self.can_tow(player) {
                     return Err(
                         "Step out of your stopped road car and stand on clear ground first.".into(),
                     );

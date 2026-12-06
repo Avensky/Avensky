@@ -54,6 +54,28 @@ test('authenticated reconnect retains deployment without a replacement spawn, re
  });
  assert.deepEqual(restoredLogin.sent,[{type:'spawn_request',map:'range',vehicle:'tank'}]);
 
+ await t.test('a home garage visit retains the Harbor room and handles an expired lease', () => {
+  for (const retained of [true, false]) {
+   transport.disconnectRustServer();
+   const before = transport.connectRustServer();
+   before.open();
+   ui.setState({ screen: 'taxi_home', isModeLoading: false });
+   net.setState({ playerId: 'owner', room_id: 4, worldMap: 'harbor_loop' });
+   net.getState().setSnapshot({tick: 12, entities: [{...entity, id: 'owner', vehicle_id: 'brz'}]}, performance.now());
+   social.setState({view});
+   before.close();
+   const after = transport.connectRustServer();
+   after.open();
+   after.receive({type: 'welcome', player_id: 'returned'});
+   after.receive({type: 'world_changed', world: {id: 4, map: 'harbor_loop'}});
+   after.receive({type: 'map_snapshot', data: {...map, map_id: 'harbor_loop'}});
+   after.receive({type: 'social_state', data: view});
+   after.receive({type: 'session_restored', preserved: retained, reason: retained ? undefined : 'EXPIRED'});
+   if (retained) after.receive({type: 'snapshot', world_id: 4, data: {tick: 13, entities: [{...entity, id: 'returned', vehicle_id: 'brz'}]}});
+   assert.equal(ui.getState().screen, retained ? 'taxi_home' : 'mode_select');
+   assert.equal(after.sent.filter(packet => packet.type === 'spawn_request').length, 0);
+  }
+ });
  for (const order of ['body-last', 'profile-last']) {
   await t.test(`fresh retained recovery attaches the driver camera before revealing the world (${order})`,()=>{
   transport.disconnectRustServer();

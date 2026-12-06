@@ -25,20 +25,21 @@ export default function App() {
   const screen = useUIStore(state => state.screen);
   const worldEditorOpen = useUIStore(state => state.screen === "world_builder" || state.overlay === "world_builder");
   const welcome = screen === "welcome";
+  const homeVisit = screen === "taxi_home";
   const holdingGarage = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
   const [welcomeCharacter, setWelcomeCharacter] = useState<GarageCharacterSelection | null>();
-  const equipped = useSocialStore(state => screen === "main" || holdingGarage ||
+  const equipped = useSocialStore(state => screen === "main" || homeVisit || holdingGarage ||
     (welcome && state.view && !state.entryIssue && (state.stagingSignIn || state.registeredProfile))
     ? selectMainGarageCharacter(state) : null);
   const deviceGarage = useSocialStore(canUseDeviceCharacter);
-  const localCharacter = useLocalCharacter(deviceGarage && (screen === "main" || holdingGarage));
+  const localCharacter = useLocalCharacter(deviceGarage && (screen === "main" || homeVisit || holdingGarage));
   const garageChoice = equipped ?? localCharacter;
   // A returning roster can keep the equipped rig until it publishes its own selection.
   const garageCharacter: GarageCharacterSelection | null = welcome && welcomeCharacter !== undefined
     ? welcomeCharacter : garageChoice ? { choice: garageChoice, mode: welcome ? "roster" : "main" } : null;
   const showGarageBackdrop = useUIStore(state =>
     state.isModeLoading || state.overlay === "team_lineup" || (state.screen !== "sandbox" && state.screen !== "world_builder"));
-  const rotate = mobilePortrait && !welcome && screen !== "main" && screen !== "heroes" && !worldEditorOpen && !holdingGarage;
+  const rotate = mobilePortrait && !welcome && screen !== "main" && !homeVisit && screen !== "heroes" && !worldEditorOpen && !holdingGarage;
   useAppTheme();
 
   useEffect(() => {
@@ -80,7 +81,8 @@ export default function App() {
       <SceneAmbience />
       <div className="game-viewport" inert={rotate}>
         <GarageMenuBackdrop visible={holdingGarage || showGarageBackdrop} hold={holdingGarage} />
-        {(garageCharacter || screen === "main" || holdingGarage) && <RosterGaragePreview {...(garageCharacter ?? { mode: "main" })} />}
+        {homeVisit ? <RosterGaragePreview mode="roster" choice={garageChoice ?? undefined} homeVisit />
+          : (garageCharacter || screen === "main" || holdingGarage) && <RosterGaragePreview {...(garageCharacter ?? { mode: "main" })} />}
         {welcome ? <WelcomeScreen onGarageCharacter={setWelcomeCharacter} /> : <Suspense fallback={null}><GameUI /></Suspense>}
         {!rotate && <OnScreenKeyboard />}
       </div>

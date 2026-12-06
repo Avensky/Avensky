@@ -45,6 +45,7 @@ function worldInteraction(): ActionPresentation {
     return action("context", transition.transitions[player]?.kind === "enter" ? "Getting in…" : "Getting out…",
       "Finish getting in or out before interacting.", true);
   }
+  if (actor?.taxi?.stage === "riding") return action("context", "Taxi in transit", "You can get out at your stop.", true);
   if (mode !== "foot") {
     if (mode !== "vehicle") return action("context", label, "On foot unavailable for this vehicle", true);
     if (pending) return action("context", label, "Waiting for confirmation", true);

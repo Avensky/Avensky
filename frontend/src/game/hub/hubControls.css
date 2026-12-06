@@ -55,6 +55,8 @@
   align-items: center;
   gap: .65rem;
 }
+.taxi-passenger { flex-wrap: wrap; max-width: calc(100% - 2rem); }
+.taxi-passenger small { display: block; color: var(--app-muted); margin-top: .2rem; }
 .hub-controls[data-walking="false"] .hub-actions {
   top: max(3.5rem, calc(env(safe-area-inset-top) + 2.25rem));
   bottom: auto;

@@ -8,6 +8,7 @@ use rapier3d::prelude::*;
 mod flatbed_trip;
 mod parking_tow;
 mod friend_transport;
+mod taxi;
 
 async fn fixture() -> (Server, String, String, usize) {
     let mut s = server(2, 6);
