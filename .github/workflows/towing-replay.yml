@@ -1,0 +1,62 @@
+name: Sierra towing replays
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/towing-replay.yml'
+      - 'frontend/scripts/audit-towing-controls.mjs'
+      - 'frontend/tests/fixtures/towing-controls.*'
+      - 'frontend/src/controls/GameController.ts'
+      - 'frontend/src/ui/Steering.tsx'
+      - 'frontend/src/ui/Pedals.tsx'
+      - 'frontend/src/ui/Cockpit/panels/VehicleStatusPage.tsx'
+      - 'frontend/src/combat/CombatNotices.tsx'
+      - 'avenlab-server/src/server/tests/dispatch/**'
+      - 'avenlab-server/src/server/tests/dispatch.rs'
+      - 'avenlab-server/src/server/dispatch.rs'
+      - 'avenlab-server/src/server/freight.rs'
+      - 'avenlab-server/src/assets/blocks/harbor_loop_colliders.json'
+      - 'avenlab-server/src/trailer.rs'
+      - 'avenlab-server/src/parking_tire.rs'
+      - 'avenlab-server/src/cockpit.rs'
+      - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/windup.rs'
+      - 'avenlab-server/src/windup_test.rs'
+      - 'avenlab-server/src/trail_drive.rs'
+      - 'avenlab-server/src/pickup_test.rs'
+      - 'avenlab-server/src/rough_tow_tests.rs'
+      - 'avenlab-server/src/brake_heat.rs'
+      - 'avenlab-server/src/brake_haul_tests.rs'
+      - 'avenlab-server/src/downhill_bend_tests.rs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  towing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile the authoritative game simulation
+        id: compile
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Drive loaded banks, diagonal crests, downhill bends and mixed-surface turns
+        shell: bash
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1 | tee "$RUNNER_TEMP/towing-terrain.log"
+      - name: Drive the complete Harbor flatbed delivery with a reconnect
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored --nocapture
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser and game UI dependencies
+        run: |
+          npm --prefix frontend ci
+          npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Replay mixed-surface warnings with touch and gamepad controls
+        run: |
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > "$RUNNER_TEMP/windup-motion.log"
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/towing-tools/node_modules/playwright/index.mjs" node frontend/scripts/audit-towing-controls.mjs "$RUNNER_TEMP/windup-motion.log" "$RUNNER_TEMP/towing-terrain.log"

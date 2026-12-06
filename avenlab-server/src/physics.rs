@@ -334,6 +334,7 @@ impl PhysicsWorld {
             v.powertrain=Powertrain::new(v.config.resources);v.cockpit=crate::cockpit::Cockpit::default();
             v.windup=Default::default();
             v.brake_heat=Default::default();
+            v.parking_tires=Default::default();
             v.rotors=Default::default();v.water_lift=[0.;4];v.ram=crate::ram::RamState::default();
             v.throttle=0.0;v.steer=0.0;v.brake=0.0;v.handbrake=0.0;v.pitch=0.0;v.yaw=0.0;v.roll=0.0;v.ascend=0.0;
             v.player_flags=0;v.vehicle_flags=VehicleStateFlags::ENGINE_ON;v.steer_angle=0.0;v.steer_rate=0.0;v.steering=SteeringState::default();
@@ -1114,7 +1115,7 @@ impl PhysicsWorld {
         body.set_angvel(Vector::zeros(), true); body.reset_forces(true); body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
-        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();}
+        if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();}
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1188,7 +1189,9 @@ impl PhysicsWorld {
         body.reset_forces(true);
         body.reset_torques(true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
-        self.vehicles.get_mut(player_id).unwrap().windup = Default::default();
+        let vehicle = self.vehicles.get_mut(player_id).unwrap();
+        vehicle.windup = Default::default();
+        vehicle.parking_tires = Default::default();
         self.synchronize_queries();
         self.falling_seconds.remove(player_id);
     }
@@ -1391,6 +1394,7 @@ impl PhysicsWorld {
             Vehicle {
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
                 brake_heat: Default::default(),
+                parking_tires: Default::default(),
                 windup: Default::default(),
                 tires: Default::default(),
                 delivery_pallet: false,
@@ -1612,6 +1616,7 @@ impl PhysicsWorld {
         vehicle.ram.cancel();
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
+        vehicle.parking_tires = Default::default();
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.
         if previous.pickup.is_some() != config.pickup.is_some() { vehicle.brake_heat = Default::default(); }

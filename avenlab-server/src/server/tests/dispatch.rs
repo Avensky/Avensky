@@ -5,6 +5,8 @@ use super::*;
 use crate::{physics::SIMULATION_DT, tow_yard::PICKUP};
 use rapier3d::prelude::*;
 
+mod flatbed_trip;
+
 async fn fixture() -> (Server, String, String, usize) {
     let mut s = server(2, 6);
     s.accounts = Some(AccountAccess::default());

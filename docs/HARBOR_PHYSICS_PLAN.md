@@ -303,6 +303,16 @@ The local 60 Hz driving test starts at 3.5 m/s, uses the same full steering inpu
 
 On a continuous 4H turn through a five-metre dirt strip, the Sierra gave a warning on the first paved section, cleared it on dirt and warned again on the far pavement. This fixture uses authored surface tags on a test course. Live controller and phone drives on Harbor Loop remain open.
 
+With the same 0.82 steering command, the Sierra crossed both surface boundaries in all four ranges. The normalized binding level stayed at zero in 2H and Auto. In 4H and 4L it reached 1.00 on the first paved section, fell to zero on dirt and crossed the warning threshold again on the second paved section.
+
+The Chromium audit replays those 4H warning transitions from the Rust motion capture through the game's driver notices. It exercises simultaneous steering and pedal touch at 390 × 844 and 844 × 390, and an emulated standard gamepad at 1280 × 720. Releasing either input method returns all four packed driving inputs to zero. The cockpit check also selects Park and latches the separate parking cable. A native select in the cockpit previously took the D-pad away from the panel. The regression traverses the interface-theme selector on its way to Park. A second capture takes its brake warning, position and speed from the mountain run during turn-in, at the parked stop and after cooling. The same browser controls exercise notice dismissal, persistent CAR status and rearming. With frontend dependencies, Playwright and Chromium installed, run these commands from the repository root.
+
+```sh
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml windup_motion_capture -- --ignored --nocapture > /tmp/sierra-windup.log
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml loaded_mountain_drive_and_second_gear -- --ignored --nocapture > /tmp/sierra-mountain.log
+node frontend/scripts/audit-towing-controls.mjs /tmp/sierra-windup.log /tmp/sierra-mountain.log
+```
+
 ```sh
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup selectable_trail_drive transfer_case_is_bound harbor_trail_reads_split --nocapture
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- windup_motion_capture --ignored --nocapture
@@ -384,9 +394,46 @@ Reproduce the extended replay with the command below. The normal server suite al
 cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
 ```
 
+### Moving Sierra on banks and oblique crests
+
+The server placed a settled Sierra and its 1,770 kg recovery flatbed on the entry pavement, gave both the same forward speed once, and released the service and parking brakes. Both bodies then moved freely. The lifted runs used the garage's +20 mm setting.
+
+At 11 m/s on a 12° paved cross-slope in either direction, the coupled rig traveled 26.85 m forward and slid 0.13 m downhill in 2.5 s at both ride heights. All eight tires carried load. Even the lightest truck tire carried 4.83 kN stock and 4.76 kN lifted. At 20° both traveled 26.75 m and slid 0.17 m. The lightest truck tire carried 3.53 kN stock and 3.43 kN lifted.
+
+| Bank at 11 m/s | Stock tow, downhill slide | Lifted tow, downhill slide | Outcome within 2.5 s |
+| --- | ---: | ---: | --- |
+| 32° | 0.66 m | 0.67 m | The flatbed shell touched the pavement in both runs. Both stayed upright. |
+| 34° | 1.20 m | 1.29 m | Each deck shell touched for 42 of 150 ticks. Peak body lean relative to the road was 59.5° stock and 60.8° lifted. |
+| 40° | 2.27 m | 2.18 m | Both decks rolled past 90° before their trucks. Distances end at rollover. |
+| 44° | 3.58 m | 3.26 m | Both decks rolled first. |
+
+The unhitched empty, 600 kg pallet and lifted-pallet Sierras all stayed upright at 40° and 44°. At 44°, the empty truck slid 3.62 m with four tires supporting throughout. The stock and lifted pallet trucks slid 3.95 m and 4.02 m, with at least one truck tire unloaded for 127 and 136 of the 150 ticks, respectively. These bank angles and approach speeds describe the sampled pavement.
+
+The crest joined an 8% climb to an 8% descent. Each setup approached from both 25° left and 25° right of the direction straight up the grade. The table rounds the paired runs. A truck tire counted as unloaded below 100 N or with no contact. A deck tire counted as unloaded when it supplied zero suspension force.
+
+| Sierra | Entry speed | Ticks with any truck tire unloaded | Ticks with all truck tires unloaded | Ticks with any deck tire unloaded | Vertical hitch load on truck, min to max | Mean hitch load during recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock | 11 m/s | 30 | 0 | 15 | −0.54 to +3.02 kN | +2.25 kN |
+| Lifted | 11 m/s | 30 | 0 | 15 | −0.52 to +3.03 kN | +2.27 kN |
+| Stock | 18 m/s | 40 | 15 | 30 | −1.92 to +4.48 kN | +2.27 kN |
+| Lifted | 18 m/s | 40 | 15 | 30 | −1.90 to +4.26 kN | +2.30 kN |
+
+Positive hitch force pushes down on the truck. The fixture derives the force from the change in the flatbed's vertical momentum over each 60 Hz tick, subtracting gravity and the four tire impulses across both 120 Hz suspension substeps. A shell contact invalidates this calculation, so the steep-bank runs report contact and rollover separately. On level pavement the force was +2.155 kN stock and +2.174 kN lifted. The test independently checks it against the increase in total truck tire support after coupling.
+
+Recovery required 18 consecutive ticks with all eight tires supporting and both angular speeds below 0.18 rad/s. At 11 m/s the deck completed that hold 6.63 m beyond the summit. At 18 m/s both trucks lost all four supporting tires for 0.25 s and their decks completed the hold 12.72–12.73 m beyond the summit.
+
+```sh
+cargo test --locked --manifest-path avenlab-server/Cargo.toml rough_tow_tests -- --include-ignored --nocapture --test-threads=1
+```
+
+### Loaded downhill turns
+
+The server replay compares cold and severely faded brakes on the same 45 m radius bend, in both directions, with the loaded flatbed on a 16% downhill grade. At a 10 m/s approach, all truck tires remained loaded and all trailer tires retained contact. The largest centerline error was 0.44 m. After the driver applied full service braking, the coupled rig stopped in 12.79 m cold and 35.32 m hot. The hot rig was also moving faster when full braking began (11.58 versus 10.48 m/s). These results include the effect of the approach as well as brake fade.
+
+At an 18 m/s approach the cold rig stopped in 24.84 m. The severely faded rig took about 66–69 m and left the intended curve by about 36–38 m across the runs. Both directions briefly unloaded all four truck tires. A second replay keeps one rig coupled through a 2.7 km descent, braking on the straight, a gentler 80 m radius bend and a parked stop. In automatic Drive the pickup finished the straight in fifth gear at 18.21 m/s with truck and trailer brakes at 379°C and 425°C. The driver needed 72.18 m of straight-line braking to enter the bend at 8.98 m/s. The rig turned about 37°, stopped within 0.42 m of the reference path and kept the hitch within 7.2°. In manual second the rig approached more slowly at 15.17 m/s. Both brake sets were at 25°C. It slowed to 8.95 m/s in 19.25 m on the straight, then stopped in 11.30 m after full pedal in the bend, compared with 32.41 m in Drive. At the stop the automatic run sends a Park selector command, releases the separate cable and service pedal, and tracks each body's largest displacement until the hot-brake warning clears. An earlier run rolled 74.25 m during 334.4 s of cooling. Park now holds locked tire contacts relative to the road, within the available grip. Selecting Neutral releases that hold when the separate cable is off. During about 337 s of cooling, the cab moved at most 2.7 cm and the deck 1.7 cm. A separate road platform moved 3.49 m sideways while the parked rig shifted 3.8 cm relative to its surface. On the first frame with the warning clear, the truck brakes were at 150.6°C and the flatbed brakes at 165.0°C rounded. The acceptance limit is 1 m for each body over the entire parked interval. The test also replays the hot bend, parked warning and cooled state through the browser controls. The [towing replays](../.github/workflows/towing-replay.yml) print the approach speeds, temperatures, path error, stopping distance and cooling time for each revision.
+
 ### Next truck milestones
 
-1. Repeat the bank test while moving and with the brakes released. Check oblique crests, lifted towing and hitch loads on uneven ground.
-2. Review the existing mixed-surface windup replay on controller and phone, including steering effort on pavement.
-3. Drive the loaded Sierra on a mountain route on controller and phone. Check the warning during braking into a bend, pedal feel and recovery after parking. Validate any future active trailer-sway or yaw assist separately.
-4. Test full-course articulated towing and reconnect on two devices. Extend transport to boats and consent-based recovery of another driver's vehicle only after validating ownership and release.
+1. Play the Harbor delivery on two physical devices. Have the observing driver watch the rig from within rendering range during the reconnect, docking maneuver and release. The automated delivery already checks the full route, replicated trailer pose and single 215 AVB payout.
+2. Play the mixed-surface turns and the mountain descent on a phone and a physical controller. Review steering and pedal feel, touch reach while turning, and whether the notices are easy to read under braking. The browser audit covers input transmission and warning transitions with emulated devices.
+3. Before extending the flatbed to another player's actual vehicle, verify consent, ownership, release and reconnect for both participants. Boat hauling and active trailer-sway intervention remain follow-on work.
