@@ -690,7 +690,13 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await act(async () => telemetry.setState({data:hotBrakes}));
       assert.equal(reading('Service brakes'),'Hot','a parked driver can monitor cooling with the engine off');
       assert.match(document.body.textContent,/Pull over to cool/);
-      await act(async () => telemetry.setState({data:{...hotBrakes,signal:'stale'}}));
+      assert.equal(reading('Trailer sway control'), undefined);
+      assert.equal(ResourceFlags.TRAILER_SWAY_BRAKING, 1 << 11);
+      const swayBraking = {...hotBrakes, engineOn:true, resourceMask:hotBrakes.resourceMask | ResourceFlags.TRAILER_SWAY_BRAKING};
+      await act(async () => telemetry.setState({data:swayBraking}));
+      assert.equal(reading('Trailer sway control'), 'Braking');
+      await act(async () => telemetry.setState({data:{...swayBraking,signal:'stale'}}));
+      assert.equal(reading('Trailer sway control'), undefined);
       assert.equal(reading('Service brakes'), undefined,'stale readings cannot warn about the current vehicle');
       await act(async () => telemetry.setState({data}));
       assert.equal(reading('Service brakes'), undefined);

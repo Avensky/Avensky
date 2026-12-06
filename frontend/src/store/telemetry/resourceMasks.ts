@@ -11,4 +11,5 @@ export const ResourceFlags = {
   CAN_CHANGE_HERO: 1 << 8,
   DRIVELINE_BIND: 1 << 9,
   BRAKES_HOT: 1 << 10,
+  TRAILER_SWAY_BRAKING: 1 << 11,
 } as const;

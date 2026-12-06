@@ -164,17 +164,28 @@ try {
     await release();
     await capture('release', [0, 0, 0]);
 
+    const swayCard = page.locator('.cockpit-car-status dl > div').filter({
+      has: page.getByText('Trailer sway control', { exact: true }),
+    });
+    assert.equal(await swayCard.count(), 0);
+    await snapshot({ swayBraking: true });
+    await swayCard.getByText('Braking', { exact: true }).waitFor();
+    assert.equal(await page.locator('.combat-notice-line').count(), 0,
+      'sway control belongs in CAR without a driving popup');
+
     await press(false, false);
     await capture('brake into opposite turn', [0, -1, controller ? 0.65 : 1]);
-    await snapshot({ hot: true, thermal: thermal.bend });
+    await snapshot({ hot: true, thermal: thermal.bend, swayBraking: true });
     const line = warning('Brakes hot');
     await line.waitFor();
     assert.equal(await line.getAttribute('data-channel'), 'system');
     const status = page.getByText('Service brakes', { exact: true });
     await status.waitFor();
+    assert.ok(await swayCard.isVisible(), 'hot brakes and sway braking can be shown together');
     await release();
     await capture('parked', [0, 0, 0]);
     await snapshot({ hot: true, thermal: thermal.parked });
+    await swayCard.waitFor({ state: 'detached' });
     await clear();
     await snapshot({ hot: true, thermal: thermal.parked });
     assert.equal(await line.count(), 0, 'continuous heat should not repeat a dismissed notice');
