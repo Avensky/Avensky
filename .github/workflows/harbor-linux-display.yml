@@ -7,11 +7,16 @@ on:
         description: Include two experimental software-compositor runs and record any lost original gauges
         type: boolean
         default: false
+      windshield_baseline:
+        description: Baseline commit SHA for four dry-windshield replays (leave empty for six display replays)
+        required: false
+        type: string
   pull_request:
     paths:
       - '.github/workflows/harbor-linux-display.yml'
       - 'frontend/scripts/harbor-linux-*.mjs'
       - 'frontend/tests/harbor-linux-*.test.mjs'
+      - 'frontend/src/effects/DriverWindshield.tsx'
 
 permissions:
   contents: read
@@ -79,10 +84,29 @@ jobs:
           "$binary" --version
           printf 'CHROMIUM=%s\nPLAYWRIGHT=%s\n' "$binary" "$playwright" >> "$GITHUB_ENV"
 
+      - name: Select the immutable windshield baseline when the game effect changes
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MANUAL_BASE: ${{ inputs.windshield_baseline }}
+        run: |
+          ref=${PR_BASE:-$MANUAL_BASE}
+          if [[ -n "$ref" ]]; then
+            [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$ref"
+            if git diff --quiet "$ref" "$AUDIT_HEAD" -- frontend/src/effects/DriverWindshield.tsx; then
+              test -z "$MANUAL_BASE"
+            else
+              status=$?
+              if [[ "$status" != 1 ]]; then exit "$status"; fi
+              echo "WINDSHIELD_BASE=$ref" >> "$GITHUB_ENV"
+            fi
+          fi
+
       - name: Test display qualification
         run: node --test frontend/tests/harbor-linux-*.test.mjs
 
       - name: Check the X server and mapped Chromium window before the replay
+        if: env.WINDSHIELD_BASE == ''
         continue-on-error: true
         run: |
           xvfb-run -a -s "$XVFB_ARGS" bash -ec '
@@ -107,29 +131,55 @@ jobs:
           } finally { await server.close(); }
           NODE
 
-      - name: Run the selected display trials against the same verified build
+      - name: Run fresh browsers against the verified game builds
         run: |
           root="$RUNNER_TEMP/harbor-linux-display"
           runner=(
-            node frontend/scripts/audit-world-entry.mjs --verify-production-ref "$AUDIT_HEAD" --road-models
+            node frontend/scripts/audit-world-entry.mjs --road-models
             --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb
             --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb
           )
-          "${runner[@]}" --build-only --output "$root/build"
-          result=0
+          "${runner[@]}" --build-only --verify-production-ref "$AUDIT_HEAD" --output "$root/candidate"
           read -ra arms <<< "$DISPLAY_ARMS"
+          baseline="$RUNNER_TEMP/harbor-windshield-baseline"
+          if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+            arms=(baseline-1 candidate-1 candidate-2 baseline-2)
+            git diff --exit-code "$WINDSHIELD_BASE" "$AUDIT_HEAD" -- frontend/package.json frontend/package-lock.json
+            git worktree add --detach "$baseline" "$WINDSHIELD_BASE"
+            # Build and run the same observer on each immutable game revision.
+            harness=(frontend/scripts frontend/previews/world-entry-audit.{tsx,html})
+            git -C "$baseline" restore --source="$AUDIT_HEAD" --staged --worktree -- "${harness[@]}"
+            git -C "$baseline" diff --exit-code "$AUDIT_HEAD" -- "${harness[@]}"
+            git -C "$baseline" diff --exit-code "$WINDSHIELD_BASE" -- frontend/src
+            ln -s "$PWD/frontend/node_modules" "$baseline/frontend/node_modules"
+            IFS=, read -ra files <<< "$(git config --global --get lfs.fetchinclude)"
+            for asset in "${files[@]}"; do
+              test "$(git rev-parse "$WINDSHIELD_BASE:$asset")" = "$(git rev-parse "$AUDIT_HEAD:$asset")"
+              cp -f "$asset" "$baseline/$asset"
+            done
+            (cd "$baseline" && "${runner[@]}" --build-only --verify-production-ref "$WINDSHIELD_BASE" --output "$root/baseline")
+          fi
+          result=0
           for arm in "${arms[@]}"; do
             mode=${arm%-*}
+            version=candidate
+            game_ref="$AUDIT_HEAD"
+            checkout="$PWD"
+            if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+              version=$mode
+              mode=headless
+              if [[ "$version" == baseline ]]; then checkout="$baseline"; game_ref="$WINDSHIELD_BASE"; fi
+            fi
             output="$root/runs/$arm"
             mkdir -p "$output"
-            cp -al "$root/build"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
+            cp -al "$root/$version"/{web,build-sources.json,build-output.json,build-provenance.json} "$output/"
             display=(env -u DISPLAY -u WAYLAND_DISPLAY)
             if [[ "$mode" == x11 ]]; then display=(env -u WAYLAND_DISPLAY xvfb-run -a -s "$XVFB_ARGS"); fi
             echo "::group::Harbor respawn $arm"
-            timeout -k 30s 9m "${display[@]}" "${runner[@]}" --reuse-build --output "$output" \
+            (cd "$checkout" && timeout -k 30s 9m "${display[@]}" "${runner[@]}" --reuse-build --verify-production-ref "$game_ref" --output "$output" \
               --playwright-module "$PLAYWRIGHT/index.mjs" --chromium "$CHROMIUM" --gpu-backend swiftshader --linux-display "$mode" \
               --death-audit --cold-recovery-only --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
-              --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --dpr 0.5 --asset-delay 1800 --no-screenshots || result=1
+              --original-hud-respawn --respawn-swap-trace --respawn-gl-calls --dpr 0.5 --asset-delay 1800 --no-screenshots) || result=1
             echo "::endgroup::"
           done
           exit "$result"
@@ -140,22 +190,46 @@ jobs:
           root="$RUNNER_TEMP/harbor-linux-display"
           mkdir -p "$root"
           result=0
-          read -ra arms <<< "$DISPLAY_ARMS"
-          for arm in "${arms[@]}"; do
-            # Code 2 preserves a measured HUD loss. Only the comparison can accept this
-            # experimental outcome after verifying all four controls and both software runs.
-            node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
-              if [[ "$?" != 2 ]]; then result=1; fi
-            }
-          done
-          node frontend/scripts/harbor-linux-display.mjs "$DISPLAY_COMPARISON" "$root" "$AUDIT_HEAD" || result=1
+          if [[ -n "${WINDSHIELD_BASE:-}" ]]; then
+            for arm in baseline-1 candidate-1 candidate-2 baseline-2; do
+              ref="$AUDIT_HEAD"
+              if [[ "$arm" == baseline-* ]]; then ref="$WINDSHIELD_BASE"; fi
+              node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$ref" headless || result=1
+            done
+            node frontend/scripts/harbor-linux-windshield.mjs "$root" "$WINDSHIELD_BASE" "$AUDIT_HEAD" || result=1
+          else
+            read -ra arms <<< "$DISPLAY_ARMS"
+            for arm in "${arms[@]}"; do
+              # Code 2 preserves a measured HUD loss. Only the comparison can accept this
+              # experimental outcome after verifying all four controls and both software runs.
+              node frontend/scripts/harbor-linux-display.mjs receipt "$root/runs/$arm" "$root/$arm.json" "$AUDIT_HEAD" "${arm%-*}" || {
+                if [[ "$?" != 2 ]]; then result=1; fi
+              }
+            done
+            node frontend/scripts/harbor-linux-display.mjs "$DISPLAY_COMPARISON" "$root" "$AUDIT_HEAD" || result=1
+          fi
+          exit "$result"
+
+      - name: Verify physical wipers and real windshield pixels on the candidate
+        if: ${{ !cancelled() && env.WINDSHIELD_BASE != '' }}
+        run: |
+          root="$RUNNER_TEMP/harbor-linux-display"
+          result=0
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES="$(dirname "$PLAYWRIGHT")" node frontend/scripts/audit-cockpit-runtime.mjs \
+            --brz frontend/public/models/vehicles/land/sports-cars/brz/model.glb \
+            --hero frontend/public/models/characters/villagers/villager-female/villager-female.portrait.glb \
+            --windshield --chromium "$CHROMIUM" --output "$root/cockpit" || result=1
+          if [[ -f "$root/cockpit/report.json" ]]; then
+            jq --arg head "$AUDIT_HEAD" --argjson exitCode "$result" \
+              '{head:$head, exitCode:$exitCode, source, windshield, errors}' "$root/cockpit/report.json" > "$root/windshield-visual.json"
+          fi
           exit "$result"
 
       - name: Preserve only compact display receipts and comparison
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: harbor-linux-display-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
+          name: ${{ env.WINDSHIELD_BASE && 'harbor-linux-windshield' || 'harbor-linux-display' }}-${{ env.AUDIT_HEAD }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/harbor-linux-display/headless-1.json
             ${{ runner.temp }}/harbor-linux-display/x11-1.json
@@ -163,5 +237,10 @@ jobs:
             ${{ runner.temp }}/harbor-linux-display/software-2.json
             ${{ runner.temp }}/harbor-linux-display/x11-2.json
             ${{ runner.temp }}/harbor-linux-display/headless-2.json
+            ${{ runner.temp }}/harbor-linux-display/baseline-1.json
+            ${{ runner.temp }}/harbor-linux-display/candidate-1.json
+            ${{ runner.temp }}/harbor-linux-display/candidate-2.json
+            ${{ runner.temp }}/harbor-linux-display/baseline-2.json
+            ${{ runner.temp }}/harbor-linux-display/windshield-visual.json
             ${{ runner.temp }}/harbor-linux-display/comparison.json
           if-no-files-found: warn
