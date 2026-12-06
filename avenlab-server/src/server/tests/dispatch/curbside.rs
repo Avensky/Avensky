@@ -105,6 +105,13 @@ fn all_waiting_and_exit_rows_have_walkable_ground_and_clearance() {
                 check_walk_line(&physics, corner.into(), corner.into());
             }
         }
+        // Every supported party occupies a subsegment of this same strip.
+        // Probe its full length once and verify every endpoint lies inside.
+        let first = Vector::from(stop.feet(0, 6));
+        let last = Vector::from(stop.exit(5, 6));
+        let axis = (last - first).normalize();
+        let length = (last - first).norm();
+        check_walk_line(&physics, first.into(), last.into());
         for count in 1..=6 {
             for member in 0..count {
                 let start = stop.feet(member, count);
@@ -118,7 +125,11 @@ fn all_waiting_and_exit_rows_have_walkable_ground_and_clearance() {
                         stop.name
                     );
                 }
-                check_walk_line(&physics, start, exit);
+                for point in [start, exit].map(Vector::from) {
+                    let distance = (point - first).dot(&axis);
+                    assert!((-0.01..=length + 0.01).contains(&distance));
+                    assert!((point - (first + distance * axis)).norm() < 0.01);
+                }
                 if member > 0 {
                     let previous = Vector::from(stop.feet(member - 1, count));
                     assert!((Vector::from(start) - previous).norm() >= 1.);
@@ -260,6 +271,21 @@ async fn a_blocked_curb_or_moving_driver_cannot_board_the_group() {
     assert_eq!(stopped["rideshare"]["active"]["seats"], json!([]));
     assert_eq!(stopped["rideshare_cars"], json!([]));
     assert_eq!(party(&stopped, appearance).unwrap()["phase"], "reserved");
+    s.handle(&driver, pickup.clone()).await.unwrap();
+    park(&s, &blocker, stop.feet(0, 1), along).await;
+    {
+        let runtime = s.runtime(&driver).await.unwrap();
+        let mut room = runtime.lock().await;
+        for _ in 0..32 {
+            room.tick(0.);
+        }
+    }
+    let interrupted = s.handle(&driver, cmd(world, "status", "")).await.unwrap();
+    assert_eq!(party(&interrupted, appearance).unwrap()["phase"], "reserved");
+    assert_eq!(interrupted["rideshare"]["active"]["id"], ticket);
+    assert_eq!(interrupted["rideshare"]["active"]["can_pickup"], false);
+    assert_eq!(interrupted["rideshare_cars"], json!([]));
+    park(&s, &blocker, STOPS[1].vehicle, along).await;
     s.handle(&driver, pickup).await.unwrap();
     advance_clock(&s, &driver, 5).await;
     let onboard = s.handle(&blocker, cmd(world, "status", "")).await.unwrap();
