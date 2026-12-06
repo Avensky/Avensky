@@ -48,8 +48,8 @@ export function GeographicGenerator({create}:{create:(result:Result)=>void}){
   };
   const load=async(data:File)=>{
     const revision=++request.current;
-    if(data.size>256*1024){fail("Choose a GeoJSON file up to 256 KiB.");return;}
     edit("");fail("");change({source:""});
+    if(data.size>256*1024){fail("Choose a GeoJSON file up to 256 KiB.");return;}
     try{
       const raw=await data.text();
       if(revision===request.current){edit(raw);change({source:raw});fail("");}

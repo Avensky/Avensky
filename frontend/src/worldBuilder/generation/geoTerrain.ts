@@ -16,6 +16,11 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
   const changes:{start:number;end:number;grade:number}[]=[];
   const stations=[west];
   if(relief!=="Flat"){
+    // A single wide block has no middle junction. Give its valley a
+    // landing at the midpoint so the road descends and climbs back out.
+    if(relief==="Valley" && new Set(xs).size===2 && xs.at(-1)!-xs[0]>=64){
+      xs.splice(xs.indexOf(xs.at(-1)!),0,(xs[0]+xs.at(-1)!)/2);
+    }
     for(let i=1;i<xs.length;i++){
       const start=xs[i-1]+10,end=xs[i]-10;
       if(end-start<12)continue;
@@ -38,6 +43,8 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
     const a=cuts.at(-1)!,n=Math.ceil((x-a)/460);
     for(let i=1;i<=n;i++)cuts.push(a+(x-a)*i/n);
   }
+  const ridgeRise=(i:number,z:number)=>Math.sin(Math.PI*i/9)*
+    (.8+.2*Math.sin(z*.037+i)+.26*Math.cos(z*.026-i*.5))*(relief==="Hills"?53:34);
   const items:LayoutObject[]=[], strips=Math.ceil((south-north)/400);
   for(let j=0;j<strips;j++){
     const lo=north+(south-north)*j/strips,hi=north+(south-north)*(j+1)/strips;
@@ -56,7 +63,10 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
         const border=side>0?hi:lo;
         const rows=Array.from({length:9},(_,j)=>{
           const t=j/8,v=border+side*t*220;
-          return cuts.map((x):V3=>[x,deck(x,v)+(relief==="Flat"?0:1)*t*(17+9*Math.sin(x*.037+side*t*5)+8*Math.cos(x*.063-t)),v]);
+          const line=cuts.map((x):V3=>[x,deck(x,v)+(relief==="Flat"?0:1)*t*(17+9*Math.sin(x*.037+side*t*5)+8*Math.cos(x*.063-t)),v]);
+          const y=line.at(-1)![1];
+          if(relief!=="Flat")for(let i=1;i<=9;i++)line.push([east+i*16,y+ridgeRise(i,v),v]);
+          return line;
         });
         const yard=terrainPatch("geo-garden-"+side,"Coastal park",side>0?rows:rows.reverse(),"#69824c","terrain-grid","grass");
         items.push(yard);
@@ -91,8 +101,7 @@ export function districtTerrain(graph:StreetGraph,relief:Relief,bay:boolean){
       const rows=Array.from({length:19},(_,r)=>{
         const z=lo+(hi-lo)*r/18;
         return Array.from({length:10},(_,i):V3=>{
-          const rise=Math.sin(Math.PI*i/9)*(.8+.2*Math.sin(z*.037+i)+.26*Math.cos(z*.026-i*.5));
-          return [east+i*16,deck(east,z)+rise*(relief==="Hills"?53:34),z];
+          return [east+i*16,deck(east,z)+ridgeRise(i,z),z];
         });
       });
       const hill=terrainPatch("geo-ridge-"+j,"Eastern ridgeline",rows,"#707c4d","terrain-grid","grass");

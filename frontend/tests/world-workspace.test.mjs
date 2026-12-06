@@ -479,7 +479,11 @@ test("the world workspace keeps navigation, edits and draft decisions in their a
         Object.defineProperty(picker,"files",{configurable:true,value:[file]});
         picker.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
       });
+      await chooseFile(new Blob([JSON.stringify(source)]));
+      assert.ok(document.querySelector(".ww-route-summary"));
       await chooseFile({size:270000});
+      assert.equal(document.querySelector(".ww-route textarea").value,"");
+      assert.equal(document.querySelector(".ww-route-summary"),null);
       assert.match(document.querySelector(".ww-route-error").textContent,/256 KiB/);
       await chooseFile(new Blob([JSON.stringify(source)]));
       await click(named("Create separate project"));

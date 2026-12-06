@@ -73,3 +73,17 @@ test("external GeoJSON uses its own skewed streets, names, and lots without the 
   assert.equal(long.lots,0);assert.ok(long.distance>700);
   validate(long);
 });
+
+test("short graded imports leave room for both starts and a wide single block can descend into a valley",()=>{
+  const street=coordinates=>JSON.stringify({type:"FeatureCollection",features:[
+    {type:"Feature",properties:{},geometry:{type:"LineString",coordinates}}
+  ]});
+  const tiny=street([[0,0],[.000405,0]]);
+  validate(geographicDistrict({...geoDefault,source:tiny}));
+  const square=street([[0,0],[.002,0],[.002,.002],[0,.002],[0,0]]);
+  const valley=geographicDistrict({...geoDefault,relief:"Valley",source:square});
+  const {junctions}=validate(valley);
+  assert.ok(valley.rise>2);
+  assert.ok(Math.min(...junctions.map(p=>p.y)) < -2);
+  assert.ok(Math.max(...junctions.map(p=>p.y)) < .01);
+});

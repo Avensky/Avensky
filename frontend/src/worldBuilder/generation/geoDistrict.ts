@@ -67,13 +67,25 @@ export function geographicDistrict(recipe:GeoRecipe=geoDefault){
   const starts=pilot?lanes.filter(l=>boulevard.has(l.road)):lanes;
   const lane=starts.reduce((best,l)=>l.length>best.length?l:best);
   const reverse=lanes.find(l=>l.road===lane.road && l.from===lane.to && l.to===lane.from)!;
+  const red=spawn(lane,"red");
+  let blue=spawn(reverse,"blue");
+  const clearance=({position:[x,,z]}:typeof blue)=>Math.hypot(x-red.position[0],z-red.position[2]);
+  if(clearance(blue)<=6.1){
+    // A short graded street may be split into several small slabs. Use
+    // another lane along the street instead of overlapping the first car.
+    for(const l of lanes){
+      const candidate=spawn(l,"blue");
+      if(clearance(candidate)>clearance(blue))blue=candidate;
+    }
+    if(clearance(blue)<=6.1)throw Error("Too little space for two starts. Choose Flat or import a longer street.");
+  }
   const title=pilot?"San Diego · Depot Quarter":"Imported district";
   const layout=parseLayout({...emptyLayout(COASTAL_MAP_ID),title,ground:false,repeat:false,objects,groups,
-    spawns:[spawn(lane,"red"),spawn(reverse,"blue")]});
+    spawns:[red,blue]});
   const description=[pilot?"San Diego inspired":"GeoJSON",graph.origin.map(n=>n.toFixed(6)).join(", "),
     Math.round(scale*100)+"%",relief,fill?"Mix "+seed:"Streets only"].join(" · ");
   const budget=checkLiveDistrict(layout,description);
-  const elevations=graph.nodes.map(([x,z])=>terrain.height(x,z));
+  const elevations=[...graph.nodes.map(([x,z])=>terrain.height(x,z)),...terrain.stations.map(x=>terrain.height(x,0))];
   const rise=Math.max(...elevations)-Math.min(...elevations);
   return {layout,graph,budget,description,distance,rise,lots,lanes:lanes.length};
 }
