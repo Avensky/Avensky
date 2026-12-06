@@ -1,5 +1,23 @@
 # World Builder audit — grow one connected district at a time
 
+## Geographic District
+
+Open **Generate → Geographic District**. **San Diego** starts with an original four-block sketch of the western edge of downtown. **Create separate project** saves the street network, sidewalks, terrain and individual block districts for editing. The old project stays intact. Team starts face opposite directions along West Broadway.
+
+The [Kettner and Broadway transit stops](https://www.san.org/before-you-go-travel-tips/public-transportation/), the [depot’s twin tiled towers](https://www.greatamericanstations.org/stations/san-diego-ca-san/) and the [former downtown gallery](https://mcasd.org/about/viewpoints/letter-to-the-community-11-22) informed the layout. Twin Dome Depot, Pacific Crown, Harbor Art Museum and Mariner’s Square are original game landmarks. The bay is closer to Pacific Highway, West C continues across the rail yard and all streets carry two-way traffic. Coordinates and relief are illustrative. No imagery or GIS download is bundled.
+
+- **Street spacing** shortens centerline distances to 65%, 80% or 95% before building roads. The clear width stays 9 m. Hills climb east and Valley drops toward the middle where spacing permits. Both use level junctions and a 4.5% grade ceiling. Closely spaced junctions can leave a flat section.
+- **Fill blocks** finds enclosed street polygons, reserves access around all roads and places landmarks before shops, other buildings, trees and lights. A short or narrow block may stay empty. Switch mixes to vary the ordinary frontage. **Streets only** leaves room for hand placement. Rebuilding generates a new project and never replays changes over manual edits.
+- **Average km/h including stops** changes the planning estimate only. The preview reports total road length separately from shortest street distance between opposite extremes on the longer axis. At 30 km/h including stops a 40-minute city journey takes 20 km of connected route. This is a target for linking future districts. It does not add traffic, simulate delays or stretch these four blocks.
+
+### Import a neighborhood
+
+In **Import GeoJSON**, choose a local file or paste a FeatureCollection and choose **Preview streets**. Use connected LineString or MultiLineString features with 2D WGS84 longitude and latitude. Include a street name in the name or ROADNAME property. Crop, simplify and remove private, unbuilt or non-driving segments before importing. The [San Diego roads catalog](https://data.sandiego.gov/datasets/gis-roads-all/) includes those classes. Check the source license before sharing a derived project.
+
+The browser projects points into local metres, snaps nodes within a source metre, splits at crossings and deduplicates segments. The first importer assumes surface streets throughout. It rejects marked bridges, tunnels and nonzero layers. Omitted levels would produce intersections. One-way restrictions, source heights, imagery, traffic signals and building footprints are outside this importer. No remote URLs are fetched. The project stores generated pieces and an origin and profile summary. Keep the original GeoJSON for another import.
+
+Inputs are bounded at 256 KiB, 512 positions, 96 resulting street segments and 1 km per axis after compression. Keep 12 m between junctions. The editor validates the resulting piece and live message budgets before creation. The same checks now cover Water Crossings. When necessary, the largest Wooded preset omits distant generated ridge pines.
+
 ## Water Crossings
 
 Open **Generate → Water Crossings** and choose a starting road. The generator saves a separate Coastal District project with a 64 m channel and three linked roads. The diagram exaggerates elevation. Rebuild after changing the design dimensions. Moving individual pieces by hand does not recalculate the crossing.

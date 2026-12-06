@@ -89,7 +89,7 @@ export function skylineParts(o:LayoutObject) {
   return proxy.parts;
 }
 
-function shop(id:string,x:number,z:number,side:number,width:number,seed:number) {
+export function shop(id:string,x:number,z:number,side:number,width:number,seed:number) {
   let hash=seed>>>0;
   for(const c of id) hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
   const style=shopStyles[(hash>>>24)%4];

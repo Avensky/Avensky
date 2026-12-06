@@ -4,6 +4,8 @@ import { coastalTerrain } from "./coastalTerrain.ts";
 import { colliderBox } from "./excavation.ts";
 import { floorOverlap } from "./excavationProfile.ts";
 import { paintHighway } from "./lakeAster.ts";
+import { livePieceLimit } from "./landscapePlacement.ts";
+import { checkLiveDistrict } from "./liveDistrict.ts";
 
 import { crossingHills } from "./crossingHills.ts";
 import { crossingMarina } from "./crossingMarina.ts";
@@ -311,6 +313,25 @@ function waterfront(profile:Pick<Profile,"half"|"bed"|"floor">,style:Shoreline):
 
 const districtGroup=([id,name,items]:District)=>({id,name,kind:"district" as const,parentId:null,objectIds:items.map(o=>o.id)});
 
+// Only thin newly generated ridge pines, starting farthest from any approach.
+// Work before assigning group IDs so no removed trees leave dangling members.
+function fitRidges(districts:readonly District[],half:number,retained=0) {
+  const excess=districts.reduce((sum,[,,items])=>sum+items.length,retained)-livePieceLimit;
+  if(excess<=0)return;
+  const ridges=districts.find(([id])=>id==="headlands")?.[2];
+  if(!ridges)return;
+  const distance=({position:[x,,z]}:LayoutObject)=>
+    Math.min(half-Math.abs(x),Math.abs(x)-bank,Math.abs(z),Math.abs(Math.abs(z)-420));
+  const trees=ridges.filter(o=>o.piece==="scenic-pine" && !o.solid && !o.locked);
+  const omit=new Set(trees.sort((a,b)=>distance(b)-distance(a)).slice(0,excess));
+  ridges.splice(0,ridges.length,...ridges.filter(o=>!omit.has(o)));
+}
+
+function checkedCrossing(doc:WorldLayout) {
+  checkLiveDistrict(doc,"Drawbridge, ship channel and underwater tunnel");
+  return doc;
+}
+
 export function waterCrossings(recipe:CrossingRecipe=crossingDefault) {
   const p=crossingProfile(recipe);
   const districts=[
@@ -321,9 +342,10 @@ export function waterCrossings(recipe:CrossingRecipe=crossingDefault) {
     const side=i?1:-1;
     return {id:"spawn-"+team+"-1",team,position:[side*(recipe.start==="Lift"?145:p.half-28),0,zFor[recipe.start]-side*2.25],yaw:-side*90};
   });
-  return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Water Crossings · "+recipe.depth+" m",repeat:false,ground:false,spawns,
+  fitRidges(districts,p.half);
+  return checkedCrossing(parseLayout({...emptyLayout(COASTAL_MAP_ID),title:"Water Crossings · "+recipe.depth+" m",repeat:false,ground:false,spawns,
     objects:districts.flatMap(([, ,items])=>items),
-    groups:districts.map(districtGroup)});
+    groups:districts.map(districtGroup)}));
 }
 
 // The upgrade only owns the original bank group. Preserve names, start points,
@@ -361,8 +383,9 @@ export function landscapeCrossing(doc:WorldLayout,style:Shoreline) {
   if(style==="Marina" && links(profile).some(o=>!same(o,objects.get(o.id))))
     throw Error("The bank roads have edits. Create a separate project to connect Marina Drive.");
   const areas=waterfront(profile,style);
+  fitRidges(areas,half,doc.objects.length-owned.size);
   const groups:NonNullable<WorldLayout["groups"]>=areas.map(districtGroup);
   groups[0]={...group,objectIds:groups[0].objectIds};
-  return parseLayout({...doc,groups:doc.groups!.flatMap(g=>g.id==="shore"?groups:[g]),
-    objects:[...doc.objects.filter(o=>!owned.has(o.id)),...areas.flatMap(([, ,items])=>items)]});
+  return checkedCrossing(parseLayout({...doc,groups:doc.groups!.flatMap(g=>g.id==="shore"?groups:[g]),
+    objects:[...doc.objects.filter(o=>!owned.has(o.id)),...areas.flatMap(([, ,items])=>items)]}));
 }
