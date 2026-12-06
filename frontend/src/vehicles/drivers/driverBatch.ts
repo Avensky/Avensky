@@ -1,7 +1,7 @@
-import { Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type Matrix4 } from "three";
+import { Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type Matrix4, type BufferGeometry } from "three";
 import type { DriverAppearance } from "../../game/characters/driverAppearance";
 import { writeInstanceMatrix } from "../writeInstanceMatrix.ts";
-import { createDriverGeometries, DRIVER_PARTS, type DriverPart } from "./driverGeometry.ts";
+import { createDriverGeometries } from "./driverGeometry.ts";
 
 export type DriverPalette = ReturnType<typeof createDriverPalette>;
 export function createDriverPalette() {
@@ -19,33 +19,34 @@ export function updateDriverPalette(palette: DriverPalette, appearance: DriverAp
   palette.source = appearance;
 }
 
-/** At most eight draws across the room, independent of vehicle/wardrobe count.
- * Standard instance colors retain broad clothing colors without custom shaders. */
-export function createDriverBatch(capacity: number, pose: "driver" | "passenger" = "driver") {
-  const root = new Group();
-  root.name = `gameplay-${pose}-lod3`;
-  const geometry = createDriverGeometries(pose);
+/** Texture-free character parts share one material. Arms and legs can use two
+ * instances per person while a seated silhouette uses one of each part. */
+export function createCharacterBatch<P extends string>(geometry: Record<P, BufferGeometry>, capacity: number,
+  name: string, paired: readonly NoInfer<P>[] = []) {
+  const root = new Group(), parts = Object.keys(geometry) as P[];
+  root.name = name;
   const material = new MeshLambertMaterial({ color: 0xffffff });
   material.name = "gameplay-driver-flat-colors";
-  const batches = {} as Record<DriverPart, InstancedMesh>;
-  const counts = {} as Record<DriverPart, number>;
-  const matrixDirty = {} as Record<DriverPart, boolean>;
-  const colorDirty = {} as Record<DriverPart, boolean>;
-  for (const part of DRIVER_PARTS) {
-    const mesh = new InstancedMesh(geometry[part], material, capacity);
+  const batches = {} as Record<P, InstancedMesh>;
+  const counts = {} as Record<P, number>;
+  const matrixDirty = {} as Record<P, boolean>;
+  const colorDirty = {} as Record<P, boolean>;
+  for (const part of parts) {
+    const limit = paired.includes(part) ? capacity * 2 : capacity;
+    const mesh = new InstancedMesh(geometry[part], material, limit);
     mesh.name = `gameplay-driver-${part}`;
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage);
+    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(limit * 3), 3).setUsage(DynamicDrawUsage);
     // These occupants never participate in world picking, shadows, or collision.
     mesh.raycast = () => {};
     root.add(mesh);
     batches[part] = mesh;
   }
-  function write(part: DriverPart, matrix: Matrix4, color: Color) {
+  function write(part: P, matrix: Matrix4, color: Color) {
     const mesh = batches[part], index = counts[part]++;
-    if (index >= capacity) throw new RangeError("Driver batch capacity exceeded");
+    if (index >= mesh.instanceMatrix.count) throw new RangeError("Driver batch capacity exceeded");
     matrixDirty[part] = writeInstanceMatrix(mesh, index, matrix) || matrixDirty[part];
     const colors = mesh.instanceColor!.array, offset = index * 3;
     if (colors[offset] !== Math.fround(color.r) || colors[offset + 1] !== Math.fround(color.g) || colors[offset + 2] !== Math.fround(color.b)) {
@@ -58,17 +59,11 @@ export function createDriverBatch(capacity: number, pose: "driver" | "passenger"
     root,
     batches,
     begin() {
-      for (const part of DRIVER_PARTS) { counts[part] = 0; matrixDirty[part] = false; colorDirty[part] = false; }
+      for (const part of parts) { counts[part] = 0; matrixDirty[part] = false; colorDirty[part] = false; }
     },
-    add(matrix: Matrix4, appearance: DriverAppearance, palette: DriverPalette) {
-      write("skin", matrix, palette.skin);
-      write(appearance.body, matrix, palette.top);
-      write("bottom", matrix, palette.bottom);
-      if (appearance.hairStyle !== "none") write(appearance.hairStyle === "long" ? "longHair" : "shortHair", matrix, palette.hair);
-      if (appearance.headwear === "hat") write("hat", matrix, palette.hat);
-    },
+    write,
     end() {
-      for (const part of DRIVER_PARTS) {
+      for (const part of parts) {
         const mesh = batches[part];
         mesh.count = counts[part];
         mesh.visible = mesh.count > 0;
@@ -80,9 +75,24 @@ export function createDriverBatch(capacity: number, pose: "driver" | "passenger"
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
-      for (const part of DRIVER_PARTS) { batches[part].dispose(); geometry[part].dispose(); }
+      for (const part of parts) { batches[part].dispose(); geometry[part].dispose(); }
       material.dispose();
       root.clear();
+    },
+  };
+}
+
+/** At most eight draws across the room, independent of vehicle/wardrobe count. */
+export function createDriverBatch(capacity: number, pose: "driver" | "passenger" = "driver") {
+  const batch = createCharacterBatch(createDriverGeometries(pose), capacity, `gameplay-${pose}-lod3`);
+  return {
+    ...batch,
+    add(matrix: Matrix4, appearance: DriverAppearance, palette: DriverPalette) {
+      batch.write("skin", matrix, palette.skin);
+      batch.write(appearance.body, matrix, palette.top);
+      batch.write("bottom", matrix, palette.bottom);
+      if (appearance.hairStyle !== "none") batch.write(appearance.hairStyle === "long" ? "longHair" : "shortHair", matrix, palette.hair);
+      if (appearance.headwear === "hat") batch.write("hat", matrix, palette.hat);
     },
   };
 }

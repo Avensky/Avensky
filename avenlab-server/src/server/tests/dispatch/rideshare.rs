@@ -1,12 +1,14 @@
 //! Real shifts, observed wheel contacts, and a durable career payment.
 use super::*;
+use super::curbside::{advance_clock, party, survey_walk};
+use crate::server::rideshare::curb_stops::STOPS;
 
 #[tokio::test]
 async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
     let (s, p, owner, world) = fixture().await;
     let (peer, _, _) = client(&s, "Another driver").await;
     s.spawn(&peer, "harbor_loop", "brz").await.unwrap();
-    park(&s, &p, [-330., 0., -270.], std::f32::consts::FRAC_PI_2).await;
+    park(&s, &p, STOPS[0].vehicle, std::f32::consts::FRAC_PI_2).await;
     let shift = s.handle(&p, cmd(world, "rideshare_start", "")).await.unwrap();
     let shift = &shift["rideshare"];
     assert_eq!(shift["on_shift"], true);
@@ -18,6 +20,7 @@ async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
         .find(|o| o["party_size"] == 1 && o["live"] == false)
         .unwrap();
     let offer_id = offer["id"].as_str().unwrap();
+    let public_id = offer["party"].as_str().unwrap();
     let fare = offer["fare"].as_u64().unwrap();
     let started = s.handle(&p, cmd(world, "rideshare_accept", offer_id)).await.unwrap();
     let ticket = started["rideshare"]["active"]["id"].as_str().unwrap();
@@ -30,10 +33,18 @@ async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
         assert!(s.handle(&peer, cmd(world, command, ticket)).await.is_err());
     }
     let picked = s.handle(&p, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
+    assert_eq!(picked["rideshare"]["active"]["boarding"], true);
+    assert_eq!(picked["rideshare"]["active"]["can_pickup"], false);
+    let witness = s.handle(&peer, cmd(world, "status", "")).await.unwrap();
+    let boarding = party(&witness, public_id).unwrap();
+    assert_eq!(boarding["phase"], "boarding");
+    survey_walk(&s, &p, boarding).await;
+    advance_clock(&s, &p, 5).await;
+    let picked = s.handle(&p, cmd(world, "status", "")).await.unwrap();
     assert_eq!(picked["rideshare"]["active"]["seats"], json!(["rear_right"]));
     assert_eq!(picked["rideshare"]["active"]["can_dropoff"], false);
     let observed = s.handle(&peer, cmd(world, "status", "")).await.unwrap();
-    assert_eq!(observed["rideshare_cars"], json!([{"player":p,"seats":["rear_right"]}]));
+    assert_eq!(observed["rideshare_cars"], json!([{"player":p,"party":public_id,"seats":["rear_right"]}]));
     assert!(observed["rideshare"]["active"].is_null() && !observed.to_string().contains(ticket));
     let mut deliver = cmd(world, "rideshare_dropoff", ticket);
     deliver["fare"] = json!(900_000);
@@ -64,6 +75,20 @@ async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
         assert_eq!(completed["rideshare"]["receipt"], json!({"id":ticket,"fare":fare}));
         assert!(!completed["rideshare"]["offers"].as_array().unwrap().iter().any(|r| r["id"] == offer_id));
     }
+    let witness = s.handle(&peer, cmd(world, "status", "")).await.unwrap();
+    let leaving = party(&witness, public_id).unwrap();
+    assert_eq!(leaving["phase"], "alighting");
+    survey_walk(&s, &p, leaving).await;
+    advance_clock(&s, &p, 12).await;
+    let cooldown = s.handle(&p, cmd(world, "status", "")).await.unwrap();
+    assert!(party(&cooldown, public_id).is_none());
+    assert!(!cooldown["rideshare"]["offers"].as_array().unwrap().iter().any(|o| o["party_size"] == 1));
+    advance_clock(&s, &p, 20).await;
+    let replenished = s.handle(&p, cmd(world, "status", "")).await.unwrap();
+    let next = replenished["rideshare"]["offers"].as_array().unwrap().iter().find(|o| o["party_size"] == 1).unwrap();
+    assert_ne!(next["id"], offer_id);
+    assert_ne!(next["party"], public_id);
+    assert_eq!(party(&replenished, next["party"].as_str().unwrap()).unwrap()["phase"], "waiting");
     let saved = database::load_or_import(&path, &s.path).unwrap();
     let progress = &saved.profiles[&owner].progression;
     assert_eq!(progress.cash, fare);
@@ -80,7 +105,7 @@ async fn rideshare_capacity_wrong_world_and_stale_ticket_checks_use_the_driver_c
     s.spawn(&suv, "harbor_loop", "fortuner").await.unwrap();
     let (two_seater, _, _) = client(&s, "Coupe driver").await;
     s.spawn(&two_seater, "harbor_loop", "supra").await.unwrap();
-    park(&s, &suv, [108., 0., -270.], 0.).await;
+    park(&s, &suv, STOPS[5].vehicle, std::f32::consts::FRAC_PI_2).await;
     for (driver, cap) in [(&suv, 6), (&two_seater, 1)] {
         assert!(s.handle(driver, cmd(world + 1, "rideshare_start", "")).await.is_err());
         let board = s.handle(driver, cmd(world, "rideshare_start", "")).await.unwrap();
@@ -90,11 +115,18 @@ async fn rideshare_capacity_wrong_world_and_stale_ticket_checks_use_the_driver_c
     }
     let big = s.handle(&suv, cmd(world, "status", "")).await.unwrap();
     let party = big["rideshare"]["offers"].as_array().unwrap().iter().find(|o| o["party_size"] == 6).unwrap();
-    let party = party["id"].as_str().unwrap();
-    assert!(s.handle(&two_seater, cmd(world, "rideshare_accept", party)).await.is_err());
-    let accepted = s.handle(&suv, cmd(world, "rideshare_accept", party)).await.unwrap();
+    let public_id = party["party"].as_str().unwrap();
+    let party_id = party["id"].as_str().unwrap();
+    assert!(s.handle(&two_seater, cmd(world, "rideshare_accept", party_id)).await.is_err());
+    let accepted = s.handle(&suv, cmd(world, "rideshare_accept", party_id)).await.unwrap();
     let ticket = accepted["rideshare"]["active"]["id"].as_str().unwrap();
-    let boarded = s.handle(&suv, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
+    let pickup = s.handle(&suv, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
+    assert_eq!(pickup["rideshare"]["active"]["boarding"], true);
+    let crowd = super::curbside::party(&pickup, public_id).unwrap();
+    assert_eq!(crowd["positions"].as_array().unwrap().len(), 6);
+    survey_walk(&s, &suv, crowd).await;
+    advance_clock(&s, &suv, 5).await;
+    let boarded = s.handle(&suv, cmd(world, "status", "")).await.unwrap();
     assert_eq!(
         boarded["rideshare"]["active"]["seats"],
         json!([

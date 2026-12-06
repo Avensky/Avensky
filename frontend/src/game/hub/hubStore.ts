@@ -16,6 +16,7 @@ type HubState = {
   lastSpeechId: number;
   world: number | null;
   tick: number;
+  curbsideRevision: number;
   actors: Readonly<Record<string, HubActor>>;
   characters: Readonly<Record<string, CharacterChoice>>;
   characterRevision: number;
@@ -26,7 +27,7 @@ type HubState = {
   noticeRevision: number;
   walkingVehicles: readonly string[];
 };
-const empty: HubState = { speech: null, lastSpeechId: 0, world: null, tick: -1, actors: {}, characters: {}, characterRevision: -1, selected: null, nearby: null, pending: null, notice: null, noticeRevision: 0, walkingVehicles: ["brz"] };
+const empty: HubState = { speech: null, lastSpeechId: 0, world: null, tick: -1, curbsideRevision: 0, actors: {}, characters: {}, characterRevision: -1, selected: null, nearby: null, pending: null, notice: null, noticeRevision: 0, walkingVehicles: ["brz"] };
 export const useHubStore = create<HubState>(() => empty);
 export const hubEnabled = import.meta.env?.MODE === "staging";
 
@@ -63,7 +64,11 @@ export function receiveHubActors(message: Record<string, unknown>, room: number 
     if (transition) transitions[entry.id] = transition;
   }
   receiveHubTransitions(world, tick, transitions);
-  useHubStore.setState(previous.world === world ? { tick, actors: rows } : { ...empty, walkingVehicles: previous.walkingVehicles, world, tick, actors: rows });
+  const revision = message.curbside_revision;
+  const curbsideRevision = Math.max(previous.world === world ? previous.curbsideRevision : 0,
+    typeof revision === "number" && Number.isSafeInteger(revision) ? revision : 0);
+  const frame = { world, tick, actors: rows, curbsideRevision };
+  useHubStore.setState(previous.world === world ? frame : { ...empty, walkingVehicles: previous.walkingVehicles, ...frame });
   for (const id of Object.keys(transitions)) finishHubTransitionPreparation(id);
   const awaiting = useHubTransitionStore.getState().awaiting;
   if (awaiting && (awaiting.kind === "exit" ? Boolean(rows[awaiting.actorId]) : !rows[awaiting.actorId]))

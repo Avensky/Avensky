@@ -1,3 +1,4 @@
+import { useHubStore } from "./hubStore";
 import { useEffect } from "react";
 import { useUIStore } from "../../store/menus/uiStore";
 import { pollDispatch, resetDispatch } from "../../store/missions/dispatchStore";
@@ -19,12 +20,16 @@ export function DispatchLifecycle() {
     const off = useUIStore.subscribe((next, last) => {
       if ((next.overlay === "missions" || next.overlay === "phone") && last.overlay !== next.overlay) refresh();
     });
+    const offCurb = useHubStore.subscribe((next, last) => {
+      if (next.world === room && next.curbsideRevision !== last.curbsideRevision) pollDispatch();
+    });
     refresh();
     const timer = window.setInterval(() => pollDispatch(), 1000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      offCurb();
       off();
       resetDispatch();
     };

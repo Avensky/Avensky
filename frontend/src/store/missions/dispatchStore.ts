@@ -1,3 +1,4 @@
+import { useHubStore } from "../../game/hub/hubStore";
 import { parkingReasons, parkingReturnInstruction } from "./parkingTow";
 import { create } from "zustand";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
@@ -215,5 +216,12 @@ export function pollDispatch(force = false) {
     (board?.taxi?.active && board.taxi.active.stage !== "arrived") || board?.parking_tow?.active || board?.parking_tow?.warning || board?.transport?.active || board?.calling || board?.yard.abandon_in != null;
   const dock = board?.freight.active?.dock;
   const maneuvering = dock && Math.hypot(dock.lateral_m, dock.longitudinal_m) < 45;
-  if (force || Date.now() - lastPoll >= (maneuvering ? 800 : monitoring ? 1800 : 7800)) void requestDispatch("status");
+  const hub = useHubStore.getState();
+  const hasCurbUpdates = hub.world === useNetworkStore.getState().room_id && hub.curbsideRevision > 0;
+  const curbChanged = board != null && hasCurbUpdates && hub.curbsideRevision > (board.curbside_revision ?? 0);
+  // Some Free Drive rooms don't run the walking hub. Their observers still
+  // need a snapshot during a four-second walk, even with their phones closed.
+  const pollingCurbs = !hasCurbUpdates && (board?.curbside_revision ?? 0) > 0;
+  const interval = curbChanged ? 250 : maneuvering ? 800 : monitoring || pollingCurbs ? 1800 : 7800;
+  if (force || Date.now() - lastPoll >= interval) void requestDispatch("status");
 }

@@ -5,7 +5,7 @@ import type { RosterEntity } from "../rosterSelector";
 import { createDriverBatch, createDriverPalette, updateDriverPalette } from "./driverBatch.ts";
 import { driverCabin } from "./driverCabin.ts";
 import { passengerAppearance, passengerCabin, type PassengerCar, type PlayerPassenger } from "./rideSharePassengers.ts";
-import { driverVisible } from "./driverVisibility.ts";
+import { visibleInCharacterViews } from "./driverVisibility.ts";
 import { createVehicleViewFrames, type VehicleViewFrame } from "./vehicleViewFrames.ts";
 
 type Sources = {
@@ -28,13 +28,13 @@ export function createPassengerFleet(cars: readonly RosterEntity[], parties: rea
   players: readonly PlayerPassenger[] = []) {
   const roster = new Map(cars.map(car => [car.id, car]));
   const occupied = new Set(players.map(p => p.driver + ":" + p.seat));
-  const rows: Occupant[] = parties.flatMap(({ player, seats }) => {
+  const rows: Occupant[] = parties.flatMap(({ player, seats, party }) => {
     const car = roster.get(player);
     if (!car) return [];
-    return seats.flatMap(seat => {
+    return seats.flatMap((seat, index) => {
       if (occupied.has(player + ":" + seat)) return [];
       const cabin = passengerCabin(car.vehicle_id, seat);
-      return cabin ? [{ car: { ...car, vehicle_id: cabin.model }, cabin, appearance: passengerAppearance(player, seat) }] : [];
+      return cabin ? [{ car: { ...car, vehicle_id: cabin.model }, cabin, appearance: party ? passengerAppearance(party, index) : passengerAppearance(player, seat) }] : [];
     });
   });
   for (const { driver, seat, rider } of players) {
@@ -78,12 +78,7 @@ function createOccupantFleet(occupants: Occupant[], sources: Sources, poseKind: 
         if (checkVisibility) {
           sphere.center.set(0, .26, .10).applyMatrix4(matrix);
           sphere.radius = .74 * row.cabin.units;
-          row.visible = views.some(view => {
-            point.copy(sphere.center).applyMatrix4(view.camera.matrixWorldInverse);
-            const depth = -point.z, perspective = view.camera.projectionMatrix.elements[15] === 0;
-            const pixels = .88 * row.cabin.units * view.height * .5 * view.camera.projectionMatrix.elements[5] / (perspective ? Math.max(.01, depth) : 1);
-            return driverVisible(pixels, depth > 0 && view.frustum.intersectsSphere(sphere), row.visible, lowDetail);
-          });
+          row.visible = visibleInCharacterViews(views, sphere, point, .88 * row.cabin.units, row.visible, lowDetail);
         }
         if (!row.visible) continue;
         updateDriverPalette(row.palette, appearance);

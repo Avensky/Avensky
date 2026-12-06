@@ -57,6 +57,7 @@ impl WorldRuntime {
                     pickup: Stop { label: "Player pickup".into(), position: pickup },
                     dropoff: Stop { label: label.into(), position: dropoff },
                     live: true,
+                    party: None,
                     members: vec![member],
                 });
             }

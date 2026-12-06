@@ -156,6 +156,17 @@ test("ride share decodes shift identity, real stops, and distinct passenger seat
   assert.equal(decodeDispatch({ ...board, rideshare_cars: [{ player: "driver", seats: ["rear_right", "driver"] }] }), null);
 });
 
+test("public curb groups validate the positions and doors for each rider", () => {
+  const waiting = { id: "curb-1", phase: "waiting", positions: [[1, 0, 1], [2, 0, 1]], yaw: 1.5 };
+  const walking = { ...waiting, phase: "boarding", driver: "driver", seats: ["rear_right", "rear_left"],
+    doors: [[3, 0, 1], [3, 0, 2]], via: [[2, 0, 1], [2, 0, 2]], progress: 0.25, duration_s: 4 };
+  const board = parties => ({ ...base, rideshare_parties: parties, curbside_revision: 2 });
+  for (const party of [waiting, walking, { ...walking, phase: "alighting" }]) assert.ok(decodeDispatch(board([party])));
+  for (const parties of [[waiting, waiting], [{ ...waiting, positions: [] }], [{ ...walking, doors: [[3, 0, 1]] }],
+    [{ ...walking, duration_s: 0 }], [{ ...walking, via: [false, true] }], [{ ...walking, progress: 1.1 }],
+    [{ ...walking, seats: ["rear_left", "rear_left"] }]]) assert.equal(decodeDispatch(board(parties)), null);
+});
+
 test("Mission Log routes controller, walking and freight actions through the current server ticket", async t => {
   const dom=new JSDOM('<main id="root"></main>',{url:"http://localhost/",pretendToBeVisual:true});
   const old=new Map(),sent=[];
@@ -184,8 +195,8 @@ test("Mission Log routes controller, walking and freight actions through the cur
     const { useNetworkStore:net }=await load("store/session/networkStore.ts");
     const { useNavigationStore:nav }=await load("store/world/navigationStore.ts");
     const { useMissionRadioStore:radio }=await load("store/missions/missionRadioStore.ts");
-    const { useHubStore:hub }=await load("game/hub/hubStore.ts");
-    const { useDispatchStore:store,requestDispatch,trackRideShareRoute }=await load("store/missions/dispatchStore.ts");
+    const { useHubStore:hub,receiveHubActors }=await load("game/hub/hubStore.ts");
+    const { useDispatchStore:store,requestDispatch,trackRideShareRoute,pollDispatch }=await load("store/missions/dispatchStore.ts");
     const { localTrailerPose }=await load("world/trailerPose.ts");
     const client=await load("net/socialClient.ts");
     client.setSocialConnection(new Socket());
@@ -448,8 +459,11 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await refresh(driverBoard({ ...onDuty, active: { ...assigned, can_pickup: true } }));
       await click("rideshare_pickup:trip-1");
       assert.deepEqual([sent.at(-1).command, sent.at(-1).id], ["rideshare_pickup", "trip-1"]);
+      await reply(driverBoard({ ...onDuty, active: { ...assigned, boarding: true } }));
+      assert.match(shell().textContent, /Passengers are walking to the car/);
+      assert.equal(row("rideshare_pickup:trip-1"), null);
       const aboard = { ...assigned, phase: "onboard", boarded: 2, seats: ["rear_right", "rear_left"], can_cancel: false };
-      await reply(driverBoard({ ...onDuty, active: aboard }));
+      await refresh(driverBoard({ ...onDuty, active: aboard }));
       assert.match(shell().textContent, /Occupied seats · rear right, rear left/);
       assert(row("rideshare_dropoff:trip-1").disabled);
       assert(row("rideshare_cancel:trip-1").disabled);
@@ -598,6 +612,37 @@ test("Mission Log routes controller, walking and freight actions through the cur
       await click("taxi-enter-home");
       assert.equal(ui.getState().screen,"taxi_home");
       await act(async()=>ui.setState({screen:"sandbox",overlay:"missions",missionLogTab:"log"}));
+      await reply(base);
+      await panel("next_tab");
+    });
+    await t.test("seated observers with a closed phone refresh on a new room curb revision", async () => {
+      await act(async () => ui.setState({ overlay: null }));
+      await refresh({ ...base, curbside_revision: 1 });
+      const originalNow = Date.now;
+      let before = sent.length;
+      try {
+        let now = Date.now() + 1900;
+        Date.now = () => now;
+        await act(async () => pollDispatch());
+        assert.equal(sent.length, before + 1, "a room without hub events polls within a four-second walk");
+        await reply({ ...base, curbside_revision: 1 });
+        before = sent.length;
+        now += 350;
+        const actors = (world_id, tick, curbside_revision) => act(async () =>
+          receiveHubActors({ world_id, tick, actors: [], curbside_revision }, 7));
+        await actors(8, 100, 2);
+        assert.equal(sent.length, before);
+        await actors(7, 100, 2);
+        assert.equal(sent.length, before + 1);
+        assert.equal(sent.at(-1).command, "status");
+        await reply({ ...base, curbside_revision: 2 });
+        await actors(7, 101, 2);
+        await actors(7, 99, 3);
+        assert.equal(sent.length, before + 1, "duplicate and out-of-order frames do not repoll");
+      } finally {
+        Date.now = originalNow;
+      }
+      await act(async () => ui.setState({ overlay: "missions" }));
       await reply(base);
       await panel("next_tab");
     });

@@ -19,7 +19,7 @@ export function createPassengerSelector() {
     if (last === next) return last;
     if (last.length !== next.length || !next.every((entry, i) => {
       const previous = last[i];
-      return entry.player === previous.player && entry.seats.length === previous.seats.length &&
+      return entry.player === previous.player && entry.party === previous.party && entry.seats.length === previous.seats.length &&
         entry.seats.every((seat, j) => seat === previous.seats[j]);
     })) last = next;
     return last;
@@ -82,9 +82,14 @@ export function passengerCabin(vehicle: string | null | undefined, seat: RideSha
 // These are the same untextured character silhouettes used for distant drivers.
 const coats = ["#477B83", "#BF7859", "#655C90", "#747E4F", "#6C8BB8", "#965866"];
 const skin = ["#C89370", "#805341", "#D9AA8C", "#A86F51"];
-export function passengerAppearance(player: string, seat: RideShareSeat): DriverAppearance {
+export function passengerAppearance(identity: string, member: RideShareSeat | number): DriverAppearance {
   let variant = 0;
-  for (const ch of player + seat) variant = (Math.imul(31, variant) + ch.charCodeAt(0)) >>> 0;
+  for (const ch of identity + member) variant = (Math.imul(31, variant) + ch.charCodeAt(0)) >>> 0;
+  if (typeof member === "number") {
+    // Adjacent ordinals should vary the clothing as well as the body shape.
+    variant = Math.imul(variant ^ (variant >>> 16), 0x85ebca6b);
+    variant = (variant ^ (variant >>> 13)) >>> 0;
+  }
   return {
     body: variant % 2 === 0 ? "female" : "male", skin: skin[(variant >>> 4) % skin.length],
     hair: variant % 3 === 0 ? "#69503E" : "#382E2E", hairStyle: variant % 3 === 1 ? "long" : "short",

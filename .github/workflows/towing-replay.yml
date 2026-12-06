@@ -62,7 +62,7 @@ jobs:
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
       - name: Check player recovery, municipal assignments, and parking enforcement
-        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- server::tests::dispatch::taxi server::tests::dispatch::rideshare server::rideshare::seats friend_flatbed friend_transport parking_tow parking_rules server::yard --include-ignored --nocapture --test-threads=1
+        run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- server::tests::dispatch::taxi server::tests::dispatch::rideshare server::tests::dispatch::curbside server::rideshare::curb server::rideshare::seats friend_flatbed friend_transport parking_tow parking_rules server::yard --include-ignored --nocapture --test-threads=1
       - name: Drive loaded banks, diagonal crests, downhill bends and mixed-surface turns
         shell: bash
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- rough_tow_tests downhill_bend_tests loaded_mountain_drive_and_second_gear windup_releases_across_a_dirt_strip --nocapture --include-ignored --test-threads=1 | tee "$RUNNER_TEMP/towing-terrain.log"

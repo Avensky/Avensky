@@ -25,7 +25,9 @@ export function useRideShareTab(): MenuTab {
     const stop = collecting ? trip.offer.pickup : trip.offer.dropoff;
     status.push(`${riders(trip.offer.party_size)} · ${formatAvenBits(trip.offer.fare)}. ${collecting ? "Pick up at" : "Drop off at"} ${stop.label}.`);
     if (trip.seats.length) status.push(`Occupied seats · ${trip.seats.map(seat => rideShareSeatNames[seat]).join(", ")}.`);
-    if (collecting && trip.offer.live) {
+    if (trip.boarding) {
+      status.push("Passengers are walking to the car. Keep it stopped until everyone is seated.");
+    } else if (collecting && trip.offer.live) {
       if (trip.offer.party_size > 1) status.push(`${trip.boarded} of ${trip.offer.party_size} riders aboard.`);
       const waiting = trip.offer.party_size - trip.boarded;
       status.push(trip.at_pickup ? (waiting === 1 ? "Waiting for the passenger to board. Keep the car stopped."
@@ -37,7 +39,8 @@ export function useRideShareTab(): MenuTab {
     } else {
       const party = trip.offer.party_size === 1 ? "rider" : "riders";
       command(collecting ? "rideshare_pickup" : "rideshare_dropoff", `${collecting ? "Pick up" : "Drop off"} ${party}`, trip.id,
-        collecting ? trip.can_pickup : trip.can_dropoff, `Stop at ${stop.label}.`);
+        collecting ? trip.can_pickup : trip.can_dropoff, collecting && trip.at_pickup && !trip.can_pickup
+          ? "Pull alongside the group and leave a clear path to the doors." : `Stop at ${stop.label}.`);
     }
     rows.push({ id: "rideshare-route", label: collecting ? "Route to pickup" : "Route to drop-off", description: stop.label,
       action: () => trackRideShareRoute(trip.id) });
