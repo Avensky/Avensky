@@ -3,7 +3,7 @@ use rapier3d::prelude::*;
 use crate::aven_tire::{WheelId, differential::Differential};
 use avenlab_physics::suspension::{WheelConfig, suspension_from_sag};
 use crate::physics::PhysicsWorld;
-use crate::vehicle_state::{VehicleConfig, Wheel};
+use crate::vehicle_state::{MotionClass, VehicleConfig, Wheel};
 use crate::powertrain::{ROAD_RESOURCES, MUSCLE_RESOURCES, SUPRA_RESOURCES, TANK_RESOURCES};
 
 // =============================================================================
@@ -87,7 +87,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
 
         _ => None,
     }?;
-    if c.tracked || c.wheels == 0 { return Some(c); }
+    if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
     // Six-speed game calibrations. Aliases share the canonical car's ratios.
     let r = &mut c.resources;
     r.utility = matches!(id.as_str(), "cx30"|"fortuner"|"landcruiser"|"sierra"|"enforcer"|"interceptor");
@@ -138,8 +138,48 @@ static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
     std::sync::LazyLock::new(|| serde_json::from_str(include_str!("assets/staging-test-vehicles.json"))
         .expect("valid staging vehicle catalog"));
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StagingCraft {
+    id: String,
+    motion: MotionClass,
+    mass: f32,
+    max_speed: f32,
+    dimensions: [f32; 3],
+    draft: f32,
+}
+
+static STAGING_CRAFT: std::sync::LazyLock<Vec<StagingCraft>> = std::sync::LazyLock::new(||
+    serde_json::from_str(include_str!("assets/staging-air-water-controls.json")).expect("valid staging craft catalog"));
+
+fn staging_craft_config(id: &str) -> Option<VehicleConfig> {
+    let craft = STAGING_CRAFT.iter().find(|row| row.id == id)?;
+    let [width, height, length] = craft.dimensions;
+    let boat = craft.motion == MotionClass::Boat;
+    let half_height = if boat { (craft.draft + height * 0.14) * 0.5 } else { height * 0.22 };
+    Some(VehicleConfig {
+        motion: craft.motion,
+        waterline_offset: 0.0,
+        // Keep the prototype's ballast below the center of buoyancy. The
+        // lower center of mass gives narrow boats a righting arm in a swell.
+        water_ballast_depth: craft.draft * 0.82,
+        mass: craft.mass,
+        engine_force: craft.mass * if boat { 1.3 } else { 8.0 },
+        brake_force: craft.mass * 6.0,
+        max_speed: craft.max_speed,
+        air_draft: height - craft.draft,
+        chassis_half_extents: [width * 0.48, half_height, length * 0.48],
+        chassis_com_offset: [0.0, if boat { half_height - craft.draft } else { 0.0 }, 0.0],
+        linear_damping: if boat { 0.01 } else { 0.025 },
+        angular_damping: if boat { 0.20 } else { 0.10 },
+        resources: crate::powertrain::vessel_resources(1500.0, 90.0),
+        ..HAWAII_RESCUE
+    })
+}
+
 /// The regular vehicle lookup intentionally excludes these World Editor prototypes.
 pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
+    if let Some(craft) = staging_craft_config(id) { return Some(craft); }
     let entry = STAGING_TEST_VEHICLES.iter().find(|entry| entry.id == id)?;
     let [width, height, length] = entry.dimensions;
     let light = entry.mass < 2000.0;
@@ -254,6 +294,9 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    motion: MotionClass::Ground,
+    waterline_offset: 0.0,
+    water_ballast_depth: 0.0,
     differential: Differential::Open,
     all_terrain_tires: false,
     hull_hp: 500.0,
@@ -465,6 +508,9 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    motion: MotionClass::Ground,
+    waterline_offset: 0.0,
+    water_ballast_depth: 0.0,
     differential: Differential::LimitedSlip { preload_nm: 34., power_lock: 0.20 },
     all_terrain_tires: false,
     hull_hp: 500.0,
@@ -528,6 +574,9 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    motion: MotionClass::Ground,
+    waterline_offset: 0.0,
+    water_ballast_depth: 0.0,
     differential: Differential::Independent,
     all_terrain_tires: false,
     hull_hp: 1200.0,
@@ -585,6 +634,8 @@ pub const TANK: VehicleConfig = VehicleConfig {
 /// First playable naval hull. Buoyancy/propulsion are solved on water tiles,
 /// never by the road tire solver. Dimensions approximate a full-size cruiser.
 pub const HAWAII_RESCUE: VehicleConfig = VehicleConfig {
+    motion: MotionClass::Boat,
+    waterline_offset: crate::naval::ORIGIN_ABOVE_WATER,
     air_draft: 26.0, // Conservative full-height art envelope used by World Builder.
     resources: crate::powertrain::vessel_resources(4_000.0, 150.0),
     tracked: false,

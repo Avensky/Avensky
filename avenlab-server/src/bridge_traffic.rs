@@ -56,7 +56,7 @@ impl PhysicsWorld {
             for vehicle in self.vehicles.values() {
                 let Some(body) = self.bodies.get(vehicle.body) else { continue };
                 let cfg = &vehicle.config;
-                let ship = cfg.wheels == 0;
+                let ship = cfg.is_vessel();
                 let [hx, hy, hz] = cfg.chassis_half_extents;
                 let [cx, cy, cz] = cfg.chassis_com_offset;
                 let bottom = cy - hy;
@@ -64,7 +64,7 @@ impl PhysicsWorld {
                 // waterline and conservatively project yaw, pitch and roll.
                 let mut top = cy + hy;
                 if ship {
-                    top = top.max(cfg.air_draft - crate::naval::ORIGIN_ABOVE_WATER);
+                    top = top.max(cfg.air_draft - cfg.waterline_offset);
                 }
                 let local = inverse * body.position();
                 let delta = (local * point![cx, (top + bottom) * 0.5, cz]).coords - center;
@@ -95,7 +95,7 @@ impl PhysicsWorld {
             self.automatic_lift = false;
             return;
         }
-        if !self.automatic_lift && !self.vehicles.values().any(|v| v.config.wheels == 0) {
+        if !self.automatic_lift && !self.vehicles.values().any(|v| v.config.is_vessel()) {
             return;
         }
         let traffic = self.bridge_traffic();

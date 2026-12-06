@@ -19,6 +19,8 @@ import { CommsLauncher } from "./Tactical/TacticalWheel";
 import { DrivingExitControl } from "./DrivingExitControl";
 import { useLayoutEffect, useRef } from "react";
 import { bindCockpitBlocker, useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
+import { useMotionView } from "../store/session/networkViews";
+import { isTestAircraft, stagingTestVehicle } from "../vehicles/stagingTestVehicles";
 
 export default function ControlsPanel({ controlsOnly = false, cockpitInstruments = false, cockpitPresentation }: {
   controlsOnly?: boolean; cockpitInstruments?: boolean; cockpitPresentation?: { active: boolean; console: boolean };
@@ -26,15 +28,16 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
   const armed=useCombatStore(s=>s.enabled);
   const allowed=useCombatAllowed();
   const groups = usePreferencesStore(s=>s.hudGroups);
+  const flight = useMotionView(s => isTestAircraft(stagingTestVehicle(s.getMe()?.vehicle_id)));
   const layout = usePreferencesStore((s) => s.touchLayout);
   const liveIntegrated = useDriverCockpit(s => s.active);
   const integrated = cockpitPresentation?.active ?? liveIntegrated;
   const physicalControls = useRef<HTMLElement>(null);
   const aimControls=!controlsOnly&&allowed&&armed&&groups.turret;
-  const expanded=groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists);
+  const expanded=!flight&&(groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists));
   useLayoutEffect(() => physicalControls.current ? bindCockpitBlocker("drive-dock", physicalControls.current,
     ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment") : undefined,
-    [groups, layout, integrated, aimControls, expanded]);
+    [groups, layout, integrated, aimControls, expanded, flight]);
   return (
     <>
       {!controlsOnly && <UtilityDock cockpitPresentation={cockpitPresentation} />}
@@ -44,7 +47,7 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
         data-futuristic={groups.futuristic}
         data-expanded={expanded}
         data-aim-controls={aimControls}
-        aria-label="Drive controls"
+        aria-label={flight ? "Aircraft controls" : "Drive controls"}
       >
         {/* The transparent handbrake area is also a press target. Give exit and Comms
             their own row; bottom anchoring keeps every physical control put. */}
@@ -72,8 +75,8 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
         {groups.futuristic && aimControls && <VehicleAbilityActions/>}
         {/* This row defines the shared radio/HVAC width in styles/layout.css. */}
         <div className="console-foot-controls">
-          {(!groups.futuristic || integrated) && <DrivingIgnition/>}
-          {(!controlsOnly && (!groups.futuristic || cockpitInstruments) &&
+          {!flight && (!groups.futuristic || integrated) && <DrivingIgnition/>}
+          {(!flight && !controlsOnly && (!groups.futuristic || cockpitInstruments) &&
             <HudGroup
               id="assists"
               title="DRIVING ASSISTS"
@@ -83,8 +86,8 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
             </HudGroup>
           )}
           {(
-            <HudGroup id="pedals" title="PEDALS" className="pedal-hud">
-              {layout === "pedals" ? (
+            <HudGroup id="pedals" title={flight ? "FLIGHT CONTROLS" : "PEDALS"} className="pedal-hud">
+              {flight ? <Pedals key="flight" flight/> : layout === "pedals" ? (
                 <Pedals />
               ) : (
                 <>

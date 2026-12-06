@@ -1,0 +1,15 @@
+[
+  {"id":"stage-ah-64","motion":"helicopter","mass":4600,"maxSpeed":28,"dimensions":[5,7.562,17.7],"draft":0,"modelYaw":0},
+  {"id":"stage-ah-64-detailed","motion":"helicopter","mass":4600,"maxSpeed":28,"dimensions":[5,6.307,17.7],"draft":0,"modelYaw":90},
+  {"id":"stage-southwest-737","motion":"plane","mass":31000,"maxSpeed":62,"dimensions":[35.946,11.87,40],"draft":0,"modelYaw":0},
+  {"id":"stage-rafale-m","motion":"plane","mass":9600,"maxSpeed":68,"dimensions":[10.533,6.148,15.3],"draft":0,"modelYaw":-90},
+  {"id":"stage-f-16","motion":"plane","mass":9100,"maxSpeed":68,"dimensions":[9.399,5.183,15.1],"draft":0,"modelYaw":-90},
+  {"id":"stage-iolla","motion":"boat","mass":3400,"maxSpeed":9,"dimensions":[2.521,8.786,9],"draft":0.9,"modelYaw":90},
+  {"id":"stage-fishing-boat-glb","motion":"boat","mass":23500,"maxSpeed":12,"dimensions":[5,11.313,12.116],"draft":1.8,"modelYaw":0},
+  {"id":"stage-fishing-boat-fbx","motion":"boat","mass":44000,"maxSpeed":11,"dimensions":[6.696,12.149,15.8],"draft":1.95,"modelYaw":180},
+  {"id":"stage-boa-activity-trawler","motion":"boat","mass":154000,"maxSpeed":12,"dimensions":[9,22.887,28],"draft":3.2,"modelYaw":0},
+  {"id":"stage-yacht","motion":"boat","mass":220000,"maxSpeed":16,"dimensions":[8.14,15.526,40],"draft":1.86,"modelYaw":0},
+  {"id":"stage-frickies-yacht","motion":"boat","mass":189000,"maxSpeed":15,"dimensions":[8.418,12.099,38],"draft":1.45,"modelYaw":180},
+  {"id":"stage-container-ship","motion":"boat","mass":19000000,"maxSpeed":13,"dimensions":[22.557,29.627,160],"draft":5.04,"modelYaw":-90},
+  {"id":"stage-celebrity-cruise","motion":"boat","mass":65000000,"maxSpeed":13,"dimensions":[42,55.61,290],"draft":2.5,"modelYaw":90}
+]

@@ -29,7 +29,7 @@ impl PhysicsWorld {
         team: &str, handle: RigidBodyHandle) -> Result<(Isometry<Real>, f32), String>
     {
         let (x, z, yaw, water) = self.checked_berth(config, team, Some(handle))?;
-        Ok((Isometry::new(vector![x, water + ORIGIN_ABOVE_WATER, z], vector![0., yaw, 0.]), water))
+        Ok((Isometry::new(vector![x, config.spawn_height(water), z], vector![0., yaw, 0.]), water))
     }
 
     fn checked_berth(&mut self, config: crate::vehicle_state::VehicleConfig, team: &str,
@@ -76,7 +76,7 @@ impl PhysicsWorld {
                     .is_some_and(|level| (level - water).abs() <= 0.1)
             }));
             if !wet { failure = "The full naval hull needs level navigable water"; continue; }
-            let pose = Isometry::new(vector![x, water + ORIGIN_ABOVE_WATER, z], vector![0.0, yaw, 0.0])
+            let pose = Isometry::new(vector![x, config.spawn_height(water), z], vector![0.0, yaw, 0.0])
                 * Isometry::translation(cx, cy, cz);
             if self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders, &pose,
                 &*shape, QueryFilter::only_fixed().groups(groups)).is_some() {
@@ -99,7 +99,7 @@ impl PhysicsWorld {
     pub(crate) fn apply_watercraft_forces(&mut self, dt: Real) {
         for (id, vehicle) in self.vehicles.iter_mut() {
             let cfg = vehicle.config;
-            if cfg.wheels != 0 {
+            if !cfg.is_vessel() {
                 continue;
             }
             let Some(body) = self.bodies.get_mut(vehicle.body) else {
@@ -151,8 +151,8 @@ impl PhysicsWorld {
                 HullGeometry {
                     half_beam,
                     half_length,
-                    draft: half_height - ORIGIN_ABOVE_WATER,
-                    local_waterline: -ORIGIN_ABOVE_WATER,
+                    draft: half_height - cfg.chassis_com_offset[1] - cfg.waterline_offset,
+                    local_waterline: -cfg.waterline_offset,
                 },
                 Helm {
                     throttle: if running {
@@ -170,7 +170,7 @@ impl PhysicsWorld {
             if !disabled && self.coast.as_ref().and_then(|coast|
                 coast.water_surface_at(position.x, position.z)).is_some() {
                 let wind = self.relief.air(position, crate::weather::wind(self.simulation_time_s, position.x, position.z));
-                let freeboard = half_height + ORIGIN_ABOVE_WATER;
+                let freeboard = half_height + cfg.chassis_com_offset[1] + cfg.waterline_offset;
                 let force = crate::weather::side_force(body, wind, 2. * half_length * freeboard, true);
                 let center = body.center_of_mass() + Vector::y() * (freeboard * 0.5);
                 body.apply_impulse_at_point(force * dt, center, true);

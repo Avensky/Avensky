@@ -11,9 +11,16 @@ import {
 import { useWorldCatalog } from "../../store/selection/worldCatalog";
 import { useWorldProjectStore } from "../../worldBuilder/state/worldProjectStore";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
-import { stagingTestVehicle, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { isTestAircraft, stagingTestVehicle, stagingTestVehicles, type TestMotion } from "../../vehicles/stagingTestVehicles";
 import { useMotionView } from "../../store/session/networkViews";
 import { useGameStore } from "../../store/presentation/gameStore";
+import { usePreferencesStore } from "../../store/preferences/index";
+import { combatKeyLabel } from "../../store/preferences/keyBindings";
+
+const testGroups: { motion: TestMotion; label: string }[] = [
+  { motion: "ground", label: "Road vehicles" }, { motion: "plane", label: "Planes" },
+  { motion: "helicopter", label: "Helicopters" }, { motion: "boat", label: "Boats and ships" },
+];
 
 /** Explicit apply, not pointer-move uploads. Rust validates/builds a complete
  * replacement before swapping only the editor runtime and resetting its car. */
@@ -38,6 +45,10 @@ export function EditorTestAction() {
   const availableVehicles = stagingAssetsEnabled && liveEditor
     ? stagingTestVehicles.filter(vehicle => assetAvailable(vehicle.url)) : [];
   const selectedVehicle = testVehicle ?? stagingTestVehicle(currentVehicle)?.id ?? "";
+  const selected = stagingTestVehicle(selectedVehicle);
+  const flight = isTestAircraft(selected);
+  const testLabel = flight ? "TEST FLIGHT" : "TEST DRIVE";
+  const bindings = usePreferencesStore(state => state.bindings);
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -96,8 +107,15 @@ export function EditorTestAction() {
       {availableVehicles.length > 0 && <label>Test vehicle<select value={selectedVehicle} disabled={busy}
         onChange={event => setTestVehicle(event.target.value)}>
         <option value="">Current hero vehicle</option>
-        {availableVehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
+        {testGroups.map(({ motion, label }) => <optgroup key={motion} label={label}>
+          {availableVehicles.filter(vehicle => vehicle.motion === motion).map(vehicle =>
+            <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
+        </optgroup>)}
       </select></label>}
+      {flight && <p className="ww-note">
+        {combatKeyLabel(bindings.forward)} throttle · {combatKeyLabel(bindings.left)}/{combatKeyLabel(bindings.right)} steer · {combatKeyLabel(bindings.handbrake)} lift · {combatKeyLabel(bindings.brake)} descend.
+        {selected?.motion === "plane" ? " Build speed on the runway before lifting." : " Lift from the pad before moving forward."}
+      </p>}
       <button
         type="button"
         className="le-button"
@@ -108,7 +126,7 @@ export function EditorTestAction() {
         {busy
           ? (liveEditor ? "BUILDING PHYSICS…" : "SAVING DRAFT…")
           : liveEditor
-            ? (chosen ? "SAVE WORLD & TEST DRIVE" : "APPLY & TEST DRIVE")
+            ? `${chosen ? "SAVE WORLD" : "APPLY"} & ${testLabel}`
             : "SET UP TEST DRIVE"}
       </button>
       {status && <span role="status">{status}</span>}
