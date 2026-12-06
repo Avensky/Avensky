@@ -16,6 +16,21 @@ function pose(car) {
   return {x,y,z,yaw:Math.atan2(2*(i*k+j*w),1-2*(i*i+j*j)),speed:car.speed};
 }
 
+// Use the actual solid boxes so a grounded tire on the surrounding dirt or
+// sidewalk cannot satisfy the replay's pavement check.
+function streetFootprints(layout) {
+  const pavement = layout.objects.filter(o => o.piece === "excavated-road" || o.id.startsWith("geo-junction-"));
+  return pavement.map(o => {
+    const part = o.parts[0], a = o.yaw*Math.PI/180;
+    const c = Math.cos(a), s = Math.sin(a);
+    return ([x,,z]) => {
+      const dx = x-o.position[0], dz = z-o.position[2];
+      return Math.abs(dx*c-dz*s - part.position[0]*o.size[0]) <= part.size[0]*o.size[0]/2 + .03
+        && Math.abs(dx*s+dz*c - part.position[2]*o.size[2]) <= part.size[2]*o.size[2]/2 + .03;
+    };
+  });
+}
+
 function gpsLeg(map, car, destination) {
   const p = pose(car);
   const points = drivingDirections(map, p, p.yaw, destination);
@@ -44,6 +59,7 @@ test("Two BRZs follow GPS from the saved Depot Quarter to the museum ship and ba
   await owner.ok("mode_leave");
 
   const graph = liveDrivingMap(saved.document, "", null, null);
+  const streets = streetFootprints(saved.document.authored_layout);
   const places = districtPlaces(graph);
   const ship = places.find(place => place.placeId === "waterfront-big-e");
   const depot = places.find(place => place.placeId === "geo-block-2-landmark");
@@ -65,7 +81,12 @@ test("Two BRZs follow GPS from the saved Depot Quarter to the museum ship and ba
         const center = leg.course.sample(progress.metres);
         const at = driver.self() + " towards " + leg.name + " at " + JSON.stringify(car.position)
           + ", path " + leg.metres.toFixed(1) + "/" + leg.course.length.toFixed(1) + ", speed " + p.speed.toFixed(1);
-        assert.ok(Math.hypot(p.x-center.x,p.z-center.z) < 3, "Left GPS lane: " + at);
+        // The through lane is 4.5 m wide. A physical BRZ can swing past its
+        // center when making a right angle on the square junction apron.
+        assert.ok(Math.hypot(p.x-center.x,p.z-center.z) < 4.5, "Left GPS route: " + at);
+        for (const wheel of car.wheels) {
+          assert.ok(streets.some(contains => contains(wheel.position)), "Tire left street pavement: " + at);
+        }
         assert.ok(p.y-center.y > .5 && p.y-center.y < 1.25, "Incorrect chassis clearance: " + at);
         assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost contact: " + at);
         if (Math.hypot(p.x-leg.course.spans.at(-1).b.x,p.z-leg.course.spans.at(-1).b.z) < 3) {
