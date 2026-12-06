@@ -159,7 +159,7 @@ function InstalledStand({ file, card, fail, pending, items, definition, level, l
       onClick={onSelect ? event => pick(event, item, onSelect) : undefined}>
       <SceneryVisualFromScene gltf={rig} definition={fitted} live={live} treeShadows phase={(treeSeed(item.id) % 997) / 997}/>
     </group>) : [...tiles].map(([key, owners]) =>
-      <TreeTile key={key} items={owners} primitives={tree.primitives} sway={live && level !== "coarse"} onSelect={onSelect}/>)}
+      <TreeTile key={key} items={owners} primitives={tree.primitives} sway={live && (level !== "coarse" || !!setReady)} onSelect={onSelect}/>)}
   </group></ReadyTree>;
 }
 function privateStand(props: PrivateStandProps, hashes: ReadonlySet<string>, fallback: ReactNode) {
