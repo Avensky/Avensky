@@ -18,6 +18,8 @@ on:
       - 'avenlab-server/src/world/authored_layout.rs'
       - 'avenlab-server/src/world/model_colliders.rs'
       - 'avenlab-server/src/world/block_colliders.rs'
+      - 'avenlab-server/src/social/model.rs'
+      - 'avenlab-server/src/harbor.rs'
       - 'frontend/src/navigation/lanes/**'
       - 'frontend/src/vehicles/cockpit/nativeConsoleNavigation.ts'
       - 'frontend/src/ui/Minimap/**'
@@ -109,9 +111,9 @@ jobs:
         with:
           node-version: 24
       - name: Verify district spawns, individual building colliders and the P1 ramp
-        run: cargo test --locked --manifest-path avenlab-server/Cargo.toml three_cities
-      - run: cargo build --locked --manifest-path avenlab-server/Cargo.toml
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
       - name: Drive 16 metres from both stock district starts through real game sessions
         env:
-          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avenlab-server
         run: node --test deploy/staging-access/three-cities-drive.test.mjs

@@ -216,12 +216,7 @@ pub const VARIANTS: [&str; 3] = ["harbor_canal_red","harbor_canal_blue","harbor_
 /// Only explicitly installed, server-validated CTF environments enter the
 /// Quickplay rotation. A deleted map disappears without editing this list.
 pub fn quickplay_maps()->Vec<String> {
-    let directory=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/assets/blocks");
-    crate::social::model::available_maps().into_iter().filter(|id|{
-        let path=directory.join(format!("{id}_colliders.json"));
-        crate::world::block_colliders::load_block_collider_file(path.to_string_lossy().into_owned())
-            .ok().and_then(|map|map.quickplay).is_some_and(|entry|entry.objective=="ctf")
-    }).collect()
+    crate::social::model::installed_ctf_maps()
 }
 pub fn queue_map(world:usize)->Option<String> {
     let choices=quickplay_maps();

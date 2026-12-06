@@ -21,11 +21,11 @@ node --test frontend/tests/three-cities-drive.test.mjs
 
 The road test constructs Rapier colliders from the installed map and registered model envelopes. It compares both wheel tracks to an independent road survey at intervals of up to six metres across 25 regional and district routes. It also samples both district spawns, 16 destinations, the entire open garage ramp, and the lower parking level. The test checks 8,920 vertical contacts, including the height and slope under each wheel. Steering, tire forces and frame rate require a driven playtest.
 
-With the Rust toolchain installed, run `cargo test --manifest-path avenlab-server/Cargo.toml three_cities_spawns_connect_to_both_districts_and_the_civic_garage` to check selected road contacts and the per-building damage IDs against the authoritative server loader.
+With the Rust toolchain installed, run `cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities` to check selected road contacts and the per-building damage IDs against the authoritative server loader.
 
-The hosted World Builder placement workflow also starts a real staging-capable server, selects the stock map in solo Sandbox, and drives two BRZs at least 16 m from the opposite district spawns in a shared world. To run this smoke test locally, build the server and pass its absolute path to the fixture.
+The hosted World Builder placement workflow also starts a real staging-capable server, selects the stock map in solo Sandbox, and drives two BRZs at least 16 m from the opposite district spawns in a shared world. Each route reports elapsed server ticks, wall time, speed and distance seen by both clients. To run it locally, build the same release profile as staging and pass its absolute path to the fixture.
 
 ```sh
-cargo build --locked --manifest-path avenlab-server/Cargo.toml
-AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/three-cities-drive.test.mjs
+cargo build --release --locked --manifest-path avenlab-server/Cargo.toml
+AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/release/avenlab-server" node --test deploy/staging-access/three-cities-drive.test.mjs
 ```

@@ -4,6 +4,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import { binary, observedVehicle, spawnGroundedPair, withDrivers } from "./driver-fixture.mjs";
 
 const map = "american_three_cities";
+const simulationHz = 60;
+const departureTicks = 25 * simulationHz;
+const wallLimitMs = 60_000;
 const districts = {
   red: { name: "West Ridge", startX: -1285, laneZ: 32.5, direction: 1 },
   blue: { name: "Eastbank", startX: 1505, laneZ: 27.5, direction: -1 },
@@ -18,9 +21,26 @@ async function driveDeparture(driver, observer, district) {
   const initial = driver.vehicle();
   assert.ok(Math.abs(initial.position[0] - district.startX) < 1, district.name + " spawn X");
   assert.ok(Math.abs(initial.position[2] - district.laneZ) < 1, district.name + " spawn Z");
-  const deadline = Date.now() + 25_000;
+  const started = performance.now();
+  const sockets = [driver, observer];
+  const startTicks = sockets.map(socket => socket.latest.get("snapshot").data.tick);
+  let peakSpeed = 0;
+  const progress = (cars, ticks, elapsedMs) => {
+    const views = cars.map((car, i) => {
+      return {
+        ticks: ticks[i],
+        metres: +(district.direction * (car.position[0] - district.startX)).toFixed(2),
+        speedMps: +car.speed.toFixed(2),
+        position: car.position,
+      };
+    });
+    return {
+      district: district.name, wallSeconds: +(elapsedMs / 1000).toFixed(2),
+      peakSpeedMps: +peakSpeed.toFixed(2), driver: views[0], observer: views[1],
+    };
+  };
   try {
-    while (Date.now() < deadline) {
+    for (;;) {
       const cars = [driver.vehicle(), observedVehicle(observer, driver)];
       for (const car of cars) {
         const [x, y, z] = car.position;
@@ -29,11 +49,20 @@ async function driveDeparture(driver, observer, district) {
         assert.ok(y > .45 && y < 1.45, "Incorrect chassis clearance at " + where);
         assert.equal(car.wheels.filter(wheel => wheel.grounded).length, 4, "Lost tire support at " + where);
       }
-      if (cars.every(car => (car.position[0] - district.startX) * district.direction >= 16)) return;
+      peakSpeed = Math.max(peakSpeed, cars[0].speed);
+      const ticks = sockets.map((socket, i) => socket.latest.get("snapshot").data.tick - startTicks[i]);
+      const elapsedMs = performance.now() - started;
+      if (cars.every(car => (car.position[0] - district.startX) * district.direction >= 16)) {
+        return progress(cars, ticks, elapsedMs);
+      }
+      // The scheduler skips missed wall-clock intervals and only simulates 1/60 s
+      // per completed tick. Keep the physical travel budget and a separate hang guard.
+      if (Math.max(...ticks) >= departureTicks || elapsedMs >= wallLimitMs) {
+        assert.fail(district.name + " did not reach 16 m: " + JSON.stringify(progress(cars, ticks, elapsedMs)));
+      }
       input(cars[0].speed < 6 ? .65 : 0, 0);
       await pause(40);
     }
-    assert.fail(district.name + " did not reach 16 m: " + JSON.stringify(driver.vehicle().position));
   } finally {
     input(0, 1);
   }
@@ -42,7 +71,7 @@ async function driveDeparture(driver, observer, district) {
 test("stock Three Cities supports solo vehicle selection and both shared-world departures", {
   skip: !binary && "Set AVENSKY_TEST_GAME_BIN to the built staging-capable server",
   timeout: 120_000,
-}, () => withDrivers(async connect => {
+}, t => withDrivers(async connect => {
   const west = await connect("CityWest", "male");
   const east = await connect("CityEast", "female");
 
@@ -68,6 +97,8 @@ test("stock Three Cities supports solo vehicle selection and both shared-world d
   assert.equal(east.latest.get("map_snapshot").data.map_id, map);
   const teams = drivers.map(driver => driver.latest.get("welcome").team);
   assert.deepEqual(new Set(teams), new Set(["red", "blue"]));
-  await Promise.all(drivers.map((driver, index) =>
-    driveDeparture(driver, drivers[1 - index], districts[teams[index]])));
+  await Promise.all(drivers.map(async (driver, index) => {
+    const report = await driveDeparture(driver, drivers[1 - index], districts[teams[index]]);
+    t.diagnostic(JSON.stringify(report));
+  }));
 }));

@@ -14,8 +14,8 @@ impl Server {
         });
         if !has_recipient { return; }
 
-        // Discovery validates the installed collider files. Read them once per
-        // publication on a blocking worker, outside the social/physics locks.
+        // Discover added, replaced or deleted maps outside the social/physics locks.
+        // Unchanged files reuse their validated menu and playlist metadata.
         let Ok(maps) = tokio::task::spawn_blocking(available_maps).await else {
             return;
         };
