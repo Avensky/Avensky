@@ -28,6 +28,9 @@ on:
       - 'frontend/scripts/compare-recovery-cadence.mjs'
       - 'frontend/tests/world-entry-*.test.mjs'
       - 'frontend/tests/road-streaming-fallback.test.mjs'
+      - 'frontend/src/assets/embeddedTextureImages.ts'
+      - 'frontend/src/assets/roadTextureSources.ts'
+      - 'frontend/tests/road-texture-sources.test.mjs'
       - 'frontend/src/worldBuilder/roads/RoadMeshes.tsx'
       - 'frontend/src/world/props/HarborStructures.tsx'
       - 'frontend/src/game/modes/tools/FirstFrameReady.ts'
@@ -255,6 +258,7 @@ jobs:
           tests/world-entry-touch*.test.mjs
           tests/world-entry-input*.test.mjs
           tests/road-streaming-fallback.test.mjs
+          tests/road-texture-sources.test.mjs
           tests/world-entry-*cadence*.test.mjs
           tests/world-entry-native-trace.test.mjs
           tests/world-entry-changed-frame*.test.mjs
