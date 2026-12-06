@@ -10,6 +10,8 @@ on:
       - 'frontend/scripts/*visual-state*.mjs'
       - 'frontend/scripts/harbor-host-clock.mjs'
       - 'frontend/scripts/harbor-gpu-backend.mjs'
+      - 'frontend/scripts/harbor-original-hud-respawn.mjs'
+      - 'frontend/previews/world-entry-audit.tsx'
       - 'frontend/scripts/changed-frame-pipeline.mjs'
       - 'frontend/tests/world-entry-harbor-*.test.mjs'
       - 'frontend/scripts/audit-world-entry.mjs'

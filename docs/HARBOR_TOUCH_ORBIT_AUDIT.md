@@ -96,11 +96,11 @@ The report retains the host move and full impact-to-camera-presentation interval
 
 ## Replay on an accelerated Chromium host
 
-From the repository root on a GPU-equipped host, use the same models, browser and Playwright module as the software run. Point `AUDIT_OUTPUT` at a new directory outside the checkout. This example captures the fatal impact and the return to the cockpit.
+From the repository root on a GPU-equipped host, use the same models, browser and Playwright module as the software run. Point `AUDIT_OUTPUT` at a new directory outside the checkout. This example selects the original on-screen needle gauges in the integrated BRZ and measures the confirmed return to the cockpit.
 
 ```sh
 node frontend/scripts/audit-world-entry.mjs \
-  --gpu-backend hardware --death-audit --cold-recovery-only --road-models \
+  --gpu-backend hardware --original-hud-respawn --death-audit --cold-recovery-only --road-models \
   --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
   --brz "$BRZ_GLB" --hero "$VESPER_GLB" --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" \
   --chromium "$AUDIT_CHROMIUM" --output "$AUDIT_OUTPUT" --dpr 0.5 --asset-delay 1800 --no-screenshots
@@ -111,3 +111,17 @@ Read `environment.gpu` in `report.json`. When Chromium explicitly reports WebGL 
 At cockpit readiness, before the fatal snapshot, hardware mode checks the gameplay canvas's unmasked WebGL renderer and Chromium's GPU-process GL renderer. Both must identify hardware, and Chromium must report accelerated WebGL and GPU compositing, for `hardwareVerified` to be true. A missing, masked, virtual or software renderer on either side disqualifies the capture. Use a current fixture build for hardware mode. Older pinned fixtures without a gameplay context accessor report an unknown renderer.
 
 The default remains SwiftShader. For a paired software capture, repeat the command in a fresh output directory with `--gpu-backend swiftshader`. Both modes use a headless browser and record Chromium presentation feedback. Physical display timing requires a separate measurement.
+
+## Read the original needle HUD respawn capture
+
+With `--original-hud-respawn`, open `deathAudit.originalHudRespawn` in `report.json`. Check `status`, `drivingNeedlesVerified`, `restoredNeedlesVerified` and each endpoint’s status. The HUD samples record the original speed, RPM, fuel and coolant needle transforms, their effective CSS opacities and whether the dashboard intersects the viewport.
+
+| Endpoint | Qualifying main-scene render |
+|---|---|
+| `seat` | The connected, uncovered, drivable BRZ is back at the safe spawn using the original scene and camera. Its eye is within 3 cm of the occupied seat sampled before impact. |
+| `seatAndMirror` | The seated frame completed one center-mirror render into the previously warmed texture and drew the mirror face. |
+| `seatMirrorAndNeedleDom` | The same seated and refreshed-mirror frame also sampled all four visible original SVG needles in the DOM. |
+
+The clock begins at controlled socket delivery. Eight consecutive main-scene submissions are recorded. Each measured display endpoint requires the render mark, unique Chromium animation-frame feedback and its originating compositor frame. If the earliest qualifying submission has missing or shared feedback, its time stays empty. A later verified observation has its own render number and time. Browser feedback timestamps the scene frame. The separate DOM readings describe needle styles and visibility at submission. Physical pixel appearance requires an optical measurement.
+
+The `previousWreck` record follows the last completed exterior submission before the respawn packet. Its signed return, submission and presentation offsets use the same socket-receipt zero as the seated frames. A positive presentation offset means Chromium reported the old wreck frame after the new spawn arrived. An absent marker, intervening render or ambiguous compositor identity leaves these offsets empty.

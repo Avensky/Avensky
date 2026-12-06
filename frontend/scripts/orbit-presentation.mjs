@@ -123,7 +123,7 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     await cdp.detach();
     throw error;
   }
-  return { close, async finish(trials, captures = [], motionCaptures = null) {
+  return { close, async finish(trials, captures = [], motionCaptures = null, respawnMarks = [], previousWreck = null) {
     await close();
     const result = summarizeOrbitPresentation(events, trials);
     if (motionCaptures) {
@@ -132,6 +132,20 @@ export async function startOrbitPresentation(page, { inputLatency = false, frame
     }
     if (pipeline) {
       result.changedFramePipeline = pipeline.summarizeChangedFramePipeline(frameEvents, result.cases);
+      if (respawnMarks.length) {
+        const cases = summarizeOrbitPresentation(events, respawnMarks).cases;
+        const pipelines = pipeline.summarizeChangedFramePipeline(frameEvents, cases).cases;
+        result.originalHudRespawn = { cases, pipelines };
+        if (previousWreck) {
+          const marker = previousWreck.marker;
+          const trial = { label: 'last-wreck', firstMoveMark: marker, firstChangedFrameMark: marker };
+          const p = summarizeOrbitPresentation(events, [trial]).cases[0];
+          const mark = name => unique(events.filter(e => e.name === name));
+          result.originalHudRespawn.previousWreck = { start: mark(marker), end: mark(marker + ':return'),
+            receipt: mark('orbit:confirmed-respawn:snapshot'), presentation: p,
+            pipeline: pipeline.summarizeChangedFramePipeline(frameEvents, [p]).cases[0] };
+        }
+      }
       if (queue) result.changedFrameWebglQueue = queue.summarizeChangedFrameWebglQueue(
         queueEvents, events.filter(row => row.name.startsWith('orbit:')), trials, { instrumented: frameGpuObserved });
     }

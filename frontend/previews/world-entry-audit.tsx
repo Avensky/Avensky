@@ -20,6 +20,7 @@ import { useInputStore as input } from "../src/store/input/inputStore";
 import { useHubStore as hub } from "../src/game/hub/hubStore";
 import { driverAppearance } from "../src/game/characters/driverAppearance";
 import { readDriverEye } from "../src/vehicles/drivers/driverEye";
+import { useCockpitView } from "../src/ui/Cockpit/cockpitView";
 import { useDriverCockpit } from "../src/vehicles/cockpit/cockpitProjection";
 import { parseMapDocument } from "../src/worldBuilder/document/mapDocument";
 import { applyUITheme } from "../src/theme/catalog";
@@ -38,6 +39,7 @@ import "../src/App.css";
 const events: unknown[] = [];
 const options = new URLSearchParams(location.search);
 const deathAudit = options.has("death_audit");
+const originalHudRespawn = options.has("original_hud_respawn");
 type CadenceProbe = {
   bind(phase: () => string): void;
   beginLoop(stamp: number, state: ReturnType<typeof getRootState>): void;
@@ -115,7 +117,15 @@ class AuditSocket {
   }
   open() { this.readyState = 1; this.onopen?.(); }
   close() { this.readyState = 3; this.onclose?.(); }
-  receive(packet: unknown) { if (this.readyState === AuditSocket.OPEN) this.onmessage?.({ data: JSON.stringify(packet) }); }
+  receive(packet: unknown) {
+    if (this.readyState !== AuditSocket.OPEN) return;
+    const data = JSON.stringify(packet);
+    if (respawnProbe && respawnProbe.receiptAt === null && (packet as { type: string }).type === "snapshot") {
+      respawnProbe.receiptAt = performance.mark("orbit:confirmed-respawn:snapshot").startTime;
+      respawnProbe.tick = tick;
+    }
+    this.onmessage?.({ data });
+  }
 }
 Object.assign(window, { WebSocket: AuditSocket });
 useGLTF.setDecoderPath("/draco/");
@@ -249,11 +259,44 @@ async function weatherFirstUse(stage: "rain" | "lightning", phase: "defeat-mouse
   return { stage, simulationTime: sampleTime(), camera: camera.position.toArray(),
     forecastRain: weatherAt(time, x, z).rain, packetGapMs, strike };
 }
+// Read the same four SVG needles the driver sees. DOM and CSS are sampled
+// separately from the WebGL scene and Chromium's presentation timestamp.
+function originalHudState() {
+  const section = document.querySelector(".instrument-hud .driving-dashboard");
+  const bounds = section?.getBoundingClientRect();
+  const needles = Array.from(section?.querySelectorAll<SVGGElement>(".gauge-needle") ?? [], needle => {
+    let opacity = 1;
+    for (let node: Element | null = needle; node; node = node.parentElement)
+      opacity *= Number(getComputedStyle(node).opacity);
+    return { meter: needle.closest('[role="meter"]')?.getAttribute("aria-label"), opacity,
+      visible: needle.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      angle: needle.style.transform };
+  });
+  return { selection: useCockpitView.getState().gaugeDisplay, enabled: prefs.getState().hudGroups.gauges,
+    inViewport: Boolean(bounds && bounds.width && bounds.height && bounds.right > 0 && bounds.left < innerWidth &&
+      bounds.bottom > 0 && bounds.top < innerHeight), needles };
+}
+type RespawnRender = { render: number; marker: string; scene: string; camera: string; position: number[];
+  body?: number[]; tick: number; respawns?: number; mode: string; covered: boolean; canDrive: boolean;
+  ready: boolean; hud: ReturnType<typeof originalHudState>; centerTargets: string[]; faceDraws: number; finished: boolean };
+type WreckRender = { render: number; marker: string; scene: string; camera: string; distance: number };
+let drawingWreck: WreckRender | null = null, lastCompletedWreck: WreckRender | null = null;
+type RespawnProbe = { receiptAt: number | null; tick: number | null; frames: RespawnRender[] };
+let respawnProbe: RespawnProbe | null = null;
+let respawnRender: RespawnRender | null = null;
+let warmCenter: { target: string; render: number; scene: string } | null = null;
 const originalRender = THREE.Scene.prototype.onBeforeRender;
 const originalAfterRender = THREE.Scene.prototype.onAfterRender;
 THREE.Scene.prototype.onAfterRender = function (...args) {
   originalAfterRender.apply(this, args);
-  const [renderer, scene] = args;
+  const [renderer, scene, camera] = args;
+  if (originalHudRespawn && scene === latest?.scene && camera.name === "driver-rear-exterior-camera") {
+    const target = renderer.getRenderTarget()?.texture.uuid;
+    if (target) {
+      warmCenter = { target, render: renderCount, scene: scene.uuid };
+      respawnRender?.centerTargets.push(target);
+    }
+  }
   // Optional software-renderer pacing: finish each actual GPU frame instead of
   // accumulating a long command queue ahead of a screenshot. No game time,
   // camera, asset, scene or weather behavior is replaced by this audit option.
@@ -267,6 +310,15 @@ THREE.Scene.prototype.onAfterRender = function (...args) {
     if (sample?.render === renderCount) sample.finishedAt = performance.now();
     cadence?.sceneEnd();
     touchProbe?.finish(renderCount);
+    if (drawingWreck?.render === renderCount) {
+      performance.mark(drawingWreck.marker + ":return");
+      lastCompletedWreck = drawingWreck;
+      drawingWreck = null;
+    }
+    if (respawnRender?.render === renderCount) {
+      respawnRender.finished = true;
+      respawnRender = null;
+    }
     if (renderWaiters.size) for (const waiter of renderWaiters) {
       if (renderCount < waiter.target) continue;
       renderWaiters.delete(waiter);
@@ -285,6 +337,27 @@ THREE.Scene.prototype.onBeforeRender = function (...args) {
     cadence?.scene(renderCount);
     const covered = Boolean(document.querySelector("[data-world-cover]"));
     touchProbe?.frame(covered, camera);
+    if (originalHudRespawn && !respawnProbe && entity.health.defeated && game.getState().camera === "DEFAULT" &&
+        network.getState().connected && document.visibilityState === "visible" && !covered &&
+        !ui.getState().isModeLoading && !ui.getState().overlay) {
+      const marker = "orbit:pre-respawn-wreck:frame:" + renderCount;
+      performance.mark(marker);
+      drawingWreck = { render: renderCount, marker, scene: scene.uuid, camera: camera.uuid,
+        distance: Math.hypot(camera.position.x - entity.position[0], camera.position.z - entity.position[2]) };
+    }
+    if (respawnProbe) {
+      const marker = "orbit:confirmed-respawn:frame:" + renderCount;
+      performance.mark(marker);
+      const state = network.getState(), me = state.getMe();
+      const cockpit = useDriverCockpit.getState(), screen = ui.getState();
+      respawnRender = { render: renderCount, marker, scene: scene.uuid, camera: camera.uuid,
+        position: camera.position.toArray(), body: me?.position, tick: state.tick, respawns: me?.health?.stats?.respawns,
+        mode: game.getState().camera, covered, canDrive: canDrive() && !me?.health?.defeated,
+        ready: state.connected && document.visibilityState === "visible" && !screen.isModeLoading && !screen.overlay &&
+          cockpit.active && cockpit.instruments && !document.querySelector(".vehicle-defeated-banner"),
+        hud: originalHudState(), centerTargets: [], faceDraws: 0, finished: false };
+      respawnProbe.frames.push(respawnRender);
+    }
     const currentFrame = { render: renderCount, screen: ui.getState().screen,
       covered, mode: game.getState().camera, camera: camera.position.toArray(), body: [...entity.position],
       eye: readDriverEye(entity.id, "brz"), fullModel: useDriverCockpit.getState().instruments };
@@ -321,6 +394,10 @@ ui.subscribe((next, previous) => {
 });
 prefs.setState({ fov: 75, dashboardBrightness: 1, showTouchControls: true, showDriveControls: true,
   hudGroups: { ...prefs.getState().hudGroups, climate: false, futuristic: true } });
+if (originalHudRespawn) {
+  useCockpitView.setState({ integrated: true, gaugeDisplay: "on-screen" });
+  prefs.getState().setHudGroup("gauges", true);
+}
 settings.setState({ hud: true, dpr: Math.max(.25, Math.min(1, Number(options.get("dpr") ?? 1))), shadows: false, reflections: false });
 applyUITheme(prefs.getState().theme);
 game.setState({ camera: "GALLERY", editor: false });
@@ -395,6 +472,28 @@ function readAuditState() {
 Object.assign(window, { audit: {
   state: cadence?.timed("state", readAuditState) ?? readAuditState,
   gameplayWebGLContext: () => latest?.renderer.getContext() ?? null,
+  originalHudState,
+  async captureOriginalHudRespawn() {
+    const face = latest?.scene.getObjectByName("driver-rear-view-mirror");
+    if (!originalHudRespawn || !face || !latest || respawnProbe) throw Error("Expected one mounted BRZ for the respawn audit");
+    const warm = warmCenter, before = renderCount, previousWreck = lastCompletedWreck;
+    const after = face.onAfterRender;
+    face.onAfterRender = function (...args) {
+      if (respawnRender && args[0].getRenderTarget() === null && args[2] === latest?.camera) respawnRender.faceDraws++;
+      return after.apply(this, args);
+    };
+    const capture: RespawnProbe = { receiptAt: null, tick: null, frames: [] };
+    respawnProbe = capture;
+    try {
+      this.respawn();
+      await this.waitForRenders(8);
+      return { ...capture, before, warm, previousWreck };
+    } finally {
+      respawnProbe = null;
+      respawnRender = null;
+      face.onAfterRender = after;
+    }
+  },
   renderCount: () => renderCount,
   touchRoads() {
     if (!touchProbe || !latest) throw Error("Road context requires a mounted touch replay");
