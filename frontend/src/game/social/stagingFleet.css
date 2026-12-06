@@ -1,0 +1,34 @@
+.staging-fleet-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgb(3 11 20 / .58);
+}
+.staging-fleet-panel {
+  width: min(100%, 430px);
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  color: var(--app-text, #eff7ff);
+  background-color: rgb(13 24 38 / .96);
+}
+.staging-fleet-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.staging-fleet-panel h2, .staging-fleet-panel p { margin: 0; }
+.staging-fleet-panel label { display: grid; gap: 6px; }
+.staging-fleet-panel select {
+  width: 100%;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  background: #162b42;
+  border: 1px solid #607588;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.staging-fleet-panel [role="button"] { min-height: 44px; }

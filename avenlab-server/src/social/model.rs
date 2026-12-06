@@ -254,8 +254,14 @@ pub struct SocialData {
     pub uri_encounters: BTreeMap<usize, crate::uri::Shared>,
 }
 pub const HARBOR_GATE: &str = "harbor_gate";
+pub const STAGING_MARINA_NAME: &str = "Harbor Flight & Marina";
 
 impl World {
+    pub(crate) fn is_staging_marina(&self) -> bool {
+        self.owner_id.is_none() && self.mode.is_none()
+            && self.map == "harbor_loop" && self.name == STAGING_MARINA_NAME
+    }
+
     pub fn is_garage_hub(&self) -> bool {
         self.map == HARBOR_GATE && self.owner_id.is_none() && self.mode.is_none()
             && self.listed && self.password_hash.is_none()

@@ -25,6 +25,7 @@ pub struct Connection {
     pub team: Team,
 }
 pub struct Server {
+    staging_marina_enabled: bool,
     staff: crate::social::authoring::Staff,
     operations: Mutex<()>,
     chat: Mutex<chat::ChatState>,
@@ -53,7 +54,8 @@ impl Server {
             SocialData::load(&path)?
         };
         matches::recover_archives(&path, &mut data, use_database.then_some(database_path.as_path()))?;
-        if std::env::var("AVENLAB_ENV").as_deref() == Ok("staging") {
+        let staging_marina_enabled = std::env::var("AVENLAB_ENV").as_deref() == Ok("staging");
+        if staging_marina_enabled {
             if let Err(error) = data.ensure_garage_hub() {
                 eprintln!("Garage departure unavailable: {error}");
             }
@@ -71,6 +73,7 @@ impl Server {
                 .clamp(1, max)
         };
         Ok(Self {
+            staging_marina_enabled,
             staff: crate::social::authoring::Staff::load(),
             operations: Mutex::new(()),
             chat: Mutex::new(Default::default()),
@@ -278,11 +281,14 @@ impl Server {
             .get(&world_id)
             .cloned()
             .ok_or("That world is unavailable.")?;
+        if world.is_staging_marina() && !self.staging_marina_enabled {
+            return Err("That world is unavailable.".into());
+        }
         if world.mode.is_some_and(|mode| mode.bucket() == 0) && self.data.lock().await.match_source(world_id).is_none() {
             return Err("The game master has not approved this match world.".into());
         }
         if client.world_id == Some(world_id) {
-            return Ok(json!({"world_id":world_id,"map":world.map}));
+            return Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}));
         }
         let owner = client.profile_id == world.owner_id && client.profile_id.is_some();
         let invited = self.data.lock().await.world_invites.iter().any(|invite| {
@@ -433,7 +439,7 @@ impl Server {
         if !client.frame.compact() {let _=client.tx.send(json!({"type":"welcome","player_id":player,"room_id":world_id,"team":team.as_str(),"spawned":false}).to_string());}
         room.send_existing_configs(player,&client.tx);
         let _=client.tx.send(room.physics.map_snapshot_packet(world_id));
-        Ok(json!({"world_id":world_id,"map":world.map}))
+        Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}))
     }
     pub async fn saved_appearance(&self, player: &str, vehicle: &str) -> crate::alpha::appearance::HeroAppearance {
         let profile = self.connections.lock().await.get(player).and_then(|c|c.profile_id.clone());
@@ -786,6 +792,7 @@ impl Server {
                 if let Some(runtime)=runtime {runtime.lock().await.physics.set_tire_thermals(enabled);}
                 json!({"enabled":enabled})
             }
+            "staging_fleet_select" => self.select_staging_craft(player, &value).await?,
             "world_join" => {
                 let _actor = self.actor(player).await?;
                 let code = string("code").trim().to_ascii_lowercase();
@@ -878,6 +885,7 @@ impl Server {
 mod authoring;
 mod garage;
 mod alpha_sessions;
+mod staging_marina;
 mod characters;
 mod identity;
 mod staging_sign_in;

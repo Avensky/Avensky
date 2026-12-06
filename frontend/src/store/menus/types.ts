@@ -16,6 +16,7 @@ export type MenuScreen =
   | "social";
 
 export type UIOverlay =
+  | "staging_fleet"
   | "survey_map"
   | "tactical"
   | "match_results"

@@ -56,7 +56,7 @@ impl Server {
                 let enabled = value["enabled"].as_bool().ok_or("Choose on or off.")?;
                 let world = data.worlds.get(&id).ok_or("Unknown world.")?;
                 if enabled
-                    && (world.mode.is_some() || !world.listed || world.password_hash.is_some())
+                    && (world.is_staging_marina() || world.mode.is_some() || !world.listed || world.password_hash.is_some())
                 {
                     return Err("Choose a listed, unlocked player world.".into());
                 }

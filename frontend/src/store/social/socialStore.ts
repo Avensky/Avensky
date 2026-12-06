@@ -23,6 +23,7 @@ export type SocialGroup = {
   invited: SocialPerson[];
 };
 export type SocialWorld = {
+  staging_marina?: boolean;
   can_edit?: boolean;
   walkable?: boolean;
   mode_approved?: boolean;

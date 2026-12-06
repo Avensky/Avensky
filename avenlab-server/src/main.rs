@@ -68,6 +68,7 @@ async fn main() -> anyhow::Result<()> {
         return capacity_bench::run();
     }
     let server = Arc::new(Server::load()?);
+    server.ensure_staging_marina().await.map_err(anyhow::Error::msg)?;
     println!(
         "AvenLab: {} active world(s), {} total players maximum",
         server.max_active_worlds, server.max_players

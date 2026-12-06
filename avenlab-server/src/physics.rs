@@ -1272,7 +1272,7 @@ impl PhysicsWorld {
         let (spawn_x, spawn_z, spawn_yaw, road_surface_y) = if config.is_vessel() {
             self.naval_spawn_pose(config, team)?
         } else if config.is_aircraft() {
-            self.flight_spawn_pose(config)?
+            self.flight_spawn_pose(config, None)?
         } else {
             let map = self.active_map
                 .as_ref()
@@ -1508,6 +1508,26 @@ impl PhysicsWorld {
         body.set_angvel(Vector::zeros(), true);
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.synchronize_queries();
+    }
+
+    /// Transfer within the existing room only after validating the new launch.
+    pub(crate) fn launch_staging_craft(&mut self, player: &str, id: &str, team: &str,
+        config: VehicleConfig) -> Result<RigidBodyHandle, String> {
+        let Some(handle) = self.vehicles.get(player).map(|vehicle| vehicle.body) else {
+            return self.spawn_vehicle_with_config(player.into(), id, team, config);
+        };
+        self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
+        self.query_pipeline.update(&self.colliders);
+        let transfer = if config.is_vessel() {
+            self.district_berth_pose(config, team, handle)?
+        } else {
+            let (x,z,yaw,top) = self.flight_spawn_pose(config, Some(handle))?;
+            (Isometry::new(vector![x,config.spawn_height(top),z], vector![0.0,yaw,0.0]), top)
+        };
+        self.configure_vehicle_at(player, config, Some(transfer))?;
+        self.vehicle_health.insert(player.into(),crate::vehicle_health::VehicleHealth::new(config.hull_hp));
+        self.vehicles.get_mut(player).unwrap().powertrain.refill_gauges(config.resources);
+        Ok(handle)
     }
 
     /// Editor tuning uses the same validated body/wheel rebuild as model swaps.

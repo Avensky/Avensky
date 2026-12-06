@@ -4,6 +4,8 @@ import { PAUSE_RESUME_INDEX } from "../../game/menus/menuItems";
 import { useInputStore } from "../input/inputStore";
 import { canOpenVehicleSelection } from "../alpha/matchHeroChange";
 import { PLAYER_ONBOARDING } from "../../game/welcome/config";
+import { currentStagingMarina } from "../../game/social/stagingFleet";
+import { useSocialStore } from "../social/socialStore";
 
 import { createMenuActions } from "./menuActions";
 import { isDrivingScreen, type SignalMission, type UIState } from "./types";
@@ -65,14 +67,15 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
   vehicleSelectionParent: null,
   openVehicleSelection: () => {
     const state = get();
+    const marina = currentStagingMarina(useSocialStore.getState().view);
     if (
       !isDrivingScreen(state.screen) ||
       state.isModeLoading ||
       (state.overlay !== null && state.overlay !== "pause" && state.overlay !== "team_lineup") ||
-      !canOpenVehicleSelection()
+      (!marina && !canOpenVehicleSelection())
     )
       return;
-    set({ overlay: "vehicle_select", vehicleSelectionParent: state.overlay });
+    set({ overlay: marina ? "staging_fleet" : "vehicle_select", vehicleSelectionParent: state.overlay });
   },
   setOverlay: (overlay) => {
     if(overlay==="missions"){
@@ -100,6 +103,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
         "pause",
         "debug_menu",
         "vehicle_select",
+        "staging_fleet",
         "parking",
         "leave_game",
         "team_lineup",
@@ -165,7 +169,7 @@ export const useUIStore = create<UIState>()((set, get, api) => ({
       set({ overlay: get().settingsParent, settingsParent: null });
     else if (get().overlay === "debug_menu")
       set({ overlay: get().debugMenuParent, debugMenuParent: "pause" });
-    else if (get().overlay === "vehicle_select")
+    else if (get().overlay === "vehicle_select" || get().overlay === "staging_fleet")
       set({
         overlay: get().vehicleSelectionParent,
         vehicleSelectionParent: null,

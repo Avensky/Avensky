@@ -1,0 +1,22 @@
+{
+  "name": "Harbor Flight & Marina",
+  "helipadLabel": "Helicopter launch pad",
+  "objects": [
+    {"id":"flight-test-runway","name":"Flight test runway","piece":"runway","position":[1090,-13.5,-485],"size":[68,14,506],"yaw":0,"color":"#485763","locked":false,"solid":true,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":true}]},
+    {"id":"flight-centerline-0","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-695],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-1","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-665],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-2","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-635],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-3","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-605],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-4","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-575],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-5","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-545],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-6","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-515],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-7","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-485],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-8","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-455],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-9","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-425],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-10","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-395],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-11","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-365],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-12","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-335],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-13","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-305],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]},
+    {"id":"flight-centerline-14","name":"Runway centerline","piece":"road-marking","position":[1090,0.507,-275],"size":[0.7,0.02,13],"yaw":0,"color":"#f0f0d7","locked":false,"solid":false,"parts":[{"shape":"box","position":[0,0.5,0],"size":[1,1,1],"solid":false}]}
+  ]
+}
