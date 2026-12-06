@@ -93,3 +93,21 @@ The measurement starts at activation of the identified source tree and ends when
 When the renderer callback is inside an identifiable acknowledgment message, the trace follows the message ID back to its sender. The report records whether the send fell within a display draw or surface aggregation and separates transmission time from the time the earlier frame spent downstream.
 
 The report retains the host move and full impact-to-camera-presentation intervals. Missing frame identities, incomplete queue intervals and ambiguous deadline observations stay labeled. Counts of begin-frame sequence increments alone cannot establish how many renderer deadlines fired or how many images the player saw.
+
+## Replay on an accelerated Chromium host
+
+From the repository root on a GPU-equipped host, use the same models, browser and Playwright module as the software run. Point `AUDIT_OUTPUT` at a new directory outside the checkout. This example captures the fatal impact and the return to the cockpit.
+
+```sh
+node frontend/scripts/audit-world-entry.mjs \
+  --gpu-backend hardware --death-audit --cold-recovery-only --road-models \
+  --touch-orbit --input-latency --touch-multiprocess --frame-pipeline-only \
+  --brz "$BRZ_GLB" --hero "$VESPER_GLB" --playwright-module "$AUDIT_PLAYWRIGHT_MODULE" \
+  --chromium "$AUDIT_CHROMIUM" --output "$AUDIT_OUTPUT" --dpr 0.5 --asset-delay 1800 --no-screenshots
+```
+
+Read `environment.gpu` in `report.json`. When Chromium explicitly reports WebGL or WebGL 2 disabled or unavailable at startup, hardware mode records that status and exits before loading the game. Missing or inconclusive startup data allows the game to load.
+
+At cockpit readiness, before the fatal snapshot, hardware mode checks the gameplay canvas's unmasked WebGL renderer and Chromium's GPU-process GL renderer. Both must identify hardware, and Chromium must report accelerated WebGL and GPU compositing, for `hardwareVerified` to be true. A missing, masked, virtual or software renderer on either side disqualifies the capture. Use a current fixture build for hardware mode. Older pinned fixtures without a gameplay context accessor report an unknown renderer.
+
+The default remains SwiftShader. For a paired software capture, repeat the command in a fresh output directory with `--gpu-backend swiftshader`. Both modes use a headless browser and record Chromium presentation feedback. Physical display timing requires a separate measurement.

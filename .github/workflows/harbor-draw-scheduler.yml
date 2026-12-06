@@ -9,6 +9,7 @@ on:
       - 'frontend/scripts/compare-draw-scheduler.mjs'
       - 'frontend/scripts/*visual-state*.mjs'
       - 'frontend/scripts/harbor-host-clock.mjs'
+      - 'frontend/scripts/harbor-gpu-backend.mjs'
       - 'frontend/scripts/changed-frame-pipeline.mjs'
       - 'frontend/tests/world-entry-harbor-*.test.mjs'
       - 'frontend/scripts/audit-world-entry.mjs'

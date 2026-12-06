@@ -394,6 +394,7 @@ function readAuditState() {
 }
 Object.assign(window, { audit: {
   state: cadence?.timed("state", readAuditState) ?? readAuditState,
+  gameplayWebGLContext: () => latest?.renderer.getContext() ?? null,
   renderCount: () => renderCount,
   touchRoads() {
     if (!touchProbe || !latest) throw Error("Road context requires a mounted touch replay");

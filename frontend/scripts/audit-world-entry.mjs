@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkGpuStartup, gpuBackendFromArgs, gpuLaunchOptions, inspectGpuBackend, requireHardwareBackend } from './harbor-gpu-backend.mjs';
 import { openCadenceSession, measureCadenceWindow, measureRasterControl, measureDrawControl, summarizeCadence, summarizeImpact } from './recovery-frame-cadence.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -12,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // production GameUI and the installed authored world with controlled transport.
 // Private GLBs/captures remain at caller-selected paths outside the checkout.
 const args = process.argv.slice(2);
+const gpuBackend = gpuBackendFromArgs(args);
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const deathDiagnostics = args.includes('--death-audit');
 const observeDeath = args.includes('--observe-death-orbit');
@@ -82,6 +84,8 @@ const runnerSha256 = sha256(await readFile(fileURLToPath(import.meta.url)));
 const installedDependencies = { frontendLockSha256: sha256(await readFile(join(frontend, 'package-lock.json'))),
   threeVersion: JSON.parse(await readFile(join(frontend, 'node_modules/three/package.json'), 'utf8')).version };
 const source = { checkoutHead, runner: { path: runnerPath, sha256: runnerSha256 }, node: process.version, installedDependencies };
+const gpuBackendPath = 'frontend/scripts/harbor-gpu-backend.mjs';
+source.gpuBackend = { path: gpuBackendPath, sha256: sha256(await readFile(join(checkout, gpuBackendPath))) };
 const observerPath = join(frontend, 'previews/world-entry-gl-probe.js');
 const observerScript = glAttribution ? await readFile(observerPath, 'utf8') : null;
 if (observerScript) source.glObserver = { path: 'frontend/previews/world-entry-gl-probe.js',
@@ -315,10 +319,11 @@ const playwrightUrl = import.meta.resolve(playwrightModule);
 const playwrightPackage = JSON.parse(await readFile(join(dirname(fileURLToPath(playwrightUrl)), 'package.json'), 'utf8'));
 assert(['playwright', 'playwright-core'].includes(playwrightPackage.name), 'The supplied module must belong to an installed Playwright package');
 const { chromium } = await import(playwrightUrl);
+const gpuLaunch = gpuLaunchOptions(gpuBackend);
 const launchOptions = { executablePath: option('--chromium', process.env.CHROME_BIN), headless: true,
+  ...(gpuLaunch.ignoreDefaultArgs ? { ignoreDefaultArgs: gpuLaunch.ignoreDefaultArgs } : {}),
   args: ['--no-sandbox', '--disable-dev-shm-usage', ...(inputLatency ? ['--enable-automation'] : []),
-    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), '--use-gl=angle',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
+    ...(multiprocess ? [] : ['--single-process', '--no-zygote']), ...gpuLaunch.args] };
 // BrowserServer exposes the actual child process without private Playwright
 // properties, so native process loss is distinguishable from an app exception.
 const browserServer = deathDiagnostics ? await chromium.launchServer(launchOptions) : null;
@@ -327,6 +332,7 @@ const browser = browserServer ? await chromium.connect(browserServer.wsEndpoint(
 const context = await browser.newContext({ deviceScaleFactor: 1 });
 const report = { source, release, environment: { node: process.version, playwright: playwrightPackage.version,
   playwrightPackage: playwrightPackage.name, chromium: browser.version(), chromiumArguments: launchOptions.args,
+  gpu: { requested: gpuBackend, gameplay: null, rendererKind: 'unknown', chromium: null, hardwareVerified: false },
   threeInstalled: installedDependencies.threeVersion, threeAtBuild: source.build.provenance?.installedDependencies?.threeVersion ?? null,
   checkoutHead, buildHead: source.build.provenance?.buildHead ?? null, productionBase: source.build.productionParity?.commit ?? null }, cases: [], errors: [], injectedFailureErrors: [], unavailableAssets: [], console: [], requests: [], crashed: false };
 if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviations: [], gestures: [],
@@ -337,7 +343,7 @@ if (deathDiagnostics) report.deathAudit = { observeOnly: observeDeath, deviation
     ...(drawSchedulerAudit ? { drawSchedulerAudit: true } : {}),
     ...(frameLimit ? { frameLimit } : {}),
     ...(traceFramePipeline ? { frameDelivery, drainFrameBacklog, framePipelineOnly } : {}), frameCadence, nativeCadence, glAttribution, rainBeforeImpact, weatherFirstUse, verifyPreparedWeather },
-  environment: 'Controlled transport and motion; Chromium SwiftShader. Timing is local diagnostic evidence, not phone performance.' };
+  environment: 'Controlled transport and motion in headless Chromium. Graphics details are in environment.gpu. Timing measures this host.' };
 let activePage, nativeTrace, touchAudit, orbitPresentation, inputEnvironment, preSwipeClock;
 const hostClock = visualStateAudit ? await import('./harbor-host-clock.mjs') : null;
 const motionCaptures = [];
@@ -469,6 +475,12 @@ function verifyWeatherReplay(profile) {
   return receipts;
 }
 try {
+  // Keep the browser's graphics status even if the fixture never creates its
+  // first gameplay context. Only an observed game context can qualify a run.
+  if (gpuBackend === 'hardware') {
+    report.environment.gpu = await inspectGpuBackend(browser, null, gpuBackend);
+    checkGpuStartup(report.environment.gpu);
+  }
   const query = new URLSearchParams({ dpr: option('--dpr', '1') });
   if (args.includes('--sync-gpu')) query.set('sync_gpu', '1');
   if (deathDiagnostics) query.set('death_audit', '1');
@@ -556,7 +568,12 @@ try {
   await capture('entry-first-frames');
   await page.waitForFunction(() => { const state = window.audit.state(); return state.eye && state.cockpit.console && !state.loading && state.reveals.length || state.fatal; }, null, { timeout: 180000 });
   const ready = await capture('entry-ready');
+  const observedGpu = await inspectGpuBackend(browser, page, gpuBackend);
+  // Preserve the earlier browser evidence if the page or GPU process was lost.
+  if (gpuBackend === 'hardware') observedGpu.atLaunch = report.environment.gpu;
+  report.environment.gpu = observedGpu;
   assert(!ready.fatal, 'production world must not enter the application error fallback');
+  if (gpuBackend === 'hardware') requireHardwareBackend(report.environment.gpu);
   assert.equal(ready.cameraMode, 'FIRST_PERSON');
   assert.equal(ready.map, 'harbor_gate');
   assert.equal(ready.authoredObjects, 1209, 'the actual installed map is rendered');
@@ -1009,7 +1026,7 @@ try {
         'chase/overhead views', 'camera adjustment'],
       explicitPreparations: weatherFirstUse ? ['rain onset during recovery orbit', 'lightning after cockpit return'] :
         rainBeforeImpact ? ['rain in first person'] : [],
-      environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk caches and software-driver caches are not purged.' };
+      environment: 'Fresh Chromium process and page; detailed driver/cockpit entry completes before impact. First exterior recovery view is cold in this run; browser/OS disk and graphics-driver caches are not purged.' };
     if (glAttribution) {
       const profile = trace.glAttribution;
       assert(profile?.observedRenderers.length, 'The observer saw an actual Three renderer');
