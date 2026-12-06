@@ -11,7 +11,7 @@ import { Brz } from "../src/vehicles/Brz";
 import { RemoteFleet } from "../src/vehicles/RemoteFleet";
 import type { RosterEntity } from "../src/vehicles/rosterSelector";
 import Cameras from "../src/effects/Cameras";
-import { getDriverWiperSweep } from "../src/effects/windshieldSurface";
+import { getDriverWiperSweep, getWindshieldSurface } from "../src/effects/windshieldSurface";
 import { useWiperMode } from "../src/ui/Cockpit/wiperMode";
 import { DrivingOverlay } from "../src/ui/DrivingHUD";
 import { CockpitPanel } from "../src/ui/Cockpit/CockpitPanel";
@@ -213,6 +213,21 @@ const audit = {
   wipers(mode: 0 | 1 | 2 | 3) {
     useWiperMode.setState({ automatic: false });
     entity = { ...entity, cockpit_mask: (entity.cockpit_mask & ~12) | (mode << 2) };
+  },
+  async windshieldStep(seconds: number, wash = false) {
+    time += seconds;
+    entity = { ...entity, cockpit_mask: wash ? entity.cockpit_mask | 4096 : entity.cockpit_mask & ~4096 };
+    snapshot(); await frame(); store.getState().advance(time, false); await frame();
+  },
+  async withProceduralBlades(inspect: () => Promise<void>) {
+    const binding = getWindshieldSurface(entity.id);
+    if (!binding) throw Error("Missing authored windshield");
+    // Exercise an authored windshield with no model-provided blade hardware.
+    const { hasPhysicalWipers, wipers } = binding;
+    try {
+      binding.hasPhysicalWipers = false; binding.wipers = null;
+      await inspect();
+    } finally { binding.hasPhysicalWipers = hasPhysicalWipers; binding.wipers = wipers; }
   },
   sleeveDrape(enabled: boolean) {
     // Diagnostic isolation only: keep the same visible garment, camera and
