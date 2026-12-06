@@ -331,7 +331,8 @@ export function GameController() {
         isTypingTarget(document.activeElement) &&
         !(
           document.activeElement instanceof HTMLElement &&
-          document.activeElement.closest("[data-controller-form]")
+          (document.activeElement.closest("[data-controller-form]") ||
+            (ui.overlay === "cockpit" && document.activeElement.matches(".cockpit-panel select")))
         );
       const recorderText =
         typing &&

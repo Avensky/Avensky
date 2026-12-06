@@ -92,8 +92,15 @@ try {
       const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
       const pad = { index: 0, id: 'audit standard gamepad', connected: true,
         mapping: 'standard', axes: [0, 0, 0, 0], buttons };
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-      window.padButton = (index, pressed) => { buttons[index] = {pressed,touched:pressed,value:Number(pressed)}; };
+      let generation = 0;
+      Object.defineProperty(navigator, 'getGamepads', { value: () => {
+        window.lastPadSample = generation;
+        return [pad];
+      } });
+      window.padButton = (index, pressed) => {
+        buttons[index] = {pressed, touched:pressed, value:Number(pressed)};
+        return ++generation;
+      };
       window.drivePad = (steer, throttle, brake) => {
         pad.axes[0] = steer;
         for (const [index, value] of [[7, throttle], [6, brake]])
@@ -103,8 +110,11 @@ try {
 
     await page.goto(url);
     await page.waitForFunction(() => window.towingAudit);
-    if (controller) await page.evaluate(() => new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const button = async (index, down) => {
+      const generation = await page.evaluate(([i,p]) => window.padButton(i,p), [index,down]);
+      await page.waitForFunction(g => window.lastPadSample >= g, generation, {polling:20,timeout:4000});
+    };
+    if (controller) await button(0,false);
     const capture = async (stage, expected) => {
       await page.waitForFunction(([throttle, steer, brake]) => {
         const [t, s, b, handbrake] = window.towingAudit.packet();
@@ -179,19 +189,61 @@ try {
     const cable = dialog.getByRole('button', {name:'Parking brake',exact:true});
     await park.waitFor();
     await cable.waitFor();
-    const button = (index, pressed) => page.evaluate(([i,p]) => new Promise(resolve => {
-      window.padButton(i,p); requestAnimationFrame(()=>requestAnimationFrame(resolve));
-    }),[index,pressed]);
-    const padMove = async directions => {
-      for (const direction of directions) {
-        await button(direction,true);
-        await button(direction,false);
+    const focusControl = async target => {
+      // Follow the spatial D-pad navigation of the live dialog. Wrapping and
+      // scroll positions can change with fonts, browser UI and viewport size.
+      for (let steps = 0; steps < 40; steps++) {
+        const move = await target.evaluate(goal => {
+          const nodes = Array.from(goal.closest('[role=dialog]').querySelectorAll(
+            'button:not(:disabled),select:not(:disabled),[role="slider"][aria-disabled="false"]'
+          )).filter(node => node.tabIndex >= 0 && node.getClientRects().length);
+          const start = nodes.indexOf(document.activeElement);
+          const end = nodes.indexOf(goal);
+          if (start < 0 || end < 0) throw Error('Cockpit lost menu focus or the target is disabled');
+          if (start === end) return null;
+          const centers = nodes.map(node => {
+            const {x,y,width,height} = node.getBoundingClientRect();
+            return [x + width/2,y + height/2];
+          });
+          const queue = [[start,null]];
+          const seen = new Set([start]);
+          for (const [from,first] of queue) {
+            for (const [key,axis,sign] of [[12,1,-1],[13,1,1],[14,0,-1],[15,0,1]]) {
+              if (axis===0 && nodes[from].matches('select,[role=slider]')) continue;
+              let best = (from+sign+nodes.length)%nodes.length, cost = Infinity;
+              for (const [index,center] of centers.entries()) {
+                const primary = sign*(center[axis]-centers[from][axis]);
+                const nextCost = primary+3*Math.abs(center[1-axis]-centers[from][1-axis]);
+                if (primary>2 && nextCost<cost) {best=index; cost=nextCost;}
+              }
+              if (seen.has(best)) continue;
+              const direction = first ?? key;
+              if (best===end) return direction;
+              seen.add(best);
+              queue.push([best,direction]);
+            }
+          }
+          throw Error('No D-pad route to '+goal.getAttribute('aria-label'));
+        });
+        if (move===null) return;
+        const previous = await page.evaluateHandle(() => document.activeElement);
+        try {
+          await button(move,true);
+          await page.waitForFunction(node => document.activeElement!==node, previous,
+            {polling:20,timeout:4000});
+        } finally {
+          await button(move,false);
+          await previous.dispose();
+        }
       }
+      throw Error('D-pad did not reach '+ await target.getAttribute('aria-label'));
     };
     if (controller) {
-      // With the Drive tab focused, navigate through the installed cockpit.
-      await padMove([13,13,15,13]); // down, down, right, down
-      assert.ok(await park.evaluate(node=>node===document.activeElement),'D-pad reaches Park');
+      await button(0,false);
+      // The Cockpit handles native selects with left/right/activate. Up/down
+      // must still leave a focused select using the physical controller.
+      await focusControl(dialog.getByRole('combobox', {name:'Interface theme'}));
+      await focusControl(park);
       await button(0,true);
       await button(0,false);
     } else {
@@ -202,8 +254,7 @@ try {
     assert.equal(parkPacket.command,2);
     await page.evaluate(mask=>window.towingAudit.confirmPark(mask),parkPacket.mask);
     if (controller) {
-      await padMove([13,14]); // down from the confirmed gate, left to the parking lever
-      assert.ok(await cable.evaluate(node=>node===document.activeElement),'D-pad reaches the cable');
+      await focusControl(cable);
       await button(0,true);
     } else {
       await cable.scrollIntoViewIfNeeded();
